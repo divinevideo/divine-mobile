@@ -706,12 +706,18 @@ class TransitionSeamRenderService {
 /// so the on-screen transition lines up with the editor playhead and with the
 /// export. Identity when neither a seam nor a speed body is spliced.
 class SeamTimeline {
+  /// The video stops and loops at [maxOutputDuration], which decides the
+  /// flash transitions spaced apart; see [clampTransitions].
   SeamTimeline(
     List<DivineVideoClip> clips,
     TransitionSeamRenderService seams, {
     ClipSpeedRenderService? speedRenders,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
-    final clamped = clampTransitions(clips);
+    final clamped = clampTransitions(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
     final n = clips.length;
 
     // Loop-restart wrap: the wrap-consumed head of the first clip and tail of
@@ -1057,13 +1063,20 @@ Duration _minDur(Duration a, Duration b) => a < b ? a : b;
 /// Never empty while a clip has a file to play: a loop-restart wrap that would
 /// take every frame before its seam renders is deferred (see
 /// [_defersLoopWrap]).
+///
+/// The video stops and loops at [maxOutputDuration], which decides the flash
+/// transitions spaced apart; see [clampTransitions].
 List<player.VideoClip> buildSeamAwarePlayerClips(
   List<DivineVideoClip> clips,
   TransitionSeamRenderService seams, {
   ClipSpeedRenderService? speedRenders,
   List<String?>? owners,
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
 }) {
-  final clamped = clampTransitions(clips);
+  final clamped = clampTransitions(
+    clips,
+    maxOutputDuration: maxOutputDuration,
+  );
   final n = clips.length;
 
   // The last clip's transition is the loop-restart wrap: its rendered seam

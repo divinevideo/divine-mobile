@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Această încărcare a fost întreruptă. Vrei să încerci din nou?",
   "publishErrorAccountChanged": "Acest videoclip aparține altui cont. Comută înapoi la acel cont ca să îl postezi.",
   "publishErrorGeneric": "Ceva nu a mers bine. Încearcă din nou.",
+  "publishErrorSeriesEpisodeNotAdded": "Partea aceasta e publicată, dar nu e încă în seria ta. Încearcă din nou ca s-o adaugi.",
   "publishErrorRateLimited": "Prea multe încărcări chiar acum. Așteaptă o clipă și încearcă din nou.",
   "publishErrorUploadSessionExpired": "Sesiunea de încărcare a expirat. Încearcă din nou.",
   "publishErrorPermissionDenied": "Divine nu are permisiunea de a încărca. Verifică permisiunile aplicației în setări și încearcă din nou.",
@@ -4677,6 +4678,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Renunță la modificările copertei",
   "videoMetadataEditCoverConfirmSemanticLabel": "Folosește cadrul selectat drept copertă video",
   "videoMetadataEditCoverStripSemanticLabel": "Parcurge videoclipul pentru a selecta cadrul copertei",
+  "videoMetadataSeriesPartLabel": "Partea {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Partea {number} din {count}",
+  "videoEditorSeriesAddCut": "Taie aici",
+  "videoEditorSeriesRemoveCut": "Elimină tăietura",
+  "videoEditorSeriesCutSemanticLabel": "Tăietură între partea {first} și partea {second}",
+  "videoRecorderSixtySecondsMode": "Serie 60s",
+  "videoRecorderSixtySecondsTitle": "Un minut, în părți",
+  "videoRecorderSixtySecondsSubtitle": "Videoclipurile Divine durează cel mult 6,3 secunde, așa că minutul tău e tăiat în părți publicate în ordine ca o serie. Vrei alte tăieturi? Mută-le sau adaugă altele în editor.",
   "userPickerRemoveSelectionSemantics": "Elimină {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -21,8 +21,9 @@ abstract final class LoopRepairInputMapper {
     required Object composition,
     bool hasSourceTrackedLayers = false,
     bool platformSupported = true,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
-    final exportClips = _exportClips(clips);
+    final exportClips = _exportClips(clips, maxOutputDuration);
     final supported =
         platformSupported &&
         exportClips.isNotEmpty &&
@@ -84,8 +85,9 @@ abstract final class LoopRepairInputMapper {
     List<DivineVideoClip> clips,
     LoopRepairResult result, {
     required String operationId,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
-    final exportClips = _exportClips(clips);
+    final exportClips = _exportClips(clips, maxOutputDuration);
     final plan = result.plan;
     final output = result.output;
     if (result.status != LoopRepairStatus.repaired ||
@@ -186,9 +188,13 @@ abstract final class LoopRepairInputMapper {
     return List.unmodifiable(replacements);
   }
 
-  /// Limits analysis and successful replacements to the exported prefix.
-  static List<DivineVideoClip> _exportClips(List<DivineVideoClip> clips) {
-    var remaining = VideoEditorConstants.maxDuration;
+  /// Limits analysis and successful replacements to the exported prefix,
+  /// which ends at [maxOutputDuration].
+  static List<DivineVideoClip> _exportClips(
+    List<DivineVideoClip> clips,
+    Duration maxOutputDuration,
+  ) {
+    var remaining = maxOutputDuration;
     final exported = <DivineVideoClip>[];
     for (final clip in clips) {
       if (remaining <= Duration.zero) break;

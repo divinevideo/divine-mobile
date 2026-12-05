@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
@@ -1152,6 +1153,38 @@ void main() {
 
         expect(cubit.confirm().effects.single, same(committed));
         await cubit.close();
+      });
+    });
+
+    group('syncBeatSource', () {
+      test('ends the beats where the video stops', () async {
+        final long = DivineVideoClip(
+          id: 'long',
+          video: EditorVideo.file('${Directory.systemTemp.path}/long.mp4'),
+          duration: const Duration(seconds: 10),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+        );
+        final single = VideoEditorEffectsCubit()
+          ..syncBeatSource(sounds: const [], clips: [long]);
+        final minute = VideoEditorEffectsCubit()
+          ..syncBeatSource(
+            sounds: const [],
+            clips: [long],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          );
+        addTearDown(single.close);
+        addTearDown(minute.close);
+
+        expect(
+          single.state.beatInput?.videoEnd,
+          VideoEditorConstants.maxDuration,
+        );
+        expect(
+          minute.state.beatInput?.videoEnd,
+          const Duration(seconds: 10),
+        );
       });
     });
 

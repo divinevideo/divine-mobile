@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:divine_camera/divine_camera.dart'
     show CameraLensMetadata, VideoRecordingResult;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show Offset;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:models/models.dart' as model show AspectRatio;
@@ -202,6 +203,42 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
   /// The recording duration limit for the current session.
   Duration get durationLimit => state.durationLimit;
 
+  /// The longest video the editor renders from this session's clips; see
+  /// [ClipManagerState.maxOutputDuration].
+  Duration get maxOutputDuration => state.maxOutputDuration;
+
+  /// Whether this session's clips post as a series of parts; see
+  /// [ClipManagerState.postsAsSeries].
+  bool get postsAsSeries => state.postsAsSeries;
+
+  /// Sets the longest video the editor renders from this session's clips,
+  /// and the recording budget with it, unless a room part sets its own.
+  ///
+  /// The recorder sets it from its mode, and a restored draft from the
+  /// length it was made for.
+  void setMaxOutputDuration(Duration maxOutputDuration) {
+    if (state.maxOutputDuration == maxOutputDuration) return;
+    state = state.copyWith(
+      maxOutputDuration: maxOutputDuration,
+      durationLimit:
+          _partDurationLimit(ref.read(collabRoomPartProvider)) ??
+          maxOutputDuration,
+    );
+  }
+
+  /// Where the user cut this session's series into parts; see
+  /// [ClipManagerState.seriesCuts].
+  List<Duration> get seriesCuts => state.seriesCuts;
+
+  /// Sets where this session's series is cut into parts, as positions in
+  /// the rendered video, and saves the draft unless [autosave] is false, as
+  /// for a draft being restored.
+  void setSeriesCuts(List<Duration> cuts, {bool autosave = true}) {
+    if (listEquals(state.seriesCuts, cuts)) return;
+    state = state.copyWith(seriesCuts: List.unmodifiable(cuts));
+    if (autosave) ref.read(videoEditorProvider.notifier).triggerAutosave();
+  }
+
   /// Calculates the remaining recording time available.
   ///
   /// Returns the difference between [ClipManagerState.durationLimit] and
@@ -247,7 +284,7 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
     ref.listen(
       collabRoomPartProvider.select(_partDurationLimit),
       (_, limit) => state = state.copyWith(
-        durationLimit: limit ?? VideoEditorConstants.maxDuration,
+        durationLimit: limit ?? state.maxOutputDuration,
       ),
     );
     return ClipManagerState(
@@ -1327,7 +1364,10 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       name: 'ClipManagerNotifier',
       category: .video,
     );
-    state = ClipManagerState(durationLimit: state.durationLimit);
+    state = ClipManagerState(
+      durationLimit: state.durationLimit,
+      maxOutputDuration: state.maxOutputDuration,
+    );
   }
 
   /// Remove all clips without resetting peer providers or deleting autosave.
@@ -1351,7 +1391,10 @@ class ClipManagerNotifier extends Notifier<ClipManagerState> {
       name: 'ClipManagerNotifier',
       category: .video,
     );
-    state = ClipManagerState(durationLimit: state.durationLimit);
+    state = ClipManagerState(
+      durationLimit: state.durationLimit,
+      maxOutputDuration: state.maxOutputDuration,
+    );
   }
 
   void _resetCaptureSession() {

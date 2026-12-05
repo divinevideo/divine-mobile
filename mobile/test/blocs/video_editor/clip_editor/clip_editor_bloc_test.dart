@@ -401,6 +401,64 @@ void main() {
       );
     });
 
+    group(ClipEditorSeriesCutsChanged, () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps the cuts without counting them as an edit',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorSeriesCutsChanged([Duration(seconds: 4)]),
+        ),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 0),
+        ],
+      );
+    });
+
+    group(ClipEditorSeriesCutsEdited, () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps the cuts and counts each edit, so it goes into the history',
+        build: buildBloc,
+        act: (bloc) => bloc
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 4)]))
+          ..add(const ClipEditorSeriesCutsEdited([Duration(seconds: 5)])),
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 4),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 1),
+          isA<ClipEditorState>()
+              .having((s) => s.seriesCuts, 'seriesCuts', const [
+                Duration(seconds: 5),
+              ])
+              .having((s) => s.seriesCutsRevision, 'seriesCutsRevision', 2),
+        ],
+      );
+    });
+
+    group('ClipEditorMaxOutputDurationChanged', () {
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'keeps where the export of a 60s recording stops',
+        build: buildBloc,
+        act: (bloc) => bloc.add(
+          const ClipEditorMaxOutputDurationChanged(
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+        expect: () => [
+          isA<ClipEditorState>().having(
+            (s) => s.maxOutputDuration,
+            'maxOutputDuration',
+            VideoEditorConstants.seriesMaxDuration,
+          ),
+        ],
+      );
+    });
+
     group('ClipEditorClipRemoved', () {
       blocTest<ClipEditorBloc, ClipEditorState>(
         'removes clip by ID',

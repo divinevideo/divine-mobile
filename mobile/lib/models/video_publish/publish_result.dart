@@ -20,6 +20,7 @@ class PublishSuccess extends PublishResult {
     this.inviteWarnings = const [],
     this.audioReuseDegraded = false,
     this.collabRoomNotificationPending = false,
+    this.seriesEpisodeNotAdded,
   });
 
   /// The published video's `d` tag, which is also its [VideoEvent.stableId].
@@ -49,6 +50,11 @@ class PublishSuccess extends PublishResult {
   /// Whether the published draft still owns a Together room notification.
   final bool collabRoomNotificationPending;
 
+  /// The published video's address (`34236:<pubkey>:<d-tag>`) when it went
+  /// out as an episode its series does not hold: the append failed, or found
+  /// no series to add it to. Null otherwise.
+  final String? seriesEpisodeNotAdded;
+
   bool get hasInviteWarnings => inviteWarnings.isNotEmpty;
 
   @override
@@ -59,6 +65,7 @@ class PublishSuccess extends PublishResult {
     inviteWarnings,
     audioReuseDegraded,
     collabRoomNotificationPending,
+    seriesEpisodeNotAdded,
   ];
 }
 

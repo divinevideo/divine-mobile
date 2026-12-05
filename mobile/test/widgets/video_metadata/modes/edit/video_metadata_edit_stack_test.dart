@@ -18,8 +18,8 @@ void main() {
       await tester.pumpWidget(_buildSubject(preferences));
       await tester.pump();
 
-      final scrollView = tester.widget<SingleChildScrollView>(
-        find.byType(SingleChildScrollView),
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
       );
       expect(
         scrollView.keyboardDismissBehavior,

@@ -231,6 +231,8 @@ void main() {
         await tester.ensureVisible(
           find.text('Allow others to remix this sound'),
         );
+        // The scroll view lays its slivers out on the next frame.
+        await tester.pump();
         await tester.tap(find.text('Allow others to remix this sound'));
         await tester.pumpAndSettle();
 

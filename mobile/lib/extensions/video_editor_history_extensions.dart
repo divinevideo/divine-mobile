@@ -51,6 +51,18 @@ extension VideoEditorHistoryExtensions on StateManager {
       ..sort();
   }
 
+  /// Where the current history entry cuts a 60s recording into its parts,
+  /// or null when no entry of the session has edited a cut yet.
+  List<Duration>? get seriesCuts {
+    final raw = activeMeta[VideoEditorConstants.seriesCutsStateHistoryKey];
+    if (raw is! List) return null;
+    return raw
+        .whereType<num>()
+        .map((value) => Duration(milliseconds: value.round()))
+        .toList()
+      ..sort();
+  }
+
   /// The shape of the video in the current history entry: its first clip's
   /// target aspect ratio, or `null` when the entry holds no clips.
   ///

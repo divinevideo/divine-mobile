@@ -8030,6 +8030,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get publishErrorGeneric => '問題が発生したよ。もう一回試してみて。';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'このパートは投稿できたけど、まだシリーズに入ってないよ。もう一度試して追加してね。';
+
+  @override
   String get publishErrorRateLimited => '今はアップロードが多すぎるよ。少し待ってからもう一回試してみて。';
 
   @override
@@ -14189,6 +14193,37 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'カバーフレームを選択するために動画をシーク';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'パート$number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'パート$number/$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'ここでカット';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'カットを削除';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'パート$firstとパート$secondの間のカット';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60秒シリーズ';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '1分をパートに分けて';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divineの動画は最長6.3秒なので、1分の動画はパートに分けられ、シリーズとして順番に投稿されます。別の位置で分けたい場合は、エディターでカットを動かしたり追加したりできます。';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'タグを検索または追加';

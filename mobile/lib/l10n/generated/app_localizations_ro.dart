@@ -8649,6 +8649,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get publishErrorGeneric => 'Ceva nu a mers bine. Încearcă din nou.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Partea aceasta e publicată, dar nu e încă în seria ta. Încearcă din nou ca s-o adaugi.';
+
+  @override
   String get publishErrorRateLimited =>
       'Prea multe încărcări chiar acum. Așteaptă o clipă și încearcă din nou.';
 
@@ -15157,6 +15161,37 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Parcurge videoclipul pentru a selecta cadrul copertei';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Partea $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Partea $number din $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Taie aici';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Elimină tăietura';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Tăietură între partea $first și partea $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Serie 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Un minut, în părți';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Videoclipurile Divine durează cel mult 6,3 secunde, așa că minutul tău e tăiat în părți publicate în ordine ca o serie. Vrei alte tăieturi? Mută-le sau adaugă altele în editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Caută sau adaugă etichete';

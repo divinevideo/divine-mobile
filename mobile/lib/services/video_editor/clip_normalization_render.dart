@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/equalizer_settings_mapping.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
@@ -39,6 +40,9 @@ abstract final class ClipNormalizationRender {
   /// pass can stop between clips instead of rendering the whole set (#7833).
   /// [tempFilePaths] is owned by the caller so partial output remains visible
   /// to its cleanup handlers when this pass throws.
+  ///
+  /// The video stops and loops at [maxOutputDuration], which decides the
+  /// flash transitions spaced apart; see [clampTransitions].
   static Future<NormalizationResult> normalizeClipsToAspectRatio({
     required List<DivineVideoClip> clips,
     required model.AspectRatio aspectRatio,
@@ -46,6 +50,7 @@ abstract final class ClipNormalizationRender {
     required CompleteParameters? parameters,
     required String taskId,
     required List<String> tempFilePaths,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) async {
     // Analyze all clips first to determine the optimal rendering strategy
     final clipAnalysis = await _analyzeClips(clips, aspectRatio);
@@ -54,7 +59,10 @@ abstract final class ClipNormalizationRender {
     // clamp it to a duration both clips can sustain. Without this the native
     // render fails on a transition longer than a (possibly later-trimmed) clip,
     // even though the lightweight seam preview clamps independently.
-    final clampedTransitions = clampTransitions(clips);
+    final clampedTransitions = clampTransitions(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
 
     // If all clips have the same crop params, use global transform (most efficient)
     if (clipAnalysis.allSameCropParams) {

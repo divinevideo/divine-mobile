@@ -6317,6 +6317,10 @@
   "publishErrorAccountChanged": "This video belongs to a different account. Switch back to that account to post it.",
   "publishErrorScheduleRejected": "The relay couldn't hold this post for later. Pick another time or post it now.",
   "publishErrorGeneric": "Something went wrong. Please try again.",
+  "publishErrorSeriesEpisodeNotAdded": "This part is up, but it's not in your series yet. Try again to add it.",
+  "@publishErrorSeriesEpisodeNotAdded": {
+    "description": "Upload error when one part of a 60-second recording posted as a series went out but could not be added to the series. Retrying adds it without posting it again."
+  },
   "publishErrorRateLimited": "Too many uploads right now. Wait a moment and try again.",
   "publishErrorUploadSessionExpired": "Your upload session expired. Please try again.",
   "publishErrorPermissionDenied": "Divine doesn’t have permission to upload. Check app permissions in your settings and try again.",
@@ -12303,6 +12307,59 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Discard cover changes",
   "videoMetadataEditCoverConfirmSemanticLabel": "Use selected frame as video cover",
   "videoMetadataEditCoverStripSemanticLabel": "Seek through video to select cover frame",
+  "videoMetadataSeriesPartLabel": "Part {number}",
+  "@videoMetadataSeriesPartLabel": {
+    "description": "Tab label for one part of a 60-second recording posted as a series. The number is the part's position, not a quantity, so it is passed already formatted.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "videoMetadataSeriesPartSemanticLabel": "Part {number} of {count}",
+  "@videoMetadataSeriesPartSemanticLabel": {
+    "description": "Screen reader label of a part tab, for example 'Part 2 of 10'. The numbers are a position and a total, not quantities, so they are passed already formatted.",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "videoEditorSeriesAddCut": "Cut here",
+  "@videoEditorSeriesAddCut": {
+    "description": "Button in the editor of a 60-second recording, which is posted as a series of short parts. It cuts the video into a new part at the playhead."
+  },
+  "videoEditorSeriesRemoveCut": "Remove cut",
+  "@videoEditorSeriesRemoveCut": {
+    "description": "Button in the editor of a 60-second recording, shown instead of 'Cut here' while the playhead sits on a cut. It joins the two parts beside the cut."
+  },
+  "videoEditorSeriesCutSemanticLabel": "Cut between part {first} and part {second}",
+  "@videoEditorSeriesCutSemanticLabel": {
+    "description": "Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between part 2 and part 3'. The numbers are positions, not quantities, so they are passed already formatted.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "videoRecorderSixtySecondsMode": "60s Series",
+  "@videoRecorderSixtySecondsMode": {
+    "description": "Short camera mode label for filming up to a minute that posts as a series of short parts, one after the other."
+  },
+  "videoRecorderSixtySecondsTitle": "A minute, in parts",
+  "@videoRecorderSixtySecondsTitle": {
+    "description": "Title of the sheet shown the first time the user opens the 60-second recording mode."
+  },
+  "videoRecorderSixtySecondsSubtitle": "Divine posts run up to 6.3 seconds, so your minute is cut into parts that post in order as a series. Want different cuts? Move or add them in the editor.",
+  "@videoRecorderSixtySecondsSubtitle": {
+    "description": "Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into parts of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor."
+  },
   "videoMetadataTagsPickerSearchHint": "Search or add tags",
   "videoMetadataTagsPickerEmptyHint": "Add tags to help people discover your video",
   "videoMetadataTagsPickerNoResults": "No matching tags",

@@ -212,8 +212,12 @@ Future<void> _showTransitionSheet(
           ).inMilliseconds,
         ),
         limitedByNeighbor: roomPerSide < unconstrainedRoom,
-        flashSuppressed: (transition) =>
-            _flashSuppressed(clips, editedClip, transition),
+        flashSuppressed: (transition) => _flashSuppressed(
+          clips,
+          editedClip,
+          transition,
+          maxOutputDuration: bloc.state.maxOutputDuration,
+        ),
         initial: editedClip.transition,
       ),
     ),
@@ -279,12 +283,13 @@ Duration _roomPerSide(List<DivineVideoClip> clips, int leftClipIndex) {
 
 /// Whether [transition], set on [editedClip], would render without its flash
 /// because [clampTransitions] finds it within a second of another flash
-/// transition on the looping video.
+/// transition on the looping video, which stops at [maxOutputDuration].
 bool _flashSuppressed(
   List<DivineVideoClip> clips,
   DivineVideoClip editedClip,
-  ClipTransition transition,
-) {
+  ClipTransition transition, {
+  required Duration maxOutputDuration,
+}) {
   if (!transition.type.flashes) return false;
   final edited = [
     for (final clip in clips)
@@ -293,7 +298,10 @@ bool _flashSuppressed(
       else
         clip,
   ];
-  final rendered = clampTransitions(edited)[editedClip.id];
+  final rendered = clampTransitions(
+    edited,
+    maxOutputDuration: maxOutputDuration,
+  )[editedClip.id];
   return rendered != null && !rendered.type.flashes;
 }
 

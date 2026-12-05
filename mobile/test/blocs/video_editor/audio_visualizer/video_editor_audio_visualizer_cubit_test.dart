@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
@@ -56,6 +57,22 @@ void main() {
             (state) => state.status != VideoEditorAudioLevelStatus.loading,
           )
         : Future.value(cubit.state);
+
+    test('follows the sound to where the video stops', () async {
+      final long = mutedClip.copyWith(duration: const Duration(seconds: 10));
+      final single = buildCubit()..syncSources(sounds: [music], clips: [long]);
+      final minute = buildCubit()
+        ..syncSources(
+          sounds: [music],
+          clips: [long],
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        );
+      addTearDown(single.close);
+      addTearDown(minute.close);
+
+      expect(single.state.input?.videoEnd, VideoEditorConstants.maxDuration);
+      expect(minute.state.input?.videoEnd, const Duration(seconds: 10));
+    });
 
     test('reads nothing until a visualizer is on the canvas', () async {
       final reads = <AudioExtractConfigs>[];

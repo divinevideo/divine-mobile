@@ -234,7 +234,7 @@ void main() {
             ),
             appendSeriesEpisodeProvider.overrideWith((ref) {
               appendReads++;
-              return (seriesId, episodeCoordinate) async {};
+              return (seriesId, episodeCoordinate) async => true;
             }),
           ],
           child: Consumer(

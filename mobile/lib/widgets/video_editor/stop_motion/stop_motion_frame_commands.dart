@@ -68,6 +68,7 @@ bool commitStopMotionFrames(
     previousClips: state.clips,
     clips: newClips,
     timelineMarkers: rebasedMarkers,
+    maxOutputDuration: state.maxOutputDuration,
   );
   return true;
 }

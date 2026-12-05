@@ -34,17 +34,19 @@ class VideoEditorAudioVisualizerCubit
   final VideoEditorAudioLevelResolver _resolver;
 
   /// Mirrors what plays in the video: [sounds] over [clips], and the clips
-  /// detached onto layers of their own, [detachedClips].
+  /// detached onto layers of their own, [detachedClips], on a video that
+  /// stops at [maxOutputDuration].
   void syncSources({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
     List<DetachedClipSound> detachedClips = const [],
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
-    final outputDuration = timelineMap.outputDuration;
-    final videoEnd = outputDuration < VideoEditorConstants.maxDuration
-        ? outputDuration
-        : VideoEditorConstants.maxDuration;
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
+    final videoEnd = timelineMap.loopPoint;
     final input = VideoEditorAudioLevelInput(
       parts: audioLevelSourcesFor(
         sounds: sounds,

@@ -152,8 +152,8 @@ void main() {
     testWidgets('body scroll dismisses the keyboard', (tester) async {
       await tester.pumpWidget(buildWidget());
 
-      final scrollView = tester.widget<SingleChildScrollView>(
-        find.byType(SingleChildScrollView),
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
       );
       expect(
         scrollView.keyboardDismissBehavior,

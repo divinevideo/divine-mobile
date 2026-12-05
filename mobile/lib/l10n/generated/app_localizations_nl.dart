@@ -8493,6 +8493,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get publishErrorGeneric => 'Er ging iets mis. Probeer het opnieuw.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Dit deel staat online, maar zit nog niet in je serie. Probeer het opnieuw om het toe te voegen.';
+
+  @override
   String get publishErrorRateLimited =>
       'Te veel uploads op dit moment. Wacht even en probeer het opnieuw.';
 
@@ -14947,6 +14951,37 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Door video scrollen om omslagframe te selecteren';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Deel $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Deel $number van $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Hier knippen';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Knip verwijderen';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Knip tussen deel $first en deel $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s-serie';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Een minuut, in delen';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine-video’s duren maximaal 6,3 seconden, dus je minuut wordt geknipt in delen die op volgorde als serie verschijnen. Liever anders knippen? Verschuif of voeg knippen toe in de editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Tags zoeken of toevoegen';

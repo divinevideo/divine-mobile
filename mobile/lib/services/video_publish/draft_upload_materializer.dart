@@ -125,7 +125,9 @@ class DraftUploadMaterializer {
         mergedPath,
         VideoRenderData(
           videoSegments: videoSegments,
-          endTime: VideoEditorConstants.maxDuration,
+          // A 60s recording's draft keeps its minute; see
+          // DivineVideoDraft.maxOutputDuration.
+          endTime: draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
           shouldOptimizeForNetworkUse: true,
         ),
       );

@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Este envio foi interrompido. Quer tentar de novo?",
   "publishErrorAccountChanged": "Este vídeo é de outra conta. Volte para essa conta para publicá-lo.",
   "publishErrorGeneric": "Algo deu errado. Tente novamente.",
+  "publishErrorSeriesEpisodeNotAdded": "Esta parte foi publicada, mas ainda não está na sua série. Tente novamente para adicioná-la.",
   "publishErrorRateLimited": "Muitos envios agora. Espere um momento e tente novamente.",
   "publishErrorUploadSessionExpired": "Sua sessão de envio expirou. Tente novamente.",
   "publishErrorPermissionDenied": "O Divine não tem permissão para enviar. Verifique as permissões do app nas suas configurações e tente novamente.",
@@ -4677,6 +4678,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Descartar alterações da capa",
   "videoMetadataEditCoverConfirmSemanticLabel": "Usar o fotograma selecionado como capa do vídeo",
   "videoMetadataEditCoverStripSemanticLabel": "Percorra o vídeo para selecionar o quadro de capa",
+  "videoMetadataSeriesPartLabel": "Parte {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Parte {number} de {count}",
+  "videoEditorSeriesAddCut": "Cortar aqui",
+  "videoEditorSeriesRemoveCut": "Remover corte",
+  "videoEditorSeriesCutSemanticLabel": "Corte entre a parte {first} e a parte {second}",
+  "videoRecorderSixtySecondsMode": "Série 60s",
+  "videoRecorderSixtySecondsTitle": "Um minuto, em partes",
+  "videoRecorderSixtySecondsSubtitle": "Os vídeos do Divine duram até 6,3 segundos, então o seu minuto é cortado em partes publicadas em ordem como uma série. Quer outros cortes? Mova ou adicione cortes no editor.",
   "userPickerRemoveSelectionSemantics": "Remover {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

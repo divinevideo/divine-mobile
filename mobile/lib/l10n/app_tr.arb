@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Bu yükleme yarıda kaldı. Tekrar denemek ister misin?",
   "publishErrorAccountChanged": "Bu video başka bir hesaba ait. Paylaşmak için o hesaba geri dön.",
   "publishErrorGeneric": "Bir şeyler ters gitti. Lütfen tekrar dene.",
+  "publishErrorSeriesEpisodeNotAdded": "Bu bölüm paylaşıldı ama henüz serinde değil. Eklemek için tekrar dene.",
   "publishErrorRateLimited": "Şu anda çok fazla yükleme var. Biraz bekleyip tekrar dene.",
   "publishErrorUploadSessionExpired": "Yükleme oturumun sona erdi. Lütfen tekrar dene.",
   "publishErrorPermissionDenied": "Divine'in yükleme izni yok. Ayarlarından uygulama izinlerini kontrol edip tekrar dene.",
@@ -4677,6 +4678,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Kapak değişikliklerini iptal et",
   "videoMetadataEditCoverConfirmSemanticLabel": "Seçili kareyi video kapağı olarak kullan",
   "videoMetadataEditCoverStripSemanticLabel": "Kapak karesi seçmek için videoda gezin",
+  "videoMetadataSeriesPartLabel": "Bölüm {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Bölüm {number}/{count}",
+  "videoEditorSeriesAddCut": "Buradan kes",
+  "videoEditorSeriesRemoveCut": "Kesimi kaldır",
+  "videoEditorSeriesCutSemanticLabel": "{first}. ve {second}. bölüm arasındaki kesim",
+  "videoRecorderSixtySecondsMode": "60s Seri",
+  "videoRecorderSixtySecondsTitle": "Bir dakika, bölümler halinde",
+  "videoRecorderSixtySecondsSubtitle": "Divine videoları en fazla 6,3 saniye sürer, bu yüzden dakikan sırayla bir seri olarak paylaşılan bölümlere kesilir. Farklı kesimler mi istiyorsun? Düzenleyicide kesimleri taşı veya yenilerini ekle.",
   "userPickerRemoveSelectionSemantics": "{name} kaldır",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

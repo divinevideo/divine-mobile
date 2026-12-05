@@ -23,6 +23,7 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -4463,6 +4464,7 @@ void main() {
       final creator = testPubkeyFromSeed(1);
       final series = '30005:$creator:9c1d4e2a-series';
       late List<String> steps;
+      late List<Object?> titles;
       late List<(String, String)> appended;
       late VideoPublishService seriesService;
       late Object? signedSeries;
@@ -4507,6 +4509,7 @@ void main() {
           ),
         ).thenAnswer((invocation) async {
           steps.add('publish');
+          titles.add(invocation.namedArguments[#title]);
           signedSeries = invocation.namedArguments[#seriesCoordinate];
           if (!published) return false;
           final onPublished =
@@ -4526,6 +4529,7 @@ void main() {
 
       setUp(() {
         steps = [];
+        titles = [];
         appended = [];
         _setupSuccessfulPublish(
           mockAuthService: mockAuthService,
@@ -4550,6 +4554,7 @@ void main() {
           appendToSeries: (seriesId, episode) async {
             steps.add('append');
             appended.add((seriesId, episode));
+            return true;
           },
         );
       });
@@ -4733,6 +4738,148 @@ void main() {
             onProgress: any(named: 'onProgress'),
           ),
         );
+      });
+
+      group('a 60s recording', () {
+        late List<VideoSeriesPartWindow> cuts;
+        late List<({String draftId, double progress})> reports;
+        late bool inSeries;
+        late VideoPublishService minuteService;
+
+        /// A 12 s render: a full part and a shorter one.
+        DivineVideoDraft minuteDraft() =>
+            draftIn(ExistingVideoSeries(series)).copyWith(
+              finalRenderedClip: _createTestClip().copyWith(
+                duration: const Duration(seconds: 12),
+              ),
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesParts: const {1: VideoSeriesPartDetails(title: 'Part two')},
+            );
+
+        setUp(() {
+          cuts = [];
+          reports = [];
+          inSeries = true;
+          when(
+            () => mockDraftService.getDraftById(any()),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockDraftService.deleteDraft(any()),
+          ).thenAnswer((_) async {});
+          minuteService = VideoPublishService(
+            isDmRestricted: () => false,
+            draftMaterializer: mockDraftMaterializer,
+            uploadManager: mockUploadManager,
+            authService: mockAuthService,
+            videoEventPublisher: mockVideoEventPublisher,
+            blossomService: mockBlossomService,
+            draftService: mockDraftService,
+            onProgressChanged: ({required draftId, required progress}) =>
+                reports.add((draftId: draftId, progress: progress)),
+            appendToSeries: (seriesId, episode) async {
+              steps.add('append');
+              appended.add((seriesId, episode));
+              return inSeries;
+            },
+            cutSeriesPart: (draft, window, partId) async {
+              cuts.add(window);
+              return (
+                clip: _createTestClip().copyWith(
+                  id: partId,
+                  duration: window.duration,
+                ),
+                proofManifestJson: null,
+              );
+            },
+          );
+        });
+
+        test('posts each part as an episode, appended in order', () async {
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(result, isA<PublishSuccess>());
+          expect(cuts, [
+            const VideoSeriesPartWindow(
+              start: Duration.zero,
+              end: Duration(seconds: 6),
+            ),
+            const VideoSeriesPartWindow(
+              start: Duration(seconds: 6),
+              end: Duration(seconds: 12),
+            ),
+          ]);
+          expect(steps, ['publish', 'append', 'publish', 'append']);
+          expect(titles, ['Test Video', 'Part two']);
+          expect(appended.map((append) => append.$1).toSet(), {
+            '$creator:9c1d4e2a-series',
+          });
+          verify(
+            () => mockDraftService.deleteDraft('test_draft_id_part1'),
+          ).called(1);
+          verify(
+            () => mockDraftService.deleteDraft('test_draft_id_part2'),
+          ).called(1);
+        });
+
+        test("fills the series' bar as its parts go out", () async {
+          await minuteService.publishVideo(draft: minuteDraft());
+
+          expect(reports.map((report) => report.draftId).toSet(), {
+            'test_draft_id',
+          });
+          final values = [for (final report in reports) report.progress];
+          expect(values, orderedEquals([...values]..sort()));
+          expect(values, contains(0.5));
+          expect(values.last, 1.0);
+        });
+
+        test('goes no further than a part that failed', () async {
+          stubPublish(published: false);
+
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(result, isA<PublishError>());
+          expect(steps, ['publish']);
+          expect(cuts, hasLength(1));
+        });
+
+        test('stops at a part that is out but not in its series, keeping its '
+            'address for a retry', () async {
+          inSeries = false;
+
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(
+            result,
+            isA<PublishError>().having(
+              (error) => error.kind,
+              'kind',
+              PublishErrorKind.seriesEpisodeNotAdded,
+            ),
+          );
+          expect(steps, ['publish', 'append']);
+          expect(cuts, hasLength(1));
+          final saved =
+              verify(
+                    () => mockDraftService.saveDraft(captureAny()),
+                  ).captured
+                  .cast<DivineVideoDraft>()
+                  .where((d) => d.id == 'test_draft_id');
+          expect(
+            saved.map((draft) => draft.seriesEpisodeNotAdded),
+            contains('34236:$creator:episode-d-tag'),
+          );
+          expect(
+            saved.map((draft) => draft.seriesPartsPublished),
+            everyElement(0),
+          );
+        });
       });
 
       group('while series are off', () {

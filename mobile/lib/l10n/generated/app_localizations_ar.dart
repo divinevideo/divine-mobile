@@ -8464,6 +8464,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get publishErrorGeneric => 'حدث خطأ ما. يرجى المحاولة مرّة أخرى.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'نُشر هذا الجزء، لكنه ليس في سلسلتك بعد. أعد المحاولة لإضافته.';
+
+  @override
   String get publishErrorRateLimited =>
       'عمليات رفع كثيرة جدًا الآن. انتظر قليلًا وحاول مرّة أخرى.';
 
@@ -14876,6 +14880,37 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'التنقل عبر الفيديو لاختيار إطار الغلاف';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'الجزء $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'الجزء $number من $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'قص هنا';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'إزالة القص';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'القص بين الجزء $first والجزء $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'سلسلة 60 ث';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'دقيقة واحدة على أجزاء';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'مدة فيديوهات Divine لا تتجاوز 6.3 ثانية، لذا تُقص دقيقتك إلى أجزاء تُنشر بالترتيب كسلسلة. تريد قصًا مختلفًا؟ حرّك نقاط القص أو أضف المزيد في المحرّر.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'ابحث أو أضف وسوماً';

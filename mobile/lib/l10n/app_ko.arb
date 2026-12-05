@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "업로드가 중단됐어요. 다시 시도할까요?",
   "publishErrorAccountChanged": "이 영상은 다른 계정 거예요. 올리려면 그 계정으로 다시 전환해 주세요.",
   "publishErrorGeneric": "문제가 생겼어요. 다시 시도해주세요.",
+  "publishErrorSeriesEpisodeNotAdded": "이 파트는 올라갔지만 아직 시리즈에 들어가지 않았어요. 다시 시도해서 추가해 주세요.",
   "publishErrorRateLimited": "지금 업로드가 너무 많아요. 잠시 후 다시 시도해주세요.",
   "publishErrorUploadSessionExpired": "업로드 세션이 만료됐어요. 다시 시도해주세요.",
   "publishErrorPermissionDenied": "Divine에 업로드 권한이 없어요. 설정에서 앱 권한을 확인하고 다시 시도해주세요.",
@@ -4230,6 +4231,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "커버 변경 사항 취소",
   "videoMetadataEditCoverConfirmSemanticLabel": "선택한 프레임을 동영상 커버로 사용",
   "videoMetadataEditCoverStripSemanticLabel": "커버 프레임 선택을 위해 동영상 탐색",
+  "videoMetadataSeriesPartLabel": "파트 {number}",
+  "videoMetadataSeriesPartSemanticLabel": "파트 {number}/{count}",
+  "videoEditorSeriesAddCut": "여기서 자르기",
+  "videoEditorSeriesRemoveCut": "자르기 삭제",
+  "videoEditorSeriesCutSemanticLabel": "파트 {first}와 파트 {second} 사이 자르기",
+  "videoRecorderSixtySecondsMode": "60초 시리즈",
+  "videoRecorderSixtySecondsTitle": "1분을 파트로 나눠서",
+  "videoRecorderSixtySecondsSubtitle": "Divine 영상은 최대 6.3초라서, 1분 영상은 파트로 잘려 시리즈로 순서대로 게시돼요. 다르게 자르고 싶다면 편집기에서 자르기를 옮기거나 추가해 보세요.",
   "userPickerRemoveSelectionSemantics": "{name} 제거",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

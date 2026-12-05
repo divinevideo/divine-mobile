@@ -8562,6 +8562,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Etwas ist schiefgelaufen. Bitte versuch es erneut.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Dieser Teil ist online, aber noch nicht in deiner Serie. Versuch es noch mal, um ihn hinzuzufügen.';
+
+  @override
   String get publishErrorRateLimited =>
       'Zu viele Uploads gerade. Warte einen Moment und versuch es erneut.';
 
@@ -15036,6 +15040,37 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Durch Video scrollen, um Cover-Frame auszuwählen';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Teil $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Teil $number von $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Hier schneiden';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Schnitt entfernen';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Schnitt zwischen Teil $first und Teil $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Serie';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Eine Minute, in Teilen';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine-Videos dauern höchstens 6,3 Sekunden. Deine Minute wird darum in Teile geschnitten, die der Reihe nach als Serie erscheinen. Lieber anders schneiden? Verschieb oder ergänze die Schnitte im Editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Tags suchen oder hinzufügen';

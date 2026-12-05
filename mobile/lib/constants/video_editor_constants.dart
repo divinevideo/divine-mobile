@@ -82,6 +82,10 @@ class VideoEditorConstants {
   /// Unique history key for timeline marker positions.
   static const String timelineMarkersStateHistoryKey = 'timelineMarkers';
 
+  /// Unique history key for where a 60s recording is cut into its parts,
+  /// in milliseconds of the rendered video.
+  static const String seriesCutsStateHistoryKey = 'seriesCuts';
+
   /// Unique history key for the caption track (burn-in flag, preset,
   /// language, custom style, cues).
   static const String captionsStateHistoryKey = 'captions';
@@ -139,7 +143,25 @@ class VideoEditorConstants {
   static const bool enableTagLimit = false;
 
   /// Maximum recording duration for videos.
+  ///
+  /// Also the longest a single post plays: a longer 60s recording goes out
+  /// as a series of parts no longer than this, see [seriesMaxDuration].
   static const maxDuration = Duration(seconds: 6, milliseconds: 300);
+
+  /// The longest recording the 60s mode takes. It is posted as a series
+  /// whose episodes are parts of at most [maxDuration], cut where the user
+  /// placed the cuts or every [seriesPartDuration] by default.
+  static const seriesMaxDuration = Duration(seconds: 60);
+
+  /// How often a 60s recording is cut by default: a full minute makes ten
+  /// parts of the same length, where cutting at [maxDuration] would leave a
+  /// short tenth part. The last part takes the rest, up to [maxDuration].
+  static const seriesPartDuration = Duration(seconds: 6);
+
+  /// The shortest part a series posts: a cut closer than this to another is
+  /// dropped, and a last part this short shares the time of the part before
+  /// it instead, so no episode plays as a glitch.
+  static const seriesMinPartDuration = Duration(milliseconds: 500);
 
   /// The most a stabilized clip zooms in to hide the borders that steadying
   /// exposes (#9847). Design asked for 10–15 %; where a clip would need more,

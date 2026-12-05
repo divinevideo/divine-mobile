@@ -14126,6 +14126,12 @@ abstract class AppLocalizations {
   /// **'Something went wrong. Please try again.'**
   String get publishErrorGeneric;
 
+  /// Upload error when one part of a 60-second recording posted as a series went out but could not be added to the series. Retrying adds it without posting it again.
+  ///
+  /// In en, this message translates to:
+  /// **'This part is up, but it\'s not in your series yet. Try again to add it.'**
+  String get publishErrorSeriesEpisodeNotAdded;
+
   /// No description provided for @publishErrorRateLimited.
   ///
   /// In en, this message translates to:
@@ -25119,6 +25125,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Seek through video to select cover frame'**
   String get videoMetadataEditCoverStripSemanticLabel;
+
+  /// Tab label for one part of a 60-second recording posted as a series. The number is the part's position, not a quantity, so it is passed already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number}'**
+  String videoMetadataSeriesPartLabel(String number);
+
+  /// Screen reader label of a part tab, for example 'Part 2 of 10'. The numbers are a position and a total, not quantities, so they are passed already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'Part {number} of {count}'**
+  String videoMetadataSeriesPartSemanticLabel(String number, String count);
+
+  /// Button in the editor of a 60-second recording, which is posted as a series of short parts. It cuts the video into a new part at the playhead.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut here'**
+  String get videoEditorSeriesAddCut;
+
+  /// Button in the editor of a 60-second recording, shown instead of 'Cut here' while the playhead sits on a cut. It joins the two parts beside the cut.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cut'**
+  String get videoEditorSeriesRemoveCut;
+
+  /// Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between part 2 and part 3'. The numbers are positions, not quantities, so they are passed already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut between part {first} and part {second}'**
+  String videoEditorSeriesCutSemanticLabel(String first, String second);
+
+  /// Short camera mode label for filming up to a minute that posts as a series of short parts, one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'60s Series'**
+  String get videoRecorderSixtySecondsMode;
+
+  /// Title of the sheet shown the first time the user opens the 60-second recording mode.
+  ///
+  /// In en, this message translates to:
+  /// **'A minute, in parts'**
+  String get videoRecorderSixtySecondsTitle;
+
+  /// Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into parts of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine posts run up to 6.3 seconds, so your minute is cut into parts that post in order as a series. Want different cuts? Move or add them in the editor.'**
+  String get videoRecorderSixtySecondsSubtitle;
 
   /// No description provided for @videoMetadataTagsPickerSearchHint.
   ///

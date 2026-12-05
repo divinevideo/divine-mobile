@@ -6,16 +6,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_library_button.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_mode_selector.dart';
 
-/// The modes the wheel offers when the account may not send private
-/// messages: Together rooms run on them, so every invite would fail.
-final List<VideoRecorderMode> _modesWithoutTogether = [
+/// The modes the wheel offers.
+///
+/// Together needs an account that may send private messages: its rooms run
+/// on them, so every invite would fail. 60s needs series, since it posts as
+/// one (#8105).
+List<VideoRecorderMode> _offeredModes({
+  required bool together,
+  required bool sixtySeconds,
+}) => [
   for (final mode in VideoRecorderMode.values)
-    if (mode != VideoRecorderMode.together) mode,
+    if (switch (mode) {
+      VideoRecorderMode.together => together,
+      VideoRecorderMode.sixtySeconds => sixtySeconds,
+      _ => true,
+    })
+      mode,
 ];
 
 /// Bottom bar with the recorder mode selector wheel and library button.
@@ -32,8 +45,13 @@ class VideoRecorderBottomBar extends ConsumerWidget {
       ),
     );
     final dmRestricted = ref.watch(isDmRestrictedProvider);
-    if (dmRestricted && state.recorderMode == VideoRecorderMode.together) {
-      // Together as the last mode used, before the account was restricted.
+    final seriesOn = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.videoSeries),
+    );
+    if ((dmRestricted && state.recorderMode == VideoRecorderMode.together) ||
+        (!seriesOn && state.recorderMode == VideoRecorderMode.sixtySeconds)) {
+      // The last mode used, from before the account was restricted or
+      // series were turned off.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
         context.read<VideoRecorderBloc>().addIfOpen(
@@ -59,9 +77,10 @@ class VideoRecorderBottomBar extends ConsumerWidget {
               alignment: .center,
               children: [
                 VideoRecorderModeSelectorWheel(
-                  modes: dmRestricted
-                      ? _modesWithoutTogether
-                      : VideoRecorderMode.values,
+                  modes: _offeredModes(
+                    together: !dmRestricted,
+                    sixtySeconds: seriesOn,
+                  ),
                   selectedMode: state.recorderMode,
                   onModeChanged: (mode) => context
                       .read<VideoRecorderBloc>()

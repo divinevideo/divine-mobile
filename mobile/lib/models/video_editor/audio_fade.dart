@@ -27,12 +27,13 @@ double audioFadeGain({
 }
 
 /// Where the exported video ends: the transition-shortened length of
-/// [clips], capped at [VideoEditorConstants.maxDuration] like the render.
-Duration renderedAudioEnd(List<DivineVideoClip> clips) {
+/// [clips], capped at [maxOutputDuration] like the render.
+Duration renderedAudioEnd(
+  List<DivineVideoClip> clips, {
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+}) {
   final output = renderedOutputDuration(clips);
-  return output > VideoEditorConstants.maxDuration
-      ? VideoEditorConstants.maxDuration
-      : output;
+  return output > maxOutputDuration ? maxOutputDuration : output;
 }
 
 /// Where a sound placed from [startTime] to [endTime] stops sounding, and so

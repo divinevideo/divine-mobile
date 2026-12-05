@@ -8534,6 +8534,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get publishErrorGeneric => 'Нещо се обърка. Опитай пак.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Тази част е публикувана, но още не е в поредицата ти. Опитай пак, за да я добавиш.';
+
+  @override
   String get publishErrorRateLimited =>
       'Твърде много качвания в момента. Изчакай малко и опитай пак.';
 
@@ -14999,6 +15003,37 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Превърти видеото, за да избереш кадър за корица';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Част $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Част $number от $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Срежи тук';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Премахни среза';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Срез между част $first и част $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s поредица';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Една минута, на части';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Видеата в Divine са до 6,3 секунди, затова минутата ти се нарязва на части, които се публикуват подред като поредица. Искаш други срезове? Премести или добави срезове в редактора.';
 
   @override
   String get videoMetadataTagsPickerSearchHint =>

@@ -8409,6 +8409,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get publishErrorGeneric => 'Có gì đó không ổn. Vui lòng thử lại.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Phần này đã được đăng nhưng chưa có trong loạt video của bạn. Hãy thử lại để thêm vào.';
+
+  @override
   String get publishErrorRateLimited =>
       'Hiện đang có quá nhiều lượt tải lên. Chờ một chút rồi thử lại.';
 
@@ -14820,6 +14824,37 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Tua video để chọn khung hình làm ảnh bìa';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Phần $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Phần $number/$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Cắt ở đây';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Bỏ điểm cắt';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Điểm cắt giữa phần $first và phần $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Loạt 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Một phút, chia thành phần';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine dài tối đa 6,3 giây, nên một phút của bạn được cắt thành các phần và đăng theo thứ tự thành một loạt. Muốn cắt khác? Hãy di chuyển hoặc thêm điểm cắt trong trình chỉnh sửa.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Tìm hoặc thêm thẻ';

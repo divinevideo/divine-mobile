@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Cet envoi a été interrompu. Tu veux réessayer ?",
   "publishErrorAccountChanged": "Cette vidéo appartient à un autre compte. Reviens sur ce compte pour la publier.",
   "publishErrorGeneric": "Un problème est survenu. Réessaie.",
+  "publishErrorSeriesEpisodeNotAdded": "Cette partie est en ligne, mais elle n'est pas encore dans ta série. Réessaie pour l'ajouter.",
   "publishErrorRateLimited": "Trop d'envois en ce moment. Réessaie dans un instant.",
   "publishErrorUploadSessionExpired": "Ta session d'envoi a expiré. Réessaie.",
   "publishErrorPermissionDenied": "Divine n'a pas l'autorisation d'envoyer. Vérifie les autorisations de l'application dans tes réglages et réessaie.",
@@ -4677,6 +4678,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Ignorer les modifications de la couverture",
   "videoMetadataEditCoverConfirmSemanticLabel": "Utiliser l’image sélectionnée comme couverture vidéo",
   "videoMetadataEditCoverStripSemanticLabel": "Faire défiler la vidéo pour sélectionner l'image de couverture",
+  "videoMetadataSeriesPartLabel": "Partie {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Partie {number} sur {count}",
+  "videoEditorSeriesAddCut": "Couper ici",
+  "videoEditorSeriesRemoveCut": "Supprimer la coupe",
+  "videoEditorSeriesCutSemanticLabel": "Coupe entre la partie {first} et la partie {second}",
+  "videoRecorderSixtySecondsMode": "Série 60s",
+  "videoRecorderSixtySecondsTitle": "Une minute, en parties",
+  "videoRecorderSixtySecondsSubtitle": "Les vidéos Divine durent 6,3 secondes maximum, alors ta minute est coupée en parties publiées dans l’ordre comme une série. Envie d’autres coupes ? Déplace-les ou ajoutes-en dans l’éditeur.",
   "userPickerRemoveSelectionSemantics": "Retirer {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

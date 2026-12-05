@@ -45,6 +45,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// selection never snaps. Whether it snaps, off until the user turns it
   /// on, is remembered in [sharedPreferences]. [canChangeLength] lets the loop be shorter than
   /// the longest video.
+  /// [maxDuration] is the longest the video plays: one video's
+  /// [VideoEditorConstants.maxDuration], or a 60s recording's minute.
   AudioTimingCubit({
     required AudioEvent sound,
     AudioClipPlayer? clipPlayer,
@@ -52,7 +54,9 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     SoundRhythmService? rhythmService,
     SharedPreferences? sharedPreferences,
     this.canChangeLength = false,
+    Duration maxDuration = VideoEditorConstants.maxDuration,
   }) : _sound = sound,
+       _maxDuration = maxDuration,
        _clipPlayer = clipPlayer ?? AudioClipPlayer(),
        _proVideoEditor = proVideoEditor ?? ProVideoEditor.instance,
        _rhythmService = rhythmService,
@@ -64,6 +68,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
        );
 
   final AudioEvent _sound;
+  final Duration _maxDuration;
   final AudioClipPlayer _clipPlayer;
   final ProVideoEditor _proVideoEditor;
   final SoundRhythmService? _rhythmService;
@@ -98,14 +103,13 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// loop is hardly music any more.
   static const double shortestLoopSecs = 1;
 
-  /// Maximum video duration in seconds.
-  static double get _maxDurationSecs =>
-      VideoEditorConstants.maxDuration.inMilliseconds / 1000.0;
+  /// The longest the video plays, in seconds.
+  double get maxDurationSecs => _maxDuration.inMilliseconds / 1000.0;
 
   /// Seconds of the sound the video plays at its longest: the sound's
   /// (average) speed times the maximum video duration. The loop is at most
   /// this long, and this long unless [canChangeLength].
-  double get selectionSecs => _maxDurationSecs * _sound.averageSpeed;
+  double get selectionSecs => maxDurationSecs * _sound.averageSpeed;
 
   /// Seconds of the sound the user set the loop to: what they chose, or
   /// [selectionSecs] until they do. Near the sound's end less of it plays;

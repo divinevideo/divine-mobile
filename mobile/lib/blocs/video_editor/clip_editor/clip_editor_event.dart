@@ -24,6 +24,42 @@ class ClipEditorInitialized extends ClipEditorEvent {
   List<Object?> get props => [clips];
 }
 
+/// The session's export now stops at [maxOutputDuration]: a 60s recording
+/// edits a minute, posted as a series of parts.
+class ClipEditorMaxOutputDurationChanged extends ClipEditorEvent {
+  const ClipEditorMaxOutputDurationChanged(this.maxOutputDuration);
+
+  final Duration maxOutputDuration;
+
+  @override
+  List<Object?> get props => [maxOutputDuration];
+}
+
+/// The series of this session is now cut into parts at [cuts], positions
+/// in the rendered video. Sent when a restored draft brings its cuts and
+/// when undo or redo puts earlier ones back; see [ClipEditorSeriesCutsEdited]
+/// for the user's own edits.
+class ClipEditorSeriesCutsChanged extends ClipEditorEvent {
+  const ClipEditorSeriesCutsChanged(this.cuts);
+
+  final List<Duration> cuts;
+
+  @override
+  List<Object?> get props => [cuts];
+}
+
+/// The user moved, added or removed a cut, leaving the series cut at
+/// [cuts]. Unlike [ClipEditorSeriesCutsChanged] this is an edit, which goes
+/// into the editor's undo history.
+class ClipEditorSeriesCutsEdited extends ClipEditorEvent {
+  const ClipEditorSeriesCutsEdited(this.cuts);
+
+  final List<Duration> cuts;
+
+  @override
+  List<Object?> get props => [cuts];
+}
+
 /// Remove a clip by its ID.
 class ClipEditorClipRemoved extends ClipEditorEvent {
   const ClipEditorClipRemoved(this.clipId);
