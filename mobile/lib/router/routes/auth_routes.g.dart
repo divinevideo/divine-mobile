@@ -99,6 +99,7 @@ mixin $LoginOptionsRouteData on GoRouteData {
       LoginOptionsRouteData(
         email: state.uri.queryParameters['email'],
         error: state.uri.queryParameters['error'],
+        recovery: state.uri.queryParameters['recovery'],
       );
 
   LoginOptionsRouteData get _self => this as LoginOptionsRouteData;
@@ -109,6 +110,7 @@ mixin $LoginOptionsRouteData on GoRouteData {
     queryParams: {
       if (_self.email != null) 'email': _self.email,
       if (_self.error != null) 'error': _self.error,
+      if (_self.recovery != null) 'recovery': _self.recovery,
     },
   );
 
