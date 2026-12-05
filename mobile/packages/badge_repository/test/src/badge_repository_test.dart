@@ -5627,12 +5627,34 @@ void main() {
             ],
           });
 
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: any(named: 'useCache'),
+              maxCollectedEvents: any(named: 'maxCollectedEvents'),
+            ),
+          ).thenAnswer(
+            (call) async => QueryResult(
+              events: await nostrClient.queryEvents(
+                call.positionalArguments.single as List<Filter>,
+              ),
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
           final coordinates = await repository.loadCoordinatesAwardedTo(
             _pubkey(2),
           );
 
           expect(coordinates, {ownCoordinate});
           expect(callCounts, {'issuedTo:${_pubkey(2)}': 1});
+          verify(
+            () => nostrClient.readEvents(
+              any(),
+              useCache: false,
+              maxCollectedEvents: 100,
+            ),
+          ).called(1);
         },
       );
 
@@ -5642,6 +5664,22 @@ void main() {
           const QueryResult(
             events: [],
             endedBy: QueryEnd.settledEarly,
+          ),
+        ),
+        (
+          'missed a readable relay',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            unsentNetworkRelayCount: 1,
+          ),
+        ),
+        (
+          'left a relay unanswered',
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            unansweredRelayCount: 1,
           ),
         ),
         (
@@ -5658,6 +5696,7 @@ void main() {
           when(
             () => nostrClient.readEvents(
               any(),
+              useCache: any(named: 'useCache'),
               maxCollectedEvents: any(named: 'maxCollectedEvents'),
             ),
           ).thenAnswer((_) async => result);

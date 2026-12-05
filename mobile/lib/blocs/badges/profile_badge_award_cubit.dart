@@ -32,22 +32,16 @@ class ProfileBadgeAwardCubit extends Cubit<ProfileBadgeAwardState>
       ),
     );
     try {
-      // The created-badge rollup reads a capped window of every award the
-      // viewer published, so an older award to this person can fall outside
-      // it. The recipient-scoped read keeps such a badge marked as held.
+      // Only the recipient-scoped read decides what the person holds: it is
+      // signature-verified and refuses an incomplete answer, while the
+      // created-badge rollup is a capped, unverified window used for counts.
       final badgesRead = _repository.loadCreatedBadges();
       final heldRead = _repository.loadCoordinatesAwardedTo(_recipientPubkey);
       // Future.wait rethrows the first original error, which keeps a
       // reportable one reportable; Record.wait would wrap it.
       await Future.wait<Object>([badgesRead, heldRead]);
       final badges = await badgesRead;
-      final heldCoordinates = await heldRead;
-      final awardedCoordinates = {
-        ...heldCoordinates,
-        for (final badge in badges)
-          if (badge.recipientPubkeys.contains(_recipientPubkey))
-            badge.coordinate,
-      };
+      final awardedCoordinates = await heldRead;
       emitIfOpen(
         state.copyWith(
           status: ProfileBadgeAwardStatus.loaded,

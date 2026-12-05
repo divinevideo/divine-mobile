@@ -85,6 +85,33 @@ void main() {
       );
 
       blocTest<ProfileBadgeAwardCubit, ProfileBadgeAwardState>(
+        'leaves a badge awardable when only the unverified rollup lists them',
+        setUp: () {
+          when(() => repository.loadCreatedBadges()).thenAnswer(
+            (_) async => [
+              _created('night-owl', recipients: {_recipient}),
+            ],
+          );
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        skip: 1,
+        expect: () => [
+          isA<ProfileBadgeAwardState>()
+              .having(
+                (state) => state.status,
+                'status',
+                ProfileBadgeAwardStatus.loaded,
+              )
+              .having(
+                (state) => state.awardedCoordinates,
+                'awardedCoordinates',
+                isEmpty,
+              ),
+        ],
+      );
+
+      blocTest<ProfileBadgeAwardCubit, ProfileBadgeAwardState>(
         'emits failure when the recipient-scoped read fails',
         setUp: () {
           when(
@@ -112,6 +139,9 @@ void main() {
               _created('night-owl', recipients: {testPubkeyFromSeed(8)}),
             ],
           );
+          when(
+            () => repository.loadCoordinatesAwardedTo(_recipient),
+          ).thenAnswer((_) async => {_heldCoordinate});
         },
         build: buildCubit,
         act: (cubit) => cubit.load(),

@@ -2656,8 +2656,8 @@ class BadgeRepository {
   /// signature-verified awards count.
   ///
   /// Throws [StateError] if there is no current pubkey, and
-  /// [BadgeReadIncompleteException] when the relays did not finish the read
-  /// or may have capped it: a caller deciding whether to award again must
+  /// [BadgeReadIncompleteException] when a readable relay did not finish the
+  /// read or the read may have been capped: a caller deciding whether to award again must
   /// not mistake a missing answer for "not awarded".
   Future<Set<String>> loadCoordinatesAwardedTo(
     String recipientPubkey, {
@@ -2673,9 +2673,16 @@ class BadgeRepository {
           limit: limit,
         ),
       ],
+      // A cached row merged in could trim a live award out of the batch.
+      useCache: false,
       maxCollectedEvents: limit,
     );
-    if (!result.isComplete || result.hasCapEvidence) {
+    // `isComplete` covers only the relays that took the request; one that
+    // could not take it may hold the award.
+    if (!result.isComplete ||
+        result.hasCapEvidence ||
+        result.unsentNetworkRelayCount > 0 ||
+        result.unansweredRelayCount > 0) {
       throw const BadgeReadIncompleteException(
         'Awards to this recipient could not be completely loaded',
       );

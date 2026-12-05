@@ -86,6 +86,11 @@ void main() {
               _created('Night Owl'),
             ],
           );
+          when(
+            () => repository.loadCoordinatesAwardedTo(syntheticTestPubkey),
+          ).thenAnswer(
+            (_) async => {_created('Scene Stealer').coordinate},
+          );
 
           await tester.pumpWidget(buildSubject());
           await tester.pumpAndSettle();
