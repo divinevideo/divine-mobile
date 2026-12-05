@@ -6,7 +6,6 @@ import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/draft_summary.dart';
@@ -36,7 +35,7 @@ final dmDraftPickerProvider = Provider<DmDraftPicker>(
 
 /// Lists the drafts that can be sent; picking one asks to confirm what is
 /// shared, as sharing from the library does, and queues it for
-/// [recipientPubkey].
+/// [recipientPubkey], which in a note to yourself is the person's own key.
 ///
 /// The list stays open behind the confirmation, so cancelling returns to it;
 /// it closes once the draft is queued, which puts its bubble in the chat.
@@ -46,8 +45,6 @@ Future<void> showDmDraftPicker(
   required String recipientPubkey,
   required String recipientName,
 }) => runDraftDmShareSession(context, ref, (owner, ownsSession) async {
-  if (pubkeysEqual(owner, recipientPubkey)) return;
-
   final draftStorageService = ref.read(draftStorageServiceProvider);
   final database = ref.read(databaseProvider);
   await VineBottomSheet.show<void>(
