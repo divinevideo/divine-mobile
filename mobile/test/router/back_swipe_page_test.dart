@@ -187,6 +187,7 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
+
     testWidgets(
       'holds a swipe until a fading page above has finished closing',
       (tester) async {
