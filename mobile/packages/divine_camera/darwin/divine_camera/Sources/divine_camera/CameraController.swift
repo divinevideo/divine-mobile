@@ -535,10 +535,11 @@ class CameraController: NSObject {
     private var pictureFocusLocked = false
     private var pictureWhiteBalanceLocked = false
     private var pictureWhiteBalanceMode = CameraController.whiteBalanceAuto
-    /// The ISO and exposure duration manual exposure holds, or nil for auto
-    /// exposure. It replaces the bias, the exposure lock, the low-light boost
-    /// and auto flash.
-    private var pictureManualExposure: (iso: Float, duration: CMTime)?
+    /// The ISO and exposure duration the user chose for manual exposure,
+    /// kept across device changes. It replaces the bias, the exposure lock,
+    /// the low-light boost and auto flash.
+    private var manualExposureSetting = ManualExposureSetting()
+    private var pictureManualExposure: ManualExposure? { manualExposureSetting.chosen }
     /// The lens position (0 near to 1 far) manual focus holds, or nil for
     /// autofocus. It replaces the focus lock.
     private var pictureManualFocusPosition: Float?
@@ -3096,7 +3097,7 @@ class CameraController: NSObject {
         pictureFocusLocked = false
         pictureExposureLocked = false
         pictureManualFocusPosition = nil
-        pictureManualExposure = nil
+        manualExposureSetting.clear()
 
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
 
@@ -3179,7 +3180,7 @@ class CameraController: NSObject {
         
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
         pictureExposureLocked = false
-        pictureManualExposure = nil
+        manualExposureSetting.clear()
 
         do {
             try device.lockForConfiguration()
@@ -3207,7 +3208,7 @@ class CameraController: NSObject {
         pictureFocusLocked = false
         pictureExposureLocked = false
         pictureManualFocusPosition = nil
-        pictureManualExposure = nil
+        manualExposureSetting.clear()
         
         guard let device = videoDevice else { return false }
         
@@ -3286,11 +3287,14 @@ class CameraController: NSObject {
     ) -> [String: Any]? {
         #if os(iOS)
         guard let device = videoDevice else { return nil }
-        pictureManualExposure = manualExposure.flatMap {
-            requestedManualExposure($0, device: device)
-        }
+        manualExposureSetting.write(
+            manualExposure,
+            ranges: manualExposureRanges(of: device),
+            metered: ManualExposure(iso: device.iso, duration: device.exposureDuration)
+        )
         pictureManualFocusPosition = manualFocus.flatMap {
-            requestedManualFocusPosition($0, device: device)
+            ManualFocusPosition.repeated(in: $0, chosen: pictureManualFocusPosition)
+                ?? requestedManualFocusPosition($0, device: device)
         }
         pictureManualWhiteBalance = manualWhiteBalance.flatMap {
             requestedManualWhiteBalance($0, device: device)
@@ -3388,7 +3392,7 @@ class CameraController: NSObject {
         pictureFocusLocked = false
         pictureWhiteBalanceLocked = false
         pictureWhiteBalanceMode = Self.whiteBalanceAuto
-        pictureManualExposure = nil
+        manualExposureSetting.clear()
         pictureManualFocusPosition = nil
         pictureManualWhiteBalance = nil
     }
@@ -3402,11 +3406,8 @@ class CameraController: NSObject {
             "isWhiteBalanceLocked": pictureWhiteBalanceLocked,
             "whiteBalanceMode": pictureWhiteBalanceMode,
         ]
-        if let manual = pictureManualExposure {
-            settings["manualExposure"] = [
-                "iso": Double(manual.iso),
-                "exposureDurationUs": Self.microseconds(manual.duration),
-            ]
+        if let manual = shownManualExposure() {
+            settings["manualExposure"] = ManualExposureSetting.map(of: manual)
         }
         if let position = pictureManualFocusPosition {
             settings["manualFocus"] = ["position": Double(position)]
@@ -3439,9 +3440,9 @@ class CameraController: NSObject {
                 state["minIso"] = Double(format.minISO)
                 state["maxIso"] = Double(format.maxISO)
                 state["minExposureDurationUs"] =
-                    Self.microseconds(format.minExposureDuration, roundingUp: true)
+                    ManualExposureSetting.microseconds(format.minExposureDuration, roundingUp: true)
                 state["maxExposureDurationUs"] =
-                    Self.microseconds(Self.manualExposureCeiling(of: format))
+                    ManualExposureSetting.microseconds(Self.manualExposureCeiling(of: format))
             }
             state["isManualFocusSupported"] =
                 device.isLockingFocusWithCustomLensPositionSupported
@@ -3452,17 +3453,19 @@ class CameraController: NSObject {
         return state
     }
 
-    /// A duration in whole microseconds, as Dart carries it. Rounding a
-    /// lower bound up keeps it inside the range when it comes back.
-    private static func microseconds(_ time: CMTime, roundingUp: Bool = false) -> Int {
-        let us = CMTimeGetSeconds(time) * 1_000_000
-        guard us.isFinite else { return 0 }
-        return Int(roundingUp ? us.rounded(.up) : us.rounded(.down))
+    /// The manual exposure Dart is shown: what the bound device runs, the
+    /// choice staying for a device that reaches it.
+    private func shownManualExposure() -> ManualExposure? {
+        #if os(iOS)
+        return manualExposureSetting.shown(on: videoDevice.flatMap(manualExposureRanges(of:)))
+        #else
+        return manualExposureSetting.chosen
+        #endif
     }
 
-    private static func describe(_ exposure: (iso: Float, duration: CMTime)?) -> String {
+    private static func describe(_ exposure: ManualExposure?) -> String {
         guard let exposure else { return "auto" }
-        return "ISO \(exposure.iso) \(microseconds(exposure.duration))us"
+        return "ISO \(exposure.iso) \(ManualExposureSetting.microseconds(exposure.duration))us"
     }
 
     #if os(iOS)
@@ -3490,35 +3493,17 @@ class CameraController: NSObject {
         CMTimeMinimum(format.maxExposureDuration, maxManualExposureDuration)
     }
 
-    /// The manual exposure [request] asks [device] for, its missing values
-    /// taken from what auto exposure metered, or nil when the device has no
-    /// custom exposure.
-    private func requestedManualExposure(
-        _ request: [String: Any],
-        device: AVCaptureDevice
-    ) -> (iso: Float, duration: CMTime)? {
+    /// [device]'s manual exposure ranges in its active format, or nil when it
+    /// has no custom exposure.
+    private func manualExposureRanges(of device: AVCaptureDevice) -> ManualExposureRanges? {
         guard device.isExposureModeSupported(.custom) else { return nil }
-        let iso = (request["iso"] as? Double).map(Float.init) ?? device.iso
-        let duration = (request["exposureDurationUs"] as? Double).map {
-            CMTime(value: CMTimeValue($0.rounded()), timescale: 1_000_000)
-        } ?? device.exposureDuration
-        return clampedManualExposure(iso: iso, duration: duration, format: device.activeFormat)
-    }
-
-    /// [iso] and [duration] within [format]'s ranges. Values outside them
-    /// raise an exception in `setExposureModeCustom`.
-    private func clampedManualExposure(
-        iso: Float,
-        duration: CMTime,
-        format: AVCaptureDevice.Format
-    ) -> (iso: Float, duration: CMTime) {
-        let clampedIso = min(max(iso, format.minISO), format.maxISO)
-        let longest = Self.manualExposureCeiling(of: format)
-        let shortest = CMTimeMinimum(format.minExposureDuration, longest)
-        let clampedDuration = duration.isNumeric
-            ? CMTimeMinimum(CMTimeMaximum(duration, shortest), longest)
-            : longest
-        return (clampedIso, clampedDuration)
+        let format = device.activeFormat
+        return ManualExposureRanges(
+            minISO: format.minISO,
+            maxISO: format.maxISO,
+            minDuration: format.minExposureDuration,
+            maxDuration: Self.manualExposureCeiling(of: format)
+        )
     }
 
     /// The lens position [request] asks for, or where autofocus has the lens
@@ -3562,15 +3547,7 @@ class CameraController: NSObject {
         do {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
-            let manualExposure = pictureManualExposure.flatMap { manual in
-                device.isExposureModeSupported(.custom)
-                    ? clampedManualExposure(
-                        iso: manual.iso,
-                        duration: manual.duration,
-                        format: device.activeFormat
-                    )
-                    : nil
-            }
+            let manualExposure = manualExposureSetting.applied(on: manualExposureRanges(of: device))
             device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
             let holdsLocks = meteringGate.isSettled
             if let manualExposure {

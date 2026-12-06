@@ -287,10 +287,12 @@ class CameraController(
     private var pictureFocusLocked: Boolean = false
     private var pictureWhiteBalanceLocked: Boolean = false
     private var pictureWhiteBalanceMode: String = WHITE_BALANCE_AUTO
-    // The ISO and exposure time manual exposure holds, or null for auto
-    // exposure. It turns auto exposure off, and with it exposure
+    // The ISO and exposure time the user chose for manual exposure, kept
+    // across lens changes. It turns auto exposure off, and with it exposure
     // compensation, the exposure lock, the low-light boost and auto flash.
-    private var pictureManualExposure: ManualExposure? = null
+    private val manualExposureSetting = ManualExposureSetting()
+    private val pictureManualExposure: ManualExposure?
+        get() = manualExposureSetting.chosen
     // The lens position manual focus holds, from near (0) to far (1), or null
     // for autofocus. It replaces the focus lock.
     private var pictureManualFocusPosition: Float? = null
@@ -2660,8 +2662,15 @@ class CameraController(
         val info = Camera2CameraInfo.from(cam.cameraInfo)
         val focusWasLocked = pictureFocusLocked || pictureManualFocusPosition != null
 
-        pictureManualExposure = manualExposure?.let { requestedManualExposure(it, info) }
-        pictureManualFocusPosition = manualFocus?.let { requestedManualFocusPosition(it, info) }
+        manualExposureSetting.write(
+            manualExposure,
+            manualExposureRanges(info),
+            metered = ManualExposure(currentIso, currentExposureTime)
+        )
+        pictureManualFocusPosition = manualFocus?.let {
+            repeatedFocusPosition(it, pictureManualFocusPosition)
+                ?: requestedManualFocusPosition(it, info)
+        }
         pictureExposureOffset = appliedExposureOffset(exposureOffset, cam.cameraInfo.exposureState)
         pictureExposureLocked = exposureLocked &&
             pictureManualExposure == null &&
@@ -2853,7 +2862,7 @@ class CameraController(
         pictureFocusLocked = false
         pictureWhiteBalanceLocked = false
         pictureWhiteBalanceMode = WHITE_BALANCE_AUTO
-        pictureManualExposure = null
+        manualExposureSetting.clear()
         pictureManualFocusPosition = null
         lastFocusPoint = null
     }
@@ -2890,9 +2899,7 @@ class CameraController(
             // A lens without the manual sensor capability (an automatic lens
             // change while zooming) runs auto, and the values come back with
             // a lens that has it.
-            val manualExposure = pictureManualExposure
-                ?.takeIf { isManualExposureAvailable(info) }
-                ?.let { clampedManualExposure(it.iso, it.exposureTimeNs, info) }
+            val manualExposure = manualExposureSetting.appliedOn(manualExposureRanges(info))
             if (manualExposure != null) {
                 options
                     .setCaptureRequestOption(
@@ -3041,7 +3048,7 @@ class CameraController(
         val dropsManualExposure = pictureManualExposure != null
         if (!pictureExposureLocked && !dropsManualExposure && !dropFocus) return
         pictureExposureLocked = false
-        pictureManualExposure = null
+        manualExposureSetting.clear()
         if (dropFocus) {
             pictureFocusLocked = false
             pictureManualFocusPosition = null
@@ -3108,43 +3115,22 @@ class CameraController(
     private fun minimumFocusDistance(info: Camera2CameraInfo): Float =
         info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
 
-    /** [iso] and [exposureTimeNs] kept to [info]'s sensor ranges. */
+    /** [info]'s manual sensor ranges, or null when it has no manual sensor. */
     @SuppressLint("UnsafeOptInUsageError")
-    private fun clampedManualExposure(
-        iso: Int,
-        exposureTimeNs: Long,
-        info: Camera2CameraInfo
-    ): ManualExposure {
+    private fun manualExposureRanges(info: Camera2CameraInfo): ManualExposureRanges? {
+        if (!isManualExposureAvailable(info)) return null
         val isoRange = info.getCameraCharacteristic(
             CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE
-        )
+        ) ?: return null
         val timeRange = info.getCameraCharacteristic(
             CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE
+        ) ?: return null
+        return ManualExposureRanges(
+            isoLower = isoRange.lower,
+            isoUpper = isoRange.upper,
+            exposureTimeLowerNs = timeRange.lower,
+            exposureTimeUpperNs = timeRange.upper,
         )
-        return clampManualExposure(
-            iso = iso,
-            exposureTimeNs = exposureTimeNs,
-            isoLower = isoRange?.lower ?: iso,
-            isoUpper = isoRange?.upper ?: iso,
-            exposureTimeLowerNs = timeRange?.lower ?: exposureTimeNs,
-            exposureTimeUpperNs = timeRange?.upper ?: exposureTimeNs,
-        )
-    }
-
-    /**
-     * The manual exposure [request] asks [info]'s camera for, its missing
-     * values taken from the last metered frame, or null when the camera has
-     * no manual sensor.
-     */
-    private fun requestedManualExposure(
-        request: Map<String, Any?>,
-        info: Camera2CameraInfo
-    ): ManualExposure? {
-        if (!isManualExposureAvailable(info)) return null
-        val iso = (request["iso"] as? Number)?.let { isoOf(it.toDouble()) } ?: currentIso
-        val timeNs = (request["exposureDurationUs"] as? Number)?.let { it.toLong() * 1000 }
-            ?: currentExposureTime
-        return clampedManualExposure(iso, timeNs, info)
     }
 
     /**
@@ -3221,20 +3207,15 @@ class CameraController(
             "isWhiteBalanceLocked" to pictureWhiteBalanceLocked,
             "whiteBalanceMode" to pictureWhiteBalanceMode
         )
-        pictureManualExposure?.let {
-            settings["manualExposure"] = mapOf(
-                "iso" to it.iso.toDouble(),
-                "exposureDurationUs" to microsecondsOf(it.exposureTimeNs)
-            )
+        val exposureRanges = info?.let { manualExposureRanges(it) }
+        // What the bound camera runs; the choice stays for a lens that
+        // reaches it.
+        manualExposureSetting.shownOn(exposureRanges)?.let {
+            settings["manualExposure"] = manualExposureMap(it)
         }
         pictureManualFocusPosition?.let {
             settings["manualFocus"] = mapOf("position" to it.toDouble())
         }
-        val manualExposureSupported = info?.let { isManualExposureAvailable(it) } ?: false
-        val isoRange = info?.takeIf { manualExposureSupported }
-            ?.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
-        val timeRange = info?.takeIf { manualExposureSupported }
-            ?.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
         return mapOf(
             "pictureSettings" to settings,
             "minExposureOffset" to (if (range != null) range.lower * step else 0.0),
@@ -3248,13 +3229,11 @@ class CameraController(
             // A concurrent pair runs without the boost.
             "isLowLightBoostSupported" to
                 (!isDualCameraEnabled && cam?.cameraInfo?.isLowLightBoostSupported == true),
-            "isManualExposureSupported" to manualExposureSupported,
-            "minIso" to (isoRange?.lower?.toDouble() ?: 0.0),
-            "maxIso" to (isoRange?.upper?.toDouble() ?: 0.0),
-            "minExposureDurationUs" to
-                (timeRange?.let { microsecondsOf(it.lower, roundingUp = true) } ?: 0L),
-            "maxExposureDurationUs" to
-                (timeRange?.let { microsecondsOf(maxManualExposureTimeNs(it.upper)) } ?: 0L),
+            "isManualExposureSupported" to (exposureRanges != null),
+            "minIso" to (exposureRanges?.isoLower?.toDouble() ?: 0.0),
+            "maxIso" to (exposureRanges?.isoUpper?.toDouble() ?: 0.0),
+            "minExposureDurationUs" to (exposureRanges?.shortestUs ?: 0L),
+            "maxExposureDurationUs" to (exposureRanges?.longestUs ?: 0L),
             "isManualFocusSupported" to (info?.let { isManualFocusAvailable(it) } ?: false),
             // Android has no color temperature API.
             "isManualWhiteBalanceSupported" to false

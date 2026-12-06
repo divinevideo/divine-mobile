@@ -11,6 +11,11 @@ import 'package:equatable/equatable.dart';
 /// `CameraState.pictureSettings`. The platform clamps both values to the
 /// active camera's range (`CameraPictureCapabilities.minIso` and the like),
 /// and never exposes longer than a frame at 30 fps.
+///
+/// A rebind to a camera with narrower ranges reports what that camera runs,
+/// and keeps the values set for a camera that reaches them. Setting the
+/// reported values back unchanged, as any other picture change does, keeps
+/// them too.
 class CameraManualExposure extends Equatable {
   /// Creates a manual exposure.
   const CameraManualExposure({this.iso, this.exposureDuration});
