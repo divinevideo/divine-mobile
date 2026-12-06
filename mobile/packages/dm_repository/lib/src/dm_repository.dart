@@ -733,12 +733,14 @@ class DmRepository {
     DmPushTickets? pushTickets,
     DmNotifyConfig? notify,
     DmNotifyRequestsDao? notifyRequestsDao,
+    bool Function()? ticketHandoffsEnabled,
     @visibleForTesting
     List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
        _pushTickets = pushTickets,
        _notify = notify,
        _notifyRequests = notifyRequestsDao,
+       _ticketHandoffsEnabled = ticketHandoffsEnabled ?? _neverHandOffTickets,
        _alertRetryDelays = alertRetryDelays,
        _readMarkerDebounceDelay = readMarkerDebounceDelay,
        _readStateRetryDelay = readStateRetryDelay,
@@ -791,6 +793,32 @@ class DmRepository {
   /// The durable retry state of alert requests. Without it no alert is asked
   /// for: a request must be stored before its wrap's delivery is finalized.
   final DmNotifyRequestsDao? _notifyRequests;
+
+  /// Whether hidden ticket handoffs may be queued and sent, sampled per run
+  /// and per delivery. Off unless the app turns it on: how other NIP-17
+  /// clients treat the handoff rumor is not verified yet.
+  final bool Function() _ticketHandoffsEnabled;
+
+  static bool _neverHandOffTickets() => false;
+
+  /// Queued handoffs waiting for their turn on the background delivery tail,
+  /// one at a time so a message sent meanwhile never waits behind them all.
+  final List<String> _handoffDeliveries = <String>[];
+  final Set<String> _resumedHandoffs = <String>{};
+  bool _handoffPumping = false;
+  Completer<void>? _handoffsIdle;
+  Future<int>? _handoffRun;
+  bool _handoffRunAgain = false;
+  StreamSubscription<void>? _handoffTriggers;
+  Timer? _handoffTimer;
+
+  /// Attempts after which a queued handoff that keeps failing is dropped and
+  /// planned again, no sooner than a day after it was first queued.
+  static const int _maxHandoffAttempts = 5;
+
+  /// What a failed handoff row records. Never the error itself: it could
+  /// quote the rumor, and the rumor carries the ticket.
+  static const String _handoffFailedError = 'ticket handoff not delivered';
   final ConversationsDao _conversationsDao;
 
   /// Optional DAO for the durable outgoing-DM queue. When provided,
@@ -1777,6 +1805,9 @@ class DmRepository {
     _reconnectTimer = null;
     _cancelNip04CopyRetries();
     _resetRecipientAlerts();
+    _stopTicketHandoffs();
+    _handoffDeliveries.clear();
+    _resumedHandoffs.clear();
     // Drop a pending read-marker publish and any un-flushed read cursors so
     // they never leak across an account switch. #4977.
     _readMarkerDebounce?.cancel();
@@ -4013,6 +4044,7 @@ class DmRepository {
     _earlyDeletions.clear();
     _cancelNip04CopyRetries();
     _cancelRecipientAlertRetries();
+    _stopTicketHandoffs();
     _resetRecoveryRefusalConfirmationState();
     await _drainRelayReadySubscription?.cancel();
     _drainRelayReadySubscription = null;
@@ -8940,6 +8972,12 @@ class DmRepository {
     }
 
     _refuseStoppedDelivery(row, rumorId);
+
+    // A hidden ticket handoff, never a message: it has its own delivery,
+    // which writes no message and no conversation.
+    if (DmPushTickets.isHandoffQueueRow(row)) {
+      return _deliverHandoffRow(dao: dao, row: row);
+    }
 
     // Idempotent guard: if a concurrent recovery (or the original
     // send's partial-success path) already promoted the recipient
@@ -14520,6 +14558,408 @@ class DmRepository {
         category: LogCategory.system,
       );
     }
+  }
+
+  /// Hands [owner]'s DM push ticket over to the contacts
+  /// [DmPushTickets.planHandoffs] names, each in a hidden gift-wrapped
+  /// kind-30078 rumor with an empty content and the tags
+  /// [DmPushTickets.handoffTags], and returns how many were queued.
+  ///
+  /// Each handoff is a durable row in the outgoing queue, with a recipient
+  /// wrap and a self-wrap, no NIP-04 fallback and no idempotency key. It is
+  /// delivered on the background delivery tail, one at a time, and retried by
+  /// [recoverFullSend] like a message, but it never writes a message or a
+  /// conversation and never asks for an alert. Before it goes out the contact
+  /// must still qualify and the ticket must still be current; otherwise the
+  /// row is dropped.
+  ///
+  /// Does nothing unless the switch is on, [owner] is the signed-in account,
+  /// and the ticket store and the queue are wired. A call while a run is in
+  /// progress makes that run go once more and returns its result.
+  Future<int> handOffTickets(String owner) {
+    final running = _handoffRun;
+    if (running != null) {
+      _handoffRunAgain = true;
+      return running;
+    }
+    final run = () async {
+      var queued = 0;
+      do {
+        _handoffRunAgain = false;
+        queued += await _runTicketHandoffs(owner.toLowerCase());
+      } while (_handoffRunAgain && !_disposed);
+      return queued;
+    }();
+    _handoffRun = run;
+    unawaited(
+      run.whenComplete(() {
+        if (identical(_handoffRun, run)) _handoffRun = null;
+      }),
+    );
+    return run;
+  }
+
+  /// Runs [handOffTickets] for [owner] now, whenever its 1:1 conversations or
+  /// [followChanges] change, and when a resend or the daily limit's window
+  /// falls due, until the account changes or listening stops. Calling it
+  /// again replaces the earlier triggers.
+  void startTicketHandoffs(
+    String owner, {
+    Stream<void> followChanges = const Stream<void>.empty(),
+  }) {
+    final key = owner.toLowerCase();
+    if (_userPubkey.isEmpty || key != _userPubkey.toLowerCase()) return;
+    _stopTicketHandoffs();
+    final conversations = _conversationsDao
+        .watchAllConversations(ownerPubkey: _userPubkey)
+        .map(_handoffConversationSignature)
+        .distinct();
+    _handoffTriggers =
+        Rx.merge<void>([
+          conversations.map((_) {}),
+          followChanges,
+        ]).listen(
+          (_) => unawaited(handOffTickets(key)),
+          onError: (Object error) => Log.warning(
+            'DM push ticket handoff trigger failed: ${error.runtimeType}',
+            category: LogCategory.system,
+          ),
+        );
+  }
+
+  void _stopTicketHandoffs() {
+    unawaited(_handoffTriggers?.cancel());
+    _handoffTriggers = null;
+    _handoffTimer?.cancel();
+    _handoffTimer = null;
+  }
+
+  /// What of a conversation list can change who gets a handoff.
+  static String _handoffConversationSignature(List<ConversationRow> rows) => [
+    for (final row in rows)
+      if (!row.isGroup) '${row.id}:${row.currentUserHasSent}',
+  ].join(',');
+
+  /// Completes once no handoff run is in progress and no queued handoff is
+  /// waiting for delivery.
+  @visibleForTesting
+  Future<void> get ticketHandoffsIdle async {
+    while (true) {
+      final run = _handoffRun;
+      if (run != null) {
+        await run;
+        continue;
+      }
+      final idle = _handoffsIdle;
+      if (idle != null) {
+        await idle.future;
+        continue;
+      }
+      return;
+    }
+  }
+
+  Future<int> _runTicketHandoffs(String owner) async {
+    final tickets = _pushTickets;
+    final dao = _outgoingDmsDao;
+    final service = _messageService;
+    if (tickets == null ||
+        dao == null ||
+        service == null ||
+        _disposed ||
+        !isInitialized ||
+        !_ticketHandoffsEnabled() ||
+        owner != _userPubkey.toLowerCase()) {
+      return 0;
+    }
+    final account = _userPubkey;
+    final generation = _resetGeneration;
+    bool ended() => _ingestSessionEnded(account, generation);
+    try {
+      final inFlight = <String>{};
+      for (final row in await dao.getAllForOwner(account)) {
+        if (!DmPushTickets.isHandoffQueueRow(row) || !_isLiveDelivery(row)) {
+          continue;
+        }
+        if (row.recipientWrapStatus == OutgoingWrapStatus.failed &&
+            row.retryCount >= _maxHandoffAttempts) {
+          await dao.deleteById(row.id);
+          continue;
+        }
+        inFlight.add(row.recipientPubkey.toLowerCase());
+        // A handoff a previous session left pending goes out again once.
+        // Failed ones are the retry sweep's.
+        if (row.recipientWrapStatus == OutgoingWrapStatus.pending &&
+            _resumedHandoffs.add(row.id)) {
+          _scheduleHandoffDelivery(row.id, generation);
+        }
+      }
+      if (ended()) return 0;
+      final plan = await tickets.planHandoffs(owner, inFlight: inFlight);
+      if (ended()) return 0;
+      _scheduleHandoffRerun(owner, plan.nextDueAt);
+      var queued = 0;
+      for (final target in plan.targets) {
+        if (ended() || !_ticketHandoffsEnabled()) break;
+        final ticket = await _pushTicketFor(account, target.peer);
+        if (ticket == null || ended()) continue;
+        final rumor = service.buildRumor(
+          recipientPubkey: target.peer,
+          content: '',
+          eventKind: EventKind.appSpecificData,
+          additionalTags: DmPushTickets.handoffTags(ticket),
+        );
+        final row = OutgoingDm(
+          id: rumor.id,
+          conversationId: DmPushTickets.handoffQueueConversationId(
+            target.peer,
+          ),
+          recipientPubkey: target.peer,
+          content: '',
+          createdAt: rumor.createdAt,
+          rumorEventJson: jsonEncode(rumor.toJson()),
+          messageKind: rumor.kind,
+          recipientWrapStatus: OutgoingWrapStatus.pending,
+          selfWrapStatus: OutgoingWrapStatus.pending,
+          queuedAt: DateTime.now(),
+          ownerPubkey: account,
+          environment: _environment,
+          skipNip04Fallback: true,
+        );
+        await _conversationsDao.runInTransaction(() async {
+          await dao.enqueue(row);
+          await tickets.recordHandoffQueued(
+            owner,
+            target.peer,
+            ticket,
+            resend: target.resend,
+          );
+        });
+        _resumedHandoffs.add(row.id);
+        _scheduleHandoffDelivery(row.id, generation);
+        queued++;
+      }
+      if (queued > 0) {
+        Log.info(
+          'Queued $queued DM push ticket handoff(s)',
+          category: LogCategory.system,
+        );
+      }
+      return queued;
+    } on Object catch (error) {
+      // Only the type: a database error can quote the rumor, which carries
+      // the ticket.
+      Log.warning(
+        'DM push ticket handoff run failed: ${error.runtimeType}',
+        category: LogCategory.system,
+      );
+      return 0;
+    }
+  }
+
+  /// Runs [handOffTickets] again at [dueAt], a Unix second, while triggers
+  /// are running.
+  void _scheduleHandoffRerun(String owner, int? dueAt) {
+    _handoffTimer?.cancel();
+    _handoffTimer = null;
+    if (dueAt == null || _handoffTriggers == null) return;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final delay = Duration(seconds: max(60, dueAt - now));
+    _handoffTimer = Timer(delay, () => unawaited(handOffTickets(owner)));
+  }
+
+  void _scheduleHandoffDelivery(String rowId, int generation) {
+    if (_handoffDeliveries.contains(rowId)) return;
+    _handoffDeliveries.add(rowId);
+    _handoffsIdle ??= Completer<void>();
+    _pumpHandoffs(generation);
+  }
+
+  /// Puts the next queued handoff on the background delivery tail, after
+  /// whatever is already there, and the one after it once that settles.
+  void _pumpHandoffs(int generation) {
+    if (_handoffPumping) return;
+    if (_handoffDeliveries.isEmpty || _resetGeneration != generation) {
+      _handoffDeliveries.clear();
+      final idle = _handoffsIdle;
+      _handoffsIdle = null;
+      idle?.complete();
+      return;
+    }
+    _handoffPumping = true;
+    final rowId = _handoffDeliveries.removeAt(0);
+    final previous = _backgroundDeliveryTail;
+    final delivery = () async {
+      await previous;
+      final dao = _outgoingDmsDao;
+      if (dao == null || _disposed || _resetGeneration != generation) return;
+      await _joinOrStartRecovery(
+        'full:$rowId',
+        () => _deliverQueuedHandoff(dao: dao, rowId: rowId),
+      );
+    }();
+    _backgroundDeliveryTail = delivery;
+    unawaited(
+      delivery.whenComplete(() {
+        _handoffPumping = false;
+        _pumpHandoffs(generation);
+      }),
+    );
+  }
+
+  Future<NIP17SendResult> _deliverQueuedHandoff({
+    required OutgoingDmsDao dao,
+    required String rowId,
+  }) async {
+    try {
+      final row = await dao.getById(rowId);
+      if (row == null ||
+          row.ownerPubkey != _userPubkey ||
+          !_isLiveDelivery(row) ||
+          !DmPushTickets.isHandoffQueueRow(row)) {
+        return const NIP17SendResult.failure('ticket handoff not queued');
+      }
+      return await _deliverHandoffRow(dao: dao, row: row);
+    } on Object catch (error) {
+      Log.warning(
+        'DM push ticket handoff delivery failed: ${error.runtimeType}',
+        category: LogCategory.system,
+      );
+      return NIP17SendResult.failure(
+        'ticket handoff failed: ${error.runtimeType}',
+      );
+    }
+  }
+
+  /// Delivers the queued handoff [row]: drops it when it is no longer due,
+  /// publishes its recipient wrap and self-wrap otherwise, and records the
+  /// delivery. Writes no message and no conversation.
+  Future<NIP17SendResult> _deliverHandoffRow({
+    required OutgoingDmsDao dao,
+    required OutgoingDm row,
+  }) async {
+    final account = row.ownerPubkey;
+    final generation = _resetGeneration;
+    bool ended() => _ingestSessionEnded(account, generation);
+    try {
+      final tickets = _pushTickets;
+      Event? rumor;
+      try {
+        rumor = Event.fromJson(
+          jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
+        );
+      } on Object {
+        rumor = null;
+      }
+      final ticket = rumor == null ? null : DmPushTickets.ticketIn(rumor);
+      final peer = row.recipientPubkey;
+      final due =
+          tickets != null &&
+          rumor != null &&
+          ticket != null &&
+          _ticketHandoffsEnabled() &&
+          await tickets.handoffStillDue(account, peer, ticket);
+      if (ended()) return _queuedForDelivery(row.id);
+      if (!due) {
+        await dao.deleteById(row.id);
+        Log.info(
+          'Dropped a DM push ticket handoff that is no longer due',
+          category: LogCategory.system,
+        );
+        return const NIP17SendResult.failure('ticket handoff no longer due');
+      }
+      if (row.recipientWrapStatus == OutgoingWrapStatus.sent) {
+        // Delivered; only the account's own copy is missing.
+        return await recoverSelfWrap(rumorId: row.id);
+      }
+      final (inbox, selfWrapRelays) = await (
+        resolveDmInboxRelaysDetailed(peer),
+        _selfWrapTargetRelays(),
+      ).wait;
+      if (ended()) return _queuedForDelivery(row.id);
+      if (inbox.state == DmInboxResolution.unreadable) {
+        // The pool may not be where they read: try again later rather than
+        // count a pool OK as delivery.
+        await _markHandoffFailed(dao, row.id, charge: true);
+        _notifyRetryableWork();
+        return const NIP17SendResult.failure(
+          "ticket handoff waits for the contact's DM inbox",
+          retryablePending: true,
+        );
+      }
+      final result = await _sendRumorWithTimeout(
+        rumor: rumor,
+        recipientPubkey: peer,
+        targetRelays: inbox.relays,
+        selfWrapTargetRelays: selfWrapRelays,
+        awaitRecipientOk: true,
+      );
+      if (ended()) return _queuedForDelivery(row.id);
+      if (result is NIP17SendSuccess) {
+        await _conversationsDao.runInTransaction(() async {
+          if (await dao.getById(row.id) == null) return;
+          await tickets.recordHandoffDelivered(account, peer, ticket);
+          if (result.selfWrapPublished) {
+            await dao.deleteById(row.id);
+          } else {
+            await dao.markRecipientWrapStatus(
+              id: row.id,
+              status: OutgoingWrapStatus.sent,
+              eventId: result.messageEventId,
+            );
+            await dao.markSelfWrapStatus(
+              id: row.id,
+              status: OutgoingWrapStatus.failed,
+              lastError: _handoffFailedError,
+            );
+          }
+        });
+        if (!result.selfWrapPublished) _notifyRetryableWork();
+        Log.info(
+          'Delivered a DM push ticket handoff',
+          category: LogCategory.system,
+        );
+        return result;
+      }
+      if (result.blocked) {
+        await dao.deleteById(row.id);
+        return result;
+      }
+      await _markHandoffFailed(dao, row.id, charge: !result.reachedNoRelay);
+      _notifyRetryableWork();
+      Log.info(
+        'A DM push ticket handoff was not delivered; it stays queued',
+        category: LogCategory.system,
+      );
+      return result;
+    } on Object catch (error) {
+      // Only the type: a database error can quote the rumor and its ticket.
+      Log.warning(
+        'DM push ticket handoff delivery failed: ${error.runtimeType}',
+        category: LogCategory.system,
+      );
+      return NIP17SendResult.failure(
+        'ticket handoff failed: ${error.runtimeType}',
+      );
+    }
+  }
+
+  Future<void> _markHandoffFailed(
+    OutgoingDmsDao dao,
+    String rowId, {
+    required bool charge,
+  }) async {
+    await dao.markRecipientWrapStatus(
+      id: rowId,
+      status: OutgoingWrapStatus.failed,
+      lastError: _handoffFailedError,
+    );
+    await dao.markSelfWrapStatus(
+      id: rowId,
+      status: OutgoingWrapStatus.failed,
+      lastError: _handoffFailedError,
+    );
+    if (charge) await dao.incrementRetry(rowId);
   }
 
   bool _hasReadMarkerDTag(Event rumor) => _hasDTag(rumor, _readMarkerDTag);

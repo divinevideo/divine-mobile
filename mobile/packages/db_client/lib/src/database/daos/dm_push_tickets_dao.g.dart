@@ -8,6 +8,8 @@ mixin _$DmPushTicketsDaoMixin on DatabaseAccessor<AppDatabase> {
       attachedDatabase.dmPushTicketEntries;
   $DmPushTicketRevocationsTable get dmPushTicketRevocations =>
       attachedDatabase.dmPushTicketRevocations;
+  $DmPushTicketHandoffsTable get dmPushTicketHandoffs =>
+      attachedDatabase.dmPushTicketHandoffs;
   DmPushTicketsDaoManager get managers => DmPushTicketsDaoManager(this);
 }
 
@@ -23,5 +25,10 @@ class DmPushTicketsDaoManager {
       $$DmPushTicketRevocationsTableTableManager(
         _db.attachedDatabase,
         _db.dmPushTicketRevocations,
+      );
+  $$DmPushTicketHandoffsTableTableManager get dmPushTicketHandoffs =>
+      $$DmPushTicketHandoffsTableTableManager(
+        _db.attachedDatabase,
+        _db.dmPushTicketHandoffs,
       );
 }

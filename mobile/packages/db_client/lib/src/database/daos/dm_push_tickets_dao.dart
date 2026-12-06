@@ -1,6 +1,6 @@
 // ABOUTME: Data access for owner-scoped DM push tickets: the ones an account
 // ABOUTME: issued to its contacts, the ones its contacts gave it, and the
-// ABOUTME: hashes of the ones it revoked.
+// ABOUTME: hashes of the ones it revoked, and where each handoff stands.
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
@@ -10,7 +10,9 @@ part 'dm_push_tickets_dao.g.dart';
 /// The rumor tag that carries a DM push ticket.
 const dmPushTicketTag = 'dm_push_ticket';
 
-@DriftAccessor(tables: [DmPushTicketEntries, DmPushTicketRevocations])
+@DriftAccessor(
+  tables: [DmPushTicketEntries, DmPushTicketRevocations, DmPushTicketHandoffs],
+)
 class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     with _$DmPushTicketsDaoMixin {
   DmPushTicketsDao(super.attachedDatabase);
@@ -257,10 +259,151 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   Stream<Set<String>> watchRevokedHashes(String ownerPubkey) =>
       _revocations(ownerPubkey).watch().map((hashes) => {...hashes});
 
+  SimpleSelectStatement<$DmPushTicketHandoffsTable, DmPushTicketHandoffRow>
+  _handoff(String ownerPubkey, String peerPubkey) =>
+      select(dmPushTicketHandoffs)..where(
+        (t) =>
+            t.ownerPubkey.equals(ownerPubkey) & t.peerPubkey.equals(peerPubkey),
+      );
+
+  UpdateStatement<$DmPushTicketHandoffsTable, DmPushTicketHandoffRow>
+  _updateHandoff(String ownerPubkey, String peerPubkey) =>
+      update(dmPushTicketHandoffs)..where(
+        (t) =>
+            t.ownerPubkey.equals(ownerPubkey) & t.peerPubkey.equals(peerPubkey),
+      );
+
+  /// Every handoff row of [ownerPubkey].
+  Future<List<DmPushTicketHandoffRow>> handoffsFor(String ownerPubkey) =>
+      (select(
+        dmPushTicketHandoffs,
+      )..where((t) => t.ownerPubkey.equals(ownerPubkey))).get();
+
+  /// The handoff row of [ownerPubkey] for [peerPubkey], or `null`.
+  Future<DmPushTicketHandoffRow?> handoffFor({
+    required String ownerPubkey,
+    required String peerPubkey,
+  }) => _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
+
+  /// How many of [ownerPubkey]'s contacts had a handoff queued at or after
+  /// [since]: what the daily limit counts.
+  Future<int> handoffsQueuedSince(String ownerPubkey, int since) async {
+    final count = dmPushTicketHandoffs.peerPubkey.count();
+    final query = selectOnly(dmPushTicketHandoffs)
+      ..addColumns([count])
+      ..where(
+        dmPushTicketHandoffs.ownerPubkey.equals(ownerPubkey) &
+            dmPushTicketHandoffs.queuedAt.isBiggerOrEqualValue(since),
+      );
+    return (await query.getSingle()).read(count) ?? 0;
+  }
+
+  /// Records that a handoff of the ticket with [ticketHash] was queued for
+  /// [peerPubkey] at [queuedAt].
+  ///
+  /// A [resend] of the ticket already recorded counts one more resend. Any
+  /// other handoff starts the ticket over: undelivered, with no resends. The
+  /// time the contact was found capable is kept either way.
+  Future<void> recordHandoffQueued({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required String ticketHash,
+    required int queuedAt,
+    required bool resend,
+  }) => transaction(() async {
+    final existing = await _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
+    if (resend && existing != null && existing.ticketHash == ticketHash) {
+      await _updateHandoff(ownerPubkey, peerPubkey).write(
+        DmPushTicketHandoffsCompanion(
+          queuedAt: Value(queuedAt),
+          resends: Value(existing.resends + 1),
+        ),
+      );
+      return;
+    }
+    await into(dmPushTicketHandoffs).insertOnConflictUpdate(
+      DmPushTicketHandoffsCompanion.insert(
+        ownerPubkey: ownerPubkey,
+        peerPubkey: peerPubkey,
+        ticketHash: Value(ticketHash),
+        queuedAt: Value(queuedAt),
+        deliveredAt: const Value(null),
+        resends: const Value(0),
+        capableAt: Value(existing?.capableAt),
+      ),
+    );
+  });
+
+  /// Records that the handoff of the ticket with [ticketHash] reached
+  /// [peerPubkey] at [deliveredAt]. The first delivery time of a ticket is
+  /// kept. A delivery of another ticket than the one recorded replaces it,
+  /// with no resends; [queuedAt] then sets its window, for a handoff this
+  /// device did not queue, such as another device's self-copy.
+  Future<void> recordHandoffDelivered({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required String ticketHash,
+    required int deliveredAt,
+    int? queuedAt,
+  }) => transaction(() async {
+    final existing = await _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
+    if (existing != null && existing.ticketHash == ticketHash) {
+      await _updateHandoff(ownerPubkey, peerPubkey).write(
+        DmPushTicketHandoffsCompanion(
+          deliveredAt: Value(existing.deliveredAt ?? deliveredAt),
+          queuedAt: Value(
+            queuedAt == null || (existing.queuedAt ?? 0) >= queuedAt
+                ? existing.queuedAt
+                : queuedAt,
+          ),
+        ),
+      );
+      return;
+    }
+    await into(dmPushTicketHandoffs).insertOnConflictUpdate(
+      DmPushTicketHandoffsCompanion.insert(
+        ownerPubkey: ownerPubkey,
+        peerPubkey: peerPubkey,
+        ticketHash: Value(ticketHash),
+        queuedAt: Value(queuedAt ?? existing?.queuedAt),
+        deliveredAt: Value(deliveredAt),
+        resends: const Value(0),
+        capableAt: Value(existing?.capableAt),
+      ),
+    );
+  });
+
+  /// Records that a message from [peerPubkey] carried a ticket at
+  /// [capableAt], keeping the first time.
+  Future<void> markHandoffCapable({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required int capableAt,
+  }) => transaction(() async {
+    final existing = await _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
+    if (existing == null) {
+      await into(dmPushTicketHandoffs).insert(
+        DmPushTicketHandoffsCompanion.insert(
+          ownerPubkey: ownerPubkey,
+          peerPubkey: peerPubkey,
+          capableAt: Value(capableAt),
+        ),
+      );
+    } else if (existing.capableAt == null) {
+      await _updateHandoff(ownerPubkey, peerPubkey).write(
+        DmPushTicketHandoffsCompanion(capableAt: Value(capableAt)),
+      );
+    }
+  });
+
   /// Deletes every ticket and revocation of [ownerPubkey], and the DM alert
-  /// requests that present its tickets, returning how many tickets.
+  /// requests that present its tickets and its handoff state, returning how
+  /// many tickets.
   Future<int> clearAllForUser(String ownerPubkey) => transaction(() async {
     await attachedDatabase.dmNotifyRequestsDao.clearAllForUser(ownerPubkey);
+    await (delete(
+      dmPushTicketHandoffs,
+    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
     await (delete(
       dmPushTicketRevocations,
     )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
@@ -269,13 +412,16 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
   });
 
-  /// Deletes the tickets, revocations and DM alert requests of every owner
-  /// outside [keepOwnerPubkeys], returning how many tickets.
+  /// Deletes the tickets, revocations, DM alert requests and handoff state
+  /// of every owner outside [keepOwnerPubkeys], returning how many tickets.
   Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) =>
       transaction(() async {
         await attachedDatabase.dmNotifyRequestsDao.deleteForOwnersNotIn(
           keepOwnerPubkeys,
         );
+        await (delete(
+          dmPushTicketHandoffs,
+        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
         await (delete(
           dmPushTicketRevocations,
         )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();

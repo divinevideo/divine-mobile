@@ -1113,6 +1113,63 @@ void main() {
       });
     }
 
+    for (final (restricted, expected) in [
+      (false, ['b', 'c', 'a']),
+      (true, <String>[]),
+    ]) {
+      test(
+        'plans handoffs to followed accounts, mutual follows first and '
+        'newest first, never for a protected minor (minor: $restricted)',
+        () async {
+          await prefs.setString('blocklist_active_pubkey', testPubkey);
+          String key(String letter) => letter * 64;
+          final follows = _MockFollowRepository();
+          when(() => follows.isInitialized).thenReturn(true);
+          // Oldest follow first, as the contact list keeps them.
+          when(
+            () => follows.followingPubkeys,
+          ).thenReturn([key('a'), key('b'), key('c')]);
+          when(() => follows.relationshipTo(any())).thenReturn(
+            FollowRelationship.youFollow,
+          );
+          when(
+            () => follows.relationshipTo(key('b')),
+          ).thenReturn(FollowRelationship.mutual);
+          final container = ProviderContainer(
+            overrides: [
+              nostrServiceProvider.overrideWithValue(mockNostrClient),
+              authServiceProvider.overrideWithValue(mockAuthService),
+              currentAuthStateProvider.overrideWithValue(
+                AuthState.authenticated,
+              ),
+              nostrSessionProvider.overrideWith(
+                () => _TestNostrSession(
+                  const NostrSessionReadiness.identityKnown(pubkey: testPubkey),
+                ),
+              ),
+              databaseProvider.overrideWithValue(database),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              followRepositoryProvider.overrideWithValue(follows),
+              isDmRestrictedProvider.overrideWithValue(restricted),
+              notificationPreferencesServiceProvider.overrideWithValue(
+                _FakeNotificationPreferences(alertsOn: true),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          final plan = await container
+              .read(dmPushTicketsProvider)
+              .planHandoffs(testPubkey);
+
+          expect(
+            [for (final target in plan.targets) target.peer],
+            equals([for (final letter in expected) key(letter)]),
+          );
+        },
+      );
+    }
+
     test('a database failure while revoking logs no ticket value, after a '
         'block and after an unfollow', () async {
       const hiddenPeer =

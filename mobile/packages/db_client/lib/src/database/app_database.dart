@@ -132,6 +132,7 @@ const _v34Columns = <(String, String)>[
     ChallengeRecords,
     DmPushTicketEntries,
     DmPushTicketRevocations,
+    DmPushTicketHandoffs,
     DmNotifyRequests,
   ],
   daos: [
@@ -920,6 +921,9 @@ class AppDatabase extends _$AppDatabase {
     }
     if (!await _tableExists('dm_notify_requests')) {
       await migrator.createTable(dmNotifyRequests);
+    }
+    if (!await _tableExists('dm_push_ticket_handoffs')) {
+      await migrator.createTable(dmPushTicketHandoffs);
     }
   }
 
@@ -2063,6 +2067,7 @@ class AppDatabase extends _$AppDatabase {
     if (schemaVersion >= 42 &&
         (!await _tableExists('dm_push_tickets') ||
             !await _tableExists('dm_push_ticket_revocations') ||
+            !await _tableExists('dm_push_ticket_handoffs') ||
             !await _tableExists('dm_notify_requests'))) {
       return true;
     }

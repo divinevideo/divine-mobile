@@ -1196,7 +1196,8 @@ List<String> _cachedFollowingPubkeysForAccount(
 /// ticket. Following is known only for the signed-in account once its follow
 /// list loaded; before that nothing is revoked for an unfollow. A ticket is
 /// issued only while DM alerts are on and the account is not a confirmed
-/// protected minor.
+/// protected minor. Handoffs read the same follow list, newest follow first,
+/// and whether each followed account follows back.
 final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
   ref,
 ) {
@@ -1219,6 +1220,19 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
       final follows = ref.read(followRepositoryProvider);
       if (!follows.isInitialized) return null;
       return follows.followingPubkeys.any((key) => key.toLowerCase() == peer);
+    },
+    followedPeers: (owner) {
+      if (!isSignedIn(owner)) return null;
+      final follows = ref.read(followRepositoryProvider);
+      if (!follows.isInitialized) return null;
+      // A follow is appended, so the newest is last.
+      return [
+        for (final key in follows.followingPubkeys.reversed)
+          (
+            pubkey: key.toLowerCase(),
+            mutual: follows.relationshipTo(key) == FollowRelationship.mutual,
+          ),
+      ];
     },
     mayIssue: (owner) async {
       if (!isSignedIn(owner) || ref.read(isDmRestrictedProvider)) return false;
@@ -1286,6 +1300,10 @@ DmRepository dmRepository(Ref ref) {
       isRestricted: () => container.read(isDmRestrictedProvider),
     ),
     notifyRequestsDao: db.dmNotifyRequestsDao,
+    // Hidden ticket handoffs ride the DM alert switch: without alerts they
+    // have no use, and how other NIP-17 clients treat them is not verified.
+    ticketHandoffsEnabled: () =>
+        featureFlagService.isEnabled(FeatureFlag.dmPushNotify),
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,
@@ -1653,7 +1671,8 @@ final challengeAppSessionProvider = FutureProvider<ChallengeAppSession?>((
 /// history drained, and revokes tickets on the transitions that end a contact's
 /// eligibility: a block or mute, and a committed unfollow of someone the
 /// account never messaged. Conversation removal is handled by the repository
-/// itself.
+/// itself. From the same point on it hands tickets over to existing contacts
+/// and followed accounts, again whenever the follow list changes.
 void _watchPushTickets(
   Ref ref, {
   required String owner,
@@ -1683,6 +1702,12 @@ void _watchPushTickets(
       follows,
     ) {
       unawaited(following?.cancel());
+      // Started after the drain, like unfollows, so a contact is judged
+      // against the restored conversations and its own handoff self-copies.
+      repository.startTicketHandoffs(
+        owner,
+        followChanges: follows.followingStream.map((_) {}),
+      );
       following = follows.confirmedUnfollowStream.listen((unfollowed) {
         runProviderDetached(
           guardPushTicketUpkeep(

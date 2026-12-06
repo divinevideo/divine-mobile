@@ -602,6 +602,7 @@ void main() {
       await verifier.migrateAndValidate(db, 42);
 
       expect(await db.dmNotifyRequestsDao.deliveredFor('b' * 64), isEmpty);
+      expect(await db.dmPushTicketsDao.handoffsFor('b' * 64), isEmpty);
       final row = await db.outgoingDmsDao.getById(rumorId);
       expect(row!.unconfirmedRecipientWrapJson, '{"id":"wrap","kind":1059}');
       expect(row.content, 'queued before the upgrade');

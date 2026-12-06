@@ -25861,6 +25861,506 @@ class DmPushTicketRevocationsCompanion
   }
 }
 
+class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
+    with TableInfo<$DmPushTicketHandoffsTable, DmPushTicketHandoffRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DmPushTicketHandoffsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _peerPubkeyMeta = const VerificationMeta(
+    'peerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> peerPubkey = GeneratedColumn<String>(
+    'peer_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ticketHashMeta = const VerificationMeta(
+    'ticketHash',
+  );
+  @override
+  late final GeneratedColumn<String> ticketHash = GeneratedColumn<String>(
+    'ticket_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _queuedAtMeta = const VerificationMeta(
+    'queuedAt',
+  );
+  @override
+  late final GeneratedColumn<int> queuedAt = GeneratedColumn<int>(
+    'queued_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
+    'deliveredAt',
+  );
+  @override
+  late final GeneratedColumn<int> deliveredAt = GeneratedColumn<int>(
+    'delivered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _resendsMeta = const VerificationMeta(
+    'resends',
+  );
+  @override
+  late final GeneratedColumn<int> resends = GeneratedColumn<int>(
+    'resends',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _capableAtMeta = const VerificationMeta(
+    'capableAt',
+  );
+  @override
+  late final GeneratedColumn<int> capableAt = GeneratedColumn<int>(
+    'capable_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerPubkey,
+    peerPubkey,
+    ticketHash,
+    queuedAt,
+    deliveredAt,
+    resends,
+    capableAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_push_ticket_handoffs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DmPushTicketHandoffRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('peer_pubkey')) {
+      context.handle(
+        _peerPubkeyMeta,
+        peerPubkey.isAcceptableOrUnknown(data['peer_pubkey']!, _peerPubkeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_peerPubkeyMeta);
+    }
+    if (data.containsKey('ticket_hash')) {
+      context.handle(
+        _ticketHashMeta,
+        ticketHash.isAcceptableOrUnknown(data['ticket_hash']!, _ticketHashMeta),
+      );
+    }
+    if (data.containsKey('queued_at')) {
+      context.handle(
+        _queuedAtMeta,
+        queuedAt.isAcceptableOrUnknown(data['queued_at']!, _queuedAtMeta),
+      );
+    }
+    if (data.containsKey('delivered_at')) {
+      context.handle(
+        _deliveredAtMeta,
+        deliveredAt.isAcceptableOrUnknown(
+          data['delivered_at']!,
+          _deliveredAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('resends')) {
+      context.handle(
+        _resendsMeta,
+        resends.isAcceptableOrUnknown(data['resends']!, _resendsMeta),
+      );
+    }
+    if (data.containsKey('capable_at')) {
+      context.handle(
+        _capableAtMeta,
+        capableAt.isAcceptableOrUnknown(data['capable_at']!, _capableAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, peerPubkey};
+  @override
+  DmPushTicketHandoffRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmPushTicketHandoffRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      peerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}peer_pubkey'],
+      )!,
+      ticketHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticket_hash'],
+      ),
+      queuedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}queued_at'],
+      ),
+      deliveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}delivered_at'],
+      ),
+      resends: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}resends'],
+      )!,
+      capableAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}capable_at'],
+      ),
+    );
+  }
+
+  @override
+  $DmPushTicketHandoffsTable createAlias(String alias) {
+    return $DmPushTicketHandoffsTable(attachedDatabase, alias);
+  }
+}
+
+class DmPushTicketHandoffRow extends DataClass
+    implements Insertable<DmPushTicketHandoffRow> {
+  final String ownerPubkey;
+  final String peerPubkey;
+
+  /// The hash of the ticket last handed over, as `DmPushTickets.hashOf`
+  /// computes it. Never the ticket itself. `null` while none was.
+  final String? ticketHash;
+
+  /// Unix seconds when the last handoff, first send or resend, was queued.
+  final int? queuedAt;
+
+  /// Unix seconds when the handoff of [ticketHash] first reached a relay of
+  /// the contact. The resend schedule counts from it.
+  final int? deliveredAt;
+
+  /// How many times the handoff of [ticketHash] was resent.
+  final int resends;
+
+  /// Unix seconds when a message from the contact first carried a ticket:
+  /// their client keeps tickets, so no resend is needed.
+  final int? capableAt;
+  const DmPushTicketHandoffRow({
+    required this.ownerPubkey,
+    required this.peerPubkey,
+    this.ticketHash,
+    this.queuedAt,
+    this.deliveredAt,
+    required this.resends,
+    this.capableAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['peer_pubkey'] = Variable<String>(peerPubkey);
+    if (!nullToAbsent || ticketHash != null) {
+      map['ticket_hash'] = Variable<String>(ticketHash);
+    }
+    if (!nullToAbsent || queuedAt != null) {
+      map['queued_at'] = Variable<int>(queuedAt);
+    }
+    if (!nullToAbsent || deliveredAt != null) {
+      map['delivered_at'] = Variable<int>(deliveredAt);
+    }
+    map['resends'] = Variable<int>(resends);
+    if (!nullToAbsent || capableAt != null) {
+      map['capable_at'] = Variable<int>(capableAt);
+    }
+    return map;
+  }
+
+  DmPushTicketHandoffsCompanion toCompanion(bool nullToAbsent) {
+    return DmPushTicketHandoffsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      peerPubkey: Value(peerPubkey),
+      ticketHash: ticketHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ticketHash),
+      queuedAt: queuedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(queuedAt),
+      deliveredAt: deliveredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deliveredAt),
+      resends: Value(resends),
+      capableAt: capableAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(capableAt),
+    );
+  }
+
+  factory DmPushTicketHandoffRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmPushTicketHandoffRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      peerPubkey: serializer.fromJson<String>(json['peerPubkey']),
+      ticketHash: serializer.fromJson<String?>(json['ticketHash']),
+      queuedAt: serializer.fromJson<int?>(json['queuedAt']),
+      deliveredAt: serializer.fromJson<int?>(json['deliveredAt']),
+      resends: serializer.fromJson<int>(json['resends']),
+      capableAt: serializer.fromJson<int?>(json['capableAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'peerPubkey': serializer.toJson<String>(peerPubkey),
+      'ticketHash': serializer.toJson<String?>(ticketHash),
+      'queuedAt': serializer.toJson<int?>(queuedAt),
+      'deliveredAt': serializer.toJson<int?>(deliveredAt),
+      'resends': serializer.toJson<int>(resends),
+      'capableAt': serializer.toJson<int?>(capableAt),
+    };
+  }
+
+  DmPushTicketHandoffRow copyWith({
+    String? ownerPubkey,
+    String? peerPubkey,
+    Value<String?> ticketHash = const Value.absent(),
+    Value<int?> queuedAt = const Value.absent(),
+    Value<int?> deliveredAt = const Value.absent(),
+    int? resends,
+    Value<int?> capableAt = const Value.absent(),
+  }) => DmPushTicketHandoffRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    peerPubkey: peerPubkey ?? this.peerPubkey,
+    ticketHash: ticketHash.present ? ticketHash.value : this.ticketHash,
+    queuedAt: queuedAt.present ? queuedAt.value : this.queuedAt,
+    deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
+    resends: resends ?? this.resends,
+    capableAt: capableAt.present ? capableAt.value : this.capableAt,
+  );
+  DmPushTicketHandoffRow copyWithCompanion(DmPushTicketHandoffsCompanion data) {
+    return DmPushTicketHandoffRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      peerPubkey: data.peerPubkey.present
+          ? data.peerPubkey.value
+          : this.peerPubkey,
+      ticketHash: data.ticketHash.present
+          ? data.ticketHash.value
+          : this.ticketHash,
+      queuedAt: data.queuedAt.present ? data.queuedAt.value : this.queuedAt,
+      deliveredAt: data.deliveredAt.present
+          ? data.deliveredAt.value
+          : this.deliveredAt,
+      resends: data.resends.present ? data.resends.value : this.resends,
+      capableAt: data.capableAt.present ? data.capableAt.value : this.capableAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketHandoffRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('queuedAt: $queuedAt, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('resends: $resends, ')
+          ..write('capableAt: $capableAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerPubkey,
+    peerPubkey,
+    ticketHash,
+    queuedAt,
+    deliveredAt,
+    resends,
+    capableAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmPushTicketHandoffRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.peerPubkey == this.peerPubkey &&
+          other.ticketHash == this.ticketHash &&
+          other.queuedAt == this.queuedAt &&
+          other.deliveredAt == this.deliveredAt &&
+          other.resends == this.resends &&
+          other.capableAt == this.capableAt);
+}
+
+class DmPushTicketHandoffsCompanion
+    extends UpdateCompanion<DmPushTicketHandoffRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> peerPubkey;
+  final Value<String?> ticketHash;
+  final Value<int?> queuedAt;
+  final Value<int?> deliveredAt;
+  final Value<int> resends;
+  final Value<int?> capableAt;
+  final Value<int> rowid;
+  const DmPushTicketHandoffsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.peerPubkey = const Value.absent(),
+    this.ticketHash = const Value.absent(),
+    this.queuedAt = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.resends = const Value.absent(),
+    this.capableAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmPushTicketHandoffsCompanion.insert({
+    required String ownerPubkey,
+    required String peerPubkey,
+    this.ticketHash = const Value.absent(),
+    this.queuedAt = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.resends = const Value.absent(),
+    this.capableAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       peerPubkey = Value(peerPubkey);
+  static Insertable<DmPushTicketHandoffRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? peerPubkey,
+    Expression<String>? ticketHash,
+    Expression<int>? queuedAt,
+    Expression<int>? deliveredAt,
+    Expression<int>? resends,
+    Expression<int>? capableAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (peerPubkey != null) 'peer_pubkey': peerPubkey,
+      if (ticketHash != null) 'ticket_hash': ticketHash,
+      if (queuedAt != null) 'queued_at': queuedAt,
+      if (deliveredAt != null) 'delivered_at': deliveredAt,
+      if (resends != null) 'resends': resends,
+      if (capableAt != null) 'capable_at': capableAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmPushTicketHandoffsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? peerPubkey,
+    Value<String?>? ticketHash,
+    Value<int?>? queuedAt,
+    Value<int?>? deliveredAt,
+    Value<int>? resends,
+    Value<int?>? capableAt,
+    Value<int>? rowid,
+  }) {
+    return DmPushTicketHandoffsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      peerPubkey: peerPubkey ?? this.peerPubkey,
+      ticketHash: ticketHash ?? this.ticketHash,
+      queuedAt: queuedAt ?? this.queuedAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      resends: resends ?? this.resends,
+      capableAt: capableAt ?? this.capableAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (peerPubkey.present) {
+      map['peer_pubkey'] = Variable<String>(peerPubkey.value);
+    }
+    if (ticketHash.present) {
+      map['ticket_hash'] = Variable<String>(ticketHash.value);
+    }
+    if (queuedAt.present) {
+      map['queued_at'] = Variable<int>(queuedAt.value);
+    }
+    if (deliveredAt.present) {
+      map['delivered_at'] = Variable<int>(deliveredAt.value);
+    }
+    if (resends.present) {
+      map['resends'] = Variable<int>(resends.value);
+    }
+    if (capableAt.present) {
+      map['capable_at'] = Variable<int>(capableAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketHandoffsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('peerPubkey: $peerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('queuedAt: $queuedAt, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('resends: $resends, ')
+          ..write('capableAt: $capableAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $DmNotifyRequestsTable extends DmNotifyRequests
     with TableInfo<$DmNotifyRequestsTable, DmNotifyRequestRow> {
   @override
@@ -26599,6 +27099,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $DmPushTicketEntriesTable(this);
   late final $DmPushTicketRevocationsTable dmPushTicketRevocations =
       $DmPushTicketRevocationsTable(this);
+  late final $DmPushTicketHandoffsTable dmPushTicketHandoffs =
+      $DmPushTicketHandoffsTable(this);
   late final $DmNotifyRequestsTable dmNotifyRequests = $DmNotifyRequestsTable(
     this,
   );
@@ -26838,6 +27340,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     challengeRecords,
     dmPushTicketEntries,
     dmPushTicketRevocations,
+    dmPushTicketHandoffs,
     dmNotifyRequests,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
@@ -39467,6 +39970,268 @@ typedef $$DmPushTicketRevocationsTableProcessedTableManager =
       DmPushTicketRevocationRow,
       PrefetchHooks Function()
     >;
+typedef $$DmPushTicketHandoffsTableCreateCompanionBuilder =
+    DmPushTicketHandoffsCompanion Function({
+      required String ownerPubkey,
+      required String peerPubkey,
+      Value<String?> ticketHash,
+      Value<int?> queuedAt,
+      Value<int?> deliveredAt,
+      Value<int> resends,
+      Value<int?> capableAt,
+      Value<int> rowid,
+    });
+typedef $$DmPushTicketHandoffsTableUpdateCompanionBuilder =
+    DmPushTicketHandoffsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> peerPubkey,
+      Value<String?> ticketHash,
+      Value<int?> queuedAt,
+      Value<int?> deliveredAt,
+      Value<int> resends,
+      Value<int?> capableAt,
+      Value<int> rowid,
+    });
+
+class $$DmPushTicketHandoffsTableFilterComposer
+    extends Composer<_$AppDatabase, $DmPushTicketHandoffsTable> {
+  $$DmPushTicketHandoffsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get queuedAt => $composableBuilder(
+    column: $table.queuedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get resends => $composableBuilder(
+    column: $table.resends,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get capableAt => $composableBuilder(
+    column: $table.capableAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DmPushTicketHandoffsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DmPushTicketHandoffsTable> {
+  $$DmPushTicketHandoffsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get queuedAt => $composableBuilder(
+    column: $table.queuedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get resends => $composableBuilder(
+    column: $table.resends,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get capableAt => $composableBuilder(
+    column: $table.capableAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DmPushTicketHandoffsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DmPushTicketHandoffsTable> {
+  $$DmPushTicketHandoffsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get peerPubkey => $composableBuilder(
+    column: $table.peerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get queuedAt =>
+      $composableBuilder(column: $table.queuedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get resends =>
+      $composableBuilder(column: $table.resends, builder: (column) => column);
+
+  GeneratedColumn<int> get capableAt =>
+      $composableBuilder(column: $table.capableAt, builder: (column) => column);
+}
+
+class $$DmPushTicketHandoffsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DmPushTicketHandoffsTable,
+          DmPushTicketHandoffRow,
+          $$DmPushTicketHandoffsTableFilterComposer,
+          $$DmPushTicketHandoffsTableOrderingComposer,
+          $$DmPushTicketHandoffsTableAnnotationComposer,
+          $$DmPushTicketHandoffsTableCreateCompanionBuilder,
+          $$DmPushTicketHandoffsTableUpdateCompanionBuilder,
+          (
+            DmPushTicketHandoffRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DmPushTicketHandoffsTable,
+              DmPushTicketHandoffRow
+            >,
+          ),
+          DmPushTicketHandoffRow,
+          PrefetchHooks Function()
+        > {
+  $$DmPushTicketHandoffsTableTableManager(
+    _$AppDatabase db,
+    $DmPushTicketHandoffsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DmPushTicketHandoffsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DmPushTicketHandoffsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DmPushTicketHandoffsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> peerPubkey = const Value.absent(),
+                Value<String?> ticketHash = const Value.absent(),
+                Value<int?> queuedAt = const Value.absent(),
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int> resends = const Value.absent(),
+                Value<int?> capableAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketHandoffsCompanion(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                ticketHash: ticketHash,
+                queuedAt: queuedAt,
+                deliveredAt: deliveredAt,
+                resends: resends,
+                capableAt: capableAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String peerPubkey,
+                Value<String?> ticketHash = const Value.absent(),
+                Value<int?> queuedAt = const Value.absent(),
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int> resends = const Value.absent(),
+                Value<int?> capableAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketHandoffsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                peerPubkey: peerPubkey,
+                ticketHash: ticketHash,
+                queuedAt: queuedAt,
+                deliveredAt: deliveredAt,
+                resends: resends,
+                capableAt: capableAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DmPushTicketHandoffsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DmPushTicketHandoffsTable,
+      DmPushTicketHandoffRow,
+      $$DmPushTicketHandoffsTableFilterComposer,
+      $$DmPushTicketHandoffsTableOrderingComposer,
+      $$DmPushTicketHandoffsTableAnnotationComposer,
+      $$DmPushTicketHandoffsTableCreateCompanionBuilder,
+      $$DmPushTicketHandoffsTableUpdateCompanionBuilder,
+      (
+        DmPushTicketHandoffRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DmPushTicketHandoffsTable,
+          DmPushTicketHandoffRow
+        >,
+      ),
+      DmPushTicketHandoffRow,
+      PrefetchHooks Function()
+    >;
 typedef $$DmNotifyRequestsTableCreateCompanionBuilder =
     DmNotifyRequestsCompanion Function({
       required String ownerPubkey,
@@ -39883,6 +40648,8 @@ class $AppDatabaseManager {
         _db,
         _db.dmPushTicketRevocations,
       );
+  $$DmPushTicketHandoffsTableTableManager get dmPushTicketHandoffs =>
+      $$DmPushTicketHandoffsTableTableManager(_db, _db.dmPushTicketHandoffs);
   $$DmNotifyRequestsTableTableManager get dmNotifyRequests =>
       $$DmNotifyRequestsTableTableManager(_db, _db.dmNotifyRequests);
 }

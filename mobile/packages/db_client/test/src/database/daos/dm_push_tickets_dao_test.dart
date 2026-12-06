@@ -349,6 +349,157 @@ void main() {
       });
     });
 
+    group('handoffs', () {
+      test('records a queued handoff and counts it in its window', () async {
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 1000,
+          resend: false,
+        );
+
+        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
+        expect(row, isNotNull);
+        expect(row!.ticketHash, equals('hash-1'));
+        expect(row.queuedAt, equals(1000));
+        expect(row.deliveredAt, isNull);
+        expect(row.resends, equals(0));
+        expect(await dao.handoffsQueuedSince(owner, 1000), equals(1));
+        expect(await dao.handoffsQueuedSince(owner, 1001), equals(0));
+        expect(await dao.handoffsQueuedSince(otherOwner, 0), equals(0));
+      });
+
+      test('keeps the first delivery time of a ticket and counts its '
+          'resends', () async {
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 1000,
+          resend: false,
+        );
+        await dao.recordHandoffDelivered(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          deliveredAt: 1010,
+        );
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 9000,
+          resend: true,
+        );
+        await dao.recordHandoffDelivered(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          deliveredAt: 9010,
+        );
+
+        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
+        expect(row!.deliveredAt, equals(1010));
+        expect(row.queuedAt, equals(9000));
+        expect(row.resends, equals(1));
+      });
+
+      test('a new ticket starts over: undelivered, no resends', () async {
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 1000,
+          resend: false,
+        );
+        await dao.recordHandoffDelivered(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          deliveredAt: 1010,
+        );
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 2000,
+          resend: true,
+        );
+
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-2',
+          queuedAt: 5000,
+          resend: false,
+        );
+
+        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
+        expect(row!.ticketHash, equals('hash-2'));
+        expect(row.deliveredAt, isNull);
+        expect(row.resends, equals(0));
+        expect(row.queuedAt, equals(5000));
+      });
+
+      test('a delivery seen without a queued handoff records the ticket and '
+          'its window', () async {
+        await dao.recordHandoffDelivered(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          deliveredAt: 1200,
+          queuedAt: 1200,
+        );
+
+        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
+        expect(row!.ticketHash, equals('hash-1'));
+        expect(row.deliveredAt, equals(1200));
+        expect(row.queuedAt, equals(1200));
+        expect(await dao.handoffsQueuedSince(owner, 1100), equals(1));
+      });
+
+      test('marks a peer capable once and keeps its handoff state', () async {
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 1000,
+          resend: false,
+        );
+        await dao.markHandoffCapable(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          capableAt: 3000,
+        );
+        await dao.markHandoffCapable(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          capableAt: 4000,
+        );
+        await dao.markHandoffCapable(
+          ownerPubkey: owner,
+          peerPubkey: secondPeer,
+          capableAt: 5000,
+        );
+
+        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
+        expect(row!.capableAt, equals(3000));
+        expect(row.ticketHash, equals('hash-1'));
+        final second = await dao.handoffFor(
+          ownerPubkey: owner,
+          peerPubkey: secondPeer,
+        );
+        expect(second!.capableAt, equals(5000));
+        expect(second.ticketHash, isNull);
+        expect(second.queuedAt, isNull);
+        expect(
+          (await dao.handoffsFor(owner)).map((row) => row.peerPubkey),
+          unorderedEquals([peer, secondPeer]),
+        );
+      });
+    });
+
     group('clearAllForUser', () {
       test("deletes only that owner's tickets", () async {
         await dao.store(
@@ -379,7 +530,17 @@ void main() {
           revokedAt: 100,
         );
 
+        for (final account in [owner, otherOwner]) {
+          await dao.markHandoffCapable(
+            ownerPubkey: account,
+            peerPubkey: peer,
+            capableAt: 100,
+          );
+        }
+
         expect(await dao.clearAllForUser(owner), equals(1));
+        expect(await dao.handoffsFor(owner), isEmpty);
+        expect(await dao.handoffsFor(otherOwner), hasLength(1));
         expect(await dao.revokedHashes(owner), isEmpty);
         expect(await dao.revokedHashes(otherOwner), equals({'kept'}));
         expect(
@@ -429,7 +590,17 @@ void main() {
           revokedAt: 100,
         );
 
+        for (final account in [owner, otherOwner]) {
+          await dao.markHandoffCapable(
+            ownerPubkey: account,
+            peerPubkey: peer,
+            capableAt: 100,
+          );
+        }
+
         expect(await dao.deleteForOwnersNotIn({owner}), equals(1));
+        expect(await dao.handoffsFor(owner), hasLength(1));
+        expect(await dao.handoffsFor(otherOwner), isEmpty);
         expect(await dao.revokedHashes(owner), equals({'kept'}));
         expect(await dao.revokedHashes(otherOwner), isEmpty);
         expect(

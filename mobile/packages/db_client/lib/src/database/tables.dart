@@ -2558,6 +2558,55 @@ class DmPushTicketRevocations extends Table {
   Set<Column> get primaryKey => {ownerPubkey, ticketHash};
 }
 
+/// Where the hidden handoff of an account's DM push ticket to one contact
+/// stands: which ticket was handed over, when, how often it was resent, and
+/// whether the contact's client is known to keep tickets.
+///
+/// A handoff is a gift-wrapped kind-30078 rumor that carries a ticket outside
+/// a message, so a contact who writes first can alert the account. Its queue
+/// row lives in `outgoing_dms`; this row is the scheduler's memory of it.
+/// [queuedAt] is what the daily limit counts: one row per contact, so each
+/// contact counts at most once in a rolling day.
+///
+/// Retention: one row per contact the account handed a ticket to, or saw
+/// carry a ticket in a message to it. Unbounded on purpose while the account
+/// is on the device: bounded in practice by its contacts and correspondents,
+/// and each row is a few short columns. `DmPushTicketsDao.clearAllForUser`
+/// deletes an account's rows when it is removed from the device, and
+/// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
+/// longer knows. Salvage drops the table: it rebuilds from the same DM history
+/// as the tickets, the account's own handoff self-copies and its contacts'
+/// ticket-carrying messages included.
+@DataClassName('DmPushTicketHandoffRow')
+class DmPushTicketHandoffs extends Table {
+  @override
+  String get tableName => 'dm_push_ticket_handoffs';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+  TextColumn get peerPubkey => text().named('peer_pubkey')();
+
+  /// The hash of the ticket last handed over, as `DmPushTickets.hashOf`
+  /// computes it. Never the ticket itself. `null` while none was.
+  TextColumn get ticketHash => text().nullable().named('ticket_hash')();
+
+  /// Unix seconds when the last handoff, first send or resend, was queued.
+  IntColumn get queuedAt => integer().nullable().named('queued_at')();
+
+  /// Unix seconds when the handoff of [ticketHash] first reached a relay of
+  /// the contact. The resend schedule counts from it.
+  IntColumn get deliveredAt => integer().nullable().named('delivered_at')();
+
+  /// How many times the handoff of [ticketHash] was resent.
+  IntColumn get resends => integer().withDefault(const Constant(0))();
+
+  /// Unix seconds when a message from the contact first carried a ticket:
+  /// their client keeps tickets, so no resend is needed.
+  IntColumn get capableAt => integer().nullable().named('capable_at')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, peerPubkey};
+}
+
 /// The retry state of one DM alert request: the exact request a sender's
 /// client posts so the Divine relay alerts the recipient of one outgoing gift
 /// wrap, and what it still waits for.

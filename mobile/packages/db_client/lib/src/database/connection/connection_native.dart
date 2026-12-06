@@ -390,6 +390,10 @@ const tablesDroppedBySalvage = <String>[
   // Rebuilt from the same DM history: every ticket travels inside a 1:1
   // rumor, the owner's own self-copies included.
   'dm_push_tickets',
+  // Handoff state, rebuilt from the same history: the account's own handoff
+  // self-copies record what was handed over, and contacts' ticket-carrying
+  // messages which of them keep tickets. Losing it costs a repeated handoff.
+  'dm_push_ticket_handoffs',
   // DM alert retry state: credentials for one alert each, worth less than a
   // copy of a ticket a damaged file may expose. Losing it costs an alert,
   // never a message.
