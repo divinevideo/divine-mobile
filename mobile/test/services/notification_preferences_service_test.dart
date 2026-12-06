@@ -795,6 +795,7 @@ void main() {
         async.elapse(const Duration(seconds: 6));
 
         expect(relay.latest.active, isEmpty);
+        expect(relay.lastPublished!.revoked, isNotNull);
         expect(relay.latest.revoked, equals(['t1', 't2']));
       });
     });
@@ -814,22 +815,25 @@ void main() {
 
         final sent = relay.lastPublished!;
         expect(sent.active.toList(), equals(active));
-        expect(sent.revoked.toList(), equals(revoked.take(2300).toList()));
-        expect(sent.active.length + sent.revoked.length, equals(2400));
+        expect(sent.revoked!.toList(), equals(revoked.take(2300).toList()));
+        expect(sent.active.length + sent.revoked!.length, equals(2400));
       });
     });
 
     test('a protected minor clears its tickets even while the published '
         'state cannot be read', () {
       fakeAsync((async) {
+        relay.publish((active: {'h1'}, revoked: {'t0', 't1'}));
         final local = device(active: {'h1'}, revoked: {'t1'})..readable = false;
         service(local);
         emit(local, restricted: true);
         async.elapse(const Duration(seconds: 6));
 
-        expect(relay.events, hasLength(1));
+        expect(relay.events, hasLength(2));
         expect(relay.latest.active, isEmpty);
-        expect(relay.latest.revoked, equals(['t1']));
+        // Left out, so the longer published list stays.
+        expect(relay.lastPublished!.revoked, isNull);
+        expect(relay.latest.revoked, equals(['t0', 't1']));
       });
     });
 
@@ -843,6 +847,7 @@ void main() {
 
         expect(relay.events, hasLength(1));
         expect(relay.latest.active, isEmpty);
+        expect(relay.lastPublished!.revoked, isNull);
       });
     });
 
@@ -1115,21 +1120,26 @@ class _TicketRelay {
   final events = <({List<String> active, List<String> revoked})>[];
 
   /// The lists of the latest ticket publish, in the order they were sent.
-  DmTicketPublished? lastPublished;
+  /// A `null` revoked list was left out of the payload.
+  DmTicketPublish? lastPublished;
 
+  /// What each ticket publish leaves registered: an omitted revoked list
+  /// keeps the previous one, as the push service does.
   final _sent = <DmTicketPublished>[];
 
   /// Every publish in order: the index in [_sent] of a ticket publish, or
   /// `null` for a consent-only one.
   final _log = <int?>[];
 
-  void publish(DmTicketPublished tickets) {
+  void publish(DmTicketPublish tickets) {
     lastPublished = tickets;
-    _sent.add(tickets);
+    final revoked =
+        tickets.revoked ?? (_sent.isEmpty ? <String>{} : _sent.last.revoked);
+    _sent.add((active: tickets.active, revoked: revoked));
     _log.add(_sent.length - 1);
     events.add((
       active: tickets.active.toList()..sort(),
-      revoked: tickets.revoked.toList()..sort(),
+      revoked: revoked.toList()..sort(),
     ));
   }
 

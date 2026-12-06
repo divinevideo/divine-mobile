@@ -149,7 +149,7 @@ final pushNotificationServiceProvider = Provider<PushNotificationService?>((
 Future<bool> _updateNotificationPreferencesSafely(
   PushNotificationService pushService,
   NotificationPreferences preferences, {
-  DmTicketPublished? dmTickets,
+  DmTicketPublish? dmTickets,
 }) async {
   try {
     return await pushService.updatePreferences(

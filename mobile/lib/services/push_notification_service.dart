@@ -420,12 +420,13 @@ class PushNotificationService {
   /// Both lists are sent in the order given, newest first, so another device
   /// can drop the oldest revoked hashes by the same rule when it caps them.
   /// An empty active list is sent as an explicit `[]`: it clears the
-  /// registration, which a missing key never does.
+  /// registration, which a missing key never does. A `null` revoked list is
+  /// left out, leaving the push service's revoked list as it was.
   ///
   /// Does nothing on web ([kIsWeb] is true).
   Future<bool> updatePreferences(
     NotificationPreferences prefs, {
-    ({Set<String> active, Set<String> revoked})? dmTickets,
+    ({Set<String> active, Set<String>? revoked})? dmTickets,
   }) async {
     if (kIsWeb) return false;
     final identity = _authService.currentIdentity;
@@ -438,10 +439,9 @@ class PushNotificationService {
     final plaintext = jsonEncode({
       'kinds': kinds,
       'campaignsEnabled': prefs.campaignsEnabled,
-      if (dmTickets != null) ...{
-        'dmTicketHashes': dmTickets.active.toList(),
-        'dmTicketRevokedHashes': dmTickets.revoked.toList(),
-      },
+      if (dmTickets != null) 'dmTicketHashes': dmTickets.active.toList(),
+      if (dmTickets?.revoked case final revoked?)
+        'dmTicketRevokedHashes': revoked.toList(),
     });
     final request = _pushControlRequest(identity, pushServicePubkey, plaintext);
     final unconfirmed = _unconfirmedEvent(pushPreferencesKind, request);

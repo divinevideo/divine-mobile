@@ -304,6 +304,10 @@ typedef DmTicketHashes = ({
 /// preferences: `dmTicketHashes` and `dmTicketRevokedHashes`.
 typedef DmTicketPublished = ({Set<String> active, Set<String> revoked});
 
+/// Ticket fields to publish. A `null` [revoked] leaves `dmTicketRevokedHashes`
+/// out of the payload, which leaves the push service's list as it was.
+typedef DmTicketPublish = ({Set<String> active, Set<String>? revoked});
+
 /// The DM push-ticket state read back from the published preferences.
 ///
 /// `active` and `latestRevoked` are the lists of the newest event that
@@ -388,7 +392,7 @@ class DmTicketRegistration {
   final Future<bool> Function(
     String owner,
     NotificationPreferences preferences,
-    DmTicketPublished tickets,
+    DmTicketPublish tickets,
   )
   publish;
 
@@ -750,7 +754,11 @@ class NotificationPreferencesService {
   }
 
   /// Publishes an empty active list for a protected minor whose published
-  /// state could not be read, with this device's own revocations.
+  /// state could not be read.
+  ///
+  /// The revoked list is left out: without the read-back this device knows
+  /// only its own revocations, and a shorter list would replace the push
+  /// service's longer one. An omitted key leaves it as it was.
   Future<_TicketOutcome> _publishTicketClear(
     String pubkey,
     bool Function() isCurrent,
@@ -758,19 +766,13 @@ class NotificationPreferencesService {
     final dmTickets = _dmTickets!;
     final local = await dmTickets.localState(pubkey);
     if (!isCurrent()) return _TicketOutcome.failed;
-    final revoked = {
-      ...capPublishedTicketHashes(
-        active: const <String>[],
-        revoked: local?.revoked ?? const <String>{},
-      ).revoked,
-    };
     final sent = await _serializePublication(pubkey, () async {
       if (!isCurrent()) return false;
       final latest = await loadPreferences();
       if (!isCurrent()) return false;
       return dmTickets.publish(pubkey, latest, (
         active: <String>{},
-        revoked: revoked,
+        revoked: null,
       ));
     });
     if (!sent) return _TicketOutcome.failed;

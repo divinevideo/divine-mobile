@@ -1397,6 +1397,19 @@ void main() {
           expect(payload, containsPair('dmTicketHashes', isEmpty));
         });
 
+        test('a blind clear sends an empty active list and leaves the '
+            'revoked list out', () async {
+          final payload = await payloadOf(
+            (service) => service.updatePreferences(
+              const NotificationPreferences(directMessagesEnabled: true),
+              dmTickets: (active: <String>{}, revoked: null),
+            ),
+          );
+
+          expect(payload, containsPair('dmTicketHashes', isEmpty));
+          expect(payload, isNot(contains('dmTicketRevokedHashes')));
+        });
+
         test('an ordinary update leaves the ticket fields out', () async {
           final payload = await payloadOf(
             (service) => service.updatePreferences(
