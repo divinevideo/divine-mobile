@@ -80,6 +80,12 @@ class _FakeNotifyClient implements DmNotifyClient {
   /// When set, every request waits for it: the process "dies" mid-request.
   Completer<DmNotifyOutcome>? hold;
 
+  /// When set, every request throws it, breaking the client's contract.
+  Exception? throwsException;
+
+  /// When set, every request throws it: a programming error.
+  Error? throwsError;
+
   @override
   Future<DmNotifyOutcome> send({
     required Uri url,
@@ -88,6 +94,10 @@ class _FakeNotifyClient implements DmNotifyClient {
   }) async {
     requests.add((url: url, body: body, authorization: authorization));
     _changes.add(null);
+    final exception = throwsException;
+    if (exception != null) throw exception;
+    final error = throwsError;
+    if (error != null) throw error;
     return hold?.future ?? outcome;
   }
 
@@ -145,6 +155,7 @@ void main() {
     late DmNotifyRequestsDao requests;
     late List<({String wrapId, String relayUrl, Duration within})> watches;
     late Completer<bool>? holdDivineAck;
+    late List<({Object error, String site})> reported;
     late _MockNostrClient nostrClient;
     late _FakeNotifyClient notifyClient;
     late List<Event> published;
@@ -188,6 +199,8 @@ void main() {
       signer: _IsolateSigner(_ownerKey),
       pushTickets: tickets,
       notifyRequestsDao: requests,
+      errorReporter: (error, stackTrace, {required site}) =>
+          reported.add((error: error, site: site)),
       notify: withNotify
           ? DmNotifyConfig(
               client: client ?? notifyClient,
@@ -220,6 +233,7 @@ void main() {
       requests = db.dmNotifyRequestsDao;
       watches = [];
       holdDivineAck = null;
+      reported = [];
       nostrClient = _MockNostrClient();
       notifyClient = _FakeNotifyClient();
       published = [];
@@ -817,6 +831,45 @@ void main() {
         expect(wrapsTo(peer).last.id, equals(wrap.id));
         expect(await requests.find(owner, wrap.id), isNull);
         expect(notifyClient.requests, isEmpty);
+      });
+    });
+
+    group('failures', () {
+      test('a programming error is reported as a bare type, never with the '
+          'ticket', () async {
+        await receiveTicket(peer, peerTicket);
+        notifyClient.throwsError = StateError('broke on $peerTicket');
+
+        final result = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(result.success, isTrue);
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(reported, hasLength(1));
+        expect(
+          reported.single.site,
+          equals(DmRepositoryReportableSites.recipientAlertUnexpectedFailure),
+        );
+        expect(reported.single.error, isA<StateError>());
+        expect(reported.single.error.toString(), isNot(contains(peerTicket)));
+      });
+
+      test('an ordinary failure is not reported', () async {
+        await receiveTicket(peer, peerTicket);
+        notifyClient.throwsException = Exception('socket closed');
+
+        final result = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(result.success, isTrue);
+        expect(reported, isEmpty);
       });
     });
 

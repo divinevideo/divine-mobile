@@ -194,6 +194,33 @@ void main() {
       });
     });
 
+    group('discardUnacked', () {
+      test('deletes a delivered request with no ACK', () async {
+        await delivered();
+
+        expect(await dao.discardUnacked(owner, wrap), isTrue);
+
+        expect(await dao.find(owner, wrap), isNull);
+      });
+
+      test('leaves an ACKed request alone, however late the ACK', () async {
+        await delivered();
+        await dao.markAcked(owner, wrap);
+
+        expect(await dao.discardUnacked(owner, wrap), isFalse);
+
+        expect((await dao.find(owner, wrap))!.divineAcked, isTrue);
+      });
+
+      test('leaves an undelivered request alone', () async {
+        await keep();
+
+        expect(await dao.discardUnacked(owner, wrap), isFalse);
+
+        expect(await dao.find(owner, wrap), isNotNull);
+      });
+    });
+
     group('discardKept', () {
       test('deletes the undelivered requests of one queued DM', () async {
         await delivered(wrapId: secondWrap);

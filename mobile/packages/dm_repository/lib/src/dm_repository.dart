@@ -12668,8 +12668,10 @@ class DmRepository {
             }
           : null,
     );
+    // A file send has no queue to retry it, so only a delivered wrap's
+    // request is worth keeping.
     final request = armed;
-    if (request != null) {
+    if (request != null && result.success) {
       await _keepNotifyRequest(owner, null, request, result);
     }
 
@@ -14219,20 +14221,21 @@ class DmRepository {
   void _watchDivineAck(String owner, String wrapId, Future<bool> divineAck) {
     _pendingNotifyAcks.add(wrapId);
     _runNotifyDetached(() async {
-      bool accepted;
+      // Still pending until the ACK is recorded, so a settle running
+      // meanwhile never takes the request for one the relay did not confirm.
       try {
-        accepted = await divineAck;
+        final accepted = await divineAck;
+        final dao = _notifyRequests;
+        if (accepted && dao != null) {
+          // Remembered until the request is stored, when the ACK came first.
+          _ackedNotifyWraps.add(wrapId);
+          if (await _guardNotifyStore(() => dao.markAcked(owner, wrapId)) ??
+              false) {
+            _ackedNotifyWraps.remove(wrapId);
+          }
+        }
       } finally {
         _pendingNotifyAcks.remove(wrapId);
-      }
-      final dao = _notifyRequests;
-      if (accepted && dao != null) {
-        // Remembered until the request is stored, when the ACK came first.
-        _ackedNotifyWraps.add(wrapId);
-        if (await _guardNotifyStore(() => dao.markAcked(owner, wrapId)) ??
-            false) {
-          _ackedNotifyWraps.remove(wrapId);
-        }
       }
       await _settleNotify(owner, wrapId);
     }());
@@ -14255,7 +14258,10 @@ class DmRepository {
     if (row == null || !row.delivered) return;
     if (row.divineAcked) return _sendNotify(owner, wrapId);
     if (_pendingNotifyAcks.contains(wrapId)) return;
-    await dao.remove(owner, wrapId);
+    // Conditional, so an ACK recorded since the read above keeps it.
+    if (!await dao.discardUnacked(owner, wrapId)) {
+      return _sendNotify(owner, wrapId);
+    }
     Log.info(
       'DM alert not requested: the Divine relay did not confirm the message',
       category: LogCategory.system,

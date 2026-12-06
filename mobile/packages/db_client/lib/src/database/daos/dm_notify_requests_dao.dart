@@ -117,6 +117,20 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
           ))
           .go();
 
+  /// Deletes [wrapId]'s request only while it is delivered and not ACKed, in
+  /// one statement, so an ACK recorded meanwhile keeps it. Returns whether it
+  /// deleted one.
+  Future<bool> discardUnacked(String ownerPubkey, String wrapId) async =>
+      await (delete(dmNotifyRequests)..where(
+            (t) =>
+                t.ownerPubkey.equals(ownerPubkey) &
+                t.wrapId.equals(wrapId) &
+                t.delivered.equals(true) &
+                t.divineAcked.equals(false),
+          ))
+          .go() >
+      0;
+
   /// Deletes the undelivered requests of queued DM [outgoingId], returning
   /// how many.
   Future<int> discardKept(String ownerPubkey, String outgoingId) =>
