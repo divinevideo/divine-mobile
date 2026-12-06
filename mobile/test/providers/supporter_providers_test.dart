@@ -180,8 +180,8 @@ void main() {
     test(
       'offers StoreKit on iOS and macOS whatever the install source reports',
       () {
-        // A failed Apple install-source lookup falls back to sideload; that
-        // must not hide App Store purchases from a paying user.
+        // iOS reports sideload when its install-source lookup fails, and macOS
+        // always does; neither may hide App Store purchases from a paying user.
         for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
           for (final source in InstallSource.values) {
             expect(

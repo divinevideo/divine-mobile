@@ -27,9 +27,9 @@ part 'supporter_providers.g.dart';
 /// developers can test checkout: Play lets license testers buy from sideloaded
 /// builds whose package name matches the Play app, which a profile build's is.
 /// iOS and macOS always qualify: StoreKit bills App Store and TestFlight
-/// builds on both Apple platforms, and a failed install-source lookup there
-/// reports [InstallSource.sideload], which must not hide purchases from a
-/// paying user.
+/// builds on both. Their install source cannot gate checkout: iOS reports
+/// [InstallSource.sideload] when its lookup fails, and macOS has no lookup and
+/// always reports it, so gating would hide purchases from paying users.
 bool supportsStoreBilling({
   required TargetPlatform platform,
   required InstallSource installSource,
