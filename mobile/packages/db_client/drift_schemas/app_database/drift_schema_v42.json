@@ -4718,6 +4718,16 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "revocation_check_since",
+            "getter_name": "revocationCheckSince",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -5538,7 +5548,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_ticket_handoffs\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"ticket_hash\" TEXT NULL, \"queued_at\" INTEGER NULL, \"first_queued_at\" INTEGER NULL, \"delivered_at\" INTEGER NULL, \"resends\" INTEGER NOT NULL DEFAULT 0, \"capable_at\" INTEGER NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_ticket_handoffs\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"ticket_hash\" TEXT NULL, \"queued_at\" INTEGER NULL, \"first_queued_at\" INTEGER NULL, \"delivered_at\" INTEGER NULL, \"resends\" INTEGER NOT NULL DEFAULT 0, \"capable_at\" INTEGER NULL, \"revocation_check_since\" INTEGER NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\"));"
         }
       ]
     },

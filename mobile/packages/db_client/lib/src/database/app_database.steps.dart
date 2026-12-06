@@ -36385,6 +36385,7 @@ final class Schema42 extends i0.VersionedSchema {
         _column_248,
         _column_249,
         _column_250,
+        _column_251,
       ],
       attachedDatabase: database,
     ),
@@ -36398,15 +36399,15 @@ final class Schema42 extends i0.VersionedSchema {
       tableConstraints: ['PRIMARY KEY(owner_pubkey, wrap_id)'],
       columns: [
         _column_125,
-        _column_251,
         _column_252,
         _column_253,
         _column_254,
-        _column_84,
         _column_255,
+        _column_84,
         _column_256,
-        _column_158,
         _column_257,
+        _column_158,
+        _column_258,
       ],
       attachedDatabase: database,
     ),
@@ -36578,6 +36579,8 @@ class Shape68 extends i0.VersionedTable {
       columnsByName['resends']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get capableAt =>
       columnsByName['capable_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get revocationCheckSince =>
+      columnsByName['revocation_check_since']! as i1.GeneratedColumn<int>;
 }
 
 i1.GeneratedColumn<String> _column_245(String aliasedName) =>
@@ -36629,6 +36632,14 @@ i1.GeneratedColumn<int> _column_250(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NULL',
     );
+i1.GeneratedColumn<int> _column_251(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'revocation_check_since',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
 
 class Shape69 extends i0.VersionedTable {
   Shape69({required super.source, required super.alias}) : super.aliased();
@@ -36654,7 +36665,7 @@ class Shape69 extends i0.VersionedTable {
       columnsByName['ack_watch_until']! as i1.GeneratedColumn<int>;
 }
 
-i1.GeneratedColumn<String> _column_251(String aliasedName) =>
+i1.GeneratedColumn<String> _column_252(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'wrap_id',
       aliasedName,
@@ -36662,7 +36673,7 @@ i1.GeneratedColumn<String> _column_251(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<String> _column_252(String aliasedName) =>
+i1.GeneratedColumn<String> _column_253(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'outgoing_id',
       aliasedName,
@@ -36670,7 +36681,7 @@ i1.GeneratedColumn<String> _column_252(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NULL',
     );
-i1.GeneratedColumn<String> _column_253(String aliasedName) =>
+i1.GeneratedColumn<String> _column_254(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'request_body',
       aliasedName,
@@ -36678,7 +36689,7 @@ i1.GeneratedColumn<String> _column_253(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<String> _column_254(String aliasedName) =>
+i1.GeneratedColumn<String> _column_255(String aliasedName) =>
     i1.GeneratedColumn<String>(
       'proof_json',
       aliasedName,
@@ -36686,7 +36697,7 @@ i1.GeneratedColumn<String> _column_254(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NOT NULL',
     );
-i1.GeneratedColumn<int> _column_255(String aliasedName) =>
+i1.GeneratedColumn<int> _column_256(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'delivered',
       aliasedName,
@@ -36695,7 +36706,7 @@ i1.GeneratedColumn<int> _column_255(String aliasedName) =>
       $customConstraints: 'NOT NULL DEFAULT 0 CHECK (delivered IN (0, 1))',
       defaultValue: const i1.CustomExpression('0'),
     );
-i1.GeneratedColumn<int> _column_256(String aliasedName) =>
+i1.GeneratedColumn<int> _column_257(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'divine_acked',
       aliasedName,
@@ -36704,7 +36715,7 @@ i1.GeneratedColumn<int> _column_256(String aliasedName) =>
       $customConstraints: 'NOT NULL DEFAULT 0 CHECK (divine_acked IN (0, 1))',
       defaultValue: const i1.CustomExpression('0'),
     );
-i1.GeneratedColumn<int> _column_257(String aliasedName) =>
+i1.GeneratedColumn<int> _column_258(String aliasedName) =>
     i1.GeneratedColumn<int>(
       'ack_watch_until',
       aliasedName,

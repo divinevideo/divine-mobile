@@ -20861,6 +20861,14 @@ class DmPushTicketHandoffs extends Table
     requiredDuringInsert: false,
     $customConstraints: 'NULL',
   );
+  late final GeneratedColumn<int> revocationCheckSince = GeneratedColumn<int>(
+    'revocation_check_since',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     ownerPubkey,
@@ -20871,6 +20879,7 @@ class DmPushTicketHandoffs extends Table
     deliveredAt,
     resends,
     capableAt,
+    revocationCheckSince,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -20918,6 +20927,10 @@ class DmPushTicketHandoffs extends Table
         DriftSqlType.int,
         data['${effectivePrefix}capable_at'],
       ),
+      revocationCheckSince: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revocation_check_since'],
+      ),
     );
   }
 
@@ -20944,6 +20957,7 @@ class DmPushTicketHandoffsData extends DataClass
   final int? deliveredAt;
   final int resends;
   final int? capableAt;
+  final int? revocationCheckSince;
   const DmPushTicketHandoffsData({
     required this.ownerPubkey,
     required this.peerPubkey,
@@ -20953,6 +20967,7 @@ class DmPushTicketHandoffsData extends DataClass
     this.deliveredAt,
     required this.resends,
     this.capableAt,
+    this.revocationCheckSince,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -20974,6 +20989,9 @@ class DmPushTicketHandoffsData extends DataClass
     map['resends'] = Variable<int>(resends);
     if (!nullToAbsent || capableAt != null) {
       map['capable_at'] = Variable<int>(capableAt);
+    }
+    if (!nullToAbsent || revocationCheckSince != null) {
+      map['revocation_check_since'] = Variable<int>(revocationCheckSince);
     }
     return map;
   }
@@ -20998,6 +21016,9 @@ class DmPushTicketHandoffsData extends DataClass
       capableAt: capableAt == null && nullToAbsent
           ? const Value.absent()
           : Value(capableAt),
+      revocationCheckSince: revocationCheckSince == null && nullToAbsent
+          ? const Value.absent()
+          : Value(revocationCheckSince),
     );
   }
 
@@ -21015,6 +21036,9 @@ class DmPushTicketHandoffsData extends DataClass
       deliveredAt: serializer.fromJson<int?>(json['deliveredAt']),
       resends: serializer.fromJson<int>(json['resends']),
       capableAt: serializer.fromJson<int?>(json['capableAt']),
+      revocationCheckSince: serializer.fromJson<int?>(
+        json['revocationCheckSince'],
+      ),
     );
   }
   @override
@@ -21029,6 +21053,7 @@ class DmPushTicketHandoffsData extends DataClass
       'deliveredAt': serializer.toJson<int?>(deliveredAt),
       'resends': serializer.toJson<int>(resends),
       'capableAt': serializer.toJson<int?>(capableAt),
+      'revocationCheckSince': serializer.toJson<int?>(revocationCheckSince),
     };
   }
 
@@ -21041,6 +21066,7 @@ class DmPushTicketHandoffsData extends DataClass
     Value<int?> deliveredAt = const Value.absent(),
     int? resends,
     Value<int?> capableAt = const Value.absent(),
+    Value<int?> revocationCheckSince = const Value.absent(),
   }) => DmPushTicketHandoffsData(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
     peerPubkey: peerPubkey ?? this.peerPubkey,
@@ -21052,6 +21078,9 @@ class DmPushTicketHandoffsData extends DataClass
     deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
     resends: resends ?? this.resends,
     capableAt: capableAt.present ? capableAt.value : this.capableAt,
+    revocationCheckSince: revocationCheckSince.present
+        ? revocationCheckSince.value
+        : this.revocationCheckSince,
   );
   DmPushTicketHandoffsData copyWithCompanion(
     DmPushTicketHandoffsCompanion data,
@@ -21075,6 +21104,9 @@ class DmPushTicketHandoffsData extends DataClass
           : this.deliveredAt,
       resends: data.resends.present ? data.resends.value : this.resends,
       capableAt: data.capableAt.present ? data.capableAt.value : this.capableAt,
+      revocationCheckSince: data.revocationCheckSince.present
+          ? data.revocationCheckSince.value
+          : this.revocationCheckSince,
     );
   }
 
@@ -21088,7 +21120,8 @@ class DmPushTicketHandoffsData extends DataClass
           ..write('firstQueuedAt: $firstQueuedAt, ')
           ..write('deliveredAt: $deliveredAt, ')
           ..write('resends: $resends, ')
-          ..write('capableAt: $capableAt')
+          ..write('capableAt: $capableAt, ')
+          ..write('revocationCheckSince: $revocationCheckSince')
           ..write(')'))
         .toString();
   }
@@ -21103,6 +21136,7 @@ class DmPushTicketHandoffsData extends DataClass
     deliveredAt,
     resends,
     capableAt,
+    revocationCheckSince,
   );
   @override
   bool operator ==(Object other) =>
@@ -21115,7 +21149,8 @@ class DmPushTicketHandoffsData extends DataClass
           other.firstQueuedAt == this.firstQueuedAt &&
           other.deliveredAt == this.deliveredAt &&
           other.resends == this.resends &&
-          other.capableAt == this.capableAt);
+          other.capableAt == this.capableAt &&
+          other.revocationCheckSince == this.revocationCheckSince);
 }
 
 class DmPushTicketHandoffsCompanion
@@ -21128,6 +21163,7 @@ class DmPushTicketHandoffsCompanion
   final Value<int?> deliveredAt;
   final Value<int> resends;
   final Value<int?> capableAt;
+  final Value<int?> revocationCheckSince;
   final Value<int> rowid;
   const DmPushTicketHandoffsCompanion({
     this.ownerPubkey = const Value.absent(),
@@ -21138,6 +21174,7 @@ class DmPushTicketHandoffsCompanion
     this.deliveredAt = const Value.absent(),
     this.resends = const Value.absent(),
     this.capableAt = const Value.absent(),
+    this.revocationCheckSince = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DmPushTicketHandoffsCompanion.insert({
@@ -21149,6 +21186,7 @@ class DmPushTicketHandoffsCompanion
     this.deliveredAt = const Value.absent(),
     this.resends = const Value.absent(),
     this.capableAt = const Value.absent(),
+    this.revocationCheckSince = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
        peerPubkey = Value(peerPubkey);
@@ -21161,6 +21199,7 @@ class DmPushTicketHandoffsCompanion
     Expression<int>? deliveredAt,
     Expression<int>? resends,
     Expression<int>? capableAt,
+    Expression<int>? revocationCheckSince,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -21172,6 +21211,8 @@ class DmPushTicketHandoffsCompanion
       if (deliveredAt != null) 'delivered_at': deliveredAt,
       if (resends != null) 'resends': resends,
       if (capableAt != null) 'capable_at': capableAt,
+      if (revocationCheckSince != null)
+        'revocation_check_since': revocationCheckSince,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -21185,6 +21226,7 @@ class DmPushTicketHandoffsCompanion
     Value<int?>? deliveredAt,
     Value<int>? resends,
     Value<int?>? capableAt,
+    Value<int?>? revocationCheckSince,
     Value<int>? rowid,
   }) {
     return DmPushTicketHandoffsCompanion(
@@ -21196,6 +21238,7 @@ class DmPushTicketHandoffsCompanion
       deliveredAt: deliveredAt ?? this.deliveredAt,
       resends: resends ?? this.resends,
       capableAt: capableAt ?? this.capableAt,
+      revocationCheckSince: revocationCheckSince ?? this.revocationCheckSince,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -21227,6 +21270,9 @@ class DmPushTicketHandoffsCompanion
     if (capableAt.present) {
       map['capable_at'] = Variable<int>(capableAt.value);
     }
+    if (revocationCheckSince.present) {
+      map['revocation_check_since'] = Variable<int>(revocationCheckSince.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -21244,6 +21290,7 @@ class DmPushTicketHandoffsCompanion
           ..write('deliveredAt: $deliveredAt, ')
           ..write('resends: $resends, ')
           ..write('capableAt: $capableAt, ')
+          ..write('revocationCheckSince: $revocationCheckSince, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

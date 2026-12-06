@@ -561,6 +561,41 @@ void main() {
         expect(DmPushTicketsDao.maxHandoffResends, equals(3));
       });
 
+      test('keeps a waiting revocation check, with its first time, until it '
+          'is cleared', () async {
+        await dao.markHandoffCapable(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          capableAt: 50,
+        );
+        await dao.deferRevocationCheck(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          since: 300,
+        );
+        await dao.deferRevocationCheck(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          since: 900,
+        );
+        await dao.deferRevocationCheck(
+          ownerPubkey: owner,
+          peerPubkey: secondPeer,
+          since: 100,
+        );
+
+        expect(
+          await dao.deferredRevocationChecks(owner),
+          equals([secondPeer, peer]),
+        );
+        expect((await row()).revocationCheckSince, equals(300));
+        expect((await row()).capableAt, equals(50));
+        expect(await dao.deferredRevocationChecks(otherOwner), isEmpty);
+
+        await dao.clearRevocationCheck(ownerPubkey: owner, peerPubkey: peer);
+        expect(await dao.deferredRevocationChecks(owner), equals([secondPeer]));
+      });
+
       test('marks a peer capable once and keeps its handoff state', () async {
         await dao.recordHandoffQueued(
           ownerPubkey: owner,

@@ -502,6 +502,19 @@ class FollowRepository {
   // A failed publish may undo only its own edit, not a newer edit to the same
   // account that is still waiting to publish.
   final _pendingFollowEdits = <String, Object>{};
+
+  // Follows and unfollows queued for offline sync and not yet executed. Kept
+  // in memory: after a restart the queue's own persistence holds them, and
+  // the list loaded on startup already shows them.
+  final _queuedOfflineEdits = <String>{};
+
+  // Set when a relay answered, conclusively, that this account has no kind 3:
+  // the list is as settled as a confirmed one, and empty on the relay.
+  bool _followingAnsweredEmpty = false;
+
+  final _settledChangesController = StreamController<void>.broadcast(
+    sync: true,
+  );
   bool _isInitialized = false;
   final Completer<void> _initializedCompleter = Completer<void>();
 
@@ -560,7 +573,31 @@ class FollowRepository {
   /// may roll back, so an account missing from it is no evidence of an
   /// unfollow.
   bool get hasPendingContactListChange =>
-      _pendingFollowEdits.isNotEmpty || _contactListBroadcastPending;
+      _pendingFollowEdits.isNotEmpty ||
+      _contactListBroadcastPending ||
+      _queuedOfflineEdits.isNotEmpty;
+
+  /// Whether a relay settled what the list is: it returned this account's
+  /// kind 3, this session published one ([isFollowingConfirmedByRelay]), or
+  /// a relay answered conclusively that there is none, which a timeout never
+  /// counts as. Unlike [isFollowingConfirmedByRelay] it also holds for an
+  /// account that has never published a contact list.
+  bool get isFollowingSettledByRelay =>
+      _followingConfirmedByRelay || _followingAnsweredEmpty;
+
+  /// Fires when the list may have become settled, or a pending change
+  /// resolved: a relay confirmed or answered, a follow or unfollow finished
+  /// publishing or rolled back, a withheld broadcast went out, or a queued
+  /// offline edit was executed. Read [isFollowingSettledByRelay] and
+  /// [hasPendingContactListChange] then. Unlike [followingStream], it fires
+  /// even when the list itself did not change.
+  Stream<void> get settledChanges => _settledChangesController.stream;
+
+  void _notifySettled() {
+    if (!_settledChangesController.isClosed) {
+      _settledChangesController.add(null);
+    }
+  }
 
   /// Keeps distinct 32-byte hex pubkeys in their original order.
   ///
@@ -634,6 +671,9 @@ class FollowRepository {
     }
     if (!_confirmedUnfollowController.isClosed) {
       unawaited(_confirmedUnfollowController.close());
+    }
+    if (!_settledChangesController.isClosed) {
+      unawaited(_settledChangesController.close());
     }
   }
 
@@ -2714,6 +2754,7 @@ class FollowRepository {
       // Check if offline and queue if needed
       if (_isOnline != null && !_isOnline() && _queueOfflineAction != null) {
         await _queueOfflineAction(isFollow: true, pubkey: pubkey);
+        _queuedOfflineEdits.add(pubkey);
 
         // Save to local storage for persistence
         await _saveToLocalStorage();
@@ -2767,6 +2808,7 @@ class FollowRepository {
     } finally {
       if (identical(_pendingFollowEdits[pubkey], edit)) {
         _pendingFollowEdits.remove(pubkey);
+        _notifySettled();
       }
     }
   }
@@ -2792,6 +2834,8 @@ class FollowRepository {
 
     // Save to local storage
     await _saveToLocalStorage();
+
+    if (_queuedOfflineEdits.remove(pubkey)) _notifySettled();
 
     Log.info(
       'Executed follow action for: ${pubkeyForLogs(pubkey)}',
@@ -2847,6 +2891,7 @@ class FollowRepository {
       // Check if offline and queue if needed
       if (_isOnline != null && !_isOnline() && _queueOfflineAction != null) {
         await _queueOfflineAction(isFollow: false, pubkey: pubkey);
+        _queuedOfflineEdits.add(pubkey);
 
         // Save to local storage for persistence
         await _saveToLocalStorage();
@@ -2895,6 +2940,7 @@ class FollowRepository {
     } finally {
       if (identical(_pendingFollowEdits[pubkey], edit)) {
         _pendingFollowEdits.remove(pubkey);
+        _notifySettled();
       }
     }
   }
@@ -2922,6 +2968,7 @@ class FollowRepository {
     await _saveToLocalStorage();
 
     _emitConfirmedUnfollow(pubkey);
+    if (_queuedOfflineEdits.remove(pubkey)) _notifySettled();
 
     Log.info(
       'Executed unfollow action for: ${pubkeyForLogs(pubkey)}',
@@ -3196,6 +3243,10 @@ class FollowRepository {
           name: 'FollowRepository',
           category: LogCategory.system,
         );
+        // Neither lookup tells a relay that answered "none" from one that
+        // timed out. A conclusive read does, and settles an account that has
+        // never published a contact list.
+        await _probeForMissingContactList(currentUserPubkey);
       }
       // coverage:ignore-start
     } catch (e) {
@@ -3206,6 +3257,32 @@ class FollowRepository {
       );
     }
     // coverage:ignore-end
+  }
+
+  /// Asks the relays, conclusively, whether [pubkey] has a kind 3, and
+  /// records a settled "none" ([isFollowingSettledByRelay]). Adopts nothing:
+  /// an event it finds also reaches the contact-list subscription, which
+  /// decides whether it is newer.
+  Future<void> _probeForMissingContactList(String pubkey) async {
+    final result = await _nostrClient.queryEventsDetailed(
+      [
+        Filter(authors: [pubkey], kinds: const [EventKind.contactList]),
+      ],
+      requireAllRelaysSettled: true,
+      timeout: _contactListReadTimeout,
+    );
+    if (_isDisposed || _nostrClient.publicKey != pubkey) return;
+    final found = result.events.any(
+      (event) => event.pubkey == pubkey && event.kind == EventKind.contactList,
+    );
+    if (result.timedOut || result.noRelays || found) return;
+    _markAnsweredEmpty();
+  }
+
+  void _markAnsweredEmpty() {
+    if (_followingAnsweredEmpty) return;
+    _followingAnsweredEmpty = true;
+    _notifySettled();
   }
 
   /// Query connected relays for kind 3 contact list.
@@ -3549,6 +3626,7 @@ class FollowRepository {
       if (event.kind != EventKind.contactList) continue;
       newest = _pickBestContactList(newest, event);
     }
+    if (conclusive && newest == null) _markAnsweredEmpty();
 
     if (newest != null) {
       _rememberContactListEvent(newest);
@@ -3723,6 +3801,7 @@ class FollowRepository {
     }
     _contactListBroadcastPending = false;
     _followingConfirmedByRelay = true;
+    _notifySettled();
 
     Log.debug(
       'Broadcasted contact list: ${event.id}',
@@ -3756,6 +3835,7 @@ class FollowRepository {
     );
     _rememberContactListEvent(event);
     _followingConfirmedByRelay = true;
+    _notifySettled();
     if (!adopted) return;
     unawaited(_saveToLocalStorage());
     unawaited(_invalidateMyFollowingCache());

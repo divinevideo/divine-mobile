@@ -150,12 +150,14 @@ void main() {
     late bool mayIssue;
     late int now;
     late DmPushTickets tickets;
+    late bool listSettled;
 
     setUp(() {
       db = AppDatabase.test(NativeDatabase.memory());
       hidden = <String>{};
       followed = <DmFollowedPeer>[];
       mayIssue = true;
+      listSettled = true;
       now = 100 * _day;
       tickets = DmPushTickets(
         dao: db.dmPushTicketsDao,
@@ -163,6 +165,9 @@ void main() {
         outgoingDmsDao: db.outgoingDmsDao,
         hiddenPeers: (_) => hidden,
         follows: (_, peer) => followed?.any((follow) => follow.pubkey == peer),
+        settledFollows: (_, peer) => listSettled
+            ? followed?.any((follow) => follow.pubkey == peer)
+            : null,
         followedPeers: (_) => followed,
         mayIssue: (_) async => mayIssue,
         nowSeconds: () => now,
@@ -294,16 +299,31 @@ void main() {
         },
       );
 
-      test('plans nothing while the block list or the follow list is '
+      test('plans nothing, as an incomplete answer, while the block list is '
           'unknown', () async {
         await conversationWith(_key(11), at: 100);
         followed = [(pubkey: _key(10), mutual: true)];
         hidden = null;
-        expect(await planned(), isEmpty);
 
-        hidden = {};
+        final plan = await tickets.planHandoffs(owner);
+
+        expect(plan.targets, isEmpty);
+        expect(plan.complete, isFalse);
+      });
+
+      test('an account whose follow list is unknown, such as one with no '
+          'contact list on any relay, still hands its ticket to the people '
+          'it writes to', () async {
+        await conversationWith(_key(11), at: 100);
+        await conversationWith(_key(12), at: 200, sent: false);
         followed = null;
-        expect(await planned(), isEmpty);
+
+        final plan = await tickets.planHandoffs(owner);
+
+        expect(plan.targets, equals([(peer: _key(11), resend: false)]));
+        expect(plan.complete, isFalse);
+        followed = [(pubkey: _key(10), mutual: true)];
+        expect((await tickets.planHandoffs(owner)).complete, isTrue);
       });
 
       test('leaves a peer whose handoff is still queued to it', () async {
@@ -585,6 +605,64 @@ void main() {
         expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
       });
 
+      test('a removal judged while the follow list is unsettled waits, and is '
+          'made once it settles', () async {
+        final unfollowed = _key(10);
+        final stillFollowed = _key(11);
+        for (final peer in [unfollowed, stillFollowed]) {
+          await handedOver(peer, at: now);
+        }
+        listSettled = false;
+        followed = [(pubkey: stillFollowed, mutual: false)];
+
+        for (final peer in [unfollowed, stillFollowed]) {
+          await tickets.revokeUnlessQualified(owner, peer);
+        }
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+        expect(
+          await db.dmPushTicketsDao.deferredRevocationChecks(owner),
+          unorderedEquals([unfollowed, stillFollowed]),
+        );
+
+        // Still unsettled: the checks keep waiting.
+        await tickets.recheckDeferredRevocations(owner);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+
+        listSettled = true;
+        await tickets.recheckDeferredRevocations(owner);
+
+        expect(
+          await db.dmPushTicketsDao.issuedTo(
+            ownerPubkey: owner,
+            peerPubkey: unfollowed,
+          ),
+          isEmpty,
+        );
+        expect(
+          await db.dmPushTicketsDao.issuedTo(
+            ownerPubkey: owner,
+            peerPubkey: stillFollowed,
+          ),
+          hasLength(1),
+        );
+        expect(
+          await db.dmPushTicketsDao.deferredRevocationChecks(owner),
+          isEmpty,
+        );
+      });
+
+      test('a new session never completes a count an earlier one '
+          'started', () async {
+        final peer = _key(10);
+        await handedOver(peer, at: now);
+
+        await tickets.sweepUnfollowedHandoffs(owner, const []);
+        tickets.resetUnfollowSweeps();
+        await tickets.sweepUnfollowedHandoffs(owner, const []);
+
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+      });
+
       test('a committed unfollow revokes at once, even while the follow list '
           'is not known', () async {
         final peer = _key(10);
@@ -714,9 +792,11 @@ void main() {
     late Map<String, Completer<void>> issueGates;
     late Completer<void>? holdPublish;
     late StreamController<void> hiddenChanges;
+    late bool followsKnown;
 
     setUp(() {
       hiddenChanges = StreamController<void>.broadcast();
+      followsKnown = true;
       db = AppDatabase.test(NativeDatabase.memory());
       alertsOn = true;
       handoffsOn = true;
@@ -734,7 +814,7 @@ void main() {
         hiddenPeers: (_) => hidden,
         hiddenChanges: hiddenChanges.stream,
         follows: (_, peer) => followed.any((follow) => follow.pubkey == peer),
-        followedPeers: (_) => followed,
+        followedPeers: (_) => followsKnown ? followed : null,
         mayIssue: (owner) async {
           final gate = issueGates[owner];
           if (gate != null) await gate.future;
@@ -1320,6 +1400,71 @@ void main() {
         await expectLater(deliveredHandoffs(), emitsThrough(1));
         await repository.ticketHandoffsIdle;
         expect(wrapsTo(_peer), hasLength(1));
+      });
+
+      test('a follow list that settles after a publish starts a run', () async {
+        final settled = StreamController<void>.broadcast();
+        addTearDown(settled.close);
+        followed = [(pubkey: _peer, mutual: true)];
+        followsKnown = false;
+
+        repository.startTicketHandoffs(_owner, followChanges: settled.stream);
+        await pumpEventQueue();
+        await repository.ticketHandoffsIdle;
+        expect(published, isEmpty);
+
+        // The publish finished: the list did not change, but it settled.
+        followsKnown = true;
+        settled.add(null);
+
+        await expectLater(deliveredHandoffs(), emitsThrough(1));
+        await repository.ticketHandoffsIdle;
+        expect(wrapsTo(_peer), hasLength(1));
+      });
+
+      test('a run that cannot tell keeps the rerun a resend needs', () {
+        fakeAsync((async) {
+          final sent = <Event>[];
+          final instant = instantTransport(sent);
+          final gates = StreamController<void>.broadcast(sync: true);
+          addTearDown(gates.close);
+          followed = [(pubkey: _peer, mutual: false)];
+          final start = _realNow();
+          fixedNow = start;
+          final handedAt = start - 7 * _day + 120;
+          unawaited(
+            tickets.ticketFor(_owner, _peer).then((ticket) async {
+              final hash = DmPushTickets.hashOf(ticket!);
+              await db.dmPushTicketsDao.recordHandoffQueued(
+                ownerPubkey: _owner,
+                peerPubkey: _peer,
+                ticketHash: hash,
+                queuedAt: handedAt,
+              );
+              await db.dmPushTicketsDao.recordHandoffDelivered(
+                ownerPubkey: _owner,
+                peerPubkey: _peer,
+                ticketHash: hash,
+                deliveredAt: handedAt,
+              );
+            }),
+          );
+          async.flushMicrotasks();
+          instant.startTicketHandoffs(_owner, gateChanges: gates.stream);
+          async.elapse(const Duration(seconds: 1));
+
+          // A run while the block list is unknown plans nothing.
+          hidden = null;
+          gates.add(null);
+          async.elapse(const Duration(seconds: 30));
+          expect(sent, isEmpty);
+
+          // Known again, with no trigger: only the kept rerun can send it.
+          hidden = {};
+          fixedNow = start + 120;
+          async.elapse(const Duration(seconds: 100));
+          expect(sent, hasLength(1));
+        });
       });
 
       test('the block list loading starts a run', () async {

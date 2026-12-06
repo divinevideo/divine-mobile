@@ -25,10 +25,14 @@ typedef DmFollowedPeer = ({String pubkey, bool mutual});
 typedef DmTicketHandoffTarget = ({String peer, bool resend});
 
 /// The handoffs due now, in order, and the Unix second at which another one
-/// falls due, or `null` when none is waiting.
+/// falls due, or `null` when none is waiting. `complete` is `false` when part
+/// of the answer was unknown (the block list, or the follow list, which
+/// leaves out every follow), so a `null` `nextDueAt` is no reason to forget
+/// a rerun planned earlier.
 typedef DmTicketHandoffPlan = ({
   List<DmTicketHandoffTarget> targets,
   int? nextDueAt,
+  bool complete,
 });
 
 /// Private DM push tickets.
@@ -81,7 +85,11 @@ class DmPushTickets {
   /// while that is not known. [mayIssue] reports whether the account may
   /// issue tickets now: DM alerts on, and not a protected minor.
   /// [followedPeers] lists the accounts an owner follows, newest follow
-  /// first, or `null` while that is not known; handoffs wait for it.
+  /// first, or `null` while that is not known; handoffs to follows wait for
+  /// it, those to conversation peers do not. [settledFollows] answers like
+  /// [follows], but only from a list a relay settled with no edit in flight,
+  /// and `null` otherwise: an absence from it may revoke a ticket, which
+  /// cannot be undone. It defaults to [follows].
   DmPushTickets({
     required DmPushTicketsDao dao,
     required ConversationsDao conversationsDao,
@@ -90,6 +98,7 @@ class DmPushTickets {
     required Future<bool> Function(String owner) mayIssue,
     bool? Function(String owner, String peer)? follows,
     List<DmFollowedPeer>? Function(String owner)? followedPeers,
+    bool? Function(String owner, String peer)? settledFollows,
     Stream<void>? hiddenChanges,
     Random? random,
     int Function()? nowSeconds,
@@ -100,6 +109,7 @@ class DmPushTickets {
        _mayIssue = mayIssue,
        _follows = follows ?? ((_, _) => null),
        _followedPeers = followedPeers ?? ((_) => null),
+       _settledFollows = settledFollows ?? follows ?? ((_, _) => null),
        _hiddenChanges = hiddenChanges ?? const Stream<void>.empty(),
        _random = random ?? Random.secure(),
        _nowSeconds =
@@ -167,6 +177,7 @@ class DmPushTickets {
   final Future<bool> Function(String owner) _mayIssue;
   final bool? Function(String owner, String peer) _follows;
   final List<DmFollowedPeer>? Function(String owner) _followedPeers;
+  final bool? Function(String owner, String peer) _settledFollows;
   final Stream<void> _hiddenChanges;
   final Random _random;
   final int Function() _nowSeconds;
@@ -337,13 +348,16 @@ class DmPushTickets {
   /// Whether [peerPubkey] may hold a ticket of [ownerPubkey] now, or `null`
   /// while that cannot be told: the block list or the follow list is not known.
   /// [followed] overrides the follow list for this peer, for a caller that
-  /// knows: a committed unfollow.
+  /// knows: a committed unfollow. [forRevocation] reads the follow list only
+  /// once a relay settled it, as `settledFollows`: an answer that would
+  /// revoke a ticket must not rest on a truncated or optimistic list.
   ///
   /// See the class documentation for the rule.
   Future<bool?> qualifies(
     String ownerPubkey,
     String peerPubkey, {
     bool? followed,
+    bool forRevocation = false,
   }) async {
     final owner = ownerPubkey.toLowerCase();
     final peer = peerPubkey.toLowerCase();
@@ -364,7 +378,8 @@ class DmPushTickets {
       ownerPubkey: owner,
     );
     if (queued.isNotEmpty) return true;
-    return followed ?? _follows(owner, peer);
+    return followed ??
+        (forRevocation ? _settledFollows(owner, peer) : _follows(owner, peer));
   }
 
   /// The handoffs [ownerPubkey] should queue now, in order, leaving out the
@@ -382,12 +397,25 @@ class DmPushTickets {
     String ownerPubkey, {
     Set<String> inFlight = const {},
   }) async {
-    const nothing = (targets: <DmTicketHandoffTarget>[], nextDueAt: null);
+    const unknown = (
+      targets: <DmTicketHandoffTarget>[],
+      nextDueAt: null,
+      complete: false,
+    );
+    const nothing = (
+      targets: <DmTicketHandoffTarget>[],
+      nextDueAt: null,
+      complete: true,
+    );
     final owner = ownerPubkey.toLowerCase();
     final hidden = _hidden(owner);
-    final follows = _followedPeers(owner);
-    if (hidden == null || follows == null) return nothing;
+    if (hidden == null) return unknown;
     if (!await _mayIssue(owner)) return nothing;
+    // An unknown follow list leaves out every follow, never a conversation
+    // the account has sent in: an account with no contact list on any relay
+    // still hands its ticket to the people it writes to.
+    final knownFollows = _followedPeers(owner);
+    final follows = knownFollows ?? const <DmFollowedPeer>[];
     final now = _nowSeconds();
     final windowStart = now - handoffWindow.inSeconds + 1;
     final followed = {for (final f in follows) f.pubkey.toLowerCase()};
@@ -398,7 +426,14 @@ class DmPushTickets {
       for (final f in follows)
         if (!f.mutual) f.pubkey.toLowerCase(),
     }..removeAll({owner, ...hidden, ...inFlight.map((p) => p.toLowerCase())});
-    if (candidates.isEmpty) return nothing;
+    final complete = knownFollows != null;
+    if (candidates.isEmpty) {
+      return (
+        targets: <DmTicketHandoffTarget>[],
+        nextDueAt: null,
+        complete: complete,
+      );
+    }
 
     final handoffs = {
       for (final row in await _dao.handoffsFor(owner)) row.peerPubkey: row,
@@ -473,7 +508,7 @@ class DmPushTickets {
       targets.add((peer: peer, resend: resend));
       budget--;
     }
-    return (targets: targets, nextDueAt: nextDueAt);
+    return (targets: targets, nextDueAt: nextDueAt, complete: complete);
   }
 
   /// The other participant of each 1:1 conversation [owner] has that is not a
@@ -592,6 +627,10 @@ class DmPushTickets {
   final _unfollowSweeps = <String, Future<void>>{};
   final _missingOnLastSweep = <String, Set<String>>{};
 
+  /// Forgets every account's sweep count, so a session never completes a
+  /// count an earlier one started. Run when the signed-in account changes.
+  void resetUnfollowSweeps() => _missingOnLastSweep.clear();
+
   /// Fires when the block or mute lists may have changed.
   Stream<void> get hiddenChanges => _hiddenChanges;
 
@@ -613,17 +652,47 @@ class DmPushTickets {
     return rows.length;
   }
 
-  /// Revokes [peer]'s tickets once they no longer qualify, after an unfollow
-  /// or a removed conversation. Does nothing while that cannot be told.
-  /// [followed] is as for [qualifies]: `false` after a committed unfollow,
-  /// which needs no follow list to confirm it.
+  /// Revokes [peerPubkey]'s tickets once they no longer qualify, after an
+  /// unfollow or a removed conversation, judged on a settled follow list.
+  /// While that cannot be told, the check is recorded and made again by
+  /// [recheckDeferredRevocations], never dropped. [followed] is as for
+  /// [qualifies]: `false` after a committed unfollow, which needs no follow
+  /// list to confirm it.
   Future<void> revokeUnlessQualified(
-    String owner,
-    String peer, {
+    String ownerPubkey,
+    String peerPubkey, {
     bool? followed,
   }) async {
-    if (await qualifies(owner, peer, followed: followed) == false) {
-      await revokePeer(owner, peer);
+    final owner = ownerPubkey.toLowerCase();
+    final peer = peerPubkey.toLowerCase();
+    final qualified = await qualifies(
+      owner,
+      peer,
+      followed: followed,
+      forRevocation: true,
+    );
+    if (qualified == null) {
+      await _dao.deferRevocationCheck(
+        ownerPubkey: owner,
+        peerPubkey: peer,
+        since: _nowSeconds(),
+      );
+      return;
+    }
+    if (!qualified) await revokePeer(owner, peer);
+  }
+
+  /// Makes again every revocation check [ownerPubkey] deferred because the
+  /// follow list or the block list was not known: revokes those who no longer
+  /// qualify, keeps those who do, and leaves the rest waiting. Run when the
+  /// follow list settles or the block list changes.
+  Future<void> recheckDeferredRevocations(String ownerPubkey) async {
+    final owner = ownerPubkey.toLowerCase();
+    for (final peer in await _dao.deferredRevocationChecks(owner)) {
+      final qualified = await qualifies(owner, peer, forRevocation: true);
+      if (qualified == null) continue;
+      if (!qualified) await revokePeer(owner, peer);
+      await _dao.clearRevocationCheck(ownerPubkey: owner, peerPubkey: peer);
     }
   }
 

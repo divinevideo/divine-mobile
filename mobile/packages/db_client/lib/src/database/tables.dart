@@ -2569,9 +2569,10 @@ class DmPushTicketRevocations extends Table {
 /// contact counts at most once in a rolling day. A ticket is sent at most
 /// once plus the length of the resend schedule, whether or not it arrives.
 ///
-/// Retention: one row per contact the account handed a ticket to, or saw
-/// carry a ticket in a message to it. Unbounded on purpose while the account
-/// is on the device: bounded in practice by its contacts and correspondents,
+/// Retention: one row per contact the account handed a ticket to, saw carry
+/// a ticket in a message to it, or has a revocation waiting for. Unbounded on
+/// purpose while the account is on the device: bounded in practice by its
+/// contacts and correspondents,
 /// and each row is a few short columns. `DmPushTicketsDao.clearAllForUser`
 /// deletes an account's rows when it is removed from the device, and
 /// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
@@ -2616,6 +2617,14 @@ class DmPushTicketHandoffs extends Table {
   /// Unix seconds when a message from the contact first carried a ticket:
   /// their client keeps tickets, so no resend is needed.
   IntColumn get capableAt => integer().nullable().named('capable_at')();
+
+  /// Unix seconds since when the contact's tickets wait to be revoked unless
+  /// they still qualify: their conversation was removed while the follow
+  /// list could not tell whether the account follows them. Checked again
+  /// whenever the list settles, and cleared once it can be told. `null`
+  /// when nothing waits.
+  IntColumn get revocationCheckSince =>
+      integer().nullable().named('revocation_check_since')();
 
   @override
   Set<Column> get primaryKey => {ownerPubkey, peerPubkey};

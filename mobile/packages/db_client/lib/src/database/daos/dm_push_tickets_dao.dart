@@ -403,6 +403,51 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     );
   });
 
+  /// Records that [peerPubkey]'s tickets wait to be revoked unless they still
+  /// qualify, since [since], keeping an earlier time already recorded.
+  Future<void> deferRevocationCheck({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required int since,
+  }) => transaction(() async {
+    final existing = await _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
+    if (existing == null) {
+      await into(dmPushTicketHandoffs).insert(
+        DmPushTicketHandoffsCompanion.insert(
+          ownerPubkey: ownerPubkey,
+          peerPubkey: peerPubkey,
+          revocationCheckSince: Value(since),
+        ),
+      );
+    } else if (existing.revocationCheckSince == null) {
+      await _updateHandoff(ownerPubkey, peerPubkey).write(
+        DmPushTicketHandoffsCompanion(revocationCheckSince: Value(since)),
+      );
+    }
+  });
+
+  /// The contacts of [ownerPubkey] whose revocation waits, oldest first.
+  Future<List<String>> deferredRevocationChecks(String ownerPubkey) async {
+    final rows =
+        await (select(dmPushTicketHandoffs)
+              ..where(
+                (t) =>
+                    t.ownerPubkey.equals(ownerPubkey) &
+                    t.revocationCheckSince.isNotNull(),
+              )
+              ..orderBy([(t) => OrderingTerm.asc(t.revocationCheckSince)]))
+            .get();
+    return [for (final row in rows) row.peerPubkey];
+  }
+
+  /// Clears the waiting revocation of [peerPubkey], decided either way.
+  Future<void> clearRevocationCheck({
+    required String ownerPubkey,
+    required String peerPubkey,
+  }) => _updateHandoff(ownerPubkey, peerPubkey).write(
+    const DmPushTicketHandoffsCompanion(revocationCheckSince: Value(null)),
+  );
+
   /// Records that a message from [peerPubkey] carried a ticket at
   /// [capableAt], keeping the first time.
   Future<void> markHandoffCapable({

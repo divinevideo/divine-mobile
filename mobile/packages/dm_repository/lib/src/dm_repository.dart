@@ -819,6 +819,7 @@ class DmRepository {
   bool _handoffRunAgain = false;
   StreamSubscription<void>? _handoffTriggers;
   Timer? _handoffTimer;
+  int? _handoffTimerDueAt;
 
   /// Publish attempts after which a queued handoff that keeps failing is
   /// dropped. Its ticket is then sent again only on the resend schedule.
@@ -14680,6 +14681,7 @@ class DmRepository {
     _handoffTriggers = null;
     _handoffTimer?.cancel();
     _handoffTimer = null;
+    _handoffTimerDueAt = null;
   }
 
   /// What of a conversation list can change who gets a handoff.
@@ -14754,7 +14756,11 @@ class DmRepository {
       if (ended()) return 0;
       final plan = await tickets.planHandoffs(owner, inFlight: inFlight);
       if (ended()) return 0;
-      _scheduleHandoffRerun(owner, plan.nextDueAt);
+      _scheduleHandoffRerun(
+        owner,
+        plan.nextDueAt,
+        complete: plan.complete,
+      );
       var queued = 0;
       for (final target in plan.targets) {
         if (ended() || _ticketHandoffsEnabled() != true) break;
@@ -14811,13 +14817,34 @@ class DmRepository {
 
   /// Runs [handOffTickets] again at [dueAt], a Unix second on the ticket
   /// store's clock, while triggers are running.
-  void _scheduleHandoffRerun(String owner, int? dueAt) {
+  ///
+  /// A plan that is not [complete] left part of the answer unknown, so it
+  /// cannot say a rerun planned earlier is no longer needed: that one is
+  /// kept, unless this one falls due sooner.
+  void _scheduleHandoffRerun(
+    String owner,
+    int? dueAt, {
+    required bool complete,
+  }) {
+    final tickets = _pushTickets;
+    final planned = _handoffTimerDueAt;
+    if (!complete &&
+        _handoffTimer != null &&
+        planned != null &&
+        (dueAt == null || planned <= dueAt)) {
+      return;
+    }
     _handoffTimer?.cancel();
     _handoffTimer = null;
-    final tickets = _pushTickets;
+    _handoffTimerDueAt = null;
     if (dueAt == null || tickets == null || _handoffTriggers == null) return;
     final delay = Duration(seconds: max(60, dueAt - tickets.nowSeconds()));
-    _handoffTimer = Timer(delay, () => unawaited(handOffTickets(owner)));
+    _handoffTimerDueAt = dueAt;
+    _handoffTimer = Timer(delay, () {
+      _handoffTimer = null;
+      _handoffTimerDueAt = null;
+      unawaited(handOffTickets(owner));
+    });
   }
 
   void _scheduleHandoffDelivery(String rowId, int generation) {

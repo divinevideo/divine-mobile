@@ -130,6 +130,151 @@ void main() {
     });
   });
 
+  group('settledChanges', () {
+    test('fires when a follow finishes publishing, though the list does not '
+        'change then', () async {
+      when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((_) async => _MockEvent());
+      await repository.initialize();
+      var settled = 0;
+      var lists = 0;
+      final subscriptions = [
+        repository.settledChanges.listen((_) => settled++),
+        repository.followingStream.listen((_) => lists++),
+      ];
+      addTearDown(
+        () => Future.wait([for (final s in subscriptions) s.cancel()]),
+      );
+      await pumpEventQueue();
+      lists = 0;
+
+      await repository.follow(
+        'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3',
+      );
+      await pumpEventQueue();
+
+      // One list change, the optimistic one; the settle came after it.
+      expect(lists, equals(1));
+      expect(settled, greaterThanOrEqualTo(1));
+      expect(repository.hasPendingContactListChange, isFalse);
+      expect(repository.isFollowingConfirmedByRelay, isTrue);
+    });
+
+    test('fires when a relay confirms the list', () async {
+      await repository.initialize();
+      var settled = 0;
+      final subscription = repository.settledChanges.listen((_) => settled++);
+      addTearDown(subscription.cancel);
+      final event = _MockEvent();
+      when(() => event.pubkey).thenReturn(ownerPubkey);
+      when(() => event.kind).thenReturn(EventKind.contactList);
+      when(() => event.tags).thenReturn([
+        ['p', creatorPubkey],
+      ]);
+
+      contactListEvents.add(event);
+      await pumpEventQueue();
+
+      expect(repository.isFollowingConfirmedByRelay, isTrue);
+      expect(settled, greaterThanOrEqualTo(1));
+    });
+  });
+
+  group('settled by relay', () {
+    test('a kind 3 the startup probe finds is left to the subscription and '
+        'settles nothing by itself', () async {
+      final event = _MockEvent();
+      when(() => event.pubkey).thenReturn(ownerPubkey);
+      when(() => event.kind).thenReturn(EventKind.contactList);
+      when(() => event.tags).thenReturn(const []);
+      when(
+        () => nostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[event], timedOut: false, noRelays: false),
+      );
+
+      await repository.initialize();
+
+      expect(repository.isFollowingSettledByRelay, isFalse);
+    });
+  });
+
+  group('offline edits', () {
+    late List<({bool isFollow, String pubkey})> queued;
+    late FollowRepository offline;
+
+    setUp(() {
+      queued = [];
+      offline = FollowRepository(
+        nostrClient: nostrClient,
+        isCacheInitialized: () => false,
+        getCachedEventsByKind: (_) => const <Event>[],
+        cacheUserEvent: (_) {},
+        indexerRelayUrls: const [],
+        isOnline: () => false,
+        queueOfflineAction: ({required isFollow, required pubkey}) async =>
+            queued.add((isFollow: isFollow, pubkey: pubkey)),
+        queryContactList:
+            ({
+              required eventStream,
+              required pubkey,
+              fallbackTimeoutSeconds = 10,
+            }) async => null,
+      );
+      when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((_) async => _MockEvent());
+    });
+
+    tearDown(() => offline.dispose());
+
+    test('a follow queued offline is pending until the queue executes '
+        'it', () async {
+      const followed =
+          'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
+      await offline.initialize();
+      var settled = 0;
+      final subscription = offline.settledChanges.listen((_) => settled++);
+      addTearDown(subscription.cancel);
+
+      await offline.follow(followed);
+      expect(queued.single.isFollow, isTrue);
+      expect(offline.hasPendingContactListChange, isTrue);
+
+      settled = 0;
+      await offline.executeFollowAction(followed);
+      expect(offline.hasPendingContactListChange, isFalse);
+      expect(settled, greaterThanOrEqualTo(1));
+    });
+
+    test('an unfollow queued offline is pending until the queue executes '
+        'it', () async {
+      await offline.initialize();
+
+      await offline.unfollow(creatorPubkey);
+      expect(queued.single.isFollow, isFalse);
+      expect(offline.hasPendingContactListChange, isTrue);
+
+      await offline.executeUnfollowAction(creatorPubkey);
+      expect(offline.hasPendingContactListChange, isFalse);
+    });
+  });
+
   group('unfollow', () {
     test('emits only after a local unfollow succeeds', () async {
       final published = _MockEvent();
@@ -322,7 +467,6 @@ void main() {
         'empty detailed read: timedOut $timedOut, noRelays $noRelays',
         () async {
           SharedPreferences.setMockInitialValues({});
-          await repository.initialize();
           when(
             () => nostrClient.queryEventsDetailed(
               any(),
@@ -333,6 +477,13 @@ void main() {
             (_) async =>
                 (events: <Event>[], timedOut: timedOut, noRelays: noRelays),
           );
+          await repository.initialize();
+          // A kind 3 neither lookup found, so initialize already asked.
+          expect(
+            repository.isFollowingSettledByRelay,
+            !timedOut && !noRelays,
+          );
+          clearInteractions(nostrClient);
           expect(
             await repository.refreshFollowingForFeed(),
             !timedOut && !noRelays,
@@ -346,6 +497,12 @@ void main() {
           ).called(1);
           expect(repository.followingPubkeys, isEmpty);
           expect(repository.isFollowingConfirmedByRelay, isFalse);
+          // A relay that answered "none" settles the list as empty; a
+          // timeout or no relay does not.
+          expect(
+            repository.isFollowingSettledByRelay,
+            !timedOut && !noRelays,
+          );
         },
       );
     }

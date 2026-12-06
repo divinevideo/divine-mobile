@@ -68,6 +68,10 @@ class _FollowListHarness {
       () => follows.isFollowingConfirmedByRelay,
     ).thenAnswer((_) => confirmed);
     when(
+      () => follows.isFollowingSettledByRelay,
+    ).thenAnswer((_) => confirmed);
+    when(() => follows.settledChanges).thenAnswer((_) => _settled.stream);
+    when(
       () => follows.hasPendingContactListChange,
     ).thenAnswer((_) => pending);
     when(
@@ -82,18 +86,25 @@ class _FollowListHarness {
   final follows = _MockFollowRepository();
   final _following = StreamController<List<String>>.broadcast();
   final _confirmedUnfollows = StreamController<String>.broadcast();
+  final _settled = StreamController<void>.broadcast();
   List<String> current;
   bool confirmed = true;
   bool pending = false;
 
+  /// A list change, as the real repository emits it: never twice the same.
   void emit(List<String> list) {
+    expect(list, isNot(equals(current)), reason: 'emissions are distinct');
     current = list;
     _following.add(list);
   }
 
+  /// The list settled without changing: a publish finished, a relay answered.
+  void settle() => _settled.add(null);
+
   Future<void> close() async {
     await _following.close();
     await _confirmedUnfollows.close();
+    await _settled.close();
   }
 }
 
@@ -1056,7 +1067,11 @@ void main() {
       var current = const <String>[contact, messaged, rolledBack];
       when(() => follows.isInitialized).thenReturn(true);
       when(() => follows.isFollowingConfirmedByRelay).thenReturn(true);
+      when(() => follows.isFollowingSettledByRelay).thenReturn(true);
       when(() => follows.hasPendingContactListChange).thenReturn(false);
+      when(
+        () => follows.settledChanges,
+      ).thenAnswer((_) => const Stream<void>.empty());
       when(() => follows.followingPubkeys).thenAnswer((_) => current);
       when(
         () => follows.followingStream,
@@ -1110,6 +1125,9 @@ void main() {
     const handedOverStranger =
         '7777777777777777777777777777777777777777777777777777777777777777';
     late _FollowListHarness followListHarness;
+    late DmRepository followListRepository;
+    const followFiller =
+        '8888888888888888888888888888888888888888888888888888888888888888';
 
     /// [handedOverStranger] and [contact] were each handed a ticket while followed.
     Future<void> startWithHandedOverTickets() async {
@@ -1146,8 +1164,8 @@ void main() {
         followRepository: followListHarness.follows,
       );
       addTearDown(container.dispose);
-      final repository = container.read(dmRepositoryProvider);
-      addTearDown(repository.stopListening);
+      followListRepository = container.read(dmRepositoryProvider);
+      addTearDown(followListRepository.stopListening);
       await container
           .read(dmTicketHashFeedProvider)
           .stream
@@ -1164,23 +1182,22 @@ void main() {
     Future<Set<String>> revokedHashes() =>
         database.dmPushTicketsDao.revokedHashes(testPubkey);
 
-    test('handed-over tickets: a list no relay confirmed revokes nothing, however often it '
-        'omits a contact, and does not count toward the two', () async {
+    test('handed-over tickets: a list no relay settled revokes nothing, '
+        'however often it omits a contact, and does not count toward the '
+        'two', () async {
       await startWithHandedOverTickets();
-      followListHarness.confirmed = false;
-
       followListHarness
+        ..confirmed = false
         ..emit(const [contact])
-        ..emit(const [contact]);
+        ..emit(const [contact, followFiller]);
       await settleFollowListSweeps();
-
       expect(await revokedHashes(), isEmpty);
       expect(await issuedTo(handedOverStranger), equals(['4' * 64]));
 
-      // Nor does it count toward the two: one confirmed list is not enough.
+      // Settled now: that list is the first of the two, and not enough.
       followListHarness
         ..confirmed = true
-        ..emit(const [contact]);
+        ..settle();
       await settleFollowListSweeps();
       expect(await revokedHashes(), isEmpty);
 
@@ -1191,63 +1208,119 @@ void main() {
       );
     });
 
-    test(
-      'handed-over tickets: a follow that rolls back still revokes the ticket a handoff gave '
-      'the handedOverStranger, and keeps the one of a contact still followed',
-      () async {
-        await startWithHandedOverTickets();
-        // The optimistic follow and its rollback, while the edit is in flight.
-        followListHarness
-          ..pending = true
-          ..emit(const [contact, handedOverStranger])
-          ..emit(const [contact]);
-        await settleFollowListSweeps();
-        expect(await revokedHashes(), isEmpty);
+    test('handed-over tickets: a follow that rolls back still revokes the '
+        'ticket a handoff gave the stranger, and keeps the one of a contact '
+        'still followed', () async {
+      await startWithHandedOverTickets();
+      // The rollback lands while the edit is in flight.
+      followListHarness
+        ..pending = true
+        ..emit(const [contact]);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
 
-        followListHarness
-          ..pending = false
-          ..emit(const [contact])
-          ..emit(const [contact]);
+      // The edit resolves: the list settles without changing.
+      followListHarness
+        ..pending = false
+        ..settle();
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
 
-        expect(
-          await revokedOnce(),
-          equals({DmPushTickets.hashOf('4' * 64)}),
-        );
-        expect(await issuedTo(handedOverStranger), isEmpty);
-        expect(await issuedTo(contact), equals(['5' * 64]));
-      },
-    );
+      // The next settled list still omits the stranger.
+      followListHarness.emit(const [contact, followFiller]);
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(await issuedTo(handedOverStranger), isEmpty);
+      expect(await issuedTo(contact), equals(['5' * 64]));
+    });
 
-    test('handed-over tickets: an optimistic unfollow that rolls back revokes nothing', () async {
+    test('handed-over tickets: an optimistic unfollow that rolls back '
+        'revokes nothing, even when it slips past the pending gate', () async {
       await startWithHandedOverTickets();
 
-      followListHarness
-        ..emit(const [handedOverStranger])
-        ..emit(const [contact, handedOverStranger])
-        ..emit(const [contact, handedOverStranger]);
+      // Each list is swept before the next arrives, so a revocation on the
+      // first absence would land here.
+      followListHarness.emit(const [handedOverStranger]);
+      await settleFollowListSweeps();
+      followListHarness.emit(const [handedOverStranger, contact]);
       await settleFollowListSweeps();
 
       expect(await revokedHashes(), isEmpty);
       expect(await issuedTo(contact), equals(['5' * 64]));
     });
 
-    test('handed-over tickets: an edit in flight defers the sweep until it settles', () async {
+    test('handed-over tickets: a settle that shows the list already swept '
+        'is not a second list', () async {
       await startWithHandedOverTickets();
-      followListHarness.pending = true;
+      followListHarness.emit(const [contact]);
+      await settleFollowListSweeps();
 
+      followListHarness.settle();
+      await settleFollowListSweeps();
+
+      expect(await revokedHashes(), isEmpty);
+    });
+
+    test('handed-over tickets: an edit in flight defers the sweep until it '
+        'settles', () async {
+      await startWithHandedOverTickets();
       followListHarness
+        ..pending = true
         ..emit(const [contact])
-        ..emit(const [contact]);
+        ..emit(const [contact, followFiller]);
       await settleFollowListSweeps();
       expect(await revokedHashes(), isEmpty);
 
       followListHarness
         ..pending = false
-        ..emit(const [contact])
-        ..emit(const [contact]);
+        ..settle();
+      await settleFollowListSweeps();
+      followListHarness.emit(const [contact]);
       expect(
         await revokedOnce(),
         equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+    });
+
+    test('handed-over tickets: a removal judged while the list is unsettled '
+        'is made once it settles', () async {
+      await startWithHandedOverTickets();
+      final conversationId = DmRepository.computeConversationId([
+        testPubkey,
+        handedOverStranger,
+      ]);
+      await database.conversationsDao.upsertConversation(
+        id: conversationId,
+        participantPubkeys: '["$testPubkey","$handedOverStranger"]',
+        isGroup: false,
+        createdAt: 100,
+        ownerPubkey: testPubkey,
+      );
+      followListHarness
+        ..confirmed = false
+        ..emit(const [contact]);
+      await settleFollowListSweeps();
+
+      await followListRepository.removeConversation(conversationId);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+      expect(
+        await database.dmPushTicketsDao.deferredRevocationChecks(testPubkey),
+        equals([handedOverStranger]),
+      );
+
+      followListHarness
+        ..confirmed = true
+        ..settle();
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(
+        await database.dmPushTicketsDao.deferredRevocationChecks(testPubkey),
+        isEmpty,
       );
     });
 
@@ -1310,8 +1383,11 @@ void main() {
           String key(String letter) => letter * 64;
           final follows = _MockFollowRepository();
           when(() => follows.isInitialized).thenReturn(true);
-          when(() => follows.isFollowingConfirmedByRelay).thenReturn(true);
-          when(() => follows.hasPendingContactListChange).thenReturn(false);
+          // Handing over reads the loaded list as it stands: unsettled, with
+          // an edit in flight, it still plans.
+          when(() => follows.isFollowingConfirmedByRelay).thenReturn(false);
+          when(() => follows.isFollowingSettledByRelay).thenReturn(false);
+          when(() => follows.hasPendingContactListChange).thenReturn(true);
           // Oldest follow first, as the contact list keeps them.
           when(
             () => follows.followingPubkeys,
@@ -1386,6 +1462,11 @@ void main() {
       addTearDown(confirmedUnfollows.close);
       when(() => follows.isInitialized).thenReturn(true);
       when(() => follows.followingPubkeys).thenReturn(const []);
+      when(() => follows.isFollowingSettledByRelay).thenReturn(true);
+      when(() => follows.hasPendingContactListChange).thenReturn(false);
+      when(
+        () => follows.settledChanges,
+      ).thenAnswer((_) => const Stream<void>.empty());
       when(
         () => follows.followingStream,
       ).thenAnswer((_) => const Stream<List<String>>.empty());

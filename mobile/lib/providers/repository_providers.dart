@@ -15,7 +15,8 @@ import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:curation_repository/curation_repository.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -1216,11 +1217,19 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
         ?.map((key) => key.toLowerCase())
         .toSet(),
     hiddenChanges: blocklist.stateStream,
-    // Unknown unless a relay confirmed the list and no follow or unfollow of
-    // the account's own is in flight: an absence from a truncated or
-    // optimistic list would revoke a ticket for good on every device. A
-    // committed unfollow revokes without asking (see _watchPushTickets).
+    // Issuing and handing over read the loaded list as it stands.
     follows: (owner, peer) {
+      if (!isSignedIn(owner)) return null;
+      final follows = ref.read(followRepositoryProvider);
+      if (!follows.isInitialized) return null;
+      return follows.followingPubkeys.any((key) => key.toLowerCase() == peer);
+    },
+    // Revoking for an absence reads it only once a relay settled it and no
+    // follow or unfollow of the account's own is in flight: an absence from a
+    // truncated or optimistic list would revoke a ticket for good on every
+    // device. Unknown until then, and the check waits. A committed unfollow
+    // revokes without asking (see _watchPushTickets).
+    settledFollows: (owner, peer) {
       if (!isSignedIn(owner)) return null;
       final follows = ref.read(followRepositoryProvider);
       if (!_isSettledFollowList(follows)) return null;
@@ -1229,9 +1238,7 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
     followedPeers: (owner) {
       if (!isSignedIn(owner)) return null;
       final follows = ref.read(followRepositoryProvider);
-      // Handed over only from the same settled list, so no handoff goes to an
-      // optimistic follow that may yet roll back.
-      if (!_isSettledFollowList(follows)) return null;
+      if (!follows.isInitialized) return null;
       // A follow is appended, so the newest is last.
       return [
         for (final key in follows.followingPubkeys.reversed)
@@ -1254,12 +1261,13 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
 });
 
 /// Whether [follows]'s list is evidence enough to revoke a ticket for an
-/// account missing from it: loaded, confirmed by a relay rather than only by
-/// local or REST caches that may be truncated, and with no edit of the user's
-/// own still in flight that may roll back.
+/// account missing from it: loaded, settled by a relay (its kind 3, or a
+/// conclusive answer that there is none) rather than only by local or REST
+/// caches that may be truncated, and with no edit of the user's own still in
+/// flight or queued offline that may roll back.
 bool _isSettledFollowList(FollowRepository follows) =>
     follows.isInitialized &&
-    follows.isFollowingConfirmedByRelay &&
+    follows.isFollowingSettledByRelay &&
     !follows.hasPendingContactListChange;
 
 /// The DM push-ticket state of the account the DM repository serves, from
@@ -1710,7 +1718,16 @@ void _watchPushTickets(
   ProviderSubscription<FollowRepository>? followRepository;
   StreamSubscription<String>? following;
   StreamSubscription<List<String>>? followList;
+  StreamSubscription<void>? followSettled;
   var disposed = false;
+  // A new session never completes a count an earlier one started.
+  tickets.resetUnfollowSweeps();
+
+  void recheckDeferred() => runProviderDetached(
+    guardPushTicketUpkeep(tickets.recheckDeferredRevocations(owner)),
+    'recheck deferred DM push ticket revocations',
+    logName: 'DmRepository',
+  );
 
   // Anything that can reopen a closed handoff gate: a closed gate plans
   // nothing and sets no timer, so only these start the next run.
@@ -1756,8 +1773,9 @@ void _watchPushTickets(
 
   // Unfollows are watched from the end of the initial history drain on: an
   // unfollow is only judged against the conversations that drain restores.
-  // Only a committed unfollow, or an account missing from two relay-confirmed
-  // follow lists in a row with no edit of the user's own in flight, revokes.
+  // Only a committed unfollow, or an account missing from two different
+  // settled follow lists in a row (relay-confirmed, no edit of the user's own
+  // in flight or queued), revokes.
   // The following list also shows optimistic edits and lists loaded from
   // caches that may be truncated, and a revocation cannot be undone.
   // A rebuilt follow repository is subscribed to again.
@@ -1770,24 +1788,42 @@ void _watchPushTickets(
     ) {
       unawaited(following?.cancel());
       unawaited(followList?.cancel());
+      unawaited(followSettled?.cancel());
       // Started after the drain, like unfollows, so a contact is judged
       // against the restored conversations and its own handoff self-copies.
+      // A list that settles without changing (a publish finishing, a relay
+      // confirming) runs it again too.
       repository.startTicketHandoffs(
         owner,
-        followChanges: follows.followingStream.map((_) {}),
+        followChanges: Rx.merge<void>([
+          follows.followingStream.map((_) {}),
+          follows.settledChanges,
+        ]),
         gateChanges: gates.stream,
       );
       // A follow that rolls back must not leave a stranger holding a ticket
       // a handoff gave them, and no committed unfollow fires for it. Only
-      // settled lists count; the sweep revokes on the second in a row.
-      followList = follows.followingStream.listen((list) {
+      // settled lists count, and the sweep revokes on the second in a row.
+      // A list that was skipped while unsettled is swept once it settles; a
+      // settle that shows the list already swept counts for nothing.
+      List<String>? lastSwept;
+      void sweep(List<String> list) {
         if (!_isSettledFollowList(follows)) return;
+        recheckDeferred();
+        if (lastSwept != null && listEquals(lastSwept, list)) return;
+        lastSwept = list;
         runProviderDetached(
           guardPushTicketUpkeep(tickets.sweepUnfollowedHandoffs(owner, list)),
           'revoke handed-over DM push tickets of accounts no longer followed',
           logName: 'DmRepository',
         );
-      }, onError: onError);
+      }
+
+      followList = follows.followingStream.listen(sweep, onError: onError);
+      followSettled = follows.settledChanges.listen(
+        (_) => sweep(List<String>.of(follows.followingPubkeys)),
+        onError: onError,
+      );
       // A committed unfollow needs no list to confirm it: revoke at once.
       following = follows.confirmedUnfollowStream.listen((unfollowed) {
         runProviderDetached(
@@ -1824,10 +1860,11 @@ void _watchPushTickets(
     logName: 'DmRepository',
   );
   revokeHidden();
-  final hidden = blocklist.stateStream.listen(
-    (_) => revokeHidden(),
-    onError: onError,
-  );
+  final hidden = blocklist.stateStream.listen((_) {
+    revokeHidden();
+    // A revocation deferred while the block list was unknown.
+    recheckDeferred();
+  }, onError: onError);
 
   ref.onDispose(() {
     disposed = true;
@@ -1836,6 +1873,7 @@ void _watchPushTickets(
     followRepository?.close();
     unawaited(following?.cancel());
     unawaited(followList?.cancel());
+    unawaited(followSettled?.cancel());
     restriction?.close();
     flagSource?.close();
     flags?.removeListener(openGate);
