@@ -129,6 +129,17 @@ class _MidSentenceNameDelegate extends LocalizationsDelegate<AppLocalizations> {
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
 
+/// Hides [hidden] the way a mute or someone blocking us does: through the
+/// feed-hide policy, with no block of ours behind it.
+class _FeedHiddenBlocklistRepository extends ContentBlocklistRepository {
+  _FeedHiddenBlocklistRepository(this.hidden);
+
+  final Set<String> hidden;
+
+  @override
+  bool shouldFilterFromFeeds(String pubkey) => hidden.contains(pubkey);
+}
+
 // Mock classes
 class MockFollowRepository extends Mock implements FollowRepository {
   @override
@@ -1813,6 +1824,40 @@ void main() {
 
       expect(awardedBy, findsOneWidget);
       expect(issuer, findsNWidgets(2));
+    });
+
+    testWidgets('hides muted accounts on the badge sheet, not only blocked', (
+      tester,
+    ) async {
+      final blocklist = _FeedHiddenBlocklistRepository({
+        issuerUserHex,
+        recipientUserHex,
+      });
+      addTearDown(blocklist.dispose);
+      expect(blocklist.isBlocked(issuerUserHex), isFalse);
+      expect(blocklist.isBlocked(recipientUserHex), isFalse);
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Badged User'),
+          accessibleNavigation: true,
+          acceptedProfileBadges: [_dailyDivinerBadgeView()],
+          blocklistRepository: blocklist,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Diviner of the Day'));
+      await tester.pumpAndSettle();
+
+      Finder tileFor(String pubkey) => find.byWidgetPredicate(
+        (widget) => widget is UserProfileTile && widget.pubkey == pubkey,
+      );
+      expect(find.text(enL10n.profileBadgeAwardedBy), findsNothing);
+      expect(tileFor(issuerUserHex), findsNothing);
+      expect(tileFor(recipientUserHex), findsNothing);
+      expect(tileFor(testUserHex), findsOneWidget);
     });
 
     testWidgets('hides a blocked recipient under any tag spelling', (
