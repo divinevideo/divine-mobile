@@ -849,6 +849,53 @@ void main() {
       expect(find.textContaining(l10n.profileUnblockedUser('')), findsNothing);
     });
 
+    testWidgets('confirms an unblock from More once a relay accepts it', (
+      tester,
+    ) async {
+      blocklistRepository.canUnblockProfile = true;
+      when(
+        () => blocklistRepository.unblockUser(targetPubkey),
+      ).thenAnswer((_) async {
+        blocklistRepository.canUnblockProfile = false;
+        return true;
+      });
+      final bloc = OtherProfileBloc(
+        profileRepository: loadableProfileRepository(),
+        pubkey: targetPubkey,
+        contentBlocklistRepository: blocklistRepository,
+        currentUserPubkey: viewerPubkey,
+        followRepository: followRepository,
+      )..add(const OtherProfileLoadRequested());
+      addTearDown(bloc.close);
+      final container = createContainer(StateProvider<bool>((ref) => false));
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container, bloc: bloc));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.bySemanticsLabel(l10n.profileMoreTooltip));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.textContaining(l10n.profileUnblockDisplayName('')));
+      await tester.pumpAndSettle();
+      final confirm = find.text(l10n.profileUnblockButton);
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      verify(() => blocklistRepository.unblockUser(targetPubkey)).called(1);
+      expect(
+        find.text(l10n.profileUnblockedUser(l10n.profileUserFallback)),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsNothing,
+      );
+    });
+
     testWidgets('still reports an unblock that settles after leaving', (
       tester,
     ) async {
