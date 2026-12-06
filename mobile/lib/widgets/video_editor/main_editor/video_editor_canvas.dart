@@ -793,11 +793,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Tracks last playback state to detect changes.
   bool _lastIsPlaying = false;
 
-  /// Drives the layer-overlay play time at display refresh rate between the
-  /// native player's coarse reports; each report re-anchors it in
-  /// [_onPlayerStateChanged]. It runs only while playing and never while a
-  /// seek / trim / drag owns the play time. On a short loop it drives the
-  /// timeline position too — see [_onPlayheadTick].
+  /// Steps the layer-overlay play time and the timeline one video frame at a
+  /// time between the native player's coarse reports; each report re-anchors
+  /// it in [_onPlayerStateChanged]. It runs only while playing and never
+  /// while a seek / trim / drag owns the play time — see [_onPlayheadTick].
   late final _playheadInterpolator = PlayheadInterpolator(
     vsync: this,
     onTick: _onPlayheadTick,
@@ -811,29 +810,19 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// than the native player's reports; decided per report in
   /// [_onPlayerStateChanged].
   ///
-  /// The player reports its position about five times a second. On a loop of
-  /// a few frames those reports land at arbitrary points of the loop, and a
-  /// timeline chasing them twitches in place instead of sweeping while the
-  /// time label sticks wherever the reports happen to fall. The ticks carry
-  /// the sweep, so while a short loop plays they feed the bloc at the
-  /// stop-motion clock's cadence and wrap at the loop end (see [isShortLoop]).
+  /// While playing, the ticks carry the playhead: one per video frame, so
+  /// the timeline moves with the picture, and in the frame that already
+  /// redraws the layers. A report pushed into the bloc as well would cost a
+  /// frame of its own, and on a loop of a few frames it would drop the
+  /// playhead onto an arbitrary point of the loop between two ticks.
   bool _ticksDriveTimeline = false;
-
-  /// Last position [_onPlayheadTick] pushed into the bloc, for throttling.
-  Duration _lastTickEmit = Duration.zero;
 
   void _onPlayheadTick(Duration playerPosition) {
     final timelinePosition = _composition.playerToTimeline(playerPosition);
     _setLayerPlayTime(timelinePosition);
-    if (!_ticksDriveTimeline) return;
-    if (!playheadEmitDue(
-      last: _lastTickEmit,
-      next: timelinePosition,
-      interval: VideoEditorConstants.playheadEmitInterval,
-    )) {
+    if (!_ticksDriveTimeline || timelinePosition == _lastReportedPosition) {
       return;
     }
-    _lastTickEmit = timelinePosition;
     _lastReportedPosition = timelinePosition;
     context.read<VideoEditorMainBloc>().add(
       VideoEditorPositionChanged(timelinePosition),
@@ -847,7 +836,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   late final _stopMotionClock = StopMotionPlaybackClock(
     vsync: this,
     totalDuration: () => _stopMotionTotalDuration,
-    emitInterval: VideoEditorConstants.playheadEmitInterval,
     onAdvancingChanged: _setPlayheadAdvancing,
     onPlayTime: _setLayerPlayTime,
     onAudioSync: _syncStopMotionAudioTo,
@@ -1786,10 +1774,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         _pendingSeekPosition == null &&
         reportAccepted;
 
-    // On a short loop the interpolator's ticks drive the timeline and a
-    // report only re-anchors them below: pushed into the bloc as well, it
-    // would drop the playhead onto an arbitrary point of the loop between two
-    // ticks. The same predicate decides whether the timeline glides or jumps.
+    // A short loop wraps the interpolator's ticks at its end, and makes the
+    // timeline jump rather than glide to a position it is given while paused.
     // The native player reports in composite space. A rendered transition can
     // make that loop shorter than the editor timeline, so classify it from the
     // reported player duration and carry the result to the timeline below.
@@ -1808,7 +1794,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         VideoEditorDurationChanged(timelineDuration, isShortLoop: shortLoop),
       );
     }
-    _ticksDriveTimeline = isPlaying && canDrivePlayTime && shortLoop;
+    // While playing, the ticks drive the timeline. A report re-anchors them
+    // below, or stops them while the picture holds still; either way it stays
+    // off the timeline (see [_ticksDriveTimeline]).
+    _ticksDriveTimeline = isPlaying && canDrivePlayTime;
 
     if (canDrivePlayTime &&
         timelinePosition != _lastReportedPosition &&
@@ -1818,7 +1807,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       _setLayerPlayTime(timelinePosition);
     }
 
-    // Smoothly interpolate the layer overlay between the coarse native reports
+    // Step the layer overlay frame by frame between the coarse native reports
     // while playing; re-anchor on every report to correct drift. Stop the
     // moment playback ends or a gesture takes over the play time. It starts
     // with the picture, not with the playing report: a clip with sound holds
@@ -1855,8 +1844,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   }
 
   /// Drives the burned-in layers' play time and publishes the same timeline
-  /// position to the scope so canvas overlays (the CC caption pill) track
-  /// playback at the layer cadence instead of the coarse bloc position.
+  /// position to the scope, so canvas overlays (the CC caption pill) move in
+  /// the same step as the layers.
   void _setLayerPlayTime(Duration timelinePosition) {
     _proVideoController.setPlayTime(timelinePosition);
     _playTimeNotifier?.value = timelinePosition;
@@ -2997,8 +2986,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       category: LogCategory.video,
     );
     final done = ++_doneGeneration;
-    // A stop-motion composition has no native player — its playback is the
-    // widget-driven ticker, whose playing state lives in the bloc. Read before
+    // A stop-motion composition has no native player — its playback is
+    // [_stopMotionClock], whose playing state lives in the bloc. Read before
     // _stopMotionClock.pause() below clears it.
     final wasPlaying = _isStopMotionComposition
         ? context.read<VideoEditorMainBloc>().state.isPlaying
@@ -3067,8 +3056,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     }
     if (!mounted) return;
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
-    // guard below would take as "nothing to resume"); restarting its ticker is
-    // the whole resume, apart from the detached clips.
+    // guard below would take as "nothing to resume"); restarting
+    // [_stopMotionClock] is the whole resume, apart from the detached clips.
     if (_isStopMotionComposition && wasPlaying) {
       _stopMotionClock.play(from: resumePosition);
     }

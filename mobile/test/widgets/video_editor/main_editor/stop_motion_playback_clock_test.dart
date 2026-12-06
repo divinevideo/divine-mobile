@@ -1,5 +1,5 @@
 // ABOUTME: Tests for the frames-only stop-motion playhead clock: play, pause,
-// ABOUTME: seek, looping, and the throttled versus frame-rate consumers.
+// ABOUTME: seek, looping, and one step per frame of the 30 fps grid.
 
 import 'package:clock/clock.dart';
 import 'package:equatable/equatable.dart';
@@ -78,7 +78,6 @@ class _Recorder {
   StopMotionPlaybackClock build() => StopMotionPlaybackClock(
     vsync: const TestVSync(),
     totalDuration: () => total,
-    emitInterval: const Duration(milliseconds: 40),
     onAdvancingChanged: (advancing) => events.add(_Advancing(advancing)),
     onPlayTime: (position) => events.add(_PlayTime(position)),
     onAudioSync: (position, {required isPlaying, required isSeek}) =>
@@ -95,6 +94,13 @@ class _Recorder {
 }
 
 void main() {
+  // How long frame 1 of the editor's 30 fps grid takes to come due from the
+  // start of frame 0 (33.334 ms, as timers count whole milliseconds), and
+  // frames 1 to 3 of the grid.
+  const frameDue = Duration(milliseconds: 34);
+  const frame1 = Duration(microseconds: 33334);
+  const frame2 = Duration(microseconds: 66667);
+  const frame3 = Duration(milliseconds: 100);
   const frame = Duration(milliseconds: 16);
 
   group(StopMotionPlaybackClock, () {
@@ -107,8 +113,8 @@ void main() {
     /// resolve to the binding's fake clock.
     void build() => stopMotionClock = recorder.build();
 
-    /// A ticker left running fails the binding's leak check before any
-    /// [addTearDown] runs, so every test releases it explicitly.
+    /// A step left scheduled fails the binding's pending-timer check before
+    /// any [addTearDown] runs, so every test releases it explicitly.
     tearDown(() => stopMotionClock.dispose());
 
     group('play', () {
@@ -151,75 +157,84 @@ void main() {
         expect(recorder.events, isEmpty);
       });
 
-      testWidgets('re-anchors a running clock without restarting the '
-          'ticker', (tester) async {
+      testWidgets('re-anchors a running clock', (tester) async {
         build();
         stopMotionClock.play(from: Duration.zero);
         await tester.pump(frame);
 
         stopMotionClock.play(from: const Duration(seconds: 1));
-        await tester.pump(frame);
+        await tester.pump(frameDue);
 
         expect(
           recorder.playTimes.last,
-          const _PlayTime(Duration(seconds: 1, milliseconds: 16)),
+          const _PlayTime(Duration(microseconds: 1033334)),
         );
         stopMotionClock.pause();
       });
     });
 
-    group('tick', () {
-      testWidgets('drives play time and audio every frame but throttles the '
-          'timeline position', (tester) async {
+    group('step', () {
+      testWidgets('moves the layers, the sounds and the timeline once per '
+          'frame of the grid', (tester) async {
         build();
         stopMotionClock.play(from: Duration.zero);
         recorder.events.clear();
 
-        await tester.pump(frame);
-        await tester.pump(frame);
-        await tester.pump(frame);
+        await tester.pump(frameDue);
+        await tester.pump(const Duration(milliseconds: 33));
+        await tester.pump(const Duration(milliseconds: 33));
 
         expect(recorder.playTimes, const [
-          _PlayTime(Duration(milliseconds: 16)),
-          _PlayTime(Duration(milliseconds: 32)),
-          _PlayTime(Duration(milliseconds: 48)),
+          _PlayTime(frame1),
+          _PlayTime(frame2),
+          _PlayTime(frame3),
         ]);
+        expect(recorder.positions, const [
+          _Position(frame1),
+          _Position(frame2),
+          _Position(frame3),
+        ]);
+        // The sounds follow the clock itself, not the frame's start.
         expect(
           recorder.events.whereType<_AudioSync>().last,
           const _AudioSync(
-            Duration(milliseconds: 48),
+            Duration(milliseconds: 100),
             isPlaying: true,
             isSeek: false,
           ),
         );
-        // 16 and 32 ms fall inside the 40 ms emit interval; 48 ms is the
-        // first tick past it.
-        expect(recorder.positions, const [
-          _Position(Duration(milliseconds: 48)),
-        ]);
         stopMotionClock.pause();
       });
 
-      testWidgets('loops past the end and always emits the wrap', (
-        tester,
-      ) async {
+      testWidgets('asks for no frame between two steps', (tester) async {
+        build();
+        stopMotionClock.play(from: Duration.zero);
+
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await tester.pump(frameDue);
+
+        expect(recorder.positions.last, const _Position(frame1));
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        stopMotionClock.pause();
+      });
+
+      testWidgets('steps to the start at the end of the loop', (tester) async {
         build();
         recorder.total = const Duration(milliseconds: 100);
         stopMotionClock.play(from: const Duration(milliseconds: 80));
         recorder.events.clear();
 
-        // 80 + 16 = 96 (inside the emit interval: swallowed), then
-        // 80 + 32 = 112 → wraps to 12, which must reach the timeline even
-        // though it advanced by less than the interval.
-        await tester.pump(frame);
-        await tester.pump(frame);
+        // The loop ends 20 ms later, where the next frame of the grid starts.
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.pump(frameDue);
 
         expect(recorder.playTimes, const [
-          _PlayTime(Duration(milliseconds: 96)),
-          _PlayTime(Duration(milliseconds: 12)),
+          _PlayTime(Duration.zero),
+          _PlayTime(frame1),
         ]);
         expect(recorder.positions, const [
-          _Position(Duration(milliseconds: 12)),
+          _Position(Duration.zero),
+          _Position(frame1),
         ]);
         stopMotionClock.pause();
       });
@@ -233,7 +248,7 @@ void main() {
           ..events.clear()
           ..total = Duration.zero;
 
-        await tester.pump(frame);
+        await tester.pump(frameDue);
 
         expect(stopMotionClock.isPlaying, isFalse);
         expect(recorder.events, const [
@@ -250,11 +265,11 @@ void main() {
       ) async {
         build();
         stopMotionClock.play(from: Duration.zero);
-        await tester.pump(frame);
+        await tester.pump(frameDue);
         recorder.events.clear();
 
         stopMotionClock.pause();
-        await tester.pump(frame);
+        await tester.pump(const Duration(milliseconds: 100));
 
         expect(stopMotionClock.isPlaying, isFalse);
         expect(recorder.events, const [
@@ -298,23 +313,24 @@ void main() {
           'there', (tester) async {
         build();
         stopMotionClock.play(from: Duration.zero);
-        await tester.pump(frame);
+        await tester.pump(frameDue);
         recorder.events.clear();
         const target = Duration(seconds: 1);
 
         stopMotionClock.seek(target);
-        await tester.pump(frame);
+        await tester.pump(frameDue);
 
         expect(recorder.events, const [
           _PlayTime(target),
           _AudioSync(target, isPlaying: true, isSeek: true),
           _Position(target),
-          _PlayTime(Duration(seconds: 1, milliseconds: 16)),
+          _PlayTime(Duration(microseconds: 1033334)),
           _AudioSync(
-            Duration(seconds: 1, milliseconds: 16),
+            Duration(milliseconds: 1034),
             isPlaying: true,
             isSeek: false,
           ),
+          _Position(Duration(microseconds: 1033334)),
         ]);
         stopMotionClock.pause();
       });
@@ -343,16 +359,16 @@ void main() {
     });
 
     group('dispose', () {
-      testWidgets('releases the ticker so no further frames tick', (
+      testWidgets('releases the scheduler so no further steps run', (
         tester,
       ) async {
         build();
         stopMotionClock.play(from: Duration.zero);
-        await tester.pump(frame);
+        await tester.pump(frameDue);
         recorder.events.clear();
 
         stopMotionClock.dispose();
-        await tester.pump(frame);
+        await tester.pump(const Duration(milliseconds: 100));
 
         expect(recorder.events, isEmpty);
       });
