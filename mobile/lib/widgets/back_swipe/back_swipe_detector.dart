@@ -104,6 +104,9 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
 
   BackSwipeGesture? _gesture;
 
+  /// The released gesture, until its route has settled.
+  BackSwipeGesture? _settlingGesture;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -118,12 +121,19 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
   @override
   void dispose() {
     _recognizer.dispose();
+    // The route can go away mid-drag or while settling, taking its
+    // transition, and the gesture's end with it.
     _gesture?.abandon();
+    _settlingGesture?.abandon();
     _gesture = null;
+    _settlingGesture = null;
     super.dispose();
   }
 
   void _onStart(DragStartDetails details) {
+    // Since the pointer went down, a page may have opened above, or the
+    // route may have been popped: ask again now that the drag starts.
+    if (!widget.enabledCallback()) return;
     _gesture = widget.onStartPopGesture();
   }
 
@@ -132,15 +142,19 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
   }
 
   void _onEnd(DragEndDetails details) {
-    _gesture?.dragEnd(
+    _release(
       _logical(details.velocity.pixelsPerSecond.dx / context.size!.width),
     );
-    _gesture = null;
   }
 
   void _onCancel() {
     // Also called for a pointer that never started a drag.
-    _gesture?.dragEnd(0);
+    _release(0);
+  }
+
+  void _release(double velocity) {
+    _gesture?.dragEnd(velocity);
+    if (_gesture != null) _settlingGesture = _gesture;
     _gesture = null;
   }
 
@@ -274,6 +288,59 @@ class _BackSwipeRecognizer extends HorizontalDragGestureRecognizer {
   }
 }
 
+/// A page route that a [BackSwipeDetector] swipes back.
+///
+/// Holds the swipe until each route popped directly above it has finished
+/// closing, or a second swipe made in the meantime would pop this route too.
+/// The route's secondary animation is not enough to tell: it only follows a
+/// route above that animates together with this one, not a fade page or a
+/// sheet. A route popped above one of those while it was on top is reported
+/// to that route, not this one, so it is not waited for.
+mixin BackSwipeRoute<T> on PageRoute<T> {
+  /// The routes popped above this one, until they have left the navigator.
+  final List<Route<dynamic>> _poppedAbove = [];
+
+  /// How many times a route has opened or been popped above this one.
+  int _changesAbove = 0;
+
+  /// Whether a swipe may start now.
+  bool get canStartBackSwipe =>
+      isUncovered && popGestureEnabled && !popGestureInProgress;
+
+  /// Whether this is the top route, with no route above it still closing.
+  bool get isUncovered {
+    _poppedAbove.removeWhere(_hasLeftNavigator);
+    return isCurrent && _poppedAbove.isEmpty;
+  }
+
+  /// Whether, from now on, this route stays uncovered: no route opens above
+  /// it, not even one that has gone again.
+  ValueGetter<bool> watchUncovered() {
+    final changes = _changesAbove;
+    return () => isUncovered && _changesAbove == changes;
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    if (nextRoute != null) _changesAbove++;
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    _changesAbove++;
+    _poppedAbove
+      ..removeWhere(_hasLeftNavigator)
+      ..add(nextRoute);
+  }
+
+  // A popped route is disposed, leaving its navigator, once it has finished
+  // closing.
+  static bool _hasLeftNavigator(Route<dynamic> route) =>
+      route.navigator == null;
+}
+
 /// Drags a route's transition back by hand, from 1 (open) towards 0 (closed),
 /// and when released pops the route or settles it back open.
 ///
@@ -296,13 +363,6 @@ class BackSwipeGesture {
     inProgress?.value = true;
   }
 
-  /// Whether [route] can start a swipe after the previous transition settles.
-  static bool canStart(PageRoute<dynamic> route) =>
-      route.isCurrent &&
-      route.popGestureEnabled &&
-      !route.popGestureInProgress &&
-      route.secondaryAnimation!.isDismissed;
-
   /// The navigator the route is in.
   final NavigatorState navigator;
 
@@ -312,7 +372,9 @@ class BackSwipeGesture {
   /// Whether the route is being dragged or settling from a drag.
   final ValueNotifier<bool>? inProgress;
 
-  /// Whether the route is still the top one.
+  /// Whether the route has stayed the top one, with no route above it, since
+  /// the drag started. Once `false`, it must stay `false`, even after a route
+  /// that covered it has gone.
   final ValueGetter<bool> isCurrent;
 
   /// Whether the route is still in the navigator.
@@ -324,8 +386,15 @@ class BackSwipeGesture {
   /// How long closing from fully open takes.
   final Duration closeDuration;
 
+  /// Whether the navigator's user gesture has ended.
+  bool _stopped = false;
+
   /// The finger has moved [delta] screen widths towards closing.
+  ///
+  /// Once the route is popped or covered, the finger no longer moves it: a
+  /// pop's own closing transition must run to the end to remove the route.
   void dragUpdate(double delta) {
+    if (!isCurrent()) return;
     controller.value -= delta;
   }
 
@@ -335,7 +404,8 @@ class BackSwipeGesture {
     final current = isCurrent();
     final bool open;
     if (!current) {
-      // Popped or covered while dragging: follow what happened to the route.
+      // Popped or covered while dragging, even if a cover has since gone:
+      // follow what happened to the route.
       open = isActive();
     } else if (velocity.abs() >= _minFlingVelocity) {
       open = velocity <= 0;
@@ -372,8 +442,11 @@ class BackSwipeGesture {
     }
   }
 
-  /// The route went away mid-drag, taking its transition with it.
+  /// The route went away mid-drag or while settling, taking its transition
+  /// with it.
   void abandon() {
+    if (_stopped) return;
+    _stopped = true;
     // Disposal is no time to change the navigator's state.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (navigator.mounted) navigator.didStopUserGesture();
@@ -381,6 +454,8 @@ class BackSwipeGesture {
   }
 
   void _stop() {
+    if (_stopped) return;
+    _stopped = true;
     inProgress?.value = false;
     if (navigator.mounted) navigator.didStopUserGesture();
   }

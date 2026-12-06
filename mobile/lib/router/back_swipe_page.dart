@@ -58,7 +58,7 @@ class BackSwipePage extends Page<void> {
 }
 
 class _BackSwipeRoute extends PageRoute<void>
-    with MaterialRouteTransitionMixin<void> {
+    with MaterialRouteTransitionMixin<void>, BackSwipeRoute<void> {
   _BackSwipeRoute({required BackSwipePage page}) : super(settings: page);
 
   BackSwipePage get _page => settings as BackSwipePage;
@@ -92,7 +92,7 @@ class _BackSwipeRoute extends PageRoute<void>
     // its animation directly so a rejected drag cannot fall back to it.
     return StatusBarColumnFrame(
       child: BackSwipeDetector(
-        enabledCallback: () => BackSwipeGesture.canStart(this),
+        enabledCallback: () => canStartBackSwipe,
         onStartPopGesture: _startPopGesture,
         child: CupertinoPageTransition(
           primaryRouteAnimation: animation,
@@ -109,7 +109,7 @@ class _BackSwipeRoute extends PageRoute<void>
   BackSwipeGesture _startPopGesture() => BackSwipeGesture(
     navigator: navigator!,
     controller: controller!,
-    isCurrent: () => isCurrent,
+    isCurrent: watchUncovered(),
     isActive: () => isActive,
     openDuration: transitionDuration,
     closeDuration: reverseTransitionDuration,
