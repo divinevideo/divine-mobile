@@ -69,6 +69,10 @@ class _VideoTileTransitionRoute extends PageRoute<void>
 
   final _popGesture = ValueNotifier<bool>(false);
 
+  /// Keeps the detector, and a swipe under way or settling, while a page
+  /// opened over this one wraps its transition in the page's delegated one.
+  final GlobalKey _detectorKey = GlobalKey(debugLabel: 'back swipe');
+
   @override
   Color? get barrierColor => null;
 
@@ -106,6 +110,7 @@ class _VideoTileTransitionRoute extends PageRoute<void>
     Animation<double> secondaryAnimation,
     Widget child,
   ) => BackSwipeDetector(
+    key: _detectorKey,
     enabledCallback: () => platformHasBackSwipe && canStartBackSwipe,
     onStartPopGesture: _startPopGesture,
     child: VideoTileFlightTransition(

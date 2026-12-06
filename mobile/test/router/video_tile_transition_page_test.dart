@@ -380,6 +380,75 @@ void main() {
         variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       );
 
+      group('when a page opens and closes over it', () {
+        /// Opens a page over the player, whose transition then wraps the
+        /// player's in the page's delegated one, and closes it again.
+        Future<void> pumpCoverAndUncover(WidgetTester tester) async {
+          Widget host({required bool covered}) => _Host(
+            image: image,
+            origin: origin,
+            coveredBySwipePage: covered,
+            onTileContext: (_) {},
+            onClosed: () => closed = true,
+          );
+          await tester.pumpWidget(host(covered: true));
+          await tester.pumpAndSettle();
+          final cover = ModalRoute.of(tester.element(find.byType(_Profile)))!;
+          await tester.pumpWidget(host(covered: false));
+          await tester.pumpAndSettle();
+          expect(cover.navigator, isNull);
+        }
+
+        testWidgets(
+          'settles back open from a swipe the finger held still through it',
+          (tester) async {
+            await pumpOpenPlayer(tester);
+            // Past three tenths, so letting go would close it.
+            final gesture = await _slowDrag(tester, distance: 160);
+            expect(_openness(tester), closeTo(0.65, 0.001));
+
+            await pumpCoverAndUncover(tester);
+
+            await gesture.up();
+            await tester.pumpAndSettle();
+            expect(closed, isFalse);
+            expect(_openness(tester), equals(1));
+            expect(_playerHasLanded(tester), isTrue);
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+        );
+
+        testWidgets(
+          'flies the picture on the next swipe after settling back open from '
+          'one let go before it',
+          (tester) async {
+            await pumpOpenPlayer(tester);
+            final navigator = tester.state<NavigatorState>(
+              find.byType(Navigator),
+            );
+            // Short of three tenths, so letting go settles it back open.
+            final gesture = await _slowDrag(tester, distance: 100);
+            await gesture.up();
+            await tester.pump();
+            expect(navigator.userGestureInProgress, isTrue);
+
+            await pumpCoverAndUncover(tester);
+
+            expect(navigator.userGestureInProgress, isFalse);
+            expect(_openness(tester), equals(1));
+            expect(_playerHasLanded(tester), isTrue);
+            expect(_picture, findsNothing);
+
+            final next = await _slowDrag(tester, distance: 100);
+            expect(_picture, findsOneWidget);
+            await next.up();
+            await tester.pumpAndSettle();
+            expect(_playerHasLanded(tester), isTrue);
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+        );
+      });
+
       testWidgets(
         'flies the picture back towards the tile under the finger',
         (tester) async {
