@@ -18,7 +18,7 @@
       "root": "mobile/packages/divine_ui",
       "paths": ["mobile/packages/divine_ui/**"],
       "timeoutMs": 300000,
-      "command": "flutter analyze --fatal-infos --fatal-warnings"
+      "command": "flutter analyze --no-pub --fatal-infos --fatal-warnings"
     },
     {
       "name": "divine-ui-test",
@@ -26,7 +26,7 @@
       "paths": ["mobile/packages/divine_ui/**"],
       "kind": "unit",
       "timeoutMs": 300000,
-      "command": "flutter test --no-pub"
+      "command": "flutter test --no-pub --test-randomize-ordering-seed random"
     },
     {
       "name": "mobile-format",
@@ -50,7 +50,7 @@
         "mobile/packages/divine_ui/lib/**"
       ],
       "timeoutMs": 600000,
-      "command": "flutter analyze lib test integration_test tools"
+      "command": "flutter analyze --no-pub lib test integration_test tools"
     },
     {
       "name": "mobile-apps-test",
@@ -61,7 +61,7 @@
       ],
       "kind": "unit",
       "timeoutMs": 300000,
-      "command": "flutter test --no-pub test/screens/apps"
+      "command": "flutter test --no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random test/screens/apps"
     }
   ],
   "rules": [
