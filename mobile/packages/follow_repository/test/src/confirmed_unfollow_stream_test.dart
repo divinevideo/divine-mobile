@@ -699,6 +699,40 @@ void main() {
       expect(removals, [creatorPubkey]);
     });
 
+    test('does not emit when the broadcast is withheld because the current '
+        'contact list could not be read', () async {
+      when(
+        () => nostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[], timedOut: true, noRelays: false),
+      );
+      await repository.initialize();
+      final removals = <String>[];
+      final subscription = repository.confirmedUnfollowStream.listen(
+        removals.add,
+      );
+      addTearDown(subscription.cancel);
+
+      await repository.unfollow(creatorPubkey);
+
+      // The unfollow stands locally and waits to be published.
+      expect(repository.isFollowing(creatorPubkey), isFalse);
+      expect(repository.hasPendingContactListChange, isTrue);
+      verifyNever(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      );
+      expect(removals, isEmpty);
+    });
+
     test('does not emit when an optimistic unfollow rolls back', () async {
       when(
         () => nostrClient.sendContactList(

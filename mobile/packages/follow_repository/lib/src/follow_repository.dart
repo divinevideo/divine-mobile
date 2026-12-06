@@ -2973,15 +2973,21 @@ class FollowRepository {
 
       try {
         // 2. Broadcast to network
-        await _broadcastContactList();
+        final published = await _broadcastContactList();
 
         // 3. Save to local storage
         await _saveToLocalStorage();
 
-        _emitConfirmedUnfollow(pubkey);
+        // Confirmed only once a relay has the list without the account: a
+        // withheld broadcast has reached none, and consumers act on a
+        // confirmed unfollow in ways that cannot be undone.
+        if (published && !_followingPubkeys.contains(pubkey)) {
+          _emitConfirmedUnfollow(pubkey);
+        }
 
         Log.info(
-          'Successfully unfollowed user: ${pubkeyForLogs(pubkey)}',
+          'Unfollow ${published ? 'published' : 'pending broadcast'}: '
+          '${pubkeyForLogs(pubkey)}',
           name: 'FollowRepository',
           category: LogCategory.system,
         );
