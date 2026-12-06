@@ -1030,7 +1030,7 @@ void main() {
     });
 
     test('a tombstone a late, stale publish from another device dropped is '
-        'restored at the next daily republish, not before', () {
+        'republished at the next app start, within the day too', () {
       fakeAsync((async) {
         // This device revoked t1 and published it, and read it back.
         final local = device(active: {'h1'}, revoked: {'t1'});
@@ -1043,20 +1043,145 @@ void main() {
         // registered again, and the newest event no longer lists it revoked.
         relay.publish((active: {'h1', 't1'}, revoked: {}));
 
-        // An app start within the day reads nothing, so it stays.
-        clock = clock.add(const Duration(hours: 23));
-        service(local);
-        emit(local);
-        async.elapse(const Duration(minutes: 1));
-        expect(relay.latest.active, contains('t1'));
-
-        // The daily republish reads the published state and puts it right.
+        // An hour on, well inside the day, this device starts again.
         clock = clock.add(const Duration(hours: 1));
         service(local);
         emit(local);
         async.elapse(const Duration(minutes: 1));
+
         expect(relay.latest.active, equals(['h1']));
         expect(relay.latest.revoked, equals(['t1']));
+      });
+    });
+
+    test('an app start within a day by a device holding tombstones the '
+        'relay still lists reads once and publishes nothing', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'}, revoked: {'t1'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        final published = relay.events.length;
+        final reads = local.reads;
+
+        clock = clock.add(const Duration(hours: 1));
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, hasLength(published));
+        expect(local.reads, equals(reads + 1));
+      });
+    });
+
+    group('with the issuance switch off', () {
+      test('an account that published before still publishes a new '
+          'tombstone, and registers nothing new', () {
+        fakeAsync((async) {
+          final local = device(active: {'h1', 'h2'});
+          service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          expect(relay.latest.active, equals(['h1', 'h2']));
+
+          registrationEnabled = false;
+          // A block revokes h1, and a new contact got h3 meanwhile.
+          local.active
+            ..remove('h1')
+            ..add('h3');
+          local.revoked.add('h1');
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+
+          expect(relay.latest.revoked, equals(['h1']));
+          expect(relay.latest.active, equals(['h2']));
+        });
+      });
+
+      test('an account that published before still clears its tickets when '
+          'it becomes a protected minor', () {
+        fakeAsync((async) {
+          final local = device(active: {'h1'});
+          service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          expect(relay.latest.active, equals(['h1']));
+
+          registrationEnabled = false;
+          emit(local, restricted: true);
+          async.elapse(const Duration(minutes: 1));
+
+          expect(relay.latest.active, isEmpty);
+        });
+      });
+
+      test('an account that never published publishes nothing, a tombstone '
+          'included', () {
+        fakeAsync((async) {
+          registrationEnabled = false;
+          final local = device(active: {'h1'}, revoked: {'t1'});
+          service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          local.revoked.add('t2');
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+
+          expect(relay.events, isEmpty);
+          expect(local.reads, isZero);
+        });
+      });
+
+      test('turning the switch on registers at once, with no readiness '
+          'drain', () {
+        fakeAsync((async) {
+          registrationEnabled = false;
+          final local = device(active: {'h1'});
+          final subject = service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          expect(relay.events, isEmpty);
+
+          registrationEnabled = true;
+          subject.ticketRegistrationSwitchChanged();
+          async.elapse(const Duration(minutes: 1));
+
+          expect(relay.events, isNotEmpty);
+          expect(relay.latest.active, equals(['h1']));
+
+          // A change of some other flag is not a change of this switch.
+          final reads = local.reads;
+          subject.ticketRegistrationSwitchChanged();
+          async.elapse(const Duration(minutes: 1));
+          expect(local.reads, equals(reads));
+        });
+      });
+
+      test('after only revocations went out, turning the switch on '
+          'registers the tickets held back, on the next start too', () {
+        fakeAsync((async) {
+          final local = device(active: {'h1'});
+          service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+
+          registrationEnabled = false;
+          local.active.add('h2');
+          local.revoked.add('t1');
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          expect(relay.latest.active, equals(['h1']));
+          expect(relay.latest.revoked, equals(['t1']));
+
+          // The next app start, with the switch back on.
+          registrationEnabled = true;
+          clock = clock.add(const Duration(hours: 1));
+          service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+
+          expect(relay.latest.active, equals(['h1', 'h2']));
+        });
       });
     });
 

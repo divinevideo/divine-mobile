@@ -7,12 +7,15 @@ import 'dart:async';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_key_manager/nostr_key_manager.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
@@ -29,6 +32,8 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/account_preference_store.dart';
+import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -55,6 +60,15 @@ class _MockNostrClient extends Mock implements NostrClient {}
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockFeatureFlagService extends Mock implements FeatureFlagService {}
+
+/// A flag service that only notifies: what its flags say is the test's own.
+class _NotifyingFeatureFlags extends ChangeNotifier
+    implements FeatureFlagService {
+  void notify() => notifyListeners();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
@@ -1451,6 +1465,77 @@ void main() {
 
       expect(registration.everPublished(testPubkey), isTrue);
       expect(registration.lastPublished(testPubkey), isNull);
+    });
+
+    test('ticket registration: the issuance switch turning on registers at '
+        'once, through the flag service the publisher listens to', () async {
+      var enabled = false;
+      final flags = _NotifyingFeatureFlags();
+      final feed = StreamController<DmTicketHashes>.broadcast(sync: true);
+      addTearDown(feed.close);
+      final published = <DmTicketPublish>[];
+      final identity = LocalNostrIdentity(
+        keyContainer: SecureKeyContainer.fromPrivateKeyHex(
+          generatePrivateKey(),
+        ),
+      );
+      final owner = identity.pubkey;
+      when(() => mockAuthService.currentIdentity).thenReturn(identity);
+      addTearDown(
+        () => when(() => mockAuthService.currentIdentity).thenReturn(null),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(mockAuthService),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          accountPreferenceStoreProvider.overrideWithValue(
+            AccountPreferenceStore(prefs),
+          ),
+          featureFlagServiceProvider.overrideWithValue(flags),
+          dmTicketRegistrationProvider.overrideWithValue(
+            DmTicketRegistration(
+              registeredHashes: feed.stream,
+              localState: (_) async => (active: {'h1'}, revoked: <String>{}),
+              absorbRevoked: (_, _) async {},
+              // Another device registered h1 for this account.
+              readPublished: (_) async => (
+                active: published.isEmpty ? {'h1'} : <String>{},
+                latestRevoked: <String>{},
+                revoked: <String>{},
+                revokedAt: <String, int>{},
+                found: true,
+              ),
+              everPublished: (_) => false,
+              lastPublished: (_) => null,
+              markPublished: (_, _) async {},
+              publish: (_, _, tickets) async {
+                published.add(tickets);
+                return true;
+              },
+              enabled: () => enabled,
+              debounce: Duration.zero,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(notificationPreferencesServiceProvider);
+      // A protected minor's state: its publish does not depend on the DM
+      // alert preference, which this fixture leaves at its default.
+      feed.add((
+        owner: owner,
+        active: {'h1'},
+        revoked: <String>{},
+        restricted: true,
+      ));
+      await pumpEventQueue();
+      expect(published, isEmpty);
+
+      enabled = true;
+      flags.notify();
+      await pumpEventQueue();
+
+      expect(published.single.active, isEmpty);
     });
 
     for (final (flagOn, alertsOn, restricted, issues) in [

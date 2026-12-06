@@ -375,8 +375,10 @@ class DmTicketRegistration {
   /// a read, an encryption and a signature, so it is not every start.
   static const republishInterval = Duration(hours: 24);
 
-  /// Whether tickets may be registered at all: the kill switch. While it
-  /// says no, nothing is read and nothing is published.
+  /// Whether tickets may be registered: the kill switch. While it says no,
+  /// an account that never published tickets reads and publishes nothing.
+  /// One that has still publishes what takes tickets back, a new revocation
+  /// or a protected minor's clear, and registers nothing new.
   final bool Function() enabled;
 
   /// The clock [republishInterval] is measured on.
@@ -509,7 +511,8 @@ enum _TicketOutcome {
   /// nothing to read back.
   republished,
 
-  /// Ticket registration is switched off; nothing was read or sent.
+  /// Ticket registration is switched off and there was nothing to take
+  /// back; what is held back waits for the switch.
   disabled,
 
   /// Nothing was published; the attempt is retried.
@@ -623,6 +626,10 @@ class NotificationPreferencesService {
       _sameSet(a.active, b.active) &&
       _sameSet(a.revoked, b.revoked);
 
+  /// Stored in place of a fingerprint after a publish that carried only
+  /// revocations, the switch being off. No fingerprint equals it.
+  static const _revocationsOnlyState = 'revocations-only';
+
   /// A fingerprint of [state], for telling whether the state a publish
   /// covered is still the local one without storing its hashes.
   static String _ticketStateFingerprint(DmTicketHashes state) {
@@ -652,9 +659,14 @@ class NotificationPreferencesService {
           sinceLast != null &&
           !sinceLast.isNegative &&
           sinceLast < DmTicketRegistration.republishInterval;
-      // Published within the day, and nothing changed since: an app start
-      // costs the signer nothing.
-      if (recent && last!.state == _ticketStateFingerprint(update)) {
+      // Published within the day, nothing changed since, and no tombstone
+      // to check on: an app start costs the signer nothing. A device that
+      // holds tombstones always reads: another device may have published
+      // from a stale read and dropped one, and a revoked ticket must not
+      // stay registered for the rest of the day.
+      if (recent &&
+          update.revoked.isEmpty &&
+          last!.state == _ticketStateFingerprint(update)) {
         _deliveredTicketStates[update.owner] = update;
         return;
       }
@@ -671,6 +683,28 @@ class NotificationPreferencesService {
     if (delivered != null && _sameTicketState(delivered, update)) return;
     _scheduleTicketPublish(update.owner, attempt: 0);
   }
+
+  /// Tells the publisher the ticket registration switch
+  /// ([DmTicketRegistration.enabled]) may have changed. Turned on, the
+  /// tickets held back while it was off are registered now, not at the next
+  /// readiness-driven drain. Anything else, such as another flag changing,
+  /// does nothing.
+  void ticketRegistrationSwitchChanged() {
+    final dmTickets = _dmTickets;
+    if (dmTickets == null || _disposed) return;
+    final enabled = dmTickets.enabled();
+    final was = _ticketRegistrationEnabled;
+    _ticketRegistrationEnabled = enabled;
+    if (!enabled || (was ?? true)) return;
+    for (final pubkey in _localTicketStates.keys.toList()) {
+      _ticketsPending.remove(pubkey);
+      _scheduleTicketPublish(pubkey, attempt: 0);
+    }
+  }
+
+  // The switch as last seen by a delivery or a change notice; `null` before
+  // either.
+  bool? _ticketRegistrationEnabled;
 
   void _scheduleTicketPublish(
     String pubkey, {
@@ -764,24 +798,31 @@ class NotificationPreferencesService {
     final dmTickets = _dmTickets!;
     // The platform has no push registration to carry tickets.
     if (kIsWeb) return _TicketOutcome.unchanged;
-    if (!dmTickets.enabled()) return _TicketOutcome.disabled;
+    // Switched off, nothing new is registered. An account that already
+    // has tickets registered still takes them back: a revocation, or a
+    // protected minor's clear, is never held back by the switch.
+    final registering = dmTickets.enabled();
+    _ticketRegistrationEnabled = registering;
+    final everPublished = dmTickets.everPublished(pubkey);
+    if (!registering && !everPublished) return _TicketOutcome.disabled;
     final tracked = _localTicketStates[pubkey];
     if (tracked == null) return _TicketOutcome.unchanged;
     final preferences = await loadPreferences();
     if (!isCurrent()) return _TicketOutcome.failed;
-    final everPublished = dmTickets.everPublished(pubkey);
-    final alertsOn = preferences.directMessagesEnabled;
-    final forced = switch (force) {
-      _TicketForce.none => false,
-      _TicketForce.appStart => alertsOn,
-      _TicketForce.afterConsent => alertsOn || everPublished,
-    };
+    final alertsOn = preferences.directMessagesEnabled && registering;
+    final forced =
+        registering &&
+        switch (force) {
+          _TicketForce.none => false,
+          _TicketForce.appStart => alertsOn,
+          _TicketForce.afterConsent => alertsOn || everPublished,
+        };
     final delivered = _deliveredTicketStates[pubkey];
     final newRevocations =
         !(delivered?.revoked.containsAll(tracked.revoked) ??
             tracked.revoked.isEmpty);
     if (!alertsOn && !tracked.restricted && !newRevocations && !forced) {
-      return _TicketOutcome.unchanged;
+      return registering ? _TicketOutcome.unchanged : _TicketOutcome.disabled;
     }
     final read = await dmTickets.readPublished(pubkey);
     if (!isCurrent()) return _TicketOutcome.failed;
@@ -802,9 +843,12 @@ class NotificationPreferencesService {
     // the order of all of them.
     final allRevoked = {...local.revoked, ...published.revoked};
     final capped = capPublishedTicketHashes(
+      // Switched off, only what is already registered stays: this device's
+      // own tickets are not added.
       active: restricted
           ? const <String>[]
-          : ({...local.active, ...published.active}..removeAll(allRevoked)),
+          : ({if (registering) ...local.active, ...published.active}
+              ..removeAll(allRevoked)),
       revoked: allRevoked,
     );
     if (capped.overflow > 0) {
@@ -823,6 +867,12 @@ class NotificationPreferencesService {
       revoked: local.revoked,
       restricted: restricted,
     );
+    // What the stored record says the last publish covered. Switched off,
+    // the local tickets were held back, so it must not match their
+    // fingerprint: the next start has them to register.
+    final coveredState = registering
+        ? _ticketStateFingerprint(covered)
+        : _revocationsOnlyState;
     // Compared with the newest ticket-bearing event alone: that is what the
     // push service holds, and the union of older events can run past the cap.
     final matchesPublished =
@@ -839,10 +889,10 @@ class NotificationPreferencesService {
       if (last != null) {
         await dmTickets.markPublished(pubkey, (
           at: last.at,
-          state: _ticketStateFingerprint(covered),
+          state: coveredState,
         ));
       }
-      return _TicketOutcome.unchanged;
+      return registering ? _TicketOutcome.unchanged : _TicketOutcome.disabled;
     }
     final sent = await _serializePublication(pubkey, () async {
       if (!isCurrent()) return false;
@@ -856,7 +906,7 @@ class NotificationPreferencesService {
     if (!sent) return _TicketOutcome.failed;
     await dmTickets.markPublished(pubkey, (
       at: dmTickets.now(),
-      state: _ticketStateFingerprint(covered),
+      state: coveredState,
     ));
     _deliveredTicketStates[pubkey] = covered;
     // What went out is what the relay already held, read a moment ago: no

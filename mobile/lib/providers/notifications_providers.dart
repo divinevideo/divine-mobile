@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
@@ -413,6 +414,7 @@ final Provider<NotificationPreferencesService>
 notificationPreferencesServiceProvider =
     Provider<NotificationPreferencesService>((ref) {
       final authService = ref.watch(authServiceProvider);
+      final dmTickets = ref.watch(dmTicketRegistrationProvider);
 
       final service = NotificationPreferencesService(
         accountPreferences: ref.watch(accountPreferenceStoreProvider),
@@ -437,8 +439,27 @@ notificationPreferencesServiceProvider =
 
           return _updateNotificationPreferencesSafely(pushService, prefs);
         },
-        dmTickets: ref.watch(dmTicketRegistrationProvider),
+        dmTickets: dmTickets,
       );
+      // The issuance switch turning on registers the tickets it held back
+      // at once. The flag service is listened to, not read, so a rebuilt one
+      // is followed too.
+      if (dmTickets != null) {
+        FeatureFlagService? flags;
+        final flagSource = ref.listen<FeatureFlagService>(
+          featureFlagServiceProvider,
+          (_, next) {
+            flags?.removeListener(service.ticketRegistrationSwitchChanged);
+            flags = next..addListener(service.ticketRegistrationSwitchChanged);
+            service.ticketRegistrationSwitchChanged();
+          },
+          fireImmediately: true,
+        );
+        ref.onDispose(() {
+          flagSource.close();
+          flags?.removeListener(service.ticketRegistrationSwitchChanged);
+        });
+      }
       ref.onDispose(service.dispose);
       return service;
     });
