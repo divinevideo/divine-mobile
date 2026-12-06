@@ -415,15 +415,15 @@ void main() {
         expect(notifyClient.requests, isEmpty);
       });
 
-      test('a send to the sender itself is refused and asks nothing', () async {
+      test('a message to the sender itself asks nothing', () async {
+        // Messaging yourself is allowed (#11769), but never alerts.
         final result = await repository.sendMessage(
           recipientPubkey: owner,
           content: 'note to self',
         );
         await settle();
 
-        expect(result.success, isFalse);
-        expect(published, isEmpty);
+        expect(result.success, isTrue);
         expect(notifyClient.requests, isEmpty);
       });
 
