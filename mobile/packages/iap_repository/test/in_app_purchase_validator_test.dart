@@ -709,10 +709,10 @@ void main() {
         },
       );
 
-      for (final platform in [
-        TargetPlatform.iOS,
-        TargetPlatform.macOS,
-        TargetPlatform.android,
+      for (final (platform, expectedStore, finishesRestored) in [
+        (TargetPlatform.iOS, 'apple', true),
+        (TargetPlatform.macOS, 'apple', true),
+        (TargetPlatform.android, 'google', false),
       ]) {
         test(
           'reports the right store identifier for purchases on $platform',
@@ -728,11 +728,6 @@ void main() {
             streamController.add([purchase]);
             final proof = await proofFuture;
 
-            final expectedStore =
-                platform == TargetPlatform.iOS ||
-                    platform == TargetPlatform.macOS
-                ? 'apple'
-                : 'google';
             expect(proof.store, expectedStore);
           },
         );
@@ -756,15 +751,10 @@ void main() {
             final proof = await proofFuture;
             verifyNever(() => store.completePurchase(purchase));
 
-            final isApple =
-                platform == TargetPlatform.iOS ||
-                platform == TargetPlatform.macOS;
-            expect(proof.store, isApple ? 'apple' : 'google');
-
             await validator.completePurchase(proof);
             await validator.completePurchase(proof);
 
-            if (isApple) {
+            if (finishesRestored) {
               verify(() => store.completePurchase(purchase)).called(1);
             } else {
               verifyNever(() => store.completePurchase(purchase));
