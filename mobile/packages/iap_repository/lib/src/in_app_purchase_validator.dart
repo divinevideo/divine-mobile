@@ -17,8 +17,8 @@ import 'package:models/models.dart';
 /// billing period it renews on.
 ///
 /// These must exist in App Store Connect and the Google Play Console for real
-/// purchases to work. While the flag is off and these are unconfigured,
-/// fetchProducts simply returns an empty list.
+/// purchases to work. If the store is available but returns no products,
+/// [InAppPurchaseValidator.fetchProducts] returns an empty list.
 ///
 /// All three plans grant the same entitlement; only the billing period and the
 /// founding window differ. Neither store guarantees the order it returns
