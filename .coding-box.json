@@ -1,0 +1,82 @@
+{
+  "stack": "flutter",
+  "instance": "standard-4",
+  "lockfiles": [
+    "mobile/pubspec.yaml",
+    "mobile/pubspec.lock"
+  ],
+  "installCommand": "flutter pub get --enforce-lockfile",
+  "checks": [
+    {
+      "name": "divine-ui-format",
+      "root": "mobile/packages/divine_ui",
+      "paths": ["mobile/packages/divine_ui/**"],
+      "command": "dart format --output=none --set-exit-if-changed ."
+    },
+    {
+      "name": "divine-ui-analyze",
+      "root": "mobile/packages/divine_ui",
+      "paths": ["mobile/packages/divine_ui/**"],
+      "timeoutMs": 300000,
+      "command": "flutter analyze --fatal-infos --fatal-warnings"
+    },
+    {
+      "name": "divine-ui-test",
+      "root": "mobile/packages/divine_ui",
+      "paths": ["mobile/packages/divine_ui/**"],
+      "kind": "unit",
+      "timeoutMs": 300000,
+      "command": "flutter test --no-pub"
+    },
+    {
+      "name": "mobile-format",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/**",
+        "mobile/test/**",
+        "mobile/integration_test/**",
+        "mobile/tools/**"
+      ],
+      "command": "dart format --output=none --set-exit-if-changed lib test integration_test tools"
+    },
+    {
+      "name": "mobile-analyze",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/**",
+        "mobile/test/**",
+        "mobile/integration_test/**",
+        "mobile/tools/**"
+      ],
+      "timeoutMs": 600000,
+      "command": "flutter analyze lib test integration_test tools"
+    },
+    {
+      "name": "mobile-apps-test",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/screens/apps/**",
+        "mobile/test/screens/apps/**"
+      ],
+      "kind": "unit",
+      "timeoutMs": 300000,
+      "command": "flutter test --no-pub test/screens/apps"
+    }
+  ],
+  "rules": [
+    {
+      "path": "CONTRIBUTING.md",
+      "description": "Repository contribution, testing, and pull request rules"
+    },
+    {
+      "path": "docs/STATE_MANAGEMENT.md",
+      "paths": ["mobile/lib/**", "mobile/test/**"],
+      "description": "BLoC vs Riverpod architecture and state management rules"
+    },
+    {
+      "path": "mobile/packages/divine_ui/README.md",
+      "paths": ["mobile/packages/divine_ui/**"],
+      "description": "Divine UI design system package conventions"
+    }
+  ]
+}
