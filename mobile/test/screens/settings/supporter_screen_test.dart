@@ -675,15 +675,35 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
-    testWidgets('names only the App Store on iOS', (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await pumpScreen(tester);
+    for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+      testWidgets('names only the App Store on $platform', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await pumpScreen(tester);
 
-      expect(find.text(l10n.supporterAutoRenewNoticeAppStore), findsOneWidget);
-      expect(find.textContaining('Google Play'), findsNothing);
-      debugDefaultTargetPlatformOverride = null;
-    });
+        expect(
+          find.text(l10n.supporterAutoRenewNoticeAppStore),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Google Play'), findsNothing);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets("opens Apple's standard EULA on $platform", (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await pumpScreen(tester);
+
+        await tapLink(tester, l10n.supporterTermsOfUse);
+
+        expect(
+          launcher.launched.single.url,
+          SupporterLegalLinks.appleStandardEula,
+        );
+        expect(launcher.launched.single.useExternalApplication, isTrue);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
 
     testWidgets('hides renewal notice when no plans are offered', (
       tester,
@@ -707,21 +727,6 @@ void main() {
 
       expect(find.text(l10n.supporterActiveBadge), findsOneWidget);
       expect(find.text(l10n.supporterAutoRenewNoticeGooglePlay), findsNothing);
-    });
-
-    testWidgets("opens Apple's standard EULA on iOS", (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await pumpScreen(tester);
-
-      await tapLink(tester, l10n.supporterTermsOfUse);
-
-      expect(
-        launcher.launched.single.url,
-        SupporterLegalLinks.appleStandardEula,
-      );
-      expect(launcher.launched.single.useExternalApplication, isTrue);
-      debugDefaultTargetPlatformOverride = null;
     });
 
     testWidgets('opens Divine terms on Android', (tester) async {

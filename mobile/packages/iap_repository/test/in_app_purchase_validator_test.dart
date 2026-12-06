@@ -709,7 +709,29 @@ void main() {
         },
       );
 
-      for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+      for (final (platform, expectedStore, finishesRestored) in [
+        (TargetPlatform.iOS, 'apple', true),
+        (TargetPlatform.macOS, 'apple', true),
+        (TargetPlatform.android, 'google', false),
+      ]) {
+        test(
+          'reports the right store identifier for purchases on $platform',
+          () async {
+            debugDefaultTargetPlatformOverride = platform;
+            addTearDown(() => debugDefaultTargetPlatformOverride = null);
+            final purchase = _purchase(
+              'divine.supporter.monthly',
+              purchaseID: 'purchase-123',
+            );
+            validator.startListening();
+            final proofFuture = validator.purchaseProofChanges.first;
+            streamController.add([purchase]);
+            final proof = await proofFuture;
+
+            expect(proof.store, expectedStore);
+          },
+        );
+
         test(
           'completes verified restored transactions appropriately on $platform',
           () async {
@@ -732,7 +754,7 @@ void main() {
             await validator.completePurchase(proof);
             await validator.completePurchase(proof);
 
-            if (platform == TargetPlatform.iOS) {
+            if (finishesRestored) {
               verify(() => store.completePurchase(purchase)).called(1);
             } else {
               verifyNever(() => store.completePurchase(purchase));
