@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:hive_ce/hive.dart';
@@ -330,6 +331,10 @@ typedef DmTicketFeed = ({
   Set<String> revoked,
 });
 
+/// The last ticket publish this device made for an account: when, and a
+/// fingerprint of the local ticket state it covered. Never the hashes.
+typedef DmTicketDelivery = ({DateTime at, String state});
+
 /// Where the DM push-ticket hashes registered in the encrypted kind-3083
 /// preferences come from, and how they are published.
 ///
@@ -355,10 +360,31 @@ class DmTicketRegistration {
     required this.readPublished,
     required this.publish,
     required this.everPublished,
+    required this.lastPublished,
     required this.markPublished,
+    this.enabled = _always,
+    this.now = DateTime.now,
     this.debounce = const Duration(seconds: 5),
     this.maxRetries = 3,
   });
+
+  static bool _always() => true;
+
+  /// How often an unchanged ticket state is published again on app start, so
+  /// a push service that lost it gets it back. Every publish costs the signer
+  /// a read, an encryption and a signature, so it is not every start.
+  static const republishInterval = Duration(hours: 24);
+
+  /// Whether tickets may be registered at all: the kill switch. While it
+  /// says no, nothing is read and nothing is published.
+  final bool Function() enabled;
+
+  /// The clock [republishInterval] is measured on.
+  final DateTime Function() now;
+
+  /// The last ticket publish this device made for the account, or `null`
+  /// when it made none or does not know its details.
+  final DmTicketDelivery? Function(String owner) lastPublished;
 
   /// Emits an account's ticket state whenever it changes. It must not emit
   /// for an account before its initial DM history drain completes; see
@@ -384,8 +410,10 @@ class DmTicketRegistration {
   /// fails closed rather than start from nothing.
   final bool Function(String owner) everPublished;
 
-  /// Records that this device published ticket fields for the account.
-  final Future<void> Function(String owner) markPublished;
+  /// Records that this device published ticket fields for the account, and
+  /// what that publish covered.
+  final Future<void> Function(String owner, DmTicketDelivery delivery)
+  markPublished;
 
   /// Publishes [preferences] with [tickets]; `true` once a relay confirmed
   /// it.
@@ -477,6 +505,13 @@ enum _TicketOutcome {
   /// A new kind 3083 was confirmed.
   published,
 
+  /// A forced publish repeated the state the relay already held, so there is
+  /// nothing to read back.
+  republished,
+
+  /// Ticket registration is switched off; nothing was read or sent.
+  disabled,
+
   /// Nothing was published; the attempt is retried.
   failed,
 }
@@ -507,9 +542,29 @@ class NotificationPreferencesService {
   /// accounts the device no longer knows.
   static const ticketsPublishedPrefix = 'dm_push_tickets_published.';
 
-  /// The [ticketsPublishedPrefix] flag of [pubkey].
+  /// The [ticketsPublishedPrefix] flag of [pubkey]. Its presence says this
+  /// device published ticket fields; its value is [encodeTicketDelivery].
   static String ticketsPublishedStorageKey(String pubkey) =>
       '$ticketsPublishedPrefix${pubkey.toLowerCase()}';
+
+  /// [delivery] as stored under [ticketsPublishedStorageKey].
+  static String encodeTicketDelivery(DmTicketDelivery delivery) =>
+      '${delivery.at.millisecondsSinceEpoch}:${delivery.state}';
+
+  /// The delivery [stored] under [ticketsPublishedStorageKey] holds, or
+  /// `null` when it holds none: nothing, or the bare flag an earlier build
+  /// wrote.
+  static DmTicketDelivery? decodeTicketDelivery(Object? stored) {
+    if (stored is! String) return null;
+    final separator = stored.indexOf(':');
+    if (separator <= 0) return null;
+    final at = int.tryParse(stored.substring(0, separator));
+    if (at == null) return null;
+    return (
+      at: DateTime.fromMillisecondsSinceEpoch(at),
+      state: stored.substring(separator + 1),
+    );
+  }
 
   NotificationPreferencesService({
     required NotificationPreferencesStore store,
@@ -531,6 +586,11 @@ class NotificationPreferencesService {
     });
     _ticketSubscription = dmTickets?.registeredHashes.listen(
       _ticketHashesChanged,
+      onError: (Object error) => Log.warning(
+        'Push ticket state feed failed: ${error.runtimeType}',
+        name: 'NotificationPreferencesService',
+        category: LogCategory.system,
+      ),
     );
   }
 
@@ -563,16 +623,47 @@ class NotificationPreferencesService {
       _sameSet(a.active, b.active) &&
       _sameSet(a.revoked, b.revoked);
 
+  /// A fingerprint of [state], for telling whether the state a publish
+  /// covered is still the local one without storing its hashes.
+  static String _ticketStateFingerprint(DmTicketHashes state) {
+    final active = state.active.toList()..sort();
+    final revoked = state.revoked.toList()..sort();
+    return sha256
+        .convert(
+          utf8.encode(
+            jsonEncode([state.restricted, active, revoked]),
+          ),
+        )
+        .toString();
+  }
+
   void _ticketHashesChanged(DmTicketHashes update) {
     if (_disposed) return;
     _localTicketStates[update.owner] = update;
-    // Once per app start the full lists go out again, so a push service that
-    // lost them, or never saw this account, gets them back.
     if (_ticketsStarted.add(update.owner)) {
+      final dmTickets = _dmTickets!;
+      final last = dmTickets.lastPublished(update.owner);
+      final sinceLast = last == null
+          ? null
+          : dmTickets.now().difference(last.at);
+      // A clock set back makes the last publish look like the future: treat
+      // it as stale rather than trust it.
+      final recent =
+          sinceLast != null &&
+          !sinceLast.isNegative &&
+          sinceLast < DmTicketRegistration.republishInterval;
+      // Published within the day, and nothing changed since: an app start
+      // costs the signer nothing.
+      if (recent && last!.state == _ticketStateFingerprint(update)) {
+        _deliveredTicketStates[update.owner] = update;
+        return;
+      }
+      // Otherwise the full lists go out again at most once a day, so a push
+      // service that lost them, or never saw this account, gets them back.
       _scheduleTicketPublish(
         update.owner,
         attempt: 0,
-        force: _TicketForce.appStart,
+        force: recent ? _TicketForce.none : _TicketForce.appStart,
       );
       return;
     }
@@ -621,8 +712,11 @@ class NotificationPreferencesService {
     }
     if (!isCurrent()) return;
     switch (outcome) {
-      case _TicketOutcome.unchanged:
+      case _TicketOutcome.unchanged || _TicketOutcome.republished:
         _ticketsPending.remove(pubkey);
+      case _TicketOutcome.disabled:
+        // The next readiness-driven drain asks again.
+        _ticketsPending.add(pubkey);
       case _TicketOutcome.published:
         _ticketsPending.remove(pubkey);
         // Another device may have published from the same read at the same
@@ -668,6 +762,9 @@ class NotificationPreferencesService {
     required _TicketForce force,
   }) async {
     final dmTickets = _dmTickets!;
+    // The platform has no push registration to carry tickets.
+    if (kIsWeb) return _TicketOutcome.unchanged;
+    if (!dmTickets.enabled()) return _TicketOutcome.disabled;
     final tracked = _localTicketStates[pubkey];
     if (tracked == null) return _TicketOutcome.unchanged;
     final preferences = await loadPreferences();
@@ -728,15 +825,23 @@ class NotificationPreferencesService {
     );
     // Compared with the newest ticket-bearing event alone: that is what the
     // push service holds, and the union of older events can run past the cap.
-    if (!forced &&
+    final matchesPublished =
         published.found &&
         _sameSet(active, published.active) &&
-        _sameSet(revoked, published.latestRevoked)) {
+        _sameSet(revoked, published.latestRevoked);
+    if (!forced &&
+        (matchesPublished ||
+            (!published.found && active.isEmpty && revoked.isEmpty))) {
       _deliveredTicketStates[pubkey] = covered;
-      return _TicketOutcome.unchanged;
-    }
-    if (!forced && !published.found && active.isEmpty && revoked.isEmpty) {
-      _deliveredTicketStates[pubkey] = covered;
+      // Remember what the last publish now covers, so the next app start
+      // need not read it back. Its time stands: nothing was published.
+      final last = dmTickets.lastPublished(pubkey);
+      if (last != null) {
+        await dmTickets.markPublished(pubkey, (
+          at: last.at,
+          state: _ticketStateFingerprint(covered),
+        ));
+      }
       return _TicketOutcome.unchanged;
     }
     final sent = await _serializePublication(pubkey, () async {
@@ -749,9 +854,16 @@ class NotificationPreferencesService {
       ));
     });
     if (!sent) return _TicketOutcome.failed;
-    await dmTickets.markPublished(pubkey);
+    await dmTickets.markPublished(pubkey, (
+      at: dmTickets.now(),
+      state: _ticketStateFingerprint(covered),
+    ));
     _deliveredTicketStates[pubkey] = covered;
-    return _TicketOutcome.published;
+    // What went out is what the relay already held, read a moment ago: no
+    // other device's change could have been dropped, so nothing is read back.
+    return matchesPublished
+        ? _TicketOutcome.republished
+        : _TicketOutcome.published;
   }
 
   /// Publishes an empty active list for a protected minor whose published
@@ -777,13 +889,17 @@ class NotificationPreferencesService {
       ));
     });
     if (!sent) return _TicketOutcome.failed;
-    await dmTickets.markPublished(pubkey);
-    _deliveredTicketStates[pubkey] = (
+    final covered = (
       owner: pubkey,
       active: local?.active ?? const <String>{},
       revoked: local?.revoked ?? const <String>{},
       restricted: true,
     );
+    await dmTickets.markPublished(pubkey, (
+      at: dmTickets.now(),
+      state: _ticketStateFingerprint(covered),
+    ));
+    _deliveredTicketStates[pubkey] = covered;
     return _TicketOutcome.published;
   }
 

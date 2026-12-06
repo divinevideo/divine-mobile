@@ -474,35 +474,40 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// Deletes every ticket and revocation of [ownerPubkey], and the DM alert
   /// requests that present its tickets and its handoff state, returning how
   /// many tickets.
+  ///
+  /// Owners are stored in lowercase, so [ownerPubkey] is compared that way.
   Future<int> clearAllForUser(String ownerPubkey) => transaction(() async {
-    await attachedDatabase.dmNotifyRequestsDao.clearAllForUser(ownerPubkey);
+    final owner = ownerPubkey.toLowerCase();
+    await attachedDatabase.dmNotifyRequestsDao.clearAllForUser(owner);
     await (delete(
       dmPushTicketHandoffs,
-    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+    )..where((t) => t.ownerPubkey.equals(owner))).go();
     await (delete(
       dmPushTicketRevocations,
-    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+    )..where((t) => t.ownerPubkey.equals(owner))).go();
     return (delete(
       dmPushTicketEntries,
-    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+    )..where((t) => t.ownerPubkey.equals(owner))).go();
   });
 
   /// Deletes the tickets, revocations, DM alert requests and handoff state
   /// of every owner outside [keepOwnerPubkeys], returning how many tickets.
+  ///
+  /// Owners are stored in lowercase, so the keep set is compared that way: a
+  /// mixed-case key in it must not get a known account's rows deleted.
   Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) =>
       transaction(() async {
-        await attachedDatabase.dmNotifyRequestsDao.deleteForOwnersNotIn(
-          keepOwnerPubkeys,
-        );
+        final keep = {for (final key in keepOwnerPubkeys) key.toLowerCase()};
+        await attachedDatabase.dmNotifyRequestsDao.deleteForOwnersNotIn(keep);
         await (delete(
           dmPushTicketHandoffs,
-        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+        )..where((t) => t.ownerPubkey.isNotIn(keep))).go();
         await (delete(
           dmPushTicketRevocations,
-        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+        )..where((t) => t.ownerPubkey.isNotIn(keep))).go();
         return (delete(
           dmPushTicketEntries,
-        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+        )..where((t) => t.ownerPubkey.isNotIn(keep))).go();
       });
 
   /// Rebuilds tickets from stored 1:1 messages that carry the ticket tag: a

@@ -136,6 +136,13 @@ enum FeatureFlag {
         'is live.',
     audience: FeatureFlagAudience.internal,
   ),
+  dmPushTicketIssuance(
+    'DM Alert Tickets',
+    'Give the people you message or follow a private ticket that lets them '
+        'alert you, and register those tickets with the alert service. Off '
+        'switches both off: no ticket is issued, attached or registered.',
+    audience: FeatureFlagAudience.internal,
+  ),
   dmPushTicketHandoff(
     'DM Alert Ticket Handoffs',
     'Hand your private DM alert ticket to people you message or follow in '

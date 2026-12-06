@@ -696,6 +696,48 @@ void main() {
       });
     });
 
+    group('owner key case', () {
+      Future<void> seed() async {
+        await dao.store(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.issued,
+          ticket: ticket(1),
+          updatedAt: 100,
+        );
+        await dao.markHandoffCapable(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          capableAt: 100,
+        );
+      }
+
+      test('deleteForOwnersNotIn keeps an owner listed in another '
+          'case', () async {
+        await seed();
+        expect(owner.toUpperCase(), isNot(equals(owner)));
+
+        expect(await dao.deleteForOwnersNotIn({owner.toUpperCase()}), isZero);
+
+        expect(await dao.handoffsFor(owner), hasLength(1));
+        expect(
+          await dao.ticketsFor(
+            ownerPubkey: owner,
+            direction: DmPushTicketDirection.issued,
+          ),
+          hasLength(1),
+        );
+      });
+
+      test('clearAllForUser clears an owner named in another case', () async {
+        await seed();
+
+        expect(await dao.clearAllForUser(owner.toUpperCase()), equals(1));
+
+        expect(await dao.handoffsFor(owner), isEmpty);
+      });
+    });
+
     group('deleteForOwnersNotIn', () {
       test('keeps only the listed owners', () async {
         await dao.store(

@@ -2490,7 +2490,10 @@ enum DmPushTicketDirection {
 /// one before their self-copies sync; the newest received ticket is the one
 /// presented.
 ///
-/// Retention: bounded by contacts. `DmPushTicketsDao.store` keeps at most
+/// Retention: issued rows are bounded by the account's contacts. Received
+/// rows are not: any sender of a valid 1:1 message can give the account a
+/// ticket, so they grow with correspondents, strangers included. Per sender
+/// they are bounded: `DmPushTicketsDao.store` keeps at most
 /// `DmPushTicketsDao.maxTicketsPerPeer` rows per owner, peer and direction and
 /// drops the oldest. `DmPushTicketsDao.clearAllForUser` deletes an account's
 /// rows when it is removed from the device, and
@@ -2569,16 +2572,15 @@ class DmPushTicketRevocations extends Table {
 /// contact counts at most once in a rolling day. A ticket is sent at most
 /// once plus the length of the resend schedule, whether or not it arrives.
 ///
-/// Retention: one row per contact the account handed a ticket to, saw carry
-/// a ticket in a message to it, or has a revocation waiting for. Unbounded on
-/// purpose while the account is on the device: bounded in practice by its
-/// contacts and correspondents,
-/// and each row is a few short columns. `DmPushTicketsDao.clearAllForUser`
+/// Retention: one row per contact the account handed a ticket to or has a
+/// revocation waiting for, and one per sender, a stranger included, whose
+/// 1:1 message to it carried a ticket. Unbounded on purpose while the
+/// account is on the device: it grows with correspondents, and each row is a
+/// few short columns. `DmPushTicketsDao.clearAllForUser`
 /// deletes an account's rows when it is removed from the device, and
 /// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
-/// longer knows. Salvage drops the table: it rebuilds from the same DM history
-/// as the tickets, the account's own handoff self-copies and its contacts'
-/// ticket-carrying messages included.
+/// longer knows. Salvage keeps the table: it holds hashes, never a ticket,
+/// and a revocation still waiting to be judged has no other copy.
 @DataClassName('DmPushTicketHandoffRow')
 class DmPushTicketHandoffs extends Table {
   @override

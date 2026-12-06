@@ -227,6 +227,18 @@ void main() {
       await database.close();
     });
 
+    /// Feature flags with every switch off but ticket issuance, set to [on].
+    FeatureFlagService ticketIssuanceFlags({required bool on}) {
+      final flags = _MockFeatureFlagService();
+      when(() => flags.isLoaded).thenReturn(true);
+      for (final flag in FeatureFlag.values) {
+        when(
+          () => flags.isEnabled(flag),
+        ).thenReturn(flag == FeatureFlag.dmPushTicketIssuance && on);
+      }
+      return flags;
+    }
+
     ProviderContainer createContainer({
       required NostrSessionReadiness readiness,
       FeatureFlagService? featureFlagService,
@@ -1392,13 +1404,64 @@ void main() {
       );
     });
 
-    for (final (alertsOn, restricted, issues) in [
-      (true, false, true),
-      (false, false, false),
-      (true, true, false),
+    DmTicketRegistration registrationWith({required bool flagOn}) {
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(mockAuthService),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          isDmRestrictedProvider.overrideWithValue(false),
+          featureFlagServiceProvider.overrideWithValue(
+            ticketIssuanceFlags(on: flagOn),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container.read(dmTicketRegistrationProvider)!;
+    }
+
+    test('ticket registration: registers only while the issuance switch is '
+        'on', () {
+      expect(registrationWith(flagOn: false).enabled(), isFalse);
+      expect(registrationWith(flagOn: true).enabled(), isTrue);
+    });
+
+    test('ticket registration: the last publish survives a restart, for the '
+        'next app start to compare with', () async {
+      final delivery = (at: DateTime(2026, 12, 7, 9), state: 'fingerprint');
+      final first = registrationWith(flagOn: true);
+      expect(first.everPublished(testPubkey), isFalse);
+      expect(first.lastPublished(testPubkey), isNull);
+
+      await first.markPublished(testPubkey, delivery);
+
+      // A new process: only what was stored remains.
+      final restarted = registrationWith(flagOn: true);
+      expect(restarted.everPublished(testPubkey), isTrue);
+      expect(restarted.lastPublished(testPubkey), equals(delivery));
+      expect(restarted.lastPublished('f' * 64), isNull);
+    });
+
+    test('ticket registration: the bare flag an earlier build stored still '
+        'says the device published, with no details', () async {
+      await prefs.setBool(
+        NotificationPreferencesService.ticketsPublishedStorageKey(testPubkey),
+        true,
+      );
+      final registration = registrationWith(flagOn: true);
+
+      expect(registration.everPublished(testPubkey), isTrue);
+      expect(registration.lastPublished(testPubkey), isNull);
+    });
+
+    for (final (flagOn, alertsOn, restricted, issues) in [
+      (true, true, false, true),
+      (false, true, false, false),
+      (true, false, false, false),
+      (true, true, true, false),
     ]) {
-      test('issues a ticket only while DM alerts are on and the account is '
-          'not a protected minor (alerts: $alertsOn, minor: $restricted)', () async {
+      test('issues a ticket only while the issuance switch and DM alerts are '
+          'on and the account is not a protected minor (switch: $flagOn, '
+          'alerts: $alertsOn, minor: $restricted)', () async {
         await prefs.setString('blocklist_active_pubkey', testPubkey);
         const peer =
             '5555555555555555555555555555555555555555555555555555555555555555';
@@ -1419,6 +1482,9 @@ void main() {
             isDmRestrictedProvider.overrideWithValue(restricted),
             notificationPreferencesServiceProvider.overrideWithValue(
               _FakeNotificationPreferences(alertsOn: alertsOn),
+            ),
+            featureFlagServiceProvider.overrideWithValue(
+              ticketIssuanceFlags(on: flagOn),
             ),
           ],
         );
@@ -1484,6 +1550,9 @@ void main() {
               isDmRestrictedProvider.overrideWithValue(restricted),
               notificationPreferencesServiceProvider.overrideWithValue(
                 _FakeNotificationPreferences(alertsOn: true),
+              ),
+              featureFlagServiceProvider.overrideWithValue(
+                ticketIssuanceFlags(on: true),
               ),
             ],
           );

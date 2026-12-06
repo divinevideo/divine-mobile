@@ -536,10 +536,10 @@ class PushNotificationService {
   /// however many of those were published since.
   ///
   /// * `active` and `latestRevoked` are that event's own lists, newest first.
-  /// * `revoked` is the union over every event read, newest first, so a
-  ///   revocation a concurrent publish from another device dropped is still
-  ///   honoured; `revokedAt` gives each the `created_at` of the newest event
-  ///   that listed it.
+  /// * `revoked` is the union over every event read, newest first: that
+  ///   event and the newer ones without ticket fields. `revokedAt` gives each
+  ///   the `created_at` of the newest event that listed it. Nothing older is
+  ///   decrypted, and an event is decrypted once per run.
   /// * `found` is `false` when the relay ran out of events without one
   ///   carrying ticket fields. Whether that means "never published" is the
   ///   caller's call: a relay that dropped older events looks the same.
@@ -596,38 +596,49 @@ class PushNotificationService {
             event,
       ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
       for (final event in own) {
-        final Map<String, dynamic> decoded;
-        try {
-          final plaintext = await identity.nip44Decrypt(
-            pushServicePubkey,
-            event.content,
+        var fields = _ticketFieldsByEventId[event.id];
+        if (fields == null) {
+          final Map<String, dynamic> decoded;
+          try {
+            final plaintext = await identity.nip44Decrypt(
+              pushServicePubkey,
+              event.content,
+            );
+            if (plaintext == null) return null;
+            final json = jsonDecode(plaintext);
+            if (json is! Map<String, dynamic>) return null;
+            decoded = json;
+          } on Object catch (error) {
+            Log.warning(
+              'Could not decrypt published push preferences: '
+              '${error.runtimeType}',
+              name: 'PushNotificationService',
+              category: LogCategory.system,
+            );
+            return null;
+          }
+          if (!await _isIdentityCurrent(identity, null)) return null;
+          final eventRevoked = _hashList(decoded['dmTicketRevokedHashes']);
+          final eventActive = _hashList(decoded['dmTicketHashes']);
+          if (eventRevoked == null || eventActive == null) return null;
+          fields = (
+            active: eventActive,
+            revoked: eventRevoked,
+            carriesTickets: decoded.containsKey('dmTicketHashes'),
           );
-          if (plaintext == null) return null;
-          final json = jsonDecode(plaintext);
-          if (json is! Map<String, dynamic>) return null;
-          decoded = json;
-        } on Object catch (error) {
-          Log.warning(
-            'Could not decrypt published push preferences: '
-            '${error.runtimeType}',
-            name: 'PushNotificationService',
-            category: LogCategory.system,
-          );
-          return null;
+          _rememberTicketFields(event.id, fields);
         }
-        if (!await _isIdentityCurrent(identity, null)) return null;
-        final eventRevoked = _hashList(decoded['dmTicketRevokedHashes']);
-        final eventActive = _hashList(decoded['dmTicketHashes']);
-        if (eventRevoked == null || eventActive == null) return null;
-        for (final hash in eventRevoked) {
+        for (final hash in fields.revoked) {
           revokedAt.putIfAbsent(hash, () => event.createdAt);
         }
-        if (newest == null && decoded.containsKey('dmTicketHashes')) {
-          newest = (active: eventActive, revoked: eventRevoked);
+        // The newest ticket-bearing event is the registration. Each older
+        // event costs the signer a decryption, and a ticket publish carries
+        // every revocation its device knew, so the read stops here.
+        if (fields.carriesTickets) {
+          newest = (active: fields.active, revoked: fields.revoked);
+          break;
         }
       }
-      // The rest of the page that held it has been read for its revocations
-      // too; no further page is needed.
       if (newest != null) {
         return (
           active: newest.active,
@@ -659,6 +670,30 @@ class PushNotificationService {
       }
     }
     return null;
+  }
+
+  /// The ticket fields of kind [pushPreferencesKind] events already
+  /// decrypted, by event id, oldest first. An event never changes, and each
+  /// decryption is a signer operation, a round trip for a remote signer.
+  /// Hashes only, in memory only.
+  final _ticketFieldsByEventId =
+      <
+        String,
+        ({Set<String> active, Set<String> revoked, bool carriesTickets})
+      >{};
+
+  /// How many events [_ticketFieldsByEventId] keeps.
+  @visibleForTesting
+  static const ticketFieldCacheSize = 64;
+
+  void _rememberTicketFields(
+    String eventId,
+    ({Set<String> active, Set<String> revoked, bool carriesTickets}) fields,
+  ) {
+    _ticketFieldsByEventId[eventId] = fields;
+    while (_ticketFieldsByEventId.length > ticketFieldCacheSize) {
+      _ticketFieldsByEventId.remove(_ticketFieldsByEventId.keys.first);
+    }
   }
 
   /// The strings of a ticket-hash list: empty when [value] is absent, `null`

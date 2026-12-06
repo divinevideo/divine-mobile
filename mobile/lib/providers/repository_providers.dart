@@ -1197,8 +1197,8 @@ List<String> _cachedFollowingPubkeysForAccount(
 /// registration closed until then. Other people's lists do not remove a
 /// ticket. Following is known only for the signed-in account once its follow
 /// list loaded; before that nothing is revoked for an unfollow. A ticket is
-/// issued only while DM alerts are on and the account is not a confirmed
-/// protected minor. Handoffs read the same follow list, newest follow first,
+/// issued only while `FeatureFlag.dmPushTicketIssuance` is on, DM alerts are
+/// on and the account is not a confirmed protected minor. Handoffs read the same follow list, newest follow first,
 /// and whether each followed account follows back.
 final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
   ref,
@@ -1249,6 +1249,13 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
       ];
     },
     mayIssue: (owner) async {
+      // The kill switch: off, no ticket is issued or attached to a message.
+      // Not loaded yet counts as off; a ticket can go with the next message.
+      if (!ref
+          .read(featureFlagServiceProvider)
+          .isEnabled(FeatureFlag.dmPushTicketIssuance)) {
+        return false;
+      }
       if (!isSignedIn(owner) || ref.read(isDmRestrictedProvider)) return false;
       final preferences = await ref
           .read(notificationPreferencesServiceProvider)
@@ -1714,6 +1721,18 @@ void _watchPushTickets(
     name: 'DmRepository',
     category: LogCategory.system,
   );
+
+  // The v42 upgrade's ticket backfill is best-effort; say when it was
+  // skipped. Only its kind: a database error can quote a ticket.
+  final backfillIssue = ref.read(databaseProvider).pushTicketBackfillIssue;
+  if (backfillIssue != null) {
+    Log.warning(
+      'DM push tickets were not backfilled from stored messages: '
+      '$backfillIssue',
+      name: 'DmRepository',
+      category: LogCategory.system,
+    );
+  }
 
   ProviderSubscription<FollowRepository>? followRepository;
   StreamSubscription<String>? following;

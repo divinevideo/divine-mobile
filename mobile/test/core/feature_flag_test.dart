@@ -141,6 +141,22 @@ void main() {
       );
     });
 
+    test('dmPushTicketIssuance is internal and off by default', () {
+      // The kill switch: a build issues and registers no ticket unless it
+      // asks to.
+      expect(FeatureFlag.dmPushTicketIssuance.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmPushTicketIssuance),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.dmPushTicketIssuance,
+        ),
+        'FF_DM_PUSH_TICKET_ISSUANCE',
+      );
+    });
+
     test('dmPushTicketHandoff is internal and off by default', () {
       // Other NIP-17 clients' handling of the hidden handoff rumor is not
       // verified yet, so a build hands no ticket over unless it asks to.

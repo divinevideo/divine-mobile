@@ -465,7 +465,7 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 42 && to >= 42) {
         await _ensureDmPushTickets(m);
-        await dmPushTicketsDao.backfillFromDirectMessages();
+        await _backfillPushTicketsBestEffort();
       }
       await _withholdV39Columns(to);
       await _withholdV31Columns(to);
@@ -891,6 +891,11 @@ class AppDatabase extends _$AppDatabase {
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
+      // A table a damaged database lost has no column to add or drop. The
+      // repair on the next open, which is not an upgrade, recreates it with
+      // today's columns; failing here would keep the database from ever
+      // opening.
+      if (!await _tableExists(table)) continue;
       if (version >= added) {
         await _addColumnIfMissing(table, column, definition);
       } else if ((await _columnNames(table)).contains(column)) {
@@ -2187,6 +2192,46 @@ class AppDatabase extends _$AppDatabase {
       variables: [Variable.withString(index)],
     ).get();
     return rows.isNotEmpty;
+  }
+
+  /// Why the v42 push-ticket backfill did not run on this open, or `null`
+  /// when it ran or was not due: `missing-input` when a table or column it
+  /// reads is absent, otherwise the type name of what it threw. Never a
+  /// message: a database error quotes ticket values. For the app to log.
+  String? get pushTicketBackfillIssue => _pushTicketBackfillIssue;
+  String? _pushTicketBackfillIssue;
+
+  /// Runs the push-ticket backfill without letting it abort the upgrade.
+  ///
+  /// The tickets it copies also come back with the DM history, so a database
+  /// too damaged to read them from opens without them rather than not at all.
+  Future<void> _backfillPushTicketsBestEffort() async {
+    try {
+      final messages = await _columnNames('direct_messages');
+      final conversations = await _columnNames('conversations');
+      const messageColumns = {
+        'owner_pubkey',
+        'sender_pubkey',
+        'conversation_id',
+        'message_kind',
+        'tags_json',
+        'created_at',
+      };
+      const conversationColumns = {
+        'id',
+        'owner_pubkey',
+        'participant_pubkeys',
+        'is_group',
+      };
+      if (!messages.containsAll(messageColumns) ||
+          !conversations.containsAll(conversationColumns)) {
+        _pushTicketBackfillIssue = 'missing-input';
+        return;
+      }
+      await dmPushTicketsDao.backfillFromDirectMessages();
+    } on Object catch (error) {
+      _pushTicketBackfillIssue = '${error.runtimeType}';
+    }
   }
 
   Future<Set<String>> _columnNames(String table) async {

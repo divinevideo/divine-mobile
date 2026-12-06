@@ -1515,6 +1515,33 @@ void main() {
         expect(wrapsTo(_peer), hasLength(1));
       });
 
+      test('with the switch off the conversation list is not watched, and '
+          'turning it on starts the watch and a run', () async {
+        final gates = StreamController<void>.broadcast();
+        addTearDown(gates.close);
+        followed = [(pubkey: _peer, mutual: true)];
+        handoffsOn = false;
+
+        repository.startTicketHandoffs(_owner, gateChanges: gates.stream);
+        await pumpEventQueue();
+        await repository.ticketHandoffsIdle;
+        expect(repository.watchesConversationsForHandoffs, isFalse);
+        expect(published, isEmpty);
+
+        handoffsOn = true;
+        gates.add(null);
+
+        await expectLater(deliveredHandoffs(), emitsThrough(1));
+        await repository.ticketHandoffsIdle;
+        expect(repository.watchesConversationsForHandoffs, isTrue);
+        expect(wrapsTo(_peer), hasLength(1));
+
+        handoffsOn = false;
+        gates.add(null);
+        await pumpEventQueue();
+        expect(repository.watchesConversationsForHandoffs, isFalse);
+      });
+
       test('a follow list that settles after a publish starts a run', () async {
         final settled = StreamController<void>.broadcast();
         addTearDown(settled.close);

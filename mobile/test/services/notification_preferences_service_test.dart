@@ -559,8 +559,12 @@ void main() {
     late _TicketRelay relay;
     late List<NotificationPreferences> consentPublishes;
     late _MemoryNotificationPreferencesStore store;
+    late bool registrationEnabled;
+    late DateTime clock;
 
     setUp(() async {
+      registrationEnabled = true;
+      clock = DateTime(2026, 12, 7, 9);
       SharedPreferences.setMockInitialValues({});
       account = AccountPreferenceStore(await SharedPreferences.getInstance());
       state = FakeAccountState(owner, {
@@ -599,7 +603,14 @@ void main() {
           absorbRevoked: (_, revoked) async => device.absorb(revoked),
           readPublished: device.read,
           everPublished: (_) => device.everPublished,
-          markPublished: (_) async => device.everPublished = true,
+          lastPublished: (_) => device.lastPublished,
+          markPublished: (_, delivery) async {
+            device
+              ..everPublished = true
+              ..lastPublished = delivery;
+          },
+          enabled: () => registrationEnabled,
+          now: () => clock,
           publish: (_, _, tickets) async {
             relay.publish(tickets);
             return true;
@@ -922,27 +933,175 @@ void main() {
       });
     });
 
-    test('republishes an unchanged state once per app start while DM alerts '
-        'are on, and not again for the same state', () {
+    test('republishes an unchanged state on the first app start, reading '
+        'the published state once and not back again', () {
       fakeAsync((async) {
-        relay.publish((active: {'h1', 'h2'}, revoked: {}));
+        relay.publish((active: {'h1'}, revoked: {}));
         final local = device(active: {'h1'});
         service(local);
         emit(local);
         async.elapse(const Duration(minutes: 1));
+
+        // The forced publish repeated what the relay held: no second read.
         expect(relay.events, hasLength(2));
-        expect(relay.latest.active, equals(['h1', 'h2']));
+        expect(relay.latest.active, equals(['h1']));
+        expect(local.reads, equals(1));
 
         emit(local);
         async.elapse(const Duration(minutes: 1));
         expect(relay.events, hasLength(2));
+        expect(local.reads, equals(1));
+      });
+    });
 
-        // The next app start: a new publisher for the same account.
+    test('a publish that changed the registration is read back once', () {
+      fakeAsync((async) {
+        relay.publish((active: {'h1', 'h2'}, revoked: {}));
+        final local = device(active: {'h3'});
         service(local);
         emit(local);
         async.elapse(const Duration(minutes: 1));
-        expect(relay.events, hasLength(3));
+
+        expect(relay.events, hasLength(2));
+        expect(relay.latest.active, equals(['h1', 'h2', 'h3']));
+        expect(local.reads, equals(2));
       });
+    });
+
+    test('an app start within a day of the last publish, with nothing '
+        'changed, reads and publishes nothing', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.events, hasLength(1));
+        final readsAfterFirstStart = local.reads;
+        expect(readsAfterFirstStart, greaterThan(0));
+
+        // The next app start, 23 hours on: a new publisher, same account.
+        clock = clock.add(const Duration(hours: 23));
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, hasLength(1));
+        expect(local.reads, equals(readsAfterFirstStart));
+      });
+    });
+
+    test('an app start a day after the last publish republishes once, with '
+        'one read', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        final readsAfterFirstStart = local.reads;
+
+        clock = clock.add(const Duration(hours: 24));
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, hasLength(2));
+        expect(local.reads, equals(readsAfterFirstStart + 1));
+      });
+    });
+
+    test('an app start within a day publishes a state that changed while '
+        'the app was closed, without forcing', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.events, hasLength(1));
+
+        clock = clock.add(const Duration(hours: 1));
+        local.active.add('h2');
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, hasLength(2));
+        expect(relay.latest.active, equals(['h1', 'h2']));
+      });
+    });
+
+    test('a tombstone a late, stale publish from another device dropped is '
+        'restored at the next daily republish, not before', () {
+      fakeAsync((async) {
+        // This device revoked t1 and published it, and read it back.
+        final local = device(active: {'h1'}, revoked: {'t1'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.latest.revoked, equals(['t1']));
+
+        // Another device publishes from a read made before that: t1 is
+        // registered again, and the newest event no longer lists it revoked.
+        relay.publish((active: {'h1', 't1'}, revoked: {}));
+
+        // An app start within the day reads nothing, so it stays.
+        clock = clock.add(const Duration(hours: 23));
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.latest.active, contains('t1'));
+
+        // The daily republish reads the published state and puts it right.
+        clock = clock.add(const Duration(hours: 1));
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.latest.active, equals(['h1']));
+        expect(relay.latest.revoked, equals(['t1']));
+      });
+    });
+
+    test('a clock set back before the last publish does not suppress the '
+        'app-start publish', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        clock = clock.subtract(const Duration(hours: 1));
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, hasLength(2));
+      });
+    });
+
+    test('with registration switched off nothing is read or published, even '
+        'after a consent publish, and switching it on registers', () async {
+      registrationEnabled = false;
+      final local = device(active: {'h1'}, revoked: {'t1'});
+      final subject = service(local, debounce: Duration.zero);
+      emit(local);
+      await pumpEventQueue();
+      await subject.updatePreference(
+        NotificationPreference.likesEnabled,
+        false,
+      );
+      await pumpEventQueue();
+
+      expect(consentPublishes, hasLength(1));
+      expect(relay.events, isEmpty);
+      expect(local.reads, isZero);
+
+      // The next readiness-driven drain finds the switch on.
+      registrationEnabled = true;
+      await subject.syncDirtyPreferencesForPubkey(owner);
+      await pumpEventQueue();
+
+      expect(relay.events, isNotEmpty);
+      expect(relay.latest.active, equals(['h1']));
+      expect(relay.latest.revoked, equals(['t1']));
     });
 
     test('after more than a page of consent-only publishes, a block still '
@@ -1002,6 +1161,30 @@ void main() {
         async.elapse(const Duration(minutes: 1));
 
         expect(relay.events, isEmpty);
+      });
+    });
+
+    group('stored ticket delivery', () {
+      test('round-trips when and what the last publish covered', () {
+        final delivery = (at: DateTime(2026, 12, 7, 9, 30), state: 'ab:cd');
+
+        expect(
+          NotificationPreferencesService.decodeTicketDelivery(
+            NotificationPreferencesService.encodeTicketDelivery(delivery),
+          ),
+          equals(delivery),
+        );
+      });
+
+      test('reads nothing from the bare flag an earlier build stored, from '
+          'nothing, or from a damaged value', () {
+        for (final stored in <Object?>[true, null, '', 'no-separator', 'x:y']) {
+          expect(
+            NotificationPreferencesService.decodeTicketDelivery(stored),
+            isNull,
+            reason: '$stored',
+          );
+        }
       });
     });
 
@@ -1211,6 +1394,11 @@ class _TicketDevice {
   bool readable = true;
   bool known = true;
   bool everPublished = false;
+  DmTicketDelivery? lastPublished;
+
+  /// How many times the published state was read: each read costs the
+  /// signer a decryption.
+  int reads = 0;
 
   /// A published state read earlier, returned instead of the relay's.
   DmTicketRead? staleRead;
@@ -1222,6 +1410,7 @@ class _TicketDevice {
       known ? (active: {...active}, revoked: {...revoked}) : null;
 
   Future<DmTicketRead?> read(String owner) async {
+    reads++;
     if (!readable) return null;
     final snapshot = staleRead ?? relay.read();
     final gate = beforeReturningRead;

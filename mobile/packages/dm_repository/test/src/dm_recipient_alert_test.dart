@@ -31,11 +31,51 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
 
   Completer<void>? gate;
 
+  /// The statements the repository asked for, by method, in order.
+  final calls = <String>[];
+
   @override
   Future<DmNotifyRequestRow?> find(String ownerPubkey, String wrapId) async {
+    calls.add('find');
     final row = await super.find(ownerPubkey, wrapId);
     await gate?.future;
     return row;
+  }
+
+  @override
+  Future<bool> markDelivered(String ownerPubkey, String wrapId) {
+    calls.add('markDelivered');
+    return super.markDelivered(ownerPubkey, wrapId);
+  }
+
+  @override
+  Future<bool> markAcked(String ownerPubkey, String wrapId) {
+    calls.add('markAcked');
+    return super.markAcked(ownerPubkey, wrapId);
+  }
+
+  @override
+  Future<void> remove(String ownerPubkey, String wrapId) {
+    calls.add('remove');
+    return super.remove(ownerPubkey, wrapId);
+  }
+
+  @override
+  Future<int> discardKeptFor(Iterable<String> outgoingIds) {
+    calls.add('discardKept');
+    return super.discardKeptFor(outgoingIds);
+  }
+
+  @override
+  Future<List<DmNotifyRequestRow>> deliveredFor(String ownerPubkey) {
+    calls.add('deliveredFor');
+    return super.deliveredFor(ownerPubkey);
+  }
+
+  @override
+  Future<int> clearAllForUser(String ownerPubkey) {
+    calls.add('clearAllForUser');
+    return super.clearAllForUser(ownerPubkey);
   }
 }
 
@@ -1106,6 +1146,54 @@ void main() {
 
         expect(notifyClient.requests, hasLength(1));
         expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+      });
+
+      test('with alerts off a session clears the alert store once, and its '
+          'sends never touch it', () async {
+        // A request an earlier session, with alerts on, left behind.
+        await receiveTicket(peer, peerTicket);
+        notifyClient.hold = Completer<DmNotifyOutcome>();
+        final first = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(first.success, isTrue);
+        await notifyClient.untilRequests(1);
+        final leftover = wrapsTo(peer).single;
+        expect(await requests.find(owner, leftover.id), isNotNull);
+
+        alertsOn = false;
+        final counting = gatedRequests = _GatedNotifyRequestsDao(db);
+        final quiet = buildRepository(client: _FakeNotifyClient());
+        await quiet.resumeRecipientAlerts();
+        expect(counting.calls, equals(['clearAllForUser']));
+        expect(await requests.find(owner, leftover.id), isNull);
+
+        final sent = await quiet.sendMessage(
+          recipientPubkey: peer,
+          content: 'again',
+        );
+        await settle();
+
+        expect(sent.success, isTrue);
+        expect(counting.calls, equals(['clearAllForUser']));
+      });
+
+      test('with alerts on a send does touch the alert store', () async {
+        await receiveTicket(peer, peerTicket);
+        final counting = gatedRequests = _GatedNotifyRequestsDao(db);
+        final loud = buildRepository();
+        await loud.resumeRecipientAlerts();
+
+        final sent = await loud.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(sent.success, isTrue);
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(counting.calls, contains('markDelivered'));
       });
 
       test('a request waits, unsent and kept, while alerts are not known '

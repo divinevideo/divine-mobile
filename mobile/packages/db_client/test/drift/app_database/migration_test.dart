@@ -572,6 +572,73 @@ void main() {
       );
     });
 
+    test('v42 upgrades a v41 database that has lost direct_messages, with '
+        'no tickets backfilled', () async {
+      final schema = await verifier.schemaAt(41);
+      schema.rawDatabase.execute('DROP TABLE direct_messages');
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      // Opening runs the upgrade: it must not throw.
+      expect(
+        await db.dmPushTicketsDao.ticketsFor(
+          ownerPubkey: 'a' * 64,
+          direction: DmPushTicketDirection.issued,
+        ),
+        isEmpty,
+      );
+      expect(db.pushTicketBackfillIssue, equals('missing-input'));
+      await db.close();
+
+      // The next open is not an upgrade, so its repair brings the table back.
+      final reopened = AppDatabase(schema.newConnection());
+      addTearDown(reopened.close);
+      expect(
+        await reopened.directMessagesDao.getMessageById(
+          'none',
+          ownerPubkey: '',
+        ),
+        isNull,
+      );
+    });
+
+    for (final table in ['conversations', 'outgoing_dms']) {
+      test('v42 upgrades a v41 database that has lost $table, and the next '
+          'open brings it back', () async {
+        final schema = await verifier.schemaAt(41);
+        schema.rawDatabase.execute('DROP TABLE $table');
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await db.customSelect('SELECT 1').get();
+        await db.close();
+
+        final reopened = AppDatabase(schema.newConnection());
+        addTearDown(reopened.close);
+        expect(
+          await reopened.customSelect('SELECT COUNT(*) AS n FROM $table').get(),
+          hasLength(1),
+        );
+      });
+    }
+
+    test('v42 upgrades a v41 database the backfill fails on, and names only '
+        'the kind of failure', () async {
+      final schema = await verifier.schemaAt(41);
+      // A ticket table left behind in the wrong shape: the backfill's insert
+      // names a column it does not have.
+      schema.rawDatabase.execute(
+        'CREATE TABLE dm_push_tickets (owner_pubkey TEXT NOT NULL)',
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      // Opening runs the upgrade: it must not throw.
+      await db.customSelect('SELECT 1').get();
+
+      expect(db.pushTicketBackfillIssue, equals('SqliteException'));
+    });
+
     test('v42 adds an empty DM alert request table and keeps queued DMs '
         'with their unconfirmed wrap', () async {
       final schema = await verifier.schemaAt(41);

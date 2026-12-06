@@ -101,6 +101,10 @@ class BuildConfiguration {
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
+      case FeatureFlag.dmPushTicketIssuance:
+        // Default OFF: the kill switch for issuing and registering DM push
+        // tickets, which cost signer work on every start.
+        return const bool.fromEnvironment('FF_DM_PUSH_TICKET_ISSUANCE');
       case FeatureFlag.dmPushTicketHandoff:
         // Default OFF until at least two other NIP-17 clients are checked to
         // ignore the hidden kind-30078 handoff rumor.
@@ -183,6 +187,8 @@ class BuildConfiguration {
         return 'FF_SERIES_PLAYER';
       case FeatureFlag.dmPushNotify:
         return 'FF_DM_PUSH_NOTIFY';
+      case FeatureFlag.dmPushTicketIssuance:
+        return 'FF_DM_PUSH_TICKET_ISSUANCE';
       case FeatureFlag.dmPushTicketHandoff:
         return 'FF_DM_PUSH_TICKET_HANDOFF';
       case FeatureFlag.minorConsentInAppRecording:

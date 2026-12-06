@@ -794,6 +794,10 @@ class DmRepository {
   /// for: a request must be stored before its wrap's delivery is finalized.
   final DmNotifyRequestsDao? _notifyRequests;
 
+  // Whether the alert store may hold a request of the signed-in account.
+  // Assumed until a session start with alerts off has cleared it.
+  bool _notifyRowsMayExist = true;
+
   /// Whether hidden ticket handoffs may be queued and sent, sampled per run
   /// and per delivery; `null` while that is not known yet, when queued
   /// handoffs wait. Off unless the app turns it on: how other NIP-17 clients
@@ -818,6 +822,7 @@ class DmRepository {
   ({String owner, int generation, Future<int> run})? _handoffRun;
   bool _handoffRunAgain = false;
   StreamSubscription<void>? _handoffTriggers;
+  StreamSubscription<String>? _handoffConversationWatch;
   Timer? _handoffTimer;
   int? _handoffTimerDueAt;
 
@@ -1784,6 +1789,7 @@ class DmRepository {
     _backgroundDeliveryTail = Future<void>.value();
     _subscribing = false;
     _disposed = true;
+    _notifyRowsMayExist = true;
     _eventLock = null;
     unawaited(_drainRelayReadySubscription?.cancel());
     _drainRelayReadySubscription = null;
@@ -14233,7 +14239,7 @@ class DmRepository {
   ) async {
     final dao = _notifyRequests;
     final wrap = _storedUnconfirmedWrap(row);
-    if (dao == null || wrap == null) return null;
+    if (dao == null || wrap == null || !_notifyRowsMayExist) return null;
     final stored = await _guardNotifyStore(() => dao.find(owner, wrap.id));
     if (stored == null) return null;
     final request = DmNotifyRequest.stored(
@@ -14273,6 +14279,7 @@ class DmRepository {
         }
         return;
       }
+      _notifyRowsMayExist = true;
       await _guardNotifyStore(
         () => dao.keep(
           ownerPubkey: owner,
@@ -14312,7 +14319,7 @@ class DmRepository {
   /// failure costs the alert, never the message.
   Future<void> _markNotifyDelivered(String owner, String? wrapId) async {
     final dao = _notifyRequests;
-    if (dao == null || wrapId == null) return;
+    if (dao == null || wrapId == null || !_notifyRowsMayExist) return;
     await _guardNotifyStore(() => dao.markDelivered(owner, wrapId));
   }
 
@@ -14320,14 +14327,14 @@ class DmRepository {
   /// row ids are unique across accounts, so no owner is needed.
   Future<void> _discardKeptNotify(String outgoingId) async {
     final dao = _notifyRequests;
-    if (dao == null) return;
+    if (dao == null || !_notifyRowsMayExist) return;
     await _guardNotifyStore(() => dao.discardKept(outgoingId));
   }
 
   /// Forgets the alert request of [wrapId].
   Future<void> _discardNotify(String owner, String? wrapId) async {
     final dao = _notifyRequests;
-    if (dao == null || wrapId == null) return;
+    if (dao == null || wrapId == null || !_notifyRowsMayExist) return;
     await _guardNotifyStore(() => dao.remove(owner, wrapId));
   }
 
@@ -14396,7 +14403,9 @@ class DmRepository {
   /// Settles the alert request of [wrapId] detached from the send that
   /// delivered it.
   void _settleNotifyDetached(String owner, String? wrapId) {
-    if (wrapId == null || _notifyRequests == null) return;
+    if (wrapId == null || _notifyRequests == null || !_notifyRowsMayExist) {
+      return;
+    }
     _runNotifyDetached(_settleNotify(owner, wrapId));
   }
 
@@ -14506,6 +14515,14 @@ class DmRepository {
     final dao = _notifyRequests;
     final owner = _userPubkey;
     if (dao == null || owner.isEmpty) return;
+    // Alerts are off for good: whatever an earlier session stored is dropped
+    // unsent, here, once. From then on a send touches the alert store only
+    // if it keeps a request, so with alerts off no send pays for it.
+    if (_notify?.status() == DmNotifyStatus.disabled) {
+      await dao.clearAllForUser(owner);
+      if (_notifySessionLive(owner)) _notifyRowsMayExist = false;
+      return;
+    }
     final rows = await dao.deliveredFor(owner);
     for (final row in rows) {
       await _settleNotify(owner, row.wrapId);
@@ -14639,23 +14656,35 @@ class DmRepository {
     final key = owner.toLowerCase();
     if (_userPubkey.isEmpty || key != _userPubkey.toLowerCase()) return;
     _stopTicketHandoffs();
-    final conversations = _conversationsDao
-        .watchAllConversations(ownerPubkey: _userPubkey)
-        .map(_handoffConversationSignature)
-        .distinct();
-    _handoffTriggers =
-        Rx.merge<void>([
-          conversations.map((_) {}),
-          followChanges,
-          gateChanges,
-          _pushTickets?.hiddenChanges ?? const Stream<void>.empty(),
-        ]).listen(
-          (_) => unawaited(handOffTickets(key)),
-          onError: (Object error) => Log.warning(
-            'DM push ticket handoff trigger failed: ${error.runtimeType}',
-            category: LogCategory.system,
-          ),
-        );
+    void onError(Object error) => Log.warning(
+      'DM push ticket handoff trigger failed: ${error.runtimeType}',
+      category: LogCategory.system,
+    );
+    // The conversation list is watched only while the switch is on: off,
+    // every change to it would run a query that can lead to nothing. A gate
+    // change is what turns the switch, so it starts and stops the watch.
+    void watchConversationsWhileOn() {
+      final on = _ticketHandoffsEnabled() ?? false;
+      if (!on) {
+        unawaited(_handoffConversationWatch?.cancel());
+        _handoffConversationWatch = null;
+        return;
+      }
+      _handoffConversationWatch ??= _conversationsDao
+          .watchAllConversations(ownerPubkey: _userPubkey)
+          .map(_handoffConversationSignature)
+          .distinct()
+          .listen((_) => unawaited(handOffTickets(key)), onError: onError);
+    }
+
+    _handoffTriggers = Rx.merge<void>([
+      followChanges,
+      gateChanges.doOnData((_) => watchConversationsWhileOn()),
+      _pushTickets?.hiddenChanges ?? const Stream<void>.empty(),
+    ]).listen((_) => unawaited(handOffTickets(key)), onError: onError);
+    watchConversationsWhileOn();
+    // The watch's first emission runs it while the switch is on; off, there
+    // is nothing to hand over, and a gate change runs it.
   }
 
   /// Stops the triggers and forgets the session's handoff run and queued
@@ -14679,6 +14708,8 @@ class DmRepository {
   void _stopTicketHandoffs() {
     unawaited(_handoffTriggers?.cancel());
     _handoffTriggers = null;
+    unawaited(_handoffConversationWatch?.cancel());
+    _handoffConversationWatch = null;
     _handoffTimer?.cancel();
     _handoffTimer = null;
     _handoffTimerDueAt = null;
@@ -14689,6 +14720,11 @@ class DmRepository {
     for (final row in rows)
       if (!row.isGroup) '${row.id}:${row.currentUserHasSent}',
   ].join(',');
+
+  /// Whether the conversation list is being watched for handoffs: only
+  /// while their switch is on.
+  @visibleForTesting
+  bool get watchesConversationsForHandoffs => _handoffConversationWatch != null;
 
   /// Completes once no handoff run is in progress and no queued handoff is
   /// waiting for delivery.

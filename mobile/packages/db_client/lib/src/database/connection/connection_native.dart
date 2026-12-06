@@ -330,6 +330,10 @@ const salvageableLocalOnlyTables = <String>[
   // DM push-ticket tombstones: a revocation not yet published has no other
   // copy, and dropping it would let the revoked ticket be registered again.
   'dm_push_ticket_revocations',
+  // Handoff state: hashes only, never a ticket. A revocation check still
+  // waiting to be judged has no other copy, and without the rest a ticket is
+  // handed over again and the resend schedule starts over.
+  'dm_push_ticket_handoffs',
 ];
 
 /// An own retraction still waiting on a confirmed delivery or a Try again:
@@ -390,10 +394,6 @@ const tablesDroppedBySalvage = <String>[
   // Rebuilt from the same DM history: every ticket travels inside a 1:1
   // rumor, the owner's own self-copies included.
   'dm_push_tickets',
-  // Handoff state, rebuilt from the same history: the account's own handoff
-  // self-copies record what was handed over, and contacts' ticket-carrying
-  // messages which of them keep tickets. Losing it costs a repeated handoff.
-  'dm_push_ticket_handoffs',
   // DM alert retry state: credentials for one alert each, worth less than a
   // copy of a ticket a damaged file may expose. Losing it costs an alert,
   // never a message.

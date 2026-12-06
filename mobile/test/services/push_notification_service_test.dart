@@ -1492,24 +1492,59 @@ void main() {
           expect(state.revoked, equals({'t1'}));
         });
 
-        test('unions the revocations of every event it read, so one a '
-            'concurrent publish dropped is not lost', () async {
-          answerQuery([published('tickets', 200), published('newer', 300)]);
+        test('stops at the newest ticket-bearing event: nothing older is '
+            'decrypted', () async {
+          answerQuery([
+            published('older', 100),
+            published('tickets', 200),
+            published('consent', 300),
+          ]);
+          decrypts('consent', '{"kinds":[1]}');
           decrypts(
-            'newer',
+            'tickets',
             '{"kinds":[1],"dmTicketHashes":["h2"],'
                 '"dmTicketRevokedHashes":["t2"]}',
           );
           decrypts(
-            'tickets',
+            'older',
             '{"kinds":[1],"dmTicketHashes":["h1"],'
                 '"dmTicketRevokedHashes":["t1"]}',
           );
 
           final state = await buildService().fetchPublishedTicketState();
 
-          expect(state!.active, equals({'h2'}));
-          expect(state.revoked, equals({'t1', 't2'}));
+          expect(state!.found, isTrue);
+          expect(state.active, equals({'h2'}));
+          expect(state.revoked, equals({'t2'}));
+          verifyNever(
+            () => mockNostrSigner.nip44Decrypt(
+              configuredPushServicePubkey,
+              'older',
+            ),
+          );
+          verify(() => mockNostrSigner.nip44Decrypt(any(), any())).called(2);
+        });
+
+        test('decrypts an event once, however often the state is '
+            'read', () async {
+          answerQuery([published('tickets', 200), published('consent', 300)]);
+          decrypts('consent', '{"kinds":[1]}');
+          decrypts(
+            'tickets',
+            '{"kinds":[1],"dmTicketHashes":["h1"],'
+                '"dmTicketRevokedHashes":["t1"]}',
+          );
+          final service = buildService();
+
+          final first = await service.fetchPublishedTicketState();
+          verify(() => mockNostrSigner.nip44Decrypt(any(), any())).called(2);
+
+          final second = await service.fetchPublishedTicketState();
+
+          verifyNever(() => mockNostrSigner.nip44Decrypt(any(), any()));
+          expect(second!.active, equals(first!.active));
+          expect(second.latestRevoked, equals({'t1'}));
+          expect(second.revokedAt, equals(first.revokedAt));
         });
 
         test('reports nothing found when nothing was published', () async {

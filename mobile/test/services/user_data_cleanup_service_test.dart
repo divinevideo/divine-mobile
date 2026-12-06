@@ -2485,9 +2485,15 @@ void main() {
             'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
         String flag(String pubkey) =>
             NotificationPreferencesService.ticketsPublishedStorageKey(pubkey);
-        for (final pubkey in [knownPubkey, activePubkey, unknownPubkey]) {
-          await prefs.setBool(flag(pubkey), true);
-        }
+        // What the publisher stores now, and the bare flag an earlier build
+        // stored: the sweep removes either.
+        final stored = NotificationPreferencesService.encodeTicketDelivery((
+          at: DateTime(2026, 12, 7),
+          state: 'fingerprint',
+        ));
+        await prefs.setBool(flag(knownPubkey), true);
+        await prefs.setString(flag(activePubkey), stored);
+        await prefs.setString(flag(unknownPubkey), stored);
         await rememberAccounts([knownPubkey]);
         await prefs.setString('current_user_pubkey_hex', activePubkey);
 

@@ -162,13 +162,21 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
   )..where((t) => t.expiresAt.isSmallerOrEqualValue(nowSeconds))).go();
 
   /// Deletes every request of [ownerPubkey], returning how many.
-  Future<int> clearAllForUser(String ownerPubkey) => (delete(
-    dmNotifyRequests,
-  )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+  Future<int> clearAllForUser(String ownerPubkey) =>
+      (delete(
+            dmNotifyRequests,
+          )..where(
+            (t) => t.ownerPubkey.lower().equals(ownerPubkey.toLowerCase()),
+          ))
+          .go();
 
   /// Deletes the requests of every owner outside [keepOwnerPubkeys],
   /// returning how many.
-  Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) => (delete(
-    dmNotifyRequests,
-  )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+  Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) =>
+      (delete(dmNotifyRequests)..where(
+            (t) => t.ownerPubkey.lower().isNotIn({
+              for (final key in keepOwnerPubkeys) key.toLowerCase(),
+            }),
+          ))
+          .go();
 }
