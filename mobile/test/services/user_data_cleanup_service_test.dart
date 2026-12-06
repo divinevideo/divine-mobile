@@ -35,6 +35,7 @@ import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
 import 'package:openvine/services/minor_account_review_status_store.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/series_start_nudge_store.dart';
@@ -1540,6 +1541,9 @@ void main() {
               'creator_highlight_invite_$deletedPubkey',
               ...DmSyncState.readStateStorageKeys(deletedPubkey),
               NotificationRepository.readStateStorageKey(deletedPubkey),
+              NotificationPreferencesService.ticketsPublishedStorageKey(
+                deletedPubkey,
+              ),
             ];
             final otherKey =
                 'account_state_divine/preferences/v1_${otherPubkey}_state';
@@ -2474,6 +2478,25 @@ void main() {
           ]);
         },
       );
+
+      test('removes the DM push-ticket flags of accounts the device no '
+          'longer knows, keeping known and active ones', () async {
+        const unknownPubkey =
+            'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+        String flag(String pubkey) =>
+            NotificationPreferencesService.ticketsPublishedStorageKey(pubkey);
+        for (final pubkey in [knownPubkey, activePubkey, unknownPubkey]) {
+          await prefs.setBool(flag(pubkey), true);
+        }
+        await rememberAccounts([knownPubkey]);
+        await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+        await service.sweepRowsOfUnknownAccounts();
+
+        expect(prefs.containsKey(flag(knownPubkey)), isTrue);
+        expect(prefs.containsKey(flag(activePubkey)), isTrue);
+        expect(prefs.containsKey(flag(unknownPubkey)), isFalse);
+      });
 
       test('a failing conversation sweep still sweeps queued views', () async {
         final viewSweeps = <Set<String>>[];

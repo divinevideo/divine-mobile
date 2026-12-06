@@ -157,8 +157,10 @@ Future<bool> _updateNotificationPreferencesSafely(
       dmTickets: dmTickets,
     );
   } catch (e) {
+    // Only the type: a signer or relay error can quote the payload, ticket
+    // hashes included.
     Log.warning(
-      'Push notification preference publish failed: $e',
+      'Push notification preference publish failed: ${e.runtimeType}',
       name: 'PushNotificationSync',
       category: LogCategory.system,
     );
@@ -301,6 +303,17 @@ final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
       final restricted = BehaviorSubject.seeded(
         restriction(ref.read(isDmRestrictedProvider)),
       );
+      // A value stamped for another account says nothing about [owner]:
+      // `isDmRestrictedProvider` can stay true across a switch between two
+      // protected minors without notifying. Read it again for the account
+      // signed in now, and fail closed when that is not [owner].
+      bool restrictedFor(String owner) {
+        if (authService.currentIdentity?.pubkey.toLowerCase() != owner) {
+          return true;
+        }
+        return ref.read(isDmRestrictedProvider);
+      }
+
       ref
         ..listen<bool>(
           isDmRestrictedProvider,
@@ -326,16 +339,23 @@ final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
             owner: state.owner,
             active: state.active,
             revoked: state.revoked,
-            restricted: account.restricted && account.owner == state.owner,
+            restricted: account.owner == state.owner
+                ? account.restricted
+                : restrictedFor(state.owner),
           ),
         ),
         localState: (pubkey) => ref.read(dmPushTicketsProvider).state(pubkey),
         absorbRevoked: (pubkey, revokedAt) =>
             ref.read(dmPushTicketsProvider).absorbRevoked(pubkey, revokedAt),
         everPublished: (pubkey) =>
-            prefs.getBool(_ticketsPublishedKey(pubkey)) ?? false,
-        markPublished: (pubkey) =>
-            prefs.setBool(_ticketsPublishedKey(pubkey), true),
+            prefs.getBool(
+              NotificationPreferencesService.ticketsPublishedStorageKey(pubkey),
+            ) ??
+            false,
+        markPublished: (pubkey) => prefs.setBool(
+          NotificationPreferencesService.ticketsPublishedStorageKey(pubkey),
+          true,
+        ),
         readPublished: (pubkey) async {
           final pushService = readyPushService(pubkey);
           if (pushService == null) return null;
@@ -361,11 +381,6 @@ final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
         },
       );
     });
-
-/// Whether this device has published DM push-ticket fields for [pubkey].
-/// Keyed per account, so it never carries over to another one.
-String _ticketsPublishedKey(String pubkey) =>
-    'dm_push_tickets_published.${pubkey.toLowerCase()}';
 
 final Provider<NotificationPreferencesService>
 notificationPreferencesServiceProvider =

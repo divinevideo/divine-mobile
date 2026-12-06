@@ -495,6 +495,18 @@ class _PreferenceDeliveryIntent {
 }
 
 class NotificationPreferencesService {
+  /// Prefix of the per-account flag recording that this device has published
+  /// DM push-ticket fields for that account.
+  ///
+  /// Pubkey-scoped, so it cannot carry over to another account. It is removed
+  /// when the account is removed from the device, and by the sweep of
+  /// accounts the device no longer knows.
+  static const ticketsPublishedPrefix = 'dm_push_tickets_published.';
+
+  /// The [ticketsPublishedPrefix] flag of [pubkey].
+  static String ticketsPublishedStorageKey(String pubkey) =>
+      '$ticketsPublishedPrefix${pubkey.toLowerCase()}';
+
   NotificationPreferencesService({
     required NotificationPreferencesStore store,
     required String? Function() currentPubkey,
@@ -669,9 +681,16 @@ class NotificationPreferencesService {
     if (!alertsOn && !tracked.restricted && !newRevocations && !forced) {
       return _TicketOutcome.unchanged;
     }
-    final published = await dmTickets.readPublished(pubkey);
-    if (published == null || !isCurrent()) return _TicketOutcome.failed;
-    if (!published.found && everPublished) return _TicketOutcome.failed;
+    final read = await dmTickets.readPublished(pubkey);
+    if (!isCurrent()) return _TicketOutcome.failed;
+    final readable = read != null && (read.found || !everPublished);
+    if (!readable) {
+      // An explicit clear needs no read-back: it registers nothing, so it
+      // cannot revive a revoked ticket.
+      if (!tracked.restricted) return _TicketOutcome.failed;
+      return _publishTicketClear(pubkey, isCurrent);
+    }
+    final published = read;
     await dmTickets.absorbRevoked(pubkey, published.revokedAt);
     final local = await dmTickets.localState(pubkey);
     if (local == null || !isCurrent()) return _TicketOutcome.failed;
@@ -727,6 +746,41 @@ class NotificationPreferencesService {
     if (!sent) return _TicketOutcome.failed;
     await dmTickets.markPublished(pubkey);
     _deliveredTicketStates[pubkey] = covered;
+    return _TicketOutcome.published;
+  }
+
+  /// Publishes an empty active list for a protected minor whose published
+  /// state could not be read, with this device's own revocations.
+  Future<_TicketOutcome> _publishTicketClear(
+    String pubkey,
+    bool Function() isCurrent,
+  ) async {
+    final dmTickets = _dmTickets!;
+    final local = await dmTickets.localState(pubkey);
+    if (!isCurrent()) return _TicketOutcome.failed;
+    final revoked = {
+      ...capPublishedTicketHashes(
+        active: const <String>[],
+        revoked: local?.revoked ?? const <String>{},
+      ).revoked,
+    };
+    final sent = await _serializePublication(pubkey, () async {
+      if (!isCurrent()) return false;
+      final latest = await loadPreferences();
+      if (!isCurrent()) return false;
+      return dmTickets.publish(pubkey, latest, (
+        active: <String>{},
+        revoked: revoked,
+      ));
+    });
+    if (!sent) return _TicketOutcome.failed;
+    await dmTickets.markPublished(pubkey);
+    _deliveredTicketStates[pubkey] = (
+      owner: pubkey,
+      active: local?.active ?? const <String>{},
+      revoked: local?.revoked ?? const <String>{},
+      restricted: true,
+    );
     return _TicketOutcome.published;
   }
 

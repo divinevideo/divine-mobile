@@ -16,8 +16,6 @@ import 'package:content_policy/content_policy.dart'
 import 'package:curated_list_repository/curated_list_repository.dart'
     show CuratedListRepository;
 import 'package:db_client/db_client.dart' hide Filter;
-import 'package:dm_repository/dm_repository.dart';
-import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +52,6 @@ import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:rsvp_repository/rsvp_repository.dart' show RsvpRepository;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:unified_logger/unified_logger.dart';
 import 'package:video_responses_repository/video_responses_repository.dart'
     show RepliesCuration;
 
@@ -342,45 +339,6 @@ void main() {
         expect(late.revoked, equals({'t1'}));
       },
     );
-  });
-
-  group(guardPushTicketUpkeep, () {
-    test('a database failure while revoking logs no ticket value', () async {
-      final database = AppDatabase.test(NativeDatabase.memory());
-      addTearDown(database.close);
-      await LogCaptureService().clearAllLogs();
-      addTearDown(LogCaptureService().clearAllLogs);
-      final owner = 'a' * 64;
-      final peer = 'b' * 64;
-      final ticket = '7' * 64;
-      final dao = _RevokeFailingDao(database);
-      await dao.store(
-        ownerPubkey: owner,
-        peerPubkey: peer,
-        direction: DmPushTicketDirection.issued,
-        ticket: ticket,
-        updatedAt: 100,
-      );
-      final tickets = DmPushTickets(
-        dao: dao,
-        conversationsDao: database.conversationsDao,
-        outgoingDmsDao: database.outgoingDmsDao,
-        hiddenPeers: (_) => {peer},
-        mayIssue: (_) async => true,
-      );
-      // A positive control: the failure really quotes the ticket.
-      await expectLater(
-        tickets.revokeHidden(owner),
-        throwsA(predicate((Object e) => e.toString().contains(ticket))),
-      );
-
-      await guardPushTicketUpkeep(tickets.revokeHidden(owner));
-      await guardPushTicketUpkeep(tickets.revokePeer(owner, peer));
-
-      final logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
-      expect(logs, contains('DM push ticket upkeep failed: StateError'));
-      expect(logs, isNot(contains(ticket)));
-    });
   });
 
   group('latestAddressableEventsProvider', () {
@@ -1051,21 +1009,4 @@ void main() {
       },
     );
   });
-}
-
-/// A ticket store whose revocations fail the way a database error does:
-/// with the statement's parameters, bare ticket values among them, in the
-/// message.
-class _RevokeFailingDao extends DmPushTicketsDao {
-  _RevokeFailingDao(super.attachedDatabase);
-
-  @override
-  Future<void> revoke({
-    required String ownerPubkey,
-    required Map<String, String> tickets,
-    required int revokedAt,
-    Set<String> revokedHashes = const {},
-  }) => Future.error(
-    StateError('constraint failed, parameters: ${tickets.keys.join(', ')}'),
-  );
 }

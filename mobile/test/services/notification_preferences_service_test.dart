@@ -819,6 +819,33 @@ void main() {
       });
     });
 
+    test('a protected minor clears its tickets even while the published '
+        'state cannot be read', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'}, revoked: {'t1'})..readable = false;
+        service(local);
+        emit(local, restricted: true);
+        async.elapse(const Duration(seconds: 6));
+
+        expect(relay.events, hasLength(1));
+        expect(relay.latest.active, isEmpty);
+        expect(relay.latest.revoked, equals(['t1']));
+      });
+    });
+
+    test('a protected minor clears its tickets even when the relay holds no '
+        'ticket fields this device once published', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'})..everPublished = true;
+        service(local);
+        emit(local, restricted: true);
+        async.elapse(const Duration(seconds: 6));
+
+        expect(relay.events, hasLength(1));
+        expect(relay.latest.active, isEmpty);
+      });
+    });
+
     test('does not publish while the published state cannot be read, and '
         'retries', () {
       fakeAsync((async) {

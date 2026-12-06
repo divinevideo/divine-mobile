@@ -33,6 +33,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _HeldReadStore extends InMemorySharedPreferencesStore {
   _HeldReadStore(this.key) : super.withData({});
@@ -1111,6 +1112,98 @@ void main() {
         );
       });
     }
+
+    test('a database failure while revoking logs no ticket value, after a '
+        'block and after an unfollow', () async {
+      const hiddenPeer =
+          '7777777777777777777777777777777777777777777777777777777777777777';
+      const unfollowed =
+          '8888888888888888888888888888888888888888888888888888888888888888';
+      final hiddenTicket = '1' * 64;
+      final unfollowedTicket = '2' * 64;
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+      final dao = _RevokeFailingDao(database);
+      for (final (peer, ticket) in [
+        (hiddenPeer, hiddenTicket),
+        (unfollowed, unfollowedTicket),
+      ]) {
+        await dao.store(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.issued,
+          ticket: ticket,
+          updatedAt: 100,
+        );
+      }
+      final follows = _MockFollowRepository();
+      final confirmedUnfollows = StreamController<String>.broadcast();
+      addTearDown(confirmedUnfollows.close);
+      when(() => follows.isInitialized).thenReturn(true);
+      when(() => follows.followingPubkeys).thenReturn(const []);
+      when(
+        () => follows.followingStream,
+      ).thenAnswer((_) => const Stream<List<String>>.empty());
+      when(
+        () => follows.confirmedUnfollowStream,
+      ).thenAnswer((_) => confirmedUnfollows.stream);
+      final container = ProviderContainer(
+        overrides: [
+          accountDmStateProvider.overrideWithValue(null),
+          followRepositoryProvider.overrideWithValue(follows),
+          nostrServiceProvider.overrideWithValue(mockNostrClient),
+          authServiceProvider.overrideWithValue(mockAuthService),
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          nostrSessionProvider.overrideWith(
+            () => _TestNostrSession(
+              NostrSessionReadiness.nostrReady(
+                pubkey: testPubkey,
+                client: mockNostrClient,
+              ),
+            ),
+          ),
+          databaseProvider.overrideWithValue(database),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          dmPushTicketsProvider.overrideWithValue(
+            DmPushTickets(
+              dao: dao,
+              conversationsDao: database.conversationsDao,
+              outgoingDmsDao: database.outgoingDmsDao,
+              hiddenPeers: (_) => {hiddenPeer},
+              follows: (_, _) => false,
+              mayIssue: (_) async => false,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+
+      confirmedUnfollows.add(unfollowed);
+      var logs = '';
+      for (var i = 0; i < 50; i++) {
+        await pumpEventQueue();
+        logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
+        if ('DM push ticket upkeep failed'.allMatches(logs).length >= 2) {
+          break;
+        }
+      }
+
+      expect(
+        'DM push ticket upkeep failed: StateError'.allMatches(logs),
+        hasLength(2),
+        reason: 'both the block and the unfollow revocation failed',
+      );
+      expect(logs, isNot(contains(hiddenTicket)));
+      expect(logs, isNot(contains(unfollowedTicket)));
+    });
   });
 }
 
@@ -1119,3 +1212,20 @@ final Matcher _readsGiftWraps = predicate<List<nostr_filter.Filter>>(
   (filters) => filters.any((f) => f.kinds?.contains(1059) ?? false),
   'a filter list reading kind 1059',
 );
+
+/// A ticket store whose revocations fail the way a database error does:
+/// with the statement's parameters, bare ticket values among them, in the
+/// message.
+class _RevokeFailingDao extends DmPushTicketsDao {
+  _RevokeFailingDao(super.attachedDatabase);
+
+  @override
+  Future<void> revoke({
+    required String ownerPubkey,
+    required Map<String, String> tickets,
+    required int revokedAt,
+    Set<String> revokedHashes = const {},
+  }) => Future.error(
+    StateError('constraint failed, parameters: ${tickets.keys.join(', ')}'),
+  );
+}

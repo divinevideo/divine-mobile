@@ -48,6 +48,7 @@ import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
 import 'package:openvine/services/minor_account_review_status_store.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
@@ -157,14 +158,6 @@ class UserDataCleanupService {
   /// written or cannot be decoded, so an unreadable list never counts as "no
   /// accounts". Never throws.
   Future<void> sweepRowsOfUnknownAccounts() async {
-    if (onConversationSweep == null &&
-        onDirectMessageSweep == null &&
-        onQueuedViewSweep == null &&
-        onKeptDmVideoSweep == null &&
-        onDmPushTicketSweep == null &&
-        shareRecents == null) {
-      return;
-    }
     final Set<String> keep;
     try {
       final raw = _prefs.getString(kKnownAccountsKey);
@@ -184,6 +177,7 @@ class UserDataCleanupService {
       );
       return;
     }
+    await _sweepUnknownTicketFlags(keep);
     await _sweepUnknownOwners(
       shareRecents?.sweepUnknown,
       keep,
@@ -194,6 +188,26 @@ class UserDataCleanupService {
     await _sweepUnknownOwners(onQueuedViewSweep, keep, 'queued view events');
     await _sweepUnknownOwners(onKeptDmVideoSweep, keep, 'kept video DMs');
     await _sweepUnknownOwners(onDmPushTicketSweep, keep, 'DM push tickets');
+  }
+
+  /// Removes the DM push-ticket "published" flags of accounts outside [keep].
+  Future<void> _sweepUnknownTicketFlags(Set<String> keep) async {
+    final known = {for (final pubkey in keep) pubkey.toLowerCase()};
+    const prefix = NotificationPreferencesService.ticketsPublishedPrefix;
+    for (final key in _prefs.getKeys().toList()) {
+      if (!key.startsWith(prefix)) continue;
+      if (known.contains(key.substring(prefix.length))) continue;
+      try {
+        await _prefs.remove(key);
+      } on Object catch (e) {
+        Log.warning(
+          'Could not remove a DM push-ticket flag of an unknown account: '
+          '${e.runtimeType}',
+          name: 'UserDataCleanupService',
+          category: LogCategory.auth,
+        );
+      }
+    }
   }
 
   Future<void> _sweepUnknownOwners(
@@ -562,6 +576,9 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(NotificationRepository.readStateStorageKey(userPubkey));
+    await remove(
+      NotificationPreferencesService.ticketsPublishedStorageKey(userPubkey),
+    );
     await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
     await remove(
       AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
@@ -912,6 +929,9 @@ class UserDataCleanupService {
         await remove(key);
       }
       await remove(NotificationRepository.readStateStorageKey(userPubkey));
+      await remove(
+        NotificationPreferencesService.ticketsPublishedStorageKey(userPubkey),
+      );
       await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
       await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
