@@ -286,10 +286,13 @@ mixin BackSwipeRoute<T> on PageRoute<T> {
 
   /// Whether a swipe may start now.
   bool get canStartBackSwipe =>
-      isCurrent &&
-      popGestureEnabled &&
-      !popGestureInProgress &&
-      _poppedAbove.every(_hasLeftNavigator);
+      isUncovered && popGestureEnabled && !popGestureInProgress;
+
+  /// Whether this is the top route, with no route above it still closing.
+  bool get isUncovered {
+    _poppedAbove.removeWhere(_hasLeftNavigator);
+    return isCurrent && _poppedAbove.isEmpty;
+  }
 
   @override
   void didPopNext(Route<dynamic> nextRoute) {
@@ -336,7 +339,8 @@ class BackSwipeGesture {
   /// Whether the route is being dragged or settling from a drag.
   final ValueNotifier<bool>? inProgress;
 
-  /// Whether the route is still the top one.
+  /// Whether the route is still the top one, with no route above it still
+  /// closing.
   final ValueGetter<bool> isCurrent;
 
   /// Whether the route is still in the navigator.
@@ -348,22 +352,30 @@ class BackSwipeGesture {
   /// How long closing from fully open takes.
   final Duration closeDuration;
 
+  /// Whether the route was popped or covered during the drag. Once it was,
+  /// the finger no longer moves it, even after a cover above has gone.
+  bool _interrupted = false;
+
   /// The finger has moved [delta] screen widths towards closing.
   ///
   /// Once the route is popped or covered, the finger no longer moves it: a
   /// pop's own closing transition must run to the end to remove the route.
   void dragUpdate(double delta) {
-    if (!isCurrent()) return;
+    if (_interrupted || !isCurrent()) {
+      _interrupted = true;
+      return;
+    }
     controller.value -= delta;
   }
 
   /// The finger has lifted moving at [velocity] screen widths per second
   /// towards closing.
   void dragEnd(double velocity) {
-    final current = isCurrent();
+    final current = !_interrupted && isCurrent();
     final bool open;
     if (!current) {
-      // Popped or covered while dragging: follow what happened to the route.
+      // Popped or covered while dragging, even if a cover has since started
+      // closing: follow what happened to the route.
       open = isActive();
     } else if (velocity.abs() >= _minFlingVelocity) {
       open = velocity <= 0;

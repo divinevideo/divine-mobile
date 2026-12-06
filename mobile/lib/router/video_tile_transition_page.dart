@@ -120,7 +120,7 @@ class _VideoTileTransitionRoute extends PageRoute<void>
     navigator: navigator!,
     controller: controller!,
     inProgress: _popGesture,
-    isCurrent: () => isCurrent,
+    isCurrent: () => isUncovered,
     isActive: () => isActive,
     openDuration: transitionDuration,
     closeDuration: reverseTransitionDuration,

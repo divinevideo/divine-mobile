@@ -207,6 +207,16 @@ void main() {
 
         expect(closedPages, equals(0));
         expect(openness(tester), equals(1));
+
+        final again = await tester.startGesture(const Offset(200, 400));
+        for (var moved = 0.0; moved < 160; moved += 10) {
+          await again.moveBy(const Offset(10, 0));
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        await again.up();
+        await tester.pumpAndSettle();
+
+        expect(closedPages, equals(1));
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
@@ -267,6 +277,42 @@ void main() {
         },
         variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       );
+
+      for (final cancel in [false, true]) {
+        testWidgets(
+          'stays open when a page opened over it starts closing before the '
+          'finger ${cancel ? 'is cancelled' : 'lifts'}',
+          (tester) async {
+            await pumpPlayer(tester);
+            final gesture = await dragBy(tester, 100);
+
+            pages.value = [_gridPage, _playerPage, _coverPage];
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 100));
+            pages.value = [_gridPage, _playerPage];
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(find.byType(_Above), findsOneWidget);
+
+            final covered = openness(tester);
+            for (var moved = 0.0; moved < 120; moved += 10) {
+              await gesture.moveBy(const Offset(10, 0));
+              await tester.pump(const Duration(milliseconds: 16));
+            }
+            expect(openness(tester), equals(covered));
+
+            if (cancel) {
+              await gesture.cancel();
+            } else {
+              await gesture.up();
+            }
+            await tester.pumpAndSettle();
+            expect(closedPages, equals(0));
+            expect(openness(tester), equals(1));
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+        );
+      }
 
       testWidgets(
         "ends the navigator's user gesture when the page goes away",
