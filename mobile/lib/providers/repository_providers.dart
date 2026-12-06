@@ -1660,6 +1660,7 @@ void _watchPushTickets(
     category: LogCategory.system,
   );
 
+  ProviderSubscription<FollowRepository>? followRepository;
   StreamSubscription<String>? following;
   var disposed = false;
 
@@ -1667,18 +1668,24 @@ void _watchPushTickets(
   // unfollow is only judged against the conversations that drain restores.
   // Only a committed unfollow revokes. The following list also shows
   // optimistic edits, and a revocation cannot be undone when one rolls back.
+  // A rebuilt follow repository is subscribed to again.
   void watchUnfollows() {
-    if (following != null || disposed) return;
-    following = ref
-        .read(followRepositoryProvider)
-        .confirmedUnfollowStream
-        .listen((unfollowed) {
-          runProviderDetached(
+    if (followRepository != null || disposed) return;
+    followRepository = ref.listen<FollowRepository>(followRepositoryProvider, (
+      _,
+      follows,
+    ) {
+      unawaited(following?.cancel());
+      following = follows.confirmedUnfollowStream.listen((unfollowed) {
+        runProviderDetached(
+          guardPushTicketUpkeep(
             tickets.revokeUnlessQualified(owner, unfollowed.toLowerCase()),
-            "revoke an unfollowed contact's DM push ticket",
-            logName: 'DmRepository',
-          );
-        }, onError: onError);
+          ),
+          "revoke an unfollowed contact's DM push ticket",
+          logName: 'DmRepository',
+        );
+      }, onError: onError);
+    }, fireImmediately: true);
   }
 
   final feed = ref.read(dmTicketHashFeedProvider);
@@ -1695,7 +1702,7 @@ void _watchPushTickets(
       }, onError: onError);
 
   void revokeHidden() => runProviderDetached(
-    tickets.revokeHidden(owner),
+    guardPushTicketUpkeep(tickets.revokeHidden(owner)),
     'revoke hidden DM push tickets',
     logName: 'DmRepository',
   );
@@ -1709,6 +1716,26 @@ void _watchPushTickets(
     disposed = true;
     unawaited(states.cancel());
     unawaited(hidden.cancel());
+    followRepository?.close();
     unawaited(following?.cancel());
   });
+}
+
+/// [upkeep] with any failure logged by its type alone and swallowed.
+///
+/// A ticket store failure is usually a database error, and a database error
+/// quotes the statement's parameters: bare ticket values the log redaction
+/// cannot recognise without their tag. So neither the error nor its message
+/// may reach a log or a crash report.
+@visibleForTesting
+Future<void> guardPushTicketUpkeep(Future<void> upkeep) async {
+  try {
+    await upkeep;
+  } on Object catch (error) {
+    Log.warning(
+      'DM push ticket upkeep failed: ${error.runtimeType}',
+      name: 'DmRepository',
+      category: LogCategory.system,
+    );
+  }
 }

@@ -2535,10 +2535,15 @@ class DmPushTicketEntries extends Table {
 /// handoff cannot bring it back on this device. Hashes other devices revoked
 /// are recorded here too once read from the published preferences.
 ///
-/// Retention: unbounded on purpose while the account is on the device. The
-/// published tombstone list only grows, and this table holds no more than it
-/// does: one row per ticket the account revoked by blocking, muting,
-/// unfollowing or removing a conversation. `DmPushTicketsDao.clearAllForUser`
+/// Retention: unbounded on purpose while the account is on the device: one
+/// row per ticket the account revoked by blocking, muting, unfollowing,
+/// removing a conversation or pruning an old ticket, or that another device
+/// published as revoked. The published list is capped instead: a publish
+/// carries at most 2400 hashes, active and revoked together, dropping the
+/// oldest revocations first. Rows are kept past that cap on purpose, so this
+/// device never issues, stores or registers a ticket it once revoked, and
+/// they are ordered by [revokedAt] to decide which revocations the cap
+/// drops. `DmPushTicketsDao.clearAllForUser`
 /// deletes an account's rows when it is removed from the device, and
 /// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
 /// longer knows. Salvage copies the table: a revocation not yet published has
@@ -2554,7 +2559,8 @@ class DmPushTicketRevocations extends Table {
   /// computes it: 22 unpadded base64url characters.
   TextColumn get ticketHash => text().named('ticket_hash')();
 
-  /// Unix seconds when this device first recorded the revocation.
+  /// Unix seconds of the revocation: when this device revoked the ticket, or
+  /// when the event that published another device's revocation was created.
   IntColumn get revokedAt => integer().named('revoked_at')();
 
   @override

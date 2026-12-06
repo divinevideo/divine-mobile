@@ -585,7 +585,9 @@ void main() {
         expect(published.revoked, equals({DmPushTickets.hashOf(ticket)}));
 
         // Device A reads the published revocation.
-        await deviceA.absorbRevoked(owner, published.revoked);
+        await deviceA.absorbRevoked(owner, {
+          for (final hash in published.revoked) hash: 2000,
+        });
 
         final stateA = (await deviceA.state(owner))!;
         expect(stateA.active, isEmpty);
@@ -595,6 +597,23 @@ void main() {
         expect(
           await deviceA.ingestRumor(owner, selfCopy(ticket), outgoing: true),
           isFalse,
+        );
+      });
+    });
+
+    group('absorbRevoked', () {
+      test('keeps the published revocation times, so absorbed tombstones '
+          "sort with this device's own by when they were revoked", () async {
+        final subject = tickets();
+        now = 1500;
+        await subject.ingestRumor(owner, selfCopy(ticketA), outgoing: true);
+        await subject.revokePeer(owner, peer);
+
+        await subject.absorbRevoked(owner, {'newer': 2000, 'older': 1000});
+
+        expect(
+          (await dao.revokedHashes(owner)).toList(),
+          equals(['newer', DmPushTickets.hashOf(ticketA), 'older']),
         );
       });
     });

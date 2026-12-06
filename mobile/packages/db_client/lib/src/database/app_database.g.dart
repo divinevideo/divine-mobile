@@ -25766,7 +25766,8 @@ class DmPushTicketRevocationRow extends DataClass
   /// computes it: 22 unpadded base64url characters.
   final String ticketHash;
 
-  /// Unix seconds when this device first recorded the revocation.
+  /// Unix seconds of the revocation: when this device revoked the ticket, or
+  /// when the event that published another device's revocation was created.
   final int revokedAt;
   const DmPushTicketRevocationRow({
     required this.ownerPubkey,

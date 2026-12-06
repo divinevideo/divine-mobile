@@ -174,6 +174,38 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
         .go();
   });
 
+  /// Records revocations another device published: [revokedAt] maps each
+  /// hash, newest first, to the time it was published, which it keeps as its
+  /// revocation time so it sorts with this device's own revocations. Issued
+  /// tickets whose hash is among them are deleted. A hash already revoked
+  /// keeps its first time.
+  Future<void> absorbRevocations({
+    required String ownerPubkey,
+    required Map<String, int> revokedAt,
+    required Iterable<String> revokedTickets,
+  }) => transaction(() async {
+    for (final MapEntry(key: hash, value: at)
+        in revokedAt.entries.toList().reversed) {
+      await into(dmPushTicketRevocations).insert(
+        DmPushTicketRevocationsCompanion.insert(
+          ownerPubkey: ownerPubkey,
+          ticketHash: hash,
+          revokedAt: at,
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+    final tickets = revokedTickets.toList();
+    if (tickets.isEmpty) return;
+    await (delete(dmPushTicketEntries)..where(
+          (t) =>
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.direction.equalsValue(DmPushTicketDirection.issued) &
+              t.ticket.isIn(tickets),
+        ))
+        .go();
+  });
+
   /// Whether [ownerPubkey] revoked the ticket with [ticketHash].
   Future<bool> isRevoked(String ownerPubkey, String ticketHash) async =>
       await (select(dmPushTicketRevocations)..where(

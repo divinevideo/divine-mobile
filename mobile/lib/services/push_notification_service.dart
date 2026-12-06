@@ -18,6 +18,8 @@ import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/notification_helpers.dart'
     show NotificationWireValues, localNotificationTapPayload;
+import 'package:openvine/services/notification_preferences_service.dart'
+    show DmTicketRead;
 import 'package:openvine/services/notification_service.dart';
 import 'package:openvine/services/push_device_metadata.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -517,98 +519,146 @@ class PushNotificationService {
     return _publishPreferencesEvent(event, request, identity.pubkey);
   }
 
-  /// How many of the account's latest kind [pushPreferencesKind] events
-  /// [fetchPublishedTicketState] reads.
+  /// How many kind [pushPreferencesKind] events one page of
+  /// [fetchPublishedTicketState] asks for.
   @visibleForTesting
   static const ticketReadLimit = 10;
 
+  /// How many pages [fetchPublishedTicketState] reads before giving up.
+  @visibleForTesting
+  static const ticketReadMaxPages = 30;
+
   /// The DM push-ticket state the account last published.
   ///
-  /// `active` comes from the newest kind [pushPreferencesKind] event that
-  /// carries ticket fields: an event without them, an ordinary preference
-  /// change, leaves the registration as it was. `revoked` is the union over
-  /// every event read, so a revocation a concurrent publish from another
-  /// device dropped is still honoured. Both are empty when nothing was
-  /// published.
+  /// Pages back from the newest kind [pushPreferencesKind] event, with
+  /// `until`, to the newest one that carries ticket fields: an event without
+  /// them, an ordinary preference change, leaves the registration as it was,
+  /// however many of those were published since.
   ///
-  /// `null` when the relay could not answer, an event could not be decrypted,
-  /// or a full page of [ticketReadLimit] events carried no ticket fields; a
-  /// caller must then not publish a state that would replace the real one.
-  Future<({Set<String> active, Set<String> revoked})?>
-  fetchPublishedTicketState() async {
+  /// * `active` and `latestRevoked` are that event's own lists, newest first.
+  /// * `revoked` is the union over every event read, newest first, so a
+  ///   revocation a concurrent publish from another device dropped is still
+  ///   honoured; `revokedAt` gives each the `created_at` of the newest event
+  ///   that listed it.
+  /// * `found` is `false` when the relay ran out of events without one
+  ///   carrying ticket fields. Whether that means "never published" is the
+  ///   caller's call: a relay that dropped older events looks the same.
+  ///
+  /// `null` when the relay could not answer, an event could not be
+  /// decrypted, or [ticketReadMaxPages] pages held no ticket fields; a caller
+  /// must then not publish a state that would replace the real one.
+  Future<DmTicketRead?> fetchPublishedTicketState() async {
     if (kIsWeb) return null;
     final identity = _authService.currentIdentity;
     if (identity == null) return null;
     final pushServicePubkey = _configuredPushServicePubkey();
     if (pushServicePubkey == null) return null;
-    final ({List<Event> events, bool timedOut, bool noRelays}) result;
-    try {
-      result = await _nostrClient.queryEventsDetailed(
-        [
-          Filter(
-            authors: [identity.pubkey],
-            kinds: const [pushPreferencesKind],
-            p: [pushServicePubkey],
-            limit: ticketReadLimit,
-          ),
-        ],
-        // The relay the preferences are published to, and only that one:
-        // another pool relay never holds them, so waiting on it could only
-        // turn a readable answer into a timeout.
-        tempRelays: [_environmentConfig.relayUrl],
-        relayTypes: const [RelayType.temp],
-        useCache: false,
-        requireAllRelaysSettled: true,
-      );
-    } on Object catch (error) {
-      Log.warning(
-        'Could not read published push preferences: ${error.runtimeType}',
-        name: 'PushNotificationService',
-        category: LogCategory.system,
-      );
-      return null;
-    }
-    if (!await _isIdentityCurrent(identity, null)) return null;
-    if (result.noRelays || result.timedOut) return null;
-    final own = [
-      for (final event in result.events)
-        if (event.pubkey == identity.pubkey &&
-            event.kind == pushPreferencesKind)
-          event,
-    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    Set<String>? active;
-    final revoked = <String>{};
-    for (final event in own) {
-      final Map<String, dynamic> decoded;
+    final seen = <String>{};
+    final revokedAt = <String, int>{};
+    ({Set<String> active, Set<String> revoked})? newest;
+    int? until;
+    for (var page = 0; page < ticketReadMaxPages; page++) {
+      final ({List<Event> events, bool timedOut, bool noRelays}) result;
       try {
-        final plaintext = await identity.nip44Decrypt(
-          pushServicePubkey,
-          event.content,
+        result = await _nostrClient.queryEventsDetailed(
+          [
+            Filter(
+              authors: [identity.pubkey],
+              kinds: const [pushPreferencesKind],
+              p: [pushServicePubkey],
+              limit: ticketReadLimit,
+              until: until,
+            ),
+          ],
+          // The relay the preferences are published to, and only that one:
+          // another pool relay never holds them, so waiting on it could only
+          // turn a readable answer into a timeout.
+          tempRelays: [_environmentConfig.relayUrl],
+          relayTypes: const [RelayType.temp],
+          useCache: false,
+          requireAllRelaysSettled: true,
         );
-        if (plaintext == null) return null;
-        final json = jsonDecode(plaintext);
-        if (json is! Map<String, dynamic>) return null;
-        decoded = json;
       } on Object catch (error) {
         Log.warning(
-          'Could not decrypt published push preferences: '
-          '${error.runtimeType}',
+          'Could not read published push preferences: ${error.runtimeType}',
           name: 'PushNotificationService',
           category: LogCategory.system,
         );
         return null;
       }
       if (!await _isIdentityCurrent(identity, null)) return null;
-      final eventRevoked = _hashList(decoded['dmTicketRevokedHashes']);
-      final eventActive = _hashList(decoded['dmTicketHashes']);
-      if (eventRevoked == null || eventActive == null) return null;
-      revoked.addAll(eventRevoked);
-      if (active == null && decoded.containsKey('dmTicketHashes')) {
-        active = eventActive;
+      if (result.noRelays || result.timedOut) return null;
+      final own = [
+        for (final event in result.events)
+          if (event.pubkey == identity.pubkey &&
+              event.kind == pushPreferencesKind &&
+              seen.add(event.id))
+            event,
+      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      for (final event in own) {
+        final Map<String, dynamic> decoded;
+        try {
+          final plaintext = await identity.nip44Decrypt(
+            pushServicePubkey,
+            event.content,
+          );
+          if (plaintext == null) return null;
+          final json = jsonDecode(plaintext);
+          if (json is! Map<String, dynamic>) return null;
+          decoded = json;
+        } on Object catch (error) {
+          Log.warning(
+            'Could not decrypt published push preferences: '
+            '${error.runtimeType}',
+            name: 'PushNotificationService',
+            category: LogCategory.system,
+          );
+          return null;
+        }
+        if (!await _isIdentityCurrent(identity, null)) return null;
+        final eventRevoked = _hashList(decoded['dmTicketRevokedHashes']);
+        final eventActive = _hashList(decoded['dmTicketHashes']);
+        if (eventRevoked == null || eventActive == null) return null;
+        for (final hash in eventRevoked) {
+          revokedAt.putIfAbsent(hash, () => event.createdAt);
+        }
+        if (newest == null && decoded.containsKey('dmTicketHashes')) {
+          newest = (active: eventActive, revoked: eventRevoked);
+        }
+      }
+      // The rest of the page that held it has been read for its revocations
+      // too; no further page is needed.
+      if (newest != null) {
+        return (
+          active: newest.active,
+          latestRevoked: newest.revoked,
+          revoked: {...revokedAt.keys},
+          revokedAt: revokedAt,
+          found: true,
+        );
+      }
+      // A short page is the end of what the relay holds.
+      if (result.events.length < ticketReadLimit) {
+        return (
+          active: <String>{},
+          latestRevoked: <String>{},
+          revoked: {...revokedAt.keys},
+          revokedAt: revokedAt,
+          found: false,
+        );
+      }
+      // Inclusive, so events sharing the oldest second are not skipped; the
+      // ones already read are ignored by id. A full page of those moves on.
+      if (own.isEmpty) {
+        // A full first page of nothing this account published: the relay is
+        // not answering the filter, so nothing it says can be trusted.
+        if (until == null) return null;
+        until -= 1;
+      } else {
+        until = own.last.createdAt;
       }
     }
-    if (active == null && own.length >= ticketReadLimit) return null;
-    return (active: active ?? <String>{}, revoked: revoked);
+    return null;
   }
 
   /// The strings of a ticket-hash list: empty when [value] is absent, `null`

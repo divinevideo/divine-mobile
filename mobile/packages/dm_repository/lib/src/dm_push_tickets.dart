@@ -302,24 +302,26 @@ class DmPushTickets {
     );
   }
 
-  /// Records [hashes] another device revoked, as read from the published
-  /// preferences, and drops the issued tickets they name.
-  Future<void> absorbRevoked(String ownerPubkey, Set<String> hashes) async {
-    if (hashes.isEmpty) return;
+  /// Records the revocations another device published, read from the
+  /// published preferences: [revokedAt] maps each hash, newest first, to the
+  /// time it was published. Drops the issued tickets they name.
+  Future<void> absorbRevoked(
+    String ownerPubkey,
+    Map<String, int> revokedAt,
+  ) async {
+    if (revokedAt.isEmpty) return;
     final owner = ownerPubkey.toLowerCase();
     final rows = await _dao.ticketsFor(
       ownerPubkey: owner,
       direction: DmPushTicketDirection.issued,
     );
-    await _dao.revoke(
+    await _dao.absorbRevocations(
       ownerPubkey: owner,
-      tickets: {
+      revokedAt: revokedAt,
+      revokedTickets: [
         for (final row in rows)
-          if (hashes.contains(hashOf(row.ticket)))
-            row.ticket: hashOf(row.ticket),
-      },
-      revokedHashes: hashes,
-      revokedAt: _nowSeconds(),
+          if (revokedAt.containsKey(hashOf(row.ticket))) row.ticket,
+      ],
     );
   }
 

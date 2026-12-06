@@ -14273,7 +14273,7 @@ class DmRepository {
       await tickets.ingestRumor(
         owner,
         rumor,
-        outgoing: rumor.pubkey == owner,
+        outgoing: pubkeysEqual(rumor.pubkey, owner),
       );
     } on Object catch (e) {
       // Only the type: a database error can quote the ticket it rejected.

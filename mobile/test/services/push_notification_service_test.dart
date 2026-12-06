@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
@@ -1433,10 +1434,22 @@ void main() {
                 useCache: false,
                 requireAllRelaysSettled: true,
               ),
-            ).thenAnswer(
-              (_) async =>
-                  (events: events, timedOut: timedOut, noRelays: false),
-            );
+            ).thenAnswer((invocation) async {
+              // A relay answering one page: the newest `limit` events at or
+              // before `until`.
+              final filter =
+                  (invocation.positionalArguments.first as List<Filter>).single;
+              final until = filter.until;
+              final page = [
+                for (final event in events)
+                  if (until == null || event.createdAt <= until) event,
+              ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+              return (
+                events: page.take(filter.limit!).toList(),
+                timedOut: timedOut,
+                noRelays: false,
+              );
+            });
 
         void decrypts(String content, String plaintext) => when(
           () => mockNostrSigner.nip44Decrypt(
@@ -1486,29 +1499,68 @@ void main() {
           expect(state.revoked, equals({'t1', 't2'}));
         });
 
-        test('returns an empty state when nothing was published', () async {
+        test('reports nothing found when nothing was published', () async {
           answerQuery(const []);
 
           final state = await buildService().fetchPublishedTicketState();
 
-          expect(state!.active, isEmpty);
+          expect(state!.found, isFalse);
+          expect(state.active, isEmpty);
           expect(state.revoked, isEmpty);
         });
 
-        test('returns an empty state when no event it read carries ticket '
-            'fields and the read was complete', () async {
-          answerQuery([published('consent-only', 300)]);
-          decrypts('consent-only', '{"kinds":[1]}');
+        test('pages back past more than a page of consent-only publishes to '
+            'the newest ticket-bearing one', () async {
+          answerQuery([
+            published('old', 100),
+            published('tickets', 200),
+            for (var i = 0; i < 12; i++) published('consent-$i', 300 + i),
+          ]);
+          when(
+            () => mockNostrSigner.nip44Decrypt(any(), any()),
+          ).thenAnswer((_) async => '{"kinds":[1]}');
+          decrypts(
+            'tickets',
+            '{"kinds":[1],"dmTicketHashes":["h1"],'
+                '"dmTicketRevokedHashes":["t1"]}',
+          );
 
           final state = await buildService().fetchPublishedTicketState();
 
-          expect(state!.active, isEmpty);
+          expect(state!.found, isTrue);
+          expect(state.active, equals({'h1'}));
+          expect(state.latestRevoked, equals({'t1'}));
+          expect(state.revokedAt, equals({'t1': 200}));
         });
 
-        test('returns null when a full page holds no ticket fields', () async {
+        test('reports nothing found when the relay runs out of events without '
+            'ticket fields', () async {
           answerQuery([
             for (var i = 0; i < PushNotificationService.ticketReadLimit; i++)
               published('consent-$i', 300 + i),
+          ]);
+          when(
+            () => mockNostrSigner.nip44Decrypt(any(), any()),
+          ).thenAnswer((_) async => '{"kinds":[1]}');
+
+          final state = await buildService().fetchPublishedTicketState();
+
+          expect(state!.found, isFalse);
+          expect(state.active, isEmpty);
+        });
+
+        test('returns null once it has read its page limit without ticket '
+            'fields', () async {
+          answerQuery([
+            for (
+              var i = 0;
+              i <
+                  PushNotificationService.ticketReadLimit *
+                          PushNotificationService.ticketReadMaxPages +
+                      5;
+              i++
+            )
+              published('consent-$i', 1000 + i),
           ]);
           when(
             () => mockNostrSigner.nip44Decrypt(any(), any()),

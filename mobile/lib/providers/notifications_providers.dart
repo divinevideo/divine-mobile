@@ -291,13 +291,20 @@ notificationPreferencesDirtySyncBridgeProvider =
 final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
     Provider<DmTicketRegistration?>((ref) {
       final authService = ref.watch(authServiceProvider);
-      final restricted = BehaviorSubject<bool>.seeded(
-        ref.read(isDmRestrictedProvider),
+      final prefs = ref.read(sharedPreferencesProvider);
+      // The restriction belongs to the account signed in when it was read,
+      // so it never carries over to the state another account's feed emits.
+      ({String? owner, bool restricted}) restriction(bool restricted) => (
+        owner: authService.currentIdentity?.pubkey.toLowerCase(),
+        restricted: restricted,
+      );
+      final restricted = BehaviorSubject.seeded(
+        restriction(ref.read(isDmRestrictedProvider)),
       );
       ref
         ..listen<bool>(
           isDmRestrictedProvider,
-          (_, next) => restricted.add(next),
+          (_, next) => restricted.add(restriction(next)),
         )
         ..onDispose(restricted.close);
 
@@ -315,16 +322,20 @@ final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
         registeredHashes: Rx.combineLatest2(
           ref.watch(dmTicketHashFeedProvider).stream,
           restricted.stream.distinct(),
-          (DmTicketFeed state, bool isRestricted) => (
+          (DmTicketFeed state, ({String? owner, bool restricted}) account) => (
             owner: state.owner,
             active: state.active,
             revoked: state.revoked,
-            restricted: isRestricted,
+            restricted: account.restricted && account.owner == state.owner,
           ),
         ),
         localState: (pubkey) => ref.read(dmPushTicketsProvider).state(pubkey),
-        absorbRevoked: (pubkey, revoked) =>
-            ref.read(dmPushTicketsProvider).absorbRevoked(pubkey, revoked),
+        absorbRevoked: (pubkey, revokedAt) =>
+            ref.read(dmPushTicketsProvider).absorbRevoked(pubkey, revokedAt),
+        everPublished: (pubkey) =>
+            prefs.getBool(_ticketsPublishedKey(pubkey)) ?? false,
+        markPublished: (pubkey) =>
+            prefs.setBool(_ticketsPublishedKey(pubkey), true),
         readPublished: (pubkey) async {
           final pushService = readyPushService(pubkey);
           if (pushService == null) return null;
@@ -350,6 +361,11 @@ final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
         },
       );
     });
+
+/// Whether this device has published DM push-ticket fields for [pubkey].
+/// Keyed per account, so it never carries over to another one.
+String _ticketsPublishedKey(String pubkey) =>
+    'dm_push_tickets_published.${pubkey.toLowerCase()}';
 
 final Provider<NotificationPreferencesService>
 notificationPreferencesServiceProvider =

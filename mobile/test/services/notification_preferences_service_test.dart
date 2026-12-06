@@ -564,6 +564,7 @@ void main() {
         accountPreferences: account,
         publishPreferences: (_, prefs) async {
           consentPublishes.add(prefs);
+          relay.consent();
           return true;
         },
         dmTickets: DmTicketRegistration(
@@ -571,6 +572,8 @@ void main() {
           localState: (_) async => device.knownState,
           absorbRevoked: (_, revoked) async => device.absorb(revoked),
           readPublished: device.read,
+          everPublished: (_) => device.everPublished,
+          markPublished: (_) async => device.everPublished = true,
           publish: (_, _, tickets) async {
             relay.publish(tickets);
             return true;
@@ -669,7 +672,7 @@ void main() {
         // B reads the relay before A publishes, and publishes after it.
         final gate = Completer<void>();
         deviceB
-          ..staleRead = relay.current
+          ..staleRead = relay.read()
           ..beforeReturningRead = gate.future;
         service(deviceA);
         service(deviceB, hashes: feedB);
@@ -861,15 +864,70 @@ void main() {
       });
     });
 
-    test('publishes nothing when the published state already matches', () {
+    test('republishes an unchanged state once per app start while DM alerts '
+        'are on, and not again for the same state', () {
       fakeAsync((async) {
         relay.publish((active: {'h1', 'h2'}, revoked: {}));
         final local = device(active: {'h1'});
         service(local);
         emit(local);
         async.elapse(const Duration(minutes: 1));
+        expect(relay.events, hasLength(2));
+        expect(relay.latest.active, equals(['h1', 'h2']));
 
-        expect(relay.events, hasLength(1));
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.events, hasLength(2));
+
+        // The next app start: a new publisher for the same account.
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.events, hasLength(3));
+      });
+    });
+
+    test('after more than a page of consent-only publishes, a block still '
+        'publishes its tombstone', () async {
+      final local = device(active: {'hA', 'hB'});
+      final subject = service(local, debounce: Duration.zero);
+      emit(local);
+      await pumpEventQueue();
+      expect(relay.latest.active, equals(['hA', 'hB']));
+
+      for (var i = 0; i < 12; i++) {
+        await subject.updatePreference(
+          NotificationPreference.likesEnabled,
+          i.isOdd,
+        );
+        await pumpEventQueue();
+      }
+      expect(consentPublishes, hasLength(12));
+      expect(
+        relay.read(),
+        isNotNull,
+        reason: 'a ticket publish stays within the newest page',
+      );
+
+      local
+        ..active.remove('hA')
+        ..revoked.add('hA');
+      emit(local);
+      await pumpEventQueue();
+
+      expect(relay.latest.active, equals(['hB']));
+      expect(relay.latest.revoked, equals(['hA']));
+    });
+
+    test('does not publish from an empty relay once this device has '
+        'published ticket fields', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'})..everPublished = true;
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, isEmpty);
       });
     });
 
@@ -1023,30 +1081,61 @@ class _MemoryNotificationPreferencesStore
   }
 }
 
-/// A relay holding the kind-3083 ticket fields an account published.
+/// A relay holding the kind-3083 events an account published: ticket
+/// publishes and consent-only ones without ticket fields.
 class _TicketRelay {
+  /// The ticket publishes, oldest first, with sorted lists for comparison.
   final events = <({List<String> active, List<String> revoked})>[];
 
-  /// The lists of the latest publish, in the order they were published.
+  /// The lists of the latest ticket publish, in the order they were sent.
   DmTicketPublished? lastPublished;
+
+  final _sent = <DmTicketPublished>[];
+
+  /// Every publish in order: the index in [_sent] of a ticket publish, or
+  /// `null` for a consent-only one.
+  final _log = <int?>[];
 
   void publish(DmTicketPublished tickets) {
     lastPublished = tickets;
+    _sent.add(tickets);
+    _log.add(_sent.length - 1);
     events.add((
       active: tickets.active.toList()..sort(),
       revoked: tickets.revoked.toList()..sort(),
     ));
   }
 
+  /// A consent-only publish: no ticket fields.
+  void consent() => _log.add(null);
+
   ({List<String> active, List<String> revoked}) get latest => events.last;
 
-  /// The ticket state of the latest publish, empty before any.
-  DmTicketPublished get current => events.isEmpty
-      ? (active: <String>{}, revoked: <String>{})
-      : (
-          active: events.last.active.toSet(),
-          revoked: events.last.revoked.toSet(),
-        );
+  /// What a reader sees that reads one page of the newest [window] events
+  /// and does not page further: the newest ticket publish among them, `null`
+  /// when a full page holds none, or nothing found when the relay holds
+  /// fewer events than that.
+  DmTicketRead? read({int window = 10}) {
+    for (final index in _log.reversed.take(window)) {
+      if (index == null) continue;
+      final sent = _sent[index];
+      return (
+        active: {...sent.active},
+        latestRevoked: {...sent.revoked},
+        revoked: {...sent.revoked},
+        revokedAt: {for (final hash in sent.revoked) hash: index},
+        found: true,
+      );
+    }
+    if (_log.length >= window) return null;
+    return (
+      active: <String>{},
+      latestRevoked: <String>{},
+      revoked: <String>{},
+      revokedAt: <String, int>{},
+      found: false,
+    );
+  }
 }
 
 /// One device's local ticket store, reading [relay] as its published state.
@@ -1058,9 +1147,10 @@ class _TicketDevice {
   final Set<String> revoked;
   bool readable = true;
   bool known = true;
+  bool everPublished = false;
 
   /// A published state read earlier, returned instead of the relay's.
-  DmTicketPublished? staleRead;
+  DmTicketRead? staleRead;
 
   /// Holds a read back until it completes.
   Future<void>? beforeReturningRead;
@@ -1068,16 +1158,16 @@ class _TicketDevice {
   DmTicketPublished? get knownState =>
       known ? (active: {...active}, revoked: {...revoked}) : null;
 
-  Future<DmTicketPublished?> read(String owner) async {
+  Future<DmTicketRead?> read(String owner) async {
     if (!readable) return null;
-    final snapshot = staleRead ?? relay.current;
+    final snapshot = staleRead ?? relay.read();
     final gate = beforeReturningRead;
     if (gate != null) await gate;
     return snapshot;
   }
 
-  void absorb(Set<String> hashes) {
-    revoked.addAll(hashes);
-    active.removeAll(hashes);
+  void absorb(Map<String, int> revokedAt) {
+    revoked.addAll(revokedAt.keys);
+    active.removeAll(revokedAt.keys);
   }
 }
