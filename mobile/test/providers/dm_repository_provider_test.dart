@@ -21,13 +21,16 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
+import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
@@ -53,6 +56,17 @@ class _MockAuthService extends Mock implements AuthService {}
 class _MockFeatureFlagService extends Mock implements FeatureFlagService {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
+
+class _FakeNotificationPreferences extends Fake
+    implements NotificationPreferencesService {
+  _FakeNotificationPreferences({required this.alertsOn});
+
+  final bool alertsOn;
+
+  @override
+  Future<NotificationPreferences> loadPreferences() async =>
+      NotificationPreferences(directMessagesEnabled: alertsOn);
+}
 
 class _FakeFilter extends Fake implements nostr_filter.Filter {}
 
@@ -1027,6 +1041,53 @@ void main() {
       expect(await issuedTo(contact), isEmpty);
       expect(await issuedTo(messaged), equals(['2' * 64]));
     });
+
+    for (final (alertsOn, restricted, issues) in [
+      (true, false, true),
+      (false, false, false),
+      (true, true, false),
+    ]) {
+      test('issues a ticket only while DM alerts are on and the account is '
+          'not a protected minor (alerts: $alertsOn, minor: $restricted)', () async {
+        await prefs.setString('blocklist_active_pubkey', testPubkey);
+        const peer =
+            '5555555555555555555555555555555555555555555555555555555555555555';
+        final container = ProviderContainer(
+          overrides: [
+            nostrServiceProvider.overrideWithValue(mockNostrClient),
+            authServiceProvider.overrideWithValue(mockAuthService),
+            currentAuthStateProvider.overrideWithValue(
+              AuthState.authenticated,
+            ),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(pubkey: testPubkey),
+              ),
+            ),
+            databaseProvider.overrideWithValue(database),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isDmRestrictedProvider.overrideWithValue(restricted),
+            notificationPreferencesServiceProvider.overrideWithValue(
+              _FakeNotificationPreferences(alertsOn: alertsOn),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final ticket = await container
+            .read(dmPushTicketsProvider)
+            .ticketFor(testPubkey, peer);
+
+        expect(DmPushTickets.isValidTicket(ticket), equals(issues));
+        expect(
+          await database.dmPushTicketsDao.issuedTo(
+            ownerPubkey: testPubkey,
+            peerPubkey: peer,
+          ),
+          hasLength(issues ? 1 : 0),
+        );
+      });
+    }
   });
 }
 
