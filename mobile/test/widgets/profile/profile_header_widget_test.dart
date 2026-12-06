@@ -1860,7 +1860,7 @@ void main() {
       expect(tileFor(testUserHex), findsOneWidget);
     });
 
-    testWidgets('hides a blocked recipient under any tag spelling', (
+    testWidgets('shows one row per recipient key and none for a blocked one', (
       tester,
     ) async {
       final blocklist = ContentBlocklistRepository();
@@ -1876,6 +1876,7 @@ void main() {
             _dailyDivinerBadgeView(
               recipients: [
                 testUserHex,
+                testUserHex.toUpperCase(),
                 recipientUserHex.toUpperCase(),
                 ' $recipientUserHex',
                 recipientUserHex.replaceRange(32, 32, ' '),
@@ -1906,6 +1907,14 @@ void main() {
           (widget) => widget is UserProfileTile && widget.pubkey == testUserHex,
         ),
         findsOneWidget,
+      );
+      // A count of the rows left out would hint that hidden ones exist.
+      final [before, after] = enL10n.profileBadgeMoreRecipients(99).split('99');
+      expect(
+        find.textContaining(
+          RegExp('${RegExp.escape(before)}\\d+${RegExp.escape(after)}'),
+        ),
+        findsNothing,
       );
     });
 
