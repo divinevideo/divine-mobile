@@ -718,6 +718,43 @@ class ZapstoreRelayTest(unittest.TestCase):
             with self.subTest(frames=frames), self.assertRaises(ProviderError):
                 zapstore.observe((), connect=lambda: socket, publisher=test_publisher())
 
+    def test_oversized_answer_is_unreadable_not_truncated(self):
+        from unittest.mock import patch
+        from release_train import zapstore
+        events = [release_event(f"1.0.{n}") for n in range(1, 5)]
+        with patch.object(zapstore, "MAX_EVENTS", 3), self.assertRaises(ProviderError):
+            self.read(events)
+        with patch.object(zapstore, "MAX_EVENTS", 4):
+            self.assertEqual(self.read(events)[0]["version"], "1.0.4")
+
+    def test_repeated_events_are_verified_once(self):
+        from unittest.mock import patch
+        from release_train import zapstore
+        event = release_event("1.0.29")
+        calls = []
+        real = zapstore.verified
+        with patch.object(zapstore, "verified",
+                          side_effect=lambda e, p: calls.append(1) or real(e, p)), \
+                patch.object(zapstore, "MAX_EVENTS", 2):
+            result, _ = self.read([event] * 5, exact=[event] * 5)
+        self.assertEqual(result["has"], {"1.0.29": True})
+        self.assertEqual(len(calls), 1)
+
+    def test_forged_copy_reusing_a_real_id_cannot_hide_the_real_event(self):
+        real = release_event("1.0.29")
+        forged = dict(real, content="tampered")
+        result, _ = self.read([forged, real], exact=[forged, real])
+        self.assertEqual(result["version"], "1.0.29")
+        self.assertEqual(result["has"], {"1.0.29": True})
+
+    def test_verification_is_bounded_by_its_own_deadline(self):
+        from unittest.mock import patch
+        from release_train import zapstore
+        with patch.object(zapstore, "VERIFY_SECONDS", -zapstore.TIMEOUT_SECONDS - 1), \
+                self.assertRaises(ProviderError) as raised:
+            self.read([release_event("1.0.29")])
+        self.assertIn("verify", str(raised.exception))
+
     def test_malformed_relay_events_and_deep_json_never_crash_the_tick(self):
         from unittest.mock import patch
         from release_train import zapstore

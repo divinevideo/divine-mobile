@@ -30,6 +30,11 @@ RELEASE_KIND = 30063
 # does not depend on it.
 LATEST_LIMIT = 500
 TIMEOUT_SECONDS = 20
+# Bounds on one answer. An answer past either bound is unreadable, never
+# truncated: a short list would read as "release not published" and re-sign.
+MAX_EVENTS = 1000
+# Pure-Python verification takes about 25 ms per event.
+VERIFY_SECONDS = 40
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 
 P = 2**256 - 2**32 - 977
@@ -204,13 +209,21 @@ def _release(event, publisher):
 
 def _query(ws, subscription, filters):
     ws.send(0x1, json.dumps(["REQ", subscription, filters]).encode())
-    events = []
+    events, seen = [], set()
     while True:
         message = json.loads(ws.receive())
         if not isinstance(message, list) or not message:
             continue
         if message[0] == "EVENT" and len(message) == 3 and message[1] == subscription:
+            # The whole event, not its claimed id, so a forged copy reusing a
+            # real id cannot displace the real event.
+            identity = json.dumps(message[2], sort_keys=True)
+            if identity in seen:
+                continue
+            seen.add(identity)
             events.append(message[2])
+            if len(events) > MAX_EVENTS:
+                raise ProviderError("Zapstore relay answer exceeded the event limit")
         elif message[0] == "EOSE" and message[1:2] == [subscription]:
             ws.send(0x1, json.dumps(["CLOSE", subscription]).encode())
             return events
@@ -229,14 +242,25 @@ def observe(versions=(), connect=_connect, publisher=PUBLISHER):
         sock = connect()
     except OSError:
         raise ProviderError("Zapstore relay could not be reached") from None
+    started = time.monotonic()
+    checked = {}
+
+    def release_of(event):
+        if time.monotonic() > started + TIMEOUT_SECONDS + VERIFY_SECONDS:
+            raise ProviderError("Zapstore relay answer took too long to verify")
+        identity = json.dumps(event, sort_keys=True)
+        if identity not in checked:
+            checked[identity] = _release(event, publisher)
+        return checked[identity]
+
     try:
-        ws = _WebSocket(sock, time.monotonic() + TIMEOUT_SECONDS)
+        ws = _WebSocket(sock, started + TIMEOUT_SECONDS)
         ws.handshake()
         found = {}
         for event in _query(ws, "divine-latest", {
                 "kinds": [RELEASE_KIND], "authors": [publisher], "#i": [APP_ID],
                 "limit": LATEST_LIMIT}):
-            if release := _release(event, publisher):
+            if release := release_of(event):
                 found[release] = event.get("created_at")
         if not found:
             raise ProviderError("Zapstore relay returned no signed Divine release")
@@ -248,7 +272,7 @@ def observe(versions=(), connect=_connect, publisher=PUBLISHER):
             present |= {release[1] for event in _query(ws, "divine-exact", {
                 "kinds": [RELEASE_KIND], "authors": [publisher],
                 "#d": [f"{APP_ID}@{v}" for v in wanted]})
-                if (release := _release(event, publisher))}
+                if (release := release_of(event))}
         return {"version": newest[1], "created_at": found[newest],
                 "has": {v: v in present for v in wanted}}
     except (OSError, ValueError, UnicodeDecodeError, TypeError, RecursionError):
