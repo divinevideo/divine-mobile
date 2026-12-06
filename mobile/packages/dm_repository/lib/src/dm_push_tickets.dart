@@ -56,9 +56,8 @@ typedef DmTicketHandoffPlan = ({
 ///
 /// **Revocation.** Blocking or muting a peer always revokes their tickets
 /// ([revokeHidden]); unfollowing them or removing the conversation revokes only
-/// when they no longer qualify ([revokeUnlessQualified]), and an absence from
-/// the follow list counts only once two settled lists in a row agree
-/// ([sweepUnfollowedHandoffs]). Revoking deletes the
+/// when they no longer qualify ([revokeUnlessQualified]), judged on a follow
+/// list a relay settled. Revoking deletes the
 /// issued row and keeps its hash as a tombstone, which the account publishes as
 /// `dmTicketRevokedHashes`. A tombstoned ticket is never issued, stored or
 /// registered again, so a contact who qualifies again gets a newly minted
@@ -361,54 +360,27 @@ class DmPushTickets {
     bool? followed,
     bool forRevocation = false,
   }) async {
-    final standing = await _standing(
-      ownerPubkey.toLowerCase(),
-      peerPubkey.toLowerCase(),
-      followed: followed,
-      forRevocation: forRevocation,
-    );
-    return switch (standing) {
-      _Standing.qualified => true,
-      _Standing.unknown => null,
-      _Standing.disqualified || _Standing.absentFromFollows => false,
-    };
-  }
-
-  /// [qualifies], telling a peer who fails only by being absent from the
-  /// follow list read apart from one who fails whatever that list says.
-  Future<_Standing> _standing(
-    String owner,
-    String peer, {
-    bool? followed,
-    bool forRevocation = false,
-  }) async {
-    if (owner == peer) return _Standing.disqualified;
+    final owner = ownerPubkey.toLowerCase();
+    final peer = peerPubkey.toLowerCase();
+    if (owner == peer) return false;
     final hidden = _hidden(owner);
-    if (hidden == null) return _Standing.unknown;
-    if (hidden.contains(peer)) return _Standing.disqualified;
+    if (hidden == null) return null;
+    if (hidden.contains(peer)) return false;
     final conversationId = DmRepository.computeConversationId([owner, peer]);
     final conversation = await _conversationsDao.getConversation(
       conversationId,
       ownerPubkey: owner,
     );
-    if (conversation != null && conversation.currentUserHasSent) {
-      return _Standing.qualified;
-    }
+    if (conversation != null && conversation.currentUserHasSent) return true;
     // A send still in the queue counts, as it does for the inbox: the
     // conversation is marked sent only once a relay confirms it.
     final queued = await _outgoingDmsDao.getForConversation(
       conversationId: conversationId,
       ownerPubkey: owner,
     );
-    if (queued.isNotEmpty) return _Standing.qualified;
-    if (followed != null) {
-      return followed ? _Standing.qualified : _Standing.disqualified;
-    }
-    final listed = forRevocation
-        ? _settledFollows(owner, peer)
-        : _follows(owner, peer);
-    if (listed == null) return _Standing.unknown;
-    return listed ? _Standing.qualified : _Standing.absentFromFollows;
+    if (queued.isNotEmpty) return true;
+    return followed ??
+        (forRevocation ? _settledFollows(owner, peer) : _follows(owner, peer));
   }
 
   /// The handoffs [ownerPubkey] should queue now, in order, leaving out the
@@ -618,21 +590,19 @@ class DmPushTickets {
     return newest == ticket;
   }
 
-  /// Revokes the ticket of every contact [ownerPubkey] handed a ticket to,
-  /// or whose revocation check is waiting, who is missing from this follow
-  /// list and from the one swept before it, unless they still qualify
-  /// another way: a message sent to them, or one still queued.
+  /// Revokes the ticket of every contact [ownerPubkey] handed a ticket to
+  /// who is missing from this follow list and from the one swept before it,
+  /// unless they still qualify another way: a message sent to them, or one
+  /// still queued.
   ///
-  /// Each call is one settled judgement, and an absence revokes only when two
-  /// in a row agree. So [confirmedFollowing] must be a follow list a relay
-  /// settled, with no follow or unfollow of the account's own in flight, and
-  /// a different list from the one swept last: an absence from a truncated
-  /// or optimistic list is no evidence, the same list judged twice is one
-  /// judgement, and a revocation is published to every device and never
-  /// undone. Runs one at a time per account, in turn with
-  /// [recheckDeferredRevocations] and [revokeUnlessQualified]. A committed
-  /// unfollow does not wait for this: it revokes at once through
-  /// [revokeUnlessQualified].
+  /// Nobody asked for this revocation, so one absence is not enough: an
+  /// optimistic unfollow that slipped through and rolled back produces one.
+  /// Each call is one settled judgement, and two in a row must agree. So
+  /// [confirmedFollowing] must be a follow list a relay settled, with no
+  /// follow or unfollow of the account's own in flight, and a different list
+  /// from the one swept last. Runs one at a time per account, in turn with
+  /// [recheckDeferredRevocations] and [revokeUnlessQualified], which act on
+  /// what the user did and do not wait for this.
   Future<void> sweepUnfollowedHandoffs(
     String ownerPubkey,
     Iterable<String> confirmedFollowing,
@@ -644,15 +614,13 @@ class DmPushTickets {
       _lastSweptFollowing[owner] = kept;
       if (keptBefore == null) return;
       for (final row in await _dao.handoffsFor(owner)) {
-        final deferred = row.revocationCheckSince != null;
-        if (row.ticketHash == null && !deferred) continue;
+        if (row.ticketHash == null) continue;
         final peer = row.peerPubkey;
         if (kept.contains(peer) || keptBefore.contains(peer)) continue;
         await _settleRevocation(
           owner,
           peer,
-          deferred: deferred,
-          absenceProven: true,
+          deferred: row.revocationCheckSince != null,
         );
       }
     });
@@ -670,17 +638,9 @@ class DmPushTickets {
   final _revocationUpkeep = <String, Future<void>>{};
   final _lastSweptFollowing = <String, Set<String>>{};
 
-  // Peers whose absence from the follow list needs no second list to confirm
-  // it: their follow was rolled back, or their unfollow was committed.
-  final _absenceProven = <String, Set<String>>{};
-
-  /// Forgets every account's sweep count and absence evidence, so a session
-  /// never completes a count an earlier one started. Run when the signed-in
-  /// account changes.
-  void resetUnfollowSweeps() {
-    _lastSweptFollowing.clear();
-    _absenceProven.clear();
-  }
+  /// Forgets every account's sweep count, so a session never completes a
+  /// count an earlier one started. Run when the signed-in account changes.
+  void resetUnfollowSweeps() => _lastSweptFollowing.clear();
 
   /// Fires when the block or mute lists may have changed.
   Stream<void> get hiddenChanges => _hiddenChanges;
@@ -703,16 +663,16 @@ class DmPushTickets {
     return rows.length;
   }
 
-  /// Revokes [peerPubkey]'s tickets once they no longer qualify, after an
-  /// unfollow or a removed conversation.
+  /// Revokes [peerPubkey]'s tickets once they no longer qualify, after
+  /// something the user did: an unfollow, or a removed conversation.
   ///
-  /// A peer who fails whatever the follow list says, hidden or with
-  /// [followed] `false` after a committed unfollow, is revoked at once. One
-  /// who fails only by being absent from the settled follow list is not:
-  /// one judgement of absence never revokes, since a revocation reaches every
-  /// device and cannot be undone. That check is recorded, as is one that
-  /// cannot be told yet, and [sweepUnfollowedHandoffs] revokes once two
-  /// settled lists in a row agree.
+  /// The user asked for it, so one judgement revokes, but only on a follow
+  /// list a relay settled with no edit in flight (`settledFollows`): a
+  /// revocation reaches every device and cannot be undone. While that list,
+  /// or the block list, is not known the check is recorded and made again by
+  /// [recheckDeferredRevocations], never dropped. [followed] is as for
+  /// [qualifies]: `false` after a committed unfollow, which needs no follow
+  /// list to confirm it.
   Future<void> revokeUnlessQualified(
     String ownerPubkey,
     String peerPubkey, {
@@ -720,8 +680,6 @@ class DmPushTickets {
   }) {
     final owner = ownerPubkey.toLowerCase();
     final peer = peerPubkey.toLowerCase();
-    // A committed unfollow stays proof while the block list is unknown.
-    if (followed == false) (_absenceProven[owner] ??= {}).add(peer);
     return _inTurn(owner, () async {
       final row = await _dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
       await _settleRevocation(
@@ -735,33 +693,17 @@ class DmPushTickets {
 
   /// Revokes [peerPubkey]'s tickets after a follow of them failed to publish
   /// and was rolled back, unless they still qualify: a ticket handed over on
-  /// the strength of that follow must not stay with a stranger.
-  ///
-  /// The rollback is itself the second piece of evidence, so the first
-  /// settled judgement that the peer is absent from the follow list revokes.
-  /// Until the list is settled the check waits, as in
-  /// [revokeUnlessQualified].
+  /// the strength of that follow must not stay with a stranger. Judged like
+  /// [revokeUnlessQualified]: on the settled follow list, waiting until there
+  /// is one, and with no second list, since the rollback is known.
   Future<void> revokeAfterFollowRollback(
     String ownerPubkey,
     String peerPubkey,
-  ) {
-    final owner = ownerPubkey.toLowerCase();
-    final peer = peerPubkey.toLowerCase();
-    (_absenceProven[owner] ??= {}).add(peer);
-    return _inTurn(owner, () async {
-      final row = await _dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
-      await _settleRevocation(
-        owner,
-        peer,
-        deferred: row?.revocationCheckSince != null,
-      );
-    });
-  }
+  ) => revokeUnlessQualified(ownerPubkey, peerPubkey);
 
-  /// Makes again every revocation check [ownerPubkey] has waiting: revokes
-  /// the peers who fail whatever the follow list says, or whose absence from
-  /// it is already proven, keeps those who qualify, and leaves the rest
-  /// waiting, for [sweepUnfollowedHandoffs] or for a list not known yet. Run
+  /// Makes again every revocation check [ownerPubkey] has waiting because
+  /// the follow list or the block list was not known: revokes those who no
+  /// longer qualify, keeps those who do, and leaves the rest waiting. Run
   /// when the follow list settles or the block list changes.
   Future<void> recheckDeferredRevocations(String ownerPubkey) {
     final owner = ownerPubkey.toLowerCase();
@@ -772,34 +714,21 @@ class DmPushTickets {
     });
   }
 
-  /// Judges whether [peer] keeps their tickets and acts on it. [deferred] is
-  /// whether a check for them is already waiting. [absenceProven] says an
-  /// absence from the settled follow list may revoke now: two lists in a row
-  /// agreed. See [revokeUnlessQualified].
+  /// Judges, for revocation, whether [peer] keeps their tickets and acts on
+  /// it. [deferred] is whether a check for them is already waiting.
   Future<void> _settleRevocation(
     String owner,
     String peer, {
     required bool deferred,
     bool? followed,
-    bool absenceProven = false,
   }) async {
-    final standing = await _standing(
+    final qualified = await qualifies(
       owner,
       peer,
       followed: followed,
       forRevocation: true,
     );
-    final proven = _absenceProven[owner];
-    final revoke = switch (standing) {
-      _Standing.qualified => false,
-      _Standing.disqualified => true,
-      _Standing.absentFromFollows =>
-        absenceProven || (proven?.contains(peer) ?? false),
-      _Standing.unknown => null,
-    };
-    final waits =
-        revoke == null || (!revoke && standing == _Standing.absentFromFollows);
-    if (waits) {
+    if (qualified == null) {
       if (!deferred) {
         await _dao.deferRevocationCheck(
           ownerPubkey: owner,
@@ -809,8 +738,7 @@ class DmPushTickets {
       }
       return;
     }
-    proven?.remove(peer);
-    if (revoke) await revokePeer(owner, peer);
+    if (!qualified) await revokePeer(owner, peer);
     if (deferred) {
       await _dao.clearRevocationCheck(ownerPubkey: owner, peerPubkey: peer);
     }
@@ -921,19 +849,4 @@ class DmPushTickets {
     }
     return buffer.toString();
   }
-}
-
-/// Where a peer stands on holding a ticket. See [DmPushTickets.qualifies].
-enum _Standing {
-  /// May hold one.
-  qualified,
-
-  /// Cannot be told: the block list or the follow list is not known.
-  unknown,
-
-  /// May not, whatever the follow list says.
-  disqualified,
-
-  /// May not, only because the follow list read does not have them.
-  absentFromFollows,
 }

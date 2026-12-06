@@ -1295,6 +1295,38 @@ void main() {
       );
     });
 
+    test('handed-over tickets: removing a conversation revokes at once on a '
+        'settled list, and keeps the ticket of a contact still '
+        'followed', () async {
+      await startWithHandedOverTickets();
+      followListHarness.emit(const [contact]);
+      await settleFollowListSweeps();
+      for (final peer in [handedOverStranger, contact]) {
+        final conversationId = DmRepository.computeConversationId([
+          testPubkey,
+          peer,
+        ]);
+        await database.conversationsDao.upsertConversation(
+          id: conversationId,
+          participantPubkeys: '["$testPubkey","$peer"]',
+          isGroup: false,
+          createdAt: 100,
+          ownerPubkey: testPubkey,
+        );
+        await followListRepository.removeConversation(conversationId);
+      }
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(await issuedTo(contact), equals(['5' * 64]));
+      expect(
+        await database.dmPushTicketsDao.deferredRevocationChecks(testPubkey),
+        isEmpty,
+      );
+    });
+
     test('handed-over tickets: a follow that failed to publish loses its '
         'ticket as soon as the list settles, with no second list', () async {
       await startWithHandedOverTickets();
@@ -1319,7 +1351,7 @@ void main() {
     });
 
     test('handed-over tickets: a removal judged while the list is unsettled '
-        'is made once two settled lists agree', () async {
+        'is made on the first settled list', () async {
       await startWithHandedOverTickets();
       final conversationId = DmRepository.computeConversationId([
         testPubkey,
@@ -1345,14 +1377,11 @@ void main() {
         equals([handedOverStranger]),
       );
 
-      // Settled: one judgement of absence, which revokes nothing.
+      // Settled: the user asked for the removal, so one proven list is
+      // enough.
       followListHarness
         ..confirmed = true
         ..settle();
-      await settleFollowListSweeps();
-      expect(await revokedHashes(), isEmpty);
-
-      followListHarness.emit(const [contact, followFiller]);
       expect(
         await revokedOnce(),
         equals({DmPushTickets.hashOf('4' * 64)}),
