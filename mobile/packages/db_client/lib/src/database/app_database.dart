@@ -131,6 +131,7 @@ const _v34Columns = <(String, String)>[
     ChallengeOwners,
     ChallengeRecords,
     DmPushTicketEntries,
+    DmPushTicketRevocations,
   ],
   daos: [
     UserProfilesDao,
@@ -912,6 +913,9 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _ensureDmPushTickets(Migrator migrator) async {
     if (!await _tableExists('dm_push_tickets')) {
       await migrator.createTable(dmPushTicketEntries);
+    }
+    if (!await _tableExists('dm_push_ticket_revocations')) {
+      await migrator.createTable(dmPushTicketRevocations);
     }
   }
 
@@ -2052,7 +2056,9 @@ class AppDatabase extends _$AppDatabase {
         return true;
       }
     }
-    if (schemaVersion >= 42 && !await _tableExists('dm_push_tickets')) {
+    if (schemaVersion >= 42 &&
+        (!await _tableExists('dm_push_tickets') ||
+            !await _tableExists('dm_push_ticket_revocations'))) {
       return true;
     }
 

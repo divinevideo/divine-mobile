@@ -529,13 +529,10 @@ void main() {
     final owner = 'a' * 64;
     late AccountPreferenceStore account;
     late FakeAccountState state;
-    late StreamController<DmTicketHashes> local;
-    late Set<String> remote;
-    late Set<String>? hidden;
-    late List<List<String>> published;
-    late bool remoteReadable;
+    late StreamController<DmTicketHashes> feed;
+    late _TicketRelay relay;
+    late List<NotificationPreferences> consentPublishes;
     late _MemoryNotificationPreferencesStore store;
-    late List<String> stillDirty;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
@@ -544,37 +541,38 @@ void main() {
         'notifications/directMessagesEnabled': true,
       });
       await account.bind(state);
-      local = StreamController<DmTicketHashes>.broadcast(sync: true);
-      remote = {};
-      hidden = {};
-      published = [];
-      remoteReadable = true;
+      feed = StreamController<DmTicketHashes>.broadcast(sync: true);
+      relay = _TicketRelay();
+      consentPublishes = [];
       store = _MemoryNotificationPreferencesStore();
-      stillDirty = [];
     });
 
     tearDown(() async {
-      await local.close();
+      await feed.close();
       await state.close();
       account.dispose();
     });
 
-    NotificationPreferencesService service({
+    NotificationPreferencesService service(
+      _TicketDevice device, {
       Duration debounce = const Duration(seconds: 5),
+      StreamController<DmTicketHashes>? hashes,
     }) {
       final service = NotificationPreferencesService(
         store: store,
         currentPubkey: () => owner,
         accountPreferences: account,
-        publishPreferences: (_, _) async => true,
-        onStillDirty: stillDirty.add,
+        publishPreferences: (_, prefs) async {
+          consentPublishes.add(prefs);
+          return true;
+        },
         dmTickets: DmTicketRegistration(
-          registeredHashes: local.stream,
-          hiddenHashes: (_) async => hidden,
-          readPublished: (_) async => remoteReadable ? {...remote} : null,
-          publish: (_, _, hashes) async {
-            published.add(hashes);
-            remote = hashes.toSet();
+          registeredHashes: (hashes ?? feed).stream,
+          localState: (_) async => device.knownState,
+          absorbRevoked: (_, revoked) async => device.absorb(revoked),
+          readPublished: device.read,
+          publish: (_, _, tickets) async {
+            relay.publish(tickets);
             return true;
           },
           debounce: debounce,
@@ -584,90 +582,133 @@ void main() {
       return service;
     }
 
-    test('publishes the registered hashes once, 5 s after they change', () {
+    _TicketDevice device({
+      Set<String> active = const {},
+      Set<String> revoked = const {},
+    }) => _TicketDevice(relay, active: {...active}, revoked: {...revoked});
+
+    void emit(_TicketDevice device, {bool restricted = false}) => feed.add((
+      owner: owner,
+      active: {...device.active},
+      revoked: {...device.revoked},
+      restricted: restricted,
+    ));
+
+    test('publishes the ticket state once, 5 s after it changes', () {
       fakeAsync((async) {
-        service();
-        local.add((owner: owner, hashes: {'h1', 'h2'}));
+        final local = device(active: {'h1', 'h2'});
+        service(local);
+        emit(local);
         async.elapse(const Duration(seconds: 4));
-        expect(published, isEmpty);
+        expect(relay.events, isEmpty);
 
         async.elapse(const Duration(seconds: 2));
 
-        expect(
-          published,
-          equals([
-            ['h1', 'h2'],
-          ]),
-        );
-      });
-    });
-
-    test('blocking a peer removes its hash and republishes once', () {
-      fakeAsync((async) {
-        service();
-        local.add((owner: owner, hashes: {'h1', 'h2'}));
-        async.elapse(const Duration(seconds: 6));
-        expect(published, hasLength(1));
-
-        hidden = {'h1'};
-        local.add((owner: owner, hashes: {'h2'}));
-        async.elapse(const Duration(seconds: 30));
-
-        expect(published, hasLength(2));
-        expect(published.last, equals(['h2']));
+        expect(relay.events, hasLength(1));
+        expect(relay.events.single.active, equals(['h1', 'h2']));
+        expect(relay.events.single.revoked, isEmpty);
       });
     });
 
     test('a device with partial history publishes the union and loses no '
         'remote hash', () {
       fakeAsync((async) {
-        remote = {'r1', 'r2'};
-        service();
-        local.add((owner: owner, hashes: {'h3'}));
+        relay.publish((active: {'r1', 'r2'}, revoked: {'t1'}));
+        final local = device(active: {'h3'});
+        service(local);
+        emit(local);
         async.elapse(const Duration(seconds: 6));
 
-        expect(
-          published,
-          equals([
-            ['h3', 'r1', 'r2'],
-          ]),
-        );
+        expect(relay.latest.active, equals(['h3', 'r1', 'r2']));
+        expect(relay.latest.revoked, equals(['t1']));
       });
     });
 
-    test('does not publish while the published list cannot be read, and '
-        'retries', () {
+    test('a device revokes a ticket another device registered', () {
       fakeAsync((async) {
-        remote = {'r1'};
-        remoteReadable = false;
-        service();
-        local.add((owner: owner, hashes: {'h1'}));
-        async.elapse(const Duration(seconds: 6));
-        expect(published, isEmpty);
-
-        remoteReadable = true;
+        // hA was registered by another device; this device revoked it, for
+        // instance after a block.
+        relay.publish((active: {'hA', 'hX'}, revoked: {}));
+        final local = device(active: {'hX'}, revoked: {'hA'});
+        service(local);
+        emit(local);
         async.elapse(const Duration(seconds: 6));
 
-        expect(
-          published,
-          equals([
-            ['h1', 'r1'],
-          ]),
-        );
+        expect(relay.latest.active, equals(['hX']));
+        expect(relay.latest.revoked, equals(['hA']));
       });
     });
 
-    test('an ordinary preference change after a ticket publish still '
-        'publishes', () async {
-      final subject = service(debounce: Duration.zero);
-      local.add((owner: owner, hashes: {'h1'}));
+    test('a stale device cannot restore a revoked ticket, and learns the '
+        'revocation', () {
+      fakeAsync((async) {
+        relay.publish((active: {'hY'}, revoked: {'hA'}));
+        // This device still holds hA as active: it has not seen the
+        // revocation yet.
+        final local = device(active: {'hA', 'hY', 'hZ'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(seconds: 6));
+
+        expect(relay.latest.active, equals(['hY', 'hZ']));
+        expect(relay.latest.revoked, equals(['hA']));
+        expect(local.revoked, contains('hA'));
+        expect(local.active, isNot(contains('hA')));
+      });
+    });
+
+    test('simultaneous publishes converge without reviving a revoked '
+        'ticket', () {
+      fakeAsync((async) {
+        relay.publish((active: {'h', 'x'}, revoked: {}));
+        // Device A revoked h. Device B has not heard and minted y.
+        final deviceA = device(active: {'x'}, revoked: {'h'});
+        final deviceB = device(active: {'h', 'x', 'y'});
+        final feedB = StreamController<DmTicketHashes>.broadcast(sync: true);
+        addTearDown(feedB.close);
+        // B reads the relay before A publishes, and publishes after it.
+        final gate = Completer<void>();
+        deviceB
+          ..staleRead = relay.current
+          ..beforeReturningRead = gate.future;
+        service(deviceA);
+        service(deviceB, hashes: feedB);
+        emit(deviceA);
+        feedB.add((
+          owner: owner,
+          active: {...deviceB.active},
+          revoked: {...deviceB.revoked},
+          restricted: false,
+        ));
+        async.elapse(const Duration(seconds: 6));
+        expect(relay.latest.revoked, equals(['h']));
+
+        deviceB
+          ..staleRead = null
+          ..beforeReturningRead = null;
+        gate.complete();
+        async.flushMicrotasks();
+        expect(
+          relay.latest.active,
+          contains('h'),
+          reason: "B's stale publish revived h for a moment",
+        );
+
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.latest.active, equals(['x', 'y']));
+        expect(relay.latest.revoked, equals(['h']));
+        expect(deviceB.active, isNot(contains('h')));
+      });
+    });
+
+    test('an ordinary preference change publishes on the consent path even '
+        'while the published ticket state cannot be read', () async {
+      final local = device(active: {'h1'})..readable = false;
+      final subject = service(local, debounce: Duration.zero);
+      emit(local);
       await pumpEventQueue();
-      expect(
-        published,
-        equals([
-          ['h1'],
-        ]),
-      );
+      expect(relay.events, isEmpty, reason: 'the ticket publish is held');
 
       await subject.updatePreference(
         NotificationPreference.likesEnabled,
@@ -675,148 +716,168 @@ void main() {
       );
       await pumpEventQueue();
 
-      expect(
-        published,
-        equals([
-          ['h1'],
-          ['h1'],
-        ]),
-      );
+      expect(consentPublishes, hasLength(1));
+      expect(consentPublishes.single.likesEnabled, isFalse);
+      expect(relay.events, isEmpty);
     });
 
-    test("turning DM alerts off and on again keeps another device's "
-        'registered hash', () async {
-      // Device B registered hB; this device only knows its own hA.
-      remote = {'hA', 'hB'};
-      final subject = service(debounce: Duration.zero);
-      local.add((owner: owner, hashes: {'hA'}));
+    test('opting out publishes on the consent path, without ticket '
+        'fields', () async {
+      final local = device(active: {'h1'});
+      final subject = service(local, debounce: Duration.zero);
+      emit(local);
       await pumpEventQueue();
-      expect(published, isEmpty, reason: 'nothing changed on the relay');
+      final ticketPublishes = relay.events.length;
+      local.readable = false;
 
       await subject.updatePreference(
         NotificationPreference.directMessagesEnabled,
         false,
       );
       await pumpEventQueue();
+
+      expect(consentPublishes.last.directMessagesEnabled, isFalse);
+      expect(relay.events, hasLength(ticketPublishes));
+    });
+
+    test('turning DM alerts back on keeps the registered tickets and '
+        'publishes them', () async {
+      final local = device(active: {'hA'});
+      relay.publish((active: {'hA', 'hB'}, revoked: {}));
+      final subject = service(local, debounce: Duration.zero);
+      state.data['notifications/directMessagesEnabled'] = false;
+      emit(local);
+      await pumpEventQueue();
+      expect(relay.events, hasLength(1), reason: 'alerts off: nothing new');
+
+      local.active.add('hC');
       await subject.updatePreference(
         NotificationPreference.directMessagesEnabled,
         true,
       );
       await pumpEventQueue();
 
-      expect(
-        published,
-        equals([
-          ['hA', 'hB'],
-          ['hA', 'hB'],
-        ]),
-      );
+      expect(consentPublishes.last.directMessagesEnabled, isTrue);
+      expect(relay.latest.active, equals(['hA', 'hB', 'hC']));
     });
 
-    test('holds a publish with DM alerts off while the published list '
-        'cannot be read', () async {
-      remote = {'hB'};
-      remoteReadable = false;
-      final subject = service();
-
-      await subject.updatePreference(
-        NotificationPreference.directMessagesEnabled,
-        false,
-      );
-      await pumpEventQueue();
-
-      expect(published, isEmpty);
-      expect(store.dirty[owner]?.directMessagesEnabled, isFalse);
-    });
-
-    test('publishes nothing when the published list already matches', () {
-      fakeAsync((async) {
-        remote = {'h1', 'h2'};
-        service();
-        local.add((owner: owner, hashes: {'h1'}));
-        async.elapse(const Duration(minutes: 1));
-
-        expect(published, isEmpty);
-      });
-    });
-
-    test('hands the publish to the dirty outbox once its retries run out', () {
-      fakeAsync((async) {
-        remoteReadable = false;
-        service();
-        local.add((owner: owner, hashes: {'h1'}));
-        async.elapse(const Duration(seconds: 6));
-        expect(stillDirty, isEmpty);
-
-        async.elapse(const Duration(minutes: 1));
-
-        expect(published, isEmpty);
-        expect(stillDirty, equals([owner]));
-        expect(store.dirty[owner]?.directMessagesEnabled, isTrue);
-      });
-    });
-
-    test('does not publish while the block list is unknown', () {
-      fakeAsync((async) {
-        hidden = null;
-        service();
-        local.add((owner: owner, hashes: {'h1'}));
-        async.elapse(const Duration(minutes: 1));
-
-        expect(published, isEmpty);
-      });
-    });
-
-    test('does not republish hashes while DM alerts are off', () {
+    test('with DM alerts off a new revocation is still published', () {
       fakeAsync((async) {
         state.data['notifications/directMessagesEnabled'] = false;
-        service();
-        local.add((owner: owner, hashes: {'h1'}));
+        relay.publish((active: {'hA', 'hB'}, revoked: {}));
+        final local = device(active: {'hB'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.events, hasLength(1));
+
+        local
+          ..active.remove('hA')
+          ..revoked.add('hA');
+        emit(local);
         async.elapse(const Duration(minutes: 1));
 
-        expect(published, isEmpty);
+        expect(relay.latest.active, equals(['hB']));
+        expect(relay.latest.revoked, equals(['hA']));
       });
     });
 
-    test('ignores hashes of an account that is not the current one', () {
+    test('a protected minor publishes an empty active list and keeps the '
+        'revocations', () {
       fakeAsync((async) {
-        service();
-        local.add((owner: 'b' * 64, hashes: {'h1'}));
-        async.elapse(const Duration(minutes: 1));
+        relay.publish((active: {'r1'}, revoked: {'t1'}));
+        final local = device(active: {'h1'}, revoked: {'t2'});
+        service(local);
+        emit(local, restricted: true);
+        async.elapse(const Duration(seconds: 6));
 
-        expect(published, isEmpty);
+        expect(relay.latest.active, isEmpty);
+        expect(relay.latest.revoked, equals(['t1', 't2']));
       });
     });
 
-    test('an ordinary preference change carries the local and published '
-        'hashes', () async {
-      remote = {'r1'};
-      final subject = service();
-      local.add((owner: owner, hashes: {'h1'}));
+    test('does not publish while the published state cannot be read, and '
+        'retries', () {
+      fakeAsync((async) {
+        relay.publish((active: {'r1'}, revoked: {}));
+        final local = device(active: {'h1'})..readable = false;
+        service(local);
+        emit(local);
+        async.elapse(const Duration(seconds: 6));
+        expect(relay.events, hasLength(1));
 
-      await subject.updatePreference(
-        NotificationPreference.likesEnabled,
-        false,
-      );
+        local.readable = true;
+        async.elapse(const Duration(seconds: 6));
+
+        expect(relay.latest.active, equals(['h1', 'r1']));
+      });
+    });
+
+    test('a readiness-driven drain retries a ticket publish that ran out of '
+        'retries', () async {
+      final local = device(active: {'h1'})..readable = false;
+      final subject = service(local, debounce: Duration.zero);
+      emit(local);
+      for (var i = 0; i < 10; i++) {
+        await pumpEventQueue();
+      }
+      expect(relay.events, isEmpty);
+
+      local.readable = true;
+      await subject.syncDirtyPreferencesForPubkey(owner);
       await pumpEventQueue();
 
-      expect(
-        published,
-        equals([
-          ['h1', 'r1'],
-        ]),
-      );
+      expect(relay.latest.active, equals(['h1']));
+    });
+
+    test('does not publish while the local state is unknown', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'})..known = false;
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, isEmpty);
+      });
+    });
+
+    test('publishes nothing when the published state already matches', () {
+      fakeAsync((async) {
+        relay.publish((active: {'h1', 'h2'}, revoked: {}));
+        final local = device(active: {'h1'});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, hasLength(1));
+      });
+    });
+
+    test('ignores the state of an account that is not the current one', () {
+      fakeAsync((async) {
+        final local = device(active: {'h1'});
+        service(local);
+        feed.add((
+          owner: 'b' * 64,
+          active: {'h1'},
+          revoked: <String>{},
+          restricted: false,
+        ));
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, isEmpty);
+      });
     });
 
     group('afterHistoryDrain', () {
       test('emits nothing until the history drain completes', () async {
         final drained = StreamController<bool>();
-        final hashes = StreamController<Set<String>>();
-        final emitted = <DmTicketHashes>[];
+        final states = StreamController<DmTicketPublished>();
+        final emitted = <DmTicketFeed>[];
         final subscription = DmTicketRegistration.afterHistoryDrain(
           owner: owner,
           historyDrained: drained.stream,
-          hashes: hashes.stream,
+          states: states.stream,
         ).listen(emitted.add);
         addTearDown(subscription.cancel);
 
@@ -825,11 +886,12 @@ void main() {
         expect(emitted, isEmpty);
 
         drained.add(true);
-        hashes.add({'h1'});
+        states.add((active: {'h1'}, revoked: {'t1'}));
         await pumpEventQueue();
 
         expect(emitted.single.owner, equals(owner));
-        expect(emitted.single.hashes, equals({'h1'}));
+        expect(emitted.single.active, equals({'h1'}));
+        expect(emitted.single.revoked, equals({'t1'}));
       });
     });
   });
@@ -899,5 +961,58 @@ class _MemoryNotificationPreferencesStore
     if (dirty[pubkey] == preferences) {
       dirty.remove(pubkey);
     }
+  }
+}
+
+/// A relay holding the kind-3083 ticket fields an account published.
+class _TicketRelay {
+  final events = <({List<String> active, List<String> revoked})>[];
+
+  void publish(DmTicketPublished tickets) => events.add((
+    active: tickets.active.toList()..sort(),
+    revoked: tickets.revoked.toList()..sort(),
+  ));
+
+  ({List<String> active, List<String> revoked}) get latest => events.last;
+
+  /// The ticket state of the latest publish, empty before any.
+  DmTicketPublished get current => events.isEmpty
+      ? (active: <String>{}, revoked: <String>{})
+      : (
+          active: events.last.active.toSet(),
+          revoked: events.last.revoked.toSet(),
+        );
+}
+
+/// One device's local ticket store, reading [relay] as its published state.
+class _TicketDevice {
+  _TicketDevice(this.relay, {required this.active, required this.revoked});
+
+  final _TicketRelay relay;
+  final Set<String> active;
+  final Set<String> revoked;
+  bool readable = true;
+  bool known = true;
+
+  /// A published state read earlier, returned instead of the relay's.
+  DmTicketPublished? staleRead;
+
+  /// Holds a read back until it completes.
+  Future<void>? beforeReturningRead;
+
+  DmTicketPublished? get knownState =>
+      known ? (active: {...active}, revoked: {...revoked}) : null;
+
+  Future<DmTicketPublished?> read(String owner) async {
+    if (!readable) return null;
+    final snapshot = staleRead ?? relay.current;
+    final gate = beforeReturningRead;
+    if (gate != null) await gate;
+    return snapshot;
+  }
+
+  void absorb(Set<String> hashes) {
+    revoked.addAll(hashes);
+    active.removeAll(hashes);
   }
 }

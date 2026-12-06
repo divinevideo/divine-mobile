@@ -71,7 +71,8 @@ String _$cachedFollowingListHash() =>
 ///
 /// Creates a FollowRepository for managing follow relationships.
 /// Non-nullable: the repository works without keys at construction time.
-/// Read operations return cached/empty data; write operations check keys.
+/// Cache-backed own-list streams emit an error when no account can be
+/// resolved. Write operations check keys.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -84,7 +85,8 @@ final followRepositoryProvider = FollowRepositoryProvider._();
 ///
 /// Creates a FollowRepository for managing follow relationships.
 /// Non-nullable: the repository works without keys at construction time.
-/// Read operations return cached/empty data; write operations check keys.
+/// Cache-backed own-list streams emit an error when no account can be
+/// resolved. Write operations check keys.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -102,7 +104,8 @@ final class FollowRepositoryProvider
   ///
   /// Creates a FollowRepository for managing follow relationships.
   /// Non-nullable: the repository works without keys at construction time.
-  /// Read operations return cached/empty data; write operations check keys.
+  /// Cache-backed own-list streams emit an error when no account can be
+  /// resolved. Write operations check keys.
   ///
   /// Uses:
   /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -793,7 +796,7 @@ final class CuratedListsStateProvider
   CuratedListsState create() => CuratedListsState();
 }
 
-String _$curatedListsStateHash() => r'aa39c62ee00e06ee44003133095d34dae4db3fc5';
+String _$curatedListsStateHash() => r'282b150ed07944fdec12fbbeafc701895853a296';
 
 /// Lists state notifier - manages curated lists state
 
@@ -1262,7 +1265,7 @@ final class DmReactionsRepositoryProvider
 }
 
 String _$dmReactionsRepositoryHash() =>
-    r'a2dd8d3f7631e76cdc9121cfe5e789bf470ab91d';
+    r'ce55cb453011831518838b328e5b548c64f5357e';
 
 /// Provider for [FeedTuningRepository] — publishes swipe "more/less like this"
 /// feed-tuning signals.
@@ -1377,7 +1380,7 @@ final class DmRepositoryProvider
   }
 }
 
-String _$dmRepositoryHash() => r'cbdd440383cbc50d6d16881b94151ba9866b283d';
+String _$dmRepositoryHash() => r'178d870cad9da3268e350ce0e0c5c57d581858bb';
 
 /// Provider for CommentsRepository instance
 ///
@@ -1451,7 +1454,7 @@ final class CommentsRepositoryProvider
 }
 
 String _$commentsRepositoryHash() =>
-    r'c5ea8d0d00a706aedca839f4fd1526bce76fdffd';
+    r'e886aa28298f3a70098a06ebd38b6a9ebaed7e5a';
 
 /// Provider for [CommentModerationRepository]: the moderation video owners
 /// publish for the comments on their videos (NIP-78 kind 30078).

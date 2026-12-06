@@ -46,6 +46,7 @@ import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/followed_people_lists_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/profile_api_cache_provider.dart';
 import 'package:openvine/providers/profile_pins_signer_adapter.dart';
@@ -1185,40 +1186,66 @@ List<String> _cachedFollowingPubkeysForAccount(
   }
 }
 
-/// Private DM push tickets, shared by the DM repository, which attaches and
-/// stores them, and the push-preference publisher, which registers their
-/// hashes.
+/// Private DM push tickets, shared by the DM repository, which attaches,
+/// stores and revokes them, and the push-preference publisher, which registers
+/// their hashes.
 ///
 /// The block and mute source is the account's own DM-hidden set: it is `null`
-/// until the active account's lists are loaded, which keeps registration
-/// closed until then. Other people's lists do not remove a ticket.
-final dmPushTicketsProvider = Provider<DmPushTickets>((ref) {
+/// until the active account's lists are loaded, which keeps issuance and
+/// registration closed until then. Other people's lists do not remove a
+/// ticket. Following is known only for the signed-in account once its follow
+/// list loaded; before that nothing is revoked for an unfollow. A ticket is
+/// issued only while DM alerts are on and the account is not a confirmed
+/// protected minor.
+final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
+  ref,
+) {
   final db = ref.watch(databaseProvider);
   // keepAlive and built only from SharedPreferences.
   final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+  bool isSignedIn(String owner) =>
+      ref.read(nostrSessionProvider).signedInPubkey?.toLowerCase() == owner;
   return DmPushTickets(
     dao: db.dmPushTicketsDao,
+    conversationsDao: db.conversationsDao,
+    outgoingDmsDao: db.outgoingDmsDao,
     hiddenPeers: (owner) => blocklist
         .dmHiddenPubkeysForAccount(owner)
         ?.map((key) => key.toLowerCase())
         .toSet(),
     hiddenChanges: blocklist.stateStream,
+    follows: (owner, peer) {
+      if (!isSignedIn(owner)) return null;
+      final follows = ref.read(followRepositoryProvider);
+      if (!follows.isInitialized) return null;
+      return follows.followingPubkeys.any((key) => key.toLowerCase() == peer);
+    },
+    mayIssue: (owner) async {
+      if (!isSignedIn(owner) || ref.read(isDmRestrictedProvider)) return false;
+      final preferences = await ref
+          .read(notificationPreferencesServiceProvider)
+          .loadPreferences();
+      return preferences.directMessagesEnabled &&
+          isSignedIn(owner) &&
+          !ref.read(isDmRestrictedProvider);
+    },
   );
 });
 
-/// The DM push-ticket hashes of the account the DM repository serves, from
+/// The DM push-ticket state of the account the DM repository serves, from
 /// the moment its initial DM history drain completes, for the push-preference
 /// publisher. Fed by [dmRepository], so reading it never builds a repository.
 ///
 /// Replays the latest value: the publisher is created lazily, possibly after
-/// the repository emitted, and the hash stream only emits again on a change.
-final dmTicketHashFeedProvider = Provider<BehaviorSubject<DmTicketHashes>>((
-  ref,
-) {
-  final feed = BehaviorSubject<DmTicketHashes>();
-  ref.onDispose(feed.close);
-  return feed;
-});
+/// the repository emitted, and the state stream only emits again on a change.
+final Provider<BehaviorSubject<DmTicketFeed>> dmTicketHashFeedProvider =
+    Provider<BehaviorSubject<DmTicketFeed>>((
+      ref,
+    ) {
+      final feed = BehaviorSubject<DmTicketFeed>();
+      ref.onDispose(feed.close);
+      return feed;
+    });
 
 @Riverpod(keepAlive: true)
 DmRepository dmRepository(Ref ref) {
@@ -1333,22 +1360,15 @@ DmRepository dmRepository(Ref ref) {
     },
   );
 
-  final ticketOwner = repository.userPubkey;
+  final ticketOwner = repository.userPubkey.toLowerCase();
   if (ticketOwner.isNotEmpty) {
-    final feed = ref.read(dmTicketHashFeedProvider);
-    final hashes =
-        DmTicketRegistration.afterHistoryDrain(
-          owner: ticketOwner,
-          historyDrained: repository.historyRecoveryStream
-              .map((_) => repository.hasCompletedHistoryRecoveryBefore)
-              .startWith(repository.hasCompletedHistoryRecoveryBefore),
-          hashes: ref
-              .read(dmPushTicketsProvider)
-              .watchRegisteredHashes(ticketOwner),
-        ).listen((update) {
-          if (!feed.isClosed) feed.add(update);
-        });
-    ref.onDispose(() => unawaited(hashes.cancel()));
+    _watchPushTickets(
+      ref,
+      owner: ticketOwner,
+      repository: repository,
+      tickets: ref.read(dmPushTicketsProvider),
+      blocklist: blocklist,
+    );
   }
 
   ref.onDispose(() {
@@ -1621,3 +1641,82 @@ final challengeAppSessionProvider = FutureProvider<ChallengeAppSession?>((
         engine.canTarget(review.definition.pubkey, blocklist.currentState),
   );
 });
+
+/// Feeds [owner]'s ticket state to the push-preference publisher once its
+/// history drained, and revokes tickets on the transitions that end a
+/// contact's eligibility: a block or mute, and an unfollow of someone the
+/// account never messaged. Conversation removal is handled by the
+/// repository itself.
+void _watchPushTickets(
+  Ref ref, {
+  required String owner,
+  required DmRepository repository,
+  required DmPushTickets tickets,
+  required ContentBlocklistRepository blocklist,
+}) {
+  void onError(Object error) => Log.warning(
+    'DM push ticket upkeep failed: ${error.runtimeType}',
+    name: 'DmRepository',
+    category: LogCategory.system,
+  );
+
+  StreamSubscription<List<String>>? following;
+  var disposed = false;
+
+  // Unfollows are watched from the end of the initial history drain on: an
+  // unfollow is only judged against the conversations that drain restores.
+  void watchUnfollows() {
+    if (following != null || disposed) return;
+    final follows = ref.read(followRepositoryProvider);
+    Set<String> lowercase(Iterable<String> keys) => {
+      for (final key in keys) key.toLowerCase(),
+    };
+    var previous = follows.isInitialized
+        ? lowercase(follows.followingPubkeys)
+        : null;
+    following = follows.followingStream.listen((list) {
+      final current = lowercase(list);
+      final before = previous;
+      previous = current;
+      if (before == null) return;
+      for (final unfollowed in before.difference(current)) {
+        runProviderDetached(
+          tickets.revokeUnlessQualified(owner, unfollowed),
+          "revoke an unfollowed contact's DM push ticket",
+          logName: 'DmRepository',
+        );
+      }
+    }, onError: onError);
+  }
+
+  final feed = ref.read(dmTicketHashFeedProvider);
+  final states =
+      DmTicketRegistration.afterHistoryDrain(
+        owner: owner,
+        historyDrained: repository.historyRecoveryStream
+            .map((_) => repository.hasCompletedHistoryRecoveryBefore)
+            .startWith(repository.hasCompletedHistoryRecoveryBefore),
+        states: tickets.watchState(owner),
+      ).listen((update) {
+        if (!feed.isClosed) feed.add(update);
+        watchUnfollows();
+      }, onError: onError);
+
+  void revokeHidden() => runProviderDetached(
+    tickets.revokeHidden(owner),
+    'revoke hidden DM push tickets',
+    logName: 'DmRepository',
+  );
+  revokeHidden();
+  final hidden = blocklist.stateStream.listen(
+    (_) => revokeHidden(),
+    onError: onError,
+  );
+
+  ref.onDispose(() {
+    disposed = true;
+    unawaited(states.cancel());
+    unawaited(hidden.cancel());
+    unawaited(following?.cancel());
+  });
+}

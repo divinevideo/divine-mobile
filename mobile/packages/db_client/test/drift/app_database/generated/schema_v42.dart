@@ -20601,6 +20601,250 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
   }
 }
 
+class DmPushTicketRevocations extends Table
+    with TableInfo<DmPushTicketRevocations, DmPushTicketRevocationsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  DmPushTicketRevocations(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> ticketHash = GeneratedColumn<String>(
+    'ticket_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> revokedAt = GeneratedColumn<int>(
+    'revoked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [ownerPubkey, ticketHash, revokedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_push_ticket_revocations';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, ticketHash};
+  @override
+  DmPushTicketRevocationsData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmPushTicketRevocationsData(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      ticketHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticket_hash'],
+      )!,
+      revokedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revoked_at'],
+      )!,
+    );
+  }
+
+  @override
+  DmPushTicketRevocations createAlias(String alias) {
+    return DmPushTicketRevocations(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(owner_pubkey, ticket_hash)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class DmPushTicketRevocationsData extends DataClass
+    implements Insertable<DmPushTicketRevocationsData> {
+  final String ownerPubkey;
+  final String ticketHash;
+  final int revokedAt;
+  const DmPushTicketRevocationsData({
+    required this.ownerPubkey,
+    required this.ticketHash,
+    required this.revokedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['ticket_hash'] = Variable<String>(ticketHash);
+    map['revoked_at'] = Variable<int>(revokedAt);
+    return map;
+  }
+
+  DmPushTicketRevocationsCompanion toCompanion(bool nullToAbsent) {
+    return DmPushTicketRevocationsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      ticketHash: Value(ticketHash),
+      revokedAt: Value(revokedAt),
+    );
+  }
+
+  factory DmPushTicketRevocationsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmPushTicketRevocationsData(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      ticketHash: serializer.fromJson<String>(json['ticketHash']),
+      revokedAt: serializer.fromJson<int>(json['revokedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'ticketHash': serializer.toJson<String>(ticketHash),
+      'revokedAt': serializer.toJson<int>(revokedAt),
+    };
+  }
+
+  DmPushTicketRevocationsData copyWith({
+    String? ownerPubkey,
+    String? ticketHash,
+    int? revokedAt,
+  }) => DmPushTicketRevocationsData(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    ticketHash: ticketHash ?? this.ticketHash,
+    revokedAt: revokedAt ?? this.revokedAt,
+  );
+  DmPushTicketRevocationsData copyWithCompanion(
+    DmPushTicketRevocationsCompanion data,
+  ) {
+    return DmPushTicketRevocationsData(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      ticketHash: data.ticketHash.present
+          ? data.ticketHash.value
+          : this.ticketHash,
+      revokedAt: data.revokedAt.present ? data.revokedAt.value : this.revokedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRevocationsData(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('revokedAt: $revokedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerPubkey, ticketHash, revokedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmPushTicketRevocationsData &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.ticketHash == this.ticketHash &&
+          other.revokedAt == this.revokedAt);
+}
+
+class DmPushTicketRevocationsCompanion
+    extends UpdateCompanion<DmPushTicketRevocationsData> {
+  final Value<String> ownerPubkey;
+  final Value<String> ticketHash;
+  final Value<int> revokedAt;
+  final Value<int> rowid;
+  const DmPushTicketRevocationsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.ticketHash = const Value.absent(),
+    this.revokedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmPushTicketRevocationsCompanion.insert({
+    required String ownerPubkey,
+    required String ticketHash,
+    required int revokedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       ticketHash = Value(ticketHash),
+       revokedAt = Value(revokedAt);
+  static Insertable<DmPushTicketRevocationsData> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? ticketHash,
+    Expression<int>? revokedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (ticketHash != null) 'ticket_hash': ticketHash,
+      if (revokedAt != null) 'revoked_at': revokedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmPushTicketRevocationsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? ticketHash,
+    Value<int>? revokedAt,
+    Value<int>? rowid,
+  }) {
+    return DmPushTicketRevocationsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      ticketHash: ticketHash ?? this.ticketHash,
+      revokedAt: revokedAt ?? this.revokedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (ticketHash.present) {
+      map['ticket_hash'] = Variable<String>(ticketHash.value);
+    }
+    if (revokedAt.present) {
+      map['revoked_at'] = Variable<int>(revokedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRevocationsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('revokedAt: $revokedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class DatabaseAtV42 extends GeneratedDatabase {
   DatabaseAtV42(QueryExecutor e) : super(e);
   late final Event event = Event(this);
@@ -20657,6 +20901,8 @@ class DatabaseAtV42 extends GeneratedDatabase {
   late final ChallengeOwners challengeOwners = ChallengeOwners(this);
   late final ChallengeRecords challengeRecords = ChallengeRecords(this);
   late final DmPushTickets dmPushTickets = DmPushTickets(this);
+  late final DmPushTicketRevocations dmPushTicketRevocations =
+      DmPushTicketRevocations(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -20785,6 +21031,7 @@ class DatabaseAtV42 extends GeneratedDatabase {
     challengeOwners,
     challengeRecords,
     dmPushTickets,
+    dmPushTicketRevocations,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,

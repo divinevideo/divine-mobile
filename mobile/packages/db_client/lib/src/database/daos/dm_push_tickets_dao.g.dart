@@ -6,6 +6,8 @@ part of 'dm_push_tickets_dao.dart';
 mixin _$DmPushTicketsDaoMixin on DatabaseAccessor<AppDatabase> {
   $DmPushTicketEntriesTable get dmPushTicketEntries =>
       attachedDatabase.dmPushTicketEntries;
+  $DmPushTicketRevocationsTable get dmPushTicketRevocations =>
+      attachedDatabase.dmPushTicketRevocations;
   DmPushTicketsDaoManager get managers => DmPushTicketsDaoManager(this);
 }
 
@@ -16,5 +18,10 @@ class DmPushTicketsDaoManager {
       $$DmPushTicketEntriesTableTableManager(
         _db.attachedDatabase,
         _db.dmPushTicketEntries,
+      );
+  $$DmPushTicketRevocationsTableTableManager get dmPushTicketRevocations =>
+      $$DmPushTicketRevocationsTableTableManager(
+        _db.attachedDatabase,
+        _db.dmPushTicketRevocations,
       );
 }

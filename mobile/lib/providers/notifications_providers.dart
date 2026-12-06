@@ -39,6 +39,7 @@ import 'package:openvine/services/push_notification_service.dart';
 import 'package:openvine/services/push_notification_session_coordinator.dart';
 import 'package:openvine/utils/platform_support.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'notifications_providers.g.dart';
@@ -148,12 +149,12 @@ final pushNotificationServiceProvider = Provider<PushNotificationService?>((
 Future<bool> _updateNotificationPreferencesSafely(
   PushNotificationService pushService,
   NotificationPreferences preferences, {
-  List<String>? dmTicketHashes,
+  DmTicketPublished? dmTickets,
 }) async {
   try {
     return await pushService.updatePreferences(
       preferences,
-      dmTicketHashes: dmTicketHashes,
+      dmTickets: dmTickets,
     );
   } catch (e) {
     Log.warning(
@@ -280,53 +281,78 @@ notificationPreferencesDirtySyncBridgeProvider =
       return scheduleDirtyPreferencesDrain;
     });
 
-/// Where the 3083 publisher gets the DM push-ticket hashes it registers, and
-/// how it reads back and publishes them. `null` leaves the hashes out of the
-/// payload, which only tests of the dirty outbox alone want.
-final dmTicketRegistrationProvider = Provider<DmTicketRegistration?>((ref) {
-  final authService = ref.watch(authServiceProvider);
-
-  PushNotificationService? readyPushService(String pubkey) {
-    if (authService.currentIdentity?.pubkey != pubkey) return null;
-    final pushService = ref.read(pushNotificationServiceProvider);
-    final readiness = ref.read(nostrSessionProvider);
-    if (!readiness.isReadyForActiveClient || readiness.pubkey != pubkey) {
-      return null;
-    }
-    return pushService;
-  }
-
-  return DmTicketRegistration(
-    registeredHashes: ref.watch(dmTicketHashFeedProvider).stream,
-    hiddenHashes: (pubkey) =>
-        ref.read(dmPushTicketsProvider).hiddenHashes(pubkey),
-    readPublished: (pubkey) async {
-      final pushService = readyPushService(pubkey);
-      if (pushService == null) return null;
-      try {
-        return await pushService.fetchPublishedTicketHashes();
-      } on Object catch (e) {
-        Log.warning(
-          'Reading published push preferences failed: ${e.runtimeType}',
-          name: 'PushNotificationSync',
-          category: LogCategory.system,
-        );
-        return null;
-      }
-    },
-    publish: (pubkey, prefs, hashes) {
-      final pushService = readyPushService(pubkey);
-      if (pushService == null) return Future<bool>.value(false);
-      return _updateNotificationPreferencesSafely(
-        pushService,
-        prefs,
-        dmTicketHashes: hashes,
+/// Where the 3083 publisher gets the DM push-ticket state it registers, and
+/// how it reads back and publishes it. `null` publishes no ticket fields at
+/// all, which only tests of the dirty outbox alone want.
+///
+/// A confirmed protected minor (`isDmRestrictedProvider`) registers no active
+/// hash: the publisher sends an empty `dmTicketHashes` when an account becomes
+/// restricted.
+final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
+    Provider<DmTicketRegistration?>((ref) {
+      final authService = ref.watch(authServiceProvider);
+      final restricted = BehaviorSubject<bool>.seeded(
+        ref.read(isDmRestrictedProvider),
       );
-    },
-  );
-});
+      ref
+        ..listen<bool>(
+          isDmRestrictedProvider,
+          (_, next) => restricted.add(next),
+        )
+        ..onDispose(restricted.close);
 
-final notificationPreferencesServiceProvider =
+      PushNotificationService? readyPushService(String pubkey) {
+        if (authService.currentIdentity?.pubkey != pubkey) return null;
+        final pushService = ref.read(pushNotificationServiceProvider);
+        final readiness = ref.read(nostrSessionProvider);
+        if (!readiness.isReadyForActiveClient || readiness.pubkey != pubkey) {
+          return null;
+        }
+        return pushService;
+      }
+
+      return DmTicketRegistration(
+        registeredHashes: Rx.combineLatest2(
+          ref.watch(dmTicketHashFeedProvider).stream,
+          restricted.stream.distinct(),
+          (DmTicketFeed state, bool isRestricted) => (
+            owner: state.owner,
+            active: state.active,
+            revoked: state.revoked,
+            restricted: isRestricted,
+          ),
+        ),
+        localState: (pubkey) => ref.read(dmPushTicketsProvider).state(pubkey),
+        absorbRevoked: (pubkey, revoked) =>
+            ref.read(dmPushTicketsProvider).absorbRevoked(pubkey, revoked),
+        readPublished: (pubkey) async {
+          final pushService = readyPushService(pubkey);
+          if (pushService == null) return null;
+          try {
+            return await pushService.fetchPublishedTicketState();
+          } on Object catch (e) {
+            Log.warning(
+              'Reading published push preferences failed: ${e.runtimeType}',
+              name: 'PushNotificationSync',
+              category: LogCategory.system,
+            );
+            return null;
+          }
+        },
+        publish: (pubkey, prefs, tickets) {
+          final pushService = readyPushService(pubkey);
+          if (pushService == null) return Future<bool>.value(false);
+          return _updateNotificationPreferencesSafely(
+            pushService,
+            prefs,
+            dmTickets: tickets,
+          );
+        },
+      );
+    });
+
+final Provider<NotificationPreferencesService>
+notificationPreferencesServiceProvider =
     Provider<NotificationPreferencesService>((ref) {
       final authService = ref.watch(authServiceProvider);
 

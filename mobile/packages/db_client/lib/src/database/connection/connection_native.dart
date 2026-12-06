@@ -327,6 +327,9 @@ const salvageableLocalOnlyTables = <String>[
   'personal_reactions',
   'personal_reposts',
   'vanished_profiles',
+  // DM push-ticket tombstones: a revocation not yet published has no other
+  // copy, and dropping it would let the revoked ticket be registered again.
+  'dm_push_ticket_revocations',
 ];
 
 /// An own retraction still waiting on a confirmed delivery or a Try again:

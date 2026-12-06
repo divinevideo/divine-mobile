@@ -1,6 +1,8 @@
 // ABOUTME: Tests for the Nostr private-key patterns and redactNostrPrivateKeys
 // ABOUTME: that the log sink and the export sanitizer share (#10385).
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -91,6 +93,21 @@ void main() {
           r'parameters: x, [[\"dm_push_ticket\",\"' + ticket + r'\"]]';
 
       expect(redactDmPushTickets(parameters), isNot(contains(ticket)));
+    });
+
+    test('removes a ticket whose JSON was escaped twice', () {
+      // A rumor JSON string inside a JSON-encoded error inside a quoted
+      // database parameter: the separator grows to `\\\",\\\"`.
+      final twice = jsonEncode(
+        jsonEncode(
+          jsonEncode([
+            ['dm_push_ticket', ticket],
+          ]),
+        ),
+      );
+      expect(twice, contains(ticket));
+
+      expect(redactDmPushTickets(twice), isNot(contains(ticket)));
     });
 
     test("removes a ticket in a Dart list's toString", () {

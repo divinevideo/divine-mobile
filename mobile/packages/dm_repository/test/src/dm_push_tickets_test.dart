@@ -1,9 +1,9 @@
 // ABOUTME: Tests the private DM push tickets an account issues to its contacts
-// ABOUTME: and stores from them, and the hashes it registers with the push
-// ABOUTME: service.
+// ABOUTME: and stores from them, who may hold one, how they are revoked, and
+// ABOUTME: the state it registers with the push service.
 
 import 'dart:async';
-import 'dart:math';
+import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -25,6 +25,8 @@ void main() {
   late AppDatabase database;
   late DmPushTicketsDao dao;
   late Set<String>? hidden;
+  late Set<String>? followed;
+  late bool mayIssue;
   late StreamController<void> hiddenChanges;
   late int now;
 
@@ -32,6 +34,8 @@ void main() {
     database = AppDatabase.test(NativeDatabase.memory());
     dao = database.dmPushTicketsDao;
     hidden = <String>{};
+    followed = <String>{};
+    mayIssue = true;
     hiddenChanges = StreamController<void>.broadcast();
     now = 1000;
   });
@@ -41,13 +45,18 @@ void main() {
     await database.close();
   });
 
-  DmPushTickets tickets({Random? random}) => DmPushTickets(
-    dao: dao,
+  DmPushTickets ticketsOver(AppDatabase db) => DmPushTickets(
+    dao: db.dmPushTicketsDao,
+    conversationsDao: db.conversationsDao,
+    outgoingDmsDao: db.outgoingDmsDao,
     hiddenPeers: (_) => hidden,
     hiddenChanges: hiddenChanges.stream,
-    random: random,
+    follows: (_, candidate) => followed?.contains(candidate),
+    mayIssue: (_) async => mayIssue,
     nowSeconds: () => now,
   );
+
+  DmPushTickets tickets() => ticketsOver(database);
 
   Event rumor({
     required String author,
@@ -65,6 +74,33 @@ void main() {
     'hello',
     createdAt: createdAt,
   );
+
+  Event selfCopy(String ticket, {String to = '', int createdAt = 900}) => rumor(
+    author: owner,
+    recipients: [if (to.isEmpty) peer else to],
+    extraTags: [
+      ['dm_push_ticket', ticket],
+    ],
+    createdAt: createdAt,
+  );
+
+  Future<void> conversation(List<String> participants, {required bool sent}) =>
+      database.conversationsDao.upsertConversation(
+        id: DmRepository.computeConversationId(participants),
+        participantPubkeys: jsonEncode(participants),
+        isGroup: participants.length > 2,
+        createdAt: 100,
+        ownerPubkey: owner,
+        currentUserHasSent: sent,
+      );
+
+  Future<List<String>> issued([String to = '']) async => [
+    for (final row in await dao.ticketsFor(
+      ownerPubkey: owner,
+      direction: DmPushTicketDirection.issued,
+    ))
+      if (to.isEmpty || row.peerPubkey == to) row.ticket,
+  ];
 
   group(DmPushTickets, () {
     group('hashOf', () {
@@ -114,17 +150,55 @@ void main() {
         ]);
 
         expect(results.toSet(), hasLength(1));
-        expect(
-          await dao.ticketsFor(
-            ownerPubkey: owner,
-            direction: DmPushTicketDirection.issued,
-          ),
-          hasLength(1),
-        );
+        expect(await issued(), hasLength(1));
       });
+
+      test(
+        'issues to a stranger, since the send itself qualifies them',
+        () async {
+          // No conversation, no follow: the reply being sent is what makes
+          // the recipient someone the account has messaged.
+          final ticket = await tickets().ticketFor(owner, peer);
+
+          expect(DmPushTickets.isValidTicket(ticket), isTrue);
+          expect(await issued(peer), equals([ticket]));
+        },
+      );
 
       test('gives the owner itself no ticket', () async {
         expect(await tickets().ticketFor(owner, owner), isNull);
+        expect(await issued(), isEmpty);
+      });
+
+      test('issues nothing while DM alerts are off or the account is a '
+          'protected minor', () async {
+        mayIssue = false;
+
+        expect(await tickets().ticketFor(owner, peer), isNull);
+        expect(await issued(), isEmpty);
+      });
+
+      test('issues nothing to a hidden peer, nor while the block list is '
+          'unknown', () async {
+        hidden = {peer};
+        expect(await tickets().ticketFor(owner, peer), isNull);
+
+        hidden = null;
+        expect(await tickets().ticketFor(owner, secondPeer), isNull);
+
+        expect(await issued(), isEmpty);
+      });
+
+      test('treats a mixed-case peer as the same lowercase peer', () async {
+        final subject = tickets();
+        final lower = await subject.ticketFor(owner, peer);
+
+        expect(
+          await subject.ticketFor(owner.toUpperCase(), peer.toUpperCase()),
+          equals(lower),
+        );
+        hidden = {peer.toUpperCase()};
+        expect(await subject.ticketFor(owner, peer), isNull);
       });
 
       test('returns the newest issued ticket, including one another device '
@@ -134,14 +208,7 @@ void main() {
         now = 3000;
         await subject.ingestRumor(
           owner,
-          rumor(
-            author: owner,
-            recipients: [peer],
-            extraTags: [
-              ['dm_push_ticket', ticketB],
-            ],
-            createdAt: 2000,
-          ),
+          selfCopy(ticketB, createdAt: 2000),
           outgoing: true,
         );
 
@@ -154,7 +221,7 @@ void main() {
       test('stores an inbound ticket as received from its author', () async {
         final subject = tickets();
 
-        await subject.ingestRumor(
+        final stored = await subject.ingestRumor(
           owner,
           rumor(
             author: peer,
@@ -166,33 +233,46 @@ void main() {
           outgoing: false,
         );
 
+        expect(stored, isTrue);
         expect(await subject.receivedFrom(owner, peer), equals(ticketA));
       });
 
       test("stores a self-copy's ticket as issued to its recipient, the same "
           'ticket the sending device used', () async {
-        final sendingDevice = tickets();
-        final issued = (await sendingDevice.ticketFor(owner, peer))!;
+        final issuedTicket = (await tickets().ticketFor(owner, peer))!;
         final otherDatabase = AppDatabase.test(NativeDatabase.memory());
         addTearDown(otherDatabase.close);
-        final otherDevice = DmPushTickets(
-          dao: otherDatabase.dmPushTicketsDao,
-          hiddenPeers: (_) => const {},
-        );
+        final otherDevice = ticketsOver(otherDatabase);
 
         await otherDevice.ingestRumor(
           owner,
-          rumor(
-            author: owner,
-            recipients: [peer],
-            extraTags: [
-              ['dm_push_ticket', issued],
-            ],
-          ),
+          selfCopy(issuedTicket),
           outgoing: true,
         );
 
-        expect(await otherDevice.ticketFor(owner, peer), equals(issued));
+        expect(await otherDevice.ticketFor(owner, peer), equals(issuedTicket));
+      });
+
+      test('writes nothing when the ticket is already stored', () async {
+        final subject = tickets();
+        expect(
+          await subject.ingestRumor(owner, selfCopy(ticketA), outgoing: true),
+          isTrue,
+        );
+
+        expect(
+          await subject.ingestRumor(
+            owner,
+            selfCopy(ticketA, createdAt: 500),
+            outgoing: true,
+          ),
+          isFalse,
+        );
+        final rows = await dao.ticketsFor(
+          ownerPubkey: owner,
+          direction: DmPushTicketDirection.issued,
+        );
+        expect(rows.single.updatedAt, equals(900));
       });
 
       test('ignores a rumor whose author does not match its direction, so a '
@@ -202,13 +282,7 @@ void main() {
         // Claims to be the owner's own message, but arrives as inbound.
         await subject.ingestRumor(
           owner,
-          rumor(
-            author: owner,
-            recipients: [forger],
-            extraTags: [
-              ['dm_push_ticket', ticketA],
-            ],
-          ),
+          selfCopy(ticketA, to: forger),
           outgoing: false,
         );
         // Claims an outgoing direction for someone else's rumor.
@@ -224,13 +298,7 @@ void main() {
           outgoing: true,
         );
 
-        expect(
-          await dao.ticketsFor(
-            ownerPubkey: owner,
-            direction: DmPushTicketDirection.issued,
-          ),
-          isEmpty,
-        );
+        expect(await issued(), isEmpty);
         expect(
           await dao.ticketsFor(
             ownerPubkey: owner,
@@ -240,7 +308,8 @@ void main() {
         );
       });
 
-      test('ignores group rumors and malformed tickets', () async {
+      test('ignores group rumors and malformed tickets, and stores a '
+          'well-formed 1:1 ticket from the same run', () async {
         final subject = tickets();
 
         await subject.ingestRumor(
@@ -265,9 +334,21 @@ void main() {
           ),
           outgoing: false,
         );
+        await subject.ingestRumor(
+          owner,
+          rumor(
+            author: forger,
+            recipients: [owner],
+            extraTags: [
+              ['dm_push_ticket', ticketB],
+            ],
+          ),
+          outgoing: false,
+        );
 
         expect(await subject.receivedFrom(owner, peer), isNull);
         expect(await subject.receivedFrom(owner, secondPeer), isNull);
+        expect(await subject.receivedFrom(owner, forger), equals(ticketB));
       });
 
       test('keeps accounts apart', () async {
@@ -283,79 +364,282 @@ void main() {
           ),
           outgoing: false,
         );
+        await subject.ingestRumor(owner, selfCopy(ticketB), outgoing: true);
 
         expect(await subject.receivedFrom(secondPeer, peer), isNull);
-        expect(await subject.ticketFor(secondPeer, peer), isNot(ticketA));
+        expect(
+          await dao.newestTicket(
+            ownerPubkey: secondPeer,
+            peerPubkey: peer,
+            direction: DmPushTicketDirection.issued,
+          ),
+          isNull,
+        );
       });
     });
 
-    group('watchRegisteredHashes', () {
+    group('qualifies', () {
+      test('a peer the account has sent a 1:1 message to qualifies', () async {
+        followed = null;
+        await conversation([owner, peer], sent: true);
+
+        expect(await tickets().qualifies(owner, peer), isTrue);
+      });
+
+      test('a peer with a send still in the queue qualifies', () async {
+        followed = null;
+        await database.outgoingDmsDao.enqueue(
+          OutgoingDm(
+            id: 'queued',
+            conversationId: DmRepository.computeConversationId([owner, peer]),
+            recipientPubkey: peer,
+            content: 'hi',
+            createdAt: 100,
+            rumorEventJson: '{}',
+            recipientWrapStatus: OutgoingWrapStatus.pending,
+            selfWrapStatus: OutgoingWrapStatus.pending,
+            queuedAt: DateTime.utc(2026, 12),
+            ownerPubkey: owner,
+          ),
+        );
+
+        expect(await tickets().qualifies(owner, peer), isTrue);
+      });
+
+      test('a peer the account follows qualifies without a conversation, '
+          'which also makes their conversation accepted', () async {
+        followed = {peer};
+
+        expect(await tickets().qualifies(owner, peer), isTrue);
+      });
+
+      test('a stranger does not qualify', () async {
+        expect(await tickets().qualifies(owner, peer), isFalse);
+      });
+
+      test('a peer whose conversation is only a request does not '
+          'qualify', () async {
+        await conversation([owner, peer], sent: false);
+
+        expect(await tickets().qualifies(owner, peer), isFalse);
+      });
+
+      test('sending in a group with a peer does not qualify them', () async {
+        await conversation([owner, peer, secondPeer], sent: true);
+
+        expect(await tickets().qualifies(owner, peer), isFalse);
+      });
+
+      test('the account itself and a hidden peer never qualify', () async {
+        followed = {peer};
+        hidden = {peer};
+
+        expect(await tickets().qualifies(owner, owner), isFalse);
+        expect(await tickets().qualifies(owner, peer), isFalse);
+      });
+
+      test('is unknown while the follow list or block list is', () async {
+        followed = null;
+        expect(await tickets().qualifies(owner, peer), isNull);
+
+        followed = {peer};
+        hidden = null;
+        expect(await tickets().qualifies(owner, peer), isNull);
+      });
+    });
+
+    group('revocation', () {
+      test('blocking a peer revokes their ticket, and a peer who qualifies '
+          'again gets a new one', () async {
+        final subject = tickets();
+        final old = (await subject.ticketFor(owner, peer))!;
+
+        hidden = {peer};
+        await subject.revokeHidden(owner);
+        expect(await issued(peer), isEmpty);
+        expect(
+          await dao.revokedHashes(owner),
+          equals({DmPushTickets.hashOf(old)}),
+        );
+
+        hidden = {};
+        final fresh = await subject.ticketFor(owner, peer);
+        expect(DmPushTickets.isValidTicket(fresh), isTrue);
+        expect(fresh, isNot(equals(old)));
+      });
+
+      test('a revoked ticket is not stored again from a self-copy', () async {
+        final subject = tickets();
+        await subject.ingestRumor(owner, selfCopy(ticketA), outgoing: true);
+        await subject.revokePeer(owner, peer);
+
+        final stored = await subject.ingestRumor(
+          owner,
+          selfCopy(ticketA, createdAt: 950),
+          outgoing: true,
+        );
+
+        expect(stored, isFalse);
+        expect(await issued(peer), isEmpty);
+      });
+
+      test('unfollowing revokes a peer the account never messaged', () async {
+        final subject = tickets();
+        followed = {peer};
+        final ticket = (await subject.ticketFor(owner, peer))!;
+
+        followed = {};
+        await subject.revokeUnlessQualified(owner, peer);
+
+        expect(await issued(peer), isEmpty);
+        expect(
+          await dao.revokedHashes(owner),
+          contains(DmPushTickets.hashOf(ticket)),
+        );
+      });
+
       test(
-        'emits the hash of every issued ticket, both devices included',
+        'unfollowing keeps the ticket of a peer the account has messaged',
         () async {
           final subject = tickets();
-          final mine = (await subject.ticketFor(owner, peer))!;
-          await subject.ingestRumor(
-            owner,
-            rumor(
-              author: owner,
-              recipients: [peer],
-              extraTags: [
-                ['dm_push_ticket', ticketB],
-              ],
-            ),
-            outgoing: true,
-          );
+          final ticket = await subject.ticketFor(owner, peer);
+          await conversation([owner, peer], sent: true);
 
-          final hashes = await subject
-              .watchRegisteredHashes(owner)
-              .firstWhere(
-                (set) => set.length == 2,
-              );
+          followed = {};
+          await subject.revokeUnlessQualified(owner, peer);
 
+          expect(await issued(peer), equals([ticket]));
+        },
+      );
+
+      test(
+        'removing the conversation revokes unless the peer is followed',
+        () async {
+          final subject = tickets();
+          final unfollowedTicket = await subject.ticketFor(owner, peer);
+          final followedTicket = await subject.ticketFor(owner, secondPeer);
+          followed = {secondPeer};
+
+          // The conversations are gone: removal deletes their rows.
+          await subject.revokeUnlessQualified(owner, peer);
+          await subject.revokeUnlessQualified(owner, secondPeer);
+
+          expect(await issued(peer), isEmpty);
+          expect(await issued(secondPeer), equals([followedTicket]));
           expect(
-            hashes,
-            equals({DmPushTickets.hashOf(mine), DmPushTickets.hashOf(ticketB)}),
+            await dao.revokedHashes(owner),
+            equals({DmPushTickets.hashOf(unfollowedTicket!)}),
           );
         },
       );
 
-      test('drops the hash of a peer the account blocks or mutes', () async {
+      test('revokes nothing while qualification is unknown', () async {
         final subject = tickets();
-        final blockedTicket = (await subject.ticketFor(owner, peer))!;
-        final keptTicket = (await subject.ticketFor(owner, secondPeer))!;
-        final emitted = <Set<String>>[];
-        final subscription = subject
-            .watchRegisteredHashes(owner)
-            .listen(emitted.add);
+        final ticket = await subject.ticketFor(owner, peer);
+
+        followed = null;
+        await subject.revokeUnlessQualified(owner, peer);
+
+        expect(await issued(peer), equals([ticket]));
+      });
+
+      test('a device revokes a ticket another device issued, and a stale '
+          'device that absorbs the revocation cannot restore it', () async {
+        // Device A minted the ticket; device B learned it from the self-copy.
+        final deviceA = tickets();
+        final ticket = (await deviceA.ticketFor(owner, peer))!;
+        final otherDatabase = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(otherDatabase.close);
+        final deviceB = ticketsOver(otherDatabase);
+        await deviceB.ingestRumor(owner, selfCopy(ticket), outgoing: true);
+
+        await deviceB.revokePeer(owner, peer);
+        final published = (await deviceB.state(owner))!;
+        expect(published.revoked, equals({DmPushTickets.hashOf(ticket)}));
+
+        // Device A reads the published revocation.
+        await deviceA.absorbRevoked(owner, published.revoked);
+
+        final stateA = (await deviceA.state(owner))!;
+        expect(stateA.active, isEmpty);
+        expect(stateA.revoked, equals(published.revoked));
+        final fresh = await deviceA.ticketFor(owner, peer);
+        expect(fresh, isNot(equals(ticket)));
+        expect(
+          await deviceA.ingestRumor(owner, selfCopy(ticket), outgoing: true),
+          isFalse,
+        );
+      });
+    });
+
+    group('state', () {
+      test('holds the hash of every active issued ticket, both devices '
+          'included, and every revoked one', () async {
+        final subject = tickets();
+        final mine = (await subject.ticketFor(owner, peer))!;
+        await subject.ingestRumor(owner, selfCopy(ticketB), outgoing: true);
+        await subject.ingestRumor(
+          owner,
+          selfCopy(ticketA, to: secondPeer),
+          outgoing: true,
+        );
+        await subject.revokePeer(owner, secondPeer);
+
+        final state = (await subject.state(owner))!;
+
+        expect(
+          state.active,
+          equals({DmPushTickets.hashOf(mine), DmPushTickets.hashOf(ticketB)}),
+        );
+        expect(state.revoked, equals({DmPushTickets.hashOf(ticketA)}));
+      });
+
+      test('revokes the tickets of a peer blocked since', () async {
+        final subject = tickets();
+        final blocked = (await subject.ticketFor(owner, peer))!;
+        final kept = (await subject.ticketFor(owner, secondPeer))!;
+
+        hidden = {peer};
+        final state = (await subject.state(owner))!;
+
+        expect(state.active, equals({DmPushTickets.hashOf(kept)}));
+        expect(state.revoked, equals({DmPushTickets.hashOf(blocked)}));
+      });
+
+      test('is unknown while the block list is', () async {
+        hidden = null;
+
+        expect(await tickets().state(owner), isNull);
+      });
+    });
+
+    group('watchState', () {
+      test('emits again when a peer is blocked, without their hash', () async {
+        final subject = tickets();
+        final blocked = (await subject.ticketFor(owner, peer))!;
+        final kept = (await subject.ticketFor(owner, secondPeer))!;
+        final emitted = <DmTicketState>[];
+        final subscription = subject.watchState(owner).listen(emitted.add);
         addTearDown(subscription.cancel);
         await pumpEventQueue();
-        expect(emitted.last, contains(DmPushTickets.hashOf(blockedTicket)));
+        expect(emitted.last.active, contains(DmPushTickets.hashOf(blocked)));
 
         hidden = {peer};
         hiddenChanges.add(null);
         await pumpEventQueue();
 
-        expect(emitted.last, equals({DmPushTickets.hashOf(keptTicket)}));
-        expect(
-          await subject.hiddenHashes(owner),
-          equals({DmPushTickets.hashOf(blockedTicket)}),
-        );
+        expect(emitted.last.active, equals({DmPushTickets.hashOf(kept)}));
       });
 
       test('emits nothing until the block list is known', () async {
+        await tickets().ticketFor(owner, peer);
         hidden = null;
-        final subject = tickets();
-        await subject.ticketFor(owner, peer);
-        final emitted = <Set<String>>[];
-        final subscription = subject
-            .watchRegisteredHashes(owner)
-            .listen(emitted.add);
+        final emitted = <DmTicketState>[];
+        final subscription = tickets().watchState(owner).listen(emitted.add);
         addTearDown(subscription.cancel);
         await pumpEventQueue();
 
         expect(emitted, isEmpty);
-        expect(await subject.hiddenHashes(owner), isNull);
       });
     });
   });

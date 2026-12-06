@@ -113,6 +113,8 @@ Future<Event> _wrap({
 void main() {
   late AppDatabase db;
   late DmPushTickets tickets;
+  late bool alertsOn;
+  late Set<String> followed;
 
   setUpAll(() {
     registerFallbackValue(Duration.zero);
@@ -122,9 +124,15 @@ void main() {
 
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
+    alertsOn = true;
+    followed = {};
     tickets = DmPushTickets(
       dao: db.dmPushTicketsDao,
+      conversationsDao: db.conversationsDao,
+      outgoingDmsDao: db.outgoingDmsDao,
       hiddenPeers: (_) => const {},
+      follows: (_, peer) => followed.contains(peer),
+      mayIssue: (_) async => alertsOn,
     );
   });
 
@@ -273,6 +281,144 @@ void main() {
           ),
           isEmpty,
         );
+      });
+    });
+
+    group('ticket issuance', () {
+      late _MockMessageService messageService;
+      late DmRepository repository;
+
+      setUp(() {
+        final client = _MockNostrClient();
+        when(() => client.connectedRelayCount).thenReturn(1);
+        when(() => client.configuredRelayCount).thenReturn(1);
+        messageService = _MockMessageService();
+        when(
+          () => messageService.canSendTo(any()),
+        ).thenAnswer((_) async => true);
+        when(
+          () => messageService.buildRumor(
+            recipientPubkey: any(named: 'recipientPubkey'),
+            content: any(named: 'content'),
+            createdAt: any(named: 'createdAt'),
+            additionalTags: any(named: 'additionalTags'),
+          ),
+        ).thenAnswer((invocation) {
+          final named = invocation.namedArguments;
+          return Event(
+            _owner,
+            EventKind.privateDirectMessage,
+            [
+              ['p', named[#recipientPubkey] as String],
+              ...named[#additionalTags] as List<List<String>>,
+            ],
+            named[#content] as String,
+            createdAt: named[#createdAt] as int?,
+          );
+        });
+        repository = DmRepository(
+          nostrClient: client,
+          messageService: messageService,
+          directMessagesDao: DirectMessagesDao(db),
+          conversationsDao: ConversationsDao(db),
+          outgoingDmsDao: OutgoingDmsDao(db),
+          userPubkey: _owner,
+          signer: LocalNostrSigner(_ownerSecret),
+          pushTickets: tickets,
+        );
+      });
+
+      Future<List<List<String>>> queuedTags(String recipient) async {
+        final result = await repository.enqueueSend(
+          recipientPubkey: recipient,
+          content: 'hi',
+        );
+        final row = await OutgoingDmsDao(db).getById(result.queuedRumorId!);
+        return Event.fromJson(
+          jsonDecode(row!.rumorEventJson) as Map<String, dynamic>,
+        ).tags;
+      }
+
+      // A confirmed send stores the conversation as one the owner sent in;
+      // a queued send alone stores none.
+      Future<void> confirmedConversationWith(String peer) =>
+          ConversationsDao(db).upsertConversation(
+            id: DmRepository.computeConversationId([_owner, peer]),
+            participantPubkeys: jsonEncode([_owner, peer]),
+            isGroup: false,
+            createdAt: _now(),
+            currentUserHasSent: true,
+            ownerPubkey: _owner,
+          );
+
+      Future<List<DmPushTicketRow>> issued() => db.dmPushTicketsDao.ticketsFor(
+        ownerPubkey: _owner,
+        direction: DmPushTicketDirection.issued,
+      );
+
+      test('a first message to a stranger carries a ticket, and sending it '
+          'makes them someone who qualifies', () async {
+        final tags = await queuedTags(_peer);
+
+        final ticket = (await issued()).single.ticket;
+        expect(tags, contains(equals(['dm_push_ticket', ticket])));
+        expect(await tickets.qualifies(_owner, _peer), isTrue);
+        await tickets.revokeUnlessQualified(_owner, _peer);
+        expect(await db.dmPushTicketsDao.revokedHashes(_owner), isEmpty);
+      });
+
+      test('a message to yourself carries no ticket', () async {
+        final tags = await queuedTags(_owner);
+
+        expect(tags.map((tag) => tag.first), isNot(contains('dm_push_ticket')));
+        expect(await issued(), isEmpty);
+      });
+
+      test('nothing is attached while DM alerts are off', () async {
+        alertsOn = false;
+
+        final tags = await queuedTags(_peer);
+
+        expect(tags.map((tag) => tag.first), isNot(contains('dm_push_ticket')));
+        expect(await issued(), isEmpty);
+      });
+
+      test('removing the conversation with a peer the account does not follow '
+          'revokes their ticket, and a followed peer keeps theirs', () async {
+        await queuedTags(_peer);
+        await queuedTags(_forger);
+        await confirmedConversationWith(_peer);
+        await confirmedConversationWith(_forger);
+        final rows = await issued();
+        final peerTicket = rows.singleWhere((r) => r.peerPubkey == _peer);
+        final forgerTicket = rows.singleWhere((r) => r.peerPubkey == _forger);
+        followed = {_forger};
+
+        await repository.removeConversations([
+          DmRepository.computeConversationId([_owner, _peer]),
+          DmRepository.computeConversationId([_owner, _forger]),
+        ]);
+
+        expect(
+          (await issued()).map((row) => row.ticket),
+          equals([forgerTicket.ticket]),
+        );
+        expect(
+          await db.dmPushTicketsDao.revokedHashes(_owner),
+          equals({DmPushTickets.hashOf(peerTicket.ticket)}),
+        );
+      });
+
+      test('removing one conversation revokes the same way', () async {
+        await queuedTags(_peer);
+        await confirmedConversationWith(_peer);
+
+        await repository.removeConversation(
+          DmRepository.computeConversationId([_owner, _peer]),
+        );
+
+        expect(await issued(), isEmpty);
+        expect(await db.dmPushTicketsDao.revokedHashes(_owner), hasLength(1));
       });
     });
 

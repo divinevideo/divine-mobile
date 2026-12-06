@@ -923,6 +923,110 @@ void main() {
         expect((lookup as DmWrapFound).messageId, equals('cold-key-rumor'));
       },
     );
+
+    const contact =
+        '3333333333333333333333333333333333333333333333333333333333333333';
+    const messaged =
+        '4444444444444444444444444444444444444444444444444444444444444444';
+
+    Future<void> issue(String peer, String ticket) =>
+        database.dmPushTicketsDao.store(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.issued,
+          ticket: ticket,
+          updatedAt: 100,
+        );
+
+    Future<Set<String>> revokedOnce() => database.dmPushTicketsDao
+        .watchRevokedHashes(testPubkey)
+        .firstWhere((hashes) => hashes.isNotEmpty)
+        .timeout(const Duration(seconds: 10));
+
+    Future<List<String>> issuedTo(String peer) async => [
+      for (final row in await database.dmPushTicketsDao.issuedTo(
+        ownerPubkey: testPubkey,
+        peerPubkey: peer,
+      ))
+        row.ticket,
+    ];
+
+    test('blocking a contact revokes their ticket', () async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      await issue(contact, '1' * 64);
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+
+      await container
+          .read(contentBlocklistRepositoryProvider)
+          .blockUser(contact);
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('1' * 64)}),
+      );
+      expect(await issuedTo(contact), isEmpty);
+    });
+
+    test('unfollowing revokes the ticket of a contact the account never '
+        'messaged, and keeps one it messaged', () async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      // A device that already drained its DM history once.
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+      await issue(contact, '1' * 64);
+      await issue(messaged, '2' * 64);
+      await database.conversationsDao.upsertConversation(
+        id: DmRepository.computeConversationId([testPubkey, messaged]),
+        participantPubkeys: '["$testPubkey","$messaged"]',
+        isGroup: false,
+        createdAt: 100,
+        currentUserHasSent: true,
+        ownerPubkey: testPubkey,
+      );
+      final follows = _MockFollowRepository();
+      final following = StreamController<List<String>>.broadcast();
+      addTearDown(following.close);
+      var current = const <String>[contact, messaged];
+      when(() => follows.isInitialized).thenReturn(true);
+      when(() => follows.followingPubkeys).thenAnswer((_) => current);
+      when(
+        () => follows.followingStream,
+      ).thenAnswer((_) => following.stream);
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        followRepository: follows,
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+
+      // Unfollows are watched once the initial history drain completed,
+      // which is when the ticket state first reaches the publisher.
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+      current = const [];
+      following.add(current);
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('1' * 64)}),
+      );
+      expect(await issuedTo(contact), isEmpty);
+      expect(await issuedTo(messaged), equals(['2' * 64]));
+    });
   });
 }
 

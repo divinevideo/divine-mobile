@@ -326,7 +326,8 @@ void main() {
 
         container.read(dmTicketHashFeedProvider).add((
           owner: owner,
-          hashes: {'h1'},
+          active: {'h1'},
+          revoked: {'t1'},
         ));
         final late = await container
             .read(dmTicketHashFeedProvider)
@@ -334,7 +335,8 @@ void main() {
             .first;
 
         expect(late.owner, equals(owner));
-        expect(late.hashes, equals({'h1'}));
+        expect(late.active, equals({'h1'}));
+        expect(late.revoked, equals({'t1'}));
       },
     );
   });

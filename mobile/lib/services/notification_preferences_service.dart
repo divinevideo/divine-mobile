@@ -288,11 +288,40 @@ class HiveNotificationPreferencesStore implements NotificationPreferencesStore {
   static String _createdAtKey(String pubkey) => '$_createdAtPrefix$pubkey';
 }
 
-/// The DM push-ticket hashes one account registers.
-typedef DmTicketHashes = ({String owner, Set<String> hashes});
+/// The DM push-ticket state one account registers: the hashes of its active
+/// tickets and of every ticket it revoked, and whether the account is a
+/// confirmed protected minor, which registers none.
+typedef DmTicketHashes = ({
+  String owner,
+  Set<String> active,
+  Set<String> revoked,
+  bool restricted,
+});
+
+/// Ticket hashes as published in, or read from, the encrypted kind-3083
+/// preferences: `dmTicketHashes` and `dmTicketRevokedHashes`.
+typedef DmTicketPublished = ({Set<String> active, Set<String> revoked});
+
+/// One account's local ticket state, as the DM repository reports it.
+typedef DmTicketFeed = ({
+  String owner,
+  Set<String> active,
+  Set<String> revoked,
+});
 
 /// Where the DM push-ticket hashes registered in the encrypted kind-3083
 /// preferences come from, and how they are published.
+///
+/// Only a ticket publish carries the ticket fields. The ordinary consent path
+/// publishes preferences without them and never waits on a ticket read: a
+/// kind 3083 without the fields leaves the push service's registration as it
+/// was.
+///
+/// A ticket publish fails closed. It reads the account's latest published
+/// ticket state first and publishes `(published ∪ local active) − (published
+/// ∪ local revoked)` with the union of the revoked hashes, so no device erases
+/// another's tickets and a stale device cannot restore a revoked one. When the
+/// published state cannot be read, nothing is published.
 ///
 /// Hashes are not secrets the way tickets are, but they identify an account's
 /// contacts to the push service, so they never reach a log either.
@@ -300,53 +329,74 @@ class DmTicketRegistration {
   /// Creates the registration source.
   const DmTicketRegistration({
     required this.registeredHashes,
-    required this.hiddenHashes,
+    required this.localState,
+    required this.absorbRevoked,
     required this.readPublished,
     required this.publish,
     this.debounce = const Duration(seconds: 5),
     this.maxRetries = 3,
   });
 
-  /// Emits the hashes an account registers whenever they change. It must not
-  /// emit for an account before its initial DM history drain completes; see
+  /// Emits an account's ticket state whenever it changes. It must not emit
+  /// for an account before its initial DM history drain completes; see
   /// [afterHistoryDrain].
   final Stream<DmTicketHashes> registeredHashes;
 
-  /// The hashes of tickets the account issued to peers it blocks or mutes, or
-  /// `null` while that is not known.
-  final Future<Set<String>?> Function(String owner) hiddenHashes;
+  /// The account's current local ticket state, after revoking the tickets of
+  /// peers it blocks or mutes, or `null` while that is not known.
+  final Future<DmTicketPublished?> Function(String owner) localState;
 
-  /// The hashes in the account's latest published kind-3083, an empty set when
-  /// it has none, or `null` when it could not be read or decrypted.
-  final Future<Set<String>?> Function(String owner) readPublished;
+  /// Records the hashes other devices revoked, so this device never issues,
+  /// stores or registers those tickets again.
+  final Future<void> Function(String owner, Set<String> revoked) absorbRevoked;
 
-  /// Publishes [preferences] with [hashes], sorted; `true` once a relay
-  /// confirmed it.
+  /// The ticket state of the account's latest published kind 3083 that
+  /// carries one, empty when there is none, or `null` when it could not be
+  /// read or decrypted.
+  final Future<DmTicketPublished?> Function(String owner) readPublished;
+
+  /// Publishes [preferences] with [tickets]; `true` once a relay confirmed
+  /// it.
   final Future<bool> Function(
     String owner,
     NotificationPreferences preferences,
-    List<String> hashes,
+    DmTicketPublished tickets,
   )
   publish;
 
   /// How long a change settles before it is published.
   final Duration debounce;
 
-  /// How many times a failed republish is retried, [debounce] apart.
+  /// How many times a failed ticket publish is retried, [debounce] apart.
   final int maxRetries;
 
-  /// [hashes] of [owner], from the moment [historyDrained] first reports
+  /// [states] of [owner], from the moment [historyDrained] first reports
   /// `true`.
-  static Stream<DmTicketHashes> afterHistoryDrain({
+  static Stream<DmTicketFeed> afterHistoryDrain({
     required String owner,
     required Stream<bool> historyDrained,
-    required Stream<Set<String>> hashes,
+    required Stream<DmTicketPublished> states,
   }) => historyDrained
       .where((drained) => drained)
       .take(1)
       .asyncExpand(
-        (_) => hashes.map((set) => (owner: owner, hashes: set)),
+        (_) => states.map(
+          (state) =>
+              (owner: owner, active: state.active, revoked: state.revoked),
+        ),
       );
+}
+
+/// How a ticket publish ended.
+enum _TicketOutcome {
+  /// The published state already matched; nothing was sent.
+  unchanged,
+
+  /// A new kind 3083 was confirmed.
+  published,
+
+  /// Nothing was published; the attempt is retried.
+  failed,
 }
 
 enum NotificationPreferencesSyncOutcome {
@@ -392,28 +442,37 @@ class NotificationPreferencesService {
   final DmTicketRegistration? _dmTickets;
   StreamSubscription<DmTicketHashes>? _ticketSubscription;
 
-  /// The latest hashes each account registers, once its history drained.
-  final _localTicketHashes = <String, Set<String>>{};
+  /// The latest ticket state of each account, once its history drained.
+  final _localTicketStates = <String, DmTicketHashes>{};
 
-  /// The local hashes last included in a delivered publish, per account.
-  final _deliveredTicketHashes = <String, Set<String>>{};
+  /// The local state last covered by a delivered ticket publish, per account.
+  final _deliveredTicketStates = <String, DmTicketHashes>{};
   final _ticketTimers = <String, Timer>{};
+
+  /// Accounts whose ticket publish ran out of quick retries; the next
+  /// readiness-driven drain tries again.
+  final _ticketsPending = <String>{};
+
+  static bool _sameSet(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
+
+  static bool _sameTicketState(DmTicketHashes a, DmTicketHashes b) =>
+      a.restricted == b.restricted &&
+      _sameSet(a.active, b.active) &&
+      _sameSet(a.revoked, b.revoked);
 
   void _ticketHashesChanged(DmTicketHashes update) {
     if (_disposed) return;
-    _localTicketHashes[update.owner] = update.hashes;
-    final delivered = _deliveredTicketHashes[update.owner];
-    if (delivered != null &&
-        delivered.length == update.hashes.length &&
-        delivered.containsAll(update.hashes)) {
-      return;
-    }
+    _localTicketStates[update.owner] = update;
+    final delivered = _deliveredTicketStates[update.owner];
+    if (delivered != null && _sameTicketState(delivered, update)) return;
     _scheduleTicketPublish(update.owner, attempt: 0);
   }
 
   void _scheduleTicketPublish(String pubkey, {required int attempt}) {
     final dmTickets = _dmTickets;
     if (dmTickets == null || _disposed) return;
+    if (!_localTicketStates.containsKey(pubkey)) return;
     _ticketTimers.remove(pubkey)?.cancel();
     _ticketTimers[pubkey] = Timer(dmTickets.debounce, () {
       _ticketTimers.remove(pubkey);
@@ -421,25 +480,18 @@ class NotificationPreferencesService {
     });
   }
 
-  /// Republishes the preferences with the current hashes, while DM alerts are
-  /// on. Never throws; a failure is retried [DmTicketRegistration.maxRetries]
-  /// times.
+  /// Publishes the account's ticket state. Never throws; a failure is retried
+  /// [DmTicketRegistration.maxRetries] times, then left to the next
+  /// readiness-driven drain.
   Future<void> _republishTicketHashes(
     String pubkey, {
     required int attempt,
   }) async {
     bool isCurrent() => !_disposed && _currentPubkey() == pubkey;
-    var delivered = false;
-    NotificationPreferences? preferences;
+    var outcome = _TicketOutcome.failed;
     try {
       if (!isCurrent()) return;
-      final loaded = preferences = await loadPreferences();
-      // With DM alerts off nothing registers; enabling them publishes the set.
-      if (!isCurrent() || !loaded.directMessagesEnabled) return;
-      delivered = await _serializePublication(
-        pubkey,
-        () => _deliver(pubkey, loaded, skipUnchanged: true),
-      );
+      outcome = await _deliverTickets(pubkey, isCurrent);
     } on Object catch (error) {
       Log.warning(
         'Push ticket registration failed: ${error.runtimeType}',
@@ -447,18 +499,89 @@ class NotificationPreferencesService {
         category: LogCategory.system,
       );
     }
-    if (delivered || !isCurrent()) return;
-    // A newer change already has its own publish scheduled.
-    if (_ticketTimers.containsKey(pubkey)) return;
-    if (attempt < _dmTickets!.maxRetries) {
-      _scheduleTicketPublish(pubkey, attempt: attempt + 1);
-      return;
+    if (!isCurrent()) return;
+    switch (outcome) {
+      case _TicketOutcome.unchanged:
+        _ticketsPending.remove(pubkey);
+      case _TicketOutcome.published:
+        _ticketsPending.remove(pubkey);
+        // Another device may have published from the same read at the same
+        // time and dropped this one's changes. Read once more after the
+        // debounce; an unchanged state ends there.
+        if (!_ticketTimers.containsKey(pubkey)) {
+          _scheduleTicketPublish(pubkey, attempt: 0);
+        }
+      case _TicketOutcome.failed:
+        // A newer change already has its own publish scheduled.
+        if (_ticketTimers.containsKey(pubkey)) return;
+        if (attempt < _dmTickets!.maxRetries) {
+          _scheduleTicketPublish(pubkey, attempt: attempt + 1);
+        } else {
+          _ticketsPending.add(pubkey);
+        }
     }
-    // Out of quick retries, which can happen before the session is ready.
-    // Hand over to the dirty outbox, which the readiness-driven drain retries.
-    if (preferences == null) return;
-    await _markDirty(pubkey, preferences);
-    if (isCurrent()) _onStillDirty?.call(pubkey);
+  }
+
+  /// Publishes the ticket state of [pubkey] with its current preferences:
+  /// the union of the published and local active hashes, minus the union of
+  /// the revoked ones, which are published too. A confirmed protected minor
+  /// publishes no active hash.
+  ///
+  /// Fails closed: when the published state or the block list cannot be
+  /// read, nothing is published. With DM alerts off only a new revocation or
+  /// a protected-minor state is published; the active set waits for alerts to
+  /// come back on.
+  Future<_TicketOutcome> _deliverTickets(
+    String pubkey,
+    bool Function() isCurrent,
+  ) async {
+    final dmTickets = _dmTickets!;
+    final tracked = _localTicketStates[pubkey];
+    if (tracked == null) return _TicketOutcome.unchanged;
+    final preferences = await loadPreferences();
+    if (!isCurrent()) return _TicketOutcome.failed;
+    final delivered = _deliveredTicketStates[pubkey];
+    final newRevocations =
+        !(delivered?.revoked.containsAll(tracked.revoked) ??
+            tracked.revoked.isEmpty);
+    if (!preferences.directMessagesEnabled &&
+        !tracked.restricted &&
+        !newRevocations) {
+      return _TicketOutcome.unchanged;
+    }
+    final published = await dmTickets.readPublished(pubkey);
+    if (published == null || !isCurrent()) return _TicketOutcome.failed;
+    await dmTickets.absorbRevoked(pubkey, published.revoked);
+    final local = await dmTickets.localState(pubkey);
+    if (local == null || !isCurrent()) return _TicketOutcome.failed;
+    final restricted = _localTicketStates[pubkey]?.restricted ?? false;
+    final revoked = {...published.revoked, ...local.revoked};
+    final active = restricted
+        ? <String>{}
+        : ({...published.active, ...local.active}..removeAll(revoked));
+    final covered = (
+      owner: pubkey,
+      active: local.active,
+      revoked: local.revoked,
+      restricted: restricted,
+    );
+    if (_sameSet(active, published.active) &&
+        _sameSet(revoked, published.revoked)) {
+      _deliveredTicketStates[pubkey] = covered;
+      return _TicketOutcome.unchanged;
+    }
+    final sent = await _serializePublication(pubkey, () async {
+      if (!isCurrent()) return false;
+      final latest = await loadPreferences();
+      if (!isCurrent()) return false;
+      return dmTickets.publish(pubkey, latest, (
+        active: active,
+        revoked: revoked,
+      ));
+    });
+    if (!sent) return _TicketOutcome.failed;
+    _deliveredTicketStates[pubkey] = covered;
+    return _TicketOutcome.published;
   }
 
   /// Runs [publish] after any publication already running for [pubkey], so
@@ -486,57 +609,6 @@ class NotificationPreferencesService {
       }),
     );
     return result;
-  }
-
-  /// Publishes [preferences] with the registered DM push-ticket hashes.
-  ///
-  /// The hashes are the union of this device's set and the latest published
-  /// list, minus blocked and muted peers, so two devices never erase each
-  /// other's tickets. They are carried with DM alerts off too: each 3083
-  /// replaces the last, so a publish without them would drop the other
-  /// devices' tickets, and re-enabling alerts would read back an empty list.
-  ///
-  /// Fails closed whatever the alert setting: when the published list cannot
-  /// be read, nothing is published and the preferences stay dirty for the
-  /// readiness-driven retry, since publishing without the read-back would
-  /// erase tickets this device never saw. With alerts on, an unknown block
-  /// list holds the publish too.
-  ///
-  /// With [skipUnchanged], a hash set equal to the published one is recorded
-  /// as delivered without publishing: kind 3083 is a regular event, so an
-  /// unchanged republish on every launch would only pile up events.
-  Future<bool> _deliver(
-    String pubkey,
-    NotificationPreferences preferences, {
-    bool skipUnchanged = false,
-  }) async {
-    final dmTickets = _dmTickets;
-    if (dmTickets == null) return _publishPreferences(pubkey, preferences);
-    final local = _localTicketHashes[pubkey];
-    final published = await dmTickets.readPublished(pubkey);
-    if (published == null) return false;
-    // With alerts off an unknown block list holds nothing back: no alert can
-    // fire, and the union adds no hash the published list lacked, because
-    // the local set is only known once the block list was. With alerts on it
-    // must be known, so a blocked contact's hash is removed.
-    final hidden =
-        await dmTickets.hiddenHashes(pubkey) ??
-        (preferences.directMessagesEnabled ? null : const <String>{});
-    if (hidden == null) return false;
-    final hashes = {...published, ...?local}..removeAll(hidden);
-    if (skipUnchanged &&
-        hashes.length == published.length &&
-        hashes.containsAll(published)) {
-      if (local != null) _deliveredTicketHashes[pubkey] = local;
-      return true;
-    }
-    final delivered = await dmTickets.publish(
-      pubkey,
-      preferences,
-      hashes.toList()..sort(),
-    );
-    if (delivered && local != null) _deliveredTicketHashes[pubkey] = local;
-    return delivered;
   }
 
   final AccountPreferenceStore? _accountPreferences;
@@ -634,6 +706,7 @@ class NotificationPreferencesService {
       timer.cancel();
     }
     _ticketTimers.clear();
+    _ticketsPending.clear();
   }
 
   final NotificationPreferencesStore _store;
@@ -864,7 +937,12 @@ class NotificationPreferencesService {
 
   Future<NotificationPreferencesSyncOutcome> syncDirtyPreferencesForPubkey(
     String pubkey,
-  ) => _publishAndClearDirtyPreferences(pubkey);
+  ) {
+    if (_ticketsPending.remove(pubkey)) {
+      _scheduleTicketPublish(pubkey, attempt: 0);
+    }
+    return _publishAndClearDirtyPreferences(pubkey);
+  }
 
   Future<NotificationPreferencesSyncOutcome> _publishAndClearDirtyPreferences(
     String pubkey, {
@@ -931,9 +1009,15 @@ class NotificationPreferencesService {
     _PreferenceDeliveryIntent? intent,
   ) async {
     if (!(intent?.delivered ?? false)) {
-      final published = await _deliver(pubkey, preferences);
+      final published = await _publishPreferences(pubkey, preferences);
       if (!published || !isCurrent()) {
         return NotificationPreferencesSyncOutcome.stillDirty;
+      }
+      // Consent publishes carry no ticket fields. With DM alerts on, follow
+      // with a ticket publish, which is what registers them again after alerts
+      // come back on.
+      if (preferences.directMessagesEnabled) {
+        _scheduleTicketPublish(pubkey, attempt: 0);
       }
       // A cleanup/read failure must not repeat an already accepted delivery,
       // including an equal explicit choice queued while this delivery ran.

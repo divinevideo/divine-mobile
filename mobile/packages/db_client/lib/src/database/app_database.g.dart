@@ -25645,6 +25645,294 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
   }
 }
 
+class $DmPushTicketRevocationsTable extends DmPushTicketRevocations
+    with TableInfo<$DmPushTicketRevocationsTable, DmPushTicketRevocationRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DmPushTicketRevocationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ticketHashMeta = const VerificationMeta(
+    'ticketHash',
+  );
+  @override
+  late final GeneratedColumn<String> ticketHash = GeneratedColumn<String>(
+    'ticket_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revokedAtMeta = const VerificationMeta(
+    'revokedAt',
+  );
+  @override
+  late final GeneratedColumn<int> revokedAt = GeneratedColumn<int>(
+    'revoked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [ownerPubkey, ticketHash, revokedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_push_ticket_revocations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DmPushTicketRevocationRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerPubkeyMeta);
+    }
+    if (data.containsKey('ticket_hash')) {
+      context.handle(
+        _ticketHashMeta,
+        ticketHash.isAcceptableOrUnknown(data['ticket_hash']!, _ticketHashMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ticketHashMeta);
+    }
+    if (data.containsKey('revoked_at')) {
+      context.handle(
+        _revokedAtMeta,
+        revokedAt.isAcceptableOrUnknown(data['revoked_at']!, _revokedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_revokedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, ticketHash};
+  @override
+  DmPushTicketRevocationRow map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmPushTicketRevocationRow(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      ticketHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ticket_hash'],
+      )!,
+      revokedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revoked_at'],
+      )!,
+    );
+  }
+
+  @override
+  $DmPushTicketRevocationsTable createAlias(String alias) {
+    return $DmPushTicketRevocationsTable(attachedDatabase, alias);
+  }
+}
+
+class DmPushTicketRevocationRow extends DataClass
+    implements Insertable<DmPushTicketRevocationRow> {
+  final String ownerPubkey;
+
+  /// The hash the push service registers for the ticket, as `DmPushTickets`
+  /// computes it: 22 unpadded base64url characters.
+  final String ticketHash;
+
+  /// Unix seconds when this device first recorded the revocation.
+  final int revokedAt;
+  const DmPushTicketRevocationRow({
+    required this.ownerPubkey,
+    required this.ticketHash,
+    required this.revokedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['ticket_hash'] = Variable<String>(ticketHash);
+    map['revoked_at'] = Variable<int>(revokedAt);
+    return map;
+  }
+
+  DmPushTicketRevocationsCompanion toCompanion(bool nullToAbsent) {
+    return DmPushTicketRevocationsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      ticketHash: Value(ticketHash),
+      revokedAt: Value(revokedAt),
+    );
+  }
+
+  factory DmPushTicketRevocationRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmPushTicketRevocationRow(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      ticketHash: serializer.fromJson<String>(json['ticketHash']),
+      revokedAt: serializer.fromJson<int>(json['revokedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'ticketHash': serializer.toJson<String>(ticketHash),
+      'revokedAt': serializer.toJson<int>(revokedAt),
+    };
+  }
+
+  DmPushTicketRevocationRow copyWith({
+    String? ownerPubkey,
+    String? ticketHash,
+    int? revokedAt,
+  }) => DmPushTicketRevocationRow(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    ticketHash: ticketHash ?? this.ticketHash,
+    revokedAt: revokedAt ?? this.revokedAt,
+  );
+  DmPushTicketRevocationRow copyWithCompanion(
+    DmPushTicketRevocationsCompanion data,
+  ) {
+    return DmPushTicketRevocationRow(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      ticketHash: data.ticketHash.present
+          ? data.ticketHash.value
+          : this.ticketHash,
+      revokedAt: data.revokedAt.present ? data.revokedAt.value : this.revokedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRevocationRow(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('revokedAt: $revokedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerPubkey, ticketHash, revokedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmPushTicketRevocationRow &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.ticketHash == this.ticketHash &&
+          other.revokedAt == this.revokedAt);
+}
+
+class DmPushTicketRevocationsCompanion
+    extends UpdateCompanion<DmPushTicketRevocationRow> {
+  final Value<String> ownerPubkey;
+  final Value<String> ticketHash;
+  final Value<int> revokedAt;
+  final Value<int> rowid;
+  const DmPushTicketRevocationsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.ticketHash = const Value.absent(),
+    this.revokedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmPushTicketRevocationsCompanion.insert({
+    required String ownerPubkey,
+    required String ticketHash,
+    required int revokedAt,
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       ticketHash = Value(ticketHash),
+       revokedAt = Value(revokedAt);
+  static Insertable<DmPushTicketRevocationRow> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? ticketHash,
+    Expression<int>? revokedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (ticketHash != null) 'ticket_hash': ticketHash,
+      if (revokedAt != null) 'revoked_at': revokedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmPushTicketRevocationsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? ticketHash,
+    Value<int>? revokedAt,
+    Value<int>? rowid,
+  }) {
+    return DmPushTicketRevocationsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      ticketHash: ticketHash ?? this.ticketHash,
+      revokedAt: revokedAt ?? this.revokedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (ticketHash.present) {
+      map['ticket_hash'] = Variable<String>(ticketHash.value);
+    }
+    if (revokedAt.present) {
+      map['revoked_at'] = Variable<int>(revokedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmPushTicketRevocationsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('ticketHash: $ticketHash, ')
+          ..write('revokedAt: $revokedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -25721,6 +26009,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $DmPushTicketEntriesTable dmPushTicketEntries =
       $DmPushTicketEntriesTable(this);
+  late final $DmPushTicketRevocationsTable dmPushTicketRevocations =
+      $DmPushTicketRevocationsTable(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -25953,6 +26243,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     challengeOwners,
     challengeRecords,
     dmPushTicketEntries,
+    dmPushTicketRevocations,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,
@@ -38417,6 +38708,191 @@ typedef $$DmPushTicketEntriesTableProcessedTableManager =
       DmPushTicketRow,
       PrefetchHooks Function()
     >;
+typedef $$DmPushTicketRevocationsTableCreateCompanionBuilder =
+    DmPushTicketRevocationsCompanion Function({
+      required String ownerPubkey,
+      required String ticketHash,
+      required int revokedAt,
+      Value<int> rowid,
+    });
+typedef $$DmPushTicketRevocationsTableUpdateCompanionBuilder =
+    DmPushTicketRevocationsCompanion Function({
+      Value<String> ownerPubkey,
+      Value<String> ticketHash,
+      Value<int> revokedAt,
+      Value<int> rowid,
+    });
+
+class $$DmPushTicketRevocationsTableFilterComposer
+    extends Composer<_$AppDatabase, $DmPushTicketRevocationsTable> {
+  $$DmPushTicketRevocationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revokedAt => $composableBuilder(
+    column: $table.revokedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$DmPushTicketRevocationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DmPushTicketRevocationsTable> {
+  $$DmPushTicketRevocationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revokedAt => $composableBuilder(
+    column: $table.revokedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$DmPushTicketRevocationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DmPushTicketRevocationsTable> {
+  $$DmPushTicketRevocationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get ticketHash => $composableBuilder(
+    column: $table.ticketHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revokedAt =>
+      $composableBuilder(column: $table.revokedAt, builder: (column) => column);
+}
+
+class $$DmPushTicketRevocationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DmPushTicketRevocationsTable,
+          DmPushTicketRevocationRow,
+          $$DmPushTicketRevocationsTableFilterComposer,
+          $$DmPushTicketRevocationsTableOrderingComposer,
+          $$DmPushTicketRevocationsTableAnnotationComposer,
+          $$DmPushTicketRevocationsTableCreateCompanionBuilder,
+          $$DmPushTicketRevocationsTableUpdateCompanionBuilder,
+          (
+            DmPushTicketRevocationRow,
+            BaseReferences<
+              _$AppDatabase,
+              $DmPushTicketRevocationsTable,
+              DmPushTicketRevocationRow
+            >,
+          ),
+          DmPushTicketRevocationRow,
+          PrefetchHooks Function()
+        > {
+  $$DmPushTicketRevocationsTableTableManager(
+    _$AppDatabase db,
+    $DmPushTicketRevocationsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DmPushTicketRevocationsTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$DmPushTicketRevocationsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DmPushTicketRevocationsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerPubkey = const Value.absent(),
+                Value<String> ticketHash = const Value.absent(),
+                Value<int> revokedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketRevocationsCompanion(
+                ownerPubkey: ownerPubkey,
+                ticketHash: ticketHash,
+                revokedAt: revokedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerPubkey,
+                required String ticketHash,
+                required int revokedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => DmPushTicketRevocationsCompanion.insert(
+                ownerPubkey: ownerPubkey,
+                ticketHash: ticketHash,
+                revokedAt: revokedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$DmPushTicketRevocationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DmPushTicketRevocationsTable,
+      DmPushTicketRevocationRow,
+      $$DmPushTicketRevocationsTableFilterComposer,
+      $$DmPushTicketRevocationsTableOrderingComposer,
+      $$DmPushTicketRevocationsTableAnnotationComposer,
+      $$DmPushTicketRevocationsTableCreateCompanionBuilder,
+      $$DmPushTicketRevocationsTableUpdateCompanionBuilder,
+      (
+        DmPushTicketRevocationRow,
+        BaseReferences<
+          _$AppDatabase,
+          $DmPushTicketRevocationsTable,
+          DmPushTicketRevocationRow
+        >,
+      ),
+      DmPushTicketRevocationRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -38513,4 +38989,9 @@ class $AppDatabaseManager {
       $$ChallengeRecordsTableTableManager(_db, _db.challengeRecords);
   $$DmPushTicketEntriesTableTableManager get dmPushTicketEntries =>
       $$DmPushTicketEntriesTableTableManager(_db, _db.dmPushTicketEntries);
+  $$DmPushTicketRevocationsTableTableManager get dmPushTicketRevocations =>
+      $$DmPushTicketRevocationsTableTableManager(
+        _db,
+        _db.dmPushTicketRevocations,
+      );
 }

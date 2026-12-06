@@ -2525,3 +2525,38 @@ class DmPushTicketEntries extends Table {
   @override
   Set<Column> get primaryKey => {ownerPubkey, peerPubkey, direction, ticket};
 }
+
+/// The hash of a DM push ticket the account revoked: a tombstone.
+///
+/// Revoking a ticket deletes its `issued` row from [DmPushTicketEntries] and
+/// keeps its hash here. The account publishes these hashes as
+/// `dmTicketRevokedHashes` in its encrypted push preferences, so no device can
+/// register the ticket again, and a later self-copy, the upgrade backfill or a
+/// handoff cannot bring it back on this device. Hashes other devices revoked
+/// are recorded here too once read from the published preferences.
+///
+/// Retention: unbounded on purpose while the account is on the device. The
+/// published tombstone list only grows, and this table holds no more than it
+/// does: one row per ticket the account revoked by blocking, muting,
+/// unfollowing or removing a conversation. `DmPushTicketsDao.clearAllForUser`
+/// deletes an account's rows when it is removed from the device, and
+/// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
+/// longer knows. Salvage copies the table: a revocation not yet published has
+/// no other copy.
+@DataClassName('DmPushTicketRevocationRow')
+class DmPushTicketRevocations extends Table {
+  @override
+  String get tableName => 'dm_push_ticket_revocations';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+
+  /// The hash the push service registers for the ticket, as `DmPushTickets`
+  /// computes it: 22 unpadded base64url characters.
+  TextColumn get ticketHash => text().named('ticket_hash')();
+
+  /// Unix seconds when this device first recorded the revocation.
+  IntColumn get revokedAt => integer().named('revoked_at')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, ticketHash};
+}

@@ -1313,45 +1313,80 @@ void main() {
     });
 
     group('updatePreferences', () {
-      test('registers DM push-ticket hashes in the encrypted payload when '
-          'given', () async {
-        final fakeEvent = _FakeEvent();
-        when(
-          () => mockAuthService.createAndSignEvent(
-            kind: PushNotificationService.pushPreferencesKind,
-            content: encryptedPayload,
-            tags: any(named: 'tags'),
-            createdAt: any(named: 'createdAt'),
-          ),
-        ).thenAnswer((_) async => fakeEvent);
-        when(
-          () => mockNostrClient.publishEventAwaitOk(
-            fakeEvent,
-            targetRelays: any(named: 'targetRelays'),
-            timeout: any(named: 'timeout'),
-          ),
-        ).thenAnswer((_) async => acceptedOutcome(fakeEvent));
+      group('DM push-ticket fields', () {
+        Future<Map<String, dynamic>> payloadOf(
+          Future<bool> Function(PushNotificationService) update,
+        ) async {
+          final fakeEvent = _FakeEvent();
+          when(
+            () => mockAuthService.createAndSignEvent(
+              kind: PushNotificationService.pushPreferencesKind,
+              content: encryptedPayload,
+              tags: any(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          ).thenAnswer((_) async => fakeEvent);
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              fakeEvent,
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((_) async => acceptedOutcome(fakeEvent));
 
-        await buildService().updatePreferences(
-          const NotificationPreferences(directMessagesEnabled: true),
-          dmTicketHashes: const ['h1', 'h2'],
+          await update(buildService());
+
+          final plaintext =
+              verify(
+                    () => mockNostrSigner.nip44Encrypt(
+                      testEnvironment.pushServicePubkey,
+                      captureAny(),
+                    ),
+                  ).captured.single
+                  as String;
+          return jsonDecode(plaintext) as Map<String, dynamic>;
+        }
+
+        test(
+          'a ticket publish carries the active and revoked hashes',
+          () async {
+            final payload = await payloadOf(
+              (service) => service.updatePreferences(
+                const NotificationPreferences(directMessagesEnabled: true),
+                dmTickets: (active: {'h2', 'h1'}, revoked: {'t1'}),
+              ),
+            );
+
+            expect(payload['dmTicketHashes'], equals(['h1', 'h2']));
+            expect(payload['dmTicketRevokedHashes'], equals(['t1']));
+          },
         );
 
-        final plaintext =
-            verify(
-                  () => mockNostrSigner.nip44Encrypt(
-                    testEnvironment.pushServicePubkey,
-                    captureAny(),
-                  ),
-                ).captured.single
-                as String;
-        expect(
-          (jsonDecode(plaintext) as Map<String, dynamic>)['dmTicketHashes'],
-          equals(['h1', 'h2']),
-        );
+        test('a protected minor publishes an explicit empty list', () async {
+          final payload = await payloadOf(
+            (service) => service.updatePreferences(
+              const NotificationPreferences(directMessagesEnabled: true),
+              dmTickets: (active: <String>{}, revoked: {'t1'}),
+            ),
+          );
+
+          expect(payload, containsPair('dmTicketHashes', isEmpty));
+        });
+
+        test('an ordinary update leaves the ticket fields out', () async {
+          final payload = await payloadOf(
+            (service) => service.updatePreferences(
+              const NotificationPreferences(directMessagesEnabled: true),
+            ),
+          );
+
+          expect(payload, contains('kinds'));
+          expect(payload, isNot(contains('dmTicketHashes')));
+          expect(payload, isNot(contains('dmTicketRevokedHashes')));
+        });
       });
 
-      group('fetchPublishedTicketHashes', () {
+      group('fetchPublishedTicketState', () {
         Event published(String content, int createdAt) => Event(
           testPubkey,
           PushNotificationService.pushPreferencesKind,
@@ -1380,47 +1415,99 @@ void main() {
                   (events: events, timedOut: timedOut, noRelays: false),
             );
 
-        test(
-          'returns the hashes of the latest published preferences',
-          () async {
-            answerQuery([published('old', 100), published('new', 200)]);
-            when(
-              () => mockNostrSigner.nip44Decrypt(
-                configuredPushServicePubkey,
-                'new',
-              ),
-            ).thenAnswer((_) async => '{"kinds":[1],"dmTicketHashes":["h1"]}');
+        void decrypts(String content, String plaintext) => when(
+          () => mockNostrSigner.nip44Decrypt(
+            configuredPushServicePubkey,
+            content,
+          ),
+        ).thenAnswer((_) async => plaintext);
 
-            expect(
-              await buildService().fetchPublishedTicketHashes(),
-              equals({'h1'}),
-            );
-          },
-        );
+        test('returns the ticket state of the latest published preferences '
+            'that carry one', () async {
+          answerQuery([
+            published('old', 100),
+            published('tickets', 200),
+            published('consent-only', 300),
+          ]);
+          decrypts('consent-only', '{"kinds":[1]}');
+          decrypts(
+            'tickets',
+            '{"kinds":[1],"dmTicketHashes":["h1"],'
+                '"dmTicketRevokedHashes":["t1"]}',
+          );
+          decrypts('old', '{"kinds":[1],"dmTicketHashes":["h0"]}');
 
-        test('returns an empty set when nothing was published', () async {
+          final state = await buildService().fetchPublishedTicketState();
+
+          expect(state!.active, equals({'h1'}));
+          expect(state.revoked, equals({'t1'}));
+        });
+
+        test('unions the revocations of every event it read, so one a '
+            'concurrent publish dropped is not lost', () async {
+          answerQuery([published('tickets', 200), published('newer', 300)]);
+          decrypts(
+            'newer',
+            '{"kinds":[1],"dmTicketHashes":["h2"],'
+                '"dmTicketRevokedHashes":["t2"]}',
+          );
+          decrypts(
+            'tickets',
+            '{"kinds":[1],"dmTicketHashes":["h1"],'
+                '"dmTicketRevokedHashes":["t1"]}',
+          );
+
+          final state = await buildService().fetchPublishedTicketState();
+
+          expect(state!.active, equals({'h2'}));
+          expect(state.revoked, equals({'t1', 't2'}));
+        });
+
+        test('returns an empty state when nothing was published', () async {
           answerQuery(const []);
 
-          expect(await buildService().fetchPublishedTicketHashes(), isEmpty);
+          final state = await buildService().fetchPublishedTicketState();
+
+          expect(state!.active, isEmpty);
+          expect(state.revoked, isEmpty);
+        });
+
+        test('returns an empty state when no event it read carries ticket '
+            'fields and the read was complete', () async {
+          answerQuery([published('consent-only', 300)]);
+          decrypts('consent-only', '{"kinds":[1]}');
+
+          final state = await buildService().fetchPublishedTicketState();
+
+          expect(state!.active, isEmpty);
+        });
+
+        test('returns null when a full page holds no ticket fields', () async {
+          answerQuery([
+            for (var i = 0; i < PushNotificationService.ticketReadLimit; i++)
+              published('consent-$i', 300 + i),
+          ]);
+          when(
+            () => mockNostrSigner.nip44Decrypt(any(), any()),
+          ).thenAnswer((_) async => '{"kinds":[1]}');
+
+          expect(await buildService().fetchPublishedTicketState(), isNull);
         });
 
         test('returns null when the relays did not answer', () async {
           answerQuery(const [], timedOut: true);
 
-          expect(await buildService().fetchPublishedTicketHashes(), isNull);
+          expect(await buildService().fetchPublishedTicketState(), isNull);
         });
 
-        test(
-          'returns null when the latest event cannot be decrypted',
-          () async {
-            answerQuery([published('new', 200)]);
-            when(
-              () => mockNostrSigner.nip44Decrypt(any(), any()),
-            ).thenAnswer((_) async => null);
+        test('returns null when an event cannot be decrypted', () async {
+          answerQuery([published('new', 200)]);
+          when(
+            () => mockNostrSigner.nip44Decrypt(any(), any()),
+          ).thenAnswer((_) async => null);
 
-            expect(await buildService().fetchPublishedTicketHashes(), isNull);
-          },
-        );
+          expect(await buildService().fetchPublishedTicketState(), isNull);
+        });
       });
 
       test('encrypts kinds JSON and publishes kind 3083 event to environment relay with OK timeout', () async {

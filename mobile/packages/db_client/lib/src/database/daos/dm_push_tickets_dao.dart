@@ -1,5 +1,6 @@
 // ABOUTME: Data access for owner-scoped DM push tickets: the ones an account
-// ABOUTME: issued to its contacts and the ones its contacts gave it.
+// ABOUTME: issued to its contacts, the ones its contacts gave it, and the
+// ABOUTME: hashes of the ones it revoked.
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
@@ -9,7 +10,7 @@ part 'dm_push_tickets_dao.g.dart';
 /// The rumor tag that carries a DM push ticket.
 const dmPushTicketTag = 'dm_push_ticket';
 
-@DriftAccessor(tables: [DmPushTicketEntries])
+@DriftAccessor(tables: [DmPushTicketEntries, DmPushTicketRevocations])
 class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     with _$DmPushTicketsDaoMixin {
   DmPushTicketsDao(super.attachedDatabase);
@@ -17,16 +18,27 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// Most tickets kept per owner, peer and direction; older ones are dropped.
   static const maxTicketsPerPeer = 4;
 
-  /// Records [ticket] for [peerPubkey], keeping the time it was first seen
-  /// when it is already stored, then drops all but the
-  /// [maxTicketsPerPeer] newest tickets for that peer and direction.
-  Future<void> store({
+  /// Records [ticket] for [peerPubkey] and returns `true`, or returns `false`
+  /// without writing when it is already stored, which keeps the time it was
+  /// first seen. Adding a row drops all but the [maxTicketsPerPeer] newest
+  /// tickets for that peer and direction.
+  Future<bool> store({
     required String ownerPubkey,
     required String peerPubkey,
     required DmPushTicketDirection direction,
     required String ticket,
     required int updatedAt,
   }) => transaction(() async {
+    final existing =
+        await (select(dmPushTicketEntries)..where(
+              (t) =>
+                  t.ownerPubkey.equals(ownerPubkey) &
+                  t.peerPubkey.equals(peerPubkey) &
+                  t.direction.equalsValue(direction) &
+                  t.ticket.equals(ticket),
+            ))
+            .getSingleOrNull();
+    if (existing != null) return false;
     await into(dmPushTicketEntries).insert(
       DmPushTicketEntriesCompanion.insert(
         ownerPubkey: ownerPubkey,
@@ -35,7 +47,6 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
         ticket: ticket,
         updatedAt: updatedAt,
       ),
-      mode: InsertMode.insertOrIgnore,
     );
     await customStatement(
       'DELETE FROM dm_push_tickets WHERE owner_pubkey = ?1 '
@@ -45,6 +56,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
       'ORDER BY updated_at DESC, ticket DESC LIMIT $maxTicketsPerPeer)',
       [ownerPubkey, peerPubkey, direction.name],
     );
+    return true;
   });
 
   /// The newest ticket stored for [peerPubkey] in [direction], or `null`.
@@ -86,6 +98,15 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required DmPushTicketDirection direction,
   }) => _owned(ownerPubkey, direction).get();
 
+  /// Every ticket [ownerPubkey] issued to [peerPubkey].
+  Future<List<DmPushTicketRow>> issuedTo({
+    required String ownerPubkey,
+    required String peerPubkey,
+  }) => (_owned(
+    ownerPubkey,
+    DmPushTicketDirection.issued,
+  )..where((t) => t.peerPubkey.equals(peerPubkey))).get();
+
   /// Emits every ticket [ownerPubkey] holds in [direction] whenever they
   /// change.
   Stream<List<DmPushTicketRow>> watchTickets({
@@ -93,16 +114,88 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required DmPushTicketDirection direction,
   }) => _owned(ownerPubkey, direction).watch();
 
-  /// Deletes every ticket of [ownerPubkey], returning how many.
-  Future<int> clearAllForUser(String ownerPubkey) => (delete(
-    dmPushTicketEntries,
-  )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+  /// Revokes [tickets], a map from each issued ticket to its hash: their
+  /// issued rows are deleted and their hashes, with any other
+  /// [revokedHashes], are kept as tombstones. A hash already revoked keeps its
+  /// first revocation time.
+  Future<void> revoke({
+    required String ownerPubkey,
+    required Map<String, String> tickets,
+    required int revokedAt,
+    Set<String> revokedHashes = const {},
+  }) => transaction(() async {
+    for (final hash in {...tickets.values, ...revokedHashes}) {
+      await into(dmPushTicketRevocations).insert(
+        DmPushTicketRevocationsCompanion.insert(
+          ownerPubkey: ownerPubkey,
+          ticketHash: hash,
+          revokedAt: revokedAt,
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+    if (tickets.isEmpty) return;
+    await (delete(dmPushTicketEntries)..where(
+          (t) =>
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.direction.equalsValue(DmPushTicketDirection.issued) &
+              t.ticket.isIn(tickets.keys),
+        ))
+        .go();
+  });
 
-  /// Deletes the tickets of every owner outside [keepOwnerPubkeys], returning
-  /// how many.
-  Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) => (delete(
-    dmPushTicketEntries,
-  )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+  /// Whether [ownerPubkey] revoked the ticket with [ticketHash].
+  Future<bool> isRevoked(String ownerPubkey, String ticketHash) async =>
+      await (select(dmPushTicketRevocations)..where(
+            (t) =>
+                t.ownerPubkey.equals(ownerPubkey) &
+                t.ticketHash.equals(ticketHash),
+          ))
+          .getSingleOrNull() !=
+      null;
+
+  SimpleSelectStatement<
+    $DmPushTicketRevocationsTable,
+    DmPushTicketRevocationRow
+  >
+  _revocations(String ownerPubkey) => select(
+    dmPushTicketRevocations,
+  )..where((t) => t.ownerPubkey.equals(ownerPubkey));
+
+  /// The hash of every ticket [ownerPubkey] revoked.
+  Future<Set<String>> revokedHashes(String ownerPubkey) async => {
+    for (final row in await _revocations(ownerPubkey).get()) row.ticketHash,
+  };
+
+  /// Emits the hash of every ticket [ownerPubkey] revoked whenever they
+  /// change.
+  Stream<Set<String>> watchRevokedHashes(String ownerPubkey) =>
+      _revocations(ownerPubkey).watch().map(
+        (rows) => {for (final row in rows) row.ticketHash},
+      );
+
+  /// Deletes every ticket and revocation of [ownerPubkey], returning how many
+  /// tickets.
+  Future<int> clearAllForUser(String ownerPubkey) => transaction(() async {
+    await (delete(
+      dmPushTicketRevocations,
+    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+    return (delete(
+      dmPushTicketEntries,
+    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+  });
+
+  /// Deletes the tickets and revocations of every owner outside
+  /// [keepOwnerPubkeys], returning how many tickets.
+  Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) =>
+      transaction(() async {
+        await (delete(
+          dmPushTicketRevocations,
+        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+        return (delete(
+          dmPushTicketEntries,
+        )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();
+      });
 
   /// Rebuilds tickets from stored 1:1 messages that carry the ticket tag: a
   /// peer's message gives a `received` ticket from its sender, the owner's

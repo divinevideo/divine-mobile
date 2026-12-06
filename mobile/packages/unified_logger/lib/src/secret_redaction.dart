@@ -44,7 +44,7 @@ String redactNostrPrivateKeys(String text) {
 /// A ticket is 64 hex characters, like every public event id and pubkey, so
 /// it can only be recognised by the tag beside it.
 final List<RegExp> dmPushTicketPatterns = List.unmodifiable([
-  RegExp(r'(dm_push_ticket\W{1,8})[0-9a-fA-F]{64}'),
+  RegExp(r'(dm_push_ticket\W{1,16})[0-9a-fA-F]{64}'),
 ]);
 
 /// [text] with the value of every DM push ticket replaced by

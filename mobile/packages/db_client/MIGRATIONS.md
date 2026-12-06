@@ -694,6 +694,14 @@ lowercase hex characters are skipped, and at most four tickets per peer and
 direction are kept. The table is in the `beforeOpen` repair probe and is
 dropped by salvage, since it rebuilds from the same DM history.
 
+Version 42 also adds the `dm_push_ticket_revocations` table: the hashes of the
+tickets an account revoked, keyed by owner and hash. A revoked ticket's issued
+row is deleted and its hash kept here, so a later self-copy, the backfill or a
+handoff cannot bring it back, and the account publishes the hashes as
+`dmTicketRevokedHashes`. It is created by the same upgrade step, is in the
+`beforeOpen` repair probe, and is copied by salvage: a revocation not yet
+published has no other copy.
+
 Version 42 also adds nullable `outgoing_dms.recipient_notify_proof_json`: the
 NIP-98 notify proof the ephemeral key of the kept unconfirmed recipient wrap
 signed, so a retry that sends that same wrap again can still ask the relay to

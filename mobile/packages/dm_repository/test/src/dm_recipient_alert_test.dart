@@ -186,7 +186,10 @@ void main() {
       recipientPublishStarted = Completer<void>();
       tickets = DmPushTickets(
         dao: db.dmPushTicketsDao,
+        conversationsDao: db.conversationsDao,
+        outgoingDmsDao: db.outgoingDmsDao,
         hiddenPeers: (_) => const {},
+        mayIssue: (_) async => true,
       );
 
       when(() => nostrClient.connectedRelayCount).thenReturn(1);

@@ -35524,6 +35524,7 @@ final class Schema42 extends i0.VersionedSchema {
     challengeOwners,
     challengeRecords,
     dmPushTickets,
+    dmPushTicketRevocations,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,
@@ -36357,6 +36358,17 @@ final class Schema42 extends i0.VersionedSchema {
     ),
     alias: null,
   );
+  late final Shape68 dmPushTicketRevocations = Shape68(
+    source: i0.VersionedTable(
+      entityName: 'dm_push_ticket_revocations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, ticket_hash)'],
+      columns: [_column_125, _column_244, _column_245],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
   final i1.Index idxEventVerifiedCreatedAtV36 = i1.Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -36538,6 +36550,33 @@ i1.GeneratedColumn<String> _column_243(String aliasedName) =>
       aliasedName,
       false,
       type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape68 extends i0.VersionedTable {
+  Shape68({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get ownerPubkey =>
+      columnsByName['owner_pubkey']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get ticketHash =>
+      columnsByName['ticket_hash']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get revokedAt =>
+      columnsByName['revoked_at']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_244(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'ticket_hash',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_245(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'revoked_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
       $customConstraints: 'NOT NULL',
     );
 i0.MigrationStepWithVersion migrationSteps({

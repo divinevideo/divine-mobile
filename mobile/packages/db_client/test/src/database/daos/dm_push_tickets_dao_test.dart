@@ -53,6 +53,19 @@ void main() {
         );
       });
 
+      test('reports that it added a new ticket', () async {
+        expect(
+          await dao.store(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            direction: DmPushTicketDirection.issued,
+            ticket: ticket(1),
+            updatedAt: 100,
+          ),
+          isTrue,
+        );
+      });
+
       test('keeps the first time a ticket was seen when it is stored '
           'again', () async {
         await dao.store(
@@ -69,7 +82,7 @@ void main() {
           ticket: ticket(2),
           updatedAt: 200,
         );
-        await dao.store(
+        final storedAgain = await dao.store(
           ownerPubkey: owner,
           peerPubkey: peer,
           direction: DmPushTicketDirection.issued,
@@ -77,6 +90,7 @@ void main() {
           updatedAt: 300,
         );
 
+        expect(storedAgain, isFalse);
         expect(
           await dao.newestTicket(
             ownerPubkey: owner,
@@ -140,6 +154,112 @@ void main() {
       });
     });
 
+    group('revoke', () {
+      Future<void> issue(String peerPubkey, int n) => dao.store(
+        ownerPubkey: owner,
+        peerPubkey: peerPubkey,
+        direction: DmPushTicketDirection.issued,
+        ticket: ticket(n),
+        updatedAt: 100 + n,
+      );
+
+      test(
+        'deletes the issued tickets it names and keeps their hashes',
+        () async {
+          await issue(peer, 1);
+          await issue(peer, 2);
+          await issue(secondPeer, 3);
+          await dao.store(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            direction: DmPushTicketDirection.received,
+            ticket: ticket(1),
+            updatedAt: 100,
+          );
+
+          await dao.revoke(
+            ownerPubkey: owner,
+            tickets: {ticket(1): 'h1', ticket(2): 'h2'},
+            revokedAt: 500,
+          );
+
+          expect(
+            await dao.issuedTo(ownerPubkey: owner, peerPubkey: peer),
+            isEmpty,
+          );
+          expect(
+            (await dao.issuedTo(
+              ownerPubkey: owner,
+              peerPubkey: secondPeer,
+            )).map((row) => row.ticket),
+            equals([ticket(3)]),
+          );
+          expect(
+            await dao.newestTicket(
+              ownerPubkey: owner,
+              peerPubkey: peer,
+              direction: DmPushTicketDirection.received,
+            ),
+            equals(ticket(1)),
+            reason: 'a ticket a peer gave is not the one the owner revoked',
+          );
+          expect(await dao.revokedHashes(owner), equals({'h1', 'h2'}));
+          expect(await dao.isRevoked(owner, 'h1'), isTrue);
+          expect(await dao.isRevoked(owner, 'h3'), isFalse);
+          expect(await dao.isRevoked(otherOwner, 'h1'), isFalse);
+        },
+      );
+
+      test('records revoked hashes of tickets it does not hold', () async {
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'other-device'},
+          revokedAt: 500,
+        );
+
+        expect(await dao.revokedHashes(owner), equals({'other-device'}));
+      });
+
+      test('keeps the first revocation time of a hash', () async {
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'h1'},
+          revokedAt: 500,
+        );
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'h1'},
+          revokedAt: 900,
+        );
+
+        final rows = await database
+            .select(database.dmPushTicketRevocations)
+            .get();
+        expect(rows.single.revokedAt, equals(500));
+      });
+
+      test('watchRevokedHashes emits each new revocation', () async {
+        final emitted = <Set<String>>[];
+        final subscription = dao.watchRevokedHashes(owner).listen(emitted.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'h1'},
+          revokedAt: 500,
+        );
+        await pumpEventQueue();
+
+        expect(emitted.first, isEmpty);
+        expect(emitted.last, equals({'h1'}));
+      });
+    });
+
     group('watchTickets', () {
       test("emits only the owner's tickets of one direction", () async {
         await dao.store(
@@ -192,7 +312,22 @@ void main() {
           updatedAt: 100,
         );
 
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'gone'},
+          revokedAt: 100,
+        );
+        await dao.revoke(
+          ownerPubkey: otherOwner,
+          tickets: const {},
+          revokedHashes: {'kept'},
+          revokedAt: 100,
+        );
+
         expect(await dao.clearAllForUser(owner), equals(1));
+        expect(await dao.revokedHashes(owner), isEmpty);
+        expect(await dao.revokedHashes(otherOwner), equals({'kept'}));
         expect(
           await dao.ticketsFor(
             ownerPubkey: owner,
@@ -227,7 +362,22 @@ void main() {
           updatedAt: 100,
         );
 
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'kept'},
+          revokedAt: 100,
+        );
+        await dao.revoke(
+          ownerPubkey: otherOwner,
+          tickets: const {},
+          revokedHashes: {'gone'},
+          revokedAt: 100,
+        );
+
         expect(await dao.deleteForOwnersNotIn({owner}), equals(1));
+        expect(await dao.revokedHashes(owner), equals({'kept'}));
+        expect(await dao.revokedHashes(otherOwner), isEmpty);
         expect(
           await dao.newestTicket(
             ownerPubkey: owner,
@@ -375,16 +525,24 @@ void main() {
             ['dm_push_ticket', 'abc'],
           ],
         );
+        await message(
+          'well-formed',
+          conversationId: 'room',
+          sender: secondPeer,
+          ownerPubkey: owner,
+          tags: [
+            ['dm_push_ticket', ticket(3)],
+          ],
+        );
 
         await dao.backfillFromDirectMessages();
 
-        expect(
-          await dao.ticketsFor(
-            ownerPubkey: owner,
-            direction: DmPushTicketDirection.received,
-          ),
-          isEmpty,
+        final received = await dao.ticketsFor(
+          ownerPubkey: owner,
+          direction: DmPushTicketDirection.received,
         );
+        expect(received.map((row) => row.ticket), equals([ticket(3)]));
+        expect(received.single.peerPubkey, equals(secondPeer));
       });
     });
   });

@@ -4595,6 +4595,54 @@
     },
     {
       "id": 43,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "dm_push_ticket_revocations",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "owner_pubkey",
+            "getter_name": "ownerPubkey",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "ticket_hash",
+            "getter_name": "ticketHash",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "revoked_at",
+            "getter_name": "revokedAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "owner_pubkey",
+          "ticket_hash"
+        ]
+      }
+    },
+    {
+      "id": 44,
       "references": [
         0
       ],
@@ -4608,7 +4656,7 @@
       }
     },
     {
-      "id": 44,
+      "id": 45,
       "references": [
         2
       ],
@@ -4622,7 +4670,7 @@
       }
     },
     {
-      "id": 45,
+      "id": 46,
       "references": [
         2
       ],
@@ -4636,7 +4684,7 @@
       }
     },
     {
-      "id": 46,
+      "id": 47,
       "references": [
         2
       ],
@@ -4650,7 +4698,7 @@
       }
     },
     {
-      "id": 47,
+      "id": 48,
       "references": [
         4
       ],
@@ -4664,7 +4712,7 @@
       }
     },
     {
-      "id": 48,
+      "id": 49,
       "references": [
         4
       ],
@@ -4678,7 +4726,7 @@
       }
     },
     {
-      "id": 49,
+      "id": 50,
       "references": [
         4
       ],
@@ -4692,7 +4740,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 51,
       "references": [
         5
       ],
@@ -4706,7 +4754,7 @@
       }
     },
     {
-      "id": 51,
+      "id": 52,
       "references": [
         5
       ],
@@ -4720,7 +4768,7 @@
       }
     },
     {
-      "id": 52,
+      "id": 53,
       "references": [
         6
       ],
@@ -4734,7 +4782,7 @@
       }
     },
     {
-      "id": 53,
+      "id": 54,
       "references": [
         6
       ],
@@ -4748,7 +4796,7 @@
       }
     },
     {
-      "id": 54,
+      "id": 55,
       "references": [
         6
       ],
@@ -4762,7 +4810,7 @@
       }
     },
     {
-      "id": 55,
+      "id": 56,
       "references": [
         7
       ],
@@ -4776,7 +4824,7 @@
       }
     },
     {
-      "id": 56,
+      "id": 57,
       "references": [
         7
       ],
@@ -4790,7 +4838,7 @@
       }
     },
     {
-      "id": 57,
+      "id": 58,
       "references": [
         7
       ],
@@ -4804,7 +4852,7 @@
       }
     },
     {
-      "id": 58,
+      "id": 59,
       "references": [
         8
       ],
@@ -4818,7 +4866,7 @@
       }
     },
     {
-      "id": 59,
+      "id": 60,
       "references": [
         8
       ],
@@ -4832,7 +4880,7 @@
       }
     },
     {
-      "id": 60,
+      "id": 61,
       "references": [
         32
       ],
@@ -4846,7 +4894,7 @@
       }
     },
     {
-      "id": 61,
+      "id": 62,
       "references": [
         33
       ],
@@ -4860,7 +4908,7 @@
       }
     },
     {
-      "id": 62,
+      "id": 63,
       "references": [
         34
       ],
@@ -5259,6 +5307,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_tickets\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"ticket\" TEXT NOT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\", \"direction\", \"ticket\"));"
+        }
+      ]
+    },
+    {
+      "name": "dm_push_ticket_revocations",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_ticket_revocations\" (\"owner_pubkey\" TEXT NOT NULL, \"ticket_hash\" TEXT NOT NULL, \"revoked_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"ticket_hash\"));"
         }
       ]
     },

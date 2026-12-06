@@ -12610,7 +12610,16 @@ class DmRepository {
       ...extraTags,
     ];
     if (_pushTickets != null) {
-      final ticket = await _pushTicketFor(_userPubkey, recipientPubkey);
+      final ticketOwner = _userPubkey;
+      final ticketGeneration = _resetGeneration;
+      final ticket = await _pushTicketFor(ticketOwner, recipientPubkey);
+      // The account may have changed while the ticket was read; the ticket and
+      // the send must belong to the same one.
+      if (_ingestSessionEnded(ticketOwner, ticketGeneration)) {
+        return const NIP17SendResult.failure(
+          'The account changed before the file message was sent',
+        );
+      }
       if (ticket != null) additionalTags.add([DmPushTickets.tag, ticket]);
     }
 
@@ -14436,6 +14445,7 @@ class DmRepository {
       case _RemovalDisposition.removable:
         break;
     }
+    final ticketPeers = await _oneToOnePeers([conversationId], owner);
     await _conversationsDao.runInTransaction<void>(() async {
       // Snapshot the owner for the whole transaction: an account switch
       // mid-flight must not mix one account's reads with another's writes.
@@ -14466,6 +14476,7 @@ class DmRepository {
         conversationId,
       ], ownerPubkey: owner);
     });
+    await _revokeTicketsOfRemoved(owner, ticketPeers);
     return ConversationRemovalOutcome.removed;
   }
 
@@ -14512,6 +14523,7 @@ class DmRepository {
       }
     }
     if (removable.isEmpty) return (removed: 0, refused: refused);
+    final ticketPeers = await _oneToOnePeers(removable, owner);
     var removed = 0;
     await _conversationsDao.runInTransaction<void>(() async {
       // Snapshot the owner for the whole transaction: an account switch
@@ -14544,7 +14556,54 @@ class DmRepository {
         ownerPubkey: owner,
       );
     });
+    await _revokeTicketsOfRemoved(owner, ticketPeers);
     return (removed: removed, refused: refused);
+  }
+
+  /// The other participant of each 1:1 conversation among [conversationIds],
+  /// read before removal deletes the rows. Empty without a ticket store.
+  Future<List<String>> _oneToOnePeers(
+    List<String> conversationIds,
+    String owner,
+  ) async {
+    if (_pushTickets == null) return const [];
+    final peers = <String>[];
+    for (final conversationId in conversationIds) {
+      final row = await _conversationsDao.getConversation(
+        conversationId,
+        ownerPubkey: owner,
+      );
+      if (row == null) continue;
+      final others = {
+        for (final pubkey in _conversationFromRow(row).participantPubkeys)
+          if (!pubkeysEqual(pubkey, owner)) pubkey.toLowerCase(),
+      };
+      if (others.length == 1) peers.add(others.single);
+    }
+    return peers;
+  }
+
+  /// Revokes the push tickets of the peers whose conversations were just
+  /// removed, unless they still qualify, for instance because the account
+  /// follows them. Best-effort: a failure never undoes the removal.
+  Future<void> _revokeTicketsOfRemoved(
+    String owner,
+    List<String> peers,
+  ) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return;
+    for (final peer in peers) {
+      try {
+        await tickets.revokeUnlessQualified(owner, peer);
+      } on Object catch (e) {
+        // Only the type: a database error can quote a ticket.
+        Log.warning(
+          'Could not revoke the DM push ticket of ${pubkeyForLogs(peer)} '
+          'after removing their conversation: ${e.runtimeType}',
+          category: LogCategory.system,
+        );
+      }
+    }
   }
 
   /// Count the total number of messages in a conversation.

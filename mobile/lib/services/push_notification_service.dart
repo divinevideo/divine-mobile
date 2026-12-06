@@ -409,17 +409,19 @@ class PushNotificationService {
   /// NIP-44 encrypts the list of enabled Nostr event kinds and publishes a
   /// kind [pushPreferencesKind] event to the push service pubkey.
   ///
-  /// When [dmTicketHashes] is given, the payload also registers those DM
-  /// push-ticket hashes as `dmTicketHashes`, so the push service delivers a DM
-  /// alert only for a ticket the account issued. Pass them with DM alerts off
-  /// too: this event replaces the last one, so leaving them out drops the
-  /// tickets other devices registered. Pass them sorted, so a retry of the
-  /// same request re-sends the same event.
+  /// When [dmTickets] is given, the payload also carries the DM push-ticket
+  /// fields: `dmTicketHashes`, the hashes the push service accepts a DM alert
+  /// for, and `dmTicketRevokedHashes`, the hashes no device may register
+  /// again. Only a ticket publish passes them. Without them the payload has
+  /// neither key, which leaves the push service's ticket registration as it
+  /// was, so an ordinary preference change never needs a ticket read first.
+  /// Both lists are sent sorted, so a retry of the same request re-sends the
+  /// same event.
   ///
   /// Does nothing on web ([kIsWeb] is true).
   Future<bool> updatePreferences(
     NotificationPreferences prefs, {
-    List<String>? dmTicketHashes,
+    ({Set<String> active, Set<String> revoked})? dmTickets,
   }) async {
     if (kIsWeb) return false;
     final identity = _authService.currentIdentity;
@@ -432,7 +434,10 @@ class PushNotificationService {
     final plaintext = jsonEncode({
       'kinds': kinds,
       'campaignsEnabled': prefs.campaignsEnabled,
-      'dmTicketHashes': ?dmTicketHashes,
+      if (dmTickets != null) ...{
+        'dmTicketHashes': dmTickets.active.toList()..sort(),
+        'dmTicketRevokedHashes': dmTickets.revoked.toList()..sort(),
+      },
     });
     final request = _pushControlRequest(identity, pushServicePubkey, plaintext);
     final unconfirmed = _unconfirmedEvent(pushPreferencesKind, request);
@@ -510,12 +515,25 @@ class PushNotificationService {
     return _publishPreferencesEvent(event, request, identity.pubkey);
   }
 
-  /// The DM push-ticket hashes in the account's latest published kind
-  /// [pushPreferencesKind] event: an empty set when it published none, or
-  /// `null` when the relays could not answer or the event could not be
-  /// decrypted, in which case a caller must not publish a list that would
-  /// replace it.
-  Future<Set<String>?> fetchPublishedTicketHashes() async {
+  /// How many of the account's latest kind [pushPreferencesKind] events
+  /// [fetchPublishedTicketState] reads.
+  @visibleForTesting
+  static const ticketReadLimit = 10;
+
+  /// The DM push-ticket state the account last published.
+  ///
+  /// `active` comes from the newest kind [pushPreferencesKind] event that
+  /// carries ticket fields: an event without them, an ordinary preference
+  /// change, leaves the registration as it was. `revoked` is the union over
+  /// every event read, so a revocation a concurrent publish from another
+  /// device dropped is still honoured. Both are empty when nothing was
+  /// published.
+  ///
+  /// `null` when the relay could not answer, an event could not be decrypted,
+  /// or a full page of [ticketReadLimit] events carried no ticket fields; a
+  /// caller must then not publish a state that would replace the real one.
+  Future<({Set<String> active, Set<String> revoked})?>
+  fetchPublishedTicketState() async {
     if (kIsWeb) return null;
     final identity = _authService.currentIdentity;
     if (identity == null) return null;
@@ -529,7 +547,7 @@ class PushNotificationService {
             authors: [identity.pubkey],
             kinds: const [pushPreferencesKind],
             p: [pushServicePubkey],
-            limit: 10,
+            limit: ticketReadLimit,
           ),
         ],
         // The relay the preferences are published to, and only that one:
@@ -555,34 +573,51 @@ class PushNotificationService {
         if (event.pubkey == identity.pubkey &&
             event.kind == pushPreferencesKind)
           event,
-    ];
-    if (own.isEmpty) return <String>{};
-    final latest = own.reduce(
-      (a, b) => b.createdAt > a.createdAt ? b : a,
-    );
-    try {
-      final plaintext = await identity.nip44Decrypt(
-        pushServicePubkey,
-        latest.content,
-      );
-      if (plaintext == null) return null;
-      final decoded = jsonDecode(plaintext);
-      if (decoded is! Map<String, dynamic>) return null;
-      final hashes = decoded['dmTicketHashes'];
-      if (hashes == null) return <String>{};
-      if (hashes is! List) return null;
-      return {
-        for (final hash in hashes)
-          if (hash is String) hash,
-      };
-    } on Object catch (error) {
-      Log.warning(
-        'Could not decrypt published push preferences: ${error.runtimeType}',
-        name: 'PushNotificationService',
-        category: LogCategory.system,
-      );
-      return null;
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    Set<String>? active;
+    final revoked = <String>{};
+    for (final event in own) {
+      final Map<String, dynamic> decoded;
+      try {
+        final plaintext = await identity.nip44Decrypt(
+          pushServicePubkey,
+          event.content,
+        );
+        if (plaintext == null) return null;
+        final json = jsonDecode(plaintext);
+        if (json is! Map<String, dynamic>) return null;
+        decoded = json;
+      } on Object catch (error) {
+        Log.warning(
+          'Could not decrypt published push preferences: '
+          '${error.runtimeType}',
+          name: 'PushNotificationService',
+          category: LogCategory.system,
+        );
+        return null;
+      }
+      if (!await _isIdentityCurrent(identity, null)) return null;
+      final eventRevoked = _hashList(decoded['dmTicketRevokedHashes']);
+      final eventActive = _hashList(decoded['dmTicketHashes']);
+      if (eventRevoked == null || eventActive == null) return null;
+      revoked.addAll(eventRevoked);
+      if (active == null && decoded.containsKey('dmTicketHashes')) {
+        active = eventActive;
+      }
     }
+    if (active == null && own.length >= ticketReadLimit) return null;
+    return (active: active ?? <String>{}, revoked: revoked);
+  }
+
+  /// The strings of a ticket-hash list: empty when [value] is absent, `null`
+  /// when it is not a list.
+  static Set<String>? _hashList(Object? value) {
+    if (value == null) return <String>{};
+    if (value is! List) return null;
+    return {
+      for (final hash in value)
+        if (hash is String) hash,
+    };
   }
 
   Future<bool> _publishPreferencesEvent(
