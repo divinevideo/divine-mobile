@@ -46,7 +46,8 @@
         "mobile/lib/**",
         "mobile/test/**",
         "mobile/integration_test/**",
-        "mobile/tools/**"
+        "mobile/tools/**",
+        "mobile/packages/divine_ui/lib/**"
       ],
       "timeoutMs": 600000,
       "command": "flutter analyze lib test integration_test tools"
