@@ -1774,10 +1774,11 @@ void _watchPushTickets(
 
   // Unfollows are watched from the end of the initial history drain on: an
   // unfollow is only judged against the conversations that drain restores.
-  // Only a committed unfollow, a follow that rolled back, or an account
-  // missing from two different settled follow lists in a row (settled by the
-  // relays, no edit of the user's own in flight or queued), revokes. A
-  // removed conversation is judged the same way: never on one list.
+  // A committed unfollow revokes at once. A follow that rolled back, like a
+  // removed conversation, revokes on one settled list: relay-proven, with no
+  // edit of the user's own in flight or queued. Only the automatic sweep,
+  // which nobody asked for, needs an account to be missing from two
+  // different settled lists in a row.
   // The following list also shows optimistic edits and lists loaded from
   // caches that may be truncated, and a revocation cannot be undone.
   // A rebuilt follow repository is subscribed to again.

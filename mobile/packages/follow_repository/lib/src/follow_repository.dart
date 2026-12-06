@@ -347,8 +347,11 @@ class FollowRepository {
   Stream<List<String>> get followingStream =>
       _followingSubject.stream.whereType<List<String>>();
 
-  /// Emits a creator only after an unfollow is accepted locally or a newer
-  /// contact list confirms that the viewer no longer follows them.
+  /// Emits a creator only after an unfollow of them is published, or a
+  /// newer contact list confirms that the viewer no longer follows them. An
+  /// unfollow queued while offline emits once the queue publishes it, never
+  /// when it is queued, when its publish fails or is withheld, or when a
+  /// later follow superseded it.
   ///
   /// Unlike [followingStream], this does not emit for optimistic mutations.
   /// Consumers that trigger irreversible side effects (such as removing a
@@ -518,6 +521,12 @@ class FollowRepository {
   // in memory: after a restart the queue's own persistence holds them, and
   // the list loaded on startup already shows them.
   final _queuedOfflineEdits = <String>{};
+
+  // The unfollows among them, and those a later follow of the same account
+  // superseded before the queue ran them. In memory like the set above: an
+  // unfollow superseded before a restart is not known as such after it.
+  final _queuedOfflineUnfollows = <String>{};
+  final _supersededOfflineUnfollows = <String>{};
 
   // Set when a relay answered, conclusively, that this account has no kind 3:
   // the list is as settled as a confirmed one, and empty on the relay.
@@ -2718,7 +2727,9 @@ class FollowRepository {
   /// * [Exception] if the user is not authenticated, or if the signed-in
   ///   account changed while the publish waited for an earlier one.
   /// * Anything the Kind 3 publish or the local-storage write threw, after
-  ///   rolling the optimistic update back.
+  ///   rolling the optimistic update back. Not when the relays already hold
+  ///   a contact list that follows [pubkey]: the follow stands, and the call
+  ///   completes.
   Future<void> follow(String pubkey) async {
     await followWithResult(pubkey);
   }
@@ -2728,7 +2739,8 @@ class FollowRepository {
   /// Preserves the optimistic local update and errors of [follow]. A queued
   /// result includes offline sync and a publish withheld until a safe relay read.
   /// The result is unchanged when an unfollow undid the follow before its
-  /// contact list was published.
+  /// contact list was published, and when the publish failed but the relays
+  /// already held a contact list following the account.
   Future<FollowOutcome> followWithResult(String pubkey) async {
     if (!_nostrClient.hasKeys) {
       Log.error(
@@ -2774,6 +2786,12 @@ class FollowRepository {
       name: 'FollowRepository',
       category: LogCategory.system,
     );
+
+    // Following again an account whose unfollow is still queued: that
+    // unfollow no longer says what the user wants.
+    if (_queuedOfflineUnfollows.remove(pubkey)) {
+      _supersededOfflineUnfollows.add(pubkey);
+    }
 
     final edit = Object();
     _pendingFollowEdits[pubkey] = edit;
@@ -2823,12 +2841,14 @@ class FollowRepository {
         // Roll back this follow only. Restoring a whole pre-follow snapshot
         // would also throw away a newer contact list the pre-publish read
         // adopted, putting the stale list back (#8266).
+        final isLatestEdit = identical(_pendingFollowEdits[pubkey], edit);
         // A contact list the pre-publish read adopted may already follow
         // this account, from another device. Then nothing of this follow is
-        // left to undo, and taking the account out would turn into an
-        // unfollow the user never made.
-        if (identical(_pendingFollowEdits[pubkey], edit) &&
-            !_adoptedFollows.contains(pubkey)) {
+        // left to undo, taking the account out would turn into an unfollow
+        // the user never made, and what the user asked for holds: the
+        // failed publish is no failure to report.
+        final heldByRelays = _adoptedFollows.contains(pubkey);
+        if (isLatestEdit && !heldByRelays) {
           _followingPubkeys = _followingPubkeys
               .where((p) => p != pubkey)
               .toList();
@@ -2843,6 +2863,7 @@ class FollowRepository {
           name: 'FollowRepository',
           category: LogCategory.system,
         );
+        if (isLatestEdit && heldByRelays) return FollowOutcome.unchanged;
         rethrow;
       }
     } finally {
@@ -2932,11 +2953,14 @@ class FollowRepository {
       if (_isOnline != null && !_isOnline() && _queueOfflineAction != null) {
         await _queueOfflineAction(isFollow: false, pubkey: pubkey);
         _queuedOfflineEdits.add(pubkey);
+        _queuedOfflineUnfollows.add(pubkey);
 
         // Save to local storage for persistence
         await _saveToLocalStorage();
 
-        _emitConfirmedUnfollow(pubkey);
+        // Not confirmed yet: [executeUnfollowAction] reports it once the
+        // queue has published it. Consumers act on a confirmed unfollow in
+        // ways that cannot be undone.
 
         Log.info(
           'Queued unfollow action for offline sync: '
@@ -2999,15 +3023,22 @@ class FollowRepository {
       _followingPubkeys = _followingPubkeys.where((p) => p != pubkey).toList();
       _emitFollowingList();
     }
+    _queuedOfflineUnfollows.remove(pubkey);
+    final superseded = _supersededOfflineUnfollows.remove(pubkey);
     await _invalidateMyFollowingCache();
 
     // Broadcast to network
-    await _broadcastContactList();
+    final published = await _broadcastContactList();
 
     // Save to local storage
     await _saveToLocalStorage();
 
-    _emitConfirmedUnfollow(pubkey);
+    // Confirmed only now that a relay has the list without the account. A
+    // withheld broadcast has reached no relay, and an unfollow the user
+    // followed over is not what they want any more: its follow comes next.
+    if (published && !superseded && !_followingPubkeys.contains(pubkey)) {
+      _emitConfirmedUnfollow(pubkey);
+    }
     if (_queuedOfflineEdits.remove(pubkey)) _notifySettled();
 
     Log.info(

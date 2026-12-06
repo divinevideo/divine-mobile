@@ -462,8 +462,8 @@ void main() {
       expect(rolledBack, equals([followed]));
     });
 
-    test('stays silent when the relays already hold a contact list that '
-        'follows the account', () async {
+    test('a failed publish is a success, and no rollback, when the relays '
+        'already hold a contact list that follows the account', () async {
       // Followed on another device: the read before the publish finds it.
       when(
         () => nostrClient.queryEventsDetailed(
@@ -498,10 +498,15 @@ void main() {
       );
       addTearDown(subscription.cancel);
 
-      await expectLater(repository.follow(followed), throwsException);
+      // Nothing of this follow reached a relay, and none of it was needed.
+      expect(
+        await repository.followWithResult(followed),
+        equals(FollowOutcome.unchanged),
+      );
 
       expect(rolledBack, isEmpty);
       expect(repository.followingPubkeys, contains(followed));
+      expect(repository.hasPendingContactListChange, isFalse);
     });
 
     test('stays silent for a follow that publishes', () async {
@@ -591,6 +596,83 @@ void main() {
       await offline.executeUnfollowAction(creatorPubkey);
       expect(offline.hasPendingContactListChange, isFalse);
     });
+
+    group('confirmedUnfollowStream', () {
+      late List<String> confirmed;
+
+      Future<void> queueUnfollow() async {
+        await offline.initialize();
+        confirmed = [];
+        final subscription = offline.confirmedUnfollowStream.listen(
+          confirmed.add,
+        );
+        addTearDown(subscription.cancel);
+        await offline.unfollow(creatorPubkey);
+        expect(queued.single.isFollow, isFalse);
+        expect(offline.followingPubkeys, isNot(contains(creatorPubkey)));
+      }
+
+      test('stays silent for an unfollow that is only queued, and emits '
+          'once the queue publishes it', () async {
+        await queueUnfollow();
+        expect(confirmed, isEmpty);
+
+        await offline.executeUnfollowAction(creatorPubkey);
+
+        expect(confirmed, equals([creatorPubkey]));
+      });
+
+      test('stays silent when the queued unfollow fails to publish', () async {
+        await queueUnfollow();
+        when(
+          () => nostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenThrow(Exception('publish failed'));
+
+        await expectLater(
+          offline.executeUnfollowAction(creatorPubkey),
+          throwsException,
+        );
+
+        expect(confirmed, isEmpty);
+      });
+
+      test('stays silent when the queued unfollow is withheld because the '
+          'current contact list could not be read', () async {
+        await queueUnfollow();
+        when(
+          () => nostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: true, noRelays: false),
+        );
+
+        await offline.executeUnfollowAction(creatorPubkey);
+
+        expect(confirmed, isEmpty);
+      });
+
+      test('stays silent when a later follow superseded the queued '
+          'unfollow', () async {
+        await queueUnfollow();
+        await offline.follow(creatorPubkey);
+        expect(offline.followingPubkeys, contains(creatorPubkey));
+
+        // The queue runs both in order: the stale unfollow, then the follow.
+        await offline.executeUnfollowAction(creatorPubkey);
+        await offline.executeFollowAction(creatorPubkey);
+
+        expect(confirmed, isEmpty);
+        expect(offline.followingPubkeys, contains(creatorPubkey));
+      });
+    });
   });
 
   group('unfollow', () {
@@ -638,40 +720,6 @@ void main() {
 
       expect(repository.isFollowing(creatorPubkey), isTrue);
       expect(removals, isEmpty);
-    });
-
-    test('emits when an unfollow is queued while offline', () async {
-      final queuedUnfollows = <String>[];
-      final offlineRepository = FollowRepository(
-        nostrClient: nostrClient,
-        isCacheInitialized: () => false,
-        getCachedEventsByKind: (_) => const <Event>[],
-        cacheUserEvent: (_) {},
-        indexerRelayUrls: const [],
-        queryContactList:
-            ({
-              required eventStream,
-              required pubkey,
-              fallbackTimeoutSeconds = 10,
-            }) async => null,
-        isOnline: () => false,
-        queueOfflineAction: ({required isFollow, required pubkey}) async {
-          if (!isFollow) queuedUnfollows.add(pubkey);
-        },
-      );
-      addTearDown(offlineRepository.dispose);
-
-      await offlineRepository.initialize();
-      final removals = <String>[];
-      final subscription = offlineRepository.confirmedUnfollowStream.listen(
-        removals.add,
-      );
-      addTearDown(subscription.cancel);
-
-      await offlineRepository.unfollow(creatorPubkey);
-
-      expect(queuedUnfollows, [creatorPubkey]);
-      expect(removals, [creatorPubkey]);
     });
   });
 
