@@ -336,6 +336,51 @@ void main() {
       );
 
       testWidgets(
+        'ignores a swipe while a sheet above is still closing',
+        (tester) async {
+          await pumpOpenPlayer(tester);
+          final navigator = tester.state<NavigatorState>(
+            find.byType(Navigator),
+          );
+          // A sheet's route, unlike a page's, does not move the player's
+          // secondary animation, which therefore cannot tell it is closing.
+          navigator.push(
+            RawDialogRoute<void>(
+              pageBuilder: (_, _, _) => const Align(
+                alignment: Alignment.bottomCenter,
+                child: SizedBox(height: 300, child: _Profile()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          navigator.pop();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(find.byType(_Profile), findsOneWidget);
+
+          Future<void> swipe() async {
+            final gesture = await tester.startGesture(_middle);
+            for (var moved = 0.0; moved < 160; moved += 10) {
+              await gesture.moveBy(const Offset(10, 0));
+              await tester.pump(const Duration(milliseconds: 20));
+            }
+            await gesture.up();
+            await tester.pumpAndSettle();
+          }
+
+          await swipe();
+          expect(find.byType(_Profile), findsNothing);
+          expect(closed, isFalse);
+          expect(_openness(tester), equals(1));
+
+          await swipe();
+          expect(closed, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
         'flies the picture back towards the tile under the finger',
         (tester) async {
           await pumpOpenPlayer(tester);
