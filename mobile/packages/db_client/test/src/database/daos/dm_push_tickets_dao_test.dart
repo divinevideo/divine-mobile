@@ -350,47 +350,60 @@ void main() {
     });
 
     group('handoffs', () {
+      const day = 86400;
+      const delays = [7 * day, 30 * day, 90 * day];
+
+      Future<DmPushTicketHandoffRow> row() async =>
+          (await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer))!;
+
       test('records a queued handoff and counts it in its window', () async {
         await dao.recordHandoffQueued(
           ownerPubkey: owner,
           peerPubkey: peer,
           ticketHash: 'hash-1',
           queuedAt: 1000,
-          resend: false,
         );
 
-        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
-        expect(row, isNotNull);
-        expect(row!.ticketHash, equals('hash-1'));
-        expect(row.queuedAt, equals(1000));
-        expect(row.deliveredAt, isNull);
-        expect(row.resends, equals(0));
+        final handoff = await row();
+        expect(handoff.ticketHash, equals('hash-1'));
+        expect(handoff.queuedAt, equals(1000));
+        expect(handoff.firstQueuedAt, equals(1000));
+        expect(handoff.deliveredAt, isNull);
+        expect(handoff.resends, equals(0));
         expect(await dao.handoffsQueuedSince(owner, 1000), equals(1));
         expect(await dao.handoffsQueuedSince(owner, 1001), equals(0));
         expect(await dao.handoffsQueuedSince(otherOwner, 0), equals(0));
       });
 
-      test('keeps the first delivery time of a ticket and counts its '
-          'resends', () async {
+      test('a ticket queued again counts a resend, delivered or not, and '
+          'keeps its first queue and delivery times', () async {
         await dao.recordHandoffQueued(
           ownerPubkey: owner,
           peerPubkey: peer,
           ticketHash: 'hash-1',
           queuedAt: 1000,
-          resend: false,
         );
+        // Never delivered: queued again.
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 5000,
+        );
+        expect((await row()).resends, equals(1));
+        expect((await row()).firstQueuedAt, equals(1000));
+
         await dao.recordHandoffDelivered(
           ownerPubkey: owner,
           peerPubkey: peer,
           ticketHash: 'hash-1',
-          deliveredAt: 1010,
+          deliveredAt: 5010,
         );
         await dao.recordHandoffQueued(
           ownerPubkey: owner,
           peerPubkey: peer,
           ticketHash: 'hash-1',
           queuedAt: 9000,
-          resend: true,
         );
         await dao.recordHandoffDelivered(
           ownerPubkey: owner,
@@ -399,10 +412,11 @@ void main() {
           deliveredAt: 9010,
         );
 
-        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
-        expect(row!.deliveredAt, equals(1010));
-        expect(row.queuedAt, equals(9000));
-        expect(row.resends, equals(1));
+        final handoff = await row();
+        expect(handoff.deliveredAt, equals(5010));
+        expect(handoff.firstQueuedAt, equals(1000));
+        expect(handoff.queuedAt, equals(9000));
+        expect(handoff.resends, equals(2));
       });
 
       test('a new ticket starts over: undelivered, no resends', () async {
@@ -411,7 +425,6 @@ void main() {
           peerPubkey: peer,
           ticketHash: 'hash-1',
           queuedAt: 1000,
-          resend: false,
         );
         await dao.recordHandoffDelivered(
           ownerPubkey: owner,
@@ -424,7 +437,6 @@ void main() {
           peerPubkey: peer,
           ticketHash: 'hash-1',
           queuedAt: 2000,
-          resend: true,
         );
 
         await dao.recordHandoffQueued(
@@ -432,14 +444,14 @@ void main() {
           peerPubkey: peer,
           ticketHash: 'hash-2',
           queuedAt: 5000,
-          resend: false,
         );
 
-        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
-        expect(row!.ticketHash, equals('hash-2'));
-        expect(row.deliveredAt, isNull);
-        expect(row.resends, equals(0));
-        expect(row.queuedAt, equals(5000));
+        final handoff = await row();
+        expect(handoff.ticketHash, equals('hash-2'));
+        expect(handoff.deliveredAt, isNull);
+        expect(handoff.resends, equals(0));
+        expect(handoff.queuedAt, equals(5000));
+        expect(handoff.firstQueuedAt, equals(5000));
       });
 
       test('a delivery seen without a queued handoff records the ticket and '
@@ -449,14 +461,73 @@ void main() {
           peerPubkey: peer,
           ticketHash: 'hash-1',
           deliveredAt: 1200,
-          queuedAt: 1200,
+          seenAt: 1200,
+          resendDelays: delays,
         );
 
-        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
-        expect(row!.ticketHash, equals('hash-1'));
-        expect(row.deliveredAt, equals(1200));
-        expect(row.queuedAt, equals(1200));
+        final handoff = await row();
+        expect(handoff.ticketHash, equals('hash-1'));
+        expect(handoff.deliveredAt, equals(1200));
+        expect(handoff.queuedAt, equals(1200));
+        expect(handoff.resends, equals(0));
         expect(await dao.handoffsQueuedSince(owner, 1100), equals(1));
+      });
+
+      test('two devices agree on the earliest delivery and on the resends '
+          'either sent', () async {
+        // This device handed the ticket over on day 0 and resent it on day 7.
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 0,
+        );
+        await dao.recordHandoffDelivered(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          deliveredAt: 10,
+        );
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 7 * day + 10,
+        );
+        // The other device's copy of a resend it sent on day 30.
+        await dao.recordHandoffDelivered(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          deliveredAt: 30 * day + 10,
+          seenAt: 30 * day + 10,
+          resendDelays: delays,
+        );
+
+        final handoff = await row();
+        expect(handoff.deliveredAt, equals(10));
+        expect(handoff.resends, equals(2));
+        expect(handoff.queuedAt, equals(30 * day + 10));
+      });
+
+      test('self-copies read back out of order still count every resend '
+          'sent', () async {
+        // A re-drain reads the day-7 resend before the day-0 handoff.
+        for (final at in [7 * day + 5, 5]) {
+          await dao.recordHandoffDelivered(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            ticketHash: 'hash-1',
+            deliveredAt: at,
+            seenAt: at,
+            resendDelays: delays,
+          );
+        }
+
+        final handoff = await row();
+        expect(handoff.deliveredAt, equals(5));
+        expect(handoff.resends, equals(1));
+        expect(handoff.queuedAt, equals(7 * day + 5));
       });
 
       test('marks a peer capable once and keeps its handoff state', () async {
@@ -465,7 +536,6 @@ void main() {
           peerPubkey: peer,
           ticketHash: 'hash-1',
           queuedAt: 1000,
-          resend: false,
         );
         await dao.markHandoffCapable(
           ownerPubkey: owner,
@@ -483,9 +553,9 @@ void main() {
           capableAt: 5000,
         );
 
-        final row = await dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
-        expect(row!.capableAt, equals(3000));
-        expect(row.ticketHash, equals('hash-1'));
+        final handoff = await row();
+        expect(handoff.capableAt, equals(3000));
+        expect(handoff.ticketHash, equals('hash-1'));
         final second = await dao.handoffFor(
           ownerPubkey: owner,
           peerPubkey: secondPeer,

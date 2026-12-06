@@ -8,8 +8,10 @@ import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show NIP17SendResult;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
@@ -32,6 +34,8 @@ class _MockNostrClient extends Mock implements NostrClient {
 
 class _MockNotifyClient extends Mock implements DmNotifyClient {}
 
+class _MockMessageService extends Mock implements NIP17MessageService {}
+
 /// A relay that hands its stored events over each time the app subscribes.
 class _Relay {
   _Relay(this.stored);
@@ -52,6 +56,8 @@ final String _ownerSecret = '1' * 64;
 final String _peerSecret = '3' * 64;
 final String _owner = getPublicKey(_ownerSecret);
 final String _peer = getPublicKey(_peerSecret);
+final String _secondSecret = '6' * 64;
+final String _second = getPublicKey(_secondSecret);
 final String _ticket = '7' * 64;
 
 const _day = 86400;
@@ -195,7 +201,6 @@ void main() {
         peerPubkey: peer,
         ticketHash: hash,
         queuedAt: at,
-        resend: false,
       );
       await db.dmPushTicketsDao.recordHandoffDelivered(
         ownerPubkey: owner,
@@ -398,12 +403,7 @@ void main() {
         expect(DmPushTickets.maxHandoffsPerDay, equals(100));
         for (final target in first.targets) {
           final ticket = (await tickets.ticketFor(owner, target.peer))!;
-          await tickets.recordHandoffQueued(
-            owner,
-            target.peer,
-            ticket,
-            resend: false,
-          );
+          await tickets.recordHandoffQueued(owner, target.peer, ticket);
           await tickets.recordHandoffDelivered(owner, target.peer, ticket);
         }
 
@@ -440,7 +440,6 @@ void main() {
             owner,
             peer,
             (await tickets.ticketFor(owner, peer))!,
-            resend: true,
           );
         }
 
@@ -450,21 +449,140 @@ void main() {
         expect(done.nextDueAt, isNull);
       });
 
-      test('a capable peer gets no resend', () async {
+      test(
+        'a peer capable when the ticket reached them gets no resend',
+        () async {
+          final peer = _key(10);
+          followed = [(pubkey: peer, mutual: false)];
+          await db.dmPushTicketsDao.markHandoffCapable(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            capableAt: now - 1,
+          );
+          await handedOver(peer, at: now);
+
+          now += 7 * _day;
+
+          final plan = await tickets.planHandoffs(owner);
+          expect(plan.targets, isEmpty);
+          expect(plan.nextDueAt, isNull);
+        },
+      );
+
+      test('a peer found capable only after the ticket reached them still '
+          'gets a resend: an older build may have dropped it', () async {
         final peer = _key(10);
         followed = [(pubkey: peer, mutual: false)];
         await handedOver(peer, at: now);
         await db.dmPushTicketsDao.markHandoffCapable(
           ownerPubkey: owner,
           peerPubkey: peer,
-          capableAt: now + 1,
+          capableAt: now + _day,
         );
 
         now += 7 * _day;
 
         final plan = await tickets.planHandoffs(owner);
+        expect(plan.targets, equals([(peer: peer, resend: true)]));
+      });
+
+      test('a first handoff that never arrives is sent again after 7, 30 '
+          'and 90 days, then never, and spends no budget in between', () async {
+        final peer = _key(10);
+        final other = _key(11);
+        followed = [
+          (pubkey: peer, mutual: true),
+          (pubkey: other, mutual: false),
+        ];
+        final queuedAt = now;
+        final ticket = (await tickets.ticketFor(owner, peer))!;
+        await tickets.recordHandoffQueued(owner, peer, ticket);
+        // Its queue row was dropped after failing; nothing is in flight.
+
+        now = queuedAt + _day;
+        final waiting = await tickets.planHandoffs(owner);
+        expect(waiting.targets, equals([(peer: other, resend: false)]));
+        expect(waiting.nextDueAt, equals(queuedAt + 7 * _day));
+
+        for (final days in [7, 30, 90]) {
+          now = queuedAt + days * _day - 1;
+          expect(await planned(), isNot(contains(peer)), reason: 'day $days');
+          now = queuedAt + days * _day;
+          final due = await tickets.planHandoffs(owner);
+          expect(due.targets.first, equals((peer: peer, resend: true)));
+          await tickets.recordHandoffQueued(owner, peer, ticket);
+        }
+
+        now = queuedAt + 400 * _day;
+        expect(await planned(), isNot(contains(peer)));
+        final row = await db.dmPushTicketsDao.handoffFor(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+        );
+        expect(row!.resends, equals(3));
+        expect(row.firstQueuedAt, equals(queuedAt));
+      });
+
+      test("another device's resend, read back before its first handoff, "
+          'is counted, so this device sends no second one', () async {
+        final peer = _key(10);
+        followed = [(pubkey: peer, mutual: false)];
+        final handedAt = now - 8 * _day;
+        Event selfCopy(int at) => Event(
+          owner,
+          EventKind.appSpecificData,
+          [
+            ['p', peer],
+            ['d', DmPushTickets.handoffDTag],
+            ['dm_push_ticket', _ticket],
+          ],
+          '',
+          createdAt: at,
+        );
+        for (final at in [handedAt + 7 * _day, handedAt]) {
+          await tickets.ingestRumor(owner, selfCopy(at), outgoing: true);
+        }
+
+        final plan = await tickets.planHandoffs(owner);
         expect(plan.targets, isEmpty);
-        expect(plan.nextDueAt, isNull);
+        expect(plan.nextDueAt, equals(handedAt + 30 * _day));
+      });
+    });
+
+    group('rollbacks and unknowns', () {
+      test('a handed-over contact who leaves the follow list loses the ticket '
+          'unless they still qualify', () async {
+        final rolledBack = _key(10);
+        final messaged = _key(11);
+        final stillFollowed = _key(12);
+        for (final peer in [rolledBack, messaged, stillFollowed]) {
+          await handedOver(peer, at: now);
+        }
+        await conversationWith(messaged, at: now);
+        followed = [(pubkey: stillFollowed, mutual: false)];
+
+        await tickets.revokeUnfollowedHandoffs(owner, [stillFollowed]);
+
+        Future<List<DmPushTicketRow>> issuedTo(String peer) =>
+            db.dmPushTicketsDao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
+        expect(await issuedTo(rolledBack), isEmpty);
+        expect(await issuedTo(messaged), hasLength(1));
+        expect(await issuedTo(stillFollowed), hasLength(1));
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), hasLength(1));
+      });
+
+      test('a queued handoff is neither due nor not due while the block list '
+          'is unknown', () async {
+        final peer = _key(10);
+        followed = [(pubkey: peer, mutual: false)];
+        final ticket = (await tickets.ticketFor(owner, peer))!;
+
+        hidden = null;
+        expect(await tickets.handoffStillDue(owner, peer, ticket), isNull);
+        hidden = {};
+        expect(await tickets.handoffStillDue(owner, peer, ticket), isTrue);
+        hidden = {peer};
+        expect(await tickets.handoffStillDue(owner, peer, ticket), isFalse);
       });
     });
 
@@ -550,16 +668,21 @@ void main() {
     late AppDatabase db;
     late DmPushTickets tickets;
     late bool alertsOn;
-    late bool handoffsOn;
-    late Set<String> hidden;
+    late bool? handoffsOn;
+    late Set<String>? hidden;
     late List<DmFollowedPeer> followed;
     late _MockNostrClient client;
     late List<Event> published;
     late bool relayAccepts;
     late DmRepository repository;
     late _MockNotifyClient notifyClient;
+    late int? fixedNow;
+    late Map<String, Completer<void>> issueGates;
+    late Completer<void>? holdPublish;
+    late StreamController<void> hiddenChanges;
 
     setUp(() {
+      hiddenChanges = StreamController<void>.broadcast();
       db = AppDatabase.test(NativeDatabase.memory());
       alertsOn = true;
       handoffsOn = true;
@@ -567,14 +690,23 @@ void main() {
       followed = [];
       relayAccepts = true;
       published = [];
+      fixedNow = null;
+      issueGates = {};
+      holdPublish = null;
       tickets = DmPushTickets(
         dao: db.dmPushTicketsDao,
         conversationsDao: db.conversationsDao,
         outgoingDmsDao: db.outgoingDmsDao,
         hiddenPeers: (_) => hidden,
+        hiddenChanges: hiddenChanges.stream,
         follows: (_, peer) => followed.any((follow) => follow.pubkey == peer),
         followedPeers: (_) => followed,
-        mayIssue: (_) async => alertsOn,
+        mayIssue: (owner) async {
+          final gate = issueGates[owner];
+          if (gate != null) await gate.future;
+          return alertsOn;
+        },
+        nowSeconds: () => fixedNow ?? _realNow(),
       );
       client = _MockNostrClient();
       when(() => client.connectedRelayCount).thenReturn(1);
@@ -610,6 +742,8 @@ void main() {
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
+        final held = holdPublish;
+        if (held != null) await held.future;
         if (relayAccepts) published.add(event);
         return PublishOutcome(
           eventId: event.id,
@@ -630,7 +764,23 @@ void main() {
         published.add(event);
         return PublishSuccess(event: event);
       });
+      // The Divine relay's own OK for an alert request: never heard here, so
+      // a kept request stays on record for the test to see.
+      when(
+        () => client.watchRelayAcceptance(
+          any(),
+          relayUrl: any(named: 'relayUrl'),
+          within: any(named: 'within'),
+        ),
+      ).thenAnswer((_) => Completer<bool>().future);
       notifyClient = _MockNotifyClient();
+      when(
+        () => notifyClient.send(
+          url: any(named: 'url'),
+          body: any(named: 'body'),
+          authorization: any(named: 'authorization'),
+        ),
+      ).thenAnswer((_) async => DmNotifyOutcome.accepted);
       repository = DmRepository(
         nostrClient: client,
         messageService: NIP17MessageService(
@@ -657,8 +807,125 @@ void main() {
 
     tearDown(() async {
       await repository.stopListening();
+      await hiddenChanges.close();
       await db.close();
     });
+
+    NIP17MessageService serviceFor(String secret) => NIP17MessageService(
+      signer: LocalNostrSigner(secret),
+      senderPublicKey: getPublicKey(secret),
+      nostrService: client,
+    );
+
+    /// A handoff to [_peer] a previous session left in the queue, in
+    /// [status], charged [retries] failed attempts.
+    Future<OutgoingDm> queuedHandoff({
+      OutgoingWrapStatus status = OutgoingWrapStatus.pending,
+      int retries = 0,
+    }) async {
+      final ticket = (await tickets.ticketFor(_owner, _peer))!;
+      final rumor = serviceFor(_ownerSecret).buildRumor(
+        recipientPubkey: _peer,
+        content: '',
+        eventKind: EventKind.appSpecificData,
+        additionalTags: DmPushTickets.handoffTags(ticket),
+      );
+      final dao = db.outgoingDmsDao;
+      await dao.enqueue(
+        OutgoingDm(
+          id: rumor.id,
+          conversationId: DmPushTickets.handoffQueueConversationId(_peer),
+          recipientPubkey: _peer,
+          content: '',
+          createdAt: rumor.createdAt,
+          rumorEventJson: jsonEncode(rumor.toJson()),
+          messageKind: rumor.kind,
+          recipientWrapStatus: OutgoingWrapStatus.pending,
+          selfWrapStatus: OutgoingWrapStatus.pending,
+          queuedAt: DateTime.now(),
+          ownerPubkey: _owner,
+          skipNip04Fallback: true,
+        ),
+      );
+      await tickets.recordHandoffQueued(_owner, _peer, ticket);
+      if (status == OutgoingWrapStatus.failed) {
+        await dao.markRecipientWrapStatus(id: rumor.id, status: status);
+        await dao.markSelfWrapStatus(id: rumor.id, status: status);
+      }
+      for (var i = 0; i < retries; i++) {
+        await dao.incrementRetry(rumor.id);
+      }
+      return (await dao.getById(rumor.id))!;
+    }
+
+    /// A repository over the same store whose message service answers at
+    /// once, without the gift-wrap build isolate a fake clock cannot drive.
+    /// Each rumor it is asked to send is added to [sent].
+    DmRepository instantTransport(List<Event> sent) {
+      final service = _MockMessageService();
+      when(
+        () => service.buildRumor(
+          recipientPubkey: any(named: 'recipientPubkey'),
+          content: any(named: 'content'),
+          eventKind: any(named: 'eventKind'),
+          additionalTags: any(named: 'additionalTags'),
+          createdAt: any(named: 'createdAt'),
+        ),
+      ).thenAnswer((invocation) {
+        final named = invocation.namedArguments;
+        return serviceFor(_ownerSecret).buildRumor(
+          recipientPubkey: named[#recipientPubkey] as String,
+          content: named[#content] as String,
+          eventKind: named[#eventKind] as int,
+          additionalTags: named[#additionalTags] as List<List<String>>,
+          createdAt: named[#createdAt] as int?,
+        );
+      });
+      when(
+        () => service.sendRumor(
+          rumorEvent: any(named: 'rumorEvent'),
+          recipientPubkey: any(named: 'recipientPubkey'),
+          targetRelays: any(named: 'targetRelays'),
+          selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+          awaitRecipientOk: any(named: 'awaitRecipientOk'),
+          recipientWrap: any(named: 'recipientWrap'),
+          publishRefusal: any(named: 'publishRefusal'),
+          recipientNotify: any(named: 'recipientNotify'),
+          recipientWrapNotifyRequest: any(named: 'recipientWrapNotifyRequest'),
+          notifyRelayUrl: any(named: 'notifyRelayUrl'),
+          onRecipientNotify: any(named: 'onRecipientNotify'),
+          selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
+          onSelfWrapDue: any(named: 'onSelfWrapDue'),
+        ),
+      ).thenAnswer((invocation) async {
+        final rumor = invocation.namedArguments[#rumorEvent] as Event;
+        sent.add(rumor);
+        return NIP17SendResult.success(
+          rumorEventId: rumor.id,
+          messageEventId: 'w' * 64,
+          recipientPubkey:
+              invocation.namedArguments[#recipientPubkey] as String,
+        );
+      });
+      final instant = DmRepository(
+        nostrClient: client,
+        messageService: service,
+        directMessagesDao: DirectMessagesDao(db),
+        conversationsDao: ConversationsDao(db),
+        outgoingDmsDao: OutgoingDmsDao(db),
+        userPubkey: _owner,
+        signer: LocalNostrSigner(_ownerSecret),
+        pushTickets: tickets,
+        ticketHandoffsEnabled: () => handoffsOn,
+      );
+      addTearDown(instant.stopListening);
+      return instant;
+    }
+
+    Stream<int> deliveredHandoffs() => db
+        .select(db.dmPushTicketHandoffs)
+        .watch()
+        .map((rows) => rows.where((row) => row.deliveredAt != null).length);
 
     Future<int> handOff() async {
       final queued = await repository.handOffTickets(_owner);
@@ -723,6 +990,15 @@ void main() {
 
         expect(wrapsTo(_peer), hasLength(1));
         expect(await db.select(db.dmNotifyRequests).get(), isEmpty);
+
+        // Positive control: a message to the same peer in the same fixture
+        // does keep an alert request, so the absence above is the handoff's.
+        final message = await repository.sendMessage(
+          recipientPubkey: _peer,
+          content: 'hi',
+        );
+        expect(message.success, isTrue);
+        expect(await db.select(db.dmNotifyRequests).get(), hasLength(1));
         verifyNever(
           () => notifyClient.send(
             url: any(named: 'url'),
@@ -835,6 +1111,72 @@ void main() {
         );
       });
 
+      test('a handoff that failed every attempt is dropped, and its ticket is '
+          'sent again only when the resend schedule says so', () async {
+        followed = [(pubkey: _peer, mutual: false)];
+        final start = _realNow();
+        fixedNow = start;
+        await queuedHandoff(
+          status: OutgoingWrapStatus.failed,
+          retries: DmRepository.maxHandoffAttempts,
+        );
+
+        expect(await handOff(), equals(0));
+        expect(await db.select(db.outgoingDms).get(), isEmpty);
+
+        fixedNow = start + 7 * _day - 1;
+        expect(await handOff(), equals(0));
+
+        fixedNow = start + 7 * _day;
+        expect(await handOff(), equals(1));
+        expect(wrapsTo(_peer), hasLength(1));
+        final state = await db.dmPushTicketsDao.handoffFor(
+          ownerPubkey: _owner,
+          peerPubkey: _peer,
+        );
+        expect(state!.resends, equals(1));
+        expect(state.deliveredAt, isNotNull);
+      });
+
+      test('a handoff with attempts left stays queued for the retry '
+          'sweep', () async {
+        followed = [(pubkey: _peer, mutual: false)];
+        final row = await queuedHandoff(
+          status: OutgoingWrapStatus.failed,
+          retries: DmRepository.maxHandoffAttempts - 1,
+        );
+
+        expect(await handOff(), equals(0));
+
+        expect(await db.outgoingDmsDao.getById(row.id), isNotNull);
+        expect(published, isEmpty);
+      });
+
+      test('a queued handoff is kept, unsent, while the switch or the block '
+          'list is not known yet', () async {
+        followed = [(pubkey: _peer, mutual: false)];
+        final row = await queuedHandoff(status: OutgoingWrapStatus.failed);
+
+        handoffsOn = null;
+        final flagUnknown = await repository.recoverFullSend(rumorId: row.id);
+        handoffsOn = true;
+        hidden = null;
+        final blocksUnknown = await repository.recoverFullSend(rumorId: row.id);
+
+        for (final result in [flagUnknown, blocksUnknown]) {
+          expect(result.success, isFalse);
+          expect(result.retryablePending, isTrue);
+        }
+        expect(published, isEmpty);
+        expect(await db.outgoingDmsDao.getById(row.id), isNotNull);
+
+        hidden = {};
+        final known = await repository.recoverFullSend(rumorId: row.id);
+        expect(known.success, isTrue);
+        expect(wrapsTo(_peer), hasLength(1));
+        expect(await db.outgoingDmsDao.getById(row.id), isNull);
+      });
+
       test('a queued handoff never shows in the conversation or its '
           'outgoing bubbles', () async {
         await failedHandoff();
@@ -849,7 +1191,166 @@ void main() {
       });
     });
 
+    group('account switch', () {
+      void switchToSecond() => repository.setCredentials(
+        userPubkey: _second,
+        signer: LocalNostrSigner(_secondSecret),
+        messageService: serviceFor(_secondSecret),
+      );
+
+      Future<String> authorOf(Event wrap) async =>
+          (await _open(wrap, _peerSecret))['pubkey'] as String;
+
+      test('a run for the next account is its own, not the previous '
+          "account's", () async {
+        followed = [(pubkey: _peer, mutual: true)];
+        final gate = Completer<void>();
+        issueGates[_owner] = gate;
+        final previous = repository.handOffTickets(_owner);
+        await pumpEventQueue();
+
+        switchToSecond();
+        final next = repository.handOffTickets(_second);
+
+        expect(await next, equals(1));
+        gate.complete();
+        expect(await previous, equals(0));
+        await repository.ticketHandoffsIdle;
+        final wraps = wrapsTo(_peer).toList();
+        expect(wraps, hasLength(1));
+        expect(await authorOf(wraps.single), equals(_second));
+      });
+
+      test('a delivery the previous account left running neither holds up '
+          "nor drops the next account's", () async {
+        followed = [(pubkey: _peer, mutual: true)];
+        final held = Completer<void>();
+        holdPublish = held;
+        expect(await repository.handOffTickets(_owner), equals(1));
+        await pumpEventQueue();
+
+        switchToSecond();
+        holdPublish = null;
+        expect(await repository.handOffTickets(_second), equals(1));
+        await repository.ticketHandoffsIdle;
+
+        final wraps = wrapsTo(_peer).toList();
+        expect(wraps, hasLength(1));
+        expect(await authorOf(wraps.single), equals(_second));
+        held.complete();
+        await pumpEventQueue();
+      });
+    });
+
     group('triggers', () {
+      test('turning DM alerts on starts a run', () async {
+        final gates = StreamController<void>.broadcast();
+        addTearDown(gates.close);
+        followed = [(pubkey: _peer, mutual: true)];
+        alertsOn = false;
+
+        repository.startTicketHandoffs(_owner, gateChanges: gates.stream);
+        await pumpEventQueue();
+        await repository.ticketHandoffsIdle;
+        expect(published, isEmpty);
+
+        alertsOn = true;
+        gates.add(null);
+
+        await expectLater(deliveredHandoffs(), emitsThrough(1));
+        await repository.ticketHandoffsIdle;
+        expect(wrapsTo(_peer), hasLength(1));
+      });
+
+      test('the block list loading starts a run', () async {
+        followed = [(pubkey: _peer, mutual: true)];
+        hidden = null;
+
+        repository.startTicketHandoffs(_owner);
+        await pumpEventQueue();
+        await repository.ticketHandoffsIdle;
+        expect(published, isEmpty);
+
+        hidden = {};
+        hiddenChanges.add(null);
+
+        await expectLater(deliveredHandoffs(), emitsThrough(1));
+        await repository.ticketHandoffsIdle;
+        expect(wrapsTo(_peer), hasLength(1));
+      });
+
+      test('runs again when a resend falls due', () {
+        fakeAsync((async) {
+          final sent = <Event>[];
+          final instant = instantTransport(sent);
+          followed = [(pubkey: _peer, mutual: false)];
+          final start = _realNow();
+          fixedNow = start;
+          final handedAt = start - 7 * _day + 120;
+          unawaited(
+            tickets.ticketFor(_owner, _peer).then((ticket) async {
+              final hash = DmPushTickets.hashOf(ticket!);
+              await db.dmPushTicketsDao.recordHandoffQueued(
+                ownerPubkey: _owner,
+                peerPubkey: _peer,
+                ticketHash: hash,
+                queuedAt: handedAt,
+              );
+              await db.dmPushTicketsDao.recordHandoffDelivered(
+                ownerPubkey: _owner,
+                peerPubkey: _peer,
+                ticketHash: hash,
+                deliveredAt: handedAt,
+              );
+            }),
+          );
+          async.flushMicrotasks();
+
+          instant.startTicketHandoffs(_owner);
+          async.elapse(const Duration(seconds: 1));
+          expect(sent, isEmpty);
+
+          fixedNow = start + 120;
+          async.elapse(const Duration(seconds: 117));
+          expect(sent, isEmpty);
+          async.elapse(const Duration(seconds: 3));
+          expect(sent, hasLength(1));
+          expect(sent.single.kind, equals(EventKind.appSpecificData));
+          expect(
+            sent.single.tags,
+            contains(equals(['d', DmPushTickets.handoffDTag])),
+          );
+        });
+      });
+
+      test('sends a handoff a previous session left pending', () {
+        fakeAsync((async) {
+          final sent = <Event>[];
+          final instant = instantTransport(sent);
+          followed = [(pubkey: _peer, mutual: false)];
+          OutgoingDm? row;
+          unawaited(queuedHandoff().then((queued) => row = queued));
+          async.flushMicrotasks();
+          expect(row, isNotNull);
+
+          int? queuedNow;
+          unawaited(instant.handOffTickets(_owner).then((n) => queuedNow = n));
+          async.elapse(const Duration(seconds: 1));
+
+          // Nothing new is queued: the pending row is sent as it is.
+          expect(queuedNow, equals(0));
+          expect(sent.map((rumor) => rumor.id), equals([row!.id]));
+          List<OutgoingDm>? left;
+          unawaited(
+            db.outgoingDmsDao
+                .getAllForOwner(_owner)
+                .then((rows) => left = rows),
+          );
+          async.flushMicrotasks();
+          expect(left, isEmpty);
+        });
+      });
+
       test('re-runs when the follow set or the conversations change', () async {
         final followChanges = StreamController<void>.broadcast();
         addTearDown(followChanges.close);

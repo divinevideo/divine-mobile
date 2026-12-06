@@ -1066,6 +1066,77 @@ void main() {
       expect(await issuedTo(rolledBack), equals(['3' * 64]));
     });
 
+    test('a follow that rolls back revokes the ticket a handoff gave the '
+        'stranger, and keeps the ticket of a contact still followed', () async {
+      const stranger =
+          '7777777777777777777777777777777777777777777777777777777777777777';
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+      // Each was handed a ticket while followed.
+      for (final (peer, ticket) in [
+        (stranger, '4' * 64),
+        (contact, '5' * 64),
+      ]) {
+        await issue(peer, ticket);
+        await database.dmPushTicketsDao.recordHandoffQueued(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          ticketHash: DmPushTickets.hashOf(ticket),
+          queuedAt: 100,
+        );
+        await database.dmPushTicketsDao.recordHandoffDelivered(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          ticketHash: DmPushTickets.hashOf(ticket),
+          deliveredAt: 101,
+        );
+      }
+      final follows = _MockFollowRepository();
+      final following = StreamController<List<String>>.broadcast();
+      final confirmedUnfollows = StreamController<String>.broadcast();
+      addTearDown(following.close);
+      addTearDown(confirmedUnfollows.close);
+      var current = const <String>[contact, stranger];
+      when(() => follows.isInitialized).thenReturn(true);
+      when(() => follows.followingPubkeys).thenAnswer((_) => current);
+      when(() => follows.relationshipTo(any())).thenReturn(
+        FollowRelationship.youFollow,
+      );
+      when(
+        () => follows.followingStream,
+      ).thenAnswer((_) => following.stream);
+      when(
+        () => follows.confirmedUnfollowStream,
+      ).thenAnswer((_) => confirmedUnfollows.stream);
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        followRepository: follows,
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+
+      // The follow of the stranger was optimistic and the relay refused it:
+      // the list rolls back, and no committed unfollow ever fires.
+      current = const [contact];
+      following.add(current);
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(await issuedTo(stranger), isEmpty);
+      expect(await issuedTo(contact), equals(['5' * 64]));
+    });
+
     for (final (alertsOn, restricted, issues) in [
       (true, false, true),
       (false, false, false),

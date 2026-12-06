@@ -733,7 +733,7 @@ class DmRepository {
     DmPushTickets? pushTickets,
     DmNotifyConfig? notify,
     DmNotifyRequestsDao? notifyRequestsDao,
-    bool Function()? ticketHandoffsEnabled,
+    bool? Function()? ticketHandoffsEnabled,
     @visibleForTesting
     List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
@@ -795,26 +795,35 @@ class DmRepository {
   final DmNotifyRequestsDao? _notifyRequests;
 
   /// Whether hidden ticket handoffs may be queued and sent, sampled per run
-  /// and per delivery. Off unless the app turns it on: how other NIP-17
-  /// clients treat the handoff rumor is not verified yet.
-  final bool Function() _ticketHandoffsEnabled;
+  /// and per delivery; `null` while that is not known yet, when queued
+  /// handoffs wait. Off unless the app turns it on: how other NIP-17 clients
+  /// treat the handoff rumor is not verified yet.
+  final bool? Function() _ticketHandoffsEnabled;
 
   static bool _neverHandOffTickets() => false;
 
   /// Queued handoffs waiting for their turn on the background delivery tail,
   /// one at a time so a message sent meanwhile never waits behind them all.
-  final List<String> _handoffDeliveries = <String>[];
+  /// Each entry keeps the session it was queued in: a later session drops
+  /// only the earlier sessions' entries.
+  final List<({String rowId, int generation})> _handoffDeliveries = [];
   final Set<String> _resumedHandoffs = <String>{};
-  bool _handoffPumping = false;
+
+  /// The delivery on the tail now, or `null`. A token, so a delivery that
+  /// settles after an account switch does not release the next session's.
+  Object? _handoffPump;
   Completer<void>? _handoffsIdle;
-  Future<int>? _handoffRun;
+
+  /// The handoff run in progress, for the session that started it.
+  ({String owner, int generation, Future<int> run})? _handoffRun;
   bool _handoffRunAgain = false;
   StreamSubscription<void>? _handoffTriggers;
   Timer? _handoffTimer;
 
-  /// Attempts after which a queued handoff that keeps failing is dropped and
-  /// planned again, no sooner than a day after it was first queued.
-  static const int _maxHandoffAttempts = 5;
+  /// Publish attempts after which a queued handoff that keeps failing is
+  /// dropped. Its ticket is then sent again only on the resend schedule.
+  @visibleForTesting
+  static const int maxHandoffAttempts = 5;
 
   /// What a failed handoff row records. Never the error itself: it could
   /// quote the rumor, and the rumor carries the ticket.
@@ -1806,8 +1815,16 @@ class DmRepository {
     _cancelNip04CopyRetries();
     _resetRecipientAlerts();
     _stopTicketHandoffs();
+    // The outgoing account's run and deliveries bail on the generation bump;
+    // none of their state may hold up or swallow the next account's.
+    _handoffRun = null;
+    _handoffRunAgain = false;
+    _handoffPump = null;
     _handoffDeliveries.clear();
     _resumedHandoffs.clear();
+    final handoffsIdle = _handoffsIdle;
+    _handoffsIdle = null;
+    handoffsIdle?.complete();
     // Drop a pending read-marker publish and any un-flushed read cursors so
     // they never leak across an account switch. #4977.
     _readMarkerDebounce?.cancel();
@@ -8655,14 +8672,20 @@ class DmRepository {
       final json = jsonDecode(row.rumorEventJson) as Map<String, dynamic>;
       rumor = Event.fromJson(json);
     } on Object catch (e, stackTrace) {
+      // A ticket handoff's rumor carries a DM push ticket, which a parse
+      // error can quote: only the error's type is kept for one.
+      final handoff = DmPushTickets.isHandoffQueueRow(row);
+      final described = handoff ? '${e.runtimeType}' : '$e';
       Log.error(
-        'Failed to parse rumor JSON for $rumorId: $e',
+        'Failed to parse rumor JSON for $rumorId: $described',
         category: LogCategory.system,
-        error: e,
+        error: handoff ? null : e,
         stackTrace: stackTrace,
       );
       _errorReporter?.call(
-        e,
+        handoff
+            ? StateError('ticket handoff rumor JSON parse failed: $described')
+            : e,
         stackTrace,
         site: DmRepositoryReportableSites.recoverSelfWrapRumorJsonParse,
       );
@@ -8672,7 +8695,7 @@ class DmRepository {
         await dao.markSelfWrapStatus(
           id: rumorId,
           status: OutgoingWrapStatus.failed,
-          lastError: 'rumor JSON parse failed: $e',
+          lastError: 'rumor JSON parse failed: $described',
         );
       } on Object catch (markError, markStack) {
         Log.error(
@@ -8693,7 +8716,7 @@ class DmRepository {
       await _chargeFailedReplay(dao: dao, rumorId: rumorId);
       // Row stays retryable (self-wrap failed) — nudge the sweep.
       _notifyRetryableWork();
-      return NIP17SendResult.failure('rumor JSON parse failed: $e');
+      return NIP17SendResult.failure('rumor JSON parse failed: $described');
     }
 
     // Session-identity token before the inbox lookup: `ownerPubkey` was checked
@@ -14574,38 +14597,50 @@ class DmRepository {
   /// row is dropped.
   ///
   /// Does nothing unless the switch is on, [owner] is the signed-in account,
-  /// and the ticket store and the queue are wired. A call while a run is in
-  /// progress makes that run go once more and returns its result.
+  /// and the ticket store and the queue are wired. A call for the same account
+  /// while its run is in progress makes that run go once more and returns its
+  /// result; a call after an account switch starts its own.
   Future<int> handOffTickets(String owner) {
+    final key = owner.toLowerCase();
+    final generation = _resetGeneration;
     final running = _handoffRun;
-    if (running != null) {
+    if (running != null &&
+        running.owner == key &&
+        running.generation == generation) {
       _handoffRunAgain = true;
-      return running;
+      return running.run;
     }
     final run = () async {
       var queued = 0;
       do {
         _handoffRunAgain = false;
-        queued += await _runTicketHandoffs(owner.toLowerCase());
-      } while (_handoffRunAgain && !_disposed);
+        queued += await _runTicketHandoffs(key, generation);
+      } while (_handoffRunAgain && _resetGeneration == generation);
       return queued;
     }();
-    _handoffRun = run;
+    _handoffRun = (owner: key, generation: generation, run: run);
     unawaited(
       run.whenComplete(() {
-        if (identical(_handoffRun, run)) _handoffRun = null;
+        if (identical(_handoffRun?.run, run)) _handoffRun = null;
       }),
     );
     return run;
   }
 
-  /// Runs [handOffTickets] for [owner] now, whenever its 1:1 conversations or
-  /// [followChanges] change, and when a resend or the daily limit's window
-  /// falls due, until the account changes or listening stops. Calling it
-  /// again replaces the earlier triggers.
+  /// Runs [handOffTickets] for [owner] now, and again whenever its 1:1
+  /// conversations, its block or mute lists, [followChanges] or
+  /// [gateChanges] change, and when a resend or the daily limit's window
+  /// falls due, until the account changes or listening stops.
+  ///
+  /// [gateChanges] fires when something that can open a closed gate may have
+  /// changed: the DM alert preference, the switch's flag loading or flipping,
+  /// or the account's protected-minor status. A closed gate plans nothing and
+  /// sets no timer, so only these reopen it. Calling this again replaces the
+  /// earlier triggers.
   void startTicketHandoffs(
     String owner, {
     Stream<void> followChanges = const Stream<void>.empty(),
+    Stream<void> gateChanges = const Stream<void>.empty(),
   }) {
     final key = owner.toLowerCase();
     if (_userPubkey.isEmpty || key != _userPubkey.toLowerCase()) return;
@@ -14618,6 +14653,8 @@ class DmRepository {
         Rx.merge<void>([
           conversations.map((_) {}),
           followChanges,
+          gateChanges,
+          _pushTickets?.hiddenChanges ?? const Stream<void>.empty(),
         ]).listen(
           (_) => unawaited(handOffTickets(key)),
           onError: (Object error) => Log.warning(
@@ -14645,7 +14682,7 @@ class DmRepository {
   @visibleForTesting
   Future<void> get ticketHandoffsIdle async {
     while (true) {
-      final run = _handoffRun;
+      final run = _handoffRun?.run;
       if (run != null) {
         await run;
         continue;
@@ -14659,30 +14696,39 @@ class DmRepository {
     }
   }
 
-  Future<int> _runTicketHandoffs(String owner) async {
+  /// Whether the session a handoff step started in is over: the account
+  /// changed, or listening stopped, both of which bump the generation. Not
+  /// tied to [stopListening]'s flag, which an account switch also sets until
+  /// the next account starts listening: its handoffs need not wait for that.
+  bool _handoffSessionEnded(String account, int generation) =>
+      _userPubkey != account || _resetGeneration != generation;
+
+  Future<int> _runTicketHandoffs(String owner, int generation) async {
     final tickets = _pushTickets;
     final dao = _outgoingDmsDao;
     final service = _messageService;
     if (tickets == null ||
         dao == null ||
         service == null ||
-        _disposed ||
+        _resetGeneration != generation ||
         !isInitialized ||
-        !_ticketHandoffsEnabled() ||
+        _ticketHandoffsEnabled() != true ||
         owner != _userPubkey.toLowerCase()) {
       return 0;
     }
     final account = _userPubkey;
-    final generation = _resetGeneration;
-    bool ended() => _ingestSessionEnded(account, generation);
+    bool ended() => _handoffSessionEnded(account, generation);
     try {
       final inFlight = <String>{};
       for (final row in await dao.getAllForOwner(account)) {
         if (!DmPushTickets.isHandoffQueueRow(row) || !_isLiveDelivery(row)) {
           continue;
         }
+        // A handoff that kept failing is dropped. Its ticket is sent again
+        // on the resend schedule, counted from when it was first queued, so
+        // an unreachable contact costs a bounded number of attempts.
         if (row.recipientWrapStatus == OutgoingWrapStatus.failed &&
-            row.retryCount >= _maxHandoffAttempts) {
+            row.retryCount >= maxHandoffAttempts) {
           await dao.deleteById(row.id);
           continue;
         }
@@ -14700,7 +14746,7 @@ class DmRepository {
       _scheduleHandoffRerun(owner, plan.nextDueAt);
       var queued = 0;
       for (final target in plan.targets) {
-        if (ended() || !_ticketHandoffsEnabled()) break;
+        if (ended() || _ticketHandoffsEnabled() != true) break;
         final ticket = await _pushTicketFor(account, target.peer);
         if (ticket == null || ended()) continue;
         final rumor = service.buildRumor(
@@ -14728,12 +14774,7 @@ class DmRepository {
         );
         await _conversationsDao.runInTransaction(() async {
           await dao.enqueue(row);
-          await tickets.recordHandoffQueued(
-            owner,
-            target.peer,
-            ticket,
-            resend: target.resend,
-          );
+          await tickets.recordHandoffQueued(owner, target.peer, ticket);
         });
         _resumedHandoffs.add(row.id);
         _scheduleHandoffDelivery(row.id, generation);
@@ -14757,52 +14798,59 @@ class DmRepository {
     }
   }
 
-  /// Runs [handOffTickets] again at [dueAt], a Unix second, while triggers
-  /// are running.
+  /// Runs [handOffTickets] again at [dueAt], a Unix second on the ticket
+  /// store's clock, while triggers are running.
   void _scheduleHandoffRerun(String owner, int? dueAt) {
     _handoffTimer?.cancel();
     _handoffTimer = null;
-    if (dueAt == null || _handoffTriggers == null) return;
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final delay = Duration(seconds: max(60, dueAt - now));
+    final tickets = _pushTickets;
+    if (dueAt == null || tickets == null || _handoffTriggers == null) return;
+    final delay = Duration(seconds: max(60, dueAt - tickets.nowSeconds()));
     _handoffTimer = Timer(delay, () => unawaited(handOffTickets(owner)));
   }
 
   void _scheduleHandoffDelivery(String rowId, int generation) {
-    if (_handoffDeliveries.contains(rowId)) return;
-    _handoffDeliveries.add(rowId);
+    final queued = _handoffDeliveries.any(
+      (entry) => entry.rowId == rowId && entry.generation == generation,
+    );
+    if (queued) return;
+    _handoffDeliveries.add((rowId: rowId, generation: generation));
     _handoffsIdle ??= Completer<void>();
-    _pumpHandoffs(generation);
+    _pumpHandoffs();
   }
 
   /// Puts the next queued handoff on the background delivery tail, after
   /// whatever is already there, and the one after it once that settles.
-  void _pumpHandoffs(int generation) {
-    if (_handoffPumping) return;
-    if (_handoffDeliveries.isEmpty || _resetGeneration != generation) {
-      _handoffDeliveries.clear();
+  /// Entries an earlier session queued are dropped.
+  void _pumpHandoffs() {
+    if (_handoffPump != null) return;
+    final generation = _resetGeneration;
+    _handoffDeliveries.removeWhere((entry) => entry.generation != generation);
+    if (_handoffDeliveries.isEmpty) {
       final idle = _handoffsIdle;
       _handoffsIdle = null;
       idle?.complete();
       return;
     }
-    _handoffPumping = true;
-    final rowId = _handoffDeliveries.removeAt(0);
+    final next = _handoffDeliveries.removeAt(0);
+    final token = Object();
+    _handoffPump = token;
     final previous = _backgroundDeliveryTail;
     final delivery = () async {
       await previous;
       final dao = _outgoingDmsDao;
-      if (dao == null || _disposed || _resetGeneration != generation) return;
+      if (dao == null || _resetGeneration != next.generation) return;
       await _joinOrStartRecovery(
-        'full:$rowId',
-        () => _deliverQueuedHandoff(dao: dao, rowId: rowId),
+        'full:${next.rowId}',
+        () => _deliverQueuedHandoff(dao: dao, rowId: next.rowId),
       );
     }();
     _backgroundDeliveryTail = delivery;
     unawaited(
       delivery.whenComplete(() {
-        _handoffPumping = false;
-        _pumpHandoffs(generation);
+        if (!identical(_handoffPump, token)) return;
+        _handoffPump = null;
+        _pumpHandoffs();
       }),
     );
   }
@@ -14840,7 +14888,7 @@ class DmRepository {
   }) async {
     final account = row.ownerPubkey;
     final generation = _resetGeneration;
-    bool ended() => _ingestSessionEnded(account, generation);
+    bool ended() => _handoffSessionEnded(account, generation);
     try {
       final tickets = _pushTickets;
       Event? rumor;
@@ -14853,13 +14901,23 @@ class DmRepository {
       }
       final ticket = rumor == null ? null : DmPushTickets.ticketIn(rumor);
       final peer = row.recipientPubkey;
-      final due =
-          tickets != null &&
-          rumor != null &&
-          ticket != null &&
-          _ticketHandoffsEnabled() &&
-          await tickets.handoffStillDue(account, peer, ticket);
+      if (tickets == null || rumor == null || ticket == null) {
+        await dao.deleteById(row.id);
+        return const NIP17SendResult.failure('ticket handoff unreadable');
+      }
+      final enabled = _ticketHandoffsEnabled();
+      final bool? due;
+      if (enabled == null) {
+        due = null;
+      } else if (!enabled) {
+        due = false;
+      } else {
+        due = await tickets.handoffStillDue(account, peer, ticket);
+      }
       if (ended()) return _queuedForDelivery(row.id);
+      // Not known yet: the switch's flag, the block list or the follow list
+      // has not loaded. Keep the row for a later attempt.
+      if (due == null) return _queuedForDelivery(row.id);
       if (!due) {
         await dao.deleteById(row.id);
         Log.info(

@@ -25911,6 +25911,17 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _firstQueuedAtMeta = const VerificationMeta(
+    'firstQueuedAt',
+  );
+  @override
+  late final GeneratedColumn<int> firstQueuedAt = GeneratedColumn<int>(
+    'first_queued_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
     'deliveredAt',
   );
@@ -25951,6 +25962,7 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
     peerPubkey,
     ticketHash,
     queuedAt,
+    firstQueuedAt,
     deliveredAt,
     resends,
     capableAt,
@@ -25996,6 +26008,15 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
       context.handle(
         _queuedAtMeta,
         queuedAt.isAcceptableOrUnknown(data['queued_at']!, _queuedAtMeta),
+      );
+    }
+    if (data.containsKey('first_queued_at')) {
+      context.handle(
+        _firstQueuedAtMeta,
+        firstQueuedAt.isAcceptableOrUnknown(
+          data['first_queued_at']!,
+          _firstQueuedAtMeta,
+        ),
       );
     }
     if (data.containsKey('delivered_at')) {
@@ -26044,6 +26065,10 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
         DriftSqlType.int,
         data['${effectivePrefix}queued_at'],
       ),
+      firstQueuedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}first_queued_at'],
+      ),
       deliveredAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}delivered_at'],
@@ -26074,14 +26099,24 @@ class DmPushTicketHandoffRow extends DataClass
   /// computes it. Never the ticket itself. `null` while none was.
   final String? ticketHash;
 
-  /// Unix seconds when the last handoff, first send or resend, was queued.
+  /// Unix seconds when the last handoff of [ticketHash], first send or
+  /// resend, was queued, or the latest time one was seen sent from another
+  /// device.
   final int? queuedAt;
 
-  /// Unix seconds when the handoff of [ticketHash] first reached a relay of
-  /// the contact. The resend schedule counts from it.
+  /// Unix seconds when the first handoff of [ticketHash] was queued. A
+  /// handoff that never reached the contact is sent again on the resend
+  /// schedule, counted from here.
+  final int? firstQueuedAt;
+
+  /// Unix seconds of the earliest known delivery of [ticketHash] to a relay
+  /// of the contact, on any of the account's devices. The resend schedule
+  /// counts from it.
   final int? deliveredAt;
 
-  /// How many times the handoff of [ticketHash] was resent.
+  /// How many times the handoff of [ticketHash] was sent again after its
+  /// first send, delivered or not, on any device. Capped by the resend
+  /// schedule's length.
   final int resends;
 
   /// Unix seconds when a message from the contact first carried a ticket:
@@ -26092,6 +26127,7 @@ class DmPushTicketHandoffRow extends DataClass
     required this.peerPubkey,
     this.ticketHash,
     this.queuedAt,
+    this.firstQueuedAt,
     this.deliveredAt,
     required this.resends,
     this.capableAt,
@@ -26106,6 +26142,9 @@ class DmPushTicketHandoffRow extends DataClass
     }
     if (!nullToAbsent || queuedAt != null) {
       map['queued_at'] = Variable<int>(queuedAt);
+    }
+    if (!nullToAbsent || firstQueuedAt != null) {
+      map['first_queued_at'] = Variable<int>(firstQueuedAt);
     }
     if (!nullToAbsent || deliveredAt != null) {
       map['delivered_at'] = Variable<int>(deliveredAt);
@@ -26127,6 +26166,9 @@ class DmPushTicketHandoffRow extends DataClass
       queuedAt: queuedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(queuedAt),
+      firstQueuedAt: firstQueuedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(firstQueuedAt),
       deliveredAt: deliveredAt == null && nullToAbsent
           ? const Value.absent()
           : Value(deliveredAt),
@@ -26147,6 +26189,7 @@ class DmPushTicketHandoffRow extends DataClass
       peerPubkey: serializer.fromJson<String>(json['peerPubkey']),
       ticketHash: serializer.fromJson<String?>(json['ticketHash']),
       queuedAt: serializer.fromJson<int?>(json['queuedAt']),
+      firstQueuedAt: serializer.fromJson<int?>(json['firstQueuedAt']),
       deliveredAt: serializer.fromJson<int?>(json['deliveredAt']),
       resends: serializer.fromJson<int>(json['resends']),
       capableAt: serializer.fromJson<int?>(json['capableAt']),
@@ -26160,6 +26203,7 @@ class DmPushTicketHandoffRow extends DataClass
       'peerPubkey': serializer.toJson<String>(peerPubkey),
       'ticketHash': serializer.toJson<String?>(ticketHash),
       'queuedAt': serializer.toJson<int?>(queuedAt),
+      'firstQueuedAt': serializer.toJson<int?>(firstQueuedAt),
       'deliveredAt': serializer.toJson<int?>(deliveredAt),
       'resends': serializer.toJson<int>(resends),
       'capableAt': serializer.toJson<int?>(capableAt),
@@ -26171,6 +26215,7 @@ class DmPushTicketHandoffRow extends DataClass
     String? peerPubkey,
     Value<String?> ticketHash = const Value.absent(),
     Value<int?> queuedAt = const Value.absent(),
+    Value<int?> firstQueuedAt = const Value.absent(),
     Value<int?> deliveredAt = const Value.absent(),
     int? resends,
     Value<int?> capableAt = const Value.absent(),
@@ -26179,6 +26224,9 @@ class DmPushTicketHandoffRow extends DataClass
     peerPubkey: peerPubkey ?? this.peerPubkey,
     ticketHash: ticketHash.present ? ticketHash.value : this.ticketHash,
     queuedAt: queuedAt.present ? queuedAt.value : this.queuedAt,
+    firstQueuedAt: firstQueuedAt.present
+        ? firstQueuedAt.value
+        : this.firstQueuedAt,
     deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
     resends: resends ?? this.resends,
     capableAt: capableAt.present ? capableAt.value : this.capableAt,
@@ -26195,6 +26243,9 @@ class DmPushTicketHandoffRow extends DataClass
           ? data.ticketHash.value
           : this.ticketHash,
       queuedAt: data.queuedAt.present ? data.queuedAt.value : this.queuedAt,
+      firstQueuedAt: data.firstQueuedAt.present
+          ? data.firstQueuedAt.value
+          : this.firstQueuedAt,
       deliveredAt: data.deliveredAt.present
           ? data.deliveredAt.value
           : this.deliveredAt,
@@ -26210,6 +26261,7 @@ class DmPushTicketHandoffRow extends DataClass
           ..write('peerPubkey: $peerPubkey, ')
           ..write('ticketHash: $ticketHash, ')
           ..write('queuedAt: $queuedAt, ')
+          ..write('firstQueuedAt: $firstQueuedAt, ')
           ..write('deliveredAt: $deliveredAt, ')
           ..write('resends: $resends, ')
           ..write('capableAt: $capableAt')
@@ -26223,6 +26275,7 @@ class DmPushTicketHandoffRow extends DataClass
     peerPubkey,
     ticketHash,
     queuedAt,
+    firstQueuedAt,
     deliveredAt,
     resends,
     capableAt,
@@ -26235,6 +26288,7 @@ class DmPushTicketHandoffRow extends DataClass
           other.peerPubkey == this.peerPubkey &&
           other.ticketHash == this.ticketHash &&
           other.queuedAt == this.queuedAt &&
+          other.firstQueuedAt == this.firstQueuedAt &&
           other.deliveredAt == this.deliveredAt &&
           other.resends == this.resends &&
           other.capableAt == this.capableAt);
@@ -26246,6 +26300,7 @@ class DmPushTicketHandoffsCompanion
   final Value<String> peerPubkey;
   final Value<String?> ticketHash;
   final Value<int?> queuedAt;
+  final Value<int?> firstQueuedAt;
   final Value<int?> deliveredAt;
   final Value<int> resends;
   final Value<int?> capableAt;
@@ -26255,6 +26310,7 @@ class DmPushTicketHandoffsCompanion
     this.peerPubkey = const Value.absent(),
     this.ticketHash = const Value.absent(),
     this.queuedAt = const Value.absent(),
+    this.firstQueuedAt = const Value.absent(),
     this.deliveredAt = const Value.absent(),
     this.resends = const Value.absent(),
     this.capableAt = const Value.absent(),
@@ -26265,6 +26321,7 @@ class DmPushTicketHandoffsCompanion
     required String peerPubkey,
     this.ticketHash = const Value.absent(),
     this.queuedAt = const Value.absent(),
+    this.firstQueuedAt = const Value.absent(),
     this.deliveredAt = const Value.absent(),
     this.resends = const Value.absent(),
     this.capableAt = const Value.absent(),
@@ -26276,6 +26333,7 @@ class DmPushTicketHandoffsCompanion
     Expression<String>? peerPubkey,
     Expression<String>? ticketHash,
     Expression<int>? queuedAt,
+    Expression<int>? firstQueuedAt,
     Expression<int>? deliveredAt,
     Expression<int>? resends,
     Expression<int>? capableAt,
@@ -26286,6 +26344,7 @@ class DmPushTicketHandoffsCompanion
       if (peerPubkey != null) 'peer_pubkey': peerPubkey,
       if (ticketHash != null) 'ticket_hash': ticketHash,
       if (queuedAt != null) 'queued_at': queuedAt,
+      if (firstQueuedAt != null) 'first_queued_at': firstQueuedAt,
       if (deliveredAt != null) 'delivered_at': deliveredAt,
       if (resends != null) 'resends': resends,
       if (capableAt != null) 'capable_at': capableAt,
@@ -26298,6 +26357,7 @@ class DmPushTicketHandoffsCompanion
     Value<String>? peerPubkey,
     Value<String?>? ticketHash,
     Value<int?>? queuedAt,
+    Value<int?>? firstQueuedAt,
     Value<int?>? deliveredAt,
     Value<int>? resends,
     Value<int?>? capableAt,
@@ -26308,6 +26368,7 @@ class DmPushTicketHandoffsCompanion
       peerPubkey: peerPubkey ?? this.peerPubkey,
       ticketHash: ticketHash ?? this.ticketHash,
       queuedAt: queuedAt ?? this.queuedAt,
+      firstQueuedAt: firstQueuedAt ?? this.firstQueuedAt,
       deliveredAt: deliveredAt ?? this.deliveredAt,
       resends: resends ?? this.resends,
       capableAt: capableAt ?? this.capableAt,
@@ -26329,6 +26390,9 @@ class DmPushTicketHandoffsCompanion
     }
     if (queuedAt.present) {
       map['queued_at'] = Variable<int>(queuedAt.value);
+    }
+    if (firstQueuedAt.present) {
+      map['first_queued_at'] = Variable<int>(firstQueuedAt.value);
     }
     if (deliveredAt.present) {
       map['delivered_at'] = Variable<int>(deliveredAt.value);
@@ -26352,6 +26416,7 @@ class DmPushTicketHandoffsCompanion
           ..write('peerPubkey: $peerPubkey, ')
           ..write('ticketHash: $ticketHash, ')
           ..write('queuedAt: $queuedAt, ')
+          ..write('firstQueuedAt: $firstQueuedAt, ')
           ..write('deliveredAt: $deliveredAt, ')
           ..write('resends: $resends, ')
           ..write('capableAt: $capableAt, ')
@@ -39976,6 +40041,7 @@ typedef $$DmPushTicketHandoffsTableCreateCompanionBuilder =
       required String peerPubkey,
       Value<String?> ticketHash,
       Value<int?> queuedAt,
+      Value<int?> firstQueuedAt,
       Value<int?> deliveredAt,
       Value<int> resends,
       Value<int?> capableAt,
@@ -39987,6 +40053,7 @@ typedef $$DmPushTicketHandoffsTableUpdateCompanionBuilder =
       Value<String> peerPubkey,
       Value<String?> ticketHash,
       Value<int?> queuedAt,
+      Value<int?> firstQueuedAt,
       Value<int?> deliveredAt,
       Value<int> resends,
       Value<int?> capableAt,
@@ -40019,6 +40086,11 @@ class $$DmPushTicketHandoffsTableFilterComposer
 
   ColumnFilters<int> get queuedAt => $composableBuilder(
     column: $table.queuedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get firstQueuedAt => $composableBuilder(
+    column: $table.firstQueuedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -40067,6 +40139,11 @@ class $$DmPushTicketHandoffsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get firstQueuedAt => $composableBuilder(
+    column: $table.firstQueuedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get deliveredAt => $composableBuilder(
     column: $table.deliveredAt,
     builder: (column) => ColumnOrderings(column),
@@ -40109,6 +40186,11 @@ class $$DmPushTicketHandoffsTableAnnotationComposer
 
   GeneratedColumn<int> get queuedAt =>
       $composableBuilder(column: $table.queuedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get firstQueuedAt => $composableBuilder(
+    column: $table.firstQueuedAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get deliveredAt => $composableBuilder(
     column: $table.deliveredAt,
@@ -40169,6 +40251,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 Value<String> peerPubkey = const Value.absent(),
                 Value<String?> ticketHash = const Value.absent(),
                 Value<int?> queuedAt = const Value.absent(),
+                Value<int?> firstQueuedAt = const Value.absent(),
                 Value<int?> deliveredAt = const Value.absent(),
                 Value<int> resends = const Value.absent(),
                 Value<int?> capableAt = const Value.absent(),
@@ -40178,6 +40261,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 peerPubkey: peerPubkey,
                 ticketHash: ticketHash,
                 queuedAt: queuedAt,
+                firstQueuedAt: firstQueuedAt,
                 deliveredAt: deliveredAt,
                 resends: resends,
                 capableAt: capableAt,
@@ -40189,6 +40273,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 required String peerPubkey,
                 Value<String?> ticketHash = const Value.absent(),
                 Value<int?> queuedAt = const Value.absent(),
+                Value<int?> firstQueuedAt = const Value.absent(),
                 Value<int?> deliveredAt = const Value.absent(),
                 Value<int> resends = const Value.absent(),
                 Value<int?> capableAt = const Value.absent(),
@@ -40198,6 +40283,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 peerPubkey: peerPubkey,
                 ticketHash: ticketHash,
                 queuedAt: queuedAt,
+                firstQueuedAt: firstQueuedAt,
                 deliveredAt: deliveredAt,
                 resends: resends,
                 capableAt: capableAt,

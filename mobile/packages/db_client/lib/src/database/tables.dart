@@ -2566,7 +2566,8 @@ class DmPushTicketRevocations extends Table {
 /// a message, so a contact who writes first can alert the account. Its queue
 /// row lives in `outgoing_dms`; this row is the scheduler's memory of it.
 /// [queuedAt] is what the daily limit counts: one row per contact, so each
-/// contact counts at most once in a rolling day.
+/// contact counts at most once in a rolling day. A ticket is sent at most
+/// once plus the length of the resend schedule, whether or not it arrives.
 ///
 /// Retention: one row per contact the account handed a ticket to, or saw
 /// carry a ticket in a message to it. Unbounded on purpose while the account
@@ -2589,14 +2590,25 @@ class DmPushTicketHandoffs extends Table {
   /// computes it. Never the ticket itself. `null` while none was.
   TextColumn get ticketHash => text().nullable().named('ticket_hash')();
 
-  /// Unix seconds when the last handoff, first send or resend, was queued.
+  /// Unix seconds when the last handoff of [ticketHash], first send or
+  /// resend, was queued, or the latest time one was seen sent from another
+  /// device.
   IntColumn get queuedAt => integer().nullable().named('queued_at')();
 
-  /// Unix seconds when the handoff of [ticketHash] first reached a relay of
-  /// the contact. The resend schedule counts from it.
+  /// Unix seconds when the first handoff of [ticketHash] was queued. A
+  /// handoff that never reached the contact is sent again on the resend
+  /// schedule, counted from here.
+  IntColumn get firstQueuedAt =>
+      integer().nullable().named('first_queued_at')();
+
+  /// Unix seconds of the earliest known delivery of [ticketHash] to a relay
+  /// of the contact, on any of the account's devices. The resend schedule
+  /// counts from it.
   IntColumn get deliveredAt => integer().nullable().named('delivered_at')();
 
-  /// How many times the handoff of [ticketHash] was resent.
+  /// How many times the handoff of [ticketHash] was sent again after its
+  /// first send, delivered or not, on any device. Capped by the resend
+  /// schedule's length.
   IntColumn get resends => integer().withDefault(const Constant(0))();
 
   /// Unix seconds when a message from the contact first carried a ticket:

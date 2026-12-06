@@ -136,6 +136,13 @@ enum FeatureFlag {
         'is live.',
     audience: FeatureFlagAudience.internal,
   ),
+  dmPushTicketHandoff(
+    'DM Alert Ticket Handoffs',
+    'Hand your private DM alert ticket to people you message or follow in '
+        'a hidden message, so they can alert you when they write first. Off '
+        'until other messaging apps are checked to ignore it.',
+    audience: FeatureFlagAudience.internal,
+  ),
   // User-facing: families can start the existing Greenlight consent flow from
   // Experimental Features, or opt in while already in account review.
   minorConsentInAppRecording(

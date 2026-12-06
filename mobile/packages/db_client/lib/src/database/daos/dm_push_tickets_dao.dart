@@ -2,6 +2,8 @@
 // ABOUTME: issued to its contacts, the ones its contacts gave it, and the
 // ABOUTME: hashes of the ones it revoked, and where each handoff stands.
 
+import 'dart:math';
+
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
 
@@ -301,21 +303,26 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// Records that a handoff of the ticket with [ticketHash] was queued for
   /// [peerPubkey] at [queuedAt].
   ///
-  /// A [resend] of the ticket already recorded counts one more resend. Any
-  /// other handoff starts the ticket over: undelivered, with no resends. The
+  /// A ticket already sent before counts one more resend, delivered or not,
+  /// and keeps the time it was first queued and first delivered. Any other
+  /// ticket starts over: first queued now, undelivered, with no resends. The
   /// time the contact was found capable is kept either way.
   Future<void> recordHandoffQueued({
     required String ownerPubkey,
     required String peerPubkey,
     required String ticketHash,
     required int queuedAt,
-    required bool resend,
   }) => transaction(() async {
     final existing = await _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
-    if (resend && existing != null && existing.ticketHash == ticketHash) {
+    if (existing != null &&
+        existing.ticketHash == ticketHash &&
+        (existing.queuedAt != null || existing.deliveredAt != null)) {
       await _updateHandoff(ownerPubkey, peerPubkey).write(
         DmPushTicketHandoffsCompanion(
           queuedAt: Value(queuedAt),
+          firstQueuedAt: Value(
+            existing.firstQueuedAt ?? existing.deliveredAt ?? queuedAt,
+          ),
           resends: Value(existing.resends + 1),
         ),
       );
@@ -327,6 +334,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
         peerPubkey: peerPubkey,
         ticketHash: Value(ticketHash),
         queuedAt: Value(queuedAt),
+        firstQueuedAt: Value(queuedAt),
         deliveredAt: const Value(null),
         resends: const Value(0),
         capableAt: Value(existing?.capableAt),
@@ -335,39 +343,48 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   });
 
   /// Records that the handoff of the ticket with [ticketHash] reached
-  /// [peerPubkey] at [deliveredAt]. The first delivery time of a ticket is
-  /// kept. A delivery of another ticket than the one recorded replaces it,
-  /// with no resends; [queuedAt] then sets its window, for a handoff this
-  /// device did not queue, such as another device's self-copy.
+  /// [peerPubkey] at [deliveredAt]. The earliest delivery time of a ticket is
+  /// kept, so devices that learn of deliveries in any order agree on it.
+  ///
+  /// [seenAt] is set for a handoff another device sent, read from its
+  /// self-copy: it is the copy's send time. The latest send time seen sets
+  /// the daily window, and every resend delay of [resendDelays] (seconds)
+  /// that had elapsed between the earliest delivery and that time counts as
+  /// a resend some device already sent. A delivery of another ticket than
+  /// the one recorded replaces it.
   Future<void> recordHandoffDelivered({
     required String ownerPubkey,
     required String peerPubkey,
     required String ticketHash,
     required int deliveredAt,
-    int? queuedAt,
+    int? seenAt,
+    List<int> resendDelays = const [],
   }) => transaction(() async {
     final existing = await _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
-    if (existing != null && existing.ticketHash == ticketHash) {
-      await _updateHandoff(ownerPubkey, peerPubkey).write(
-        DmPushTicketHandoffsCompanion(
-          deliveredAt: Value(existing.deliveredAt ?? deliveredAt),
-          queuedAt: Value(
-            queuedAt == null || (existing.queuedAt ?? 0) >= queuedAt
-                ? existing.queuedAt
-                : queuedAt,
-          ),
-        ),
-      );
-      return;
-    }
+    final same = existing != null && existing.ticketHash == ticketHash;
+    final delivered = same && existing.deliveredAt != null
+        ? min(existing.deliveredAt!, deliveredAt)
+        : deliveredAt;
+    final latest = [
+      if (same && existing.queuedAt != null) existing.queuedAt!,
+      ?seenAt,
+    ];
+    final latestSent = latest.isEmpty ? null : latest.reduce(max);
+    final elapsed = latestSent == null
+        ? 0
+        : resendDelays.where((delay) => delivered + delay <= latestSent).length;
+    final firstQueued = same && existing.firstQueuedAt != null
+        ? min(existing.firstQueuedAt!, delivered)
+        : delivered;
     await into(dmPushTicketHandoffs).insertOnConflictUpdate(
       DmPushTicketHandoffsCompanion.insert(
         ownerPubkey: ownerPubkey,
         peerPubkey: peerPubkey,
         ticketHash: Value(ticketHash),
-        queuedAt: Value(queuedAt ?? existing?.queuedAt),
-        deliveredAt: Value(deliveredAt),
-        resends: const Value(0),
+        queuedAt: Value(latestSent ?? delivered),
+        firstQueuedAt: Value(firstQueued),
+        deliveredAt: Value(delivered),
+        resends: Value(max(same ? existing.resends : 0, elapsed)),
         capableAt: Value(existing?.capableAt),
       ),
     );

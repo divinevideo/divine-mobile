@@ -141,6 +141,22 @@ void main() {
       );
     });
 
+    test('dmPushTicketHandoff is internal and off by default', () {
+      // Other NIP-17 clients' handling of the hidden handoff rumor is not
+      // verified yet, so a build hands no ticket over unless it asks to.
+      expect(FeatureFlag.dmPushTicketHandoff.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmPushTicketHandoff),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.dmPushTicketHandoff,
+        ),
+        'FF_DM_PUSH_TICKET_HANDOFF',
+      );
+    });
+
     test('confirmationSignIn is internal and off by default', () {
       expect(
         FeatureFlag.confirmationSignIn.audience,

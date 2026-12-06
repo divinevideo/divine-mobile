@@ -33,6 +33,7 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
@@ -1300,10 +1301,12 @@ DmRepository dmRepository(Ref ref) {
       isRestricted: () => container.read(isDmRestrictedProvider),
     ),
     notifyRequestsDao: db.dmNotifyRequestsDao,
-    // Hidden ticket handoffs ride the DM alert switch: without alerts they
-    // have no use, and how other NIP-17 clients treat them is not verified.
-    ticketHandoffsEnabled: () =>
-        featureFlagService.isEnabled(FeatureFlag.dmPushNotify),
+    // Off until other NIP-17 clients are checked to ignore the hidden
+    // handoff rumor. Unknown until the flags load, so queued handoffs wait
+    // rather than being dropped as switched off.
+    ticketHandoffsEnabled: () => featureFlagService.isLoaded
+        ? featureFlagService.isEnabled(FeatureFlag.dmPushTicketHandoff)
+        : null,
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,
@@ -1672,7 +1675,10 @@ final challengeAppSessionProvider = FutureProvider<ChallengeAppSession?>((
 /// eligibility: a block or mute, and a committed unfollow of someone the
 /// account never messaged. Conversation removal is handled by the repository
 /// itself. From the same point on it hands tickets over to existing contacts
-/// and followed accounts, again whenever the follow list changes.
+/// and followed accounts, again whenever the follow list, the DM alert
+/// preference, the feature flags or the protected-minor status change, and
+/// revokes a handed-over ticket when its contact leaves the follow list and
+/// no longer qualifies another way.
 void _watchPushTickets(
   Ref ref, {
   required String owner,
@@ -1688,7 +1694,31 @@ void _watchPushTickets(
 
   ProviderSubscription<FollowRepository>? followRepository;
   StreamSubscription<String>? following;
+  StreamSubscription<List<String>>? followList;
   var disposed = false;
+
+  // Anything that can reopen a closed handoff gate: a closed gate plans
+  // nothing and sets no timer, so only these start the next run.
+  final gates = StreamController<void>.broadcast();
+  void openGate() {
+    if (!gates.isClosed) gates.add(null);
+  }
+
+  ProviderSubscription<bool>? restriction;
+  FeatureFlagService? flags;
+  StreamSubscription<void>? preferenceChanges;
+  void watchGates() {
+    restriction = ref.listen<bool>(isDmRestrictedProvider, (_, _) {
+      openGate();
+    });
+    final flagService = ref.read(featureFlagServiceProvider)
+      ..addListener(openGate);
+    flags = flagService;
+    preferenceChanges = ref
+        .read(notificationPreferencesServiceProvider)
+        .changes
+        ?.listen((_) => openGate(), onError: onError);
+  }
 
   // Unfollows are watched from the end of the initial history drain on: an
   // unfollow is only judged against the conversations that drain restores.
@@ -1697,17 +1727,29 @@ void _watchPushTickets(
   // A rebuilt follow repository is subscribed to again.
   void watchUnfollows() {
     if (followRepository != null || disposed) return;
+    watchGates();
     followRepository = ref.listen<FollowRepository>(followRepositoryProvider, (
       _,
       follows,
     ) {
       unawaited(following?.cancel());
+      unawaited(followList?.cancel());
       // Started after the drain, like unfollows, so a contact is judged
       // against the restored conversations and its own handoff self-copies.
       repository.startTicketHandoffs(
         owner,
         followChanges: follows.followingStream.map((_) {}),
+        gateChanges: gates.stream,
       );
+      // Every list change, optimistic ones included: a follow that rolls back
+      // must not leave a stranger holding a ticket a handoff gave them.
+      followList = follows.followingStream.listen((list) {
+        runProviderDetached(
+          guardPushTicketUpkeep(tickets.revokeUnfollowedHandoffs(owner, list)),
+          'revoke handed-over DM push tickets of accounts no longer followed',
+          logName: 'DmRepository',
+        );
+      }, onError: onError);
       following = follows.confirmedUnfollowStream.listen((unfollowed) {
         runProviderDetached(
           guardPushTicketUpkeep(
@@ -1750,6 +1792,11 @@ void _watchPushTickets(
     unawaited(hidden.cancel());
     followRepository?.close();
     unawaited(following?.cancel());
+    unawaited(followList?.cancel());
+    restriction?.close();
+    flags?.removeListener(openGate);
+    unawaited(preferenceChanges?.cancel());
+    unawaited(gates.close());
   });
 }
 

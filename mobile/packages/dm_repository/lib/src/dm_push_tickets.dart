@@ -287,8 +287,9 @@ class DmPushTickets {
       }
       peer = author;
       direction = DmPushTicketDirection.received;
-      // Their client keeps tickets, so it kept the one handed to it: no
-      // resend is due. Recorded even when the ticket itself is not new.
+      // Their client keeps tickets: a handoff that reaches them from now on
+      // is kept, so it needs no resend. Recorded even when the ticket itself
+      // is not new.
       await _dao.markHandoffCapable(
         ownerPubkey: owner,
         peerPubkey: peer,
@@ -296,20 +297,7 @@ class DmPushTickets {
       );
     }
     if (peer == owner) return false;
-    if (outgoing && _isHandoff(rumor)) {
-      // The account's own handoff, sent by this device or another: record it,
-      // so no device hands the same ticket over again. The self-copy is
-      // published only after the contact's relay accepted the handoff.
-      final at = min(rumor.createdAt, _nowSeconds());
-      await _dao.recordHandoffDelivered(
-        ownerPubkey: owner,
-        peerPubkey: peer,
-        ticketHash: hashOf(ticket),
-        deliveredAt: at,
-        queuedAt: at,
-      );
-    }
-    return _dao.store(
+    final stored = await _dao.store(
       ownerPubkey: owner,
       peerPubkey: peer,
       direction: direction,
@@ -319,6 +307,31 @@ class DmPushTickets {
       // it, or it would stay registered with no row left for a block to find.
       hashPruned: direction == DmPushTicketDirection.issued ? hashOf : null,
     );
+    if (outgoing &&
+        _isHandoff(rumor) &&
+        await _dao.newestTicket(
+              ownerPubkey: owner,
+              peerPubkey: peer,
+              direction: DmPushTicketDirection.issued,
+            ) ==
+            ticket) {
+      // The account's own handoff of its current ticket, sent by this device
+      // or another: record it, so no device hands the same ticket over again
+      // and every device counts the same resends. The self-copy is published
+      // only after the contact's relay accepted the handoff.
+      final at = min(rumor.createdAt, _nowSeconds());
+      await _dao.recordHandoffDelivered(
+        ownerPubkey: owner,
+        peerPubkey: peer,
+        ticketHash: hashOf(ticket),
+        deliveredAt: at,
+        seenAt: at,
+        resendDelays: [
+          for (final delay in handoffResendDelays) delay.inSeconds,
+        ],
+      );
+    }
+    return stored;
   }
 
   /// Whether [peerPubkey] may hold a ticket of [ownerPubkey] now, or `null`
@@ -413,19 +426,28 @@ class DmPushTickets {
       var resend = false;
       if (ticket != null) {
         final hash = hashOf(ticket.ticket);
-        if (row != null && row.ticketHash == hash && row.deliveredAt != null) {
-          if (row.capableAt != null ||
-              row.resends >= handoffResendDelays.length) {
+        final sentBefore =
+            row != null &&
+            row.ticketHash == hash &&
+            (row.queuedAt != null || row.deliveredAt != null);
+        if (sentBefore) {
+          final delivered = row.deliveredAt;
+          final capable = row.capableAt;
+          // Their client kept tickets when this one reached them.
+          if (delivered != null && capable != null && capable <= delivered) {
             continue;
           }
-          final dueAt =
-              row.deliveredAt! + handoffResendDelays[row.resends].inSeconds;
+          // Sent once and resent on every step of the schedule, delivered or
+          // not: stop.
+          if (row.resends >= handoffResendDelays.length) continue;
+          final anchor = delivered ?? row.firstQueuedAt ?? row.queuedAt!;
+          final dueAt = anchor + handoffResendDelays[row.resends].inSeconds;
           if (now < dueAt) {
             dueLater(dueAt);
             continue;
           }
           resend = true;
-        } else if (row?.ticketHash != hash) {
+        } else {
           final sentAt =
               lastSent[DmRepository.computeConversationId([owner, peer])];
           if (sentAt != null && sentAt >= ticket.updatedAt) continue;
@@ -476,19 +498,18 @@ class DmPushTickets {
     return peers;
   }
 
-  /// Records that a handoff of [ticket] to [peerPubkey] was queued now, as a
-  /// [resend] of the ticket already handed over or as a first handoff.
+  /// Records that a handoff of [ticket] to [peerPubkey] was queued now: a
+  /// resend when that ticket was sent before, delivered or not, and a first
+  /// handoff otherwise.
   Future<void> recordHandoffQueued(
     String ownerPubkey,
     String peerPubkey,
-    String ticket, {
-    required bool resend,
-  }) => _dao.recordHandoffQueued(
+    String ticket,
+  ) => _dao.recordHandoffQueued(
     ownerPubkey: ownerPubkey.toLowerCase(),
     peerPubkey: peerPubkey.toLowerCase(),
     ticketHash: hashOf(ticket),
     queuedAt: _nowSeconds(),
-    resend: resend,
   );
 
   /// Records that a handoff of [ticket] reached [peerPubkey] now.
@@ -505,16 +526,18 @@ class DmPushTickets {
 
   /// Whether a queued handoff of [ticket] to [peerPubkey] may still go out:
   /// tickets may be issued, the contact still qualifies, and [ticket] is the
-  /// newest active one issued to them. A blocked, muted or unfollowed contact,
-  /// a revoked or replaced ticket, or an unknown block list all say no.
-  Future<bool> handoffStillDue(
+  /// newest active one issued to them. A blocked, muted or unfollowed contact
+  /// or a revoked or replaced ticket says no. `null` while the block list or
+  /// the follow list is not known, when the handoff should wait.
+  Future<bool?> handoffStillDue(
     String ownerPubkey,
     String peerPubkey,
     String ticket,
   ) async {
     final owner = ownerPubkey.toLowerCase();
     final peer = peerPubkey.toLowerCase();
-    if (await qualifies(owner, peer) != true) return false;
+    final qualified = await qualifies(owner, peer);
+    if (qualified != true) return qualified;
     if (!await _mayIssue(owner)) return false;
     if (await _dao.isRevoked(owner, hashOf(ticket))) return false;
     final newest = await _dao.newestTicket(
@@ -524,6 +547,31 @@ class DmPushTickets {
     );
     return newest == ticket;
   }
+
+  /// Revokes the tickets of every contact [ownerPubkey] handed a ticket to
+  /// who is not in [following] and no longer qualifies another way: a message
+  /// sent to them, or one still queued.
+  ///
+  /// Run on every change of the follow list, optimistic ones included. A
+  /// follow that rolls back must not leave a stranger holding a ticket a
+  /// handoff gave them, and the follow list offers no other signal for it.
+  Future<void> revokeUnfollowedHandoffs(
+    String ownerPubkey,
+    Iterable<String> following,
+  ) async {
+    final owner = ownerPubkey.toLowerCase();
+    final kept = {for (final key in following) key.toLowerCase()};
+    for (final row in await _dao.handoffsFor(owner)) {
+      if (row.ticketHash == null || kept.contains(row.peerPubkey)) continue;
+      await revokeUnlessQualified(owner, row.peerPubkey);
+    }
+  }
+
+  /// Fires when the block or mute lists may have changed.
+  Stream<void> get hiddenChanges => _hiddenChanges;
+
+  /// The current time in Unix seconds, on this store's clock.
+  int nowSeconds() => _nowSeconds();
 
   /// Revokes every ticket [ownerPubkey] issued to [peerPubkey], returning how
   /// many.

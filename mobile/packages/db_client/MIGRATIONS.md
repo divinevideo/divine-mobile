@@ -715,8 +715,9 @@ repair probe, and is dropped by salvage: losing it costs alerts, never messages.
 Version 42 also adds the `dm_push_ticket_handoffs` table: where the hidden
 handoff of an account's push ticket to each contact stands, keyed by owner and
 contact. Each row keeps the hash of the ticket handed over (never the ticket),
-when the last handoff was queued, which the daily limit counts, when the ticket
-first reached the contact, how often it was resent, and when a message from the
-contact first carried a ticket. It is created by the same upgrade step, is in
+when the last handoff was queued, which the daily limit counts, when the first
+handoff of that ticket was queued, the earliest time it reached the contact on
+any device, how often it was sent again, and when a message from the contact
+first carried a ticket. It is created by the same upgrade step, is in
 the `beforeOpen` repair probe, is cleared with an account's push tickets, and is
 dropped by salvage: it rebuilds from the same DM history.
