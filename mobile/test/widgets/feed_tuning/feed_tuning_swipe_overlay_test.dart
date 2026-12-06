@@ -1,4 +1,5 @@
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -612,7 +613,7 @@ pumpBackSwipePageOverlay(WidgetTester tester) async {
   var closed = false;
   await tester.pumpWidget(
     MaterialApp(
-      theme: ThemeData(platform: TargetPlatform.iOS),
+      theme: ThemeData(platform: defaultTargetPlatform),
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Navigator(
