@@ -62,10 +62,14 @@ class _Host extends StatelessWidget {
     required this.player,
     required this.onClosed,
     this.textDirection = TextDirection.ltr,
+    this.padding = EdgeInsets.zero,
   });
 
   final Widget player;
   final TextDirection textDirection;
+
+  /// The screen's safe area insets, as a notch adds.
+  final EdgeInsets padding;
   final VoidCallback onClosed;
 
   @override
@@ -74,7 +78,7 @@ class _Host extends StatelessWidget {
     return Theme(
       data: ThemeData(platform: defaultTargetPlatform),
       child: MediaQuery(
-        data: const MediaQueryData(size: _screenSize),
+        data: MediaQueryData(size: _screenSize, padding: padding),
         child: Directionality(
           textDirection: textDirection,
           child: Navigator(
@@ -131,6 +135,7 @@ void main() {
       WidgetTester tester, {
       Widget player = const _Player(),
       TextDirection textDirection = TextDirection.ltr,
+      EdgeInsets padding = EdgeInsets.zero,
     }) async {
       tester.view.physicalSize = _screenSize;
       tester.view.devicePixelRatio = 1;
@@ -141,6 +146,7 @@ void main() {
         _Host(
           player: player,
           textDirection: textDirection,
+          padding: padding,
           onClosed: () => closed = true,
         ),
       );
@@ -244,6 +250,62 @@ void main() {
             tester,
             start: const Offset(5, 400),
             by: 160,
+          );
+
+          expect(list.offset, equals(300));
+          expect(_openness(tester), closeTo(0.65, 0.001));
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(closed, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'takes a drag across a notch on the leading edge before a list does',
+        (tester) async {
+          final list = ScrollController();
+          addTearDown(list.dispose);
+          await pumpPlayer(
+            tester,
+            player: _ListPlayer(controller: list),
+            padding: const EdgeInsets.only(left: 44),
+          );
+          list.jumpTo(300);
+
+          // Past the 20 points the strip is wide without a notch.
+          final gesture = await _slowDrag(
+            tester,
+            start: const Offset(40, 400),
+            by: 160,
+          );
+
+          expect(list.offset, equals(300));
+          expect(_openness(tester), closeTo(0.65, 0.001));
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(closed, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'takes a drag on the right edge before a list does in right-to-left '
+        'text',
+        (tester) async {
+          final list = ScrollController();
+          addTearDown(list.dispose);
+          await pumpPlayer(
+            tester,
+            player: _ListPlayer(controller: list),
+            textDirection: TextDirection.rtl,
+          );
+          list.jumpTo(300);
+
+          final gesture = await _slowDrag(
+            tester,
+            start: const Offset(395, 400),
+            by: -160,
           );
 
           expect(list.offset, equals(300));
