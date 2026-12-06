@@ -1814,17 +1814,7 @@ class DmRepository {
     _reconnectTimer = null;
     _cancelNip04CopyRetries();
     _resetRecipientAlerts();
-    _stopTicketHandoffs();
-    // The outgoing account's run and deliveries bail on the generation bump;
-    // none of their state may hold up or swallow the next account's.
-    _handoffRun = null;
-    _handoffRunAgain = false;
-    _handoffPump = null;
-    _handoffDeliveries.clear();
-    _resumedHandoffs.clear();
-    final handoffsIdle = _handoffsIdle;
-    _handoffsIdle = null;
-    handoffsIdle?.complete();
+    _resetTicketHandoffs(forgetResumed: true);
     // Drop a pending read-marker publish and any un-flushed read cursors so
     // they never leak across an account switch. #4977.
     _readMarkerDebounce?.cancel();
@@ -4061,7 +4051,10 @@ class DmRepository {
     _earlyDeletions.clear();
     _cancelNip04CopyRetries();
     _cancelRecipientAlertRetries();
-    _stopTicketHandoffs();
+    // The stopped session's deliveries bail on the generation bump, as after
+    // an account switch, and a restarted session must not queue behind them.
+    _backgroundDeliveryTail = Future<void>.value();
+    _resetTicketHandoffs(forgetResumed: false);
     _resetRecoveryRefusalConfirmationState();
     await _drainRelayReadySubscription?.cancel();
     _drainRelayReadySubscription = null;
@@ -14662,6 +14655,24 @@ class DmRepository {
             category: LogCategory.system,
           ),
         );
+  }
+
+  /// Stops the triggers and forgets the session's handoff run and queued
+  /// deliveries. Their own work bails on the generation bump that precedes
+  /// this; none of their state may hold up or swallow the next session's.
+  /// [forgetResumed] also forgets which pending rows were resumed: after an
+  /// account switch. A stopped session of the same account may still have
+  /// one in flight, which the retry sweep re-drives once it ends.
+  void _resetTicketHandoffs({required bool forgetResumed}) {
+    _stopTicketHandoffs();
+    _handoffRun = null;
+    _handoffRunAgain = false;
+    _handoffPump = null;
+    _handoffDeliveries.clear();
+    if (forgetResumed) _resumedHandoffs.clear();
+    final handoffsIdle = _handoffsIdle;
+    _handoffsIdle = null;
+    handoffsIdle?.complete();
   }
 
   void _stopTicketHandoffs() {

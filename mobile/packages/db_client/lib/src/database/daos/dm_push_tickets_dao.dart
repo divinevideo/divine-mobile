@@ -22,6 +22,11 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// Most tickets kept per owner, peer and direction; older ones are dropped.
   static const maxTicketsPerPeer = 4;
 
+  /// Most times one ticket is handed over again after its first handoff: the
+  /// length of `DmPushTickets.handoffResendDelays`. Recorded resends never
+  /// exceed it, even when a queue and another device's self-copy race.
+  static const maxHandoffResends = 3;
+
   /// Records [ticket] for [peerPubkey] and returns `true`, or returns `false`
   /// without writing when it is already stored, which keeps the time it was
   /// first seen. Adding a row drops all but the [maxTicketsPerPeer] newest
@@ -303,6 +308,12 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// Records that a handoff of the ticket with [ticketHash] was queued for
   /// [peerPubkey] at [queuedAt].
   ///
+  /// `queued_at` has two uses, both read from this row: it is what the daily
+  /// limit counts ([handoffsQueuedSince]), and it is the latest known send of
+  /// the ticket, from which [recordHandoffDelivered] works out how many
+  /// resends some device already sent. Both want the latest send, so one
+  /// column serves.
+  ///
   /// A ticket already sent before counts one more resend, delivered or not,
   /// and keeps the time it was first queued and first delivered. Any other
   /// ticket starts over: first queued now, undelivered, with no resends. The
@@ -323,7 +334,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
           firstQueuedAt: Value(
             existing.firstQueuedAt ?? existing.deliveredAt ?? queuedAt,
           ),
-          resends: Value(existing.resends + 1),
+          resends: Value(min(existing.resends + 1, maxHandoffResends)),
         ),
       );
       return;
@@ -384,7 +395,9 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
         queuedAt: Value(latestSent ?? delivered),
         firstQueuedAt: Value(firstQueued),
         deliveredAt: Value(delivered),
-        resends: Value(max(same ? existing.resends : 0, elapsed)),
+        resends: Value(
+          min(max(same ? existing.resends : 0, elapsed), maxHandoffResends),
+        ),
         capableAt: Value(existing?.capableAt),
       ),
     );

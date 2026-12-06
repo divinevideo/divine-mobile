@@ -1216,16 +1216,22 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
         ?.map((key) => key.toLowerCase())
         .toSet(),
     hiddenChanges: blocklist.stateStream,
+    // Unknown unless a relay confirmed the list and no follow or unfollow of
+    // the account's own is in flight: an absence from a truncated or
+    // optimistic list would revoke a ticket for good on every device. A
+    // committed unfollow revokes without asking (see _watchPushTickets).
     follows: (owner, peer) {
       if (!isSignedIn(owner)) return null;
       final follows = ref.read(followRepositoryProvider);
-      if (!follows.isInitialized) return null;
+      if (!_isSettledFollowList(follows)) return null;
       return follows.followingPubkeys.any((key) => key.toLowerCase() == peer);
     },
     followedPeers: (owner) {
       if (!isSignedIn(owner)) return null;
       final follows = ref.read(followRepositoryProvider);
-      if (!follows.isInitialized) return null;
+      // Handed over only from the same settled list, so no handoff goes to an
+      // optimistic follow that may yet roll back.
+      if (!_isSettledFollowList(follows)) return null;
       // A follow is appended, so the newest is last.
       return [
         for (final key in follows.followingPubkeys.reversed)
@@ -1246,6 +1252,15 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
     },
   );
 });
+
+/// Whether [follows]'s list is evidence enough to revoke a ticket for an
+/// account missing from it: loaded, confirmed by a relay rather than only by
+/// local or REST caches that may be truncated, and with no edit of the user's
+/// own still in flight that may roll back.
+bool _isSettledFollowList(FollowRepository follows) =>
+    follows.isInitialized &&
+    follows.isFollowingConfirmedByRelay &&
+    !follows.hasPendingContactListChange;
 
 /// The DM push-ticket state of the account the DM repository serves, from
 /// the moment its initial DM history drain completes, for the push-preference
@@ -1705,25 +1720,46 @@ void _watchPushTickets(
   }
 
   ProviderSubscription<bool>? restriction;
+  ProviderSubscription<FeatureFlagService>? flagSource;
   FeatureFlagService? flags;
+  ProviderSubscription<NotificationPreferencesService>? preferenceSource;
   StreamSubscription<void>? preferenceChanges;
+  // Each source is listened to, not read, so a rebuilt service is followed
+  // too, as the follow repository is below.
   void watchGates() {
     restriction = ref.listen<bool>(isDmRestrictedProvider, (_, _) {
       openGate();
     });
-    final flagService = ref.read(featureFlagServiceProvider)
-      ..addListener(openGate);
-    flags = flagService;
-    preferenceChanges = ref
-        .read(notificationPreferencesServiceProvider)
-        .changes
-        ?.listen((_) => openGate(), onError: onError);
+    flagSource = ref.listen<FeatureFlagService>(featureFlagServiceProvider, (
+      _,
+      service,
+    ) {
+      flags?.removeListener(openGate);
+      flags = service..addListener(openGate);
+      openGate();
+    }, fireImmediately: true);
+    preferenceSource = ref.listen<NotificationPreferencesService>(
+      notificationPreferencesServiceProvider,
+      (_, service) {
+        unawaited(preferenceChanges?.cancel());
+        // Never null: it also covers writes to the legacy store, which the
+        // account store's own change stream does not see.
+        preferenceChanges = service.preferenceChanges.listen(
+          (_) => openGate(),
+          onError: onError,
+        );
+        openGate();
+      },
+      fireImmediately: true,
+    );
   }
 
   // Unfollows are watched from the end of the initial history drain on: an
   // unfollow is only judged against the conversations that drain restores.
-  // Only a committed unfollow revokes. The following list also shows
-  // optimistic edits, and a revocation cannot be undone when one rolls back.
+  // Only a committed unfollow, or an account missing from two relay-confirmed
+  // follow lists in a row with no edit of the user's own in flight, revokes.
+  // The following list also shows optimistic edits and lists loaded from
+  // caches that may be truncated, and a revocation cannot be undone.
   // A rebuilt follow repository is subscribed to again.
   void watchUnfollows() {
     if (followRepository != null || disposed) return;
@@ -1741,19 +1777,26 @@ void _watchPushTickets(
         followChanges: follows.followingStream.map((_) {}),
         gateChanges: gates.stream,
       );
-      // Every list change, optimistic ones included: a follow that rolls back
-      // must not leave a stranger holding a ticket a handoff gave them.
+      // A follow that rolls back must not leave a stranger holding a ticket
+      // a handoff gave them, and no committed unfollow fires for it. Only
+      // settled lists count; the sweep revokes on the second in a row.
       followList = follows.followingStream.listen((list) {
+        if (!_isSettledFollowList(follows)) return;
         runProviderDetached(
-          guardPushTicketUpkeep(tickets.revokeUnfollowedHandoffs(owner, list)),
+          guardPushTicketUpkeep(tickets.sweepUnfollowedHandoffs(owner, list)),
           'revoke handed-over DM push tickets of accounts no longer followed',
           logName: 'DmRepository',
         );
       }, onError: onError);
+      // A committed unfollow needs no list to confirm it: revoke at once.
       following = follows.confirmedUnfollowStream.listen((unfollowed) {
         runProviderDetached(
           guardPushTicketUpkeep(
-            tickets.revokeUnlessQualified(owner, unfollowed.toLowerCase()),
+            tickets.revokeUnlessQualified(
+              owner,
+              unfollowed.toLowerCase(),
+              followed: false,
+            ),
           ),
           "revoke an unfollowed contact's DM push ticket",
           logName: 'DmRepository',
@@ -1794,7 +1837,9 @@ void _watchPushTickets(
     unawaited(following?.cancel());
     unawaited(followList?.cancel());
     restriction?.close();
+    flagSource?.close();
     flags?.removeListener(openGate);
+    preferenceSource?.close();
     unawaited(preferenceChanges?.cancel());
     unawaited(gates.close());
   });

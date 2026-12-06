@@ -530,6 +530,37 @@ void main() {
         expect(handoff.queuedAt, equals(7 * day + 5));
       });
 
+      test('never counts more resends than the schedule has, when a queue '
+          "races another device's self-copy", () async {
+        // Day 0, then another device's copy of its day-90 resend: three
+        // resends are already on record.
+        for (final at in [0, 90 * day]) {
+          await dao.recordHandoffDelivered(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            ticketHash: 'hash-1',
+            deliveredAt: at,
+            seenAt: at,
+            resendDelays: delays,
+          );
+        }
+        expect((await row()).resends, equals(3));
+
+        // This device planned its own resend before the copy arrived.
+        await dao.recordHandoffQueued(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: 'hash-1',
+          queuedAt: 90 * day + 5,
+        );
+
+        expect(
+          (await row()).resends,
+          equals(DmPushTicketsDao.maxHandoffResends),
+        );
+        expect(DmPushTicketsDao.maxHandoffResends, equals(3));
+      });
+
       test('marks a peer capable once and keeps its handoff state', () async {
         await dao.recordHandoffQueued(
           ownerPubkey: owner,

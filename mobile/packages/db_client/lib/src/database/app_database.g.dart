@@ -26099,9 +26099,11 @@ class DmPushTicketHandoffRow extends DataClass
   /// computes it. Never the ticket itself. `null` while none was.
   final String? ticketHash;
 
-  /// Unix seconds when the last handoff of [ticketHash], first send or
-  /// resend, was queued, or the latest time one was seen sent from another
-  /// device.
+  /// Unix seconds of the latest known send of [ticketHash]: when this device
+  /// last queued it, first send or resend, or when another device's
+  /// self-copy shows it was sent, whichever is later. It serves twice: the
+  /// daily limit counts it, and the resend count of another device's sends
+  /// is worked out from it.
   final int? queuedAt;
 
   /// Unix seconds when the first handoff of [ticketHash] was queued. A

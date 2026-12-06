@@ -336,9 +336,15 @@ class DmPushTickets {
 
   /// Whether [peerPubkey] may hold a ticket of [ownerPubkey] now, or `null`
   /// while that cannot be told: the block list or the follow list is not known.
+  /// [followed] overrides the follow list for this peer, for a caller that
+  /// knows: a committed unfollow.
   ///
   /// See the class documentation for the rule.
-  Future<bool?> qualifies(String ownerPubkey, String peerPubkey) async {
+  Future<bool?> qualifies(
+    String ownerPubkey,
+    String peerPubkey, {
+    bool? followed,
+  }) async {
     final owner = ownerPubkey.toLowerCase();
     final peer = peerPubkey.toLowerCase();
     if (owner == peer) return false;
@@ -358,7 +364,7 @@ class DmPushTickets {
       ownerPubkey: owner,
     );
     if (queued.isNotEmpty) return true;
-    return _follows(owner, peer);
+    return followed ?? _follows(owner, peer);
   }
 
   /// The handoffs [ownerPubkey] should queue now, in order, leaving out the
@@ -548,24 +554,43 @@ class DmPushTickets {
     return newest == ticket;
   }
 
-  /// Revokes the tickets of every contact [ownerPubkey] handed a ticket to
-  /// who is not in [following] and no longer qualifies another way: a message
-  /// sent to them, or one still queued.
+  /// Revokes the ticket of every contact [ownerPubkey] handed a ticket to
+  /// who is missing from this follow list and the confirmed one before it,
+  /// unless they still qualify another way: a message sent to them, or one
+  /// still queued.
   ///
-  /// Run on every change of the follow list, optimistic ones included. A
-  /// follow that rolls back must not leave a stranger holding a ticket a
-  /// handoff gave them, and the follow list offers no other signal for it.
-  Future<void> revokeUnfollowedHandoffs(
+  /// [confirmedFollowing] must be a follow list a relay confirmed, with no
+  /// follow or unfollow of the account's own in flight: an absence from a
+  /// truncated or optimistic list is no evidence, and a revocation is
+  /// published to every device and never undone. Requiring two lists in a row
+  /// rides out an optimistic edit that slipped through and rolled back. Runs
+  /// one at a time per account. A committed unfollow does not wait for this:
+  /// it revokes at once through [revokeUnlessQualified].
+  Future<void> sweepUnfollowedHandoffs(
     String ownerPubkey,
-    Iterable<String> following,
-  ) async {
+    Iterable<String> confirmedFollowing,
+  ) {
     final owner = ownerPubkey.toLowerCase();
-    final kept = {for (final key in following) key.toLowerCase()};
-    for (final row in await _dao.handoffsFor(owner)) {
-      if (row.ticketHash == null || kept.contains(row.peerPubkey)) continue;
-      await revokeUnlessQualified(owner, row.peerPubkey);
-    }
+    final kept = {for (final key in confirmedFollowing) key.toLowerCase()};
+    final previous = _unfollowSweeps[owner] ?? Future<void>.value();
+    final sweep = previous.catchError((Object _) {}).then((_) async {
+      final missing = {
+        for (final row in await _dao.handoffsFor(owner))
+          if (row.ticketHash != null && !kept.contains(row.peerPubkey))
+            row.peerPubkey,
+      };
+      final missingBefore = _missingOnLastSweep[owner] ?? const <String>{};
+      _missingOnLastSweep[owner] = missing;
+      for (final peer in missing.intersection(missingBefore)) {
+        await revokeUnlessQualified(owner, peer);
+      }
+    });
+    _unfollowSweeps[owner] = sweep;
+    return sweep;
   }
+
+  final _unfollowSweeps = <String, Future<void>>{};
+  final _missingOnLastSweep = <String, Set<String>>{};
 
   /// Fires when the block or mute lists may have changed.
   Stream<void> get hiddenChanges => _hiddenChanges;
@@ -590,8 +615,16 @@ class DmPushTickets {
 
   /// Revokes [peer]'s tickets once they no longer qualify, after an unfollow
   /// or a removed conversation. Does nothing while that cannot be told.
-  Future<void> revokeUnlessQualified(String owner, String peer) async {
-    if (await qualifies(owner, peer) == false) await revokePeer(owner, peer);
+  /// [followed] is as for [qualifies]: `false` after a committed unfollow,
+  /// which needs no follow list to confirm it.
+  Future<void> revokeUnlessQualified(
+    String owner,
+    String peer, {
+    bool? followed,
+  }) async {
+    if (await qualifies(owner, peer, followed: followed) == false) {
+      await revokePeer(owner, peer);
+    }
   }
 
   /// Revokes the tickets of every peer [ownerPubkey] blocks or mutes. Does

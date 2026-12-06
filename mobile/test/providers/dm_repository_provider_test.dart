@@ -58,6 +58,45 @@ class _MockFeatureFlagService extends Mock implements FeatureFlagService {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
+/// A follow repository whose list, relay confirmation and in-flight edits a
+/// test sets, and whose list changes it emits.
+class _FollowListHarness {
+  _FollowListHarness(this.current) {
+    when(() => follows.isInitialized).thenReturn(true);
+    when(() => follows.followingPubkeys).thenAnswer((_) => current);
+    when(
+      () => follows.isFollowingConfirmedByRelay,
+    ).thenAnswer((_) => confirmed);
+    when(
+      () => follows.hasPendingContactListChange,
+    ).thenAnswer((_) => pending);
+    when(
+      () => follows.relationshipTo(any()),
+    ).thenReturn(FollowRelationship.youFollow);
+    when(() => follows.followingStream).thenAnswer((_) => _following.stream);
+    when(
+      () => follows.confirmedUnfollowStream,
+    ).thenAnswer((_) => _confirmedUnfollows.stream);
+  }
+
+  final follows = _MockFollowRepository();
+  final _following = StreamController<List<String>>.broadcast();
+  final _confirmedUnfollows = StreamController<String>.broadcast();
+  List<String> current;
+  bool confirmed = true;
+  bool pending = false;
+
+  void emit(List<String> list) {
+    current = list;
+    _following.add(list);
+  }
+
+  Future<void> close() async {
+    await _following.close();
+    await _confirmedUnfollows.close();
+  }
+}
+
 class _FakeNotificationPreferences extends Fake
     implements NotificationPreferencesService {
   _FakeNotificationPreferences({required this.alertsOn});
@@ -1016,6 +1055,8 @@ void main() {
       addTearDown(confirmedUnfollows.close);
       var current = const <String>[contact, messaged, rolledBack];
       when(() => follows.isInitialized).thenReturn(true);
+      when(() => follows.isFollowingConfirmedByRelay).thenReturn(true);
+      when(() => follows.hasPendingContactListChange).thenReturn(false);
       when(() => follows.followingPubkeys).thenAnswer((_) => current);
       when(
         () => follows.followingStream,
@@ -1066,15 +1107,16 @@ void main() {
       expect(await issuedTo(rolledBack), equals(['3' * 64]));
     });
 
-    test('a follow that rolls back revokes the ticket a handoff gave the '
-        'stranger, and keeps the ticket of a contact still followed', () async {
-      const stranger =
-          '7777777777777777777777777777777777777777777777777777777777777777';
+    const handedOverStranger =
+        '7777777777777777777777777777777777777777777777777777777777777777';
+    late _FollowListHarness followListHarness;
+
+    /// [handedOverStranger] and [contact] were each handed a ticket while followed.
+    Future<void> startWithHandedOverTickets() async {
       await prefs.setString('blocklist_active_pubkey', testPubkey);
       await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
-      // Each was handed a ticket while followed.
       for (final (peer, ticket) in [
-        (stranger, '4' * 64),
+        (handedOverStranger, '4' * 64),
         (contact, '5' * 64),
       ]) {
         await issue(peer, ticket);
@@ -1091,29 +1133,17 @@ void main() {
           deliveredAt: 101,
         );
       }
-      final follows = _MockFollowRepository();
-      final following = StreamController<List<String>>.broadcast();
-      final confirmedUnfollows = StreamController<String>.broadcast();
-      addTearDown(following.close);
-      addTearDown(confirmedUnfollows.close);
-      var current = const <String>[contact, stranger];
-      when(() => follows.isInitialized).thenReturn(true);
-      when(() => follows.followingPubkeys).thenAnswer((_) => current);
-      when(() => follows.relationshipTo(any())).thenReturn(
-        FollowRelationship.youFollow,
-      );
-      when(
-        () => follows.followingStream,
-      ).thenAnswer((_) => following.stream);
-      when(
-        () => follows.confirmedUnfollowStream,
-      ).thenAnswer((_) => confirmedUnfollows.stream);
+      followListHarness = _FollowListHarness(const [
+        contact,
+        handedOverStranger,
+      ]);
+      addTearDown(followListHarness.close);
       final container = createContainer(
         readiness: NostrSessionReadiness.nostrReady(
           pubkey: testPubkey,
           client: mockNostrClient,
         ),
-        followRepository: follows,
+        followRepository: followListHarness.follows,
       );
       addTearDown(container.dispose);
       final repository = container.read(dmRepositoryProvider);
@@ -1123,18 +1153,102 @@ void main() {
           .stream
           .first
           .timeout(const Duration(seconds: 10));
+    }
 
-      // The follow of the stranger was optimistic and the relay refused it:
-      // the list rolls back, and no committed unfollow ever fires.
-      current = const [contact];
-      following.add(current);
+    Future<void> settleFollowListSweeps() async {
+      for (var i = 0; i < 20; i++) {
+        await pumpEventQueue();
+      }
+    }
 
+    Future<Set<String>> revokedHashes() =>
+        database.dmPushTicketsDao.revokedHashes(testPubkey);
+
+    test('handed-over tickets: a list no relay confirmed revokes nothing, however often it '
+        'omits a contact, and does not count toward the two', () async {
+      await startWithHandedOverTickets();
+      followListHarness.confirmed = false;
+
+      followListHarness
+        ..emit(const [contact])
+        ..emit(const [contact]);
+      await settleFollowListSweeps();
+
+      expect(await revokedHashes(), isEmpty);
+      expect(await issuedTo(handedOverStranger), equals(['4' * 64]));
+
+      // Nor does it count toward the two: one confirmed list is not enough.
+      followListHarness
+        ..confirmed = true
+        ..emit(const [contact]);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      followListHarness.emit(const [contact]);
       expect(
         await revokedOnce(),
         equals({DmPushTickets.hashOf('4' * 64)}),
       );
-      expect(await issuedTo(stranger), isEmpty);
+    });
+
+    test(
+      'handed-over tickets: a follow that rolls back still revokes the ticket a handoff gave '
+      'the handedOverStranger, and keeps the one of a contact still followed',
+      () async {
+        await startWithHandedOverTickets();
+        // The optimistic follow and its rollback, while the edit is in flight.
+        followListHarness
+          ..pending = true
+          ..emit(const [contact, handedOverStranger])
+          ..emit(const [contact]);
+        await settleFollowListSweeps();
+        expect(await revokedHashes(), isEmpty);
+
+        followListHarness
+          ..pending = false
+          ..emit(const [contact])
+          ..emit(const [contact]);
+
+        expect(
+          await revokedOnce(),
+          equals({DmPushTickets.hashOf('4' * 64)}),
+        );
+        expect(await issuedTo(handedOverStranger), isEmpty);
+        expect(await issuedTo(contact), equals(['5' * 64]));
+      },
+    );
+
+    test('handed-over tickets: an optimistic unfollow that rolls back revokes nothing', () async {
+      await startWithHandedOverTickets();
+
+      followListHarness
+        ..emit(const [handedOverStranger])
+        ..emit(const [contact, handedOverStranger])
+        ..emit(const [contact, handedOverStranger]);
+      await settleFollowListSweeps();
+
+      expect(await revokedHashes(), isEmpty);
       expect(await issuedTo(contact), equals(['5' * 64]));
+    });
+
+    test('handed-over tickets: an edit in flight defers the sweep until it settles', () async {
+      await startWithHandedOverTickets();
+      followListHarness.pending = true;
+
+      followListHarness
+        ..emit(const [contact])
+        ..emit(const [contact]);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      followListHarness
+        ..pending = false
+        ..emit(const [contact])
+        ..emit(const [contact]);
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
     });
 
     for (final (alertsOn, restricted, issues) in [
@@ -1196,6 +1310,8 @@ void main() {
           String key(String letter) => letter * 64;
           final follows = _MockFollowRepository();
           when(() => follows.isInitialized).thenReturn(true);
+          when(() => follows.isFollowingConfirmedByRelay).thenReturn(true);
+          when(() => follows.hasPendingContactListChange).thenReturn(false);
           // Oldest follow first, as the contact list keeps them.
           when(
             () => follows.followingPubkeys,

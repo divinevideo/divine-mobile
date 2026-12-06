@@ -525,9 +525,10 @@ class NotificationPreferencesService {
        _currentPubkey = currentPubkey,
        _publishPreferences = publishPreferences,
        _onStillDirty = onStillDirty {
-    _accountSubscription = _accountPreferences?.changes.listen(
-      (_) => _accountChanged(),
-    );
+    _accountSubscription = _accountPreferences?.changes.listen((_) {
+      _accountChanged();
+      _notifyPreferenceChanged();
+    });
     _ticketSubscription = dmTickets?.registeredHashes.listen(
       _ticketHashesChanged,
     );
@@ -816,6 +817,19 @@ class NotificationPreferencesService {
   final AccountPreferenceStore? _accountPreferences;
   StreamSubscription<void>? _accountSubscription;
   Stream<void>? get changes => _accountPreferences?.changes;
+
+  final _preferenceChanges = StreamController<void>.broadcast();
+
+  /// Fires whenever the preferences may have changed: a write through this
+  /// service, on the account store or the legacy one, or a change the account
+  /// store reports from elsewhere. Never `null`, unlike [changes], which has
+  /// nothing to report while preferences are kept in the legacy store.
+  Stream<void> get preferenceChanges => _preferenceChanges.stream;
+
+  void _notifyPreferenceChanged() {
+    if (!_preferenceChanges.isClosed) _preferenceChanges.add(null);
+  }
+
   int _generation = 0;
   int _refreshRequest = 0;
   String? _lastAccountPubkey;
@@ -904,6 +918,7 @@ class NotificationPreferencesService {
     ++_refreshRequest;
     unawaited(_accountSubscription?.cancel());
     unawaited(_ticketSubscription?.cancel());
+    unawaited(_preferenceChanges.close());
     for (final timer in _ticketTimers.values) {
       timer.cancel();
     }
@@ -970,13 +985,18 @@ class NotificationPreferencesService {
 
   /// Replaces the complete preferences, as used by an explicit reset.
   Future<void> updatePreferences(NotificationPreferences prefs) =>
-      _updatePreferences(prefs.toJson(), replaceAll: true);
+      _updatePreferences(
+        prefs.toJson(),
+        replaceAll: true,
+      ).whenComplete(_notifyPreferenceChanged);
 
   /// Records one choice without replacing other, possibly newer, fields.
   Future<void> updatePreference(
     NotificationPreference preference,
     bool enabled,
-  ) => _updatePreferences({preference.name: enabled}, replaceAll: false);
+  ) => _updatePreferences({
+    preference.name: enabled,
+  }, replaceAll: false).whenComplete(_notifyPreferenceChanged);
 
   Future<void> _updatePreferences(
     Map<String, dynamic> requested, {

@@ -2590,9 +2590,11 @@ class DmPushTicketHandoffs extends Table {
   /// computes it. Never the ticket itself. `null` while none was.
   TextColumn get ticketHash => text().nullable().named('ticket_hash')();
 
-  /// Unix seconds when the last handoff of [ticketHash], first send or
-  /// resend, was queued, or the latest time one was seen sent from another
-  /// device.
+  /// Unix seconds of the latest known send of [ticketHash]: when this device
+  /// last queued it, first send or resend, or when another device's
+  /// self-copy shows it was sent, whichever is later. It serves twice: the
+  /// daily limit counts it, and the resend count of another device's sends
+  /// is worked out from it.
   IntColumn get queuedAt => integer().nullable().named('queued_at')();
 
   /// Unix seconds when the first handoff of [ticketHash] was queued. A

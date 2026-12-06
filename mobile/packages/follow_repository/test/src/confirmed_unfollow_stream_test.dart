@@ -104,6 +104,32 @@ void main() {
     await contactListEvents.close();
   });
 
+  group('hasPendingContactListChange', () {
+    test('is true while an unfollow waits to publish, false once it '
+        'settles', () async {
+      final publish = Completer<Event?>();
+      when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((_) => publish.future);
+      await repository.initialize();
+      expect(repository.hasPendingContactListChange, isFalse);
+
+      final unfollow = repository.unfollow(creatorPubkey);
+      await pumpEventQueue();
+      expect(repository.followingPubkeys, isNot(contains(creatorPubkey)));
+      expect(repository.hasPendingContactListChange, isTrue);
+
+      publish.complete(_MockEvent());
+      await unfollow;
+      expect(repository.hasPendingContactListChange, isFalse);
+    });
+  });
+
   group('unfollow', () {
     test('emits only after a local unfollow succeeds', () async {
       final published = _MockEvent();

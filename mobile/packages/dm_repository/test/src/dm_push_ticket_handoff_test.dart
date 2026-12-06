@@ -550,8 +550,8 @@ void main() {
     });
 
     group('rollbacks and unknowns', () {
-      test('a handed-over contact who leaves the follow list loses the ticket '
-          'unless they still qualify', () async {
+      test('a handed-over contact missing from two confirmed follow lists in '
+          'a row loses the ticket unless they still qualify', () async {
         final rolledBack = _key(10);
         final messaged = _key(11);
         final stillFollowed = _key(12);
@@ -560,15 +560,49 @@ void main() {
         }
         await conversationWith(messaged, at: now);
         followed = [(pubkey: stillFollowed, mutual: false)];
-
-        await tickets.revokeUnfollowedHandoffs(owner, [stillFollowed]);
-
         Future<List<DmPushTicketRow>> issuedTo(String peer) =>
             db.dmPushTicketsDao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
+
+        await tickets.sweepUnfollowedHandoffs(owner, [stillFollowed]);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+
+        await tickets.sweepUnfollowedHandoffs(owner, [stillFollowed]);
         expect(await issuedTo(rolledBack), isEmpty);
         expect(await issuedTo(messaged), hasLength(1));
         expect(await issuedTo(stillFollowed), hasLength(1));
         expect(await db.dmPushTicketsDao.revokedHashes(owner), hasLength(1));
+      });
+
+      test('a contact back in the next confirmed list starts the count '
+          'over', () async {
+        final peer = _key(10);
+        await handedOver(peer, at: now);
+
+        await tickets.sweepUnfollowedHandoffs(owner, const []);
+        await tickets.sweepUnfollowedHandoffs(owner, [peer]);
+        await tickets.sweepUnfollowedHandoffs(owner, const []);
+
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+      });
+
+      test('a committed unfollow revokes at once, even while the follow list '
+          'is not known', () async {
+        final peer = _key(10);
+        await handedOver(peer, at: now);
+        followed = null;
+
+        await tickets.revokeUnlessQualified(owner, peer);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+
+        await tickets.revokeUnlessQualified(owner, peer, followed: false);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), hasLength(1));
+      });
+
+      test('the resend schedule and the stored cap agree', () {
+        expect(
+          DmPushTickets.handoffResendDelays,
+          hasLength(DmPushTicketsDao.maxHandoffResends),
+        );
       });
 
       test('a queued handoff is neither due nor not due while the block list '
@@ -1188,6 +1222,32 @@ void main() {
           isEmpty,
         );
         expect(await repository.watchConversations().first, isEmpty);
+      });
+    });
+
+    group('stop and restart', () {
+      test('a delivery the stopped session left running does not hold up the '
+          "restarted session's", () async {
+        final other = getPublicKey('5' * 64);
+        followed = [(pubkey: _peer, mutual: true)];
+        final held = Completer<void>();
+        holdPublish = held;
+        expect(await repository.handOffTickets(_owner), equals(1));
+        await pumpEventQueue();
+
+        await repository.stopListening();
+        holdPublish = null;
+        followed = [
+          (pubkey: other, mutual: true),
+          (pubkey: _peer, mutual: true),
+        ];
+        expect(await repository.handOffTickets(_owner), equals(1));
+        await repository.ticketHandoffsIdle;
+
+        expect(wrapsTo(other), hasLength(1));
+        expect(wrapsTo(_peer), isEmpty);
+        held.complete();
+        await pumpEventQueue();
       });
     });
 

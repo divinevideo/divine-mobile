@@ -554,6 +554,14 @@ class FollowRepository {
   /// creators missing from the list must check this first.
   bool get isFollowingConfirmedByRelay => _followingConfirmedByRelay;
 
+  /// Whether a follow or unfollow of the user's own is still in flight: shown
+  /// in [followingPubkeys] and [followingStream] but not yet published, or
+  /// published and waiting to be broadcast again. Until it settles the list
+  /// may roll back, so an account missing from it is no evidence of an
+  /// unfollow.
+  bool get hasPendingContactListChange =>
+      _pendingFollowEdits.isNotEmpty || _contactListBroadcastPending;
+
   /// Keeps distinct 32-byte hex pubkeys in their original order.
   ///
   /// Every source of the following list is untrusted: Kind 3 events are

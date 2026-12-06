@@ -281,6 +281,32 @@ void main() {
     });
   });
 
+  group('preferenceChanges', () {
+    test('fires for a write to the legacy store, which changes does not '
+        'report', () async {
+      final store = _MemoryNotificationPreferencesStore();
+      final service = NotificationPreferencesService(
+        store: store,
+        currentPubkey: () => 'a' * 64,
+        publishPreferences: (_, _) async => true,
+      );
+      addTearDown(service.dispose);
+      expect(service.changes, isNull);
+      var fired = 0;
+      final subscription = service.preferenceChanges.listen((_) => fired++);
+      addTearDown(subscription.cancel);
+      final preference = NotificationPreference.values.firstWhere(
+        (preference) =>
+            preference != NotificationPreference.directMessagesEnabled,
+      );
+
+      await service.updatePreference(preference, false);
+      await pumpEventQueue();
+
+      expect(fired, equals(1));
+    });
+  });
+
   group('clearPreferences', () {
     test('propagates a failed deletion to account cleanup', () async {
       final box = _MockHiveBox();
