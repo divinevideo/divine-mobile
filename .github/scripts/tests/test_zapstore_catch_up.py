@@ -271,6 +271,20 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
         self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(missing, state, LEVELS))], [2])
 
+    def test_completed_catch_up_for_an_older_release_never_holds(self):
+        state = self.dispatched()
+        done = behind_snapshot()
+        done["cm"] = [self.job("finished")]
+        done["direct"]["zapstore"]["has"]["1.0.29"] = True
+        reconcile_operations(state, done)
+        later = behind_snapshot()
+        later["direct"]["github"].update(version="1.0.40", sha="7" * 40)
+        later["direct"]["zapstore"] = {"version": "1.0.40", "created_at": later["now"],
+                                       "has": {"1.0.40": True}}
+        reconcile_operations(state, later)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
+
     def test_relay_showing_the_release_again_clears_its_hold(self):
         state = self.dispatched()
         done = behind_snapshot()
@@ -331,7 +345,8 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertEqual(catch_ups(plan), [])
         self.assertEqual(catch_ups(plan, "proposed"), [])
         snap["direct"]["github"]["published_at"] = snap["now"] - 25 * 3600
-        self.assertFalse(any("lags" in e for e in plan_tick(snap, state, LEVELS)["errors"]))
+        # Giving up on signing it never hides that Zapstore is behind.
+        self.assertTrue(any("lags" in e for e in plan_tick(snap, state, LEVELS)["errors"]))
         state["operations"][KEY]["status"] = "acknowledged"
         execute_plan({"actions": [{"kind": "zapstore-catch-up", "platform": "android",
                                    "version": "1.0.29", "sha": TAG_SHA, "arm64_sha256": ARM64,

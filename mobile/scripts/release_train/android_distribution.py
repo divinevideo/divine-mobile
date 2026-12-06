@@ -103,10 +103,17 @@ def _retry(operation):
         operation.get("status") == "deferred" and bool(operation.get("retryable")))
 
 
-def _released(operations):
-    """Start times of direct releases that completed, for the cadence."""
-    return [(op["action"]["build"]["number"], op.get("started_at", 0))
-            for op in operations if op["action"]["kind"] == KIND and op.get("status") == "done"]
+def _last_release(operations, github, number):
+    """When the last direct release other than build `number` started.
+
+    A completed release counts, and so does the job behind GitHub Latest: a
+    candidate can reach GitHub and then fail its Zapstore step.
+    """
+    return max((op.get("started_at", 0) for op in operations
+                if op["action"]["kind"] == KIND and op["action"]["build"]["number"] != number
+                and (op.get("status") == "done"
+                     or op["action"]["build"].get("version") == github.get("version"))),
+               default=0)
 
 
 def _may_still_sign(key, operation, holds):
@@ -189,17 +196,13 @@ def lag_alerts(snapshot, state):
     direct = snapshot.get("direct", {})
     github, zapstore = direct.get("github", {}), direct.get("zapstore", {})
     operations = state.get("operations", {})
-    starts = _released(operations.values())
-    dropped = {op["action"]["build"]["number"] for op in operations.values()
-               if op["action"]["kind"] == KIND and abandoned(op)}
 
     def ready_at(build):
-        last = max((t for n, t in starts if n != build["number"]), default=0)
+        last = _last_release(operations.values(), github, build["number"])
         return max(build["recorded_at"] + DISTRIBUTION_SOAK, last + DISTRIBUTION_INTERVAL)
 
     overdue = [b for b in snapshot.get("distribution", {}).get("downloads", [])
-               if is_gated(b) and "recorded_at" in b and b["number"] not in dropped
-               and now - ready_at(b) > LAG_ALERT]
+               if is_gated(b) and "recorded_at" in b and now - ready_at(b) > LAG_ALERT]
     candidate = max(overdue, key=lambda b: (parse_version(b["version"]), b["number"]), default=None)
 
     def behind(channel, version):
@@ -222,8 +225,6 @@ def lag_alerts(snapshot, state):
         target, since = candidate["version"], ready_at(candidate)
     elif (github.get("version") and github.get("published_at") is not None
           and behind(zapstore, github["version"])
-          and not abandoned(operations.get(f"{CATCH_UP}:android:{github['version']}",
-                                           {"action": {}}))
           and now - github["published_at"] > LAG_ALERT):
         target, since = github["version"], github["published_at"]
     else:
@@ -255,8 +256,10 @@ def _plan_candidate(snapshot, operations, github, levels, result):
     # than a readable build already behind GitHub Latest, it can never ship.
     floor = max((b["number"] for b in data.get("downloads", []) if not _newer(b, latest)),
                 default=0)
-    unreadable = sorted(n for n in data.get("unreadable", []) if n > floor)
-    if ignored := sorted(set(data.get("unreadable", [])) - set(unreadable)):
+    dropped = {op["action"]["build"]["number"] for op in operations.values()
+               if op["action"]["kind"] == KIND and abandoned(op)}
+    unreadable = sorted(n for n in data.get("unreadable", []) if n > floor and n not in dropped)
+    if ignored := sorted(set(data.get("unreadable", [])) - set(unreadable) - dropped):
         result["reasons"].append("Android distribution: ignoring unreadable evidence for "
                                  "builds behind GitHub Latest: " + ", ".join(map(str, ignored)))
 
@@ -266,8 +269,6 @@ def _plan_candidate(snapshot, operations, github, levels, result):
         return False
 
     receipts = data.get("receipts", {})
-    dropped = {op["action"]["build"]["number"] for op in operations.values()
-               if op["action"]["kind"] == KIND and abandoned(op)}
     gated = [b for b in data.get("downloads", []) if is_gated(b)
              and str(b["number"]) not in receipts and b["number"] not in dropped]
 
@@ -303,8 +304,7 @@ def _plan_candidate(snapshot, operations, github, levels, result):
             "Android distribution: candidate soaks 6 hours after its build")
         return False
     build = max(soaked, key=lambda b: (parse_version(b["version"]), b["number"]))
-    last = max((t for n, t in _released(operations.values()) if n != build["number"]),
-               default=0)
+    last = _last_release(operations.values(), github, build["number"])
     if now - last < DISTRIBUTION_INTERVAL:
         result["reasons"].append(
             "Android distribution: wait 48 hours after the last direct release")

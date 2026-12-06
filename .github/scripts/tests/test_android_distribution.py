@@ -1044,11 +1044,42 @@ class DistributionJournalTest(unittest.TestCase):
         actions = distribution_actions(plan_tick(snap, state, {"ios": "off", "android": "production"}))
         self.assertEqual([(a["build"]["number"], a["attempt"]) for a in actions], [(124, 1)])
 
-    def test_acknowledged_exhausted_candidate_no_longer_drives_the_lag_alert(self):
+    def test_acknowledged_exhausted_candidate_still_drives_the_lag_alert(self):
         state, snap = self.exhausted()
         snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 90 * 3600
         errors = plan_tick(snap, state, {"ios": "off", "android": "production"})["errors"]
-        self.assertFalse(any("GitHub Latest is" in e for e in errors), errors)
+        self.assertTrue(any("GitHub Latest is" in e and "1.0.1+123" in e for e in errors), errors)
+
+    def test_dropped_candidate_that_reached_github_still_starts_the_cadence(self):
+        state, snap = self.exhausted()
+        # Its zsp step failed after the GitHub release went live.
+        snap["direct"]["github"].update(version="1.0.1", sha=SOURCE)
+        state["operations"]["android-distribution:android:123"]["started_at"] = snap["now"] - 47 * 3600
+        snap["distribution"]["downloads"].append(
+            {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
+             "build_finished": True, "manifest_sha256": "d" * 64,
+             "recorded_at": snap["now"] - 7 * 3600})
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertTrue(any("48 hours" in r for r in result["reasons"]), result["reasons"])
+        state["operations"]["android-distribution:android:123"]["started_at"] = snap["now"] - 48 * 3600
+        actions = distribution_actions(plan_tick(snap, state, {"ios": "off", "android": "production"}))
+        self.assertEqual([a["build"]["number"] for a in actions], [124])
+
+    def test_dropped_candidate_with_unreadable_evidence_does_not_hold_newer_builds(self):
+        state, snap = self.exhausted()
+        snap["distribution"]["downloads"] = [
+            {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
+             "build_finished": True, "manifest_sha256": "d" * 64,
+             "recorded_at": snap["now"] - 7 * 3600}]
+        snap["distribution"]["unreadable"] = [123]
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual([a["build"]["number"] for a in distribution_actions(result)], [124])
+        self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 3600
+        result = plan_tick(snap, state, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
 
     def test_acknowledged_earlier_attempt_retries_under_the_attempt_cap(self):
         from release_train.runner import acknowledge
