@@ -5227,10 +5227,10 @@ extension CameraController: FlutterTexture {
             )
             settings.flashMode = self.photoFlashMode(for: photoOutput)
             #if os(iOS)
-            // At .balanced and above, a dark scene's photo may override a
-            // locked ISO and exposure duration; only .speed holds them
-            // (AVCaptureDevice.h, exposureMode).
-            if self.videoDevice?.exposureMode == .locked {
+            // At .balanced and above, a dark scene's photo may override the
+            // ISO and exposure duration of a locked or manual exposure; only
+            // .speed holds them (AVCaptureDevice.h, exposureMode).
+            if let mode = self.videoDevice?.exposureMode, mode == .locked || mode == .custom {
                 settings.photoQualityPrioritization = .speed
             }
             #endif
