@@ -518,9 +518,9 @@ Future<void> curatedListThumbnailPolicyInitialized(Ref ref) async {
 /// Applies a service snapshot without retaining a retired account's rows.
 ///
 /// Policy changes keep this repository alive. A real account/client boundary
-/// can replace its dependencies before the service provider finishes rebuilding.
-/// Both immediate replay and loading/error transitions must exclude a retired
-/// service's cached data.
+/// can replace its dependencies before the service provider finishes
+/// rebuilding. Both immediate replay and loading/error transitions must exclude
+/// a retired service's cached data.
 @visibleForTesting
 void syncCuratedListRepositoryBridge(
   CuratedListRepository repository,
@@ -1643,10 +1643,10 @@ final challengeAppSessionProvider = FutureProvider<ChallengeAppSession?>((
 });
 
 /// Feeds [owner]'s ticket state to the push-preference publisher once its
-/// history drained, and revokes tickets on the transitions that end a
-/// contact's eligibility: a block or mute, and an unfollow of someone the
-/// account never messaged. Conversation removal is handled by the
-/// repository itself.
+/// history drained, and revokes tickets on the transitions that end a contact's
+/// eligibility: a block or mute, and a committed unfollow of someone the
+/// account never messaged. Conversation removal is handled by the repository
+/// itself.
 void _watchPushTickets(
   Ref ref, {
   required String owner,
@@ -1660,33 +1660,25 @@ void _watchPushTickets(
     category: LogCategory.system,
   );
 
-  StreamSubscription<List<String>>? following;
+  StreamSubscription<String>? following;
   var disposed = false;
 
   // Unfollows are watched from the end of the initial history drain on: an
   // unfollow is only judged against the conversations that drain restores.
+  // Only a committed unfollow revokes. The following list also shows
+  // optimistic edits, and a revocation cannot be undone when one rolls back.
   void watchUnfollows() {
     if (following != null || disposed) return;
-    final follows = ref.read(followRepositoryProvider);
-    Set<String> lowercase(Iterable<String> keys) => {
-      for (final key in keys) key.toLowerCase(),
-    };
-    var previous = follows.isInitialized
-        ? lowercase(follows.followingPubkeys)
-        : null;
-    following = follows.followingStream.listen((list) {
-      final current = lowercase(list);
-      final before = previous;
-      previous = current;
-      if (before == null) return;
-      for (final unfollowed in before.difference(current)) {
-        runProviderDetached(
-          tickets.revokeUnlessQualified(owner, unfollowed),
-          "revoke an unfollowed contact's DM push ticket",
-          logName: 'DmRepository',
-        );
-      }
-    }, onError: onError);
+    following = ref
+        .read(followRepositoryProvider)
+        .confirmedUnfollowStream
+        .listen((unfollowed) {
+          runProviderDetached(
+            tickets.revokeUnlessQualified(owner, unfollowed.toLowerCase()),
+            "revoke an unfollowed contact's DM push ticket",
+            logName: 'DmRepository',
+          );
+        }, onError: onError);
   }
 
   final feed = ref.read(dmTicketHashFeedProvider);

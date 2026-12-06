@@ -468,6 +468,33 @@ void main() {
         expect(fresh, isNot(equals(old)));
       });
 
+      test('a ticket pruned for age is tombstoned, so a later block still '
+          "leaves none of the peer's tickets registered", () async {
+        final subject = tickets();
+        final tickets5 = [for (var n = 1; n <= 5; n++) '$n' * 64];
+        for (var n = 0; n < tickets5.length; n++) {
+          await subject.ingestRumor(
+            owner,
+            selfCopy(tickets5[n], createdAt: 100 + n),
+            outgoing: true,
+          );
+        }
+        expect(await issued(peer), hasLength(4));
+        expect(
+          (await subject.state(owner))!.revoked,
+          equals({DmPushTickets.hashOf(tickets5.first)}),
+        );
+
+        hidden = {peer};
+        final state = (await subject.state(owner))!;
+
+        expect(state.active, isEmpty);
+        expect(
+          state.revoked,
+          equals({for (final ticket in tickets5) DmPushTickets.hashOf(ticket)}),
+        );
+      });
+
       test('a revoked ticket is not stored again from a self-copy', () async {
         final subject = tickets();
         await subject.ingestRumor(owner, selfCopy(ticketA), outgoing: true);

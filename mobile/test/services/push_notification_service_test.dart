@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app_update_repository/app_update_repository.dart';
+import 'package:dm_repository/dm_repository.dart' show DmPushTickets;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -1347,20 +1348,42 @@ void main() {
           return jsonDecode(plaintext) as Map<String, dynamic>;
         }
 
-        test(
-          'a ticket publish carries the active and revoked hashes',
-          () async {
-            final payload = await payloadOf(
-              (service) => service.updatePreferences(
-                const NotificationPreferences(directMessagesEnabled: true),
-                dmTickets: (active: {'h2', 'h1'}, revoked: {'t1'}),
-              ),
-            );
+        test('a ticket publish carries the active and revoked hashes in the '
+            'order given, newest first', () async {
+          final payload = await payloadOf(
+            (service) => service.updatePreferences(
+              const NotificationPreferences(directMessagesEnabled: true),
+              dmTickets: (active: {'h2', 'h1'}, revoked: {'t2', 't1'}),
+            ),
+          );
 
-            expect(payload['dmTicketHashes'], equals(['h1', 'h2']));
-            expect(payload['dmTicketRevokedHashes'], equals(['t1']));
-          },
-        );
+          expect(payload['dmTicketHashes'], equals(['h2', 'h1']));
+          expect(payload['dmTicketRevokedHashes'], equals(['t2', 't1']));
+        });
+
+        test('a full list of 2400 hashes stays under the NIP-44 plaintext '
+            'limit', () async {
+          // Real hashes: 22 unpadded base64url characters.
+          String hash(int n) =>
+              DmPushTickets.hashOf(n.toRadixString(16).padLeft(64, '0'));
+          final payload = await payloadOf(
+            (service) => service.updatePreferences(
+              const NotificationPreferences(
+                directMessagesEnabled: true,
+                campaignsEnabled: true,
+              ),
+              dmTickets: (
+                active: {for (var n = 0; n < 100; n++) hash(n)},
+                revoked: {for (var n = 100; n < 2400; n++) hash(n)},
+              ),
+            ),
+          );
+
+          expect(hash(0), hasLength(22));
+          expect(payload['dmTicketHashes'], hasLength(100));
+          expect(payload['dmTicketRevokedHashes'], hasLength(2300));
+          expect(utf8.encode(jsonEncode(payload)).length, lessThan(65535));
+        });
 
         test('a protected minor publishes an explicit empty list', () async {
           final payload = await payloadOf(

@@ -415,8 +415,10 @@ class PushNotificationService {
   /// again. Only a ticket publish passes them. Without them the payload has
   /// neither key, which leaves the push service's ticket registration as it
   /// was, so an ordinary preference change never needs a ticket read first.
-  /// Both lists are sent sorted, so a retry of the same request re-sends the
-  /// same event.
+  /// Both lists are sent in the order given, newest first, so another device
+  /// can drop the oldest revoked hashes by the same rule when it caps them.
+  /// An empty active list is sent as an explicit `[]`: it clears the
+  /// registration, which a missing key never does.
   ///
   /// Does nothing on web ([kIsWeb] is true).
   Future<bool> updatePreferences(
@@ -435,8 +437,8 @@ class PushNotificationService {
       'kinds': kinds,
       'campaignsEnabled': prefs.campaignsEnabled,
       if (dmTickets != null) ...{
-        'dmTicketHashes': dmTickets.active.toList()..sort(),
-        'dmTicketRevokedHashes': dmTickets.revoked.toList()..sort(),
+        'dmTicketHashes': dmTickets.active.toList(),
+        'dmTicketRevokedHashes': dmTickets.revoked.toList(),
       },
     });
     final request = _pushControlRequest(identity, pushServicePubkey, plaintext);

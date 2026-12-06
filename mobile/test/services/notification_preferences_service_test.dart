@@ -796,6 +796,26 @@ void main() {
       });
     });
 
+    test('caps the published lists at 2400 hashes by dropping the oldest '
+        'revocations only, newest first', () {
+      fakeAsync((async) {
+        String hash(String prefix, int n) =>
+            '$prefix${n.toString().padLeft(21, '0')}';
+        // Newest first, as the device's store lists them.
+        final active = [for (var n = 0; n < 100; n++) hash('a', n)];
+        final revoked = [for (var n = 0; n < 2400; n++) hash('r', n)];
+        final local = device(active: {...active}, revoked: {...revoked});
+        service(local);
+        emit(local);
+        async.elapse(const Duration(seconds: 6));
+
+        final sent = relay.lastPublished!;
+        expect(sent.active.toList(), equals(active));
+        expect(sent.revoked.toList(), equals(revoked.take(2300).toList()));
+        expect(sent.active.length + sent.revoked.length, equals(2400));
+      });
+    });
+
     test('does not publish while the published state cannot be read, and '
         'retries', () {
       fakeAsync((async) {
@@ -866,6 +886,45 @@ void main() {
         async.elapse(const Duration(minutes: 1));
 
         expect(relay.events, isEmpty);
+      });
+    });
+
+    group('capPublishedTicketHashes', () {
+      test('keeps everything under the cap', () {
+        final capped = capPublishedTicketHashes(
+          active: ['a1', 'a2'],
+          revoked: ['r1', 'r2'],
+          cap: 4,
+        );
+
+        expect(capped.active, equals(['a1', 'a2']));
+        expect(capped.revoked, equals(['r1', 'r2']));
+        expect(capped.overflow, isZero);
+      });
+
+      test('drops the oldest revocations, never an active hash', () {
+        final capped = capPublishedTicketHashes(
+          active: ['a1', 'a2', 'a3'],
+          revoked: ['r-newest', 'r-older', 'r-oldest'],
+          cap: 4,
+        );
+
+        expect(capped.active, equals(['a1', 'a2', 'a3']));
+        expect(capped.revoked, equals(['r-newest']));
+        expect(capped.overflow, isZero);
+      });
+
+      test('keeps the newest active hashes when they alone are over, and '
+          'counts the rest', () {
+        final capped = capPublishedTicketHashes(
+          active: ['a-newest', 'a2', 'a3', 'a-oldest'],
+          revoked: ['r1'],
+          cap: 3,
+        );
+
+        expect(capped.active, equals(['a-newest', 'a2', 'a3']));
+        expect(capped.revoked, isEmpty);
+        expect(capped.overflow, equals(1));
       });
     });
 
@@ -968,10 +1027,16 @@ class _MemoryNotificationPreferencesStore
 class _TicketRelay {
   final events = <({List<String> active, List<String> revoked})>[];
 
-  void publish(DmTicketPublished tickets) => events.add((
-    active: tickets.active.toList()..sort(),
-    revoked: tickets.revoked.toList()..sort(),
-  ));
+  /// The lists of the latest publish, in the order they were published.
+  DmTicketPublished? lastPublished;
+
+  void publish(DmTicketPublished tickets) {
+    lastPublished = tickets;
+    events.add((
+      active: tickets.active.toList()..sort(),
+      revoked: tickets.revoked.toList()..sort(),
+    ));
+  }
 
   ({List<String> active, List<String> revoked}) get latest => events.last;
 

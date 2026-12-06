@@ -989,13 +989,17 @@ void main() {
       expect(await issuedTo(contact), isEmpty);
     });
 
-    test('unfollowing revokes the ticket of a contact the account never '
-        'messaged, and keeps one it messaged', () async {
+    test('a committed unfollow revokes the ticket of a contact the account '
+        'never messaged, keeps one it messaged, and an optimistic unfollow '
+        'that rolls back revokes nothing', () async {
+      const rolledBack =
+          '6666666666666666666666666666666666666666666666666666666666666666';
       await prefs.setString('blocklist_active_pubkey', testPubkey);
       // A device that already drained its DM history once.
       await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
       await issue(contact, '1' * 64);
       await issue(messaged, '2' * 64);
+      await issue(rolledBack, '3' * 64);
       await database.conversationsDao.upsertConversation(
         id: DmRepository.computeConversationId([testPubkey, messaged]),
         participantPubkeys: '["$testPubkey","$messaged"]',
@@ -1006,13 +1010,18 @@ void main() {
       );
       final follows = _MockFollowRepository();
       final following = StreamController<List<String>>.broadcast();
+      final confirmedUnfollows = StreamController<String>.broadcast();
       addTearDown(following.close);
-      var current = const <String>[contact, messaged];
+      addTearDown(confirmedUnfollows.close);
+      var current = const <String>[contact, messaged, rolledBack];
       when(() => follows.isInitialized).thenReturn(true);
       when(() => follows.followingPubkeys).thenAnswer((_) => current);
       when(
         () => follows.followingStream,
       ).thenAnswer((_) => following.stream);
+      when(
+        () => follows.confirmedUnfollowStream,
+      ).thenAnswer((_) => confirmedUnfollows.stream);
       final container = createContainer(
         readiness: NostrSessionReadiness.nostrReady(
           pubkey: testPubkey,
@@ -1031,8 +1040,21 @@ void main() {
           .stream
           .first
           .timeout(const Duration(seconds: 10));
-      current = const [];
+      // An optimistic unfollow the relay then refuses: shown, rolled back.
+      current = const [contact, messaged];
       following.add(current);
+      // Long enough for any reaction to the optimistic list to finish.
+      for (var i = 0; i < 10; i++) {
+        await pumpEventQueue();
+      }
+      current = const [contact, messaged, rolledBack];
+      following.add(current);
+      // Two unfollows that commit.
+      current = const [rolledBack];
+      following.add(current);
+      confirmedUnfollows
+        ..add(contact)
+        ..add(messaged);
 
       expect(
         await revokedOnce(),
@@ -1040,6 +1062,7 @@ void main() {
       );
       expect(await issuedTo(contact), isEmpty);
       expect(await issuedTo(messaged), equals(['2' * 64]));
+      expect(await issuedTo(rolledBack), equals(['3' * 64]));
     });
 
     for (final (alertsOn, restricted, issues) in [

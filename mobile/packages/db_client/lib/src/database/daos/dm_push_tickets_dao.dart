@@ -22,12 +22,18 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// without writing when it is already stored, which keeps the time it was
   /// first seen. Adding a row drops all but the [maxTicketsPerPeer] newest
   /// tickets for that peer and direction.
+  ///
+  /// With [hashPruned], each dropped ticket is revoked in the same
+  /// transaction: its hash is kept as a tombstone, so a ticket that left the
+  /// table this way can still never be registered again. Issued tickets need
+  /// it; received ones do not.
   Future<bool> store({
     required String ownerPubkey,
     required String peerPubkey,
     required DmPushTicketDirection direction,
     required String ticket,
     required int updatedAt,
+    String Function(String ticket)? hashPruned,
   }) => transaction(() async {
     final existing =
         await (select(dmPushTicketEntries)..where(
@@ -48,14 +54,37 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
         updatedAt: updatedAt,
       ),
     );
-    await customStatement(
-      'DELETE FROM dm_push_tickets WHERE owner_pubkey = ?1 '
-      'AND peer_pubkey = ?2 AND direction = ?3 AND ticket NOT IN '
-      '(SELECT ticket FROM dm_push_tickets WHERE owner_pubkey = ?1 '
-      'AND peer_pubkey = ?2 AND direction = ?3 '
-      'ORDER BY updated_at DESC, ticket DESC LIMIT $maxTicketsPerPeer)',
-      [ownerPubkey, peerPubkey, direction.name],
-    );
+    final pruned =
+        await (select(dmPushTicketEntries)
+              ..where(
+                (t) =>
+                    t.ownerPubkey.equals(ownerPubkey) &
+                    t.peerPubkey.equals(peerPubkey) &
+                    t.direction.equalsValue(direction),
+              )
+              ..orderBy([
+                (t) => OrderingTerm.desc(t.updatedAt),
+                (t) => OrderingTerm.desc(t.ticket),
+              ])
+              ..limit(-1, offset: maxTicketsPerPeer))
+            .get();
+    if (pruned.isEmpty) return true;
+    final prunedTickets = [for (final row in pruned) row.ticket];
+    await (delete(dmPushTicketEntries)..where(
+          (t) =>
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.peerPubkey.equals(peerPubkey) &
+              t.direction.equalsValue(direction) &
+              t.ticket.isIn(prunedTickets),
+        ))
+        .go();
+    if (hashPruned != null) {
+      await _insertRevocations(
+        ownerPubkey,
+        [for (final pruned in prunedTickets) hashPruned(pruned)],
+        updatedAt,
+      );
+    }
     return true;
   });
 
@@ -90,9 +119,13 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
       (t) =>
           t.ownerPubkey.equals(ownerPubkey) &
           t.direction.equalsValue(direction),
-    );
+    )
+    ..orderBy([
+      (t) => OrderingTerm.desc(t.updatedAt),
+      (t) => OrderingTerm.desc(t.ticket),
+    ]);
 
-  /// Every ticket [ownerPubkey] holds in [direction].
+  /// Every ticket [ownerPubkey] holds in [direction], newest first.
   Future<List<DmPushTicketRow>> ticketsFor({
     required String ownerPubkey,
     required DmPushTicketDirection direction,
@@ -118,22 +151,19 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// issued rows are deleted and their hashes, with any other
   /// [revokedHashes], are kept as tombstones. A hash already revoked keeps its
   /// first revocation time.
+  ///
+  /// Order matters: hashes are listed newest first, as the published list
+  /// is, and the first one is recorded as the newest.
   Future<void> revoke({
     required String ownerPubkey,
     required Map<String, String> tickets,
     required int revokedAt,
     Set<String> revokedHashes = const {},
   }) => transaction(() async {
-    for (final hash in {...tickets.values, ...revokedHashes}) {
-      await into(dmPushTicketRevocations).insert(
-        DmPushTicketRevocationsCompanion.insert(
-          ownerPubkey: ownerPubkey,
-          ticketHash: hash,
-          revokedAt: revokedAt,
-        ),
-        mode: InsertMode.insertOrIgnore,
-      );
-    }
+    await _insertRevocations(ownerPubkey, [
+      ...tickets.values,
+      ...revokedHashes,
+    ], revokedAt);
     if (tickets.isEmpty) return;
     await (delete(dmPushTicketEntries)..where(
           (t) =>
@@ -154,25 +184,46 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
           .getSingleOrNull() !=
       null;
 
-  SimpleSelectStatement<
-    $DmPushTicketRevocationsTable,
-    DmPushTicketRevocationRow
-  >
-  _revocations(String ownerPubkey) => select(
-    dmPushTicketRevocations,
-  )..where((t) => t.ownerPubkey.equals(ownerPubkey));
+  /// Records [hashesNewestFirst] as revoked at [revokedAt], keeping the first
+  /// revocation of a hash already recorded. They are inserted oldest first,
+  /// so insertion order breaks ties between equal times.
+  Future<void> _insertRevocations(
+    String ownerPubkey,
+    List<String> hashesNewestFirst,
+    int revokedAt,
+  ) async {
+    for (final hash in hashesNewestFirst.reversed) {
+      await into(dmPushTicketRevocations).insert(
+        DmPushTicketRevocationsCompanion.insert(
+          ownerPubkey: ownerPubkey,
+          ticketHash: hash,
+          revokedAt: revokedAt,
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+  }
 
-  /// The hash of every ticket [ownerPubkey] revoked.
+  static const _revokedNewestFirst =
+      'SELECT ticket_hash '
+      'FROM dm_push_ticket_revocations WHERE owner_pubkey = ? '
+      'ORDER BY revoked_at DESC, rowid DESC';
+
+  Selectable<String> _revocations(String ownerPubkey) => customSelect(
+    _revokedNewestFirst,
+    variables: [Variable.withString(ownerPubkey)],
+    readsFrom: {dmPushTicketRevocations},
+  ).map((row) => row.read<String>('ticket_hash'));
+
+  /// The hash of every ticket [ownerPubkey] revoked, newest first: by
+  /// revocation time, then by the order they were recorded in.
   Future<Set<String>> revokedHashes(String ownerPubkey) async => {
-    for (final row in await _revocations(ownerPubkey).get()) row.ticketHash,
+    ...await _revocations(ownerPubkey).get(),
   };
 
-  /// Emits the hash of every ticket [ownerPubkey] revoked whenever they
-  /// change.
+  /// Emits [revokedHashes] whenever they change.
   Stream<Set<String>> watchRevokedHashes(String ownerPubkey) =>
-      _revocations(ownerPubkey).watch().map(
-        (rows) => {for (final row in rows) row.ticketHash},
-      );
+      _revocations(ownerPubkey).watch().map((hashes) => {...hashes});
 
   /// Deletes every ticket and revocation of [ownerPubkey], returning how many
   /// tickets.

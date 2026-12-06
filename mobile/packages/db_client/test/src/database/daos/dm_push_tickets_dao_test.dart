@@ -134,6 +134,39 @@ void main() {
         );
       });
 
+      test('revokes the tickets it prunes when asked to, so their hashes '
+          'stay tombstoned', () async {
+        for (var n = 1; n <= DmPushTicketsDao.maxTicketsPerPeer; n++) {
+          await dao.store(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            direction: DmPushTicketDirection.issued,
+            ticket: ticket(n),
+            updatedAt: 100 + n,
+            hashPruned: (pruned) => 'hash-$pruned',
+          );
+        }
+        expect(await dao.revokedHashes(owner), isEmpty);
+
+        await dao.store(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.issued,
+          ticket: ticket(9),
+          updatedAt: 900,
+          hashPruned: (pruned) => 'hash-$pruned',
+        );
+
+        expect(
+          (await dao.issuedTo(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+          )).map((row) => row.ticket),
+          isNot(contains(ticket(1))),
+        );
+        expect(await dao.revokedHashes(owner), equals({'hash-${ticket(1)}'}));
+      });
+
       test('keeps issued and received tickets apart', () async {
         await dao.store(
           ownerPubkey: owner,
@@ -239,6 +272,27 @@ void main() {
             .select(database.dmPushTicketRevocations)
             .get();
         expect(rows.single.revokedAt, equals(500));
+      });
+
+      test('lists revoked hashes newest first, by time and then by the '
+          'order they were given', () async {
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'old'},
+          revokedAt: 100,
+        );
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: const {},
+          revokedHashes: {'newest', 'newer'},
+          revokedAt: 200,
+        );
+
+        expect(
+          (await dao.revokedHashes(owner)).toList(),
+          equals(['newest', 'newer', 'old']),
+        );
       });
 
       test('watchRevokedHashes emits each new revocation', () async {

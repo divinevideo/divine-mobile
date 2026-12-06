@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:hive_ce/hive.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/models/notification_preferences.dart';
@@ -387,6 +389,42 @@ class DmTicketRegistration {
       );
 }
 
+/// Most hashes one kind-3083 publishes, active and revoked together.
+///
+/// 2400 hashes of 22 characters, quoted and comma-separated, are about 60 KB
+/// of JSON, under NIP-44's 65,535-byte plaintext limit with room for the
+/// preferences themselves.
+const maxPublishedTicketHashes = 2400;
+
+/// [active] and [revoked], each newest first, cut to [cap] hashes together.
+///
+/// The oldest revoked hashes go first; an active hash is never dropped to
+/// make room for a revoked one. When the active hashes alone exceed [cap],
+/// the newest [cap] of them are kept, no revoked hash is, and `overflow`
+/// counts the active hashes left out. Every device applies the same rule to
+/// the same newest-first lists, so they agree on what is dropped.
+@visibleForTesting
+({List<String> active, List<String> revoked, int overflow})
+capPublishedTicketHashes({
+  required Iterable<String> active,
+  required Iterable<String> revoked,
+  int cap = maxPublishedTicketHashes,
+}) {
+  final activeList = active.toList();
+  if (activeList.length >= cap) {
+    return (
+      active: activeList.take(cap).toList(),
+      revoked: const <String>[],
+      overflow: activeList.length - cap,
+    );
+  }
+  return (
+    active: activeList,
+    revoked: revoked.take(cap - activeList.length).toList(),
+    overflow: 0,
+  );
+}
+
 /// How a ticket publish ended.
 enum _TicketOutcome {
   /// The published state already matched; nothing was sent.
@@ -524,8 +562,9 @@ class NotificationPreferencesService {
 
   /// Publishes the ticket state of [pubkey] with its current preferences:
   /// the union of the published and local active hashes, minus the union of
-  /// the revoked ones, which are published too. A confirmed protected minor
-  /// publishes no active hash.
+  /// the revoked ones, which are published too, newest first and capped by
+  /// [capPublishedTicketHashes]. A confirmed protected minor publishes an
+  /// explicit empty active list.
   ///
   /// Fails closed: when the published state or the block list cannot be
   /// read, nothing is published. With DM alerts off only a new revocation or
@@ -555,10 +594,26 @@ class NotificationPreferencesService {
     final local = await dmTickets.localState(pubkey);
     if (local == null || !isCurrent()) return _TicketOutcome.failed;
     final restricted = _localTicketStates[pubkey]?.restricted ?? false;
-    final revoked = {...published.revoked, ...local.revoked};
-    final active = restricted
-        ? <String>{}
-        : ({...published.active, ...local.active}..removeAll(revoked));
+    // Newest first. The local lists come first: this device's own changes are
+    // its newest, and the published revocations were just absorbed into the
+    // local list in their published order.
+    final allRevoked = {...local.revoked, ...published.revoked};
+    final capped = capPublishedTicketHashes(
+      active: restricted
+          ? const <String>[]
+          : ({...local.active, ...published.active}..removeAll(allRevoked)),
+      revoked: allRevoked,
+    );
+    if (capped.overflow > 0) {
+      Log.warning(
+        'Push ticket registration is over its cap: ${capped.overflow} '
+        'active hashes left out',
+        name: 'NotificationPreferencesService',
+        category: LogCategory.system,
+      );
+    }
+    final active = {...capped.active};
+    final revoked = {...capped.revoked};
     final covered = (
       owner: pubkey,
       active: local.active,

@@ -14,7 +14,7 @@ import 'package:nostr_sdk/event_kind.dart';
 import 'package:rxdart/rxdart.dart';
 
 /// The ticket state an account registers: the hashes of its active issued
-/// tickets and the hashes of every ticket it revoked.
+/// tickets and the hashes of every ticket it revoked, each newest first.
 typedef DmTicketState = ({Set<String> active, Set<String> revoked});
 
 /// Private DM push tickets.
@@ -162,6 +162,7 @@ class DmPushTickets {
         direction: DmPushTicketDirection.issued,
         ticket: ticket,
         updatedAt: _nowSeconds(),
+        hashPruned: hashOf,
       );
       return ticket;
     }();
@@ -225,6 +226,9 @@ class DmPushTickets {
       direction: direction,
       ticket: ticket,
       updatedAt: min(rumor.createdAt, _nowSeconds()),
+      // An issued ticket pruned for being old must stay revocable: tombstone
+      // it, or it would stay registered with no row left for a block to find.
+      hashPruned: direction == DmPushTicketDirection.issued ? hashOf : null,
     );
   }
 
