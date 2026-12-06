@@ -653,7 +653,7 @@ final class BlocklistSyncBridgeProvider
 }
 
 String _$blocklistSyncBridgeHash() =>
-    r'd3a6eab4d241d541b9ebdbedf4cd48d94f7465c6';
+    r'2a8d9caa509ee943e38234aa3746237f113e9a72';
 
 /// Republishes the contact list when a block contradicts the published
 /// follow list.
@@ -772,7 +772,7 @@ final class BlockedFollowReconcilerProvider
 }
 
 String _$blockedFollowReconcilerHash() =>
-    r'af58676ec54283963bada75f25e01826f3134c55';
+    r'0c03c1fe1240ed48f97011cb4ad2a0fe53a0c027';
 
 /// Keeps the commenters an account auto-hides on its videos in step with its
 /// blocks (#5044).
@@ -862,4 +862,4 @@ final class BlockedCommenterReconcilerProvider
 }
 
 String _$blockedCommenterReconcilerHash() =>
-    r'04681a0793fcda156eff8e6b963fcc16ecbcbcbe';
+    r'025ab0f09914e5ad39810f27d9abc4663b7d7d79';

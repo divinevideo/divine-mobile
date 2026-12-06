@@ -15,6 +15,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/account_label_service.dart';
@@ -363,6 +364,7 @@ void blocklistSyncBridge(Ref ref) {
           pubkey,
         ),
       ]);
+      unawaited(blocklistRepository.refreshOwnMuteList());
       Log.info(
         '[BRIDGE] Block/mute list sync started',
         name: 'BlocklistSyncBridge',
@@ -395,9 +397,16 @@ void blocklistSyncBridge(Ref ref) {
 
   ref.listen<bool>(appForegroundProvider, (previous, next) {
     if (next && previous != true) {
-      unawaited(blocklistRepository.retryPendingMuteListPublish());
+      unawaited(blocklistRepository.refreshOwnMuteList());
     }
   });
+
+  final stopListeningForReconnect = ref
+      .read(connectionStatusServiceProvider)
+      .registerOnReconnectCallback(
+        () => unawaited(blocklistRepository.refreshOwnMuteList()),
+      );
+  ref.onDispose(stopListeningForReconnect);
 }
 
 /// Republishes the contact list when a block contradicts the published
@@ -445,6 +454,7 @@ void blockedFollowReconciler(Ref ref) {
   // unblock so a later same-session re-block can drop the follow again after
   // an intervening publish re-included it.
   final settled = <String>{};
+  String? lastReconciledOwner;
   var disposed = false;
 
   Future<void> reconcile() async {
@@ -452,7 +462,9 @@ void blockedFollowReconciler(Ref ref) {
     final owner = signingPubkey(ref.read(nostrSessionProvider));
     if (owner == null) return;
 
-    final blocked = blocklistRepository.blockedPubkeysForAccount(owner);
+    final blocked = blocklistRepository.publishableBlockedPubkeysForAccount(
+      owner,
+    );
     if (blocked.isEmpty) return;
 
     final contradicting = followRepository.followingPubkeys
@@ -494,6 +506,22 @@ void blockedFollowReconciler(Ref ref) {
     // Replays its latest value, so an already-loaded list reconciles here
     // rather than needing a separate priming call.
     followRepository.followingStream.listen((_) => unawaited(reconcile())),
+    // Reconcile once the own mute list confirms any cached blocks (#10812).
+    blocklistRepository.stateStream.listen((_) {
+      final owner = signingPubkey(ref.read(nostrSessionProvider));
+      if (owner == null) {
+        lastReconciledOwner = null;
+        return;
+      }
+      if (blocklistRepository.hasReconciledOwnListForAccount(owner)) {
+        if (lastReconciledOwner != owner) {
+          lastReconciledOwner = owner;
+          unawaited(reconcile());
+        }
+      } else if (lastReconciledOwner == owner) {
+        lastReconciledOwner = null;
+      }
+    }),
   ];
 
   // A trigger that fired before the signer was ready found no owner; the
@@ -568,7 +596,9 @@ void blockedCommenterReconciler(Ref ref) {
     final owner = readiness.pubkey;
     if (!readiness.isReadyForActiveClient || owner == null) return;
 
-    final blocked = blocklistRepository.blockedPubkeysForAccount(owner);
+    final blocked = blocklistRepository.publishableBlockedPubkeysForAccount(
+      owner,
+    );
     final removals = pendingRemovalsOf(owner).difference(blocked);
     if (blocked.isEmpty && removals.isEmpty) return;
     try {
@@ -636,6 +666,23 @@ void blockedCommenterReconciler(Ref ref) {
     }
   });
 
+  String? lastReconciledOwner;
+  final stateSubscription = blocklistRepository.stateStream.listen((_) {
+    final owner = ref.read(nostrSessionProvider).pubkey;
+    if (owner == null) {
+      lastReconciledOwner = null;
+      return;
+    }
+    if (blocklistRepository.hasReconciledOwnListForAccount(owner)) {
+      if (lastReconciledOwner != owner) {
+        lastReconciledOwner = owner;
+        schedule();
+      }
+    } else if (lastReconciledOwner == owner) {
+      lastReconciledOwner = null;
+    }
+  });
+
   ref
     ..listen<NostrSessionReadiness>(nostrSessionProvider, (_, next) {
       if (next.isReadyForActiveClient) schedule();
@@ -649,6 +696,7 @@ void blockedCommenterReconciler(Ref ref) {
   ref.onDispose(() {
     disposed = true;
     unawaited(subscription.cancel());
+    unawaited(stateSubscription.cancel());
   });
 }
 

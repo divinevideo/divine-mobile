@@ -1,0 +1,475 @@
+// ABOUTME: Regression tests for #10812 cross-device blocklist reconciliation.
+// ABOUTME: Remote unblocks must stick without republishing stale blocks.
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/filter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockBlockListSigner extends Mock implements BlockListSigner {}
+
+class _FakeEvent extends Fake implements Event {}
+
+void main() {
+  const ourPubkey =
+      '0000000000000000000000000000000000000000000000000000000000000001';
+  const otherAccount =
+      '0000000000000000000000000000000000000000000000000000000000000002';
+  const targetA =
+      '00000000000000000000000000000000000000000000000000000000000000aa';
+  const targetB =
+      '00000000000000000000000000000000000000000000000000000000000000bb';
+
+  setUpAll(() {
+    registerFallbackValue(_FakeEvent());
+    registerFallbackValue(const <Filter>[]);
+  });
+
+  Event buildOwnMuteList({
+    List<String> pubkeys = const [],
+    List<List<String>> extraTags = const [],
+    String content = '',
+    int createdAt = 2000,
+    String? id,
+    String author = ourPubkey,
+  }) {
+    final event = Event(
+      author,
+      10000,
+      [
+        for (final pk in pubkeys) ['p', pk],
+        ...extraTags,
+      ],
+      content,
+      createdAt: createdAt,
+    );
+    if (id != null) {
+      event.id = id;
+    }
+    event.sig = 'signature';
+    return event;
+  }
+
+  group('ContentBlocklistRepository cross-device reconciliation (#10812)', () {
+    late _MockNostrClient mockClient;
+    late _MockBlockListSigner mockSigner;
+    late StreamController<Event> ownListStream;
+    late int signedCounter;
+
+    void stubSigningAndPublishing({
+      int Function()? createdAt,
+      Future<PublishResult> Function(Event event)? onPublish,
+    }) {
+      when(() => mockSigner.isAuthenticated).thenReturn(true);
+      Event signFrom(Invocation invocation) {
+        final stamp =
+            invocation.namedArguments[#createdAt] as int? ??
+            createdAt?.call() ??
+            (3000 + ++signedCounter);
+        return Event(
+            ourPubkey,
+            invocation.namedArguments[#kind] as int,
+            invocation.namedArguments[#tags] as List<List<String>>,
+            invocation.namedArguments[#content] as String,
+            createdAt: stamp,
+          )
+          ..id = 'signed-mute-${signedCounter.toString().padLeft(4, '0')}'
+          ..sig = 'signature';
+      }
+
+      when(
+        () => mockSigner.createAndSignEvent(
+          kind: any(named: 'kind'),
+          content: any(named: 'content'),
+          tags: any(named: 'tags'),
+        ),
+      ).thenAnswer((inv) async => signFrom(inv));
+      when(
+        () => mockSigner.createAndSignEvent(
+          kind: any(named: 'kind'),
+          content: any(named: 'content'),
+          tags: any(named: 'tags'),
+          createdAt: any(named: 'createdAt'),
+        ),
+      ).thenAnswer((inv) async => signFrom(inv));
+
+      when(() => mockClient.publishEvent(any())).thenAnswer((invocation) async {
+        final event = invocation.positionalArguments.first as Event;
+        if (onPublish != null) return onPublish(event);
+        return PublishSuccess(event: event);
+      });
+    }
+
+    void stubMuteRead({
+      List<Event> events = const [],
+      bool timedOut = false,
+      bool noRelays = false,
+    }) {
+      when(
+        () => mockClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (
+          events: events,
+          timedOut: timedOut,
+          noRelays: noRelays,
+        ),
+      );
+    }
+
+    Future<SharedPreferences> createPrefs([
+      Map<String, Object> initial = const {},
+    ]) async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'block_list_migrated_to_mute_list.$ourPubkey': true,
+        'block_list_retired.$ourPubkey': true,
+        ...initial,
+      });
+      return SharedPreferences.getInstance();
+    }
+
+    setUp(() {
+      signedCounter = 0;
+      mockClient = _MockNostrClient();
+      mockSigner = _MockBlockListSigner();
+      ownListStream = StreamController<Event>.broadcast();
+      when(
+        () => mockClient.subscribe(any()),
+      ).thenAnswer((_) => ownListStream.stream);
+      when(() => mockClient.queryEvents(any())).thenAnswer((_) async => []);
+      stubSigningAndPublishing();
+      stubMuteRead();
+    });
+
+    tearDown(() async {
+      await ownListStream.close();
+    });
+
+    test(
+      'drops a remotely unblocked cached entry without republishing kind 10000',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        });
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        final changes = <BlocklistChange>[];
+        final sub = repo.changes.listen(changes.add);
+        addTearDown(sub.cancel);
+
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        clearInteractions(mockSigner);
+
+        // Device A unblocked targetA and published a newer kind-10000 event.
+        ownListStream.add(
+          buildOwnMuteList(
+            createdAt: 5000,
+            id:
+                'aaaa0000000000000000000000000000'
+                '00000000000000000000000000000001',
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(repo.isBlocked(targetA), isFalse);
+        expect(repo.shouldFilterFromFeeds(targetA), isFalse);
+        expect(
+          changes,
+          contains(
+            const BlocklistChange(
+              pubkey: targetA,
+              op: BlocklistOp.unblocked,
+            ),
+          ),
+        );
+        expect(
+          jsonDecode(prefs.getString('blocked_users_list.$ourPubkey')!) as List,
+          isEmpty,
+        );
+        verifyNever(
+          () => mockSigner.createAndSignEvent(
+            kind: 10000,
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'remote unblock remains removed after restart',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        });
+        final first = ContentBlocklistRepository(prefs: prefs);
+        await first.syncMuteListsInBackground(mockClient, ourPubkey);
+        await first.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        ownListStream.add(buildOwnMuteList(createdAt: 5000));
+        await pumpEventQueue();
+        first.dispose();
+
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        expect(restarted.isBlocked(targetA), isFalse);
+        expect(restarted.shouldFilterFromFeeds(targetA), isFalse);
+      },
+    );
+
+    test(
+      'explicit offline block survives restart and publishes over relay list '
+      'while preserving unrelated tags and encrypted content',
+      () async {
+        final prefs = await createPrefs();
+        stubMuteRead(timedOut: true);
+
+        final first = ContentBlocklistRepository(prefs: prefs);
+        await first.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        expect(await first.blockUser(targetA), isFalse);
+        first.dispose();
+
+        final relayEvent = buildOwnMuteList(
+          pubkeys: [targetB],
+          extraTags: const [
+            ['t', 'spoilers'],
+            ['word', 'spoiler'],
+          ],
+          content: 'nip44-private-mutes',
+          createdAt: 5000,
+        );
+        stubMuteRead(events: [relayEvent]);
+
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        await restarted.syncMuteListsInBackground(mockClient, ourPubkey);
+        await restarted.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        clearInteractions(mockSigner);
+
+        ownListStream.add(relayEvent);
+        await pumpEventQueue();
+
+        expect(restarted.isBlocked(targetA), isTrue);
+        expect(restarted.isMutedByUs(targetB), isTrue);
+        final captured = verify(
+          () => mockSigner.createAndSignEvent(
+            kind: 10000,
+            content: captureAny(named: 'content'),
+            tags: captureAny(named: 'tags'),
+          ),
+        ).captured;
+        expect(captured[0] as String, equals('nip44-private-mutes'));
+        final tags = captured[1] as List<List<String>>;
+        expect(tags, contains(equals(['p', targetA])));
+        expect(tags, contains(equals(['p', targetB])));
+        expect(tags, contains(equals(['t', 'spoilers'])));
+        expect(tags, contains(equals(['word', 'spoiler'])));
+      },
+    );
+
+    test(
+      'delayed publish ACK does not clear a newer edit made while in flight',
+      () async {
+        final prefs = await createPrefs();
+        final firstPublish = Completer<PublishResult>();
+        var publishCalls = 0;
+        final publishedEvents = <Event>[];
+        stubSigningAndPublishing(
+          onPublish: (event) async {
+            publishCalls++;
+            publishedEvents.add(event);
+            if (publishCalls == 1) {
+              return firstPublish.future;
+            }
+            return PublishSuccess(event: event);
+          },
+        );
+        stubMuteRead();
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        // Start blocking targetA; hold its publish in flight.
+        final blocking = repo.blockUser(targetA);
+        await pumpEventQueue();
+        expect(publishCalls, equals(1));
+
+        // While the first publish is still in flight, user unblocks targetA.
+        final unblocking = repo.unblockUser(targetA);
+        await pumpEventQueue();
+        expect(repo.isBlocked(targetA), isFalse);
+
+        // Now complete the stale block publish.
+        firstPublish.complete(PublishSuccess(event: publishedEvents.first));
+        await Future.wait([blocking, unblocking]);
+        await pumpEventQueue();
+
+        // The unblock must still have published and remain effective.
+        expect(publishCalls, equals(2));
+        expect(repo.isBlocked(targetA), isFalse);
+        expect(repo.shouldFilterFromFeeds(targetA), isFalse);
+        final finalTags = publishedEvents.last.tags;
+        expect(finalTags, isNot(contains(equals(['p', targetA]))));
+      },
+    );
+
+    test(
+      'converges deterministically on same-second events by lowest NIP-01 id',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        });
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+
+        // Deliver winning lower-id event first (unblocked targetA).
+        ownListStream.add(
+          buildOwnMuteList(
+            createdAt: 4000,
+            id:
+                '00000000000000000000000000000000'
+                '0000000000000000000000000000000a',
+          ),
+        );
+        await pumpEventQueue();
+        expect(repo.isBlocked(targetA), isFalse);
+
+        // Same-second event with higher id carrying targetA must lose.
+        ownListStream.add(
+          buildOwnMuteList(
+            pubkeys: [targetA],
+            createdAt: 4000,
+            id:
+                'ffffffffffffffffffffffffffffffff'
+                'ffffffffffffffffffffffffffffffff',
+          ),
+        );
+        await pumpEventQueue();
+        expect(repo.isBlocked(targetA), isFalse);
+        expect(repo.isMutedByUs(targetA), isFalse);
+      },
+    );
+
+    test(
+      'retains legacy cached blocks locally while relays are unavailable, '
+      'and drops them without republishing once a relay event omits them',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        });
+        stubMuteRead(timedOut: true);
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        // Offline/unavailable: legacy cache still filters feeds locally, but
+        // is not treated as an unconfirmed pending publish.
+        expect(repo.isBlocked(targetA), isTrue);
+        expect(repo.shouldFilterFromFeeds(targetA), isTrue);
+        verifyNever(
+          () => mockSigner.createAndSignEvent(
+            kind: 10000,
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        );
+
+        // Once relay delivers a conclusive kind-10000 without targetA, drop it.
+        stubMuteRead(events: [buildOwnMuteList(createdAt: 5000)]);
+        expect(await repo.refreshOwnMuteList(), isTrue);
+        expect(repo.isBlocked(targetA), isFalse);
+        verifyNever(
+          () => mockSigner.createAndSignEvent(
+            kind: 10000,
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'abandons an in-flight publish when the account switches mid-flight',
+      () async {
+        final prefs = await createPrefs();
+        final readHold = Completer<void>();
+        when(
+          () => mockClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((_) async {
+          await readHold.future;
+          return (events: <Event>[], timedOut: false, noRelays: false);
+        });
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        final blocking = repo.blockUser(targetA);
+        await pumpEventQueue();
+
+        // Switch account while the publish's relay read is in flight.
+        await repo.syncMuteListsInBackground(mockClient, otherAccount);
+        readHold.complete();
+
+        expect(await blocking, isFalse);
+        expect(repo.isBlocked(targetA), isFalse);
+        verifyNever(
+          () => mockSigner.createAndSignEvent(
+            kind: 10000,
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        );
+      },
+    );
+  });
+}

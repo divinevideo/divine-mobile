@@ -1,6 +1,8 @@
 // ABOUTME: Tests for the #5044 blocked-commenter reconciler provider.
 // ABOUTME: Blocking someone must auto-hide their comments on our videos.
 
+import 'dart:async';
+
 import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -303,5 +305,87 @@ void main() {
       expect(all, hasLength(1));
       expectUpdate(all.single, add: {harasser});
     });
+
+    test(
+      'does not publish stale cached blocks before own-list reconciliation '
+      '(#10812)',
+      () async {
+        final ownList = StreamController<Event>.broadcast();
+        addTearDown(ownList.close);
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': '["$harasser"]',
+        });
+        prefs = await SharedPreferences.getInstance();
+
+        nostrClient = _MockNostrClient();
+        when(() => nostrClient.publicKey).thenReturn(ourPubkey);
+        when(() => nostrClient.hasKeys).thenReturn(true);
+        when(
+          () => nostrClient.subscribe(any()),
+        ).thenAnswer((_) => ownList.stream);
+
+        moderationRepository = _MockCommentModerationRepository();
+        when(
+          () => moderationRepository.updateAutoHiddenAuthors(
+            add: any(named: 'add'),
+            remove: any(named: 'remove'),
+          ),
+        ).thenAnswer((_) async {});
+
+        blocklistRepository = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(blocklistRepository.dispose);
+        await blocklistRepository.syncMuteListsInBackground(
+          nostrClient,
+          ourPubkey,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            nostrServiceProvider.overrideWithValue(nostrClient),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              blocklistRepository,
+            ),
+            commentModerationRepositoryProvider.overrideWithValue(
+              moderationRepository,
+            ),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: ourPubkey,
+                  client: nostrClient,
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(blockedCommenterReconcilerProvider);
+        await pumpEventQueue();
+
+        // Stale cached block must not be added to divine:hidden-commenters
+        // before own kind-10000 reconciliation confirms it.
+        verifyNever(
+          () => moderationRepository.updateAutoHiddenAuthors(
+            add: any(named: 'add'),
+            remove: any(named: 'remove'),
+          ),
+        );
+
+        // Remote unblock arrives: harasser is removed, never added.
+        ownList.add(
+          Event(ourPubkey, 10000, const [], '', createdAt: 5000)
+            ..id = 'remote-unblock'
+            ..sig = 'sig',
+        );
+        await pumpEventQueue();
+
+        final all = updates();
+        expect(all, hasLength(1));
+        expectUpdate(all.single, remove: {harasser});
+      },
+    );
   });
 }

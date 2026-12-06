@@ -8,12 +8,15 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/connection_status_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
@@ -134,6 +137,90 @@ void main() {
         await pumpEventQueue();
 
         expect(versions, isNotEmpty);
+      },
+    );
+
+    test(
+      'refreshes the own mute list on startup, foreground return, and relay '
+      'reconnect (#10812)',
+      () async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        final prefs = await SharedPreferences.getInstance();
+
+        final client = _MockNostrClient();
+        when(() => client.hasKeys).thenReturn(true);
+        when(() => client.publicKey).thenReturn(incomingPubkey);
+        when(
+          () => client.subscribe(any()),
+        ).thenAnswer((_) => const Stream<Event>.empty());
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: <Event>[],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+
+        final authService = _MockAuthService();
+        when(() => authService.isAuthenticated).thenReturn(false);
+        when(() => authService.currentIdentity).thenReturn(
+          PubkeyOnlyNostrIdentity(pubkey: incomingPubkey),
+        );
+
+        final connectionStatus = ConnectionStatusService(
+          offlineGrace: Duration.zero,
+        );
+        addTearDown(connectionStatus.dispose);
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            authServiceProvider.overrideWithValue(authService),
+            connectionStatusServiceProvider.overrideWithValue(connectionStatus),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: incomingPubkey,
+                  client: client,
+                ),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(blocklistSyncBridgeProvider);
+        await pumpEventQueue();
+
+        // Startup triggers one conclusive own-list refresh.
+        verify(
+          () =>
+              client.queryEventsDetailed(any(), requireAllRelaysSettled: true),
+        ).called(1);
+
+        // Returning to foreground refreshes the own list.
+        container.read(appForegroundProvider.notifier).setForeground(false);
+        container.read(appForegroundProvider.notifier).setForeground(true);
+        await pumpEventQueue();
+        verify(
+          () =>
+              client.queryEventsDetailed(any(), requireAllRelaysSettled: true),
+        ).called(1);
+
+        // Relay reconnect (offline -> online) refreshes the own list.
+        connectionStatus.updateRelayStatuses({'wss://relay.test': false});
+        await pumpEventQueue();
+        connectionStatus.updateRelayStatuses({'wss://relay.test': true});
+        await pumpEventQueue();
+        verify(
+          () =>
+              client.queryEventsDetailed(any(), requireAllRelaysSettled: true),
+        ).called(1);
       },
     );
   });

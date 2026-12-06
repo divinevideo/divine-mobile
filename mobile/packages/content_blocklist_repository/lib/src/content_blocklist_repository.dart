@@ -32,13 +32,18 @@ const _retiredSeveredFollowersPrefsKey = 'severed_followers_list';
 /// SharedPreferences key for unblocks whose kind 10000 publish has not been
 /// confirmed, as `pubkey -> intent-recorded-at` in Unix seconds.
 ///
-/// A block that never reached the relay is derivable after a restart -- it is
-/// in `_blockedUsersPrefsKey` and absent from the list the relay serves back.
-/// An unblock is not: once the pubkey leaves the block set, "the user
-/// unblocked them" and "another client muted them" are the same state. The
-/// durable intent is what separates the two until a list without the tag is
-/// observed (#8263).
+/// Once a pubkey leaves the block set, "the user unblocked them" and "another
+/// client muted them" look identical until a list without the tag is observed
+/// (#8263).
 const _pendingUnblocksPrefsKey = 'pending_unblocks';
+
+/// SharedPreferences key for blocks whose kind 10000 publish has not been
+/// confirmed, as `pubkey -> intent-recorded-at` in Unix seconds.
+///
+/// Separates explicit unconfirmed local blocks from cached historical blocks
+/// so a remote unblock on another device removes the cached entry instead of
+/// triggering a stale kind-10000 republication (#10812).
+const _pendingBlocksPrefsKey = 'pending_blocks';
 
 /// SharedPreferences key recording which account's per-account state the
 /// persisted sets belong to. Written on identity adoption so the next
@@ -101,12 +106,15 @@ class ContentBlocklistRepository {
             for (final base in {
               ..._legacySetsByBase.keys,
               _pendingUnblocksPrefsKey,
+              _pendingBlocksPrefsKey,
             })
               if (_prefs?.getString('$base.$seededAccount') != null) base,
           };
     _loadBlockedUsers();
     _loadMutedUsers();
+    _loadPendingBlocks();
     _loadPendingUnblocks();
+    _reconcileLoadedPendingIntents();
     Log.info(
       'ContentBlocklistRepository initialized with '
       '$totalBlockedCount blocked accounts',
@@ -152,6 +160,27 @@ class ContentBlocklistRepository {
   // persisted because the whole point is to survive the restart that loses
   // [_muteListPublishPending].
   final Map<String, int> _pendingUnblocks = <String, int>{};
+
+  // Explicit local blocks whose addition to the published kind 10000 is not
+  // yet confirmed, as pubkey -> intent-recorded-at in Unix seconds (#10812).
+  final Map<String, int> _pendingBlocks = <String, int>{};
+
+  // Monotonic per-intent revision counters so a delayed publish ACK only
+  // retires the exact edit revision it published and never clears a newer
+  // local block/unblock made while the publish was in flight.
+  int _intentRevision = 0;
+  final Map<String, int> _pendingBlockRevisions = <String, int>{};
+  final Map<String, int> _pendingUnblockRevisions = <String, int>{};
+
+  // Whether this session has conclusively reconciled the active account's own
+  // kind-10000 mute list against relays. Downstream publishers (follow list,
+  // auto-hidden commenters) use this to avoid publishing stale cached blocks
+  // on startup before remote unblocks have been observed (#10812).
+  bool _ownMuteListReconciled = false;
+
+  // Serializes read-merge-publish and explicit own-list refresh operations so
+  // concurrent edits and retries never interleave across relay awaits.
+  Future<void> _publishQueue = Future<void>.value();
 
   // Latest replaceable kind-10000 mute-list event timestamp per author.
   // Prevent stale relay delivery order from resurrecting old mute state.
@@ -309,6 +338,10 @@ class ContentBlocklistRepository {
       _latestOwnMuteListEvent = null;
       _muteListPublishPending = false;
       _pendingUnblocks.clear();
+      _pendingBlocks.clear();
+      _pendingUnblockRevisions.clear();
+      _pendingBlockRevisions.clear();
+      _ownMuteListReconciled = false;
       _latestMuteListEventCreatedAtByAuthor.clear();
       _latestBlockListEventCreatedAtByAuthor.clear();
       // "Who blocks/mutes us" is meaningless for the incoming account.
@@ -336,7 +369,9 @@ class ContentBlocklistRepository {
     if (isSwitch || storedAccountDiffers) {
       _loadBlockedUsers();
       _loadMutedUsers();
+      _loadPendingBlocks();
       _loadPendingUnblocks();
+      _reconcileLoadedPendingIntents();
       Log.info(
         'Adopted new identity; blocklist state reset and reloaded '
         '(${_runtimeBlocklist.length} persisted blocks)',
@@ -428,7 +463,18 @@ class ContentBlocklistRepository {
       _notifyChanged();
     }
 
-    final pendingUnblocksMigration = _migrateLegacyPendingUnblocks(pubkey);
+    final pendingBlocksMigration = _migrateLegacyIntentMap(
+      base: _pendingBlocksPrefsKey,
+      target: _pendingBlocks,
+      revisions: _pendingBlockRevisions,
+      pubkey: pubkey,
+    );
+    final pendingUnblocksMigration = _migrateLegacyIntentMap(
+      base: _pendingUnblocksPrefsKey,
+      target: _pendingUnblocks,
+      revisions: _pendingUnblockRevisions,
+      pubkey: pubkey,
+    );
 
     for (final base in staleBases) {
       try {
@@ -465,31 +511,42 @@ class ContentBlocklistRepository {
       }
     }
 
+    await pendingBlocksMigration;
     await pendingUnblocksMigration;
+    if (_activeAccountPubkey == null || _activeAccountPubkey == pubkey) {
+      _reconcileLoadedPendingIntents();
+    }
   }
 
-  Future<void> _migrateLegacyPendingUnblocks(String pubkey) async {
+  Future<void> _migrateLegacyIntentMap({
+    required String base,
+    required Map<String, int> target,
+    required Map<String, int> revisions,
+    required String pubkey,
+  }) async {
     final prefs = _prefs;
     if (prefs == null) return;
-    final legacy = prefs.getString(_pendingUnblocksPrefsKey);
+    final legacy = prefs.getString(base);
     if (legacy == null || legacy.isEmpty) return;
 
-    final scopedKey = '$_pendingUnblocksPrefsKey.$pubkey';
+    final scopedKey = '$base.$pubkey';
     final scoped = prefs.getString(scopedKey);
     if (scoped != null &&
-        (_scopedBasesPresentAtConstruction.contains(_pendingUnblocksPrefsKey) ||
+        (_scopedBasesPresentAtConstruction.contains(base) ||
             _activeAccountPubkey == null)) {
       try {
         final decoded = jsonDecode(scoped) as Map<String, dynamic>;
-        _pendingUnblocks
-          ..clear()
-          ..addEntries(
-            decoded.entries
-                .where((entry) => entry.value is int)
-                .map((entry) => MapEntry(entry.key, entry.value as int)),
-          );
-        if (_pendingUnblocks.isNotEmpty) _muteListPublishPending = true;
-        await prefs.remove(_pendingUnblocksPrefsKey);
+        target.clear();
+        revisions.clear();
+        for (final entry in decoded.entries) {
+          final timestamp = entry.value;
+          if (timestamp is int) {
+            target[entry.key] = timestamp;
+            revisions[entry.key] = ++_intentRevision;
+          }
+        }
+        if (target.isNotEmpty) _muteListPublishPending = true;
+        await prefs.remove(base);
         return;
       } on Object catch (e) {
         Log.error(
@@ -503,23 +560,23 @@ class ContentBlocklistRepository {
     try {
       final decoded = jsonDecode(legacy) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
-        final unblockedAt = entry.value;
-        if (unblockedAt is! int) continue;
-        final current = _pendingUnblocks[entry.key];
-        if (current == null || unblockedAt > current) {
-          _pendingUnblocks[entry.key] = unblockedAt;
+        final timestamp = entry.value;
+        if (timestamp is! int) continue;
+        final current = target[entry.key];
+        if (current == null || timestamp > current) {
+          target[entry.key] = timestamp;
+          revisions[entry.key] = ++_intentRevision;
         }
       }
-      if (_pendingUnblocks.isNotEmpty) _muteListPublishPending = true;
+      if (target.isNotEmpty) _muteListPublishPending = true;
       final written = await prefs.setString(
         scopedKey,
-        jsonEncode(_pendingUnblocks),
+        jsonEncode(target),
       );
-      if (written) await prefs.remove(_pendingUnblocksPrefsKey);
+      if (written) await prefs.remove(base);
     } on Object catch (e) {
       Log.error(
-        'Failed to migrate legacy blocklist key '
-        '$_pendingUnblocksPrefsKey: $e',
+        'Failed to migrate legacy blocklist key $base: $e',
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
       );
@@ -596,11 +653,54 @@ class ContentBlocklistRepository {
     }
   }
 
-  /// Load unblocks whose kind 10000 publish was never confirmed.
-  ///
-  /// The counterpart to [_loadBlockedUsers]: a block that did not reach the
-  /// relay is derivable from the two sets, an unblock is not, so the intent
-  /// has to survive the restart on its own (#8263).
+  /// Load blocks whose kind 10000 publish was never confirmed (#10812).
+  void _loadPendingBlocks() {
+    final prefs = _prefs;
+    if (prefs == null) return;
+
+    final stored = prefs.getString(_scopedKey(_pendingBlocksPrefsKey));
+    if (stored == null || stored.isEmpty) return;
+
+    try {
+      final decoded = jsonDecode(stored) as Map<String, dynamic>;
+      for (final entry in decoded.entries) {
+        final blockedAt = entry.value;
+        if (blockedAt is int) {
+          _pendingBlocks[entry.key] = blockedAt;
+          _pendingBlockRevisions[entry.key] = ++_intentRevision;
+          // Ensure an explicit pending block is active locally even if a crash
+          // landed between saving pending_blocks and blocked_users_list.
+          _runtimeBlocklist.add(entry.key);
+        }
+      }
+      if (_pendingBlocks.isNotEmpty) _muteListPublishPending = true;
+    } on Object catch (e) {
+      Log.error(
+        'Failed to load pending blocks: $e',
+        name: 'ContentBlocklistRepository',
+        category: LogCategory.system,
+      );
+    }
+  }
+
+  Future<void> _savePendingBlocks() async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+
+    final key = _scopedKey(_pendingBlocksPrefsKey);
+    final encoded = jsonEncode(_pendingBlocks);
+    try {
+      await prefs.setString(key, encoded);
+    } on Object catch (e) {
+      Log.error(
+        'Failed to persist pending blocks: $e',
+        name: 'ContentBlocklistRepository',
+        category: LogCategory.system,
+      );
+    }
+  }
+
+  /// Load unblocks whose kind 10000 publish was never confirmed (#8263).
   void _loadPendingUnblocks() {
     final prefs = _prefs;
     if (prefs == null) return;
@@ -612,7 +712,10 @@ class ContentBlocklistRepository {
       final decoded = jsonDecode(stored) as Map<String, dynamic>;
       for (final entry in decoded.entries) {
         final unblockedAt = entry.value;
-        if (unblockedAt is int) _pendingUnblocks[entry.key] = unblockedAt;
+        if (unblockedAt is int) {
+          _pendingUnblocks[entry.key] = unblockedAt;
+          _pendingUnblockRevisions[entry.key] = ++_intentRevision;
+        }
       }
       if (_pendingUnblocks.isNotEmpty) _muteListPublishPending = true;
     } on Object catch (e) {
@@ -624,15 +727,36 @@ class ContentBlocklistRepository {
     }
   }
 
+  /// Resolves any overlap if an app kill landed between persisting a new
+  /// intent and dropping its contradictory counterpart.
+  void _reconcileLoadedPendingIntents() {
+    if (_pendingBlocks.isEmpty || _pendingUnblocks.isEmpty) return;
+    final overlap = _pendingBlocks.keys
+        .where(_pendingUnblocks.containsKey)
+        .toList();
+    for (final pubkey in overlap) {
+      final blockedAt = _pendingBlocks[pubkey]!;
+      final unblockedAt = _pendingUnblocks[pubkey]!;
+      if (unblockedAt > blockedAt) {
+        _pendingBlocks.remove(pubkey);
+        _pendingBlockRevisions.remove(pubkey);
+        _runtimeBlocklist.remove(pubkey);
+      } else {
+        _pendingUnblocks.remove(pubkey);
+        _pendingUnblockRevisions.remove(pubkey);
+        _runtimeBlocklist.add(pubkey);
+      }
+    }
+  }
+
   Future<void> _savePendingUnblocks() async {
     final prefs = _prefs;
     if (prefs == null) return;
 
+    final key = _scopedKey(_pendingUnblocksPrefsKey);
+    final encoded = jsonEncode(_pendingUnblocks);
     try {
-      await prefs.setString(
-        _scopedKey(_pendingUnblocksPrefsKey),
-        jsonEncode(_pendingUnblocks),
-      );
+      await prefs.setString(key, encoded);
     } on Object catch (e) {
       Log.error(
         'Failed to persist pending unblocks: $e',
@@ -689,6 +813,48 @@ class ContentBlocklistRepository {
     }
   }
 
+  /// Returns `true` when [candidate] supersedes [current] under NIP-01
+  /// replaceable event ordering: higher `created_at` wins; on equal
+  /// `created_at`, lexicographically lowest `id` wins; duplicate `id` does
+  /// not replace.
+  static bool _isNewerReplaceableEvent(Event candidate, Event? current) {
+    if (current == null) return true;
+    if (candidate.createdAt != current.createdAt) {
+      return candidate.createdAt > current.createdAt;
+    }
+    if (candidate.id == current.id) return false;
+    if (candidate.id.isEmpty || current.id.isEmpty) return true;
+    return candidate.id.compareTo(current.id) < 0;
+  }
+
+  static Set<String> _extractPubkeyTags(Event event, String ownerPubkey) {
+    final result = <String>{};
+    for (final tag in event.tags) {
+      if (tag.isNotEmpty &&
+          tag[0] == 'p' &&
+          tag.length >= 2 &&
+          tag[1] != ownerPubkey) {
+        result.add(tag[1]);
+      }
+    }
+    return result;
+  }
+
+  /// Serializes read–merge–publish and explicit refresh work so concurrent
+  /// edits and retries cannot interleave across relay awaits.
+  Future<T> _enqueueSyncWork<T>(Future<T> Function() work) {
+    final completer = Completer<T>();
+    final next = _publishQueue.then((_) async {
+      try {
+        completer.complete(await work());
+      } on Object catch (error, stackTrace) {
+        completer.completeError(error, stackTrace);
+      }
+    });
+    _publishQueue = next.catchError((Object _) {});
+    return completer.future;
+  }
+
   /// Publish our mute list to Nostr as a NIP-51 kind 10000 event.
   ///
   /// Blocking a user adds them to the user's standard Nostr mute list so
@@ -706,15 +872,37 @@ class ContentBlocklistRepository {
     // Keep every unsuccessful attempt retryable. This is set before the
     // dependency guards too, because block/unblock actions can race startup.
     _muteListPublishPending = true;
+    final owner = _ourPubkey;
     final signer = _signer;
     final nostrClient = _nostrClient;
 
-    if (signer == null || nostrClient == null) {
+    if (signer == null || nostrClient == null || owner == null) {
       Log.debug(
         'Cannot publish mute list - Nostr services not yet injected',
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
       );
+      return false;
+    }
+
+    return _enqueueSyncWork<bool>(
+      () => _publishMuteListToNostrLocked(
+        owner: owner,
+        signer: signer,
+        nostrClient: nostrClient,
+      ),
+    );
+  }
+
+  Future<bool> _publishMuteListToNostrLocked({
+    required String owner,
+    required BlockListSigner signer,
+    required NostrClient nostrClient,
+    bool alreadyRefreshed = false,
+  }) async {
+    if (!_isStillActiveAccount(owner) ||
+        !identical(_signer, signer) ||
+        !identical(_nostrClient, nostrClient)) {
       return false;
     }
 
@@ -728,20 +916,43 @@ class ContentBlocklistRepository {
     }
 
     try {
-      if (!await _refreshLatestOwnMuteList(nostrClient)) {
-        // Kind 10000 is replaceable: publishing now would replace a list we
-        // could not read. Everything only the unread event holds would go
-        // with it -- the encrypted private section, every t/word/e mute, and
-        // any p mute authored on another client (#6750). The block is already
-        // persisted locally, so withholding costs propagation, not safety.
-        Log.warning(
-          'Withholding mute list publish - could not confirm the current '
-          'kind 10000. Blocks stay local until a read succeeds.',
-          name: 'ContentBlocklistRepository',
-          category: LogCategory.system,
+      if (!alreadyRefreshed) {
+        final settled = await _refreshLatestOwnMuteList(
+          nostrClient,
+          ownerPubkey: owner,
         );
-        return false;
+        if (!_isStillActiveAccount(owner) ||
+            !identical(_nostrClient, nostrClient) ||
+            !identical(_signer, signer)) {
+          return false;
+        }
+        if (!settled) {
+          // Kind 10000 is replaceable: publishing now would replace a list we
+          // could not read. Everything only the unread event holds would go
+          // with it -- the encrypted private section, every t/word/e mute, and
+          // any p mute authored on another client (#6750). The block is already
+          // persisted locally, so withholding costs propagation, not safety.
+          Log.warning(
+            'Withholding mute list publish - could not confirm the current '
+            'kind 10000. Blocks stay local until a read succeeds.',
+            name: 'ContentBlocklistRepository',
+            category: LogCategory.system,
+          );
+          return false;
+        }
       }
+
+      // Snapshot the exact pending revisions included in this publish so an
+      // acknowledgement only retires the edits it actually carried.
+      final capturedPendingBlocks = Set<String>.of(_pendingBlocks.keys);
+      final capturedBlockRevisions = Map<String, int>.of(
+        _pendingBlockRevisions,
+      );
+      final capturedPendingUnblocks = Set<String>.of(_pendingUnblocks.keys);
+      final capturedUnblockRevisions = Map<String, int>.of(
+        _pendingUnblockRevisions,
+      );
+
       final publishShape = _buildMuteListPublishShape();
       final now = NostrTimestamp.now(driftTolerance: 0);
       final latestCreatedAt = _latestOwnMuteListEvent?.createdAt;
@@ -774,16 +985,56 @@ class ContentBlocklistRepository {
               createdAt: replacementCreatedAt,
             );
 
-      if (event == null) return false;
+      if (event == null ||
+          !_isStillActiveAccount(owner) ||
+          !identical(_signer, signer) ||
+          !identical(_nostrClient, nostrClient)) {
+        return false;
+      }
 
       final sentEvent = await nostrClient.publishEvent(event);
+      if (!_isStillActiveAccount(owner) ||
+          !identical(_nostrClient, nostrClient)) {
+        return false;
+      }
 
       if (sentEvent is PublishSuccess) {
+        final publishedPubkeys = _extractPubkeyTags(event, owner);
+        var pendingBlocksChanged = false;
+        for (final pubkey in capturedPendingBlocks) {
+          if (_pendingBlockRevisions[pubkey] ==
+                  capturedBlockRevisions[pubkey] &&
+              publishedPubkeys.contains(pubkey)) {
+            if (_pendingBlocks.remove(pubkey) != null) {
+              pendingBlocksChanged = true;
+            }
+            _pendingBlockRevisions.remove(pubkey);
+          }
+        }
+        var pendingUnblocksChanged = false;
+        for (final pubkey in capturedPendingUnblocks) {
+          if (_pendingUnblockRevisions[pubkey] ==
+                  capturedUnblockRevisions[pubkey] &&
+              !publishedPubkeys.contains(pubkey)) {
+            if (_pendingUnblocks.remove(pubkey) != null) {
+              pendingUnblocksChanged = true;
+            }
+            _pendingUnblockRevisions.remove(pubkey);
+          }
+        }
+        if (pendingBlocksChanged) await _savePendingBlocks();
+        if (pendingUnblocksChanged) await _savePendingUnblocks();
+
         // Record our own write as the newest seen event so a stale relay
         // echo of an older own mute list cannot race back and drop the
         // mutes we just merged in.
-        _applyOwnMuteListEvent(sentEvent.event);
-        _muteListPublishPending = false;
+        _applyOwnMuteListEvent(
+          sentEvent.event,
+          pruneLocalBlocks: false,
+          isOwnPublish: true,
+        );
+        _muteListPublishPending =
+            _pendingBlocks.isNotEmpty || _pendingUnblocks.isNotEmpty;
         Log.info(
           'Published mute list to Nostr with '
           '${_runtimeBlocklist.length + _mutedPubkeys.length} pubkey entries',
@@ -823,18 +1074,25 @@ class ContentBlocklistRepository {
   /// `noRelays` -- which is why the detailed form is used here, with
   /// `requireAllRelaysSettled` so a relay abandoned by the settle window
   /// arrives as a timeout rather than as an empty answer.
-  Future<bool> _refreshLatestOwnMuteList(NostrClient nostrClient) async {
-    final ourPubkey = _ourPubkey;
+  Future<bool> _refreshLatestOwnMuteList(
+    NostrClient nostrClient, {
+    String? ownerPubkey,
+  }) async {
+    final ourPubkey = ownerPubkey ?? _ourPubkey;
     if (ourPubkey == null) return false;
 
     final result = await nostrClient.queryEventsDetailed([
       Filter(authors: [ourPubkey], kinds: const [10000]),
     ], requireAllRelaysSettled: true);
+    if (!_isStillActiveAccount(ourPubkey) ||
+        !identical(_nostrClient, nostrClient)) {
+      return false;
+    }
 
     var newest = _latestOwnMuteListEvent;
     for (final event in result.events) {
       if (event.pubkey != ourPubkey) continue;
-      if (newest == null || event.createdAt > newest.createdAt) {
+      if (_isNewerReplaceableEvent(event, newest)) {
         newest = event;
       }
     }
@@ -843,7 +1101,60 @@ class ContentBlocklistRepository {
       _applyOwnMuteListEvent(newest);
     }
 
-    return !result.timedOut && !result.noRelays;
+    final settled = !result.timedOut && !result.noRelays;
+    if (settled && !_ownMuteListReconciled) {
+      _ownMuteListReconciled = true;
+      _notifyChanged(listsChanged: false);
+    }
+    return settled;
+  }
+
+  /// Refreshes this account's own kind-10000 mute list from relays, applies
+  /// any remote additions or unblocks, and flushes pending local edits.
+  ///
+  /// Returns `true` when the relay read settled conclusively.
+  Future<bool> refreshOwnMuteList() async {
+    final owner = _ourPubkey;
+    final nostrClient = _nostrClient;
+    if (owner == null || nostrClient == null) return false;
+
+    return _enqueueSyncWork<bool>(() async {
+      if (!_isStillActiveAccount(owner) ||
+          !identical(_nostrClient, nostrClient)) {
+        return false;
+      }
+      try {
+        final settled = await _refreshLatestOwnMuteList(
+          nostrClient,
+          ownerPubkey: owner,
+        );
+        if (!_isStillActiveAccount(owner) ||
+            !identical(_nostrClient, nostrClient)) {
+          return false;
+        }
+        final signer = _signer;
+        if (settled &&
+            signer != null &&
+            (_muteListPublishPending ||
+                _pendingBlocks.isNotEmpty ||
+                _pendingUnblocks.isNotEmpty)) {
+          await _publishMuteListToNostrLocked(
+            owner: owner,
+            signer: signer,
+            nostrClient: nostrClient,
+            alreadyRefreshed: true,
+          );
+        }
+        return settled;
+      } on Object catch (e) {
+        Log.warning(
+          'Failed to refresh own mute list: $e',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+        return false;
+      }
+    });
   }
 
   /// Republish a mute list whose publish was withheld by an inconclusive read.
@@ -854,7 +1165,11 @@ class ContentBlocklistRepository {
   /// only matters for a user who blocked once while relays were unhealthy and
   /// has not blocked since.
   Future<bool> retryPendingMuteListPublish() async {
-    if (!_muteListPublishPending) return false;
+    if (!_muteListPublishPending &&
+        _pendingBlocks.isEmpty &&
+        _pendingUnblocks.isEmpty) {
+      return false;
+    }
     return _publishMuteListToNostr();
   }
 
@@ -1220,8 +1535,10 @@ class ContentBlocklistRepository {
     var hasEligibleTarget = false;
     final newlyBlocked = <String>[];
     var retiredPendingUnblock = false;
+    var recordedPendingBlock = false;
     // Confirmed unless a publish is attempted and comes back unconfirmed.
     var published = true;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     for (final pubkey in pubkeys) {
       if (pubkey.isEmpty) continue;
@@ -1230,11 +1547,23 @@ class ContentBlocklistRepository {
         continue;
       }
       hasEligibleTarget = true;
-      if (_runtimeBlocklist.add(pubkey)) {
+      final addedBlock = _runtimeBlocklist.add(pubkey);
+      if (addedBlock) {
         newlyBlocked.add(pubkey);
       }
-      retiredPendingUnblock =
-          _pendingUnblocks.remove(pubkey) != null || retiredPendingUnblock;
+      final removedPendingUnblock = _pendingUnblocks.remove(pubkey) != null;
+      if (removedPendingUnblock) {
+        _pendingUnblockRevisions.remove(pubkey);
+        retiredPendingUnblock = true;
+      }
+      if (addedBlock || removedPendingUnblock) {
+        final recordedAt = _pendingBlocks[pubkey];
+        if (recordedAt == null || recordedAt < now) {
+          _pendingBlocks[pubkey] = now;
+        }
+        _pendingBlockRevisions[pubkey] = ++_intentRevision;
+        recordedPendingBlock = true;
+      }
     }
 
     if (skippedSelf) {
@@ -1245,6 +1574,9 @@ class ContentBlocklistRepository {
       );
     }
 
+    // Persist the explicit pending-block intent alongside the block before
+    // announcing the change or dropping a contradictory pending unblock.
+    if (recordedPendingBlock) await _savePendingBlocks();
     if (newlyBlocked.isNotEmpty) {
       await _saveBlockedUsers();
       for (final pubkey in newlyBlocked) {
@@ -1258,16 +1590,23 @@ class ContentBlocklistRepository {
     // mute rather than a block -- a weaker state, and one no unblock
     // affordance in the app can reach.
     if (retiredPendingUnblock) await _savePendingUnblocks();
-    if (newlyBlocked.isNotEmpty) {
+    if (newlyBlocked.isNotEmpty || retiredPendingUnblock) {
       published = await _publishMuteListToNostr();
 
-      Log.debug(
-        'Added ${newlyBlocked.length} users to blocklist',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
+      if (newlyBlocked.isNotEmpty) {
+        Log.debug(
+          'Added ${newlyBlocked.length} users to blocklist',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+      }
     }
-    if (newlyBlocked.isEmpty && hasEligibleTarget && _muteListPublishPending) {
+    if (newlyBlocked.isEmpty &&
+        !retiredPendingUnblock &&
+        hasEligibleTarget &&
+        (_muteListPublishPending ||
+            _pendingBlocks.isNotEmpty ||
+            _pendingUnblocks.isNotEmpty)) {
       published = await retryPendingMuteListPublish();
     }
 
@@ -1303,16 +1642,22 @@ class ContentBlocklistRepository {
 
     final removedBlock = _runtimeBlocklist.remove(pubkey);
     final removedMute = _mutedPubkeys.remove(pubkey);
+    final hadPendingBlock = _pendingBlocks.containsKey(pubkey);
     final hadPendingUnblock = _pendingUnblocks.containsKey(pubkey);
     final publishedListCarries = _latestOwnMuteListCarries(pubkey);
     final hasExplicitUnblock =
         removedBlock ||
         removedMute ||
+        hadPendingBlock ||
         hadPendingUnblock ||
         publishedListCarries;
 
     if (!hasExplicitUnblock) {
-      if (!_muteListPublishPending) return true;
+      if (!_muteListPublishPending &&
+          _pendingBlocks.isEmpty &&
+          _pendingUnblocks.isEmpty) {
+        return true;
+      }
       return retryPendingMuteListPublish();
     }
 
@@ -1332,8 +1677,14 @@ class ContentBlocklistRepository {
     if (recordedAt == null || recordedAt < now) {
       _pendingUnblocks[pubkey] = now;
     }
+    _pendingUnblockRevisions[pubkey] = ++_intentRevision;
     await _savePendingUnblocks();
 
+    if (hadPendingBlock) {
+      _pendingBlocks.remove(pubkey);
+      _pendingBlockRevisions.remove(pubkey);
+      await _savePendingBlocks();
+    }
     if (removedBlock) {
       await _saveBlockedUsers();
       _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.unblocked));
@@ -1379,6 +1730,35 @@ class ContentBlocklistRepository {
       accountPubkey.isNotEmpty && _activeAccountPubkey == accountPubkey
       ? blockedPubkeys
       : const <String>{};
+
+  /// Whether this session has conclusively reconciled [accountPubkey]'s own
+  /// kind-10000 mute list against relays (#10812).
+  bool hasReconciledOwnListForAccount(String accountPubkey) =>
+      accountPubkey.isNotEmpty &&
+      _ourPubkey == accountPubkey &&
+      _ownMuteListReconciled;
+
+  /// The accounts safe for downstream Nostr publishers (follow list,
+  /// auto-hidden commenters) to publish side effects for [accountPubkey].
+  ///
+  /// Before the account's own kind-10000 list has been reconciled with relays
+  /// this session, only explicit pending blocks authored locally are returned
+  /// so stale cached blocks that were unblocked on another device cannot be
+  /// published onto kind-3 or NIP-78 lists at startup (#10812). Once
+  /// reconciled, returns all [blockedPubkeysForAccount].
+  Set<String> publishableBlockedPubkeysForAccount(String accountPubkey) {
+    if (accountPubkey.isEmpty || _activeAccountPubkey != accountPubkey) {
+      return const <String>{};
+    }
+    if (_ownMuteListReconciled && _ourPubkey == accountPubkey) {
+      return blockedPubkeys;
+    }
+    return Set.unmodifiable({
+      ..._internalBlocklist,
+      for (final pubkey in _pendingBlocks.keys)
+        if (_runtimeBlocklist.contains(pubkey)) pubkey,
+    });
+  }
 
   /// Get count of blocked accounts
   int get totalBlockedCount =>
@@ -1739,11 +2119,27 @@ class ContentBlocklistRepository {
       //    the mute set, matching [_handleOwnMuteListEvent]).
       final newlyBlocked = relayBlocks.difference(_runtimeBlocklist);
       _runtimeBlocklist.addAll(relayBlocks);
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      for (final pubkey in relayBlocks) {
+        if (!_pendingUnblocks.containsKey(pubkey)) {
+          final recordedAt = _pendingBlocks[pubkey];
+          if (recordedAt == null || recordedAt < now) {
+            _pendingBlocks[pubkey] = now;
+          }
+          _pendingBlockRevisions[pubkey] = ++_intentRevision;
+        }
+      }
       final mutedBeforeMerge = <String>{..._mutedPubkeys};
       if (newestMuteList != null) {
-        _applyOwnMuteListEvent(newestMuteList, notify: false, persist: false);
+        _applyOwnMuteListEvent(
+          newestMuteList,
+          notify: false,
+          persist: false,
+          pruneLocalBlocks: false,
+        );
       }
       final newlyMuted = _mutedPubkeys.difference(mutedBeforeMerge);
+      await _savePendingBlocks();
       await _saveBlockedUsers();
       await _saveMutedUsers();
       if (!_isStillActiveAccount(ourPubkey)) return;
@@ -1891,12 +2287,32 @@ class ContentBlocklistRepository {
     bool notify = true,
     bool persist = true,
     bool reconcile = false,
+    bool pruneLocalBlocks = true,
+    bool isOwnPublish = false,
   }) {
     final ourPubkey = event.pubkey;
+    if (_ourPubkey != null && ourPubkey != _ourPubkey) return;
     final createdAt = event.createdAt;
+    final latestEvent = _latestOwnMuteListEvent;
     final latestSeen = _latestMuteListEventCreatedAtByAuthor[ourPubkey];
 
-    if (latestSeen != null && createdAt < latestSeen) {
+    if (latestEvent != null) {
+      if (isOwnPublish) {
+        if (createdAt < latestEvent.createdAt) return;
+      } else {
+        final isDuplicate =
+            createdAt == latestEvent.createdAt && event.id == latestEvent.id;
+        if (!isDuplicate && !_isNewerReplaceableEvent(event, latestEvent)) {
+          Log.debug(
+            'Ignoring stale own mute list event '
+            '(createdAt=$createdAt, latestCreatedAt=${latestEvent.createdAt})',
+            name: 'ContentBlocklistRepository',
+            category: LogCategory.system,
+          );
+          return;
+        }
+      }
+    } else if (latestSeen != null && createdAt < latestSeen) {
       Log.debug(
         'Ignoring stale own mute list event '
         '(createdAt=$createdAt < latestSeen=$latestSeen)',
@@ -1908,16 +2324,10 @@ class ContentBlocklistRepository {
 
     _latestMuteListEventCreatedAtByAuthor[ourPubkey] = createdAt;
     _latestOwnMuteListEvent = event;
+    final becameReconciled = !_ownMuteListReconciled;
+    _ownMuteListReconciled = true;
 
-    final relayMuted = <String>{};
-    for (final tag in event.tags) {
-      if (tag.isNotEmpty &&
-          tag[0] == 'p' &&
-          tag.length >= 2 &&
-          tag[1] != ourPubkey) {
-        relayMuted.add(tag[1]);
-      }
-    }
+    final relayMuted = _extractPubkeyTags(event, ourPubkey);
     var needsRepublish = false;
     // Pending unblocks are durable user intent. Until an own list arrives
     // without the tag, no relay echo may re-adopt it as a mute. Deriving the
@@ -1934,7 +2344,10 @@ class ContentBlocklistRepository {
         retired.add(entry.key);
       }
       if (retired.isNotEmpty) {
-        retired.forEach(_pendingUnblocks.remove);
+        for (final pubkey in retired) {
+          _pendingUnblocks.remove(pubkey);
+          _pendingUnblockRevisions.remove(pubkey);
+        }
         unawaited(_savePendingUnblocks());
       }
       if (reconcile && _pendingUnblocks.isNotEmpty) {
@@ -1947,22 +2360,59 @@ class ContentBlocklistRepository {
       }
     }
 
-    // The relay's newest list is authoritative for what it holds, so blocks
-    // we still hold locally that are absent from it are a publish that never
-    // landed -- withheld by an inconclusive read (#6750), or lost with
-    // `_muteListPublishPending` when the app was killed. Derive that from the
-    // two sets that DO survive a restart rather than persisting a flag; it is
-    // a no-op in steady state, because our own publishes put every block on
-    // the list we read back. Only the subscription reconciles: a read taken
-    // inside `_publishMuteListToNostr` is about to republish anyway.
-    if (reconcile && _runtimeBlocklist.difference(relayMuted).isNotEmpty) {
+    // Explicit pending blocks are durable local user intent (#10812). Retire
+    // any entry already confirmed on the relay list; republish only when
+    // explicit pending blocks are still missing from it.
+    if (_pendingBlocks.isNotEmpty) {
+      final confirmed = <String>[];
+      for (final pubkey in _pendingBlocks.keys) {
+        if (relayMuted.contains(pubkey)) {
+          confirmed.add(pubkey);
+        }
+      }
+      if (confirmed.isNotEmpty) {
+        for (final pubkey in confirmed) {
+          _pendingBlocks.remove(pubkey);
+          _pendingBlockRevisions.remove(pubkey);
+        }
+        unawaited(_savePendingBlocks());
+      }
+      if (reconcile && _pendingBlocks.isNotEmpty) {
+        Log.info(
+          'Own mute list is missing pending local blocks; republishing',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+        needsRepublish = true;
+      }
+    }
+
+    // Cached local blocks that are absent from the authoritative own kind
+    // 10000 event and are NOT explicit pending blocks were unblocked on
+    // another device (or are unmatched legacy cache entries). Drop them
+    // locally instead of republishing them back onto the account (#10812).
+    final remotelyUnblocked = pruneLocalBlocks
+        ? _runtimeBlocklist
+              .where(
+                (pubkey) =>
+                    !relayMuted.contains(pubkey) &&
+                    !_pendingBlocks.containsKey(pubkey),
+              )
+              .toList(growable: false)
+        : const <String>[];
+    if (remotelyUnblocked.isNotEmpty) {
+      _runtimeBlocklist.removeAll(remotelyUnblocked);
+      if (persist) {
+        unawaited(_saveBlockedUsers());
+      }
       Log.info(
-        'Own mute list is missing blocks we hold locally; republishing',
+        'Removed ${remotelyUnblocked.length} remotely unblocked account(s) '
+        'from local blocklist',
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
       );
-      needsRepublish = true;
     }
+
     if (needsRepublish) {
       _muteListPublishPending = true;
       unawaited(retryPendingMuteListPublish());
@@ -1974,32 +2424,48 @@ class ContentBlocklistRepository {
 
     final added = relayMuted.difference(_mutedPubkeys);
     final removed = _mutedPubkeys.difference(relayMuted);
-    if (added.isEmpty && removed.isEmpty) return;
-
-    _mutedPubkeys
-      ..removeAll(removed)
-      ..addAll(added);
-    if (persist) {
-      unawaited(_saveMutedUsers());
+    if (added.isNotEmpty || removed.isNotEmpty) {
+      _mutedPubkeys
+        ..removeAll(removed)
+        ..addAll(added);
+      if (persist) {
+        unawaited(_saveMutedUsers());
+      }
     }
+
+    final anyListDiff =
+        remotelyUnblocked.isNotEmpty || added.isNotEmpty || removed.isNotEmpty;
     if (notify) {
-      for (final pubkey in added) {
-        _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.mutedByUs));
+      if (anyListDiff) {
+        for (final pubkey in remotelyUnblocked) {
+          _emitChange(
+            BlocklistChange(pubkey: pubkey, op: BlocklistOp.unblocked),
+          );
+        }
+        for (final pubkey in added) {
+          _emitChange(
+            BlocklistChange(pubkey: pubkey, op: BlocklistOp.mutedByUs),
+          );
+        }
+        for (final pubkey in removed) {
+          _emitChange(
+            BlocklistChange(pubkey: pubkey, op: BlocklistOp.unmutedByUs),
+          );
+        }
+        _notifyChanged();
+      } else if (becameReconciled) {
+        _notifyChanged(listsChanged: false);
       }
-      for (final pubkey in removed) {
-        _emitChange(
-          BlocklistChange(pubkey: pubkey, op: BlocklistOp.unmutedByUs),
-        );
-      }
-      _notifyChanged();
     }
 
-    Log.info(
-      'Synced own mute list: +${added.length} -${removed.length} '
-      '(total: ${_mutedPubkeys.length})',
-      name: 'ContentBlocklistRepository',
-      category: LogCategory.system,
-    );
+    if (added.isNotEmpty || removed.isNotEmpty) {
+      Log.info(
+        'Synced own mute list: +${added.length} -${removed.length} '
+        '(total: ${_mutedPubkeys.length})',
+        name: 'ContentBlocklistRepository',
+        category: LogCategory.system,
+      );
+    }
   }
 
   /// Handle incoming kind 30000 block list events (d=block).

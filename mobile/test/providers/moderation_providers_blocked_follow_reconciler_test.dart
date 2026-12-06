@@ -320,5 +320,172 @@ void main() {
 
       verify(() => followRepository.republishContactList()).called(2);
     });
+
+    test(
+      'does not republish stale cached blocks before own-list reconciliation '
+      '(#10812)',
+      () async {
+        followingPubkeys = <String>[blockedFollow, otherFollow];
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': '["$blockedFollow"]',
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final ownList = StreamController<Event>.broadcast();
+        addTearDown(ownList.close);
+
+        nostrClient = _MockNostrClient();
+        when(() => nostrClient.publicKey).thenReturn(ourPubkey);
+        when(() => nostrClient.hasKeys).thenReturn(true);
+        when(
+          () => nostrClient.subscribe(any()),
+        ).thenAnswer((_) => ownList.stream);
+
+        followRepository = _MockFollowRepository();
+        when(
+          () => followRepository.followingPubkeys,
+        ).thenAnswer((_) => followingPubkeys);
+        when(
+          () => followRepository.followingStream,
+        ).thenAnswer((_) => followingController.stream);
+        when(() => followRepository.isInitialized).thenAnswer((_) => true);
+        when(
+          () => followRepository.initialized,
+        ).thenAnswer((_) => initializedCompleter.future);
+        when(
+          () => followRepository.republishContactList(),
+        ).thenAnswer((_) async {});
+
+        blocklistRepository = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(blocklistRepository.dispose);
+        await blocklistRepository.syncMuteListsInBackground(
+          nostrClient,
+          ourPubkey,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            nostrServiceProvider.overrideWithValue(nostrClient),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: ourPubkey,
+                  client: nostrClient,
+                ),
+              ),
+            ),
+            followRepositoryProvider.overrideWithValue(followRepository),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              blocklistRepository,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(blockedFollowReconcilerProvider);
+        await pumpEventQueue();
+
+        // Stale cached block must not publish a kind-3 removal before relay
+        // reconciliation confirms it is still blocked.
+        verifyNever(() => followRepository.republishContactList());
+
+        // Remote unblock arrives from another device: stays unfollowed-free.
+        ownList.add(
+          Event(ourPubkey, 10000, const [], '', createdAt: 5000)
+            ..id = 'remote-unblock-event'
+            ..sig = 'sig',
+        );
+        await pumpEventQueue();
+
+        expect(blocklistRepository.isBlocked(blockedFollow), isFalse);
+        verifyNever(() => followRepository.republishContactList());
+      },
+    );
+
+    test(
+      'reconciles cached blocks once own-list sync confirms them (#10812)',
+      () async {
+        followingPubkeys = <String>[blockedFollow, otherFollow];
+        SharedPreferences.setMockInitialValues(<String, Object>{
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': '["$blockedFollow"]',
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final ownList = StreamController<Event>.broadcast();
+        addTearDown(ownList.close);
+
+        nostrClient = _MockNostrClient();
+        when(() => nostrClient.publicKey).thenReturn(ourPubkey);
+        when(() => nostrClient.hasKeys).thenReturn(true);
+        when(
+          () => nostrClient.subscribe(any()),
+        ).thenAnswer((_) => ownList.stream);
+
+        followRepository = _MockFollowRepository();
+        when(
+          () => followRepository.followingPubkeys,
+        ).thenAnswer((_) => followingPubkeys);
+        when(
+          () => followRepository.followingStream,
+        ).thenAnswer((_) => followingController.stream);
+        when(() => followRepository.isInitialized).thenAnswer((_) => true);
+        when(
+          () => followRepository.initialized,
+        ).thenAnswer((_) => initializedCompleter.future);
+        when(
+          () => followRepository.republishContactList(),
+        ).thenAnswer((_) async {});
+
+        blocklistRepository = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(blocklistRepository.dispose);
+        await blocklistRepository.syncMuteListsInBackground(
+          nostrClient,
+          ourPubkey,
+        );
+
+        final container = ProviderContainer(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            nostrServiceProvider.overrideWithValue(nostrClient),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: ourPubkey,
+                  client: nostrClient,
+                ),
+              ),
+            ),
+            followRepositoryProvider.overrideWithValue(followRepository),
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              blocklistRepository,
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        container.read(blockedFollowReconcilerProvider);
+        await pumpEventQueue();
+        verifyNever(() => followRepository.republishContactList());
+
+        // Relay confirms blockedFollow is genuinely on the account's list.
+        ownList.add(
+          Event(
+              ourPubkey,
+              10000,
+              const [
+                ['p', blockedFollow],
+              ],
+              '',
+              createdAt: 5000,
+            )
+            ..id = 'confirmed-block-event'
+            ..sig = 'sig',
+        );
+        await pumpEventQueue();
+
+        verify(() => followRepository.republishContactList()).called(1);
+      },
+    );
   });
 }

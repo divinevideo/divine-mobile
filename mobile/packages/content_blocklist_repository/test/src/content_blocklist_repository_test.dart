@@ -3914,10 +3914,12 @@ void main() {
       });
 
       test('a restart republishes a block the relay never received', () async {
-        // The app-kill case: the block survived in SharedPreferences, the
-        // pending flag did not, and the relay's list predates it.
+        // The app-kill case: the block and its durable pending-block intent
+        // survived in SharedPreferences, the in-memory pending flag did not,
+        // and the relay's list predates the block (#6750, #10812).
         SharedPreferences.setMockInitialValues(<String, Object>{
           'blocked_users_list': jsonEncode([blockedPubkey]),
+          'pending_blocks': jsonEncode({blockedPubkey: 4000}),
         });
         final prefs = await SharedPreferences.getInstance();
         stubSigningAndPublishing();
@@ -4300,6 +4302,10 @@ void main() {
           await prefs.setString(
             'blocked_users_list.$ourPubkey',
             jsonEncode([stillBlocked]),
+          );
+          await prefs.setString(
+            'pending_blocks.$ourPubkey',
+            jsonEncode({stillBlocked: 1000}),
           );
           await prefs.setBool(
             'block_list_migrated_to_mute_list.$ourPubkey',
