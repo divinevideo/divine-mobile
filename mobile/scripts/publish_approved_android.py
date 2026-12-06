@@ -72,7 +72,8 @@ def download_artifact(url, destination):
 def github_notes(build, bundle):
     english = next(n["text"] for n in bundle["google_play"] if n["language"] == "en-US")
     return (f"# Divine {build['version']} for Android\n\n{english}\n\n"
-            "Android downloads of the original signed candidate also submitted to Google Play.\n\n"
+            "Android downloads of the original signed candidate, built with the "
+            "Google Play bundle of the same version.\n\n"
             f"Changes since Android {bundle['baseline']['version']}.\n")
 
 

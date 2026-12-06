@@ -13,8 +13,10 @@ APK_NAMES = ("app-arm64-v8a-release.apk", "app-armeabi-v7a-release.apk")
 KIND = "android-distribution"
 CATCH_UP = "zapstore-catch-up"
 # Codemagic jobs that sign for Zapstore. One may run at a time. Each kind has
-# its own hold (named after the kind), so a Zapstore or relay problem can
-# never stop GitHub candidate publishing.
+# its own hold (named after the kind), so a catch-up or relay problem never
+# stops candidate publishing. A candidate job publishes to GitHub and then
+# signs for Zapstore, so a Zapstore failure inside it counts against that
+# candidate's attempts.
 SIGNING_KINDS = (KIND, CATCH_UP)
 SIGNING_PLATFORMS = (KIND, CATCH_UP)
 MAX_ATTEMPTS = 3
@@ -135,8 +137,10 @@ def plan_distribution(snapshot, state, levels):
     """Distribute a scheduled candidate on its own gates, never on Play review.
 
     A candidate qualifies once its exact source passed Mobile CI on main and
-    its original signed APKs were retained by the scheduled build. Play holds,
-    rejections and unreadable Play state block only Play.
+    its original signed APKs were retained by the scheduled build. Play review
+    state, holds and rejections never block it. A Play upload error that fails
+    the scheduled build itself does: that build never finishes, so its APKs
+    never qualify and, being ungated, raise no lag alert.
     """
     from release_train.coordinator import ACTIVE
 

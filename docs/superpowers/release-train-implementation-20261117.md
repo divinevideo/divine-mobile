@@ -54,8 +54,16 @@ cadence. Play store holds (`android`) do not stop direct distribution of
 already-retained candidates (though they still stop Play promotions and new
 scheduled Android builds), and Zapstore catch-up uses its own
 `zapstore-catch-up` hold so catch-up issues never block GitHub candidate
-publishing. Dry runs propose the handoff without writes; the Android kill switch
-still controls it.
+publishing. A candidate job publishes to GitHub and then signs for Zapstore, so a
+Zapstore failure inside it still counts against that candidate's attempts.
+Acknowledging a distribution or catch-up hold closes the held attempt: below
+three attempts the same release is tried again, and at three it is dropped so
+newer releases proceed. A catch-up confirmed on the relay that later disappears
+from it raises a `zapstore-catch-up` hold; acknowledging that signs it again
+under the same cap. An unreadable evidence record blocks distribution only when
+it outranks the candidate or carries a pending retry; reconciliation waits for
+it. Dry runs propose the handoff without writes; the Android kill switch still
+controls it.
 
 ## Credentials and configuration
 
@@ -327,8 +335,12 @@ build-recorded digest before upload; expired bytes stop the queue and are never
 replaced by a rebuild of that identity. Preserve Codemagic artifact retention
 longer than pending-review intervals.
 
-Set iOS to `build` to stop public/store submissions; set Android to `build` on a
-rejection email to stop production promotions. `off` stops new work. Lowering a
+Set iOS to `build` to stop public/store submissions. A Play rejection needs no
+level change: while Play reports it, the train stops Play promotion and new
+scheduled Android builds on its own and keeps publishing direct downloads.
+Setting Android to `build` stops Play promotion and also GitHub/Zapstore
+distribution, Zapstore catch-up and the direct-download lag alert; use it only to
+stop every Android channel. `off` stops new work. Lowering a
 level cannot recall a submission already accepted by a store; use the owning
 store console when an accepted release must be stopped.
 

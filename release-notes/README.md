@@ -143,8 +143,11 @@ were retained qualifies only through `LEGACY_ZAPSTORE_RELEASES` in
 release cannot make anything signable. Before the signer runs, Codemagic
 repeats that check against the ledger and verifies that the release is stable,
 still Latest, tagged at the dispatched commit and serving the trusted arm64
-digest. Nothing is rebuilt or uploaded. This catch-up recovers releases that
-were promoted on GitHub without their Zapstore step.
+digest. Nothing is rebuilt or uploaded. This catch-up recovers train-built
+releases, and the reviewed legacy releases, whose Zapstore step did not
+complete. It does not cover a manually promoted beta: until that release is
+published to Zapstore by hand (see below), every run reports that GitHub Latest
+is not verified.
 
 Only one signing job runs at a time. A lost dispatch response is reconciled by
 its exact provider label; it never triggers a blind second signing job.
