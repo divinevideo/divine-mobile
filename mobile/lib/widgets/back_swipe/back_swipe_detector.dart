@@ -131,6 +131,9 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
   }
 
   void _onStart(DragStartDetails details) {
+    // The pointer may have gone down before a page opened above, or while
+    // one was closing: ask again now that the drag starts.
+    if (!widget.enabledCallback()) return;
     _gesture = widget.onStartPopGesture();
   }
 

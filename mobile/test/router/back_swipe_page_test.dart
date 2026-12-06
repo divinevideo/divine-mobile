@@ -338,6 +338,45 @@ void main() {
       );
 
       testWidgets(
+        'ignores a drag that starts while a page that opened after the finger '
+        'went down is closing',
+        (tester) async {
+          await pumpPlayer(tester);
+          final navigator = tester.state<NavigatorState>(
+            find.byType(Navigator),
+          );
+          final gesture = await tester.startGesture(const Offset(200, 400));
+
+          pages.value = [_gridPage, _playerPage, _fadePage];
+          await tester.pumpAndSettle();
+          final fade = ModalRoute.of(tester.element(find.byType(_Above)))!;
+          pages.value = [_gridPage, _playerPage];
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(fade.navigator, isNotNull);
+
+          // Past the touch slop while the fade is still closing.
+          for (var moved = 0.0; moved < 40; moved += 10) {
+            await gesture.moveBy(const Offset(10, 0));
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          expect(navigator.userGestureInProgress, isFalse);
+          await tester.pumpAndSettle();
+          expect(fade.navigator, isNull);
+
+          for (var moved = 0.0; moved < 150; moved += 10) {
+            await gesture.moveBy(const Offset(10, 0));
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(openness(tester), equals(1));
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(closedPages, equals(0));
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
         "ends the navigator's user gesture when the page goes away while "
         'settling open',
         (tester) async {
