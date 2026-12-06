@@ -7,8 +7,8 @@ ledger, and renewal events are not a count of distinct supporters.
 
 ## Before enabling purchases
 
-- Record the exact public iOS and Android version/build, source commit, and any
-  applicable Shorebird patch. Confirm each artifact contains the verification
+- Record the exact public iOS, macOS and Android version/build, source commit,
+  and any applicable Shorebird patch. Confirm each artifact contains the verification
   configuration guard and purchase recovery code. A fix merged to main is not
   evidence that a public binary contains it. Builds made without Shorebird need
   a new store release.
@@ -28,8 +28,9 @@ ledger, and renewal events are not a count of distinct supporters.
 
 ## Device acceptance matrix
 
-Run these with store-backed builds on both supported purchase platforms. Unit
-and widget tests cover the failure modes but do not replace these checks.
+Run these with store-backed builds on every supported purchase platform: iOS,
+macOS and Android. Unit and widget tests cover the failure modes but do not
+replace these checks.
 
 | Scenario | Required result |
 | --- | --- |
