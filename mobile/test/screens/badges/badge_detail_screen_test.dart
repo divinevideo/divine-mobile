@@ -50,7 +50,12 @@ class _MockFunnelcakeClient extends Mock implements FunnelcakeApiClient {}
 class _MockBrokenTracker extends Mock implements BrokenVideoTracker {}
 
 class _MockContentBlocklistRepository extends Mock
-    implements ContentBlocklistRepository {}
+    implements ContentBlocklistRepository {
+  final hiddenPubkeys = <String>{};
+
+  @override
+  bool shouldFilterFromFeeds(String pubkey) => hiddenPubkeys.contains(pubkey);
+}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -178,6 +183,46 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       expect(find.text(l10n.badgeDetailNoRecipients), findsOneWidget);
+    });
+
+    testWidgets('hides and restores badge attribution after a block change', (
+      tester,
+    ) async {
+      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: true),
+      );
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+      final madeBy = find.text(l10n.badgeDetailMadeBy);
+      await tester.scrollUntilVisible(
+        madeBy,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      final issuer = find.byWidgetPredicate(
+        (widget) =>
+            widget is UserProfileTile && widget.pubkey == _coordinate.pubkey,
+      );
+      expect(madeBy, findsOneWidget);
+      expect(issuer, findsOneWidget);
+      final element = tester.element(find.byType(BadgeDetailScreen));
+      final versions = ProviderScope.containerOf(
+        element,
+      ).read(blocklistVersionProvider.notifier);
+
+      contentBlocklistRepository.hiddenPubkeys.add(_coordinate.pubkey);
+      versions.increment();
+      await tester.pumpAndSettle();
+      expect(madeBy, findsNothing);
+      expect(issuer, findsNothing);
+
+      contentBlocklistRepository.hiddenPubkeys.clear();
+      versions.increment();
+      await tester.pumpAndSettle();
+      expect(madeBy, findsOneWidget);
+      expect(issuer, findsOneWidget);
     });
 
     testWidgets(

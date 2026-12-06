@@ -257,18 +257,19 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     );
   }
 
-  /// Unblock a previously-blocked author.
+  /// Unblock a previously-blocked author and return relay confirmation.
   ///
   /// The `stateStream` subscription will also emit a refresh, but we re-read
   /// the runtime list eagerly so the optimistic UI update lands on the same
   /// frame as the mutation.
-  Future<void> unblockUser(String pubkey) async {
-    await _contentBlocklistRepository.unblockUser(pubkey);
+  Future<bool> unblockUser(String pubkey) async {
+    final confirmed = await _contentBlocklistRepository.unblockUser(pubkey);
     emitIfOpen(
       state.copyWith(
         blockedUsers: _contentBlocklistRepository.runtimeBlockedUsers,
       ),
     );
+    return confirmed;
   }
 
   @override

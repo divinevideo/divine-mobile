@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cache_sync/cache_sync.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -289,16 +290,18 @@ class _FakeDraft extends Fake implements DivineVideoDraft {
 
 /// The accepted "Diviner of the Day" badge, awarded to the signed-in
 /// [testUserHex] and to [recipientUserHex].
-ProfileBadgeViewData _dailyDivinerBadgeView() => ProfileBadgeViewData(
+ProfileBadgeViewData _dailyDivinerBadgeView({
+  List<String> recipients = const [testUserHex, recipientUserHex],
+}) => ProfileBadgeViewData(
   badge: const Nip58ProfileBadgeRef(
     definitionCoordinate: '30009:$issuerUserHex:daily-diviner',
     awardEventId:
         '00000000000000000000000000000000000000000000000000000000000000aa',
   ),
   award: Nip58BadgeAward(
-    event: _badgeAwardEvent(),
+    event: _badgeAwardEvent(recipients: recipients),
     definitionCoordinate: '30009:$issuerUserHex:daily-diviner',
-    recipientPubkeys: const [testUserHex, recipientUserHex],
+    recipientPubkeys: recipients,
   ),
   definition: Nip58BadgeDefinition(
     event: _badgeDefinitionEvent(),
@@ -325,7 +328,9 @@ Event _badgeDefinitionEvent() {
   });
 }
 
-Event _badgeAwardEvent() {
+Event _badgeAwardEvent({
+  List<String> recipients = const [testUserHex, recipientUserHex],
+}) {
   return Event.fromJson({
     'id': '00000000000000000000000000000000000000000000000000000000000000aa',
     'pubkey': issuerUserHex,
@@ -333,8 +338,7 @@ Event _badgeAwardEvent() {
     'kind': EventKind.badgeAward,
     'tags': [
       ['a', '30009:$issuerUserHex:daily-diviner'],
-      ['p', testUserHex],
-      ['p', recipientUserHex],
+      for (final recipient in recipients) ['p', recipient],
     ],
     'content': '',
     'sig': '',
@@ -461,6 +465,7 @@ void main() {
       BackgroundPublishState? backgroundPublishState,
       Stream<BackgroundPublishState>? backgroundPublishStream,
       List<ProfileBadgeViewData> acceptedProfileBadges = const [],
+      ContentBlocklistRepository? blocklistRepository,
       MockGoRouter? goRouter,
       ThemeData? theme,
       bool disableAnimations = false,
@@ -626,6 +631,10 @@ void main() {
             return isAccountEnforced;
           }),
           badgeRepositoryProvider.overrideWithValue(badgeRepository),
+          if (blocklistRepository != null)
+            contentBlocklistRepositoryProvider.overrideWithValue(
+              blocklistRepository,
+            ),
           currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
         ],
         child: MaterialApp(
@@ -1742,6 +1751,68 @@ void main() {
           ),
         ),
       ).called(1);
+    });
+
+    testWidgets('hides and restores the issuer while the badge sheet is open', (
+      tester,
+    ) async {
+      late ProviderContainer container;
+      final blocklist = ContentBlocklistRepository(
+        onChanged: () =>
+            container.read(blocklistVersionProvider.notifier).increment(),
+      );
+      addTearDown(blocklist.dispose);
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Badged User'),
+          accessibleNavigation: true,
+          acceptedProfileBadges: [
+            _dailyDivinerBadgeView(
+              recipients: const [testUserHex, recipientUserHex, issuerUserHex],
+            ),
+          ],
+          blocklistRepository: blocklist,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final header = tester.element(find.byType(ProfileHeaderWidget));
+      container = ProviderScope.containerOf(header);
+
+      await tester.tap(find.text('Diviner of the Day'));
+      await tester.pumpAndSettle();
+      final awardedBy = find.text('Awarded by');
+      final issuer = find.byWidgetPredicate(
+        (widget) => widget is UserProfileTile && widget.pubkey == issuerUserHex,
+      );
+      expect(awardedBy, findsOneWidget);
+      expect(issuer, findsNWidgets(2));
+
+      await blocklist.blockUser(issuerUserHex);
+      expect(blocklist.shouldFilterFromFeeds(issuerUserHex), isTrue);
+      await tester.pumpAndSettle();
+
+      expect(awardedBy, findsNothing);
+      expect(issuer, findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is UserProfileTile && widget.pubkey == recipientUserHex,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('A daily badge for people who keep the network weird.'),
+        findsOneWidget,
+      );
+
+      await blocklist.unblockUser(issuerUserHex);
+      expect(blocklist.shouldFilterFromFeeds(issuerUserHex), isFalse);
+      await tester.pumpAndSettle();
+
+      expect(awardedBy, findsOneWidget);
+      expect(issuer, findsNWidgets(2));
     });
 
     // Pushing your own viewer route from above the tab shell stacks a second

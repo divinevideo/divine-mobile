@@ -347,21 +347,7 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
           context.safePop();
         }
       case MoreSheetResult.unblockConfirmed:
-        context.read<OtherProfileBloc>().add(
-          const OtherProfileUnblockRequested(),
-        );
-        if (mounted) {
-          final profile = ref
-              .read(userProfileReactiveProvider(widget.pubkey))
-              .value;
-          final name =
-              profile?.bestDisplayName ??
-              widget.displayNameHint ??
-              fallbackName;
-          ScaffoldMessenger.of(context).showSnackBar(
-            DivineSnackbarContainer.snackBar(l10n.profileUnblockedUser(name)),
-          );
-        }
+        await _unblock();
       case MoreSheetResult.awardBadge:
         await ProfileBadgeAwardRouteData(
           npub: NostrKeyUtils.encodePubKey(widget.pubkey),
@@ -430,11 +416,27 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
     if (!mounted) return;
 
     if (result == MoreSheetResult.unblockConfirmed) {
-      if (!mounted) return;
-      context.read<OtherProfileBloc>().add(
-        const OtherProfileUnblockRequested(),
-      );
+      await _unblock();
     }
+  }
+
+  Future<void> _unblock() async {
+    final l10n = context.l10n;
+    final profile = ref.read(userProfileReactiveProvider(widget.pubkey)).value;
+    final displayName =
+        profile?.bestDisplayName ??
+        widget.displayNameHint ??
+        l10n.profileUserFallback;
+    final confirmed = await context.read<OtherProfileBloc>().unblock();
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      DivineSnackbarContainer.snackBar(
+        confirmed
+            ? l10n.profileUnblockedUser(displayName)
+            : l10n.relaySettingsSavedLocallyPublishPending,
+      ),
+    );
   }
 
   @override

@@ -55,7 +55,9 @@ class _MockContentBlocklistRepository extends Mock
   bool isBlocked(String pubkey) => false;
 
   @override
-  bool canUnblock(String pubkey) => false;
+  bool canUnblock(String pubkey) => canUnblockProfile;
+
+  bool canUnblockProfile = false;
 }
 
 class _MockLikesRepository extends Mock implements LikesRepository {}
@@ -219,10 +221,11 @@ void main() {
     String? displayNameHint,
     String? avatarUrlHint,
     MockGoRouter? navigation,
+    OtherProfileBloc? bloc,
   }) {
     final view = MultiBlocProvider(
       providers: [
-        BlocProvider<OtherProfileBloc>.value(value: otherProfileBloc),
+        BlocProvider<OtherProfileBloc>.value(value: bloc ?? otherProfileBloc),
         BlocProvider<PeopleListsBloc>.value(value: peopleListsBloc),
       ],
       child: OtherProfileView(
@@ -299,6 +302,33 @@ void main() {
           profileVanishedProvider(targetPubkey).overrideWith((ref) => true),
       ],
     );
+  }
+
+  MockProfileRepository loadableProfileRepository() {
+    final profileRepo = MockProfileRepository();
+    when(
+      () => profileRepo.getCachedProfile(pubkey: any(named: 'pubkey')),
+    ).thenAnswer((_) async => null);
+    when(() => profileRepo.isVanished(any())).thenReturn(false);
+    when(
+      () => profileRepo.watchProfile(pubkey: any(named: 'pubkey')),
+    ).thenAnswer((_) => const Stream<UserProfile?>.empty());
+    when(
+      () => profileRepo.fetchFreshProfile(pubkey: any(named: 'pubkey')),
+    ).thenAnswer((_) async => profile());
+    when(
+      () => profileRepo.fetchRawProfileForDisplay(pubkey: any(named: 'pubkey')),
+    ).thenAnswer((_) async => null);
+    when(
+      () => profileRepo.cachedIdentityTags(any()),
+    ).thenAnswer((_) async => null);
+    when(
+      () => profileRepo.freshIdentityTags(
+        pubkey: any(named: 'pubkey'),
+        kind0Tags: any(named: 'kind0Tags'),
+      ),
+    ).thenAnswer((_) async => const <List<String>>[]);
+    return profileRepo;
   }
 
   group('Share profile URL', () {
@@ -768,6 +798,47 @@ void main() {
       verify(() => followRepository.unfollow(targetPubkey)).called(1);
     });
 
+    testWidgets('reports pending sync for an unconfirmed profile unblock', (
+      tester,
+    ) async {
+      blocklistRepository.canUnblockProfile = true;
+      when(
+        () => blocklistRepository.unblockUser(targetPubkey),
+      ).thenAnswer((_) async {
+        blocklistRepository.canUnblockProfile = false;
+        return false;
+      });
+      final bloc = OtherProfileBloc(
+        profileRepository: loadableProfileRepository(),
+        pubkey: targetPubkey,
+        contentBlocklistRepository: blocklistRepository,
+        currentUserPubkey: viewerPubkey,
+        followRepository: followRepository,
+      )..add(const OtherProfileLoadRequested());
+      addTearDown(bloc.close);
+      final container = createContainer(StateProvider<bool>((ref) => false));
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(buildSubject(container: container, bloc: bloc));
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l10n.profileBlockedLabel));
+      await tester.pumpAndSettle();
+      final confirm = find.text(l10n.profileUnblockButton);
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      verify(() => blocklistRepository.unblockUser(targetPubkey)).called(1);
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsOneWidget,
+      );
+      expect(find.textContaining(l10n.profileUnblockedUser('')), findsNothing);
+    });
+
     testWidgets('tells the user when unfollowing from More fails', (
       tester,
     ) async {
@@ -807,34 +878,6 @@ void main() {
   });
 
   group('session owner', () {
-    MockProfileRepository loadableProfileRepository() {
-      final profileRepo = MockProfileRepository();
-      when(
-        () => profileRepo.getCachedProfile(pubkey: any(named: 'pubkey')),
-      ).thenAnswer((_) async => null);
-      when(() => profileRepo.isVanished(any())).thenReturn(false);
-      when(
-        () => profileRepo.watchProfile(pubkey: any(named: 'pubkey')),
-      ).thenAnswer((_) => const Stream<UserProfile?>.empty());
-      when(
-        () => profileRepo.fetchFreshProfile(pubkey: any(named: 'pubkey')),
-      ).thenAnswer((_) async => profile());
-      when(
-        () =>
-            profileRepo.fetchRawProfileForDisplay(pubkey: any(named: 'pubkey')),
-      ).thenAnswer((_) async => null);
-      when(
-        () => profileRepo.cachedIdentityTags(any()),
-      ).thenAnswer((_) async => null);
-      when(
-        () => profileRepo.freshIdentityTags(
-          pubkey: any(named: 'pubkey'),
-          kind0Tags: any(named: 'kind0Tags'),
-        ),
-      ).thenAnswer((_) async => const <List<String>>[]);
-      return profileRepo;
-    }
-
     _MockIdentityClaimsRepository noClaims() {
       final claims = _MockIdentityClaimsRepository();
       when(

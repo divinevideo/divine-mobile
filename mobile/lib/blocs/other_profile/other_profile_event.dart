@@ -38,15 +38,6 @@ final class OtherProfileBlockRequested extends OtherProfileEvent {
   const OtherProfileBlockRequested();
 }
 
-/// Event triggered when the user confirms unblocking this profile.
-///
-/// The BLoC will:
-/// 1. Remove user from blocklist
-/// 2. Increment blocklist version to notify other BLoCs
-final class OtherProfileUnblockRequested extends OtherProfileEvent {
-  const OtherProfileUnblockRequested();
-}
-
 /// Event triggered to fetch verifier-confirmed NIP-39 identity claims for
 /// the currently loaded profile.
 ///
