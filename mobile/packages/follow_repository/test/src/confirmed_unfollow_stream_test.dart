@@ -659,6 +659,35 @@ void main() {
         expect(confirmed, isEmpty);
       });
 
+      test('emits for a queued unfollow that was withheld once the '
+          'broadcast publishes', () async {
+        await queueUnfollow();
+        when(
+          () => nostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: true, noRelays: false),
+        );
+        await offline.executeUnfollowAction(creatorPubkey);
+        expect(confirmed, isEmpty);
+        when(
+          () => nostrClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+
+        expect(await offline.retryPendingContactListBroadcast(), isTrue);
+
+        expect(confirmed, equals([creatorPubkey]));
+      });
+
       test('stays silent when a later follow superseded the queued '
           'unfollow', () async {
         await queueUnfollow();
@@ -731,6 +760,75 @@ void main() {
         ),
       );
       expect(removals, isEmpty);
+    });
+
+    group('withheld', () {
+      late List<String> removals;
+
+      void stubRead({required bool timedOut}) =>
+          when(
+            () => nostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                (events: <Event>[], timedOut: timedOut, noRelays: false),
+          );
+
+      Future<void> unfollowWithheld() async {
+        when(
+          () => nostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((_) async => _MockEvent());
+        stubRead(timedOut: true);
+        await repository.initialize();
+        removals = [];
+        final subscription = repository.confirmedUnfollowStream.listen(
+          removals.add,
+        );
+        addTearDown(subscription.cancel);
+        await repository.unfollow(creatorPubkey);
+        expect(removals, isEmpty);
+        expect(repository.hasPendingContactListChange, isTrue);
+      }
+
+      test('emits once the withheld broadcast publishes', () async {
+        await unfollowWithheld();
+        stubRead(timedOut: false);
+
+        expect(await repository.retryPendingContactListBroadcast(), isTrue);
+
+        expect(removals, equals([creatorPubkey]));
+
+        // Once: a later publish does not confirm it again.
+        await repository.follow('c3' * 32);
+        expect(removals, equals([creatorPubkey]));
+      });
+
+      test('stays silent while the retry is withheld too', () async {
+        await unfollowWithheld();
+
+        expect(await repository.retryPendingContactListBroadcast(), isFalse);
+
+        expect(removals, isEmpty);
+      });
+
+      test('stays silent when the account is followed again before the '
+          'broadcast publishes', () async {
+        await unfollowWithheld();
+        stubRead(timedOut: false);
+
+        await repository.follow(creatorPubkey);
+
+        expect(repository.isFollowing(creatorPubkey), isTrue);
+        expect(removals, isEmpty);
+      });
     });
 
     test('does not emit when an optimistic unfollow rolls back', () async {

@@ -350,8 +350,9 @@ class FollowRepository {
   /// Emits a creator only after an unfollow of them is published, or a
   /// newer contact list confirms that the viewer no longer follows them. An
   /// unfollow queued while offline emits once the queue publishes it, never
-  /// when it is queued, when its publish fails or is withheld, or when a
-  /// later follow superseded it.
+  /// when it is queued, when its publish fails, or when a later follow
+  /// superseded it. An unfollow whose broadcast is withheld emits when a
+  /// later broadcast publishes the list without the account.
   ///
   /// Unlike [followingStream], this does not emit for optimistic mutations.
   /// Consumers that trigger irreversible side effects (such as removing a
@@ -527,6 +528,10 @@ class FollowRepository {
   // unfollow superseded before a restart is not known as such after it.
   final _queuedOfflineUnfollows = <String>{};
   final _supersededOfflineUnfollows = <String>{};
+
+  // Unfollows whose broadcast was withheld: applied here, on no relay yet.
+  // The broadcast that finally publishes the list without them confirms them.
+  final _withheldUnfollows = <String>{};
 
   // Set when a relay answered, conclusively, that this account has no kind 3:
   // the list is as settled as a confirmed one, and empty on the relay.
@@ -2792,6 +2797,7 @@ class FollowRepository {
     if (_queuedOfflineUnfollows.remove(pubkey)) {
       _supersededOfflineUnfollows.add(pubkey);
     }
+    _withheldUnfollows.remove(pubkey);
 
     final edit = Object();
     _pendingFollowEdits[pubkey] = edit;
@@ -2980,9 +2986,14 @@ class FollowRepository {
 
         // Confirmed only once a relay has the list without the account: a
         // withheld broadcast has reached none, and consumers act on a
-        // confirmed unfollow in ways that cannot be undone.
-        if (published && !_followingPubkeys.contains(pubkey)) {
-          _emitConfirmedUnfollow(pubkey);
+        // confirmed unfollow in ways that cannot be undone. The broadcast
+        // that publishes a withheld one confirms it then.
+        if (!_followingPubkeys.contains(pubkey)) {
+          if (published) {
+            _emitConfirmedUnfollow(pubkey);
+          } else {
+            _withheldUnfollows.add(pubkey);
+          }
         }
 
         Log.info(
@@ -3042,8 +3053,12 @@ class FollowRepository {
     // Confirmed only now that a relay has the list without the account. A
     // withheld broadcast has reached no relay, and an unfollow the user
     // followed over is not what they want any more: its follow comes next.
-    if (published && !superseded && !_followingPubkeys.contains(pubkey)) {
-      _emitConfirmedUnfollow(pubkey);
+    if (!superseded && !_followingPubkeys.contains(pubkey)) {
+      if (published) {
+        _emitConfirmedUnfollow(pubkey);
+      } else {
+        _withheldUnfollows.add(pubkey);
+      }
     }
     if (_queuedOfflineEdits.remove(pubkey)) _notifySettled();
 
@@ -3918,6 +3933,12 @@ class FollowRepository {
     }
     _contactListBroadcastPending = false;
     _followingConfirmedByRelay = true;
+    // The unfollows an earlier, withheld broadcast left unconfirmed are on a
+    // relay now, unless the account was followed again since.
+    for (final pubkey in _withheldUnfollows.toList()) {
+      _withheldUnfollows.remove(pubkey);
+      if (!base.contains(pubkey)) _emitConfirmedUnfollow(pubkey);
+    }
     _notifySettled();
 
     Log.debug(
