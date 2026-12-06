@@ -257,11 +257,12 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     );
   }
 
-  /// Unblock a previously-blocked author and return relay confirmation.
+  /// Unblocks [pubkey] and returns whether the mute-list publish was
+  /// confirmed (see [ContentBlocklistRepository.unblockUser]).
   ///
-  /// The `stateStream` subscription will also emit a refresh, but we re-read
-  /// the runtime list eagerly so the optimistic UI update lands on the same
-  /// frame as the mutation.
+  /// The `stateStream` subscription refreshes the list before the publish
+  /// settles; the re-read after it covers a cubit whose [load] has not
+  /// subscribed yet.
   Future<bool> unblockUser(String pubkey) async {
     final confirmed = await _contentBlocklistRepository.unblockUser(pubkey);
     emitIfOpen(

@@ -299,8 +299,8 @@ class _FakeDraft extends Fake implements DivineVideoDraft {
   String get id => 'fake-draft-id';
 }
 
-/// The accepted "Diviner of the Day" badge, awarded to the signed-in
-/// [testUserHex] and to [recipientUserHex].
+/// The accepted "Diviner of the Day" badge, awarded to [recipients]: by
+/// default the signed-in [testUserHex] and [recipientUserHex].
 ProfileBadgeViewData _dailyDivinerBadgeView({
   List<String> recipients = const [testUserHex, recipientUserHex],
 }) => ProfileBadgeViewData(
@@ -1793,7 +1793,7 @@ void main() {
 
       await tester.tap(find.text('Diviner of the Day'));
       await tester.pumpAndSettle();
-      final awardedBy = find.text('Awarded by');
+      final awardedBy = find.text(enL10n.profileBadgeAwardedBy);
       final issuer = find.byWidgetPredicate(
         (widget) => widget is UserProfileTile && widget.pubkey == issuerUserHex,
       );

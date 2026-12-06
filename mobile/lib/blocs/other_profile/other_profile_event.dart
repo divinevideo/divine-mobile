@@ -1,5 +1,5 @@
 // ABOUTME: Events for OtherProfileBloc - viewing another user's profile
-// ABOUTME: Handles screen open, pull-to-refresh, and block/unblock actions
+// ABOUTME: Handles screen open, pull-to-refresh, blocking and identity claims
 
 part of 'other_profile_bloc.dart';
 
@@ -28,12 +28,8 @@ final class OtherProfileRefreshRequested extends OtherProfileEvent {
   const OtherProfileRefreshRequested();
 }
 
-/// Event triggered when the user confirms blocking this profile.
-///
-/// The BLoC will:
-/// 1. Add user to blocklist
-/// 2. Unfollow them if currently following
-/// 3. Increment blocklist version to notify other BLoCs
+/// Event triggered when the user confirms blocking this profile; the BLoC
+/// adds them to the blocklist.
 final class OtherProfileBlockRequested extends OtherProfileEvent {
   const OtherProfileBlockRequested();
 }

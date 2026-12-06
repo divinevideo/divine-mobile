@@ -475,6 +475,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     await _blocklistRepository.blockUser(pubkey, ourPubkey: _currentUserPubkey);
   }
 
-  /// Unblocks this profile locally and returns whether a relay confirmed it.
+  /// Unblocks this profile and returns whether the mute-list publish was
+  /// confirmed (see [ContentBlocklistRepository.unblockUser]).
   Future<bool> unblock() => _blocklistRepository.unblockUser(pubkey);
 }
