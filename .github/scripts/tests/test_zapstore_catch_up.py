@@ -359,6 +359,7 @@ class CatchUpRuntimeTest(unittest.TestCase):
             return {"data": {"id": "zapstore-job"}}
 
         runtime.cm = cm
+        runtime.github_latest = lambda: copy.deepcopy(behind_snapshot()["direct"]["github"])
         return runtime
 
     def action(self):
@@ -413,16 +414,26 @@ class CatchUpRuntimeTest(unittest.TestCase):
                 runtime.prepare_action(action, behind_snapshot())
         self.assertEqual(runtime.calls, [])
 
-    def test_preparation_refuses_a_moved_github_latest(self):
+    def test_preparation_rereads_github_latest_and_refuses_a_move(self):
         from unittest.mock import patch
-        runtime, action = self.runtime(), self.action()
-        snap = behind_snapshot()
-        snap["direct"]["github"]["arm64_sha256"] = "0" * 64
-        with patch("release_train.setup.configure_build_credentials") as configure:
-            with self.assertRaises(ProviderError):
-                runtime.prepare_action(action, snap)
-        configure.assert_not_called()
-        self.assertEqual(runtime.calls, [])
+        from release_train.providers import BeforeStoreMutationError
+        moved = copy.deepcopy(behind_snapshot()["direct"]["github"]) | {"version": "1.0.30",
+                                                                          "sha": "7" * 40}
+
+        def unreadable():
+            raise ProviderError("GitHub API unavailable")
+
+        for live in (lambda: moved, lambda: moved | {"version": "1.0.29", "sha": TAG_SHA,
+                                                     "verified": False}, unreadable):
+            runtime, action = self.runtime(), self.action()
+            runtime.github_latest = live
+            with self.subTest(live=live), \
+                    patch("release_train.setup.configure_build_credentials") as configure:
+                # The snapshot the action was planned from still matches it.
+                with self.assertRaises(BeforeStoreMutationError):
+                    runtime.prepare_action(action, behind_snapshot())
+                configure.assert_not_called()
+                self.assertEqual(runtime.calls, [])
 
     def test_relay_is_asked_about_github_latest_and_candidates_exactly(self):
         from unittest.mock import patch

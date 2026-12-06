@@ -1413,7 +1413,12 @@ class Runtime:
 
         if action["kind"] == "zapstore-catch-up":
             from release_train.setup import configure_build_credentials
-            github = snapshot.get("direct", {}).get("github", {})
+            # Read again: the snapshot is the one this action was planned from.
+            try:
+                github = self.github_latest()
+            except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
+                raise BeforeStoreMutationError("GitHub Latest could not be re-read before "
+                                               "Zapstore catch-up") from None
             if not github.get("verified") or any(
                     github.get(k) != action.get(k)
                     for k in ("version", "sha", "arm64_sha256")):
