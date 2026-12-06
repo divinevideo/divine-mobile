@@ -8,6 +8,9 @@ part 'dm_notify_requests_dao.g.dart';
 
 /// Stores [DmNotifyRequests]. Its values are credentials: never log a request
 /// body or proof, and never put one in an exception message.
+///
+/// Never interpolate a [DmNotifyRequestRow] or companion into a log: their
+/// generated `toString` prints the body and the proof.
 @DriftAccessor(tables: [DmNotifyRequests])
 class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
     with _$DmNotifyRequestsDaoMixin {
@@ -16,7 +19,8 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
   /// Keeps the request built with [wrapId], a recipient wrap that reached a
   /// relay, and forgets the undelivered request of any other wrap of queued
   /// DM [outgoingId]. [acked] records that the Divine relay already accepted
-  /// the wrap.
+  /// the wrap; [ackWatchUntil] is when the watch for that ACK ends at the
+  /// latest, and replaces an earlier one.
   ///
   /// A request already stored for [wrapId] keeps its bytes, so a retry of the
   /// same wrap sends what it was built with; an ACK is only ever added.
@@ -28,6 +32,7 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
     required String proofJson,
     required int expiresAt,
     bool acked = false,
+    int? ackWatchUntil,
   }) => transaction(() async {
     if (outgoingId != null) {
       await (delete(dmNotifyRequests)..where(
@@ -48,10 +53,14 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
         proofJson: proofJson,
         expiresAt: expiresAt,
         divineAcked: Value(acked),
+        ackWatchUntil: Value(ackWatchUntil),
       ),
       onConflict: DoUpdate(
         (old) => DmNotifyRequestsCompanion.custom(
           divineAcked: acked ? const Constant(true) : old.divineAcked,
+          ackWatchUntil: ackWatchUntil == null
+              ? old.ackWatchUntil
+              : Variable(ackWatchUntil),
         ),
       ),
     );
@@ -132,15 +141,20 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
       0;
 
   /// Deletes the undelivered requests of queued DM [outgoingId], returning
-  /// how many.
-  Future<int> discardKept(String ownerPubkey, String outgoingId) =>
-      (delete(dmNotifyRequests)..where(
-            (t) =>
-                t.ownerPubkey.equals(ownerPubkey) &
-                t.outgoingId.equals(outgoingId) &
-                t.delivered.equals(false),
-          ))
-          .go();
+  /// how many. Queue row ids are unique across accounts, so this needs no
+  /// owner and cannot miss after an account switch.
+  Future<int> discardKept(String outgoingId) => discardKeptFor([outgoingId]);
+
+  /// Deletes the undelivered requests of the queued DMs [outgoingIds],
+  /// returning how many.
+  Future<int> discardKeptFor(Iterable<String> outgoingIds) {
+    final ids = outgoingIds.toList(growable: false);
+    if (ids.isEmpty) return Future.value(0);
+    return (delete(dmNotifyRequests)..where(
+          (t) => t.outgoingId.isIn(ids) & t.delivered.equals(false),
+        ))
+        .go();
+  }
 
   /// Deletes every request that expired by [nowSeconds], returning how many.
   Future<int> deleteExpired(int nowSeconds) => (delete(

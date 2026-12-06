@@ -2576,7 +2576,8 @@ class DmPushTicketRevocations extends Table {
 ///
 /// Retention: removed on a terminal answer from the relay, when the request
 /// can no longer be proven (delivered with no ACK when the watch ended), when
-/// its queued DM ends without delivery, and by
+/// its queued DM ends without delivery (every `OutgoingDmsDao` delete takes the
+/// undelivered requests of the rows it deletes), and by
 /// `DmNotifyRequestsDao.deleteExpired` from `AppDatabase.runStartupCleanup`
 /// once [expiresAt] passes, which is set inside the relay's proof lifetime.
 /// `DmNotifyRequestsDao.clearAllForUser` and
@@ -2617,6 +2618,13 @@ class DmNotifyRequests extends Table {
   /// How many times the request was posted.
   IntColumn get attempts =>
       integer().named('attempts').withDefault(const Constant(0))();
+
+  /// Unix seconds until which a watch for the Divine relay's `OK` may still
+  /// be running for this wrap, possibly in another repository instance. A
+  /// delivered request without an ACK is not discarded before then, unless
+  /// this process saw its watch end. `null` for rows from before the column.
+  IntColumn get ackWatchUntil =>
+      integer().nullable().named('ack_watch_until')();
 
   @override
   Set<Column> get primaryKey => {ownerPubkey, wrapId};

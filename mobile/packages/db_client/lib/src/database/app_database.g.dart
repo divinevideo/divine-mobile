@@ -25973,6 +25973,17 @@ class $DmNotifyRequestsTable extends DmNotifyRequests
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _ackWatchUntilMeta = const VerificationMeta(
+    'ackWatchUntil',
+  );
+  @override
+  late final GeneratedColumn<int> ackWatchUntil = GeneratedColumn<int>(
+    'ack_watch_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     ownerPubkey,
@@ -25984,6 +25995,7 @@ class $DmNotifyRequestsTable extends DmNotifyRequests
     delivered,
     divineAcked,
     attempts,
+    ackWatchUntil,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -26070,6 +26082,15 @@ class $DmNotifyRequestsTable extends DmNotifyRequests
         attempts.isAcceptableOrUnknown(data['attempts']!, _attemptsMeta),
       );
     }
+    if (data.containsKey('ack_watch_until')) {
+      context.handle(
+        _ackWatchUntilMeta,
+        ackWatchUntil.isAcceptableOrUnknown(
+          data['ack_watch_until']!,
+          _ackWatchUntilMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -26115,6 +26136,10 @@ class $DmNotifyRequestsTable extends DmNotifyRequests
         DriftSqlType.int,
         data['${effectivePrefix}attempts'],
       )!,
+      ackWatchUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ack_watch_until'],
+      ),
     );
   }
 
@@ -26152,6 +26177,12 @@ class DmNotifyRequestRow extends DataClass
 
   /// How many times the request was posted.
   final int attempts;
+
+  /// Unix seconds until which a watch for the Divine relay's `OK` may still
+  /// be running for this wrap, possibly in another repository instance. A
+  /// delivered request without an ACK is not discarded before then, unless
+  /// this process saw its watch end. `null` for rows from before the column.
+  final int? ackWatchUntil;
   const DmNotifyRequestRow({
     required this.ownerPubkey,
     required this.wrapId,
@@ -26162,6 +26193,7 @@ class DmNotifyRequestRow extends DataClass
     required this.delivered,
     required this.divineAcked,
     required this.attempts,
+    this.ackWatchUntil,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -26177,6 +26209,9 @@ class DmNotifyRequestRow extends DataClass
     map['delivered'] = Variable<bool>(delivered);
     map['divine_acked'] = Variable<bool>(divineAcked);
     map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || ackWatchUntil != null) {
+      map['ack_watch_until'] = Variable<int>(ackWatchUntil);
+    }
     return map;
   }
 
@@ -26193,6 +26228,9 @@ class DmNotifyRequestRow extends DataClass
       delivered: Value(delivered),
       divineAcked: Value(divineAcked),
       attempts: Value(attempts),
+      ackWatchUntil: ackWatchUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ackWatchUntil),
     );
   }
 
@@ -26211,6 +26249,7 @@ class DmNotifyRequestRow extends DataClass
       delivered: serializer.fromJson<bool>(json['delivered']),
       divineAcked: serializer.fromJson<bool>(json['divineAcked']),
       attempts: serializer.fromJson<int>(json['attempts']),
+      ackWatchUntil: serializer.fromJson<int?>(json['ackWatchUntil']),
     );
   }
   @override
@@ -26226,6 +26265,7 @@ class DmNotifyRequestRow extends DataClass
       'delivered': serializer.toJson<bool>(delivered),
       'divineAcked': serializer.toJson<bool>(divineAcked),
       'attempts': serializer.toJson<int>(attempts),
+      'ackWatchUntil': serializer.toJson<int?>(ackWatchUntil),
     };
   }
 
@@ -26239,6 +26279,7 @@ class DmNotifyRequestRow extends DataClass
     bool? delivered,
     bool? divineAcked,
     int? attempts,
+    Value<int?> ackWatchUntil = const Value.absent(),
   }) => DmNotifyRequestRow(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
     wrapId: wrapId ?? this.wrapId,
@@ -26249,6 +26290,9 @@ class DmNotifyRequestRow extends DataClass
     delivered: delivered ?? this.delivered,
     divineAcked: divineAcked ?? this.divineAcked,
     attempts: attempts ?? this.attempts,
+    ackWatchUntil: ackWatchUntil.present
+        ? ackWatchUntil.value
+        : this.ackWatchUntil,
   );
   DmNotifyRequestRow copyWithCompanion(DmNotifyRequestsCompanion data) {
     return DmNotifyRequestRow(
@@ -26269,6 +26313,9 @@ class DmNotifyRequestRow extends DataClass
           ? data.divineAcked.value
           : this.divineAcked,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      ackWatchUntil: data.ackWatchUntil.present
+          ? data.ackWatchUntil.value
+          : this.ackWatchUntil,
     );
   }
 
@@ -26283,7 +26330,8 @@ class DmNotifyRequestRow extends DataClass
           ..write('expiresAt: $expiresAt, ')
           ..write('delivered: $delivered, ')
           ..write('divineAcked: $divineAcked, ')
-          ..write('attempts: $attempts')
+          ..write('attempts: $attempts, ')
+          ..write('ackWatchUntil: $ackWatchUntil')
           ..write(')'))
         .toString();
   }
@@ -26299,6 +26347,7 @@ class DmNotifyRequestRow extends DataClass
     delivered,
     divineAcked,
     attempts,
+    ackWatchUntil,
   );
   @override
   bool operator ==(Object other) =>
@@ -26312,7 +26361,8 @@ class DmNotifyRequestRow extends DataClass
           other.expiresAt == this.expiresAt &&
           other.delivered == this.delivered &&
           other.divineAcked == this.divineAcked &&
-          other.attempts == this.attempts);
+          other.attempts == this.attempts &&
+          other.ackWatchUntil == this.ackWatchUntil);
 }
 
 class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
@@ -26325,6 +26375,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
   final Value<bool> delivered;
   final Value<bool> divineAcked;
   final Value<int> attempts;
+  final Value<int?> ackWatchUntil;
   final Value<int> rowid;
   const DmNotifyRequestsCompanion({
     this.ownerPubkey = const Value.absent(),
@@ -26336,6 +26387,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
     this.delivered = const Value.absent(),
     this.divineAcked = const Value.absent(),
     this.attempts = const Value.absent(),
+    this.ackWatchUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DmNotifyRequestsCompanion.insert({
@@ -26348,6 +26400,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
     this.delivered = const Value.absent(),
     this.divineAcked = const Value.absent(),
     this.attempts = const Value.absent(),
+    this.ackWatchUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
        wrapId = Value(wrapId),
@@ -26364,6 +26417,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
     Expression<bool>? delivered,
     Expression<bool>? divineAcked,
     Expression<int>? attempts,
+    Expression<int>? ackWatchUntil,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -26376,6 +26430,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
       if (delivered != null) 'delivered': delivered,
       if (divineAcked != null) 'divine_acked': divineAcked,
       if (attempts != null) 'attempts': attempts,
+      if (ackWatchUntil != null) 'ack_watch_until': ackWatchUntil,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -26390,6 +26445,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
     Value<bool>? delivered,
     Value<bool>? divineAcked,
     Value<int>? attempts,
+    Value<int?>? ackWatchUntil,
     Value<int>? rowid,
   }) {
     return DmNotifyRequestsCompanion(
@@ -26402,6 +26458,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
       delivered: delivered ?? this.delivered,
       divineAcked: divineAcked ?? this.divineAcked,
       attempts: attempts ?? this.attempts,
+      ackWatchUntil: ackWatchUntil ?? this.ackWatchUntil,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -26436,6 +26493,9 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
     if (attempts.present) {
       map['attempts'] = Variable<int>(attempts.value);
     }
+    if (ackWatchUntil.present) {
+      map['ack_watch_until'] = Variable<int>(ackWatchUntil.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -26454,6 +26514,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestRow> {
           ..write('delivered: $delivered, ')
           ..write('divineAcked: $divineAcked, ')
           ..write('attempts: $attempts, ')
+          ..write('ackWatchUntil: $ackWatchUntil, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -39417,6 +39478,7 @@ typedef $$DmNotifyRequestsTableCreateCompanionBuilder =
       Value<bool> delivered,
       Value<bool> divineAcked,
       Value<int> attempts,
+      Value<int?> ackWatchUntil,
       Value<int> rowid,
     });
 typedef $$DmNotifyRequestsTableUpdateCompanionBuilder =
@@ -39430,6 +39492,7 @@ typedef $$DmNotifyRequestsTableUpdateCompanionBuilder =
       Value<bool> delivered,
       Value<bool> divineAcked,
       Value<int> attempts,
+      Value<int?> ackWatchUntil,
       Value<int> rowid,
     });
 
@@ -39484,6 +39547,11 @@ class $$DmNotifyRequestsTableFilterComposer
 
   ColumnFilters<int> get attempts => $composableBuilder(
     column: $table.attempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ackWatchUntil => $composableBuilder(
+    column: $table.ackWatchUntil,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -39541,6 +39609,11 @@ class $$DmNotifyRequestsTableOrderingComposer
     column: $table.attempts,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get ackWatchUntil => $composableBuilder(
+    column: $table.ackWatchUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DmNotifyRequestsTableAnnotationComposer
@@ -39586,6 +39659,11 @@ class $$DmNotifyRequestsTableAnnotationComposer
 
   GeneratedColumn<int> get attempts =>
       $composableBuilder(column: $table.attempts, builder: (column) => column);
+
+  GeneratedColumn<int> get ackWatchUntil => $composableBuilder(
+    column: $table.ackWatchUntil,
+    builder: (column) => column,
+  );
 }
 
 class $$DmNotifyRequestsTableTableManager
@@ -39634,6 +39712,7 @@ class $$DmNotifyRequestsTableTableManager
                 Value<bool> delivered = const Value.absent(),
                 Value<bool> divineAcked = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
+                Value<int?> ackWatchUntil = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmNotifyRequestsCompanion(
                 ownerPubkey: ownerPubkey,
@@ -39645,6 +39724,7 @@ class $$DmNotifyRequestsTableTableManager
                 delivered: delivered,
                 divineAcked: divineAcked,
                 attempts: attempts,
+                ackWatchUntil: ackWatchUntil,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -39658,6 +39738,7 @@ class $$DmNotifyRequestsTableTableManager
                 Value<bool> delivered = const Value.absent(),
                 Value<bool> divineAcked = const Value.absent(),
                 Value<int> attempts = const Value.absent(),
+                Value<int?> ackWatchUntil = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmNotifyRequestsCompanion.insert(
                 ownerPubkey: ownerPubkey,
@@ -39669,6 +39750,7 @@ class $$DmNotifyRequestsTableTableManager
                 delivered: delivered,
                 divineAcked: divineAcked,
                 attempts: attempts,
+                ackWatchUntil: ackWatchUntil,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

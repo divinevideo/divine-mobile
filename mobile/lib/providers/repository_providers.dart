@@ -1269,6 +1269,7 @@ DmRepository dmRepository(Ref ref) {
   // Off until the relay's notify endpoint is live: with the flag off, or for
   // a protected minor, no proof is signed, no ticket is read and no request
   // is sent.
+  final container = ref.container;
   final notifyClient = DmNotifyHttpClient();
   ref.onDispose(notifyClient.close);
 
@@ -1279,9 +1280,10 @@ DmRepository dmRepository(Ref ref) {
       environment: ref.read(currentEnvironmentProvider),
       client: notifyClient,
       isFlagOn: () => featureFlagService.isEnabled(FeatureFlag.dmPushNotify),
-      // Fails closed once this repository's provider is gone: a send still in
-      // flight then asks for nothing.
-      isRestricted: () => !ref.mounted || ref.read(isDmRestrictedProvider),
+      isFlagLoaded: () => featureFlagService.isLoaded,
+      // Read through the container, as rsvpRepositoryProvider does: an
+      // instance a rebuild replaced can still be asked by work in flight.
+      isRestricted: () => container.read(isDmRestrictedProvider),
     ),
     notifyRequestsDao: db.dmNotifyRequestsDao,
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,

@@ -1183,15 +1183,27 @@ class DmRepository {
   /// have tried again. Cancelled by [stopListening] and [_resetState].
   final Set<Timer> _alertRetryTimers = {};
 
-  /// Recipient wraps whose Divine relay `OK` is still being watched. A
-  /// delivered request waits for its watch; once the watch is over without an
-  /// ACK the request is discarded. Bounded by [dmNotifyAckWindow]: each entry
-  /// leaves when its watch ends. Cleared by [_resetState].
-  final Set<String> _pendingNotifyAcks = {};
+  /// How many watches for the Divine relay's `OK` are running per recipient
+  /// wrap. A retry of the same wrap can start one while an earlier one still
+  /// runs. A delivered request waits while any runs. Bounded by
+  /// [dmNotifyAckWindow]: each count drops when its watch ends. Cleared by
+  /// [_resetState].
+  final Map<String, int> _liveAckWatches = {};
+
+  /// How many sends per recipient wrap have built its request and not yet
+  /// decided whether to store it. An ACK or a miss is remembered only while
+  /// one is undecided or the request is stored. Cleared by [_resetState].
+  final Map<String, int> _undecidedNotifyStores = {};
 
   /// Recipient wraps the Divine relay accepted before their request was
-  /// stored, consumed when it is. Wrap ids only; cleared by [_resetState].
+  /// stored, consumed when it is or when it is not kept. Wrap ids only.
   final Set<String> _ackedNotifyWraps = {};
+
+  /// Recipient wraps whose watch in this process ended without an ACK, while
+  /// a request is stored or undecided. A delivered request of one is
+  /// discarded at once, without waiting for its stored deadline. Consumed by
+  /// that discard, by an ACK or by not keeping the request.
+  final Set<String> _missedAckWraps = {};
 
   /// Recipient wraps whose alert request is being posted, so two triggers
   /// never post it twice at once. Each entry leaves when its post ends.
@@ -8011,6 +8023,7 @@ class DmRepository {
     final result = outgoingDao == null
         ? publishResult
         : await _holdFallbackPoolDelivery(
+            owner: owner,
             outgoingDao: outgoingDao,
             rowId: rumor.id,
             rowStatus: OutgoingWrapStatus.pending,
@@ -9081,6 +9094,7 @@ class DmRepository {
       // `dao` is non-null here (guarded above), so unlike `sendMessage` there
       // is always a row to preserve.
       final delivered = await _holdFallbackPoolDelivery(
+        owner: owner,
         outgoingDao: dao,
         rowId: rumorId,
         rowStatus: row.recipientWrapStatus,
@@ -10465,6 +10479,7 @@ class DmRepository {
   /// row's recovery key, so a sweep that recovers the row next sees it.
   /// Non-rethrowing: without the record the next retry republishes, as before.
   Future<NIP17SendResult> _holdFallbackPoolDelivery({
+    required String owner,
     required OutgoingDmsDao outgoingDao,
     required String rowId,
     required OutgoingWrapStatus rowStatus,
@@ -10478,7 +10493,7 @@ class DmRepository {
     if (poolWrapId == null) return result;
     // A held wrap is not delivery, and settling it later is not a fresh `OK`
     // from the Divine relay, so it never asks for an alert.
-    await _discardNotify(_userPubkey, poolWrapId);
+    await _discardNotify(owner, poolWrapId);
     try {
       await outgoingDao.markRecipientWrapStatus(
         id: rowId,
@@ -10700,31 +10715,46 @@ class DmRepository {
         ? await _recipientNotifySpec(owner, recipientPubkey)
         : null;
     DmNotifyRequest? armed;
-    final result = await _sendRumorBounded(
-      rumor: rumor,
-      recipientPubkey: recipientPubkey,
-      targetRelays: targetRelays,
-      selfWrapTargetRelays: selfWrapTargetRelays,
-      awaitRecipientOk: awaitRecipientOk,
-      withholdSelfWrap: withholdSelfWrap,
-      onSelfWrapDue: onSelfWrapDue,
-      recipientWrap: recipientWrap,
-      publishRefusal: publishRefusal,
-      recipientNotify: spec,
-      recipientWrapNotifyRequest: alerts ? recipientWrapNotifyRequest : null,
-      notifyRelayUrl: alerts ? _notify?.relayUrl : null,
-      onRecipientNotify: alerts
-          ? (request, divineAck) {
-              armed = request;
-              _watchDivineAck(owner, request.wrapId, divineAck);
-            }
-          : null,
-    );
-    final request = armed;
-    if (request != null) {
-      await _keepNotifyRequest(owner, notifyOutgoingId, request, result);
+    int? ackWatchUntil;
+    NIP17SendResult? finished;
+    try {
+      final result = await _sendRumorBounded(
+        rumor: rumor,
+        recipientPubkey: recipientPubkey,
+        targetRelays: targetRelays,
+        selfWrapTargetRelays: selfWrapTargetRelays,
+        awaitRecipientOk: awaitRecipientOk,
+        withholdSelfWrap: withholdSelfWrap,
+        onSelfWrapDue: onSelfWrapDue,
+        recipientWrap: recipientWrap,
+        publishRefusal: publishRefusal,
+        recipientNotify: spec,
+        recipientWrapNotifyRequest: alerts ? recipientWrapNotifyRequest : null,
+        notifyRelayUrl: alerts ? _notify?.relayUrl : null,
+        onRecipientNotify: alerts
+            ? (request, divineAck) {
+                armed = request;
+                ackWatchUntil = _armNotify(owner, request.wrapId, divineAck);
+              }
+            : null,
+      );
+      finished = result;
+      return result;
+    } finally {
+      final request = armed;
+      if (request != null) {
+        await _keepNotifyRequest(
+          owner,
+          notifyOutgoingId,
+          request,
+          finished,
+          ackWatchUntil: ackWatchUntil,
+          // A send with no queue row is never retried, so only a delivered
+          // wrap's request is worth keeping.
+          keepUnconfirmed: notifyOutgoingId != null,
+        );
+      }
     }
-    return result;
   }
 
   Future<NIP17SendResult> _sendRumorBounded({
@@ -11326,6 +11356,7 @@ class DmRepository {
         // (#10012).
         if (outgoingDao == null || inbox == null) return published;
         return _holdFallbackPoolDelivery(
+          owner: owner,
           outgoingDao: outgoingDao,
           rowId: queueIds[i],
           rowStatus: OutgoingWrapStatus.pending,
@@ -12649,6 +12680,7 @@ class DmRepository {
         ? await _recipientNotifySpec(owner, recipientPubkey)
         : null;
     DmNotifyRequest? armed;
+    int? ackWatchUntil;
     final result = await _messageService!.sendPrivateMessage(
       recipientPubkey: recipient,
       content: fileUrl,
@@ -12664,15 +12696,22 @@ class DmRepository {
       onRecipientNotify: alerts
           ? (request, divineAck) {
               armed = request;
-              _watchDivineAck(owner, request.wrapId, divineAck);
+              ackWatchUntil = _armNotify(owner, request.wrapId, divineAck);
             }
           : null,
     );
     // A file send has no queue to retry it, so only a delivered wrap's
     // request is worth keeping.
     final request = armed;
-    if (request != null && result.success) {
-      await _keepNotifyRequest(owner, null, request, result);
+    if (request != null) {
+      await _keepNotifyRequest(
+        owner,
+        null,
+        request,
+        result,
+        ackWatchUntil: ackWatchUntil,
+        keepUnconfirmed: false,
+      );
     }
 
     if (result.success) {
@@ -14091,7 +14130,7 @@ class DmRepository {
         dmNotifyAppliesToKind(kind) &&
         owner.isNotEmpty &&
         recipientPubkey.toLowerCase() != owner.toLowerCase() &&
-        notify.isEnabled();
+        notify.status() == DmNotifyStatus.enabled;
   }
 
   /// The notify request to sign for the wrap to [recipient]: one only when
@@ -14151,34 +14190,66 @@ class DmRepository {
   }
 
   /// Stores [request] once its wrap reached a relay: delivered by [result], or
-  /// kept for a retry as its unconfirmed wrap. A wrap that went nowhere needs
-  /// no request.
+  /// kept for a retry as its unconfirmed wrap when [keepUnconfirmed]. A wrap
+  /// that went nowhere, or a send that threw ([result] `null`), needs no
+  /// request. Either way the send's decision is made, so an ACK or a miss
+  /// remembered for a request that is not stored is forgotten.
   Future<void> _keepNotifyRequest(
     String owner,
     String? outgoingId,
     DmNotifyRequest request,
-    NIP17SendResult result,
-  ) async {
+    NIP17SendResult? result, {
+    required int? ackWatchUntil,
+    required bool keepUnconfirmed,
+  }) async {
+    final wrapId = request.wrapId;
     final reached = switch (result) {
-      NIP17SendSuccess(:final messageEventId) =>
-        messageEventId == request.wrapId,
+      NIP17SendSuccess(:final messageEventId) => messageEventId == wrapId,
       NIP17SendFailure(:final unconfirmedRecipientWrap) =>
-        unconfirmedRecipientWrap?.id == request.wrapId,
+        keepUnconfirmed && unconfirmedRecipientWrap?.id == wrapId,
+      null => false,
     };
-    final acked = _ackedNotifyWraps.remove(request.wrapId);
     final dao = _notifyRequests;
-    if (!reached || dao == null) return;
-    await _guardNotifyStore(
-      () => dao.keep(
-        ownerPubkey: owner,
-        wrapId: request.wrapId,
-        outgoingId: outgoingId,
-        requestBody: request.body,
-        proofJson: request.proofJson,
-        expiresAt: request.expiresAt,
-        acked: acked,
-      ),
-    );
+    try {
+      if (!reached || dao == null) {
+        if (!_undecided(wrapId, afterThis: true)) {
+          _ackedNotifyWraps.remove(wrapId);
+          _missedAckWraps.remove(wrapId);
+        }
+        return;
+      }
+      await _guardNotifyStore(
+        () => dao.keep(
+          ownerPubkey: owner,
+          wrapId: wrapId,
+          outgoingId: outgoingId,
+          requestBody: request.body,
+          proofJson: request.proofJson,
+          expiresAt: request.expiresAt,
+          acked: _ackedNotifyWraps.remove(wrapId),
+          ackWatchUntil: ackWatchUntil,
+        ),
+      );
+    } finally {
+      _decrement(_undecidedNotifyStores, wrapId);
+    }
+  }
+
+  /// Whether a send other than the calling one (with [afterThis]) still has
+  /// [wrapId]'s request undecided.
+  bool _undecided(String wrapId, {bool afterThis = false}) =>
+      (_undecidedNotifyStores[wrapId] ?? 0) > (afterThis ? 1 : 0);
+
+  static void _increment(Map<String, int> counts, String key) =>
+      counts[key] = (counts[key] ?? 0) + 1;
+
+  static void _decrement(Map<String, int> counts, String key) {
+    final left = (counts[key] ?? 0) - 1;
+    if (left > 0) {
+      counts[key] = left;
+    } else {
+      counts.remove(key);
+    }
   }
 
   /// Marks the alert request of [wrapId] delivered. Runs inside the
@@ -14190,11 +14261,12 @@ class DmRepository {
     await _guardNotifyStore(() => dao.markDelivered(owner, wrapId));
   }
 
-  /// Forgets the undelivered alert request of queued DM [outgoingId].
+  /// Forgets the undelivered alert request of queued DM [outgoingId]. Queue
+  /// row ids are unique across accounts, so no owner is needed.
   Future<void> _discardKeptNotify(String outgoingId) async {
     final dao = _notifyRequests;
     if (dao == null) return;
-    await _guardNotifyStore(() => dao.discardKept(_userPubkey, outgoingId));
+    await _guardNotifyStore(() => dao.discardKept(outgoingId));
   }
 
   /// Forgets the alert request of [wrapId].
@@ -14216,29 +14288,54 @@ class DmRepository {
     }
   }
 
-  /// Watches [divineAck], whether the Divine relay accepted wrap [wrapId], and
-  /// records the answer. Until it ends, a delivered request of that wrap waits.
-  void _watchDivineAck(String owner, String wrapId, Future<bool> divineAck) {
-    _pendingNotifyAcks.add(wrapId);
-    _runNotifyDetached(() async {
-      // Still pending until the ACK is recorded, so a settle running
-      // meanwhile never takes the request for one the relay did not confirm.
-      try {
-        final accepted = await divineAck;
-        final dao = _notifyRequests;
-        if (accepted && dao != null) {
-          // Remembered until the request is stored, when the ACK came first.
-          _ackedNotifyWraps.add(wrapId);
-          if (await _guardNotifyStore(() => dao.markAcked(owner, wrapId)) ??
-              false) {
-            _ackedNotifyWraps.remove(wrapId);
-          }
-        }
-      } finally {
-        _pendingNotifyAcks.remove(wrapId);
+  /// Starts tracking [wrapId]'s request, built by a send that has not yet
+  /// decided whether to store it, and watches [divineAck], whether the Divine
+  /// relay accepted that wrap. Returns the stored deadline of that watch:
+  /// unix seconds by which it has ended, with a second's slack.
+  int _armNotify(String owner, String wrapId, Future<bool> divineAck) {
+    _increment(_undecidedNotifyStores, wrapId);
+    _increment(_liveAckWatches, wrapId);
+    // A new watch: an earlier miss of this wrap no longer decides.
+    _missedAckWraps.remove(wrapId);
+    _runNotifyDetached(_watchDivineAck(owner, wrapId, divineAck));
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return now + dmNotifyAckWindow.inSeconds + 1;
+  }
+
+  /// Records what [divineAck] says of [wrapId] and settles its request. The
+  /// watch counts as live until the answer is recorded, so a settle running
+  /// meanwhile never takes the request for one the relay did not confirm.
+  Future<void> _watchDivineAck(
+    String owner,
+    String wrapId,
+    Future<bool> divineAck,
+  ) async {
+    var missed = false;
+    try {
+      final accepted = await divineAck;
+      final dao = _notifyRequests;
+      if (dao == null) return;
+      if (accepted) {
+        _missedAckWraps.remove(wrapId);
+        // Remembered before the write, for a send still deciding whether to
+        // store the request, and only for it: that send consumes it, and
+        // forgets it when it keeps nothing.
+        if (_undecided(wrapId)) _ackedNotifyWraps.add(wrapId);
+        final recorded =
+            await _guardNotifyStore(() => dao.markAcked(owner, wrapId)) ??
+            false;
+        if (recorded) _ackedNotifyWraps.remove(wrapId);
+      } else {
+        missed = true;
       }
-      await _settleNotify(owner, wrapId);
-    }());
+    } finally {
+      _decrement(_liveAckWatches, wrapId);
+    }
+    if (missed && !_liveAckWatches.containsKey(wrapId)) {
+      final stored = await _notifyRequests?.find(owner, wrapId);
+      if (stored != null || _undecided(wrapId)) _missedAckWraps.add(wrapId);
+    }
+    await _settleNotify(owner, wrapId);
   }
 
   /// Settles the alert request of [wrapId] detached from the send that
@@ -14257,11 +14354,17 @@ class DmRepository {
     final row = await dao.find(owner, wrapId);
     if (row == null || !row.delivered) return;
     if (row.divineAcked) return _sendNotify(owner, wrapId);
-    if (_pendingNotifyAcks.contains(wrapId)) return;
+    if (_liveAckWatches.containsKey(wrapId)) return;
+    // Another repository instance may still be watching this wrap; only this
+    // process's own miss, or a deadline every watch is past, proves it ended.
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final watchMayRun = (row.ackWatchUntil ?? 0) > now;
+    if (watchMayRun && !_missedAckWraps.contains(wrapId)) return;
     // Conditional, so an ACK recorded since the read above keeps it.
     if (!await dao.discardUnacked(owner, wrapId)) {
       return _sendNotify(owner, wrapId);
     }
+    _missedAckWraps.remove(wrapId);
     Log.info(
       'DM alert not requested: the Divine relay did not confirm the message',
       category: LogCategory.system,
@@ -14283,7 +14386,8 @@ class DmRepository {
       final row = await dao.find(owner, wrapId);
       if (row == null || !row.delivered || !row.divineAcked) return;
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      if (!notify.isEnabled() || now >= row.expiresAt) {
+      final status = notify.status();
+      if (status == DmNotifyStatus.disabled || now >= row.expiresAt) {
         await dao.remove(owner, wrapId);
         Log.info(
           'DM alert dropped unsent: alerts are off or it expired',
@@ -14291,8 +14395,10 @@ class DmRepository {
         );
         return;
       }
+      // Not known yet: the request waits for the account's next start.
+      if (status == DmNotifyStatus.unknown) return;
       final attempt = await dao.recordAttempt(owner, wrapId);
-      if (attempt == null) return;
+      if (attempt == null || !_notifySessionLive(owner)) return;
       final attempts = _alertRetryDelays.length + 1;
       final outcome = await notify.client.send(
         url: notify.url,
@@ -14389,8 +14495,10 @@ class DmRepository {
   /// [_cancelRecipientAlertRetries], and forgets this session's alert state.
   void _resetRecipientAlerts() {
     _cancelRecipientAlertRetries();
-    _pendingNotifyAcks.clear();
+    _liveAckWatches.clear();
+    _undecidedNotifyStores.clear();
     _ackedNotifyWraps.clear();
+    _missedAckWraps.clear();
   }
 
   /// Stores the push ticket a decrypted 1:1 [rumor] carries. Best-effort: a

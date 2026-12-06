@@ -64,17 +64,23 @@ class DmNotifyHttpClient implements DmNotifyClient {
 /// signs and serves the endpoint, and the relay whose `OK` proves it stored a
 /// wrap.
 ///
-/// Alerts are on while [isFlagOn] says so and [isRestricted] does not: a
-/// protected minor never asks for one, including for a request stored before
-/// the account became restricted.
+/// Alerts are disabled for a protected minor ([isRestricted]) and while the
+/// flag is off, which also drops stored requests unsent. Until the flag's
+/// stored value is loaded ([isFlagLoaded]) the status is unknown: nothing is
+/// built and stored requests wait.
 DmNotifyConfig dmNotifyConfigFor({
   required EnvironmentConfig environment,
   required DmNotifyClient client,
   required bool Function() isFlagOn,
+  required bool Function() isFlagLoaded,
   required bool Function() isRestricted,
 }) => DmNotifyConfig(
   client: client,
   url: Uri.parse('${environment.eventPublishBaseUrl}$dmNotifyPath'),
   relayUrl: environment.relayUrl,
-  isEnabled: () => isFlagOn() && !isRestricted(),
+  status: () {
+    if (isRestricted()) return DmNotifyStatus.disabled;
+    if (!isFlagLoaded()) return DmNotifyStatus.unknown;
+    return isFlagOn() ? DmNotifyStatus.enabled : DmNotifyStatus.disabled;
+  },
 );

@@ -92,12 +92,13 @@ void main() {
           }),
         ),
         isFlagOn: () => false,
+        isFlagLoaded: () => true,
         isRestricted: () => false,
       );
 
       expect(config.url, Uri.parse('https://relay.divine.video/api/dm/notify'));
       expect(config.relayUrl, 'wss://relay.divine.video');
-      expect(config.isEnabled(), isFalse);
+      expect(config.status(), DmNotifyStatus.disabled);
     });
 
     test('follows the environment to its own relay', () {
@@ -111,6 +112,7 @@ void main() {
           }),
         ),
         isFlagOn: () => true,
+        isFlagLoaded: () => true,
         isRestricted: () => false,
       );
 
@@ -121,34 +123,46 @@ void main() {
       expect(config.relayUrl, 'wss://relay.staging.divine.video');
     });
 
-    group('isEnabled', () {
+    group('status', () {
       DmNotifyConfig configWith({
         required bool flagOn,
         required bool restricted,
+        bool loaded = true,
       }) => dmNotifyConfigFor(
         environment: EnvironmentConfig.production,
         client: DmNotifyHttpClient(
           httpClient: MockClient((_) async => http.Response('', 200)),
         ),
         isFlagOn: () => flagOn,
+        isFlagLoaded: () => loaded,
         isRestricted: () => restricted,
       );
 
-      test('is on while the flag is on for an unrestricted account', () {
+      test('is enabled while the flag is on for an unrestricted account', () {
         expect(
-          configWith(flagOn: true, restricted: false).isEnabled(),
-          isTrue,
+          configWith(flagOn: true, restricted: false).status(),
+          DmNotifyStatus.enabled,
         );
       });
 
-      test('is off for a protected minor, whatever the flag says', () {
-        expect(configWith(flagOn: true, restricted: true).isEnabled(), isFalse);
+      test('is disabled for a protected minor, whatever the flag says', () {
+        expect(
+          configWith(flagOn: true, restricted: true, loaded: false).status(),
+          DmNotifyStatus.disabled,
+        );
       });
 
-      test('is off while the flag is off', () {
+      test('is disabled while the loaded flag is off', () {
         expect(
-          configWith(flagOn: false, restricted: false).isEnabled(),
-          isFalse,
+          configWith(flagOn: false, restricted: false).status(),
+          DmNotifyStatus.disabled,
+        );
+      });
+
+      test('is unknown until the flag is loaded', () {
+        expect(
+          configWith(flagOn: false, restricted: false, loaded: false).status(),
+          DmNotifyStatus.unknown,
         );
       });
     });

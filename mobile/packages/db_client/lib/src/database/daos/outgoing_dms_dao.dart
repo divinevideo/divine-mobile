@@ -637,21 +637,39 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
   /// both wraps are sent (atomicity prevents a watcher window where the
   /// message is in neither table) — and called directly by the user's
   /// "Cancel send" action while the message is still pending or failed.
-  Future<int> deleteById(String id) {
+  ///
+  /// Every delete here also drops the undelivered DM alert requests of the
+  /// rows it deletes: a queued DM that is gone can never be delivered, so its
+  /// request is a credential nothing will send.
+  Future<int> deleteById(String id) => transaction(() async {
+    await attachedDatabase.dmNotifyRequestsDao.discardKept(id);
     return (delete(outgoingDms)..where((t) => t.id.equals(id))).go();
-  }
+  });
+
+  /// Deletes the rows [where] selects, and their undelivered alert requests.
+  Future<int> _deleteWhere(
+    Expression<bool> Function($OutgoingDmsTable t) where,
+  ) => transaction(() async {
+    final ids =
+        await (selectOnly(outgoingDms)
+              ..addColumns([outgoingDms.id])
+              ..where(where(outgoingDms)))
+            .map((row) => row.read(outgoingDms.id)!)
+            .get();
+    await attachedDatabase.dmNotifyRequestsDao.discardKeptFor(ids);
+    return (delete(outgoingDms)..where(where)).go();
+  });
 
   /// Deletes queued sends for one conversation and owner.
   Future<int> deleteForConversation({
     required String conversationId,
     required String ownerPubkey,
   }) {
-    return (delete(outgoingDms)..where(
-          (t) =>
-              t.conversationId.equals(conversationId) &
-              t.ownerPubkey.equals(ownerPubkey),
-        ))
-        .go();
+    return _deleteWhere(
+      (t) =>
+          t.conversationId.equals(conversationId) &
+          t.ownerPubkey.equals(ownerPubkey),
+    );
   }
 
   /// Deletes queued sends for multiple conversations and one owner.
@@ -661,10 +679,9 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
   }) {
     final ids = conversationIds.toList(growable: false);
     if (ids.isEmpty) return Future.value(0);
-    return (delete(outgoingDms)..where(
-          (t) => t.conversationId.isIn(ids) & t.ownerPubkey.equals(ownerPubkey),
-        ))
-        .go();
+    return _deleteWhere(
+      (t) => t.conversationId.isIn(ids) & t.ownerPubkey.equals(ownerPubkey),
+    );
   }
 
   /// Delete every queued outgoing DM owned by [ownerPubkey].
@@ -674,9 +691,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
   /// account's retry service never picks up the previous user's
   /// in-flight rows. Returns the number of rows removed.
   Future<int> clearAllForUser(String ownerPubkey) {
-    return (delete(
-      outgoingDms,
-    )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
+    return _deleteWhere((t) => t.ownerPubkey.equals(ownerPubkey));
   }
 
   // ---------------------------------------------------------------------

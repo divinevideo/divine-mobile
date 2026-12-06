@@ -36385,6 +36385,7 @@ final class Schema42 extends i0.VersionedSchema {
         _column_249,
         _column_250,
         _column_158,
+        _column_251,
       ],
       attachedDatabase: database,
     ),
@@ -36558,6 +36559,8 @@ class Shape68 extends i0.VersionedTable {
       columnsByName['divine_acked']! as i1.GeneratedColumn<int>;
   i1.GeneratedColumn<int> get attempts =>
       columnsByName['attempts']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get ackWatchUntil =>
+      columnsByName['ack_watch_until']! as i1.GeneratedColumn<int>;
 }
 
 i1.GeneratedColumn<String> _column_245(String aliasedName) =>
@@ -36609,6 +36612,14 @@ i1.GeneratedColumn<int> _column_250(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NOT NULL DEFAULT 0 CHECK (divine_acked IN (0, 1))',
       defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<int> _column_251(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'ack_watch_until',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
     );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,

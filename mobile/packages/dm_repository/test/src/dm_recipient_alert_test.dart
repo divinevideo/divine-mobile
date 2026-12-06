@@ -24,6 +24,21 @@ class _MockNostrClient extends Mock implements NostrClient {}
 
 class _FakeEvent extends Fake implements Event {}
 
+/// An alert store whose reads, once [gate] is set, return what they read
+/// only after the gate opens: a settle that read a request stays stale.
+class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
+  _GatedNotifyRequestsDao(super.attachedDatabase);
+
+  Completer<void>? gate;
+
+  @override
+  Future<DmNotifyRequestRow?> find(String ownerPubkey, String wrapId) async {
+    final row = await super.find(ownerPubkey, wrapId);
+    await gate?.future;
+    return row;
+  }
+}
+
 /// An outgoing-DM store whose finalizing writes fail on demand, rolling back
 /// the transaction that records a delivery.
 class _FailingFinalizeDao extends OutgoingDmsDao {
@@ -156,6 +171,11 @@ void main() {
     late List<({String wrapId, String relayUrl, Duration within})> watches;
     late Completer<bool>? holdDivineAck;
     late List<({Object error, String site})> reported;
+    late DmNotifyStatus? alertStatus;
+    late List<Completer<bool>>? ackGates;
+    late _GatedNotifyRequestsDao? gatedRequests;
+    const on = DmNotifyStatus.enabled;
+    const off = DmNotifyStatus.disabled;
     late _MockNostrClient nostrClient;
     late _FakeNotifyClient notifyClient;
     late List<Event> published;
@@ -198,7 +218,7 @@ void main() {
       userPubkey: owner,
       signer: _IsolateSigner(_ownerKey),
       pushTickets: tickets,
-      notifyRequestsDao: requests,
+      notifyRequestsDao: gatedRequests ?? requests,
       errorReporter: (error, stackTrace, {required site}) =>
           reported.add((error: error, site: site)),
       notify: withNotify
@@ -206,7 +226,7 @@ void main() {
               client: client ?? notifyClient,
               url: _notifyUrl,
               relayUrl: _divineRelay,
-              isEnabled: () => alertsOn,
+              status: () => alertStatus ?? (alertsOn ? on : off),
             )
           : null,
       alertRetryDelays: const [Duration.zero, Duration.zero],
@@ -234,6 +254,9 @@ void main() {
       watches = [];
       holdDivineAck = null;
       reported = [];
+      alertStatus = null;
+      ackGates = null;
+      gatedRequests = null;
       nostrClient = _MockNostrClient();
       notifyClient = _FakeNotifyClient();
       published = [];
@@ -270,6 +293,12 @@ void main() {
           relayUrl: invocation.namedArguments[#relayUrl] as String,
           within: invocation.namedArguments[#within] as Duration,
         ));
+        final gates = ackGates;
+        if (gates != null) {
+          final gate = Completer<bool>();
+          gates.add(gate);
+          return gate.future;
+        }
         final held = holdDivineAck;
         if (held != null) return held.future;
         return relay == _Relay.divineAccepts;
@@ -834,6 +863,126 @@ void main() {
       });
     });
 
+    group('late ACK races', () {
+      test('a settle that read the request before its late ACK landed does '
+          'not discard it', () async {
+        await receiveTicket(peer, peerTicket);
+        relay = _Relay.otherOnly;
+        holdDivineAck = Completer<bool>();
+        final gated = gatedRequests = _GatedNotifyRequestsDao(db);
+        repository = buildRepository();
+        final sent = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(sent.success, isTrue);
+        await settle();
+        final wrap = wrapsTo(peer).single;
+        final stored = (await requests.find(owner, wrap.id))!;
+        // The ACK lands in the last moment of the watch, when its stored
+        // deadline has already passed.
+        await requests.keep(
+          ownerPubkey: owner,
+          wrapId: wrap.id,
+          outgoingId: stored.outgoingId,
+          requestBody: stored.requestBody,
+          proofJson: stored.proofJson,
+          expiresAt: stored.expiresAt,
+          ackWatchUntil: 1,
+        );
+
+        // A settle reads the request as not ACKed and holds that read while
+        // the ACK lands and is recorded.
+        gated.gate = Completer<void>();
+        unawaited(repository.resumeRecipientAlerts());
+        await settle();
+        holdDivineAck!.complete(true);
+        await settle();
+        expect((await requests.find(owner, wrap.id))!.divineAcked, isTrue);
+
+        final gate = gated.gate!;
+        gated.gate = null;
+        gate.complete();
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(notifyClient.requests, hasLength(1));
+        expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+      });
+
+      test('an earlier watch of the same wrap ending without an ACK does not '
+          'discard a request a later watch may still confirm', () async {
+        await receiveTicket(peer, peerTicket);
+        ackGates = [];
+        relay = _Relay.staysSilent;
+        final first = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(first.retryablePending, isTrue);
+        final wrap = wrapsTo(peer).single;
+
+        relay = _Relay.otherOnly;
+        final retried = await repository.recoverFullSend(
+          rumorId: first.queuedRumorId!,
+        );
+        expect(retried.success, isTrue);
+        await settle();
+        expect(ackGates, hasLength(2), reason: 'two watches of one wrap');
+
+        ackGates![0].complete(false);
+        await settle();
+        expect(await requests.find(owner, wrap.id), isNotNull);
+
+        ackGates![1].complete(true);
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(notifyClient.requests, hasLength(1));
+        expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+      });
+    });
+
+    group('cancelled sends', () {
+      test('cancelling a queued send drops its kept request', () async {
+        await receiveTicket(peer, peerTicket);
+        relay = _Relay.staysSilent;
+        final first = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        final wrap = wrapsTo(peer).single;
+        expect(await requests.find(owner, wrap.id), isNotNull);
+
+        expect(
+          await repository.cancelOutgoingSend(rumorId: first.queuedRumorId!),
+          isTrue,
+        );
+
+        expect(await requests.find(owner, wrap.id), isNull);
+      });
+
+      test("a queued send's request is dropped with its row after an account "
+          'switch, under the account that sent it', () async {
+        await receiveTicket(peer, peerTicket);
+        relay = _Relay.staysSilent;
+        final first = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        final wrap = wrapsTo(peer).single;
+        repository.setCredentials(
+          userPubkey: getPublicKey(_otherOwnerKey),
+          signer: _IsolateSigner(_otherOwnerKey),
+          messageService: messageServiceFor(_otherOwnerKey),
+        );
+
+        await outgoingDao.deleteById(first.queuedRumorId!);
+
+        expect(await requests.find(owner, wrap.id), isNull);
+      });
+    });
+
     group('failures', () {
       test('a programming error is reported as a bare type, never with the '
           'ticket', () async {
@@ -911,7 +1060,18 @@ void main() {
         expect(sent.rumorEventId, isNotNull);
         await settle();
         final wrap = wrapsTo(peer).single;
-        expect((await requests.find(owner, wrap.id))!.delivered, isTrue);
+        final stored = (await requests.find(owner, wrap.id))!;
+        expect(stored.delivered, isTrue);
+        // The process died long enough ago for every watch to have ended.
+        await requests.keep(
+          ownerPubkey: owner,
+          wrapId: wrap.id,
+          outgoingId: stored.outgoingId,
+          requestBody: stored.requestBody,
+          proofJson: stored.proofJson,
+          expiresAt: stored.expiresAt,
+          ackWatchUntil: 1,
+        );
 
         final restartedClient = _FakeNotifyClient();
         final restarted = buildRepository(client: restartedClient);
@@ -919,6 +1079,63 @@ void main() {
         await settle();
 
         expect(restartedClient.requests, isEmpty);
+        expect(await requests.find(owner, wrap.id), isNull);
+      });
+
+      test('a new instance does not discard a request whose watch is still '
+          'live in the old one', () async {
+        await receiveTicket(peer, peerTicket);
+        relay = _Relay.otherOnly;
+        holdDivineAck = Completer<bool>();
+        final sent = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(sent.success, isTrue);
+        await settle();
+        final wrap = wrapsTo(peer).single;
+
+        final rebuilt = buildRepository(client: _FakeNotifyClient());
+        await rebuilt.resumeRecipientAlerts();
+        await settle();
+        expect(await requests.find(owner, wrap.id), isNotNull);
+
+        holdDivineAck!.complete(true);
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(notifyClient.requests, hasLength(1));
+        expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+      });
+
+      test('a request waits, unsent and kept, while alerts are not known '
+          'yet, and goes once they are on', () async {
+        await receiveTicket(peer, peerTicket);
+        notifyClient.hold = Completer<DmNotifyOutcome>();
+        final sent = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(sent.success, isTrue);
+        await notifyClient.untilRequests(1);
+        final wrap = wrapsTo(peer).single;
+        alertStatus = DmNotifyStatus.unknown;
+
+        final waitingClient = _FakeNotifyClient();
+        final waiting = buildRepository(client: waitingClient);
+        await waiting.resumeRecipientAlerts();
+        await settle();
+        expect(waitingClient.requests, isEmpty);
+        expect(await requests.find(owner, wrap.id), isNotNull);
+
+        alertStatus = DmNotifyStatus.enabled;
+        final readyClient = _FakeNotifyClient();
+        final ready = buildRepository(client: readyClient);
+        await ready.resumeRecipientAlerts();
+        await readyClient.untilRequests(1);
+        await settle();
+
+        expectRequestFor(readyClient.requests.single, wrap, peerTicket);
         expect(await requests.find(owner, wrap.id), isNull);
       });
 

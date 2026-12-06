@@ -20871,6 +20871,14 @@ class DmNotifyRequests extends Table
     $customConstraints: 'NOT NULL DEFAULT 0',
     defaultValue: const CustomExpression('0'),
   );
+  late final GeneratedColumn<int> ackWatchUntil = GeneratedColumn<int>(
+    'ack_watch_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     ownerPubkey,
@@ -20882,6 +20890,7 @@ class DmNotifyRequests extends Table
     delivered,
     divineAcked,
     attempts,
+    ackWatchUntil,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -20930,6 +20939,10 @@ class DmNotifyRequests extends Table
         DriftSqlType.int,
         data['${effectivePrefix}attempts'],
       )!,
+      ackWatchUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ack_watch_until'],
+      ),
     );
   }
 
@@ -20957,6 +20970,7 @@ class DmNotifyRequestsData extends DataClass
   final int delivered;
   final int divineAcked;
   final int attempts;
+  final int? ackWatchUntil;
   const DmNotifyRequestsData({
     required this.ownerPubkey,
     required this.wrapId,
@@ -20967,6 +20981,7 @@ class DmNotifyRequestsData extends DataClass
     required this.delivered,
     required this.divineAcked,
     required this.attempts,
+    this.ackWatchUntil,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -20982,6 +20997,9 @@ class DmNotifyRequestsData extends DataClass
     map['delivered'] = Variable<int>(delivered);
     map['divine_acked'] = Variable<int>(divineAcked);
     map['attempts'] = Variable<int>(attempts);
+    if (!nullToAbsent || ackWatchUntil != null) {
+      map['ack_watch_until'] = Variable<int>(ackWatchUntil);
+    }
     return map;
   }
 
@@ -20998,6 +21016,9 @@ class DmNotifyRequestsData extends DataClass
       delivered: Value(delivered),
       divineAcked: Value(divineAcked),
       attempts: Value(attempts),
+      ackWatchUntil: ackWatchUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ackWatchUntil),
     );
   }
 
@@ -21016,6 +21037,7 @@ class DmNotifyRequestsData extends DataClass
       delivered: serializer.fromJson<int>(json['delivered']),
       divineAcked: serializer.fromJson<int>(json['divineAcked']),
       attempts: serializer.fromJson<int>(json['attempts']),
+      ackWatchUntil: serializer.fromJson<int?>(json['ackWatchUntil']),
     );
   }
   @override
@@ -21031,6 +21053,7 @@ class DmNotifyRequestsData extends DataClass
       'delivered': serializer.toJson<int>(delivered),
       'divineAcked': serializer.toJson<int>(divineAcked),
       'attempts': serializer.toJson<int>(attempts),
+      'ackWatchUntil': serializer.toJson<int?>(ackWatchUntil),
     };
   }
 
@@ -21044,6 +21067,7 @@ class DmNotifyRequestsData extends DataClass
     int? delivered,
     int? divineAcked,
     int? attempts,
+    Value<int?> ackWatchUntil = const Value.absent(),
   }) => DmNotifyRequestsData(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
     wrapId: wrapId ?? this.wrapId,
@@ -21054,6 +21078,9 @@ class DmNotifyRequestsData extends DataClass
     delivered: delivered ?? this.delivered,
     divineAcked: divineAcked ?? this.divineAcked,
     attempts: attempts ?? this.attempts,
+    ackWatchUntil: ackWatchUntil.present
+        ? ackWatchUntil.value
+        : this.ackWatchUntil,
   );
   DmNotifyRequestsData copyWithCompanion(DmNotifyRequestsCompanion data) {
     return DmNotifyRequestsData(
@@ -21074,6 +21101,9 @@ class DmNotifyRequestsData extends DataClass
           ? data.divineAcked.value
           : this.divineAcked,
       attempts: data.attempts.present ? data.attempts.value : this.attempts,
+      ackWatchUntil: data.ackWatchUntil.present
+          ? data.ackWatchUntil.value
+          : this.ackWatchUntil,
     );
   }
 
@@ -21088,7 +21118,8 @@ class DmNotifyRequestsData extends DataClass
           ..write('expiresAt: $expiresAt, ')
           ..write('delivered: $delivered, ')
           ..write('divineAcked: $divineAcked, ')
-          ..write('attempts: $attempts')
+          ..write('attempts: $attempts, ')
+          ..write('ackWatchUntil: $ackWatchUntil')
           ..write(')'))
         .toString();
   }
@@ -21104,6 +21135,7 @@ class DmNotifyRequestsData extends DataClass
     delivered,
     divineAcked,
     attempts,
+    ackWatchUntil,
   );
   @override
   bool operator ==(Object other) =>
@@ -21117,7 +21149,8 @@ class DmNotifyRequestsData extends DataClass
           other.expiresAt == this.expiresAt &&
           other.delivered == this.delivered &&
           other.divineAcked == this.divineAcked &&
-          other.attempts == this.attempts);
+          other.attempts == this.attempts &&
+          other.ackWatchUntil == this.ackWatchUntil);
 }
 
 class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
@@ -21130,6 +21163,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
   final Value<int> delivered;
   final Value<int> divineAcked;
   final Value<int> attempts;
+  final Value<int?> ackWatchUntil;
   final Value<int> rowid;
   const DmNotifyRequestsCompanion({
     this.ownerPubkey = const Value.absent(),
@@ -21141,6 +21175,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
     this.delivered = const Value.absent(),
     this.divineAcked = const Value.absent(),
     this.attempts = const Value.absent(),
+    this.ackWatchUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DmNotifyRequestsCompanion.insert({
@@ -21153,6 +21188,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
     this.delivered = const Value.absent(),
     this.divineAcked = const Value.absent(),
     this.attempts = const Value.absent(),
+    this.ackWatchUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
        wrapId = Value(wrapId),
@@ -21169,6 +21205,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
     Expression<int>? delivered,
     Expression<int>? divineAcked,
     Expression<int>? attempts,
+    Expression<int>? ackWatchUntil,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -21181,6 +21218,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
       if (delivered != null) 'delivered': delivered,
       if (divineAcked != null) 'divine_acked': divineAcked,
       if (attempts != null) 'attempts': attempts,
+      if (ackWatchUntil != null) 'ack_watch_until': ackWatchUntil,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -21195,6 +21233,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
     Value<int>? delivered,
     Value<int>? divineAcked,
     Value<int>? attempts,
+    Value<int?>? ackWatchUntil,
     Value<int>? rowid,
   }) {
     return DmNotifyRequestsCompanion(
@@ -21207,6 +21246,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
       delivered: delivered ?? this.delivered,
       divineAcked: divineAcked ?? this.divineAcked,
       attempts: attempts ?? this.attempts,
+      ackWatchUntil: ackWatchUntil ?? this.ackWatchUntil,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -21241,6 +21281,9 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
     if (attempts.present) {
       map['attempts'] = Variable<int>(attempts.value);
     }
+    if (ackWatchUntil.present) {
+      map['ack_watch_until'] = Variable<int>(ackWatchUntil.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -21259,6 +21302,7 @@ class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
           ..write('delivered: $delivered, ')
           ..write('divineAcked: $divineAcked, ')
           ..write('attempts: $attempts, ')
+          ..write('ackWatchUntil: $ackWatchUntil, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

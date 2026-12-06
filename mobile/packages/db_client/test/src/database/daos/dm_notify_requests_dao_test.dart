@@ -221,12 +221,86 @@ void main() {
       });
     });
 
+    group('ack watch deadline', () {
+      test('is stored with the request and moved by a later watch', () async {
+        await dao.keep(
+          ownerPubkey: owner,
+          wrapId: wrap,
+          outgoingId: outgoingId,
+          requestBody: body,
+          proofJson: proof,
+          expiresAt: 1000,
+          ackWatchUntil: 50,
+        );
+        expect((await dao.find(owner, wrap))!.ackWatchUntil, equals(50));
+
+        await dao.keep(
+          ownerPubkey: owner,
+          wrapId: wrap,
+          outgoingId: outgoingId,
+          requestBody: body,
+          proofJson: proof,
+          expiresAt: 1000,
+          ackWatchUntil: 90,
+        );
+        expect((await dao.find(owner, wrap))!.ackWatchUntil, equals(90));
+
+        await keep();
+        expect(
+          (await dao.find(owner, wrap))!.ackWatchUntil,
+          equals(90),
+          reason: 'a keep without a watch leaves the deadline alone',
+        );
+      });
+    });
+
+    group('queued DM deletes', () {
+      test('deleting a queued DM drops its undelivered request, whichever '
+          'account owns it', () async {
+        await keep(ownerPubkey: otherOwner);
+        await database.outgoingDmsDao.deleteById(outgoingId);
+
+        expect(await dao.find(otherOwner, wrap), isNull);
+      });
+
+      test('keeps a delivered request of a deleted queued DM', () async {
+        await delivered();
+        await database.outgoingDmsDao.deleteById(outgoingId);
+
+        expect(await dao.find(owner, wrap), isNotNull);
+      });
+
+      test('deleting a conversation, or every row of an account, drops its '
+          'queued requests', () async {
+        await database.outgoingDmsDao.enqueue(
+          OutgoingDm(
+            id: outgoingId,
+            conversationId: 'conversation',
+            recipientPubkey: 'e' * 64,
+            content: 'hi',
+            createdAt: 1,
+            rumorEventJson: '{}',
+            recipientWrapStatus: OutgoingWrapStatus.pending,
+            selfWrapStatus: OutgoingWrapStatus.pending,
+            queuedAt: DateTime.utc(2026),
+            ownerPubkey: owner,
+          ),
+        );
+        await keep();
+        await database.outgoingDmsDao.deleteForConversation(
+          conversationId: 'conversation',
+          ownerPubkey: owner,
+        );
+        expect(await dao.find(owner, wrap), isNull);
+      });
+    });
+
     group('discardKept', () {
       test('deletes the undelivered requests of one queued DM', () async {
         await delivered(wrapId: secondWrap);
         await keep();
 
-        expect(await dao.discardKept(owner, outgoingId), equals(1));
+        expect(await dao.discardKept(outgoingId), equals(1));
 
         expect(await dao.find(owner, wrap), isNull);
         expect(await dao.find(owner, secondWrap), isNotNull);

@@ -4736,6 +4736,16 @@
             "default_dart": "const CustomExpression('0')",
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "ack_watch_until",
+            "getter_name": "ackWatchUntil",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -5430,7 +5440,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"dm_notify_requests\" (\"owner_pubkey\" TEXT NOT NULL, \"wrap_id\" TEXT NOT NULL, \"outgoing_id\" TEXT NULL, \"request_body\" TEXT NOT NULL, \"proof_json\" TEXT NOT NULL, \"expires_at\" INTEGER NOT NULL, \"delivered\" INTEGER NOT NULL DEFAULT 0 CHECK (\"delivered\" IN (0, 1)), \"divine_acked\" INTEGER NOT NULL DEFAULT 0 CHECK (\"divine_acked\" IN (0, 1)), \"attempts\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"owner_pubkey\", \"wrap_id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_notify_requests\" (\"owner_pubkey\" TEXT NOT NULL, \"wrap_id\" TEXT NOT NULL, \"outgoing_id\" TEXT NULL, \"request_body\" TEXT NOT NULL, \"proof_json\" TEXT NOT NULL, \"expires_at\" INTEGER NOT NULL, \"delivered\" INTEGER NOT NULL DEFAULT 0 CHECK (\"delivered\" IN (0, 1)), \"divine_acked\" INTEGER NOT NULL DEFAULT 0 CHECK (\"divine_acked\" IN (0, 1)), \"attempts\" INTEGER NOT NULL DEFAULT 0, \"ack_watch_until\" INTEGER NULL, PRIMARY KEY (\"owner_pubkey\", \"wrap_id\"));"
         }
       ]
     },

@@ -221,6 +221,20 @@ abstract interface class DmNotifyClient {
   });
 }
 
+/// Whether alerts may be asked for right now.
+enum DmNotifyStatus {
+  /// On: requests are built and sent.
+  enabled,
+
+  /// Off for good, by the switch or because the account is a protected
+  /// minor: nothing is built, and a stored request is dropped unsent.
+  disabled,
+
+  /// Not known yet, for example before the switch's stored value is loaded:
+  /// nothing is built, and a stored request waits for a later start.
+  unknown,
+}
+
 /// Where and whether a [DmNotifyClient] asks for recipient alerts.
 class DmNotifyConfig {
   /// Creates the notify wiring for one environment.
@@ -228,7 +242,7 @@ class DmNotifyConfig {
     required this.client,
     required this.url,
     required this.relayUrl,
-    required this.isEnabled,
+    required this.status,
   });
 
   /// Sends the requests.
@@ -241,6 +255,6 @@ class DmNotifyConfig {
   /// that relay can alert the recipient.
   final String relayUrl;
 
-  /// Sampled per send, so the switch applies without a rebuild.
-  final bool Function() isEnabled;
+  /// Sampled per send and per post, so a change applies without a rebuild.
+  final DmNotifyStatus Function() status;
 }
