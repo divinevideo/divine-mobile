@@ -349,7 +349,11 @@ class BackSwipeGesture {
   final Duration closeDuration;
 
   /// The finger has moved [delta] screen widths towards closing.
+  ///
+  /// Once the route is popped or covered, the finger no longer moves it: a
+  /// pop's own closing transition must run to the end to remove the route.
   void dragUpdate(double delta) {
+    if (!isCurrent()) return;
     controller.value -= delta;
   }
 

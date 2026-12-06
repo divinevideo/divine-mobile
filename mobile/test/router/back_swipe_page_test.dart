@@ -37,6 +37,8 @@ const _gridPage = MaterialPage<void>(key: ValueKey('grid'), child: _Grid());
 
 const _playerPage = BackSwipePage(key: ValueKey('player'), child: _Player());
 
+const _coverPage = BackSwipePage(key: ValueKey('cover'), child: _Above());
+
 /// A page that fades in and out, as `fadeUpwardsPage` builds.
 final _fadePage = CustomTransitionPage<void>(
   key: const ValueKey('fade'),
@@ -208,5 +210,83 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     );
+
+    group('when the pages change during a swipe', () {
+      Future<TestGesture> dragBy(WidgetTester tester, double by) async {
+        final gesture = await tester.startGesture(const Offset(200, 400));
+        for (var moved = 0.0; moved < by; moved += 10) {
+          await gesture.moveBy(const Offset(10, 0));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        // The first 20 are the touch slop, which moves nothing.
+        expect(openness(tester), closeTo(1 - (by - 20) / 400, 0.001));
+        return gesture;
+      }
+
+      testWidgets(
+        'finishes closing a page popped while it is dragged',
+        (tester) async {
+          await pumpPlayer(tester);
+          final gesture = await dragBy(tester, 100);
+
+          pages.value = [_gridPage];
+          await tester.pump();
+          for (var moved = 0.0; moved < 60; moved += 10) {
+            await gesture.moveBy(const Offset(10, 0));
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          await gesture.up();
+          await tester.pumpAndSettle();
+
+          expect(find.byType(_Player, skipOffstage: false), findsNothing);
+          expect(gridCovered(tester), equals(0));
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        'stops following the finger once a page opens over it',
+        (tester) async {
+          await pumpPlayer(tester);
+          final gesture = await dragBy(tester, 100);
+
+          pages.value = [_gridPage, _playerPage, _coverPage];
+          await tester.pump();
+          final covered = openness(tester);
+          for (var moved = 0.0; moved < 60; moved += 10) {
+            await gesture.moveBy(const Offset(10, 0));
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(openness(tester), equals(covered));
+
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(closedPages, equals(0));
+          expect(openness(tester), equals(1));
+          expect(find.byType(_Above), findsOneWidget);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
+        "ends the navigator's user gesture when the page goes away",
+        (tester) async {
+          await pumpPlayer(tester);
+          final navigator = tester.state<NavigatorState>(
+            find.byType(Navigator),
+          );
+          final gesture = await dragBy(tester, 100);
+          expect(navigator.userGestureInProgress, isTrue);
+
+          pages.value = [_gridPage];
+          await tester.pumpAndSettle();
+
+          expect(find.byType(_Player, skipOffstage: false), findsNothing);
+          expect(navigator.userGestureInProgress, isFalse);
+          await gesture.up();
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+    });
   });
 }
