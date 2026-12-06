@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:content_blocklist_repository/src/blocklist_change.dart';
 import 'package:content_policy/content_policy.dart';
@@ -843,16 +844,9 @@ class ContentBlocklistRepository {
   /// Serializes read–merge–publish and explicit refresh work so concurrent
   /// edits and retries cannot interleave across relay awaits.
   Future<T> _enqueueSyncWork<T>(Future<T> Function() work) {
-    final completer = Completer<T>();
-    final next = _publishQueue.then((_) async {
-      try {
-        completer.complete(await work());
-      } on Object catch (error, stackTrace) {
-        completer.completeError(error, stackTrace);
-      }
-    });
-    _publishQueue = next.catchError((Object _) {});
-    return completer.future;
+    final next = _publishQueue.then((_) => work());
+    _publishQueue = next.then<void>((_) {});
+    return next;
   }
 
   /// Publish our mute list to Nostr as a NIP-51 kind 10000 event.
@@ -1076,10 +1070,9 @@ class ContentBlocklistRepository {
   /// arrives as a timeout rather than as an empty answer.
   Future<bool> _refreshLatestOwnMuteList(
     NostrClient nostrClient, {
-    String? ownerPubkey,
+    required String ownerPubkey,
   }) async {
-    final ourPubkey = ownerPubkey ?? _ourPubkey;
-    if (ourPubkey == null) return false;
+    final ourPubkey = ownerPubkey;
 
     final result = await nostrClient.queryEventsDetailed([
       Filter(authors: [ourPubkey], kinds: const [10000]),
@@ -1557,10 +1550,7 @@ class ContentBlocklistRepository {
         retiredPendingUnblock = true;
       }
       if (addedBlock || removedPendingUnblock) {
-        final recordedAt = _pendingBlocks[pubkey];
-        if (recordedAt == null || recordedAt < now) {
-          _pendingBlocks[pubkey] = now;
-        }
+        _pendingBlocks[pubkey] = math.max(_pendingBlocks[pubkey] ?? now, now);
         _pendingBlockRevisions[pubkey] = ++_intentRevision;
         recordedPendingBlock = true;
       }
@@ -2122,10 +2112,7 @@ class ContentBlocklistRepository {
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       for (final pubkey in relayBlocks) {
         if (!_pendingUnblocks.containsKey(pubkey)) {
-          final recordedAt = _pendingBlocks[pubkey];
-          if (recordedAt == null || recordedAt < now) {
-            _pendingBlocks[pubkey] = now;
-          }
+          _pendingBlocks[pubkey] = math.max(_pendingBlocks[pubkey] ?? now, now);
           _pendingBlockRevisions[pubkey] = ++_intentRevision;
         }
       }
@@ -2294,7 +2281,6 @@ class ContentBlocklistRepository {
     if (_ourPubkey != null && ourPubkey != _ourPubkey) return;
     final createdAt = event.createdAt;
     final latestEvent = _latestOwnMuteListEvent;
-    final latestSeen = _latestMuteListEventCreatedAtByAuthor[ourPubkey];
 
     if (latestEvent != null) {
       if (isOwnPublish) {
@@ -2312,14 +2298,6 @@ class ContentBlocklistRepository {
           return;
         }
       }
-    } else if (latestSeen != null && createdAt < latestSeen) {
-      Log.debug(
-        'Ignoring stale own mute list event '
-        '(createdAt=$createdAt < latestSeen=$latestSeen)',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-      return;
     }
 
     _latestMuteListEventCreatedAtByAuthor[ourPubkey] = createdAt;

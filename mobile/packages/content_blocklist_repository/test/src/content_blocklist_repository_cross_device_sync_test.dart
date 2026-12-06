@@ -471,5 +471,158 @@ void main() {
         );
       },
     );
+
+    test(
+      'ignores corrupt pending_blocks JSON on startup without throwing',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'pending_blocks.$ourPubkey': '{not valid json',
+        });
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+
+        expect(repo.isBlocked(targetA), isTrue);
+        expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
+      },
+    );
+
+    test(
+      'reconciles overlapping pending blocks and unblocks by latest timestamp',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA, targetB]),
+          'pending_blocks.$ourPubkey': jsonEncode({
+            targetA: 1000,
+            targetB: 2000,
+          }),
+          'pending_unblocks.$ourPubkey': jsonEncode({
+            targetA: 2000, // newer unblock wins
+            targetB: 1000, // newer block wins
+          }),
+        });
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+
+        expect(repo.isBlocked(targetA), isFalse);
+        expect(repo.isBlocked(targetB), isTrue);
+        expect(
+          repo.publishableBlockedPubkeysForAccount(ourPubkey),
+          equals({targetB}),
+        );
+      },
+    );
+
+    test(
+      'refreshOwnMuteList flushes pending local blocks once relays settle',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'pending_blocks.$ourPubkey': jsonEncode({targetA: 1000}),
+        });
+        // Relays are unreachable during startup so the pending block remains
+        // queued until refreshOwnMuteList runs after connectivity returns.
+        stubMuteRead(timedOut: true);
+
+        final published = <Event>[];
+        stubSigningAndPublishing(
+          onPublish: (event) async {
+            published.add(event);
+            return PublishSuccess(event: event);
+          },
+        );
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        expect(published, isEmpty);
+
+        stubMuteRead(events: [buildOwnMuteList(createdAt: 500)]);
+        expect(await repo.refreshOwnMuteList(), isTrue);
+        expect(published, hasLength(1));
+        expect(
+          published.single.tags.any(
+            (t) => t.length >= 2 && t[0] == 'p' && t[1] == targetA,
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'refreshOwnMuteList returns false when relay query throws',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+        });
+        when(
+          () => mockClient.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenThrow(StateError('relay offline'));
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        expect(await repo.refreshOwnMuteList(), isFalse);
+      },
+    );
+
+    test(
+      'publishableBlockedPubkeysForAccount gates stale cache until reconciled',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA, targetB]),
+          'pending_blocks.$ourPubkey': jsonEncode({targetB: 1000}),
+        });
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+
+        // Empty or mismatched account returns empty / false.
+        expect(repo.hasReconciledOwnListForAccount(''), isFalse);
+        expect(repo.hasReconciledOwnListForAccount(otherAccount), isFalse);
+        expect(repo.publishableBlockedPubkeysForAccount(''), isEmpty);
+        expect(repo.publishableBlockedPubkeysForAccount(otherAccount), isEmpty);
+
+        // Before own-list reconciliation: only explicit pending block targetB
+        // is publishable; cached-only targetA is withheld.
+        expect(repo.hasReconciledOwnListForAccount(ourPubkey), isFalse);
+        expect(
+          repo.publishableBlockedPubkeysForAccount(ourPubkey),
+          equals({targetB}),
+        );
+
+        // Once reconciled with a relay event confirming targetA + targetB,
+        // both are publishable and reconciled flips to true.
+        stubMuteRead(
+          events: [
+            buildOwnMuteList(pubkeys: [targetA]),
+          ],
+        );
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        expect(await repo.refreshOwnMuteList(), isTrue);
+
+        expect(repo.hasReconciledOwnListForAccount(ourPubkey), isTrue);
+        expect(
+          repo.publishableBlockedPubkeysForAccount(ourPubkey),
+          equals({targetA, targetB}),
+        );
+      },
+    );
   });
 }
