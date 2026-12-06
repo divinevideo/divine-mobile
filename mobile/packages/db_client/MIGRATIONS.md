@@ -702,10 +702,12 @@ handoff cannot bring it back, and the account publishes the hashes as
 `beforeOpen` repair probe, and is copied by salvage: a revocation not yet
 published has no other copy.
 
-Version 42 also adds nullable `outgoing_dms.recipient_notify_proof_json`: the
-NIP-98 notify proof the ephemeral key of the kept unconfirmed recipient wrap
-signed, so a retry that sends that same wrap again can still ask the relay to
-alert the recipient. It is written and cleared together with
-`unconfirmed_recipient_wrap_json`, and cleared when the recipient wrap is
-marked sent. It is added through the versioned-column step and listed in the
-`beforeOpen` repair probe.
+Version 42 also adds the `dm_notify_requests` table: the retry state of the
+request a sender posts so the Divine relay alerts the recipient of one outgoing
+gift wrap, keyed by owner and wrap id. Each row keeps the exact request body
+and the NIP-98 proof the wrap's ephemeral key signed, the queued DM it was built
+for, whether the delivery was finalized and the relay acknowledged the wrap, the
+attempt count, and an expiry inside the relay's proof lifetime. The rows are
+credentials, deleted on expiry by the startup cleanup and with an account's push
+tickets. The table is created by the same upgrade step, is in the `beforeOpen`
+repair probe, and is dropped by salvage: losing it costs alerts, never messages.

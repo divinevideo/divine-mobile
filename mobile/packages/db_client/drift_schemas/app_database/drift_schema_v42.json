@@ -2693,16 +2693,6 @@
             "default_dart": "const CustomExpression('0')",
             "default_client_dart": null,
             "dsl_features": []
-          },
-          {
-            "name": "recipient_notify_proof_json",
-            "getter_name": "recipientNotifyProofJson",
-            "moor_type": "string",
-            "nullable": true,
-            "customConstraints": null,
-            "default_dart": null,
-            "default_client_dart": null,
-            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -4643,6 +4633,122 @@
     },
     {
       "id": 44,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "dm_notify_requests",
+        "was_declared_in_moor": false,
+        "columns": [
+          {
+            "name": "owner_pubkey",
+            "getter_name": "ownerPubkey",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "wrap_id",
+            "getter_name": "wrapId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "outgoing_id",
+            "getter_name": "outgoingId",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "request_body",
+            "getter_name": "requestBody",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "proof_json",
+            "getter_name": "proofJson",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "expires_at",
+            "getter_name": "expiresAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "delivered",
+            "getter_name": "delivered",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"delivered\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"delivered\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "divine_acked",
+            "getter_name": "divineAcked",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"divine_acked\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"divine_acked\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "attempts",
+            "getter_name": "attempts",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": null,
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "explicit_pk": [
+          "owner_pubkey",
+          "wrap_id"
+        ]
+      }
+    },
+    {
+      "id": 45,
       "references": [
         0
       ],
@@ -4656,7 +4762,7 @@
       }
     },
     {
-      "id": 45,
+      "id": 46,
       "references": [
         2
       ],
@@ -4670,7 +4776,7 @@
       }
     },
     {
-      "id": 46,
+      "id": 47,
       "references": [
         2
       ],
@@ -4684,7 +4790,7 @@
       }
     },
     {
-      "id": 47,
+      "id": 48,
       "references": [
         2
       ],
@@ -4698,7 +4804,7 @@
       }
     },
     {
-      "id": 48,
+      "id": 49,
       "references": [
         4
       ],
@@ -4712,7 +4818,7 @@
       }
     },
     {
-      "id": 49,
+      "id": 50,
       "references": [
         4
       ],
@@ -4726,7 +4832,7 @@
       }
     },
     {
-      "id": 50,
+      "id": 51,
       "references": [
         4
       ],
@@ -4740,7 +4846,7 @@
       }
     },
     {
-      "id": 51,
+      "id": 52,
       "references": [
         5
       ],
@@ -4754,7 +4860,7 @@
       }
     },
     {
-      "id": 52,
+      "id": 53,
       "references": [
         5
       ],
@@ -4768,7 +4874,7 @@
       }
     },
     {
-      "id": 53,
+      "id": 54,
       "references": [
         6
       ],
@@ -4782,7 +4888,7 @@
       }
     },
     {
-      "id": 54,
+      "id": 55,
       "references": [
         6
       ],
@@ -4796,7 +4902,7 @@
       }
     },
     {
-      "id": 55,
+      "id": 56,
       "references": [
         6
       ],
@@ -4810,7 +4916,7 @@
       }
     },
     {
-      "id": 56,
+      "id": 57,
       "references": [
         7
       ],
@@ -4824,7 +4930,7 @@
       }
     },
     {
-      "id": 57,
+      "id": 58,
       "references": [
         7
       ],
@@ -4838,7 +4944,7 @@
       }
     },
     {
-      "id": 58,
+      "id": 59,
       "references": [
         7
       ],
@@ -4852,7 +4958,7 @@
       }
     },
     {
-      "id": 59,
+      "id": 60,
       "references": [
         8
       ],
@@ -4866,7 +4972,7 @@
       }
     },
     {
-      "id": 60,
+      "id": 61,
       "references": [
         8
       ],
@@ -4880,7 +4986,7 @@
       }
     },
     {
-      "id": 61,
+      "id": 62,
       "references": [
         32
       ],
@@ -4894,7 +5000,7 @@
       }
     },
     {
-      "id": 62,
+      "id": 63,
       "references": [
         33
       ],
@@ -4908,7 +5014,7 @@
       }
     },
     {
-      "id": 63,
+      "id": 64,
       "references": [
         34
       ],
@@ -5090,7 +5196,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"outgoing_dms\" (\"id\" TEXT NOT NULL, \"conversation_id\" TEXT NOT NULL, \"recipient_pubkey\" TEXT NOT NULL, \"content\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"rumor_event_json\" TEXT NOT NULL, \"message_kind\" INTEGER NOT NULL DEFAULT 14, \"reply_to_id\" TEXT NULL, \"recipient_wrap_status\" TEXT NOT NULL, \"self_wrap_status\" TEXT NOT NULL, \"recipient_wrap_event_id\" TEXT NULL, \"self_wrap_event_id\" TEXT NULL, \"retry_count\" INTEGER NOT NULL DEFAULT 0, \"recipient_wrap_last_error\" TEXT NULL, \"self_wrap_last_error\" TEXT NULL, \"last_attempt_at\" INTEGER NULL, \"queued_at\" INTEGER NOT NULL, \"owner_pubkey\" TEXT NOT NULL, \"send_batch_id\" TEXT NULL, \"environment\" TEXT NULL, \"unconfirmed_recipient_wrap_json\" TEXT NULL, \"skip_nip04_fallback\" INTEGER NOT NULL DEFAULT 0 CHECK (\"skip_nip04_fallback\" IN (0, 1)), \"is_video_share\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_video_share\" IN (0, 1)), \"recipient_notify_proof_json\" TEXT NULL, PRIMARY KEY (\"id\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"outgoing_dms\" (\"id\" TEXT NOT NULL, \"conversation_id\" TEXT NOT NULL, \"recipient_pubkey\" TEXT NOT NULL, \"content\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"rumor_event_json\" TEXT NOT NULL, \"message_kind\" INTEGER NOT NULL DEFAULT 14, \"reply_to_id\" TEXT NULL, \"recipient_wrap_status\" TEXT NOT NULL, \"self_wrap_status\" TEXT NOT NULL, \"recipient_wrap_event_id\" TEXT NULL, \"self_wrap_event_id\" TEXT NULL, \"retry_count\" INTEGER NOT NULL DEFAULT 0, \"recipient_wrap_last_error\" TEXT NULL, \"self_wrap_last_error\" TEXT NULL, \"last_attempt_at\" INTEGER NULL, \"queued_at\" INTEGER NOT NULL, \"owner_pubkey\" TEXT NOT NULL, \"send_batch_id\" TEXT NULL, \"environment\" TEXT NULL, \"unconfirmed_recipient_wrap_json\" TEXT NULL, \"skip_nip04_fallback\" INTEGER NOT NULL DEFAULT 0 CHECK (\"skip_nip04_fallback\" IN (0, 1)), \"is_video_share\" INTEGER NOT NULL DEFAULT 0 CHECK (\"is_video_share\" IN (0, 1)), PRIMARY KEY (\"id\"));"
         }
       ]
     },
@@ -5316,6 +5422,15 @@
         {
           "dialect": "sqlite",
           "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_ticket_revocations\" (\"owner_pubkey\" TEXT NOT NULL, \"ticket_hash\" TEXT NOT NULL, \"revoked_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"ticket_hash\"));"
+        }
+      ]
+    },
+    {
+      "name": "dm_notify_requests",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_notify_requests\" (\"owner_pubkey\" TEXT NOT NULL, \"wrap_id\" TEXT NOT NULL, \"outgoing_id\" TEXT NULL, \"request_body\" TEXT NOT NULL, \"proof_json\" TEXT NOT NULL, \"expires_at\" INTEGER NOT NULL, \"delivered\" INTEGER NOT NULL DEFAULT 0 CHECK (\"delivered\" IN (0, 1)), \"divine_acked\" INTEGER NOT NULL DEFAULT 0 CHECK (\"divine_acked\" IN (0, 1)), \"attempts\" INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (\"owner_pubkey\", \"wrap_id\"));"
         }
       ]
     },

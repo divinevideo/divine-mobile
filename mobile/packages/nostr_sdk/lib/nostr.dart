@@ -264,6 +264,17 @@ class Nostr {
     );
   }
 
+  /// See [RelayPool.watchAcceptance].
+  Future<bool> watchAcceptance({
+    required String eventId,
+    required String relayUrl,
+    required Duration within,
+  }) => _pool.watchAcceptance(
+    eventId: eventId,
+    relayUrl: relayUrl,
+    within: within,
+  );
+
   void checkEventSign(Event event) {
     if (StringUtil.isBlank(event.sig)) {
       throw StateError("Event is not signed");

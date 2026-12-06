@@ -140,4 +140,9 @@ abstract class DmRepositoryReportableSites {
   /// routine in the dashboard, that is the finding, not noise to suppress.
   static const String pendingDecryptExhausted =
       'retryPendingDecryptions.exhausted';
+
+  /// Detached DM alert work threw a programming error. Reported as a bare
+  /// type: the request carries a push ticket and a signed proof.
+  static const String recipientAlertUnexpectedFailure =
+      'recipientAlert.unexpectedFailure';
 }

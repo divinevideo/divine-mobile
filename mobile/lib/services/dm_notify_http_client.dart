@@ -63,13 +63,18 @@ class DmNotifyHttpClient implements DmNotifyClient {
 /// The DM notify wiring for [environment]: its relay's HTTP origin, which
 /// signs and serves the endpoint, and the relay whose `OK` proves it stored a
 /// wrap.
+///
+/// Alerts are on while [isFlagOn] says so and [isRestricted] does not: a
+/// protected minor never asks for one, including for a request stored before
+/// the account became restricted.
 DmNotifyConfig dmNotifyConfigFor({
   required EnvironmentConfig environment,
   required DmNotifyClient client,
-  required bool Function() isEnabled,
+  required bool Function() isFlagOn,
+  required bool Function() isRestricted,
 }) => DmNotifyConfig(
   client: client,
   url: Uri.parse('${environment.eventPublishBaseUrl}$dmNotifyPath'),
   relayUrl: environment.relayUrl,
-  isEnabled: isEnabled,
+  isEnabled: () => isFlagOn() && !isRestricted(),
 );

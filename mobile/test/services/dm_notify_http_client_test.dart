@@ -91,7 +91,8 @@ void main() {
             return http.Response('', 200);
           }),
         ),
-        isEnabled: () => false,
+        isFlagOn: () => false,
+        isRestricted: () => false,
       );
 
       expect(config.url, Uri.parse('https://relay.divine.video/api/dm/notify'));
@@ -109,7 +110,8 @@ void main() {
             return http.Response('', 200);
           }),
         ),
-        isEnabled: () => true,
+        isFlagOn: () => true,
+        isRestricted: () => false,
       );
 
       expect(
@@ -117,6 +119,38 @@ void main() {
         Uri.parse('https://relay.staging.divine.video/api/dm/notify'),
       );
       expect(config.relayUrl, 'wss://relay.staging.divine.video');
+    });
+
+    group('isEnabled', () {
+      DmNotifyConfig configWith({
+        required bool flagOn,
+        required bool restricted,
+      }) => dmNotifyConfigFor(
+        environment: EnvironmentConfig.production,
+        client: DmNotifyHttpClient(
+          httpClient: MockClient((_) async => http.Response('', 200)),
+        ),
+        isFlagOn: () => flagOn,
+        isRestricted: () => restricted,
+      );
+
+      test('is on while the flag is on for an unrestricted account', () {
+        expect(
+          configWith(flagOn: true, restricted: false).isEnabled(),
+          isTrue,
+        );
+      });
+
+      test('is off for a protected minor, whatever the flag says', () {
+        expect(configWith(flagOn: true, restricted: true).isEnabled(), isFalse);
+      });
+
+      test('is off while the flag is off', () {
+        expect(
+          configWith(flagOn: false, restricted: false).isEnabled(),
+          isFalse,
+        );
+      });
     });
   });
 }

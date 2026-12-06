@@ -10,6 +10,27 @@ import 'package:nostr_sdk/event_kind.dart';
 /// The path of the relay endpoint that alerts a DM recipient.
 const dmNotifyPath = '/api/dm/notify';
 
+/// How long the Divine notify relay's `OK` for a recipient wrap is watched,
+/// from just before the wrap is published.
+///
+/// The same as `DmSendBudget.recipientOkConfirm`, the wait a send gives the
+/// recipient's relays, but on its own clock: the send settles about a second
+/// after the first relay answers, so a faster relay can end it before the
+/// Divine relay's `OK` arrives. Without that `OK` no alert is asked for.
+const Duration dmNotifyAckWindow = Duration(seconds: 10);
+
+/// The oldest notify proof the relay accepts, counted from its `created_at`.
+const Duration dmNotifyProofMaxAge = Duration(days: 7);
+
+/// How long after its proof was signed a request may still be sent or kept
+/// for a retry: a day inside [dmNotifyProofMaxAge], for clock skew.
+const Duration dmNotifyRequestLifetime = Duration(days: 6);
+
+/// Whether a send of a rumor of [kind] may ask for an alert: messages and
+/// files only, never reactions, deletions or ticket handoffs.
+bool dmNotifyAppliesToKind(int kind) =>
+    kind == EventKind.privateDirectMessage || kind == EventKind.fileMessage;
+
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
 
 /// The exact bytes of a notify request body:
@@ -95,10 +116,84 @@ String? dmNotifyPayloadOf(Event proof) {
   return null;
 }
 
-/// The `Authorization` header value for [proof]:
-/// `Nostr <base64 of the signed event JSON>`.
-String dmNotifyAuthorization(Event proof) =>
-    'Nostr ${base64Encode(utf8.encode(jsonEncode(proof.toJson())))}';
+/// The exact notify request for one recipient wrap: the body bytes and the
+/// NIP-98 proof the wrap's ephemeral key signed over them.
+///
+/// A credential: the body carries the recipient's push ticket, and the proof
+/// authorizes the request until the relay's proof age runs out. [toString]
+/// prints neither.
+class DmNotifyRequest {
+  const DmNotifyRequest._({
+    required this.wrapId,
+    required this.body,
+    required this.proofJson,
+    required int proofCreatedAt,
+    required String proofPubkey,
+  }) : _proofCreatedAt = proofCreatedAt,
+       _proofPubkey = proofPubkey;
+
+  /// The request for [wrap], signed as [proof] over [body].
+  factory DmNotifyRequest.signed({
+    required Event wrap,
+    required Event proof,
+    required String body,
+  }) => DmNotifyRequest._(
+    wrapId: wrap.id,
+    body: body,
+    proofJson: jsonEncode(proof.toJson()),
+    proofCreatedAt: proof.createdAt,
+    proofPubkey: proof.pubkey,
+  );
+
+  /// The request kept for wrap [wrapId], or `null` when [proofJson] no longer
+  /// reads as a signed event.
+  static DmNotifyRequest? stored({
+    required String wrapId,
+    required String body,
+    required String proofJson,
+  }) {
+    try {
+      final proof = Event.fromJson(
+        jsonDecode(proofJson) as Map<String, dynamic>,
+      );
+      return DmNotifyRequest._(
+        wrapId: wrapId,
+        body: body,
+        proofJson: proofJson,
+        proofCreatedAt: proof.createdAt,
+        proofPubkey: proof.pubkey,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  /// The recipient gift wrap the request names.
+  final String wrapId;
+
+  /// The exact request body.
+  final String body;
+
+  /// The signed proof, exactly as stored.
+  final String proofJson;
+
+  final int _proofCreatedAt;
+  final String _proofPubkey;
+
+  /// The `Authorization` header: `Nostr <base64 of [proofJson]>`.
+  String get authorization => 'Nostr ${base64Encode(utf8.encode(proofJson))}';
+
+  /// Unix seconds after which the request is no longer sent:
+  /// [dmNotifyRequestLifetime] after the proof was signed.
+  int get expiresAt => _proofCreatedAt + dmNotifyRequestLifetime.inSeconds;
+
+  /// Whether this is the request for [wrap], signed with its key.
+  bool belongsTo(Event wrap) =>
+      wrap.id == wrapId && wrap.pubkey == _proofPubkey;
+
+  @override
+  String toString() => 'DmNotifyRequest(<redacted>)';
+}
 
 /// How one notify request ended.
 enum DmNotifyOutcome {

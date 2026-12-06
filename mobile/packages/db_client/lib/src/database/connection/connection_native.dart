@@ -390,6 +390,10 @@ const tablesDroppedBySalvage = <String>[
   // Rebuilt from the same DM history: every ticket travels inside a 1:1
   // rumor, the owner's own self-copies included.
   'dm_push_tickets',
+  // DM alert retry state: credentials for one alert each, worth less than a
+  // copy of a ticket a damaged file may expose. Losing it costs an alert,
+  // never a message.
+  'dm_notify_requests',
   // Watch history. SharedPreferences holds the recent part, which is all the
   // feed looks at.
   'seen_videos',

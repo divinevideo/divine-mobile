@@ -10955,15 +10955,6 @@ class OutgoingDms extends Table with TableInfo<OutgoingDms, OutgoingDmsData> {
     $customConstraints: 'NOT NULL DEFAULT 0 CHECK (is_video_share IN (0, 1))',
     defaultValue: const CustomExpression('0'),
   );
-  late final GeneratedColumn<String> recipientNotifyProofJson =
-      GeneratedColumn<String>(
-        'recipient_notify_proof_json',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-        $customConstraints: 'NULL',
-      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10989,7 +10980,6 @@ class OutgoingDms extends Table with TableInfo<OutgoingDms, OutgoingDmsData> {
     unconfirmedRecipientWrapJson,
     skipNip04Fallback,
     isVideoShare,
-    recipientNotifyProofJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -11094,10 +11084,6 @@ class OutgoingDms extends Table with TableInfo<OutgoingDms, OutgoingDmsData> {
         DriftSqlType.int,
         data['${effectivePrefix}is_video_share'],
       )!,
-      recipientNotifyProofJson: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}recipient_notify_proof_json'],
-      ),
     );
   }
 
@@ -11136,7 +11122,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
   final String? unconfirmedRecipientWrapJson;
   final int skipNip04Fallback;
   final int isVideoShare;
-  final String? recipientNotifyProofJson;
   const OutgoingDmsData({
     required this.id,
     required this.conversationId,
@@ -11161,7 +11146,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
     this.unconfirmedRecipientWrapJson,
     required this.skipNip04Fallback,
     required this.isVideoShare,
-    this.recipientNotifyProofJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -11211,11 +11195,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
     }
     map['skip_nip04_fallback'] = Variable<int>(skipNip04Fallback);
     map['is_video_share'] = Variable<int>(isVideoShare);
-    if (!nullToAbsent || recipientNotifyProofJson != null) {
-      map['recipient_notify_proof_json'] = Variable<String>(
-        recipientNotifyProofJson,
-      );
-    }
     return map;
   }
 
@@ -11263,9 +11242,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
           : Value(unconfirmedRecipientWrapJson),
       skipNip04Fallback: Value(skipNip04Fallback),
       isVideoShare: Value(isVideoShare),
-      recipientNotifyProofJson: recipientNotifyProofJson == null && nullToAbsent
-          ? const Value.absent()
-          : Value(recipientNotifyProofJson),
     );
   }
 
@@ -11308,9 +11284,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
       ),
       skipNip04Fallback: serializer.fromJson<int>(json['skipNip04Fallback']),
       isVideoShare: serializer.fromJson<int>(json['isVideoShare']),
-      recipientNotifyProofJson: serializer.fromJson<String?>(
-        json['recipientNotifyProofJson'],
-      ),
     );
   }
   @override
@@ -11344,9 +11317,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
       ),
       'skipNip04Fallback': serializer.toJson<int>(skipNip04Fallback),
       'isVideoShare': serializer.toJson<int>(isVideoShare),
-      'recipientNotifyProofJson': serializer.toJson<String?>(
-        recipientNotifyProofJson,
-      ),
     };
   }
 
@@ -11374,7 +11344,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
     Value<String?> unconfirmedRecipientWrapJson = const Value.absent(),
     int? skipNip04Fallback,
     int? isVideoShare,
-    Value<String?> recipientNotifyProofJson = const Value.absent(),
   }) => OutgoingDmsData(
     id: id ?? this.id,
     conversationId: conversationId ?? this.conversationId,
@@ -11411,9 +11380,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
         : this.unconfirmedRecipientWrapJson,
     skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
     isVideoShare: isVideoShare ?? this.isVideoShare,
-    recipientNotifyProofJson: recipientNotifyProofJson.present
-        ? recipientNotifyProofJson.value
-        : this.recipientNotifyProofJson,
   );
   OutgoingDmsData copyWithCompanion(OutgoingDmsCompanion data) {
     return OutgoingDmsData(
@@ -11476,9 +11442,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
       isVideoShare: data.isVideoShare.present
           ? data.isVideoShare.value
           : this.isVideoShare,
-      recipientNotifyProofJson: data.recipientNotifyProofJson.present
-          ? data.recipientNotifyProofJson.value
-          : this.recipientNotifyProofJson,
     );
   }
 
@@ -11509,8 +11472,7 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
             'unconfirmedRecipientWrapJson: $unconfirmedRecipientWrapJson, ',
           )
           ..write('skipNip04Fallback: $skipNip04Fallback, ')
-          ..write('isVideoShare: $isVideoShare, ')
-          ..write('recipientNotifyProofJson: $recipientNotifyProofJson')
+          ..write('isVideoShare: $isVideoShare')
           ..write(')'))
         .toString();
   }
@@ -11540,7 +11502,6 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
     unconfirmedRecipientWrapJson,
     skipNip04Fallback,
     isVideoShare,
-    recipientNotifyProofJson,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -11569,8 +11530,7 @@ class OutgoingDmsData extends DataClass implements Insertable<OutgoingDmsData> {
           other.unconfirmedRecipientWrapJson ==
               this.unconfirmedRecipientWrapJson &&
           other.skipNip04Fallback == this.skipNip04Fallback &&
-          other.isVideoShare == this.isVideoShare &&
-          other.recipientNotifyProofJson == this.recipientNotifyProofJson);
+          other.isVideoShare == this.isVideoShare);
 }
 
 class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
@@ -11597,7 +11557,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
   final Value<String?> unconfirmedRecipientWrapJson;
   final Value<int> skipNip04Fallback;
   final Value<int> isVideoShare;
-  final Value<String?> recipientNotifyProofJson;
   final Value<int> rowid;
   const OutgoingDmsCompanion({
     this.id = const Value.absent(),
@@ -11623,7 +11582,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
     this.unconfirmedRecipientWrapJson = const Value.absent(),
     this.skipNip04Fallback = const Value.absent(),
     this.isVideoShare = const Value.absent(),
-    this.recipientNotifyProofJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   OutgoingDmsCompanion.insert({
@@ -11650,7 +11608,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
     this.unconfirmedRecipientWrapJson = const Value.absent(),
     this.skipNip04Fallback = const Value.absent(),
     this.isVideoShare = const Value.absent(),
-    this.recipientNotifyProofJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        conversationId = Value(conversationId),
@@ -11686,7 +11643,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
     Expression<String>? unconfirmedRecipientWrapJson,
     Expression<int>? skipNip04Fallback,
     Expression<int>? isVideoShare,
-    Expression<String>? recipientNotifyProofJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11717,8 +11673,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
         'unconfirmed_recipient_wrap_json': unconfirmedRecipientWrapJson,
       if (skipNip04Fallback != null) 'skip_nip04_fallback': skipNip04Fallback,
       if (isVideoShare != null) 'is_video_share': isVideoShare,
-      if (recipientNotifyProofJson != null)
-        'recipient_notify_proof_json': recipientNotifyProofJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11747,7 +11701,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
     Value<String?>? unconfirmedRecipientWrapJson,
     Value<int>? skipNip04Fallback,
     Value<int>? isVideoShare,
-    Value<String?>? recipientNotifyProofJson,
     Value<int>? rowid,
   }) {
     return OutgoingDmsCompanion(
@@ -11776,8 +11729,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
           unconfirmedRecipientWrapJson ?? this.unconfirmedRecipientWrapJson,
       skipNip04Fallback: skipNip04Fallback ?? this.skipNip04Fallback,
       isVideoShare: isVideoShare ?? this.isVideoShare,
-      recipientNotifyProofJson:
-          recipientNotifyProofJson ?? this.recipientNotifyProofJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11862,11 +11813,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
     if (isVideoShare.present) {
       map['is_video_share'] = Variable<int>(isVideoShare.value);
     }
-    if (recipientNotifyProofJson.present) {
-      map['recipient_notify_proof_json'] = Variable<String>(
-        recipientNotifyProofJson.value,
-      );
-    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11901,7 +11847,6 @@ class OutgoingDmsCompanion extends UpdateCompanion<OutgoingDmsData> {
           )
           ..write('skipNip04Fallback: $skipNip04Fallback, ')
           ..write('isVideoShare: $isVideoShare, ')
-          ..write('recipientNotifyProofJson: $recipientNotifyProofJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -20845,6 +20790,481 @@ class DmPushTicketRevocationsCompanion
   }
 }
 
+class DmNotifyRequests extends Table
+    with TableInfo<DmNotifyRequests, DmNotifyRequestsData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  DmNotifyRequests(this.attachedDatabase, [this._alias]);
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> wrapId = GeneratedColumn<String>(
+    'wrap_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> outgoingId = GeneratedColumn<String>(
+    'outgoing_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
+  late final GeneratedColumn<String> requestBody = GeneratedColumn<String>(
+    'request_body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<String> proofJson = GeneratedColumn<String>(
+    'proof_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expires_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumn<int> delivered = GeneratedColumn<int>(
+    'delivered',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (delivered IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  late final GeneratedColumn<int> divineAcked = GeneratedColumn<int>(
+    'divine_acked',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (divine_acked IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  late final GeneratedColumn<int> attempts = GeneratedColumn<int>(
+    'attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerPubkey,
+    wrapId,
+    outgoingId,
+    requestBody,
+    proofJson,
+    expiresAt,
+    delivered,
+    divineAcked,
+    attempts,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dm_notify_requests';
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerPubkey, wrapId};
+  @override
+  DmNotifyRequestsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DmNotifyRequestsData(
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      )!,
+      wrapId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wrap_id'],
+      )!,
+      outgoingId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outgoing_id'],
+      ),
+      requestBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_body'],
+      )!,
+      proofJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}proof_json'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expires_at'],
+      )!,
+      delivered: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}delivered'],
+      )!,
+      divineAcked: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}divine_acked'],
+      )!,
+      attempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempts'],
+      )!,
+    );
+  }
+
+  @override
+  DmNotifyRequests createAlias(String alias) {
+    return DmNotifyRequests(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(owner_pubkey, wrap_id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class DmNotifyRequestsData extends DataClass
+    implements Insertable<DmNotifyRequestsData> {
+  final String ownerPubkey;
+  final String wrapId;
+  final String? outgoingId;
+  final String requestBody;
+  final String proofJson;
+  final int expiresAt;
+  final int delivered;
+  final int divineAcked;
+  final int attempts;
+  const DmNotifyRequestsData({
+    required this.ownerPubkey,
+    required this.wrapId,
+    this.outgoingId,
+    required this.requestBody,
+    required this.proofJson,
+    required this.expiresAt,
+    required this.delivered,
+    required this.divineAcked,
+    required this.attempts,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    map['wrap_id'] = Variable<String>(wrapId);
+    if (!nullToAbsent || outgoingId != null) {
+      map['outgoing_id'] = Variable<String>(outgoingId);
+    }
+    map['request_body'] = Variable<String>(requestBody);
+    map['proof_json'] = Variable<String>(proofJson);
+    map['expires_at'] = Variable<int>(expiresAt);
+    map['delivered'] = Variable<int>(delivered);
+    map['divine_acked'] = Variable<int>(divineAcked);
+    map['attempts'] = Variable<int>(attempts);
+    return map;
+  }
+
+  DmNotifyRequestsCompanion toCompanion(bool nullToAbsent) {
+    return DmNotifyRequestsCompanion(
+      ownerPubkey: Value(ownerPubkey),
+      wrapId: Value(wrapId),
+      outgoingId: outgoingId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(outgoingId),
+      requestBody: Value(requestBody),
+      proofJson: Value(proofJson),
+      expiresAt: Value(expiresAt),
+      delivered: Value(delivered),
+      divineAcked: Value(divineAcked),
+      attempts: Value(attempts),
+    );
+  }
+
+  factory DmNotifyRequestsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DmNotifyRequestsData(
+      ownerPubkey: serializer.fromJson<String>(json['ownerPubkey']),
+      wrapId: serializer.fromJson<String>(json['wrapId']),
+      outgoingId: serializer.fromJson<String?>(json['outgoingId']),
+      requestBody: serializer.fromJson<String>(json['requestBody']),
+      proofJson: serializer.fromJson<String>(json['proofJson']),
+      expiresAt: serializer.fromJson<int>(json['expiresAt']),
+      delivered: serializer.fromJson<int>(json['delivered']),
+      divineAcked: serializer.fromJson<int>(json['divineAcked']),
+      attempts: serializer.fromJson<int>(json['attempts']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerPubkey': serializer.toJson<String>(ownerPubkey),
+      'wrapId': serializer.toJson<String>(wrapId),
+      'outgoingId': serializer.toJson<String?>(outgoingId),
+      'requestBody': serializer.toJson<String>(requestBody),
+      'proofJson': serializer.toJson<String>(proofJson),
+      'expiresAt': serializer.toJson<int>(expiresAt),
+      'delivered': serializer.toJson<int>(delivered),
+      'divineAcked': serializer.toJson<int>(divineAcked),
+      'attempts': serializer.toJson<int>(attempts),
+    };
+  }
+
+  DmNotifyRequestsData copyWith({
+    String? ownerPubkey,
+    String? wrapId,
+    Value<String?> outgoingId = const Value.absent(),
+    String? requestBody,
+    String? proofJson,
+    int? expiresAt,
+    int? delivered,
+    int? divineAcked,
+    int? attempts,
+  }) => DmNotifyRequestsData(
+    ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+    wrapId: wrapId ?? this.wrapId,
+    outgoingId: outgoingId.present ? outgoingId.value : this.outgoingId,
+    requestBody: requestBody ?? this.requestBody,
+    proofJson: proofJson ?? this.proofJson,
+    expiresAt: expiresAt ?? this.expiresAt,
+    delivered: delivered ?? this.delivered,
+    divineAcked: divineAcked ?? this.divineAcked,
+    attempts: attempts ?? this.attempts,
+  );
+  DmNotifyRequestsData copyWithCompanion(DmNotifyRequestsCompanion data) {
+    return DmNotifyRequestsData(
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+      wrapId: data.wrapId.present ? data.wrapId.value : this.wrapId,
+      outgoingId: data.outgoingId.present
+          ? data.outgoingId.value
+          : this.outgoingId,
+      requestBody: data.requestBody.present
+          ? data.requestBody.value
+          : this.requestBody,
+      proofJson: data.proofJson.present ? data.proofJson.value : this.proofJson,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      delivered: data.delivered.present ? data.delivered.value : this.delivered,
+      divineAcked: data.divineAcked.present
+          ? data.divineAcked.value
+          : this.divineAcked,
+      attempts: data.attempts.present ? data.attempts.value : this.attempts,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmNotifyRequestsData(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('wrapId: $wrapId, ')
+          ..write('outgoingId: $outgoingId, ')
+          ..write('requestBody: $requestBody, ')
+          ..write('proofJson: $proofJson, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('delivered: $delivered, ')
+          ..write('divineAcked: $divineAcked, ')
+          ..write('attempts: $attempts')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerPubkey,
+    wrapId,
+    outgoingId,
+    requestBody,
+    proofJson,
+    expiresAt,
+    delivered,
+    divineAcked,
+    attempts,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DmNotifyRequestsData &&
+          other.ownerPubkey == this.ownerPubkey &&
+          other.wrapId == this.wrapId &&
+          other.outgoingId == this.outgoingId &&
+          other.requestBody == this.requestBody &&
+          other.proofJson == this.proofJson &&
+          other.expiresAt == this.expiresAt &&
+          other.delivered == this.delivered &&
+          other.divineAcked == this.divineAcked &&
+          other.attempts == this.attempts);
+}
+
+class DmNotifyRequestsCompanion extends UpdateCompanion<DmNotifyRequestsData> {
+  final Value<String> ownerPubkey;
+  final Value<String> wrapId;
+  final Value<String?> outgoingId;
+  final Value<String> requestBody;
+  final Value<String> proofJson;
+  final Value<int> expiresAt;
+  final Value<int> delivered;
+  final Value<int> divineAcked;
+  final Value<int> attempts;
+  final Value<int> rowid;
+  const DmNotifyRequestsCompanion({
+    this.ownerPubkey = const Value.absent(),
+    this.wrapId = const Value.absent(),
+    this.outgoingId = const Value.absent(),
+    this.requestBody = const Value.absent(),
+    this.proofJson = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.delivered = const Value.absent(),
+    this.divineAcked = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DmNotifyRequestsCompanion.insert({
+    required String ownerPubkey,
+    required String wrapId,
+    this.outgoingId = const Value.absent(),
+    required String requestBody,
+    required String proofJson,
+    required int expiresAt,
+    this.delivered = const Value.absent(),
+    this.divineAcked = const Value.absent(),
+    this.attempts = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerPubkey = Value(ownerPubkey),
+       wrapId = Value(wrapId),
+       requestBody = Value(requestBody),
+       proofJson = Value(proofJson),
+       expiresAt = Value(expiresAt);
+  static Insertable<DmNotifyRequestsData> custom({
+    Expression<String>? ownerPubkey,
+    Expression<String>? wrapId,
+    Expression<String>? outgoingId,
+    Expression<String>? requestBody,
+    Expression<String>? proofJson,
+    Expression<int>? expiresAt,
+    Expression<int>? delivered,
+    Expression<int>? divineAcked,
+    Expression<int>? attempts,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (wrapId != null) 'wrap_id': wrapId,
+      if (outgoingId != null) 'outgoing_id': outgoingId,
+      if (requestBody != null) 'request_body': requestBody,
+      if (proofJson != null) 'proof_json': proofJson,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (delivered != null) 'delivered': delivered,
+      if (divineAcked != null) 'divine_acked': divineAcked,
+      if (attempts != null) 'attempts': attempts,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DmNotifyRequestsCompanion copyWith({
+    Value<String>? ownerPubkey,
+    Value<String>? wrapId,
+    Value<String?>? outgoingId,
+    Value<String>? requestBody,
+    Value<String>? proofJson,
+    Value<int>? expiresAt,
+    Value<int>? delivered,
+    Value<int>? divineAcked,
+    Value<int>? attempts,
+    Value<int>? rowid,
+  }) {
+    return DmNotifyRequestsCompanion(
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      wrapId: wrapId ?? this.wrapId,
+      outgoingId: outgoingId ?? this.outgoingId,
+      requestBody: requestBody ?? this.requestBody,
+      proofJson: proofJson ?? this.proofJson,
+      expiresAt: expiresAt ?? this.expiresAt,
+      delivered: delivered ?? this.delivered,
+      divineAcked: divineAcked ?? this.divineAcked,
+      attempts: attempts ?? this.attempts,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (wrapId.present) {
+      map['wrap_id'] = Variable<String>(wrapId.value);
+    }
+    if (outgoingId.present) {
+      map['outgoing_id'] = Variable<String>(outgoingId.value);
+    }
+    if (requestBody.present) {
+      map['request_body'] = Variable<String>(requestBody.value);
+    }
+    if (proofJson.present) {
+      map['proof_json'] = Variable<String>(proofJson.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<int>(expiresAt.value);
+    }
+    if (delivered.present) {
+      map['delivered'] = Variable<int>(delivered.value);
+    }
+    if (divineAcked.present) {
+      map['divine_acked'] = Variable<int>(divineAcked.value);
+    }
+    if (attempts.present) {
+      map['attempts'] = Variable<int>(attempts.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DmNotifyRequestsCompanion(')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('wrapId: $wrapId, ')
+          ..write('outgoingId: $outgoingId, ')
+          ..write('requestBody: $requestBody, ')
+          ..write('proofJson: $proofJson, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('delivered: $delivered, ')
+          ..write('divineAcked: $divineAcked, ')
+          ..write('attempts: $attempts, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class DatabaseAtV42 extends GeneratedDatabase {
   DatabaseAtV42(QueryExecutor e) : super(e);
   late final Event event = Event(this);
@@ -20903,6 +21323,7 @@ class DatabaseAtV42 extends GeneratedDatabase {
   late final DmPushTickets dmPushTickets = DmPushTickets(this);
   late final DmPushTicketRevocations dmPushTicketRevocations =
       DmPushTicketRevocations(this);
+  late final DmNotifyRequests dmNotifyRequests = DmNotifyRequests(this);
   late final Index idxEventVerifiedCreatedAtV36 = Index(
     'idx_event_verified_created_at_v36',
     'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
@@ -21032,6 +21453,7 @@ class DatabaseAtV42 extends GeneratedDatabase {
     challengeRecords,
     dmPushTickets,
     dmPushTicketRevocations,
+    dmNotifyRequests,
     idxEventVerifiedCreatedAtV36,
     idxMetricsLoopCountV36,
     idxMetricsLikesV36,

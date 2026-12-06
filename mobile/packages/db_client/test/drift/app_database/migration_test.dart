@@ -572,8 +572,8 @@ void main() {
       );
     });
 
-    test('v42 gives a queued DM a place for its notify proof, keeping its '
-        'unconfirmed wrap', () async {
+    test('v42 adds an empty DM alert request table and keeps queued DMs '
+        'with their unconfirmed wrap', () async {
       final schema = await verifier.schemaAt(41);
       final rumorId = 'a' * 64;
       schema.rawDatabase.execute(
@@ -601,11 +601,10 @@ void main() {
 
       await verifier.migrateAndValidate(db, 42);
 
+      expect(await db.dmNotifyRequestsDao.deliveredFor('b' * 64), isEmpty);
       final row = await db.outgoingDmsDao.getById(rumorId);
-      expect(row!.recipientNotifyProofJson, isNull);
-      expect(row.unconfirmedRecipientWrapJson, '{"id":"wrap","kind":1059}');
+      expect(row!.unconfirmedRecipientWrapJson, '{"id":"wrap","kind":1059}');
       expect(row.content, 'queued before the upgrade');
-      expect(row.retryCount, 1);
     });
 
     test('a v41 target gains no push ticket table', () async {

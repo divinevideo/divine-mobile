@@ -132,6 +132,7 @@ const _v34Columns = <(String, String)>[
     ChallengeRecords,
     DmPushTicketEntries,
     DmPushTicketRevocations,
+    DmNotifyRequests,
   ],
   daos: [
     UserProfilesDao,
@@ -173,6 +174,7 @@ const _v34Columns = <(String, String)>[
     AccountSyncDao,
     ChallengeRecordsDao,
     DmPushTicketsDao,
+    DmNotifyRequestsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -886,7 +888,6 @@ class AppDatabase extends _$AppDatabase {
       ),
       (40, 'conversations', 'last_message_id', 'TEXT NULL'),
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
-      (42, 'outgoing_dms', 'recipient_notify_proof_json', 'TEXT NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
       if (version >= added) {
@@ -916,6 +917,9 @@ class AppDatabase extends _$AppDatabase {
     }
     if (!await _tableExists('dm_push_ticket_revocations')) {
       await migrator.createTable(dmPushTicketRevocations);
+    }
+    if (!await _tableExists('dm_notify_requests')) {
+      await migrator.createTable(dmNotifyRequests);
     }
   }
 
@@ -2058,7 +2062,8 @@ class AppDatabase extends _$AppDatabase {
     }
     if (schemaVersion >= 42 &&
         (!await _tableExists('dm_push_tickets') ||
-            !await _tableExists('dm_push_ticket_revocations'))) {
+            !await _tableExists('dm_push_ticket_revocations') ||
+            !await _tableExists('dm_notify_requests'))) {
       return true;
     }
 
@@ -2119,7 +2124,6 @@ class AppDatabase extends _$AppDatabase {
         if (schemaVersion >= 34) 'unconfirmed_recipient_wrap_json',
         if (schemaVersion >= 37) 'skip_nip04_fallback',
         if (schemaVersion >= 38) 'is_video_share',
-        if (schemaVersion >= 42) 'recipient_notify_proof_json',
       ],
       'processed_gift_wraps': [
         if (schemaVersion >= 39) 'verified_message_id',
@@ -2368,6 +2372,14 @@ class AppDatabase extends _$AppDatabase {
 
     // Enforce the user_profiles row cap, oldest by last_fetched first.
     final evictedUserProfilesDeleted = await userProfilesDao.enforceRowCap();
+
+    // DM alert requests past the relay's proof lifetime can never be sent.
+    // A migration test can open the database at a version before the table.
+    if (await _tableExists('dm_notify_requests')) {
+      await dmNotifyRequestsDao.deleteExpired(
+        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      );
+    }
 
     return CleanupResult(
       expiredEventsDeleted: expiredEventsDeleted,

@@ -278,13 +278,13 @@ class NIP17MessageService {
     receiverPublicKey: receiverPublicKey,
   )).$1;
 
-  /// [_buildWrap], also signing the notify proof [notify] asks for with the
-  /// wrap's ephemeral key inside the build. Returns `(wrap, proof)`.
+  /// [_buildWrap], also signing the notify request [notify] asks for with the
+  /// wrap's ephemeral key inside the build. Returns `(wrap, request)`.
   ///
   /// With a proof asked for, the main-isolate build goes through
   /// [GiftWrapUtil.getGiftWrapEventWithCompanion] rather than the injected
   /// [GiftWrapBuilder], which has no way to hand back the proof.
-  Future<(Event?, Event?)> _buildWrapWithProof({
+  Future<(Event?, DmNotifyRequest?)> _buildWrapWithProof({
     required Nostr nostr,
     required Event rumorEvent,
     required String receiverPublicKey,
@@ -304,10 +304,8 @@ class NIP17MessageService {
         );
         final result = results.single;
         if (result.isSuccess) {
-          return (
-            Event.fromJson(result.giftWrap!),
-            _proofFrom(result.notifyProof),
-          );
+          final wrap = Event.fromJson(result.giftWrap!);
+          return (wrap, _requestFrom(wrap, result));
         }
         Log.warning(
           'Isolate gift-wrap build returned failure for rumor '
@@ -338,12 +336,31 @@ class NIP17MessageService {
       receiverPublicKey,
       companion: (wrap) => dmNotifyProofTemplate(giftWrap: wrap, spec: notify),
     );
-    return (built?.wrap, built?.companion);
+    if (built == null) return (null, null);
+    final proof = built.companion;
+    return (
+      built.wrap,
+      proof == null
+          ? null
+          : DmNotifyRequest.signed(
+              wrap: built.wrap,
+              proof: proof,
+              body: dmNotifyBody(wrapId: built.wrap.id, ticket: notify.ticket),
+            ),
+    );
   }
 
-  /// The notify proof a build worker returned, or `null`.
-  static Event? _proofFrom(Map<String, dynamic>? json) =>
-      json == null ? null : Event.fromJson(json);
+  /// The notify request a build worker returned for [wrap], or `null`.
+  static DmNotifyRequest? _requestFrom(Event wrap, BuiltGiftWrapResult result) {
+    final proof = result.notifyProof;
+    final body = result.notifyBody;
+    if (proof == null || body == null) return null;
+    return DmNotifyRequest.signed(
+      wrap: wrap,
+      proof: Event.fromJson(proof),
+      body: body,
+    );
+  }
 
   /// Rumor kinds keycast's `nip17_wrap_batch` accepts. NIP-17 also blesses
   /// kind-7 reactions and wrapped kind-5 deletes, and this service sends both,
@@ -387,7 +404,7 @@ class NIP17MessageService {
   /// heap; the threat model for this copy is identical to the attacker who
   /// can already read the heap. The isolate is short-lived and the key does
   /// not persist beyond the call.
-  Future<(Event?, Event?, Event?)> _buildBothWraps({
+  Future<(Event?, Event?, DmNotifyRequest?)> _buildBothWraps({
     required Nostr nostr,
     required Event rumorEvent,
     required String recipientPubkey,
@@ -426,10 +443,13 @@ class NIP17MessageService {
               category: LogCategory.system,
             );
           }
+          final recipientWrap = r.isSuccess
+              ? Event.fromJson(r.giftWrap!)
+              : null;
           return (
-            r.isSuccess ? Event.fromJson(r.giftWrap!) : null,
+            recipientWrap,
             s.isSuccess ? Event.fromJson(s.giftWrap!) : null,
-            r.isSuccess ? _proofFrom(r.notifyProof) : null,
+            recipientWrap == null ? null : _requestFrom(recipientWrap, r),
           );
         }
         Log.debug(
@@ -482,13 +502,13 @@ class NIP17MessageService {
     // build only the recipient wrap. The self-wrap is built lazily by
     // _publishSelfWrap after the recipient publish confirms delivery — avoids
     // an extra signing round-trip for remote signers when the publish fails.
-    final (wrap, proof) = await _buildWrapWithProof(
+    final (wrap, request) = await _buildWrapWithProof(
       nostr: nostr,
       rumorEvent: rumorEvent,
       receiverPublicKey: recipientPubkey,
       notify: notify,
     );
-    return (wrap, null, proof);
+    return (wrap, null, request);
   }
 
   /// One `nip17_wrap_batch` round trip building the recipient wrap and the
@@ -829,14 +849,19 @@ class NIP17MessageService {
   /// that a relay left unanswered, with no relay refusing the wrap for good,
   /// reports its wrap in `NIP17SendFailure.unconfirmedRecipientWrap`.
   ///
-  /// [recipientNotify] asks for a notify proof for the recipient wrap, signed
-  /// at build time with that wrap's ephemeral key, which never leaves the
-  /// build. A wrap a signer backend builds carries none: its key stays there.
-  /// [recipientWrapNotifyProof] is the proof kept with [recipientWrap], used
-  /// only when that wrap is sent again and its key signed the proof. The
-  /// proof comes back in `NIP17SendSuccess.recipientNotifyProof`, beside the
-  /// relays that took the wrap, or with an unconfirmed wrap in
-  /// `NIP17SendFailure.recipientNotifyProof`.
+  /// [recipientNotify] asks for a notify request for the recipient wrap: its
+  /// exact body and a proof signed at build time with that wrap's ephemeral
+  /// key, which never leaves the build. A wrap a signer backend builds
+  /// carries none: its key stays there. [recipientWrapNotifyRequest] is the
+  /// request kept with [recipientWrap], used as it is only when that wrap is
+  /// sent again. Only a message or file rumor to someone other than the
+  /// sender gets one.
+  ///
+  /// When the recipient wrap has a request, [onRecipientNotify] receives it
+  /// just before the wrap is published, with whether [notifyRelayUrl]
+  /// answers `OK true` for it within [dmNotifyAckWindow]. That watch runs on
+  /// its own clock, so it can still see an `OK` after this send settled; it
+  /// ends false at once when the publish does not target [notifyRelayUrl].
   @useResult
   Future<NIP17SendResult> sendRumor({
     required Event rumorEvent,
@@ -851,8 +876,16 @@ class NIP17MessageService {
     Event? recipientWrap,
     NIP17SendResult? Function()? publishRefusal,
     DmNotifySpec? recipientNotify,
-    Event? recipientWrapNotifyProof,
+    DmNotifyRequest? recipientWrapNotifyRequest,
+    String? notifyRelayUrl,
+    void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
   }) async {
+    // Alerts are for messages and files to someone else: never reactions,
+    // deletions, ticket handoffs or the sender's own copy.
+    final mayNotify =
+        dmNotifyAppliesToKind(rumorEvent.kind) &&
+        recipientPubkey != _senderPublicKey;
     final recipientWrapBound = recipientWrapBuildTimeout;
     final selfWrapBound = selfWrapBuildTimeout;
     try {
@@ -916,13 +949,14 @@ class NIP17MessageService {
       // (#6586). Timing out before any publish leaves nothing delivered, so the
       // durable queue can safely keep it retryable.
       var recipientWrapBuildTimedOut = false;
-      Future<(Event?, Event?, Event?)> buildWraps() {
+      Future<(Event?, Event?, DmNotifyRequest?)> buildWraps() {
         final build = _buildBothWraps(
           nostr: nostr,
           rumorEvent: rumorEvent,
           recipientPubkey: recipientPubkey,
           notify:
-              recipientNotify != null &&
+              mayNotify &&
+                  recipientNotify != null &&
                   recipientNotify.recipientPubkey == recipientPubkey
               ? recipientNotify
               : null,
@@ -948,10 +982,14 @@ class NIP17MessageService {
           ? (
               reusableWrap,
               null,
-              _proofSignedFor(recipientWrapNotifyProof, reusableWrap),
+              mayNotify &&
+                      (recipientWrapNotifyRequest?.belongsTo(reusableWrap) ??
+                          false)
+                  ? recipientWrapNotifyRequest
+                  : null,
             )
           : await buildWraps();
-      final (giftWrapEvent, prebuiltSelfWrap, notifyProof) = wraps;
+      final (giftWrapEvent, prebuiltSelfWrap, notifyRequest) = wraps;
 
       if (giftWrapEvent == null) {
         return NIP17SendResult.failure(
@@ -974,6 +1012,17 @@ class NIP17MessageService {
       // A local block or account change can arrive while the signer is busy.
       final refused = publishRefusal?.call();
       if (refused != null) return refused;
+
+      if (notifyRequest != null && onRecipientNotify != null) {
+        onRecipientNotify(
+          notifyRequest,
+          _watchNotifyRelay(
+            wrapId: giftWrapEvent.id,
+            notifyRelayUrl: notifyRelayUrl,
+            targetRelays: targetRelays,
+          ),
+        );
+      }
 
       // Publish the recipient's gift wrap. Route it to the recipient's
       // NIP-17 kind-10050 DM inbox relays when known (so non-diVine users
@@ -1079,8 +1128,6 @@ class NIP17MessageService {
             messageEventId: giftWrapEvent.id,
             recipientPubkey: recipientPubkey,
             selfWrapPublished: selfWrapPublished,
-            acceptedBy: outcome.acceptedBy.toSet(),
-            recipientNotifyProof: notifyProof,
           );
         }
 
@@ -1114,15 +1161,15 @@ class NIP17MessageService {
             relayRefusalCategoryForDiagnostics(reason),
           ),
         );
-        final keepsWrap =
-            outcome.noResponseFrom.isNotEmpty && !recipientWrapRefused;
         return NIP17SendResult.failure(
           errorMsg,
           retryablePending: softUnconfirmed,
           // A relay that never answered may hold the wrap, also beside a
           // refusal a retry can get past (#8441).
-          unconfirmedRecipientWrap: keepsWrap ? giftWrapEvent : null,
-          recipientNotifyProof: keepsWrap ? notifyProof : null,
+          unconfirmedRecipientWrap:
+              outcome.noResponseFrom.isNotEmpty && !recipientWrapRefused
+              ? giftWrapEvent
+              : null,
           recipientWrapRefused: recipientWrapRefused,
           // Retry sweeps leave an attempt that reached no relay uncounted, as
           // an outage on our side. Inbox relays the recipient names that
@@ -1368,10 +1415,29 @@ class NIP17MessageService {
     return null;
   }
 
-  /// [proof] when the ephemeral key of [wrap] signed it, so a kept proof
-  /// never travels with a wrap it does not belong to.
-  static Event? _proofSignedFor(Event? proof, Event wrap) =>
-      proof != null && proof.pubkey == wrap.pubkey ? proof : null;
+  /// Whether [notifyRelayUrl] answers `OK true` for [wrapId] within
+  /// [dmNotifyAckWindow]: `false` at once when it is unset or outside the
+  /// publish's [targetRelays].
+  Future<bool> _watchNotifyRelay({
+    required String wrapId,
+    required String? notifyRelayUrl,
+    required List<String>? targetRelays,
+  }) {
+    if (notifyRelayUrl == null) return Future.value(false);
+    final notifyRelay = normalizeRelayUrl(notifyRelayUrl) ?? notifyRelayUrl;
+    final targeted =
+        targetRelays == null ||
+        targetRelays.isEmpty ||
+        targetRelays.any(
+          (url) => (normalizeRelayUrl(url) ?? url) == notifyRelay,
+        );
+    if (!targeted) return Future.value(false);
+    return _nostrService.watchRelayAcceptance(
+      wrapId,
+      relayUrl: notifyRelay,
+      within: dmNotifyAckWindow,
+    );
+  }
 
   /// [wrap] when it is a gift wrap addressed to [recipientPubkey], so it can be
   /// sent again; `null` (and a log line) for anything else.
@@ -1636,6 +1702,9 @@ class NIP17MessageService {
     bool awaitRecipientOk = false,
     bool selfWrapOnSoftUnconfirmed = true,
     DmNotifySpec? recipientNotify,
+    String? notifyRelayUrl,
+    void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
   }) async {
     final rumor = buildRumor(
       recipientPubkey: recipientPubkey,
@@ -1652,6 +1721,8 @@ class NIP17MessageService {
       awaitRecipientOk: awaitRecipientOk,
       selfWrapOnSoftUnconfirmed: selfWrapOnSoftUnconfirmed,
       recipientNotify: recipientNotify,
+      notifyRelayUrl: notifyRelayUrl,
+      onRecipientNotify: onRecipientNotify,
       // No caller of this method owns an outgoing_dms row, so a bounded
       // pre-publish Amber approval would return retryablePending with nowhere
       // to retry from. Preserve the pre-PR uncapped recipient-build contract.

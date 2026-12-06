@@ -30,7 +30,6 @@ class _UnkeepableOutgoingDmsDao extends OutgoingDmsDao {
   Future<bool> recordUnconfirmedRecipientWrap({
     required String id,
     required String wrapJson,
-    String? notifyProofJson,
   }) => Future.error(StateError('database is locked'));
 }
 

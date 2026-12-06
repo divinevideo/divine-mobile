@@ -51,7 +51,10 @@ class _WireRecordingMessageService extends NIP17MessageService {
     Event? recipientWrap,
     NIP17SendResult? Function()? publishRefusal,
     DmNotifySpec? recipientNotify,
-    Event? recipientWrapNotifyProof,
+    DmNotifyRequest? recipientWrapNotifyRequest,
+    String? notifyRelayUrl,
+    void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
   }) async {
     wire.add((rumor: rumorEvent, recipient: recipientPubkey));
     return NIP17SendResult.success(

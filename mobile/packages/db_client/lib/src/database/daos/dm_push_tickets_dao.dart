@@ -257,9 +257,10 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   Stream<Set<String>> watchRevokedHashes(String ownerPubkey) =>
       _revocations(ownerPubkey).watch().map((hashes) => {...hashes});
 
-  /// Deletes every ticket and revocation of [ownerPubkey], returning how many
-  /// tickets.
+  /// Deletes every ticket and revocation of [ownerPubkey], and the DM alert
+  /// requests that present its tickets, returning how many tickets.
   Future<int> clearAllForUser(String ownerPubkey) => transaction(() async {
+    await attachedDatabase.dmNotifyRequestsDao.clearAllForUser(ownerPubkey);
     await (delete(
       dmPushTicketRevocations,
     )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
@@ -268,10 +269,13 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     )..where((t) => t.ownerPubkey.equals(ownerPubkey))).go();
   });
 
-  /// Deletes the tickets and revocations of every owner outside
-  /// [keepOwnerPubkeys], returning how many tickets.
+  /// Deletes the tickets, revocations and DM alert requests of every owner
+  /// outside [keepOwnerPubkeys], returning how many tickets.
   Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) =>
       transaction(() async {
+        await attachedDatabase.dmNotifyRequestsDao.deleteForOwnersNotIn(
+          keepOwnerPubkeys,
+        );
         await (delete(
           dmPushTicketRevocations,
         )..where((t) => t.ownerPubkey.isNotIn(keepOwnerPubkeys))).go();

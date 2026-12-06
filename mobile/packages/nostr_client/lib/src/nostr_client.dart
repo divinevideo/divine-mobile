@@ -1013,6 +1013,27 @@ class NostrClient {
     return outcome;
   }
 
+  /// Completes `true` once [relayUrl] answers `OK true` for [eventId], and
+  /// `false` when [within] passes first, the client is disposed, or
+  /// [relayUrl] is not a valid relay URL.
+  ///
+  /// [publishEventAwaitOk] settles a short window after the first relay
+  /// answers, so a slower relay's acceptance can be missing from its outcome.
+  /// This watches one relay on its own clock. Arm it before publishing.
+  Future<bool> watchRelayAcceptance(
+    String eventId, {
+    required String relayUrl,
+    required Duration within,
+  }) {
+    final url = normalizeRelayUrl(relayUrl);
+    if (url == null || _isDisposed || _isClosing) return Future.value(false);
+    return _nostr.watchAcceptance(
+      eventId: eventId,
+      relayUrl: url,
+      within: within,
+    );
+  }
+
   /// Queries events with health details for callers that must distinguish an
   /// empty result from an unreachable relay query.
   ///

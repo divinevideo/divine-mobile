@@ -1,0 +1,266 @@
+// ABOUTME: Tests the owner-scoped retry state of DM alert requests: the exact
+// ABOUTME: request a recipient wrap was built with, and what it waits for.
+
+import 'package:db_client/db_client.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final owner = 'a' * 64;
+  final otherOwner = 'b' * 64;
+  final wrap = 'c' * 64;
+  final secondWrap = 'd' * 64;
+  const outgoingId = 'queued-dm';
+  const body = '{"wrapId":"w","ticket":"t"}';
+  const proof = '{"kind":27235}';
+
+  late AppDatabase database;
+  late DmNotifyRequestsDao dao;
+
+  setUp(() {
+    database = AppDatabase.test(NativeDatabase.memory());
+    dao = database.dmNotifyRequestsDao;
+  });
+
+  tearDown(() => database.close());
+
+  Future<void> keep({
+    String ownerPubkey = '',
+    String? wrapId,
+    String requestBody = body,
+    String? outgoing = outgoingId,
+    int expiresAt = 1000,
+    bool acked = false,
+  }) => dao.keep(
+    ownerPubkey: ownerPubkey.isEmpty ? owner : ownerPubkey,
+    wrapId: wrapId ?? wrap,
+    outgoingId: outgoing,
+    requestBody: requestBody,
+    proofJson: proof,
+    expiresAt: expiresAt,
+    acked: acked,
+  );
+
+  Future<void> delivered({
+    String ownerPubkey = '',
+    String? wrapId,
+    bool acked = false,
+  }) async {
+    final who = ownerPubkey.isEmpty ? owner : ownerPubkey;
+    await keep(ownerPubkey: who, wrapId: wrapId, acked: acked);
+    await dao.markDelivered(who, wrapId ?? wrap);
+  }
+
+  group(DmNotifyRequestsDao, () {
+    group('keep', () {
+      test('stores the exact request, neither delivered nor acked', () async {
+        await keep();
+
+        final row = await dao.find(owner, wrap);
+        expect(row, isNotNull);
+        expect(row!.requestBody, equals(body));
+        expect(row.proofJson, equals(proof));
+        expect(row.outgoingId, equals(outgoingId));
+        expect(row.expiresAt, equals(1000));
+        expect(row.delivered, isFalse);
+        expect(row.divineAcked, isFalse);
+        expect(row.attempts, equals(0));
+      });
+
+      test('keeps the request first stored for the same wrap', () async {
+        await keep();
+        await keep(requestBody: 'rebuilt with another ticket');
+
+        expect((await dao.find(owner, wrap))!.requestBody, equals(body));
+      });
+
+      test('forgets the request of a wrap the same DM replaced', () async {
+        await keep();
+        await keep(wrapId: secondWrap);
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(owner, secondWrap), isNotNull);
+      });
+
+      test('leaves a delivered request of the same DM alone', () async {
+        await delivered();
+        await keep(wrapId: secondWrap);
+
+        expect(await dao.find(owner, wrap), isNotNull);
+      });
+    });
+
+    group('keep with an ACK', () {
+      test('records an ACK seen before the request was kept', () async {
+        await keep(acked: true);
+
+        expect((await dao.find(owner, wrap))!.divineAcked, isTrue);
+      });
+
+      test('never takes back an ACK already recorded', () async {
+        await keep(acked: true);
+        await keep();
+
+        expect((await dao.find(owner, wrap))!.divineAcked, isTrue);
+      });
+    });
+
+    group('markAcked', () {
+      test('marks a kept request acked, keeping its bytes', () async {
+        await keep();
+
+        expect(await dao.markAcked(owner, wrap), isTrue);
+
+        final row = (await dao.find(owner, wrap))!;
+        expect(row.divineAcked, isTrue);
+        expect(row.delivered, isFalse);
+        expect(row.requestBody, equals(body));
+      });
+
+      test('stores nothing for a wrap with no request', () async {
+        expect(await dao.markAcked(owner, wrap), isFalse);
+
+        expect(await dao.find(owner, wrap), isNull);
+      });
+    });
+
+    group('markDelivered', () {
+      test('marks a kept request delivered, keeping its ACK', () async {
+        await keep(acked: true);
+
+        expect(await dao.markDelivered(owner, wrap), isTrue);
+
+        final row = (await dao.find(owner, wrap))!;
+        expect(row.delivered, isTrue);
+        expect(row.divineAcked, isTrue);
+      });
+
+      test('stores nothing for a wrap with no request', () async {
+        expect(await dao.markDelivered(owner, wrap), isFalse);
+
+        expect(await dao.find(owner, wrap), isNull);
+      });
+
+      test('joins the caller transaction, so a rollback keeps it '
+          'undelivered', () async {
+        await keep(acked: true);
+
+        await expectLater(
+          database.transaction(() async {
+            await dao.markDelivered(owner, wrap);
+            throw StateError('rolled back');
+          }),
+          throwsStateError,
+        );
+
+        expect((await dao.find(owner, wrap))!.delivered, isFalse);
+      });
+    });
+
+    group('deliveredFor', () {
+      test('lists only delivered requests of the owner', () async {
+        await delivered();
+        await keep(wrapId: secondWrap, outgoing: 'another');
+        await delivered(ownerPubkey: otherOwner);
+
+        final rows = await dao.deliveredFor(owner);
+
+        expect(rows.map((row) => row.wrapId), equals([wrap]));
+      });
+    });
+
+    group('recordAttempt', () {
+      test('counts each attempt', () async {
+        await delivered(acked: true);
+
+        expect(await dao.recordAttempt(owner, wrap), equals(1));
+        expect(await dao.recordAttempt(owner, wrap), equals(2));
+      });
+
+      test('counts nothing for a request that is gone', () async {
+        expect(await dao.recordAttempt(owner, wrap), isNull);
+      });
+    });
+
+    group('remove', () {
+      test('deletes one request and its credential', () async {
+        await delivered(acked: true);
+        await delivered(wrapId: secondWrap);
+
+        await dao.remove(owner, wrap);
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(owner, secondWrap), isNotNull);
+      });
+    });
+
+    group('discardKept', () {
+      test('deletes the undelivered requests of one queued DM', () async {
+        await delivered(wrapId: secondWrap);
+        await keep();
+
+        expect(await dao.discardKept(owner, outgoingId), equals(1));
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(owner, secondWrap), isNotNull);
+      });
+    });
+
+    group('deleteExpired', () {
+      test('deletes requests that expired by the given time', () async {
+        await keep(expiresAt: 100);
+        await keep(wrapId: secondWrap, outgoing: 'another', expiresAt: 300);
+
+        expect(await dao.deleteExpired(200), equals(1));
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(owner, secondWrap), isNotNull);
+      });
+    });
+
+    group('account cleanup', () {
+      test('clearAllForUser deletes only that owner', () async {
+        await keep();
+        await keep(ownerPubkey: otherOwner);
+
+        expect(await dao.clearAllForUser(owner), equals(1));
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(otherOwner, wrap), isNotNull);
+      });
+
+      test('deleteForOwnersNotIn keeps the listed owners', () async {
+        await keep();
+        await keep(ownerPubkey: otherOwner);
+
+        expect(await dao.deleteForOwnersNotIn({owner}), equals(1));
+
+        expect(await dao.find(owner, wrap), isNotNull);
+        expect(await dao.find(otherOwner, wrap), isNull);
+      });
+
+      test('removing push tickets removes alert requests too', () async {
+        await keep();
+        await keep(ownerPubkey: otherOwner);
+
+        await database.dmPushTicketsDao.clearAllForUser(owner);
+        await database.dmPushTicketsDao.deleteForOwnersNotIn({owner});
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(otherOwner, wrap), isNull);
+      });
+    });
+
+    group('startup cleanup', () {
+      test('deletes expired requests', () async {
+        await keep(expiresAt: 1);
+        await keep(wrapId: secondWrap, outgoing: 'another', expiresAt: 1 << 40);
+
+        await database.runStartupCleanup();
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(owner, secondWrap), isNotNull);
+      });
+    });
+  });
+}

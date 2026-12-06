@@ -151,7 +151,12 @@ void main() {
             ),
           ),
         );
+        expect(
+          results[0].notifyBody,
+          equals(dmNotifyBody(wrapId: wrap.id, ticket: ticket)),
+        );
         expect(results[1].notifyProof, isNull);
+        expect(results[1].notifyBody, isNull);
       });
 
       test('is not signed without a notify request', () async {
@@ -165,6 +170,7 @@ void main() {
 
         expect(results.single.isSuccess, isTrue);
         expect(results.single.notifyProof, isNull);
+        expect(results.single.notifyBody, isNull);
       });
 
       test(

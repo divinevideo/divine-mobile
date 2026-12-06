@@ -1536,15 +1536,6 @@ class OutgoingDms extends Table {
   BoolColumn get isVideoShare =>
       boolean().named('is_video_share').withDefault(const Constant(false))();
 
-  /// The NIP-98 notify proof (kind 27235, as JSON) the ephemeral key of
-  /// [unconfirmedRecipientWrapJson] signed when that wrap was built, so a
-  /// retry that sends the same wrap again can still ask the relay to alert
-  /// the recipient. A signed public event, not a secret. Null when no alert
-  /// was asked for; replaced with the wrap, and cleared once the recipient
-  /// wrap is delivered.
-  TextColumn get recipientNotifyProofJson =>
-      text().nullable().named('recipient_notify_proof_json')();
-
   @override
   Set<Column> get primaryKey => {id};
 
@@ -2565,4 +2556,68 @@ class DmPushTicketRevocations extends Table {
 
   @override
   Set<Column> get primaryKey => {ownerPubkey, ticketHash};
+}
+
+/// The retry state of one DM alert request: the exact request a sender's
+/// client posts so the Divine relay alerts the recipient of one outgoing gift
+/// wrap, and what it still waits for.
+///
+/// A credential. [requestBody] carries the push ticket the recipient gave
+/// this account, and [proofJson] is a NIP-98 proof the wrap's ephemeral key
+/// signed, which authorizes the request until the relay's proof age runs out.
+/// Neither may reach a log, analytics or a crash report. The database file is
+/// encrypted on device, as it is for the tickets in [DmPushTicketEntries].
+///
+/// A row is written when a recipient wrap that carries a proof is kept for a
+/// retry, when the Divine relay acknowledges that wrap, and in the transaction
+/// that finalizes its delivery. It is sent once [delivered] and [divineAcked]
+/// are both set. A retry of the same wrap reuses the stored bytes; a
+/// replacement wrap gets its own row.
+///
+/// Retention: removed on a terminal answer from the relay, when the request
+/// can no longer be proven (delivered with no ACK when the watch ended), when
+/// its queued DM ends without delivery, and by
+/// `DmNotifyRequestsDao.deleteExpired` from `AppDatabase.runStartupCleanup`
+/// once [expiresAt] passes, which is set inside the relay's proof lifetime.
+/// `DmNotifyRequestsDao.clearAllForUser` and
+/// `DmNotifyRequestsDao.deleteForOwnersNotIn` run with the push-ticket
+/// cleanup when an account leaves the device. Salvage drops the table: a lost
+/// request costs one alert, never a message.
+@DataClassName('DmNotifyRequestRow')
+class DmNotifyRequests extends Table {
+  @override
+  String get tableName => 'dm_notify_requests';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+
+  /// The id of the recipient gift wrap the request names.
+  TextColumn get wrapId => text().named('wrap_id')();
+
+  /// The `outgoing_dms` row the wrap was built for, or `null` for a send that
+  /// has none.
+  TextColumn get outgoingId => text().nullable().named('outgoing_id')();
+
+  /// The exact request body bytes the proof's `payload` tag hashes.
+  TextColumn get requestBody => text().named('request_body')();
+
+  /// The signed NIP-98 proof (kind 27235) exactly as built, as JSON.
+  TextColumn get proofJson => text().named('proof_json')();
+
+  /// Unix seconds after which the request is deleted unsent.
+  IntColumn get expiresAt => integer().named('expires_at')();
+
+  /// Whether the recipient wrap's delivery was finalized.
+  BoolColumn get delivered =>
+      boolean().named('delivered').withDefault(const Constant(false))();
+
+  /// Whether the Divine notify relay answered `OK true` for the wrap.
+  BoolColumn get divineAcked =>
+      boolean().named('divine_acked').withDefault(const Constant(false))();
+
+  /// How many times the request was posted.
+  IntColumn get attempts =>
+      integer().named('attempts').withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, wrapId};
 }

@@ -9,7 +9,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _wrapJson = '{"id":"wrap","kind":1059}';
-const _proofJson = '{"id":"proof","kind":27235}';
 
 void main() {
   late AppDatabase database;
@@ -46,7 +45,6 @@ void main() {
     String? environment,
     String? recipientWrapEventId,
     String? unconfirmedRecipientWrapJson,
-    String? recipientNotifyProofJson,
   }) {
     return OutgoingDm(
       id: id,
@@ -64,7 +62,6 @@ void main() {
       environment: environment,
       recipientWrapEventId: recipientWrapEventId,
       unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
-      recipientNotifyProofJson: recipientNotifyProofJson,
     );
   }
 
@@ -748,100 +745,6 @@ void main() {
           ),
           isFalse,
         );
-      });
-    });
-
-    group('recipient notify proof', () {
-      test('is kept beside the unconfirmed wrap it was signed for', () async {
-        await dao.enqueue(makeDm(id: 'aaaa'));
-
-        await dao.recordUnconfirmedRecipientWrap(
-          id: 'aaaa',
-          wrapJson: _wrapJson,
-          notifyProofJson: _proofJson,
-        );
-
-        final fetched = await dao.getById('aaaa');
-        expect(fetched!.unconfirmedRecipientWrapJson, equals(_wrapJson));
-        expect(fetched.recipientNotifyProofJson, equals(_proofJson));
-      });
-
-      test('is replaced when a new wrap without a proof is kept', () async {
-        await dao.enqueue(
-          makeDm(
-            id: 'aaaa',
-            unconfirmedRecipientWrapJson: _wrapJson,
-            recipientNotifyProofJson: _proofJson,
-          ),
-        );
-
-        await dao.recordUnconfirmedRecipientWrap(
-          id: 'aaaa',
-          wrapJson: '{"id":"other","kind":1059}',
-        );
-
-        expect((await dao.getById('aaaa'))!.recipientNotifyProofJson, isNull);
-      });
-
-      test('is forgotten with the unconfirmed wrap', () async {
-        await dao.enqueue(
-          makeDm(
-            id: 'aaaa',
-            unconfirmedRecipientWrapJson: _wrapJson,
-            recipientNotifyProofJson: _proofJson,
-          ),
-        );
-
-        await dao.clearUnconfirmedRecipientWrap('aaaa');
-
-        expect((await dao.getById('aaaa'))!.recipientNotifyProofJson, isNull);
-      });
-
-      test('is cleared when the recipient wrap is marked sent', () async {
-        await dao.enqueue(
-          makeDm(
-            id: 'aaaa',
-            unconfirmedRecipientWrapJson: _wrapJson,
-            recipientNotifyProofJson: _proofJson,
-          ),
-        );
-
-        await dao.markRecipientWrapStatus(
-          id: 'aaaa',
-          status: OutgoingWrapStatus.sent,
-          eventId: 'wrap',
-        );
-
-        expect((await dao.getById('aaaa'))!.recipientNotifyProofJson, isNull);
-      });
-
-      test('survives a failed recipient attempt', () async {
-        await dao.enqueue(
-          makeDm(
-            id: 'aaaa',
-            unconfirmedRecipientWrapJson: _wrapJson,
-            recipientNotifyProofJson: _proofJson,
-          ),
-        );
-
-        await dao.markRecipientWrapStatus(
-          id: 'aaaa',
-          status: OutgoingWrapStatus.failed,
-          lastError: 'no OK',
-        );
-
-        expect(
-          (await dao.getById('aaaa'))!.recipientNotifyProofJson,
-          equals(_proofJson),
-        );
-      });
-
-      test('takes part in value equality', () {
-        final a = makeDm(id: 'aaaa', recipientNotifyProofJson: _proofJson);
-        final b = makeDm(id: 'aaaa');
-
-        expect(a, isNot(equals(b)));
-        expect(a, equals(b.copyWith(recipientNotifyProofJson: _proofJson)));
       });
     });
 

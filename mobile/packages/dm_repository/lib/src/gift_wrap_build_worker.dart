@@ -45,14 +45,24 @@ class BuildGiftWrapRequest {
 /// [BuiltGiftWrapResult.failure] entry so one bad receiver cannot tank the
 /// whole batch.
 class BuiltGiftWrapResult {
-  const BuiltGiftWrapResult._({this.giftWrap, this.error, this.notifyProof});
+  const BuiltGiftWrapResult._({
+    this.giftWrap,
+    this.error,
+    this.notifyProof,
+    this.notifyBody,
+  });
 
   /// Creates a successful result containing the signed [giftWrap], and the
-  /// [notifyProof] signed for it when one was asked for.
+  /// [notifyProof] signed for it over [notifyBody] when one was asked for.
   const BuiltGiftWrapResult.success(
     Map<String, dynamic> giftWrap, {
     Map<String, dynamic>? notifyProof,
-  }) : this._(giftWrap: giftWrap, notifyProof: notifyProof);
+    String? notifyBody,
+  }) : this._(
+         giftWrap: giftWrap,
+         notifyProof: notifyProof,
+         notifyBody: notifyBody,
+       );
 
   /// Creates a failure result with the given [error] description.
   const BuiltGiftWrapResult.failure(String error) : this._(error: error);
@@ -66,6 +76,10 @@ class BuiltGiftWrapResult {
   /// The signed notify proof (kind 27235) for [giftWrap], as JSON, or `null`
   /// when none was asked for or it could not be signed.
   final Map<String, dynamic>? notifyProof;
+
+  /// The exact notify request body [notifyProof] hashes, or `null` without a
+  /// proof. Carries the recipient's push ticket.
+  final String? notifyBody;
 
   /// Whether this entry represents a successfully built gift wrap.
   bool get isSuccess => giftWrap != null;
@@ -98,10 +112,14 @@ Future<List<BuiltGiftWrapResult>> buildGiftWrapBatch(
           const BuiltGiftWrapResult.failure('gift wrap build returned null'),
         );
       } else {
+        final proof = built.companion;
         results.add(
           BuiltGiftWrapResult.success(
             built.wrap.toJson(),
-            notifyProof: built.companion?.toJson(),
+            notifyProof: proof?.toJson(),
+            notifyBody: proof == null || notify == null
+                ? null
+                : dmNotifyBody(wrapId: built.wrap.id, ticket: notify.ticket),
           ),
         );
       }

@@ -1266,8 +1266,9 @@ DmRepository dmRepository(Ref ref) {
   // keepAlive and built only from SharedPreferences, so this instance
   // outlives every DM repository and a replay never reads a disposed Ref.
   final blocklist = ref.watch(contentBlocklistRepositoryProvider);
-  // Off until the relay's notify endpoint is live: with the flag off no
-  // proof is signed, no ticket is read and no request is sent.
+  // Off until the relay's notify endpoint is live: with the flag off, or for
+  // a protected minor, no proof is signed, no ticket is read and no request
+  // is sent.
   final notifyClient = DmNotifyHttpClient();
   ref.onDispose(notifyClient.close);
 
@@ -1277,8 +1278,12 @@ DmRepository dmRepository(Ref ref) {
     notify: dmNotifyConfigFor(
       environment: ref.read(currentEnvironmentProvider),
       client: notifyClient,
-      isEnabled: () => featureFlagService.isEnabled(FeatureFlag.dmPushNotify),
+      isFlagOn: () => featureFlagService.isEnabled(FeatureFlag.dmPushNotify),
+      // Fails closed once this repository's provider is gone: a send still in
+      // flight then asks for nothing.
+      isRestricted: () => !ref.mounted || ref.read(isDmRestrictedProvider),
     ),
+    notifyRequestsDao: db.dmNotifyRequestsDao,
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,

@@ -400,6 +400,9 @@ class RelayPool {
   /// Track publishes awaiting OK confirmations (per event id).
   final Map<String, PublishTracker> _pendingPublishes = {};
 
+  /// Callers watching one relay's `OK` for an event; see [watchAcceptance].
+  final Map<String, List<_AcceptanceWatch>> _acceptanceWatches = {};
+
   /// Awaited publishes that were rejected before the relay completed NIP-42.
   ///
   /// Keyed by event id, then relay url. These are retried once after the
@@ -1428,6 +1431,7 @@ class RelayPool {
     _closed = true;
     _clearBackgroundDrains();
     _clearAuthProbeTimers();
+    _endAcceptanceWatches();
     unawaited(_connectionStatusChanges.close());
     _cancelSubscriptionTimers();
   }
@@ -3389,6 +3393,7 @@ class RelayPool {
         defaultValue: '',
       );
       if (message == null) return;
+      if (success) _onWatchedAcceptance(eventId, relay.url);
       final settlementReason = success
           ? ''
           : ' (reason=${relayRefusalCategoryForDiagnostics(message)})';
@@ -4783,6 +4788,62 @@ class RelayPool {
     return (expected: expected, counted: counted);
   }
 
+  /// Completes `true` once [relayUrl] answers `OK true` for [eventId], or
+  /// `false` when [within] passes first or the pool closes.
+  ///
+  /// Independent of [sendEventAwaitOk]: that publish settles a short window
+  /// after the first relay answers, and an `OK` arriving later is no longer
+  /// recorded in its outcome. This still sees it. Arm it before publishing,
+  /// so an answer that arrives at once is not missed. A refusal is not an
+  /// acceptance and leaves the watch running. URLs are compared with and
+  /// without a trailing slash.
+  Future<bool> watchAcceptance({
+    required String eventId,
+    required String relayUrl,
+    required Duration within,
+  }) {
+    if (_closed) return Future.value(false);
+    final watch = _AcceptanceWatch(_relayIdentity(relayUrl));
+    _acceptanceWatches.putIfAbsent(eventId, () => []).add(watch);
+    watch.timer = Timer(within, () => _endAcceptanceWatch(eventId, watch));
+    return watch.completer.future;
+  }
+
+  /// Ends [watch] with [accepted] and forgets it.
+  void _endAcceptanceWatch(
+    String eventId,
+    _AcceptanceWatch watch, {
+    bool accepted = false,
+  }) {
+    watch.timer?.cancel();
+    if (!watch.completer.isCompleted) watch.completer.complete(accepted);
+    final watches = _acceptanceWatches[eventId];
+    if (watches == null) return;
+    watches.remove(watch);
+    if (watches.isEmpty) _acceptanceWatches.remove(eventId);
+  }
+
+  /// Completes every watch of [eventId] on [relayUrl] as accepted.
+  void _onWatchedAcceptance(String eventId, String relayUrl) {
+    final watches = _acceptanceWatches[eventId];
+    if (watches == null) return;
+    final identity = _relayIdentity(relayUrl);
+    for (final watch in List.of(watches)) {
+      if (watch.relayIdentity == identity) {
+        _endAcceptanceWatch(eventId, watch, accepted: true);
+      }
+    }
+  }
+
+  /// Ends every acceptance watch as not accepted.
+  void _endAcceptanceWatches() {
+    for (final entry in _acceptanceWatches.entries.toList()) {
+      for (final watch in List.of(entry.value)) {
+        _endAcceptanceWatch(entry.key, watch);
+      }
+    }
+  }
+
   /// Send an `EVENT` message and wait for `OK` confirmations from relays.
   ///
   /// Registers a [PublishTracker] keyed on the event id. The returned future
@@ -5885,4 +5946,15 @@ class _StoredEventsPhase {
     final round = rounds[url];
     return round != null && round.generation == generation && round.answered;
   }
+}
+
+/// One caller waiting for a relay to accept an event; see
+/// [RelayPool.watchAcceptance].
+class _AcceptanceWatch {
+  _AcceptanceWatch(this.relayIdentity);
+
+  /// The watched relay, without a trailing slash.
+  final String relayIdentity;
+  final Completer<bool> completer = Completer<bool>();
+  Timer? timer;
 }
