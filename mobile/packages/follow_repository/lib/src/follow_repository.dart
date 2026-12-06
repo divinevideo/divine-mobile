@@ -360,6 +360,17 @@ class FollowRepository {
   Stream<String> get confirmedUnfollowStream =>
       _confirmedUnfollowController.stream;
 
+  /// Emits an account whose follow failed to publish and was rolled back:
+  /// it was shown as followed, on [followingStream] and to anything acting on
+  /// the list, and never was. No [confirmedUnfollowStream] event follows a
+  /// rollback, so whatever was granted on the strength of that follow is
+  /// withdrawn from here.
+  final _rolledBackFollowController = StreamController<String>.broadcast(
+    sync: true,
+  );
+  Stream<String> get rolledBackFollowStream =>
+      _rolledBackFollowController.stream;
+
   // In-memory cache — following
   List<String> _followingPubkeys = [];
   Event? _currentUserContactListEvent;
@@ -579,16 +590,23 @@ class FollowRepository {
 
   /// Whether a relay settled what the list is: it returned this account's
   /// kind 3, this session published one ([isFollowingConfirmedByRelay]), or
-  /// a relay answered conclusively that there is none, which a timeout never
-  /// counts as. Unlike [isFollowingConfirmedByRelay] it also holds for an
-  /// account that has never published a contact list.
+  /// the relays answered conclusively that there is none. Unlike
+  /// [isFollowingConfirmedByRelay] it also holds for an account that has
+  /// never published a contact list.
+  ///
+  /// "None" counts only from a read that skipped the cache, that every
+  /// network relay taking part finished, that at least one network relay
+  /// answered and that left no readable relay unasked. A timeout, a cache
+  /// relay answering alone and a relay that never took the request settle
+  /// nothing: an absence from this list can revoke something for good.
   bool get isFollowingSettledByRelay =>
       _followingConfirmedByRelay || _followingAnsweredEmpty;
 
   /// Fires when the list may have become settled, or a pending change
-  /// resolved: a relay confirmed or answered, a follow or unfollow finished
-  /// publishing or rolled back, a withheld broadcast went out, or a queued
-  /// offline edit was executed. Read [isFollowingSettledByRelay] and
+  /// resolved: [initialize] finished, a relay confirmed the list or sent a
+  /// newer one, the relays answered that there is none, a follow or unfollow
+  /// finished publishing or rolled back, a withheld broadcast went out, or a
+  /// queued offline edit was executed. Read [isFollowingSettledByRelay] and
   /// [hasPendingContactListChange] then. Unlike [followingStream], it fires
   /// even when the list itself did not change.
   Stream<void> get settledChanges => _settledChangesController.stream;
@@ -674,6 +692,9 @@ class FollowRepository {
     }
     if (!_settledChangesController.isClosed) {
       unawaited(_settledChangesController.close());
+    }
+    if (!_rolledBackFollowController.isClosed) {
+      unawaited(_rolledBackFollowController.close());
     }
   }
 
@@ -2669,6 +2690,17 @@ class FollowRepository {
       if (_followingPubkeys.isEmpty && !_followingSubject.isClosed) {
         _followingSubject.add(const []);
       }
+
+      // Whatever the load settled is only readable from here on: a listener
+      // that checks [isInitialized] ignores every earlier event.
+      _notifySettled();
+      // Neither startup lookup tells a relay that answered "none" from one
+      // that timed out. A conclusive read does, and settles an account that
+      // has never published a contact list. Nothing waits for it: its answer
+      // arrives on [settledChanges].
+      if (!_followingConfirmedByRelay && _nostrClient.hasKeys) {
+        _startMissingContactListProbe(_nostrClient.publicKey);
+      }
     } catch (e) {
       Log.error(
         'FollowRepository initialization error: $e',
@@ -2791,11 +2823,19 @@ class FollowRepository {
         // Roll back this follow only. Restoring a whole pre-follow snapshot
         // would also throw away a newer contact list the pre-publish read
         // adopted, putting the stale list back (#8266).
-        if (identical(_pendingFollowEdits[pubkey], edit)) {
+        // A contact list the pre-publish read adopted may already follow
+        // this account, from another device. Then nothing of this follow is
+        // left to undo, and taking the account out would turn into an
+        // unfollow the user never made.
+        if (identical(_pendingFollowEdits[pubkey], edit) &&
+            !_adoptedFollows.contains(pubkey)) {
           _followingPubkeys = _followingPubkeys
               .where((p) => p != pubkey)
               .toList();
           _emitFollowingList();
+          if (!_rolledBackFollowController.isClosed) {
+            _rolledBackFollowController.add(pubkey);
+          }
         }
 
         Log.error(
@@ -3243,10 +3283,6 @@ class FollowRepository {
           name: 'FollowRepository',
           category: LogCategory.system,
         );
-        // Neither lookup tells a relay that answered "none" from one that
-        // timed out. A conclusive read does, and settles an account that has
-        // never published a contact list.
-        await _probeForMissingContactList(currentUserPubkey);
       }
       // coverage:ignore-start
     } catch (e) {
@@ -3259,24 +3295,62 @@ class FollowRepository {
     // coverage:ignore-end
   }
 
+  /// Whether [result] is the relays' own, finished answer: every relay that
+  /// took part settled, at least one network relay answered, no readable
+  /// relay was left unasked, and none may have capped its answer. A cache
+  /// relay counts as taking part, so a finished read alone can be the cache
+  /// answering by itself.
+  static bool _isConclusiveNetworkAnswer(QueryResult result) =>
+      result.isComplete &&
+      result.answeredNetworkRelayCount > 0 &&
+      result.unsentNetworkRelayCount == 0 &&
+      !result.hasCapEvidence;
+
+  // The probe in flight, so that reads which each want one share it.
+  Future<void>? _missingContactListProbe;
+
+  /// Starts [_probeForMissingContactList] unless the list is already settled
+  /// or a probe is running. Never awaited: the answer arrives on
+  /// [settledChanges].
+  void _startMissingContactListProbe(String pubkey) {
+    if (isFollowingSettledByRelay || _missingContactListProbe != null) return;
+    final probe = _probeForMissingContactList(pubkey);
+    _missingContactListProbe = probe;
+    unawaited(probe.whenComplete(() => _missingContactListProbe = null));
+  }
+
   /// Asks the relays, conclusively, whether [pubkey] has a kind 3, and
   /// records a settled "none" ([isFollowingSettledByRelay]). Adopts nothing:
   /// an event it finds also reaches the contact-list subscription, which
-  /// decides whether it is newer.
+  /// decides whether it is newer. Never throws.
   Future<void> _probeForMissingContactList(String pubkey) async {
-    final result = await _nostrClient.queryEventsDetailed(
-      [
-        Filter(authors: [pubkey], kinds: const [EventKind.contactList]),
-      ],
-      requireAllRelaysSettled: true,
-      timeout: _contactListReadTimeout,
-    );
-    if (_isDisposed || _nostrClient.publicKey != pubkey) return;
-    final found = result.events.any(
-      (event) => event.pubkey == pubkey && event.kind == EventKind.contactList,
-    );
-    if (result.timedOut || result.noRelays || found) return;
-    _markAnsweredEmpty();
+    try {
+      // A cached event, or a cache relay answering alone, proves nothing
+      // about what the relays hold.
+      final result = await _nostrClient.readEvents(
+        [
+          Filter(authors: [pubkey], kinds: const [EventKind.contactList]),
+        ],
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: _contactListReadTimeout,
+      );
+      if (_isDisposed || _nostrClient.publicKey != pubkey) return;
+      final found = result.events.any(
+        (event) =>
+            event.pubkey == pubkey && event.kind == EventKind.contactList,
+      );
+      if (found || !_isConclusiveNetworkAnswer(result)) return;
+      _markAnsweredEmpty();
+    } on Object catch (e) {
+      // Inconclusive, like a timeout: the next refresh asks again.
+      Log.warning(
+        'Could not ask the relays whether a contact list exists: '
+        '${e.runtimeType}',
+        name: 'FollowRepository',
+        category: LogCategory.system,
+      );
+    }
   }
 
   void _markAnsweredEmpty() {
@@ -3594,11 +3668,7 @@ class FollowRepository {
       );
       if (!isCurrentOwner()) return false;
       // Opening the profile list can trigger cleanup only from a settled read.
-      conclusive =
-          result.isComplete &&
-          result.answeredNetworkRelayCount > 0 &&
-          result.unsentNetworkRelayCount == 0 &&
-          !result.hasCapEvidence;
+      conclusive = _isConclusiveNetworkAnswer(result);
       if (!conclusive) {
         if (result.events.isEmpty) {
           throw Exception(
@@ -3626,7 +3696,17 @@ class FollowRepository {
       if (event.kind != EventKind.contactList) continue;
       newest = _pickBestContactList(newest, event);
     }
-    if (conclusive && newest == null) _markAnsweredEmpty();
+    if (conclusive && newest == null) {
+      if (forOwnFollowing) {
+        _markAnsweredEmpty();
+      } else {
+        // This read cannot tell a cache relay answering alone, or a relay
+        // that never took the request, from the relays holding nothing. That
+        // is enough to publish a first contact list, not to settle the list
+        // as empty: ask conclusively.
+        _startMissingContactListProbe(pubkey);
+      }
+    }
 
     if (newest != null) {
       _rememberContactListEvent(newest);
@@ -3834,8 +3914,10 @@ class FollowRepository {
       pending: pending,
     );
     _rememberContactListEvent(event);
+    final firstConfirmation = !_followingConfirmedByRelay;
     _followingConfirmedByRelay = true;
-    _notifySettled();
+    // A relay replaying the event already held settles nothing new.
+    if (adopted || firstConfirmation) _notifySettled();
     if (!adopted) return;
     unawaited(_saveToLocalStorage());
     unawaited(_invalidateMyFollowingCache());

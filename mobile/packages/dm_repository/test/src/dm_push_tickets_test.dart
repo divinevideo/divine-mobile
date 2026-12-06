@@ -516,7 +516,7 @@ void main() {
         final ticket = (await subject.ticketFor(owner, peer))!;
 
         followed = {};
-        await subject.revokeUnlessQualified(owner, peer);
+        await subject.revokeUnlessQualified(owner, peer, followed: false);
 
         expect(await issued(peer), isEmpty);
         expect(
@@ -533,23 +533,29 @@ void main() {
           await conversation([owner, peer], sent: true);
 
           followed = {};
-          await subject.revokeUnlessQualified(owner, peer);
+          await subject.revokeUnlessQualified(owner, peer, followed: false);
 
           expect(await issued(peer), equals([ticket]));
         },
       );
 
       test(
-        'removing the conversation revokes unless the peer is followed',
+        'removing the conversation revokes unless the peer is followed, once '
+        'two settled follow lists in a row agree',
         () async {
           final subject = tickets();
           final unfollowedTicket = await subject.ticketFor(owner, peer);
           final followedTicket = await subject.ticketFor(owner, secondPeer);
           followed = {secondPeer};
+          await subject.sweepUnfollowedHandoffs(owner, [secondPeer]);
 
           // The conversations are gone: removal deletes their rows.
           await subject.revokeUnlessQualified(owner, peer);
           await subject.revokeUnlessQualified(owner, secondPeer);
+          expect(await issued(peer), equals([unfollowedTicket]));
+          expect(await dao.revokedHashes(owner), isEmpty);
+
+          await subject.sweepUnfollowedHandoffs(owner, [secondPeer, owner]);
 
           expect(await issued(peer), isEmpty);
           expect(await issued(secondPeer), equals([followedTicket]));

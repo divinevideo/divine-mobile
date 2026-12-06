@@ -1719,6 +1719,7 @@ void _watchPushTickets(
   StreamSubscription<String>? following;
   StreamSubscription<List<String>>? followList;
   StreamSubscription<void>? followSettled;
+  StreamSubscription<String>? followRollbacks;
   var disposed = false;
   // A new session never completes a count an earlier one started.
   tickets.resetUnfollowSweeps();
@@ -1773,9 +1774,10 @@ void _watchPushTickets(
 
   // Unfollows are watched from the end of the initial history drain on: an
   // unfollow is only judged against the conversations that drain restores.
-  // Only a committed unfollow, or an account missing from two different
-  // settled follow lists in a row (relay-confirmed, no edit of the user's own
-  // in flight or queued), revokes.
+  // Only a committed unfollow, a follow that rolled back, or an account
+  // missing from two different settled follow lists in a row (settled by the
+  // relays, no edit of the user's own in flight or queued), revokes. A
+  // removed conversation is judged the same way: never on one list.
   // The following list also shows optimistic edits and lists loaded from
   // caches that may be truncated, and a revocation cannot be undone.
   // A rebuilt follow repository is subscribed to again.
@@ -1789,6 +1791,7 @@ void _watchPushTickets(
       unawaited(following?.cancel());
       unawaited(followList?.cancel());
       unawaited(followSettled?.cancel());
+      unawaited(followRollbacks?.cancel());
       // Started after the drain, like unfollows, so a contact is judged
       // against the restored conversations and its own handoff self-copies.
       // A list that settles without changing (a publish finishing, a relay
@@ -1838,6 +1841,19 @@ void _watchPushTickets(
           logName: 'DmRepository',
         );
       }, onError: onError);
+      // A follow that failed to publish was never a follow: withdraw what it
+      // granted. Judged on the settled list like any absence, but the
+      // rollback stands in for the second list, so the stranger does not
+      // keep the ticket until the follow list next changes.
+      followRollbacks = follows.rolledBackFollowStream.listen((rolledBack) {
+        runProviderDetached(
+          guardPushTicketUpkeep(
+            tickets.revokeAfterFollowRollback(owner, rolledBack.toLowerCase()),
+          ),
+          'revoke the DM push ticket of a contact whose follow rolled back',
+          logName: 'DmRepository',
+        );
+      }, onError: onError);
     }, fireImmediately: true);
   }
 
@@ -1874,6 +1890,7 @@ void _watchPushTickets(
     unawaited(following?.cancel());
     unawaited(followList?.cancel());
     unawaited(followSettled?.cancel());
+    unawaited(followRollbacks?.cancel());
     restriction?.close();
     flagSource?.close();
     flags?.removeListener(openGate);

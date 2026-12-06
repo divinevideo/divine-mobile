@@ -187,12 +187,284 @@ void main() {
   });
 
   group('settled by relay', () {
-    test('a kind 3 the startup probe finds is left to the subscription and '
-        'settles nothing by itself', () async {
+    // The conclusive read of the account's own kind 3: straight from the
+    // relays, never from the cache.
+    void stubConclusiveRead(FutureOr<QueryResult> Function() result) {
+      when(
+        () => nostrClient.readEvents(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async => result());
+    }
+
+    Event ownContactList({int? createdAt, String? id}) {
       final event = _MockEvent();
       when(() => event.pubkey).thenReturn(ownerPubkey);
       when(() => event.kind).thenReturn(EventKind.contactList);
-      when(() => event.tags).thenReturn(const []);
+      when(() => event.tags).thenReturn([
+        ['p', creatorPubkey],
+      ]);
+      if (createdAt != null) when(() => event.createdAt).thenReturn(createdAt);
+      if (id != null) when(() => event.id).thenReturn(id);
+      return event;
+    }
+
+    test('every network relay answering "none" settles the list', () async {
+      stubConclusiveRead(
+        () => const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 2,
+        ),
+      );
+
+      await repository.initialize();
+      await pumpEventQueue();
+
+      expect(repository.isFollowingSettledByRelay, isTrue);
+      expect(repository.isFollowingConfirmedByRelay, isFalse);
+    });
+
+    for (final (why, result) in [
+      (
+        'only the cache relay answered',
+        const QueryResult(events: [], endedBy: QueryEnd.complete),
+      ),
+      (
+        'a readable relay never took the request',
+        const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          unsentNetworkRelayCount: 1,
+        ),
+      ),
+      (
+        'the read ran out of time',
+        const QueryResult(
+          events: [],
+          endedBy: QueryEnd.deadline,
+          answeredNetworkRelayCount: 1,
+        ),
+      ),
+      (
+        'a relay may have capped its answer',
+        const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          hasCapEvidence: true,
+        ),
+      ),
+    ]) {
+      test('an empty answer settles nothing when $why', () async {
+        stubConclusiveRead(() => result);
+
+        await repository.initialize();
+        await pumpEventQueue();
+
+        // The read was made: the answer, not a missing call, is what
+        // settled nothing.
+        verify(
+          () => nostrClient.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+            timeout: any(named: 'timeout'),
+          ),
+        ).called(1);
+        expect(repository.isFollowingSettledByRelay, isFalse);
+      });
+    }
+
+    test('a kind 3 the startup probe finds is left to the subscription and '
+        'settles nothing by itself', () async {
+      final event = ownContactList();
+      stubConclusiveRead(
+        () => QueryResult(
+          events: [event],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
+
+      await repository.initialize();
+      await pumpEventQueue();
+
+      verify(
+        () => nostrClient.readEvents(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).called(1);
+      expect(repository.isFollowingSettledByRelay, isFalse);
+    });
+
+    test('a startup probe that fails settles nothing', () async {
+      when(
+        () => nostrClient.readEvents(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenThrow(StateError('relay pool closed'));
+
+      await repository.initialize();
+      await pumpEventQueue();
+
+      expect(repository.isInitialized, isTrue);
+      expect(repository.isFollowingSettledByRelay, isFalse);
+    });
+
+    test('initialized completes without waiting for the startup probe, '
+        'which settles the list when it answers', () async {
+      final probe = Completer<QueryResult>();
+      stubConclusiveRead(() => probe.future);
+      final settledWhenFired = <bool>[];
+      final subscription = repository.settledChanges.listen(
+        (_) => settledWhenFired.add(repository.isFollowingSettledByRelay),
+      );
+      addTearDown(subscription.cancel);
+
+      await repository.initialize();
+      await repository.initialized;
+
+      expect(repository.isInitialized, isTrue);
+      expect(probe.isCompleted, isFalse);
+      expect(repository.isFollowingSettledByRelay, isFalse);
+      expect(settledWhenFired, isNot(contains(isTrue)));
+
+      probe.complete(
+        const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(repository.isFollowingSettledByRelay, isTrue);
+      expect(settledWhenFired.last, isTrue);
+    });
+
+    test('a probe that answers after the account changed settles '
+        'nothing', () async {
+      final probe = Completer<QueryResult>();
+      stubConclusiveRead(() => probe.future);
+      await repository.initialize();
+
+      when(() => nostrClient.publicKey).thenReturn('f' * 64);
+      probe.complete(
+        const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(repository.isFollowingSettledByRelay, isFalse);
+    });
+
+    test('settledChanges fires once initialization has completed', () async {
+      final initializedWhenFired = <bool>[];
+      final subscription = repository.settledChanges.listen(
+        (_) => initializedWhenFired.add(repository.isInitialized),
+      );
+      addTearDown(subscription.cancel);
+
+      await repository.initialize();
+
+      expect(initializedWhenFired, contains(isTrue));
+    });
+
+    test('a contact list event fires settledChanges only when it first '
+        'confirms the list or is newer than the one held', () async {
+      await repository.initialize();
+      await pumpEventQueue();
+      var settled = 0;
+      final subscription = repository.settledChanges.listen((_) => settled++);
+      addTearDown(subscription.cancel);
+      final first = ownContactList(createdAt: 2000000000, id: 'a' * 64);
+
+      contactListEvents.add(first);
+      await pumpEventQueue();
+      expect(repository.isFollowingConfirmedByRelay, isTrue);
+      expect(settled, equals(1));
+
+      // A relay replaying the event already held is no new evidence.
+      contactListEvents.add(first);
+      await pumpEventQueue();
+      expect(settled, equals(1));
+
+      contactListEvents.add(
+        ownContactList(createdAt: 2000000100, id: 'b' * 64),
+      );
+      await pumpEventQueue();
+      expect(settled, equals(2));
+    });
+
+    test('a weak "none" from the feed refresh settles nothing itself, and '
+        'asks the relays conclusively', () async {
+      SharedPreferences.setMockInitialValues({});
+      var strict = const QueryResult(events: [], endedBy: QueryEnd.complete);
+      stubConclusiveRead(() => strict);
+      await repository.initialize();
+      await pumpEventQueue();
+      expect(repository.isFollowingSettledByRelay, isFalse);
+
+      // The cache relay alone answered the weak read too.
+      expect(await repository.refreshFollowingForFeed(), isTrue);
+      await pumpEventQueue();
+      expect(repository.isFollowingSettledByRelay, isFalse);
+
+      strict = const QueryResult(
+        events: [],
+        endedBy: QueryEnd.complete,
+        answeredNetworkRelayCount: 1,
+      );
+      expect(await repository.refreshFollowingForFeed(), isTrue);
+      await pumpEventQueue();
+      expect(repository.isFollowingSettledByRelay, isTrue);
+    });
+  });
+
+  group('rolledBackFollowStream', () {
+    const followed =
+        'c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3';
+
+    test('emits the account whose follow failed to publish and was rolled '
+        'back', () async {
+      when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenThrow(Exception('publish failed'));
+      await repository.initialize();
+      final rolledBack = <String>[];
+      final subscription = repository.rolledBackFollowStream.listen(
+        rolledBack.add,
+      );
+      addTearDown(subscription.cancel);
+
+      await expectLater(repository.follow(followed), throwsException);
+
+      expect(repository.followingPubkeys, isNot(contains(followed)));
+      expect(rolledBack, equals([followed]));
+    });
+
+    test('stays silent when the relays already hold a contact list that '
+        'follows the account', () async {
+      // Followed on another device: the read before the publish finds it.
       when(
         () => nostrClient.queryEventsDetailed(
           any(),
@@ -200,12 +472,58 @@ void main() {
           timeout: any(named: 'timeout'),
         ),
       ).thenAnswer(
-        (_) async => (events: <Event>[event], timedOut: false, noRelays: false),
+        (_) async => (
+          events: [
+            Event(ownerPubkey, EventKind.contactList, [
+              ['p', creatorPubkey],
+              ['p', followed],
+            ], ''),
+          ],
+          timedOut: false,
+          noRelays: false,
+        ),
       );
-
+      when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenThrow(Exception('publish failed'));
       await repository.initialize();
+      final rolledBack = <String>[];
+      final subscription = repository.rolledBackFollowStream.listen(
+        rolledBack.add,
+      );
+      addTearDown(subscription.cancel);
 
-      expect(repository.isFollowingSettledByRelay, isFalse);
+      await expectLater(repository.follow(followed), throwsException);
+
+      expect(rolledBack, isEmpty);
+      expect(repository.followingPubkeys, contains(followed));
+    });
+
+    test('stays silent for a follow that publishes', () async {
+      when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((_) async => _MockEvent());
+      await repository.initialize();
+      final rolledBack = <String>[];
+      final subscription = repository.rolledBackFollowStream.listen(
+        rolledBack.add,
+      );
+      addTearDown(subscription.cancel);
+
+      await repository.follow(followed);
+
+      expect(repository.followingPubkeys, contains(followed));
+      expect(rolledBack, isEmpty);
     });
   });
 
@@ -478,11 +796,7 @@ void main() {
                 (events: <Event>[], timedOut: timedOut, noRelays: noRelays),
           );
           await repository.initialize();
-          // A kind 3 neither lookup found, so initialize already asked.
-          expect(
-            repository.isFollowingSettledByRelay,
-            !timedOut && !noRelays,
-          );
+          await pumpEventQueue();
           clearInteractions(nostrClient);
           expect(
             await repository.refreshFollowingForFeed(),
@@ -497,12 +811,9 @@ void main() {
           ).called(1);
           expect(repository.followingPubkeys, isEmpty);
           expect(repository.isFollowingConfirmedByRelay, isFalse);
-          // A relay that answered "none" settles the list as empty; a
-          // timeout or no relay does not.
-          expect(
-            repository.isFollowingSettledByRelay,
-            !timedOut && !noRelays,
-          );
+          // The detailed read cannot tell a cache-only answer from a
+          // relay's, so on its own it never settles the list as empty.
+          expect(repository.isFollowingSettledByRelay, isFalse);
         },
       );
     }

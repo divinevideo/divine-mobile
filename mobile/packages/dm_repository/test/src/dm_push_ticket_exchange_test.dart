@@ -384,7 +384,8 @@ void main() {
       });
 
       test('removing the conversation with a peer the account does not follow '
-          'revokes their ticket, and a followed peer keeps theirs', () async {
+          'revokes their ticket once two settled follow lists agree, and a '
+          'followed peer keeps theirs', () async {
         await queuedTags(_peer);
         await queuedTags(_forger);
         await confirmedConversationWith(_peer);
@@ -393,11 +394,18 @@ void main() {
         final peerTicket = rows.singleWhere((r) => r.peerPubkey == _peer);
         final forgerTicket = rows.singleWhere((r) => r.peerPubkey == _forger);
         followed = {_forger};
+        await tickets.sweepUnfollowedHandoffs(_owner, [_forger]);
 
         await repository.removeConversations([
           DmRepository.computeConversationId([_owner, _peer]),
           DmRepository.computeConversationId([_owner, _forger]),
         ]);
+
+        // The removal is one judgement of absence, which revokes nothing.
+        expect(await issued(), hasLength(2));
+        expect(await db.dmPushTicketsDao.revokedHashes(_owner), isEmpty);
+
+        await tickets.sweepUnfollowedHandoffs(_owner, [_forger, _owner]);
 
         expect(
           (await issued()).map((row) => row.ticket),
@@ -412,10 +420,14 @@ void main() {
       test('removing one conversation revokes the same way', () async {
         await queuedTags(_peer);
         await confirmedConversationWith(_peer);
+        await tickets.sweepUnfollowedHandoffs(_owner, const []);
 
         await repository.removeConversation(
           DmRepository.computeConversationId([_owner, _peer]),
         );
+        expect(await issued(), hasLength(1));
+
+        await tickets.sweepUnfollowedHandoffs(_owner, [_forger]);
 
         expect(await issued(), isEmpty);
         expect(await db.dmPushTicketsDao.revokedHashes(_owner), hasLength(1));

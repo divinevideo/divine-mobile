@@ -81,12 +81,16 @@ class _FollowListHarness {
     when(
       () => follows.confirmedUnfollowStream,
     ).thenAnswer((_) => _confirmedUnfollows.stream);
+    when(
+      () => follows.rolledBackFollowStream,
+    ).thenAnswer((_) => _rolledBackFollows.stream);
   }
 
   final follows = _MockFollowRepository();
   final _following = StreamController<List<String>>.broadcast();
   final _confirmedUnfollows = StreamController<String>.broadcast();
   final _settled = StreamController<void>.broadcast();
+  final _rolledBackFollows = StreamController<String>.broadcast();
   List<String> current;
   bool confirmed = true;
   bool pending = false;
@@ -101,10 +105,14 @@ class _FollowListHarness {
   /// The list settled without changing: a publish finished, a relay answered.
   void settle() => _settled.add(null);
 
+  /// A follow of [pubkey] failed to publish and was taken back out.
+  void rollBackFollow(String pubkey) => _rolledBackFollows.add(pubkey);
+
   Future<void> close() async {
     await _following.close();
     await _confirmedUnfollows.close();
     await _settled.close();
+    await _rolledBackFollows.close();
   }
 }
 
@@ -1079,6 +1087,9 @@ void main() {
       when(
         () => follows.confirmedUnfollowStream,
       ).thenAnswer((_) => confirmedUnfollows.stream);
+      when(
+        () => follows.rolledBackFollowStream,
+      ).thenAnswer((_) => const Stream<String>.empty());
       final container = createContainer(
         readiness: NostrSessionReadiness.nostrReady(
           pubkey: testPubkey,
@@ -1284,8 +1295,31 @@ void main() {
       );
     });
 
+    test('handed-over tickets: a follow that failed to publish loses its '
+        'ticket as soon as the list settles, with no second list', () async {
+      await startWithHandedOverTickets();
+      // The rollback lands while the edit is still in flight.
+      followListHarness
+        ..pending = true
+        ..emit(const [contact])
+        ..rollBackFollow(handedOverStranger);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      followListHarness
+        ..pending = false
+        ..settle();
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(await issuedTo(handedOverStranger), isEmpty);
+      expect(await issuedTo(contact), equals(['5' * 64]));
+    });
+
     test('handed-over tickets: a removal judged while the list is unsettled '
-        'is made once it settles', () async {
+        'is made once two settled lists agree', () async {
       await startWithHandedOverTickets();
       final conversationId = DmRepository.computeConversationId([
         testPubkey,
@@ -1311,9 +1345,14 @@ void main() {
         equals([handedOverStranger]),
       );
 
+      // Settled: one judgement of absence, which revokes nothing.
       followListHarness
         ..confirmed = true
         ..settle();
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      followListHarness.emit(const [contact, followFiller]);
       expect(
         await revokedOnce(),
         equals({DmPushTickets.hashOf('4' * 64)}),
@@ -1473,6 +1512,9 @@ void main() {
       when(
         () => follows.confirmedUnfollowStream,
       ).thenAnswer((_) => confirmedUnfollows.stream);
+      when(
+        () => follows.rolledBackFollowStream,
+      ).thenAnswer((_) => const Stream<String>.empty());
       final container = ProviderContainer(
         overrides: [
           accountDmStateProvider.overrideWithValue(null),

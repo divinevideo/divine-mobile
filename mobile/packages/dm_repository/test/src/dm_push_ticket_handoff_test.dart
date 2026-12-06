@@ -570,6 +570,11 @@ void main() {
     });
 
     group('rollbacks and unknowns', () {
+      Future<List<DmPushTicketRow>> issuedTo(String peer) =>
+          db.dmPushTicketsDao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
+      Future<List<String>> deferred() =>
+          db.dmPushTicketsDao.deferredRevocationChecks(owner);
+
       test('a handed-over contact missing from two confirmed follow lists in '
           'a row loses the ticket unless they still qualify', () async {
         final rolledBack = _key(10);
@@ -580,8 +585,6 @@ void main() {
         }
         await conversationWith(messaged, at: now);
         followed = [(pubkey: stillFollowed, mutual: false)];
-        Future<List<DmPushTicketRow>> issuedTo(String peer) =>
-            db.dmPushTicketsDao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
 
         await tickets.sweepUnfollowedHandoffs(owner, [stillFollowed]);
         expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
@@ -605,8 +608,8 @@ void main() {
         expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
       });
 
-      test('a removal judged while the follow list is unsettled waits, and is '
-          'made once it settles', () async {
+      test('a removal judged while the follow list is unsettled waits, and '
+          'revokes only once two settled lists in a row agree', () async {
         final unfollowed = _key(10);
         final stillFollowed = _key(11);
         for (final peer in [unfollowed, stillFollowed]) {
@@ -619,36 +622,187 @@ void main() {
           await tickets.revokeUnlessQualified(owner, peer);
         }
         expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
-        expect(
-          await db.dmPushTicketsDao.deferredRevocationChecks(owner),
-          unorderedEquals([unfollowed, stillFollowed]),
-        );
+        expect(await deferred(), unorderedEquals([unfollowed, stillFollowed]));
 
         // Still unsettled: the checks keep waiting.
         await tickets.recheckDeferredRevocations(owner);
         expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+        expect(await deferred(), unorderedEquals([unfollowed, stillFollowed]));
+
+        // Settled: the followed contact is cleared. The other is absent on
+        // one judgement, which revokes nothing however often it is repeated.
+        listSettled = true;
+        await tickets.recheckDeferredRevocations(owner);
+        await tickets.recheckDeferredRevocations(owner);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+        expect(await deferred(), equals([unfollowed]));
+
+        await tickets.sweepUnfollowedHandoffs(owner, [stillFollowed]);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+
+        await tickets.sweepUnfollowedHandoffs(owner, [stillFollowed, _key(12)]);
+        expect(await issuedTo(unfollowed), isEmpty);
+        expect(await issuedTo(stillFollowed), hasLength(1));
+        expect(await deferred(), isEmpty);
+      });
+
+      test('a removal judged on a settled list never revokes on that '
+          'judgement alone', () async {
+        // A ticket a message carried: no handoff row, so only the removal
+        // puts this contact before the sweep.
+        final removed = _key(10);
+        await tickets.ticketFor(owner, removed);
+        followed = [(pubkey: _key(11), mutual: false)];
+        await tickets.sweepUnfollowedHandoffs(owner, [_key(11)]);
+
+        await tickets.revokeUnlessQualified(owner, removed);
+        await tickets.recheckDeferredRevocations(owner);
+        expect(await issuedTo(removed), hasLength(1));
+        expect(await deferred(), equals([removed]));
+
+        // The next settled list agrees with the one already swept.
+        await tickets.sweepUnfollowedHandoffs(owner, [_key(11), _key(12)]);
+        expect(await issuedTo(removed), isEmpty);
+        expect(await deferred(), isEmpty);
+      });
+
+      test('a removed contact the last settled list still showed as followed '
+          'needs two later lists to agree', () async {
+        final removed = _key(10);
+        await tickets.ticketFor(owner, removed);
+        await tickets.sweepUnfollowedHandoffs(owner, [removed]);
+        followed = [];
+
+        await tickets.revokeUnlessQualified(owner, removed);
+        await tickets.sweepUnfollowedHandoffs(owner, const []);
+        expect(await issuedTo(removed), hasLength(1));
+
+        await tickets.sweepUnfollowedHandoffs(owner, [_key(12)]);
+        expect(await issuedTo(removed), isEmpty);
+      });
+
+      test('a removed contact who is followed when the second list arrives '
+          'keeps the ticket', () async {
+        final removed = _key(10);
+        await tickets.ticketFor(owner, removed);
+        await tickets.sweepUnfollowedHandoffs(owner, const []);
+        await tickets.revokeUnlessQualified(owner, removed);
+
+        followed = [(pubkey: removed, mutual: false)];
+        await tickets.sweepUnfollowedHandoffs(owner, [removed]);
+        await tickets.recheckDeferredRevocations(owner);
+
+        expect(await issuedTo(removed), hasLength(1));
+        expect(await deferred(), isEmpty);
+      });
+
+      test('a follow that rolled back revokes on the first settled judgement '
+          'of absence', () async {
+        final stranger = _key(10);
+        await handedOver(stranger, at: now);
+        // The rollback is judged while its edit is still pending.
+        listSettled = false;
+
+        await tickets.revokeAfterFollowRollback(owner, stranger);
+        expect(await issuedTo(stranger), hasLength(1));
+        expect(await deferred(), equals([stranger]));
 
         listSettled = true;
         await tickets.recheckDeferredRevocations(owner);
 
-        expect(
-          await db.dmPushTicketsDao.issuedTo(
-            ownerPubkey: owner,
-            peerPubkey: unfollowed,
-          ),
-          isEmpty,
+        expect(await issuedTo(stranger), isEmpty);
+        expect(await deferred(), isEmpty);
+      });
+
+      test('a follow that rolled back revokes at once on a list already '
+          'settled', () async {
+        final stranger = _key(10);
+        await handedOver(stranger, at: now);
+
+        await tickets.revokeAfterFollowRollback(owner, stranger);
+
+        expect(await issuedTo(stranger), isEmpty);
+      });
+
+      test('a follow that rolled back keeps the ticket of a contact the '
+          'settled list shows as followed, or one the account wrote '
+          'to', () async {
+        final followedElsewhere = _key(10);
+        final messaged = _key(11);
+        for (final peer in [followedElsewhere, messaged]) {
+          await handedOver(peer, at: now);
+        }
+        await conversationWith(messaged, at: now);
+        listSettled = false;
+        for (final peer in [followedElsewhere, messaged]) {
+          await tickets.revokeAfterFollowRollback(owner, peer);
+        }
+
+        // Another device followed them: the relay's list has them.
+        listSettled = true;
+        followed = [(pubkey: followedElsewhere, mutual: false)];
+        await tickets.recheckDeferredRevocations(owner);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+        expect(await deferred(), isEmpty);
+
+        // The rollback is spent: a later absence is judged like any other.
+        followed = [];
+        await tickets.revokeUnlessQualified(owner, followedElsewhere);
+        await tickets.recheckDeferredRevocations(owner);
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), isEmpty);
+      });
+
+      test('a committed unfollow judged while the block list is unknown '
+          'revokes as soon as it can be judged', () async {
+        final peer = _key(10);
+        await handedOver(peer, at: now);
+        hidden = null;
+
+        await tickets.revokeUnlessQualified(owner, peer, followed: false);
+        expect(await issuedTo(peer), hasLength(1));
+        expect(await deferred(), equals([peer]));
+
+        hidden = {};
+        await tickets.recheckDeferredRevocations(owner);
+        expect(await issuedTo(peer), isEmpty);
+      });
+
+      test('a recheck waits for the sweep running before it', () async {
+        final swept = [_key(10), _key(11)];
+        final waiting = [_key(12), _key(13)];
+        for (final peer in swept) {
+          await handedOver(peer, at: now);
+        }
+        listSettled = false;
+        for (final peer in waiting) {
+          await tickets.revokeUnlessQualified(owner, peer);
+        }
+        listSettled = true;
+        final judged = <String>[];
+        final ordered = DmPushTickets(
+          dao: db.dmPushTicketsDao,
+          conversationsDao: db.conversationsDao,
+          outgoingDmsDao: db.outgoingDmsDao,
+          hiddenPeers: (_) => hidden,
+          settledFollows: (_, peer) {
+            judged.add(peer);
+            return false;
+          },
+          mayIssue: (_) async => true,
+          nowSeconds: () => now,
         );
-        expect(
-          await db.dmPushTicketsDao.issuedTo(
-            ownerPubkey: owner,
-            peerPubkey: stillFollowed,
-          ),
-          hasLength(1),
-        );
-        expect(
-          await db.dmPushTicketsDao.deferredRevocationChecks(owner),
-          isEmpty,
-        );
+        await ordered.sweepUnfollowedHandoffs(owner, const []);
+        judged.clear();
+
+        // Both sweep the four contacts; the recheck judges the two waiting.
+        await Future.wait([
+          ordered.sweepUnfollowedHandoffs(owner, [_key(14)]),
+          ordered.recheckDeferredRevocations(owner),
+        ]);
+
+        // The sweep revoked all four, so the recheck found none waiting.
+        expect(judged, unorderedEquals([...swept, ...waiting]));
+        expect(await db.dmPushTicketsDao.revokedHashes(owner), hasLength(2));
       });
 
       test('a new session never completes a count an earlier one '
@@ -1215,7 +1369,7 @@ void main() {
         followed = [];
 
         expect(await tickets.qualifies(_owner, _peer), isFalse);
-        await tickets.revokeUnlessQualified(_owner, _peer);
+        await tickets.revokeUnlessQualified(_owner, _peer, followed: false);
         expect(
           await db.dmPushTicketsDao.issuedTo(
             ownerPubkey: _owner,
