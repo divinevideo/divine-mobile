@@ -52,7 +52,7 @@ from release_train.providers import (
     request_json,
     verify_bundle,
 )
-from release_train.android_distribution import SIGNING_KINDS
+from release_train.android_distribution import SIGNING_KINDS, abandoned
 from release_train.store_review import STORE_ACTIONS, screen as screen_store_review
 from release_train.versions import parse_version
 
@@ -273,6 +273,8 @@ def execute_plan(plan, state, snapshot, store, provider):
             continue
         # Each signing kind has its own hold; a Play hold blocks only Play.
         scope = action["kind"] if action["kind"] in SIGNING_KINDS else action["platform"]
+        if scope in SIGNING_KINDS and old and abandoned(old):
+            continue
         if state.get("holds", {}).get(scope) is not None:
             continue
         try:
@@ -1065,7 +1067,7 @@ class Runtime:
 
     def collect_distribution(self, snapshot, state):
         """Read scheduled candidates from the ledger; Play state is not consulted."""
-        from release_train.android_distribution import KIND, receipt_matches
+        from release_train.android_distribution import KIND, abandoned, receipt_matches
 
         data = snapshot["distribution"] = {"downloads": [], "receipts": {}}
         try:
@@ -1076,7 +1078,8 @@ class Runtime:
                 operation["action"]["build"]["number"]
                 for operation in state.get("operations", {}).values()
                 if operation["action"]["kind"] == KIND
-                and operation.get("status") not in {"done", "superseded"}}
+                and operation.get("status") not in {"done", "superseded"}
+                and not abandoned(operation)}
             finished = {b["id"] for b in snapshot.get("cm", [])
                         if b.get("platform") == "android" and b.get("status") == "finished"}
             for number in sorted(wanted, reverse=True):

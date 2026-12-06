@@ -84,6 +84,28 @@ def _in_flight(operation):
         operation.get("retryable") or operation.get("status") == "acknowledged")
 
 
+def abandoned(operation):
+    """An acknowledged hold on the last allowed attempt: the train gives up on it.
+
+    Acknowledging closes the held attempt. Under MAX_ATTEMPTS the identity is
+    tried again; at the cap it is dropped so newer releases never wait on it.
+    """
+    return (operation.get("status") == "acknowledged"
+            and operation["action"].get("attempt", 1) >= MAX_ATTEMPTS)
+
+
+def _retry(operation):
+    """A closed attempt the train repeats. Callers drop abandoned identities first."""
+    return operation.get("status") == "acknowledged" or (
+        operation.get("status") == "deferred" and bool(operation.get("retryable")))
+
+
+def _released(operations):
+    """Start times of direct releases that completed, for the cadence."""
+    return [(op["action"]["build"]["number"], op.get("started_at", 0))
+            for op in operations if op["action"]["kind"] == KIND and op.get("status") == "done"]
+
+
 def _may_still_sign(key, operation, holds):
     """Could this journaled job still be signing? Held or finished jobs cannot."""
     if not _in_flight(operation) or key in holds.values():
@@ -161,15 +183,18 @@ def lag_alerts(snapshot, state):
     now = snapshot["now"]
     direct = snapshot.get("direct", {})
     github, zapstore = direct.get("github", {}), direct.get("zapstore", {})
-    starts = [(op["action"]["build"]["number"], op.get("started_at", 0))
-              for op in state.get("operations", {}).values() if op["action"]["kind"] == KIND]
+    operations = state.get("operations", {})
+    starts = _released(operations.values())
+    dropped = {op["action"]["build"]["number"] for op in operations.values()
+               if op["action"]["kind"] == KIND and abandoned(op)}
 
     def ready_at(build):
         last = max((t for n, t in starts if n != build["number"]), default=0)
         return max(build["recorded_at"] + DISTRIBUTION_SOAK, last + DISTRIBUTION_INTERVAL)
 
     overdue = [b for b in snapshot.get("distribution", {}).get("downloads", [])
-               if is_gated(b) and "recorded_at" in b and now - ready_at(b) > LAG_ALERT]
+               if is_gated(b) and "recorded_at" in b and b["number"] not in dropped
+               and now - ready_at(b) > LAG_ALERT]
     candidate = max(overdue, key=lambda b: (parse_version(b["version"]), b["number"]), default=None)
 
     def behind(channel, version):
@@ -192,6 +217,8 @@ def lag_alerts(snapshot, state):
         target, since = candidate["version"], ready_at(candidate)
     elif (github.get("version") and github.get("published_at") is not None
           and behind(zapstore, github["version"])
+          and not abandoned(operations.get(f"{CATCH_UP}:android:{github['version']}",
+                                           {"action": {}}))
           and now - github["published_at"] > LAG_ALERT):
         target, since = github["version"], github["published_at"]
     else:
@@ -220,17 +247,20 @@ def _plan_candidate(snapshot, operations, github, levels, result):
     now = snapshot["now"]
     latest = github.get("version")
     receipts = data.get("receipts", {})
+    dropped = {op["action"]["build"]["number"] for op in operations.values()
+               if op["action"]["kind"] == KIND and abandoned(op)}
     gated = [b for b in data.get("downloads", []) if is_gated(b)
-             and str(b["number"]) not in receipts]
+             and str(b["number"]) not in receipts and b["number"] not in dropped]
 
     def queue(build, attempt):
         return _queue(result, levels, {"kind": KIND, "platform": "android",
                                        "build": build, "attempt": attempt})
 
-    # Finish a confirmed-failed attempt before starting another version.
+    # Finish a closed attempt before starting another version; the attempt
+    # cap bounds how long a newer build can wait behind it.
     for op in operations.values():
         prior = op["action"]
-        if prior["kind"] != KIND or _in_flight(op) or op.get("status") in {"done", "superseded"}:
+        if prior["kind"] != KIND or not _retry(op):
             continue
         build = next((b for b in gated if all(b.get(k) == prior["build"].get(k)
                       for k in ("number", "version", "sha"))), None)
@@ -245,9 +275,8 @@ def _plan_candidate(snapshot, operations, github, levels, result):
             "Android distribution: candidate soaks 6 hours after its build")
         return False
     build = max(soaked, key=lambda b: (parse_version(b["version"]), b["number"]))
-    last = max((op.get("started_at", 0) for op in operations.values()
-                if op["action"]["kind"] == KIND
-                and op["action"]["build"]["number"] != build["number"]), default=0)
+    last = max((t for n, t in _released(operations.values()) if n != build["number"]),
+               default=0)
     if now - last < DISTRIBUTION_INTERVAL:
         result["reasons"].append(
             "Android distribution: wait 48 hours after the last direct release")
@@ -267,9 +296,12 @@ def _plan_catch_up(snapshot, operations, github, levels, result):
                                 + str(github.get("problem") or "unknown provenance"))
         return
     prior = operations.get(f"{CATCH_UP}:android:{latest}")
-    if prior and prior.get("status") == "done":
-        result["errors"].append(f"Zapstore catch-up: {latest} was confirmed earlier but the relay "
-                                "no longer shows it; inspect Zapstore")
+    if prior and abandoned(prior):
+        result["reasons"].append(f"Zapstore catch-up: {latest} was acknowledged after "
+                                 f"{MAX_ATTEMPTS} attempts; waiting for a newer GitHub release")
+        return
+    if prior and not _retry(prior):
+        # A confirmed release the relay lost is held by reconciliation.
         return
     _queue(result, levels, {"kind": CATCH_UP, "platform": "android", "version": latest,
                             "sha": github["sha"], "arm64_sha256": github["arm64_sha256"],
@@ -279,10 +311,19 @@ def _plan_catch_up(snapshot, operations, github, levels, result):
 def reconcile_catch_up(key, operation, state, snapshot):
     from release_train.coordinator import ACTIVE
 
-    if operation.get("status") in {"done", "superseded", "acknowledged"}:
-        return
     action = operation["action"]
     has = zapstore_has(snapshot.get("direct", {}).get("zapstore", {}), action["version"])
+    if operation.get("status") == "done":
+        # Confirmed once; a relay that later lacks it needs a person, who can
+        # acknowledge the hold to sign it again under the attempt cap.
+        holds = state.setdefault("holds", {})
+        if has is False:
+            holds.setdefault(CATCH_UP, key)
+        elif has and holds.get(CATCH_UP) == key:
+            holds.pop(CATCH_UP)
+        return
+    if operation.get("status") in {"superseded", "acknowledged"}:
+        return
     jobs = [b for b in snapshot.get("cm", []) if b.get("platform") == CATCH_UP
             and b.get("version") == action["version"] and b.get("sha") == action["sha"]
             and b.get("attempt") == action.get("attempt", 1)]

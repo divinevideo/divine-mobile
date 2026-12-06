@@ -228,7 +228,7 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertEqual(state["operations"][KEY]["status"], "done")
         self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
 
-    def test_completed_catch_up_stays_done_when_relay_later_omits_version_with_visible_job(self):
+    def test_completed_catch_up_stays_done_and_holds_when_relay_later_omits_version(self):
         state = self.dispatched()
         done_snap = behind_snapshot()
         done_snap["cm"] = [self.job("finished")]
@@ -241,16 +241,45 @@ class CatchUpJournalTest(unittest.TestCase):
         reconcile_operations(state, omitted)
         self.assertEqual(state["operations"][KEY]["status"], "done")
         self.assertNotIn("retryable", state["operations"][KEY])
-        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
+        self.assertEqual(state.get("holds"), {"zapstore-catch-up": KEY})
         plan = plan_tick(omitted, state, LEVELS)
         self.assertEqual(catch_ups(plan), [])
-        self.assertTrue(any("confirmed earlier" in e for e in plan["errors"]))
 
         errored = behind_snapshot()
         errored["cm"] = [self.job("finished")]
         errored["direct"]["zapstore"] = {"error": "Zapstore relay could not be read"}
         reconcile_operations(state, errored)
         self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertEqual(state.get("holds"), {"zapstore-catch-up": KEY})
+
+    def test_confirmed_catch_up_that_left_the_relay_is_an_acknowledgeable_hold(self):
+        from release_train.runner import acknowledge
+        state = self.dispatched()
+        done = behind_snapshot()
+        done["cm"] = [self.job("finished")]
+        done["direct"]["zapstore"]["has"]["1.0.29"] = True
+        reconcile_operations(state, done)
+        missing = behind_snapshot()
+        reconcile_operations(state, missing)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertEqual(state.get("holds"), {"zapstore-catch-up": KEY})
+        plan = plan_tick(missing, state, LEVELS)
+        self.assertEqual(catch_ups(plan), [])
+        self.assertTrue(any("acknowledge " + KEY in e for e in plan["errors"]), plan["errors"])
+        acknowledge(state, KEY, missing)
+        reconcile_operations(state, missing)
+        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
+        self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(missing, state, LEVELS))], [2])
+
+    def test_relay_showing_the_release_again_clears_its_hold(self):
+        state = self.dispatched()
+        done = behind_snapshot()
+        done["cm"] = [self.job("finished")]
+        done["direct"]["zapstore"]["has"]["1.0.29"] = True
+        reconcile_operations(state, done)
+        reconcile_operations(state, behind_snapshot())
+        self.assertEqual(state.get("holds"), {"zapstore-catch-up": KEY})
+        reconcile_operations(state, done)
         self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
 
     def test_finished_job_waits_for_a_readable_relay(self):
@@ -298,7 +327,16 @@ class CatchUpJournalTest(unittest.TestCase):
         reconcile_operations(state, snap)
         self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
         self.assertEqual(state["operations"][KEY]["status"], "acknowledged")
-        self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(snap, state, LEVELS))], [4])
+        plan = plan_tick(snap, state, LEVELS)
+        self.assertEqual(catch_ups(plan), [])
+        self.assertEqual(catch_ups(plan, "proposed"), [])
+        snap["direct"]["github"]["published_at"] = snap["now"] - 25 * 3600
+        self.assertFalse(any("lags" in e for e in plan_tick(snap, state, LEVELS)["errors"]))
+        state["operations"][KEY]["status"] = "acknowledged"
+        execute_plan({"actions": [{"kind": "zapstore-catch-up", "platform": "android",
+                                   "version": "1.0.29", "sha": TAG_SHA, "arm64_sha256": ARM64,
+                                   "attempt": 4}]}, state, snap, Store(), Dispatcher())
+        self.assertEqual(state["operations"][KEY]["action"]["attempt"], 3)
 
     def test_finished_job_that_did_not_reach_the_relay_counts_as_failed(self):
         state = self.dispatched()

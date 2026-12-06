@@ -897,8 +897,58 @@ class DistributionJournalTest(unittest.TestCase):
         self.assertNotIn("android-distribution", state.get("holds", {}))
         self.assertEqual(state["operations"][key]["status"], "acknowledged")
         result = plan_tick(snap, state, {"ios": "off", "android": "production"})
-        actions = [a for a in result["actions"] if a["kind"] == "android-distribution"]
-        self.assertEqual([a["attempt"] for a in actions], [4])
+        self.assertEqual(distribution_actions(result), [])
+
+    def exhausted(self):
+        from release_train.runner import acknowledge
+        key = "android-distribution:android:123"
+        state = self.state()
+        state["operations"][key]["action"]["attempt"] = 3
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "failed-job", "platform": "android-distribution", "number": 123,
+                       "sha": SOURCE, "attempt": 3, "status": "failed"}]
+        reconcile_operations(state, snap)
+        acknowledge(state, key, snap)
+        return state, snap
+
+    def test_acknowledged_exhausted_candidate_lets_a_newer_build_ship_at_once(self):
+        state, snap = self.exhausted()
+        snap["distribution"]["downloads"].append(
+            {"number": 124, "version": "1.0.2", "sha": "b" * 40, "ci_verified": True,
+             "build_finished": True, "manifest_sha256": "d" * 64,
+             "recorded_at": snap["now"] - 7 * 3600})
+        actions = distribution_actions(plan_tick(snap, state, {"ios": "off", "android": "production"}))
+        self.assertEqual([(a["build"]["number"], a["attempt"]) for a in actions], [(124, 1)])
+
+    def test_acknowledged_exhausted_candidate_no_longer_drives_the_lag_alert(self):
+        state, snap = self.exhausted()
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 90 * 3600
+        errors = plan_tick(snap, state, {"ios": "off", "android": "production"})["errors"]
+        self.assertFalse(any("GitHub Latest is" in e for e in errors), errors)
+
+    def test_acknowledged_earlier_attempt_retries_under_the_attempt_cap(self):
+        from release_train.runner import acknowledge
+        key = "android-distribution:android:123"
+        state = self.state("ambiguous")
+        reconcile_operations(state, approved_snapshot())
+        acknowledge(state, key, approved_snapshot())
+        actions = distribution_actions(
+            plan_tick(approved_snapshot(), state, {"ios": "off", "android": "production"}))
+        self.assertEqual([(a["build"]["number"], a["attempt"]) for a in actions], [(123, 2)])
+
+    def test_execution_never_replaces_an_exhausted_acknowledged_signing_job(self):
+        from test_release_train_runner import Store
+        state, snap = self.exhausted()
+        executed = []
+        class Provider:
+            def execute(self, action, current, snapshot):
+                executed.append(action["attempt"])
+                return {"build_id": "signing-job"}
+        action = self.action() | {"attempt": 4}
+        execute_plan({"actions": [action]}, state, snap, Store(), Provider())
+        self.assertEqual(executed, [])
+        self.assertEqual(state["operations"]["android-distribution:android:123"]["status"],
+                         "acknowledged")
 
 
 class DistributionInventoryTest(unittest.TestCase):
