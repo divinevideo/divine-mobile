@@ -62,12 +62,23 @@
       "kind": "unit",
       "timeoutMs": 300000,
       "command": "flutter test --no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random test/screens/apps"
+    },
+    {
+      "name": "mobile-l10n-test",
+      "root": "mobile",
+      "paths": [
+        "mobile/lib/l10n/**",
+        "mobile/test/l10n/**"
+      ],
+      "kind": "unit",
+      "timeoutMs": 300000,
+      "command": "flutter test --no-pub --test-randomize-ordering-seed random test/l10n"
     }
   ],
   "rules": [
     {
-      "path": "CONTRIBUTING.md",
-      "description": "Repository contribution, testing, and pull request rules"
+      "path": ".coding-box/rules.md",
+      "description": "Core coding-box formatting, analysis, coverage, and PR rules"
     },
     {
       "path": "docs/STATE_MANAGEMENT.md",
@@ -79,5 +90,13 @@
       "paths": ["mobile/packages/divine_ui/**"],
       "description": "Divine UI design system package conventions"
     }
+  ],
+  "protectedTestPaths": [
+    "mobile/test/flutter_test_config.dart",
+    "mobile/analysis_options.yaml",
+    "mobile/dart_test.yaml",
+    "mobile/packages/divine_ui/analysis_options.yaml",
+    "mobile/pubspec.yaml",
+    "mobile/packages/*/pubspec.yaml"
   ]
 }
