@@ -257,8 +257,8 @@ class SafetySettingsCubit extends Cubit<SafetySettingsState>
     );
   }
 
-  /// Unblocks [pubkey] and returns whether the mute-list publish was
-  /// confirmed (see [ContentBlocklistRepository.unblockUser]).
+  /// Unblocks [pubkey] and returns whether the updated mute list was sent to
+  /// at least one relay (see [ContentBlocklistRepository.unblockUser]).
   ///
   /// The `stateStream` subscription refreshes the list before the publish
   /// settles; the re-read after it covers a cubit whose [load] has not

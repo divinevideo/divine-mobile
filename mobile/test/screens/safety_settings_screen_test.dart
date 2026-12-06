@@ -277,7 +277,9 @@ void main() {
       expect(find.text(npub), findsOneWidget);
     });
 
-    testWidgets('confirms an unblock once a relay accepts it', (tester) async {
+    testWidgets('confirms an unblock once the mute list is sent', (
+      tester,
+    ) async {
       await mockBlocklistRepository.blockUser(blockedPubkey);
       await tester.pumpWidget(createTestWidget());
       await tester.pumpAndSettle();

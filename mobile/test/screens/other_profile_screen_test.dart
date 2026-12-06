@@ -849,7 +849,7 @@ void main() {
       expect(find.textContaining(l10n.profileUnblockedUser('')), findsNothing);
     });
 
-    testWidgets('confirms an unblock from More once a relay accepts it', (
+    testWidgets('confirms an unblock from More once the mute list is sent', (
       tester,
     ) async {
       blocklistRepository.canUnblockProfile = true;
