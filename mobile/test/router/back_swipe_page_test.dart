@@ -315,6 +315,29 @@ void main() {
       }
 
       testWidgets(
+        'stays open when a page opens and closes over it while the finger '
+        'holds still',
+        (tester) async {
+          await pumpPlayer(tester);
+          // Past three tenths, so letting go would close it.
+          final gesture = await dragBy(tester, 160);
+
+          pages.value = [_gridPage, _playerPage, _fadePage];
+          await tester.pumpAndSettle();
+          final fade = ModalRoute.of(tester.element(find.byType(_Above)))!;
+          pages.value = [_gridPage, _playerPage];
+          await tester.pumpAndSettle();
+          expect(fade.navigator, isNull);
+
+          await gesture.up();
+          await tester.pumpAndSettle();
+          expect(closedPages, equals(0));
+          expect(openness(tester), equals(1));
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
         "ends the navigator's user gesture when the page goes away while "
         'settling open',
         (tester) async {

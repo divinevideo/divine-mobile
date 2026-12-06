@@ -287,13 +287,18 @@ class _BackSwipeRecognizer extends HorizontalDragGestureRecognizer {
 
 /// A page route that a [BackSwipeDetector] swipes back.
 ///
-/// Holds the swipe until every route popped above it has finished closing,
-/// or a second swipe made in the meantime would pop this route too. The
-/// route's secondary animation is not enough to tell: it only follows a route
-/// above that animates together with this one, not a fade page or a sheet.
+/// Holds the swipe until each route popped directly above it has finished
+/// closing, or a second swipe made in the meantime would pop this route too.
+/// The route's secondary animation is not enough to tell: it only follows a
+/// route above that animates together with this one, not a fade page or a
+/// sheet. A route popped above one of those while it was on top is reported
+/// to that route, not this one, so it is not waited for.
 mixin BackSwipeRoute<T> on PageRoute<T> {
   /// The routes popped above this one, until they have left the navigator.
   final List<Route<dynamic>> _poppedAbove = [];
+
+  /// How many times a route has opened or been popped above this one.
+  int _changesAbove = 0;
 
   /// Whether a swipe may start now.
   bool get canStartBackSwipe =>
@@ -305,9 +310,23 @@ mixin BackSwipeRoute<T> on PageRoute<T> {
     return isCurrent && _poppedAbove.isEmpty;
   }
 
+  /// Whether, from now on, this route stays uncovered: no route opens above
+  /// it, not even one that has gone again.
+  ValueGetter<bool> watchUncovered() {
+    final changes = _changesAbove;
+    return () => isUncovered && _changesAbove == changes;
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    if (nextRoute != null) _changesAbove++;
+  }
+
   @override
   void didPopNext(Route<dynamic> nextRoute) {
     super.didPopNext(nextRoute);
+    _changesAbove++;
     _poppedAbove
       ..removeWhere(_hasLeftNavigator)
       ..add(nextRoute);
@@ -350,8 +369,9 @@ class BackSwipeGesture {
   /// Whether the route is being dragged or settling from a drag.
   final ValueNotifier<bool>? inProgress;
 
-  /// Whether the route is still the top one, with no route above it still
-  /// closing.
+  /// Whether the route has stayed the top one, with no route above it, since
+  /// the drag started. Once `false`, it must stay `false`, even after a route
+  /// that covered it has gone.
   final ValueGetter<bool> isCurrent;
 
   /// Whether the route is still in the navigator.
@@ -363,10 +383,6 @@ class BackSwipeGesture {
   /// How long closing from fully open takes.
   final Duration closeDuration;
 
-  /// Whether the route was popped or covered during the drag. Once it was,
-  /// the finger no longer moves it, even after a cover above has gone.
-  bool _interrupted = false;
-
   /// Whether the navigator's user gesture has ended.
   bool _stopped = false;
 
@@ -375,21 +391,18 @@ class BackSwipeGesture {
   /// Once the route is popped or covered, the finger no longer moves it: a
   /// pop's own closing transition must run to the end to remove the route.
   void dragUpdate(double delta) {
-    if (_interrupted || !isCurrent()) {
-      _interrupted = true;
-      return;
-    }
+    if (!isCurrent()) return;
     controller.value -= delta;
   }
 
   /// The finger has lifted moving at [velocity] screen widths per second
   /// towards closing.
   void dragEnd(double velocity) {
-    final current = !_interrupted && isCurrent();
+    final current = isCurrent();
     final bool open;
     if (!current) {
-      // Popped or covered while dragging, even if a cover has since started
-      // closing: follow what happened to the route.
+      // Popped or covered while dragging, even if a cover has since gone:
+      // follow what happened to the route.
       open = isActive();
     } else if (velocity.abs() >= _minFlingVelocity) {
       open = velocity <= 0;

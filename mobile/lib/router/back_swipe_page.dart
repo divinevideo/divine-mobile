@@ -109,7 +109,7 @@ class _BackSwipeRoute extends PageRoute<void>
   BackSwipeGesture _startPopGesture() => BackSwipeGesture(
     navigator: navigator!,
     controller: controller!,
-    isCurrent: () => isUncovered,
+    isCurrent: watchUncovered(),
     isActive: () => isActive,
     openDuration: transitionDuration,
     closeDuration: reverseTransitionDuration,
