@@ -785,14 +785,17 @@ class ZapstoreRelayTest(unittest.TestCase):
                 result, _ = self.read([event, release_event("1.0.23")])
                 self.assertEqual(result["version"], "1.0.23")
 
-        # Deeply nested JSON triggers RecursionError inside json.loads.
+        # Python 3.12 parses 5,000 levels, so force the RecursionError that a
+        # deeper answer raises inside json.loads.
         deep_json = "[" * 5000 + "]" * 5000
-        with self.assertRaises(ProviderError):
+        with patch.object(zapstore.json, "loads", side_effect=RecursionError), \
+                self.assertRaises(ProviderError) as raised:
             zapstore.observe(
                 (),
                 connect=lambda: FakeSocket([frame(deep_json)]),
                 publisher=test_publisher(),
             )
+        self.assertIn("could not be read", str(raised.exception))
 
         # Even if a relay error occurs inside collect_direct, it is recorded on
         # snapshot["direct"]["zapstore"] rather than aborting the snapshot.

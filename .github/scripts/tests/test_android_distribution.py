@@ -460,6 +460,33 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(distribution_actions(plan), [])
         self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
 
+    def test_only_unmapped_provenance_is_skipped_as_incomplete(self):
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        for failure in (ProviderError("Build allocation differs"), KeyError("source_sha")):
+            runtime = Runtime.__new__(Runtime)
+            runtime.ledger = self.ledger
+            runtime.source_ci = lambda sha: True
+            real = Runtime.identity.__get__(runtime)
+
+            def identity(platform, number, *args, failure=failure, real=real, **kwargs):
+                if number == 130:
+                    raise failure
+                return real(platform, number, *args, **kwargs)
+
+            runtime.identity = identity
+            snap = approved_snapshot()
+            snap["cm"] = [{"id": "original-native-build", "platform": "android",
+                           "status": "finished"}]
+            with self.subTest(failure=type(failure).__name__):
+                runtime.collect_distribution(snap, {})
+                self.assertNotIn(130, snap["distribution"].get("skipped", []))
+                plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+                self.assertEqual(distribution_actions(plan), [])
+                self.assertTrue(any("Original Android download evidence" in e
+                                    for e in plan["errors"]), plan["errors"])
+
     def test_completed_distribution_whose_receipt_aged_out_of_window_never_holds_the_train(self):
         from release_train.android_distribution import manifest_digest
         from release_train.runner import DISTRIBUTION_WINDOW, Runtime
