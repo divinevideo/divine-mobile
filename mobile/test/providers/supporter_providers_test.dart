@@ -178,7 +178,7 @@ void main() {
     );
 
     test(
-      'offers StoreKit on iOS and macOS whatever the install source reports',
+      'offers StoreKit in iOS and macOS release builds for every install source',
       () {
         // iOS reports sideload when its install-source lookup fails, and macOS
         // always does; neither may hide App Store purchases from a paying user.
@@ -189,6 +189,7 @@ void main() {
                 platform: platform,
                 installSource: source,
                 isWeb: false,
+                isReleaseMode: true,
               ),
               isTrue,
               reason: '$platform / $source',
