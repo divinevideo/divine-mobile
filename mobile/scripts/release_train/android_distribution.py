@@ -25,6 +25,7 @@ DISTRIBUTION_INTERVAL = 48 * HOUR
 # A direct channel this far behind fails the tick, the train's only alert.
 LAG_ALERT = 24 * HOUR
 APPROVAL_GATES = ["source-ci", "retained-apks"]
+EVIDENCE_ERROR = "Original Android download evidence could not be verified"
 # Stable GitHub releases published before scheduled builds retained their
 # APK manifests, mapped to the arm64 SHA-256 read from the published release.
 # This reviewed list is the only way catch-up signs bytes the train did not
@@ -246,6 +247,20 @@ def _plan_candidate(snapshot, operations, github, levels, result):
                                  + ", ".join(map(str, data["skipped"])))
     now = snapshot["now"]
     latest = github.get("version")
+    # A record that cannot be read blocks only builds it could outrank. Older
+    # than a readable build already behind GitHub Latest, it can never ship.
+    floor = max((b["number"] for b in data.get("downloads", []) if not _newer(b, latest)),
+                default=0)
+    unreadable = sorted(n for n in data.get("unreadable", []) if n > floor)
+    if ignored := sorted(set(data.get("unreadable", [])) - set(unreadable)):
+        result["reasons"].append("Android distribution: ignoring unreadable evidence for "
+                                 "builds behind GitHub Latest: " + ", ".join(map(str, ignored)))
+
+    def unreadable_hold(numbers):
+        result["errors"].append(f"Android distribution held: {EVIDENCE_ERROR} for build "
+                                + ", ".join(map(str, numbers)))
+        return False
+
     receipts = data.get("receipts", {})
     dropped = {op["action"]["build"]["number"] for op in operations.values()
                if op["action"]["kind"] == KIND and abandoned(op)}
@@ -262,12 +277,21 @@ def _plan_candidate(snapshot, operations, github, levels, result):
         prior = op["action"]
         if prior["kind"] != KIND or not _retry(op):
             continue
+        if prior["build"]["number"] in unreadable:
+            return unreadable_hold([prior["build"]["number"]])
         build = next((b for b in gated if all(b.get(k) == prior["build"].get(k)
                       for k in ("number", "version", "sha"))), None)
         if build and (latest is None or parse_version(build["version"]) >= parse_version(latest)):
             return queue(build, prior.get("attempt", 0) + 1)
     fresh = [b for b in gated if _newer(b, latest)]
     soaked = [b for b in fresh if now - b.get("recorded_at", now) >= DISTRIBUTION_SOAK]
+    newest = max((b["number"] for b in soaked), default=0)
+    if outranking := [n for n in unreadable if n > newest]:
+        return unreadable_hold(outranking)
+    if outranked := [n for n in unreadable if n < newest]:
+        result["reasons"].append("Android distribution: ignoring unreadable evidence for "
+                                 "builds older than the candidate: "
+                                 + ", ".join(map(str, outranked)))
     if not soaked:
         result["reasons"].append(
             "Android distribution: waiting for a soaked CI-verified scheduled candidate "
@@ -363,6 +387,10 @@ def reconcile_distribution(key, operation, state, snapshot):
     if operation.get("status") in {"done", "superseded", "acknowledged"}:
         return
     build = operation["action"]["build"]
+    data = snapshot.get("distribution", {})
+    if data.get("error") or build["number"] in data.get("unreadable", []):
+        # Its receipt was not read this run; absence proves nothing.
+        return
     attempt = operation["action"].get("attempt", 1)
     jobs = [b for b in snapshot.get("cm", []) if b.get("platform") == KIND
             and b.get("sha") == build["sha"] and b.get("number") == build["number"]

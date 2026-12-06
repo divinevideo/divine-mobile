@@ -1082,26 +1082,34 @@ class Runtime:
                 and not abandoned(operation)}
             finished = {b["id"] for b in snapshot.get("cm", [])
                         if b.get("platform") == "android" and b.get("status") == "finished"}
-            for number in sorted(wanted, reverse=True):
-                path = f"artifacts/android-downloads/{number}.json"
-                if path not in paths:
-                    continue
-                try:
-                    evidence, record = self.candidate_evidence(number, path, finished, paths)
-                except IncompleteCandidate:
-                    # A build that died after retaining its APKs has no
-                    # complete identity; it alone is not a candidate.
-                    data.setdefault("skipped", []).append(number)
-                    continue
-                data["downloads"].append(evidence)
+        except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
+            data["error"] = "Original Android download evidence could not be verified"
+            return
+        for number in sorted(wanted, reverse=True):
+            path = f"artifacts/android-downloads/{number}.json"
+            if path not in paths:
+                continue
+            try:
+                evidence, record = self.candidate_evidence(number, path, finished, paths)
+                receipt = None
                 receipt_path = f"distributions/android/{number}.json"
                 if receipt_path in paths:
                     receipt = self.ledger.read_json(receipt_path)
                     if not receipt_matches(receipt, evidence) or receipt.get("apks") != record["apks"]:
                         raise ProviderError("Android distribution receipt identity differs")
-                    data["receipts"][str(number)] = receipt
-        except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
-            data["error"] = "Original Android download evidence could not be verified"
+            except IncompleteCandidate:
+                # A build that died after retaining its APKs has no
+                # complete identity; it alone is not a candidate.
+                data.setdefault("skipped", []).append(number)
+                continue
+            except (ProviderError, LedgerError, KeyError, ValueError, TypeError):
+                # Scoped to this build: planning fails closed only when it could
+                # change what ships, and reconciliation waits for it.
+                data.setdefault("unreadable", []).append(number)
+                continue
+            data["downloads"].append(evidence)
+            if receipt is not None:
+                data["receipts"][str(number)] = receipt
 
     def candidate_evidence(self, number, path, finished, paths=None):
         from release_train.android_distribution import manifest_digest, validate_downloads

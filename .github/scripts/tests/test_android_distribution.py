@@ -409,7 +409,7 @@ class OriginalDownloadsTest(unittest.TestCase):
             {"id": "newer-native-build", "platform": "android", "status": "finished"},
         ]
         runtime.collect_distribution(snap, {})
-        self.assertIn("error", snap["distribution"])
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
         self.assertNotIn("skipped", snap["distribution"])
         plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
         self.assertEqual(distribution_actions(plan), [])
@@ -429,7 +429,7 @@ class OriginalDownloadsTest(unittest.TestCase):
             {"id": "newer-native-build", "platform": "android", "status": "finished"},
         ]
         runtime.collect_distribution(snap, {})
-        self.assertIn("error", snap["distribution"])
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
         self.assertNotIn("skipped", snap["distribution"])
         plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
         self.assertEqual(distribution_actions(plan), [])
@@ -454,11 +454,32 @@ class OriginalDownloadsTest(unittest.TestCase):
         snap = approved_snapshot()
         snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
         runtime.collect_distribution(snap, {})
-        self.assertIn("error", snap["distribution"])
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
         self.assertNotIn("skipped", snap["distribution"])
         plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
         self.assertEqual(distribution_actions(plan), [])
         self.assertTrue(any("Original Android download evidence" in e for e in plan["errors"]))
+
+    def test_bad_record_is_scoped_to_its_build_and_older_receipts_are_still_read(self):
+        from release_train.android_distribution import manifest_digest
+        from release_train.runner import Runtime
+        self.approved_fixture()
+        self._add_newer_candidate(130, "1.0.2", "b" * 40)
+        self.ledger.files["artifacts/android/130.json"]["build_id"] = "different-build-id"
+        record = self.ledger.files["artifacts/android-downloads/123.json"]
+        self.ledger.files["distributions/android/123.json"] = {
+            "schema": 1, "number": 123, "version": "1.0.1", "sha": SOURCE,
+            "manifest_sha256": manifest_digest(record), "zapstore_cli_succeeded": True,
+            "apks": record["apks"]}
+        runtime = Runtime.__new__(Runtime)
+        runtime.ledger = self.ledger
+        runtime.source_ci = lambda sha: True
+        snap = approved_snapshot()
+        snap["cm"] = [{"id": "original-native-build", "platform": "android", "status": "finished"}]
+        runtime.collect_distribution(snap, {})
+        self.assertEqual(snap["distribution"]["unreadable"], [130])
+        self.assertEqual([b["number"] for b in snap["distribution"]["downloads"]], [123])
+        self.assertIn("123", snap["distribution"]["receipts"])
 
     def test_only_unmapped_provenance_is_skipped_as_incomplete(self):
         from release_train.runner import Runtime
@@ -801,6 +822,82 @@ class DistributionPolicyTest(unittest.TestCase):
         newer["recorded_at"] = snap["now"] - 3600
         actions = distribution_actions(plan_tick(snap, {}, {"ios": "off", "android": "production"}))
         self.assertEqual([a["build"]["number"] for a in actions], [123])
+
+
+class UnreadableEvidenceTest(unittest.TestCase):
+    """An unreadable record blocks only what it could change."""
+
+    def snap(self, unreadable, extra=()):
+        snap = approved_snapshot()
+        snap["distribution"]["downloads"] += list(extra)
+        snap["distribution"]["unreadable"] = list(unreadable)
+        return snap
+
+    def old_build(self, number=110):
+        return {"number": number, "version": "1.0.0", "sha": "9" * 40, "ci_verified": True,
+                "build_finished": True, "manifest_sha256": "9" * 64,
+                "recorded_at": 2000000000 - 90 * 3600}
+
+    def test_older_unreadable_build_does_not_stop_the_newest_candidate(self):
+        for unreadable, extra in (([105], [self.old_build()]), ([120], [])):
+            with self.subTest(unreadable=unreadable):
+                result = plan_tick(self.snap(unreadable, extra), {},
+                                   {"ios": "off", "android": "production"})
+                self.assertEqual([a["build"]["number"] for a in distribution_actions(result)], [123])
+                self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
+                self.assertTrue(any(str(unreadable[0]) in r for r in result["reasons"]))
+
+    def test_unreadable_build_behind_github_latest_is_never_an_error(self):
+        snap = self.snap([105], [self.old_build()])
+        snap["distribution"]["downloads"][0]["recorded_at"] = snap["now"] - 3600
+        result = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertFalse(any("evidence" in e for e in result["errors"]), result["errors"])
+
+    def test_newer_unreadable_build_holds_distribution(self):
+        result = plan_tick(self.snap([130]), {}, {"ios": "off", "android": "production"})
+        self.assertEqual(distribution_actions(result), [])
+        self.assertTrue(any("Original Android download evidence" in e and "130" in e
+                            for e in result["errors"]), result["errors"])
+
+    def test_unreadable_build_with_nothing_else_to_ship_is_an_error(self):
+        snap = self.snap([130])
+        snap["distribution"]["downloads"] = []
+        result = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertTrue(any("Original Android download evidence" in e for e in result["errors"]))
+
+    def test_pending_retry_on_an_unreadable_build_holds_distribution(self):
+        state = {"operations": {"android-distribution:android:125": {
+            "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                       "build": {"number": 125, "version": "1.0.1", "sha": "b" * 40}},
+            "status": "deferred", "retryable": True, "started_at": 1}}}
+        newer = {"number": 130, "version": "1.0.2", "sha": "c" * 40, "ci_verified": True,
+                 "build_finished": True, "manifest_sha256": "e" * 64,
+                 "recorded_at": 2000000000 - 7 * 3600}
+        for extra in ((), (newer,)):
+            with self.subTest(newer_ready=bool(extra)):
+                result = plan_tick(self.snap([125], extra), state,
+                                   {"ios": "off", "android": "production"})
+                self.assertEqual(distribution_actions(result), [])
+                self.assertTrue(any("125" in e for e in result["errors"]), result["errors"])
+
+    def test_reconciliation_waits_for_a_build_it_could_not_read(self):
+        key = "android-distribution:android:123"
+        job = {"id": "signing-job", "platform": "android-distribution", "number": 123,
+               "sha": SOURCE, "attempt": 1, "status": "finished"}
+        for distribution in ({"downloads": [], "receipts": {}, "unreadable": [123]},
+                             {"error": "Original Android download evidence could not be verified"}):
+            state = {"operations": {key: {
+                "action": {"kind": "android-distribution", "platform": "android", "attempt": 1,
+                           "build": approved_snapshot()["distribution"]["downloads"][0]},
+                "status": "deferred", "started_at": 1}}}
+            snap = approved_snapshot()
+            snap["cm"] = [job]
+            snap["distribution"] = distribution
+            with self.subTest(distribution=sorted(distribution)):
+                reconcile_operations(state, snap)
+                self.assertNotIn("android-distribution", state.get("holds", {}))
+                self.assertEqual(state["operations"][key]["status"], "deferred")
 
 
 class DistributionJournalTest(unittest.TestCase):
