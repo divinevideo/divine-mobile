@@ -26308,7 +26308,7 @@ abstract class AppLocalizations {
   /// **'Terms of Use'**
   String get supporterTermsOfUse;
 
-  /// Auto-renewal disclosure shown under the supporter plan buttons on iOS. Store policy requires telling people the plan renews until cancelled and where to cancel; App Review rejects in-app text that names Google Play.
+  /// Auto-renewal disclosure shown under the supporter plan buttons on iOS and macOS. Store policy requires telling people the plan renews until cancelled and where to cancel; App Review rejects in-app text that names Google Play.
   ///
   /// In en, this message translates to:
   /// **'Plans renew automatically at the price shown until you cancel. Cancel anytime in your App Store subscription settings, at least 24 hours before the next renewal.'**
