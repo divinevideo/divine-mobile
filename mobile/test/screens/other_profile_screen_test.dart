@@ -9,6 +9,7 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -222,6 +223,7 @@ void main() {
     String? avatarUrlHint,
     MockGoRouter? navigation,
     OtherProfileBloc? bloc,
+    ValueListenable<bool>? showProfile,
   }) {
     final view = MultiBlocProvider(
       providers: [
@@ -234,15 +236,23 @@ void main() {
         avatarUrlHint: avatarUrlHint,
       ),
     );
+    final profile = navigation == null
+        ? view
+        : MockGoRouterProvider(goRouter: navigation, child: view);
     return UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: VineTheme.theme,
-        home: navigation == null
-            ? view
-            : MockGoRouterProvider(goRouter: navigation, child: view),
+        // Swapping the profile for a bare page leaves the app's
+        // ScaffoldMessenger in place, as leaving the screen does.
+        home: showProfile == null
+            ? profile
+            : ValueListenableBuilder<bool>(
+                valueListenable: showProfile,
+                builder: (_, shown, _) => shown ? profile : const Scaffold(),
+              ),
       ),
     );
   }
@@ -837,6 +847,59 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining(l10n.profileUnblockedUser('')), findsNothing);
+    });
+
+    testWidgets('still reports an unblock that settles after leaving', (
+      tester,
+    ) async {
+      blocklistRepository.canUnblockProfile = true;
+      final publish = Completer<bool>();
+      when(
+        () => blocklistRepository.unblockUser(targetPubkey),
+      ).thenAnswer((_) => publish.future);
+      final bloc = OtherProfileBloc(
+        profileRepository: loadableProfileRepository(),
+        pubkey: targetPubkey,
+        contentBlocklistRepository: blocklistRepository,
+        currentUserPubkey: viewerPubkey,
+        followRepository: followRepository,
+      )..add(const OtherProfileLoadRequested());
+      addTearDown(bloc.close);
+      final container = createContainer(StateProvider<bool>((ref) => false));
+      addTearDown(container.dispose);
+      final showProfile = ValueNotifier(true);
+      addTearDown(showProfile.dispose);
+
+      await tester.pumpWidget(
+        buildSubject(
+          container: container,
+          bloc: bloc,
+          showProfile: showProfile,
+        ),
+      );
+      await tester.pump();
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l10n.profileBlockedLabel));
+      await tester.pumpAndSettle();
+      final confirm = find.text(l10n.profileUnblockButton);
+      await tester.ensureVisible(confirm);
+      await tester.pumpAndSettle();
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      showProfile.value = false;
+      await tester.pump();
+      expect(find.byType(OtherProfileView), findsNothing);
+
+      publish.complete(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsOneWidget,
+      );
     });
 
     testWidgets('tells the user when unfollowing from More fails', (

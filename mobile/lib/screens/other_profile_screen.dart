@@ -422,15 +422,18 @@ class _OtherProfileViewState extends ConsumerState<OtherProfileView> {
 
   Future<void> _unblock() async {
     final l10n = context.l10n;
+    // The publish can outlast this screen, so the receipt goes to the
+    // app-level messenger rather than being dropped when the user leaves.
+    final messenger = ScaffoldMessenger.of(context);
     final profile = ref.read(userProfileReactiveProvider(widget.pubkey)).value;
     final displayName =
         profile?.bestDisplayName ??
         widget.displayNameHint ??
         l10n.profileUserFallback;
     final confirmed = await context.read<OtherProfileBloc>().unblock();
-    if (!mounted) return;
+    if (!messenger.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       DivineSnackbarContainer.snackBar(
         confirmed
             ? l10n.profileUnblockedUser(displayName)
