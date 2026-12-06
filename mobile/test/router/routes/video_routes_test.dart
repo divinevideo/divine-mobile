@@ -14,6 +14,7 @@ import 'package:openvine/blocs/video_engagement/video_engagement_bloc.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
 import 'package:openvine/features/creator_highlights/invite_friends_screen.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
+import 'package:openvine/router/back_swipe_page.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/recorder_sound_selection.dart';
 import 'package:openvine/router/route_error_screen.dart';
@@ -1131,12 +1132,28 @@ void main() {
         return VideoTileOrigin.capture(tileContext, videoId: _hexId)!;
       }
 
-      test('keeps the default page without a tile to grow out of', () {
-        // go_router's internal no-op page, which hands the route to `build`.
-        expect(pageFor(null), isNot(isA<VideoTileTransitionPage>()));
+      test('swipes back from anywhere without a tile to grow out of', () {
+        expect(
+          pageFor(null),
+          isA<BackSwipePage>()
+              .having(
+                (page) => page.name,
+                'name',
+                PooledFullscreenVideoFeedScreen.routeName,
+              )
+              .having(
+                (page) => page.child,
+                'child',
+                isA<ProfileVideoFeedView>(),
+              ),
+        );
         expect(
           pageFor(null, fromProfile: false),
-          isNot(isA<VideoTileTransitionPage>()),
+          isA<BackSwipePage>().having(
+            (page) => page.child,
+            'child',
+            isA<PooledFullscreenVideoFeedScreen>(),
+          ),
         );
       });
 
@@ -1169,6 +1186,24 @@ void main() {
         expect(page.name, equals(PooledFullscreenVideoFeedScreen.routeName));
         expect(page.child, isA<ProfileVideoFeedView>());
         expect(page.origin, same(origin));
+      });
+    });
+
+    group('video detail page', () {
+      test('swipes back from anywhere on the player', () {
+        final (:route, :state) = _resolve(
+          _videoRouter(),
+          const VideoDetailRouteData(id: _hexId).location,
+        );
+
+        final page = route.pageBuilder!(_FakeBuildContext(), state);
+
+        expect(
+          page,
+          isA<BackSwipePage>()
+              .having((page) => page.name, 'name', VideoDetailScreen.routeName)
+              .having((page) => page.child, 'child', isA<VideoDetailScreen>()),
+        );
       });
     });
 
