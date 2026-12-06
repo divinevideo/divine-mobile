@@ -681,10 +681,12 @@ class _ProfileBadgeDetailsSheet extends ConsumerWidget {
     ref.watch(blocklistVersionProvider);
     final blocklist = ref.watch(contentBlocklistRepositoryProvider);
     final issuerPubkey = badge.issuerPubkey;
-    final recipients = [
-      for (final pubkey in badge.uniqueRecipientPubkeys)
-        if (!blocklist.shouldFilterFromFeeds(pubkey)) pubkey,
-    ];
+    // Award `p` tags arrive raw. Filter, dedupe, render and link one
+    // canonical hex key, so no spelling of a hidden account gets a row.
+    final recipients = {
+      for (final tag in badge.uniqueRecipientPubkeys)
+        if (NostrKeyUtils.isValidKey(tag)) tag.toLowerCase(),
+    }.where((pubkey) => !blocklist.shouldFilterFromFeeds(pubkey)).toList();
     final visibleRecipients = recipients.take(_maxVisibleRecipients).toList();
     final hiddenRecipientCount = recipients.length - visibleRecipients.length;
     final description = badge.description?.trim();

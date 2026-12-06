@@ -1815,6 +1815,55 @@ void main() {
       expect(issuer, findsNWidgets(2));
     });
 
+    testWidgets('hides a blocked recipient under any tag spelling', (
+      tester,
+    ) async {
+      final blocklist = ContentBlocklistRepository();
+      addTearDown(blocklist.dispose);
+      await blocklist.blockUser(recipientUserHex);
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Badged User'),
+          accessibleNavigation: true,
+          acceptedProfileBadges: [
+            _dailyDivinerBadgeView(
+              recipients: [
+                testUserHex,
+                recipientUserHex.toUpperCase(),
+                ' $recipientUserHex',
+                recipientUserHex.replaceRange(32, 32, ' '),
+                NostrKeyUtils.encodePubKey(recipientUserHex),
+                'not-a-pubkey',
+              ],
+            ),
+          ],
+          blocklistRepository: blocklist,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Diviner of the Day'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is UserProfileTile &&
+              widget.pubkey != testUserHex &&
+              widget.pubkey != issuerUserHex,
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is UserProfileTile && widget.pubkey == testUserHex,
+        ),
+        findsOneWidget,
+      );
+    });
+
     // Pushing your own viewer route from above the tab shell stacks a second
     // shell page (#11097), so your own row goes to your Profile tab.
     testWidgets('opens your own Profile tab from your badge recipient row', (
