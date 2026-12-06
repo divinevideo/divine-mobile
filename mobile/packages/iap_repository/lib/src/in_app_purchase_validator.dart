@@ -1,5 +1,5 @@
 // ABOUTME: Client-first EntitlementValidator backed by the in_app_purchase
-// ABOUTME: plugin (StoreKit on iOS, Google Play Billing on Android).
+// ABOUTME: plugin (StoreKit on iOS/macOS, Google Play Billing on Android).
 
 import 'dart:async';
 import 'dart:convert';
@@ -181,6 +181,10 @@ class InAppPurchaseValidator implements EntitlementValidator {
     };
   }
 
+  bool get _isAppleStorePlatform =>
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS;
+
   SupporterPurchaseProof _proofFromPurchase(
     PurchaseDetails purchase,
     _PurchaseContext? context,
@@ -193,7 +197,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     final attemptId = 'store-${purchase.productID}:$proofDigest';
     return SupporterPurchaseProof(
       attemptId: attemptId,
-      store: defaultTargetPlatform == TargetPlatform.iOS ? 'apple' : 'google',
+      store: _isAppleStorePlatform ? 'apple' : 'google',
       productId: purchase.productID,
       serverVerificationData: purchase.verificationData.serverVerificationData,
       localVerificationData: purchase.verificationData.localVerificationData,
@@ -352,8 +356,7 @@ class InAppPurchaseValidator implements EntitlementValidator {
     // StoreKit 2 sets pendingCompletePurchase=false for restored transactions,
     // including those redelivered after a crash before finishTransaction.
     final restoredApplePurchase =
-        defaultTargetPlatform == TargetPlatform.iOS &&
-        purchase.status == PurchaseStatus.restored;
+        _isAppleStorePlatform && purchase.status == PurchaseStatus.restored;
     if (!purchase.pendingCompletePurchase && !restoredApplePurchase) return;
     await _store.completePurchase(purchase);
     _unacknowledgedPurchases.remove(proof.attemptId);

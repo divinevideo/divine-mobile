@@ -177,33 +177,44 @@ void main() {
       },
     );
 
-    test('offers StoreKit on iOS whatever the install source reports', () {
-      // A failed iOS install-source lookup falls back to sideload; that must
-      // not hide App Store purchases from a paying user.
-      for (final source in InstallSource.values) {
+    test(
+      'offers StoreKit on iOS and macOS whatever the install source reports',
+      () {
+        // A failed Apple install-source lookup falls back to sideload; that
+        // must not hide App Store purchases from a paying user.
+        for (final platform in [TargetPlatform.iOS, TargetPlatform.macOS]) {
+          for (final source in InstallSource.values) {
+            expect(
+              supportsStoreBilling(
+                platform: platform,
+                installSource: source,
+                isWeb: false,
+              ),
+              isTrue,
+              reason: '$platform / $source',
+            );
+          }
+        }
+      },
+    );
+
+    test('offers no store billing on web, Linux, or Windows', () {
+      for (final platform in [
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      ]) {
         expect(
           supportsStoreBilling(
-            platform: TargetPlatform.iOS,
-            installSource: source,
-            isWeb: false,
+            platform: platform,
+            installSource: InstallSource.playStore,
+            isWeb: true,
           ),
-          isTrue,
-          reason: '$source',
+          isFalse,
+          reason: 'web on $platform',
         );
       }
-    });
-
-    test('offers no store billing on web or desktop', () {
-      expect(
-        supportsStoreBilling(
-          platform: TargetPlatform.android,
-          installSource: InstallSource.playStore,
-          isWeb: true,
-        ),
-        isFalse,
-      );
       for (final platform in [
-        TargetPlatform.macOS,
         TargetPlatform.linux,
         TargetPlatform.windows,
       ]) {
@@ -262,6 +273,13 @@ void main() {
         expect(container.read(supporterStoreBillingAvailableProvider), isTrue);
       });
     }
+
+    test('reports store billing available on macOS', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final container = containerFor(InstallSource.sideload);
+
+      expect(container.read(supporterStoreBillingAvailableProvider), isTrue);
+    });
   });
 
   group('supporterApiBaseUrl', () {
