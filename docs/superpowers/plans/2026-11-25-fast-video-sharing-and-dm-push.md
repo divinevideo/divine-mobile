@@ -24,7 +24,9 @@
 | A6–A7 | Merged in [#11465](https://github.com/divinevideo/divine-mobile/pull/11465). |
 | B3a | Merged in [divine-push-service#99](https://github.com/divinevideo/divine-push-service/pull/99). Confirm deployment before end-to-end staging. |
 | B0 | Decided 2026-11-28: push tickets |
-| B1, B2, B3b, B4a–B4c, B5 | Not started |
+| B1 | Merged in [divine-funnelcake#1623](https://github.com/divinevideo/divine-funnelcake/pull/1623). Enable after its staging gate. |
+| B4a–B4c | In progress on `feat/dm-push-tickets` |
+| B2, B3b, K1, B5 | Not started |
 
 The A2–A7 and B3a checklists retain the original implementation steps for reference. Use the merged code for current behavior.
 
@@ -341,7 +343,7 @@ Tap behavior:
 
 ### Task B0: Decide how a DM alert can be authorized
 
-**Status.** The owner chose the push-ticket approach on 2026-11-28. The eligibility, revocation and privacy details below remain open.
+**Status.** The owner chose the push-ticket approach on 2026-11-28 and resolved the open decisions on 2026-12-06 (see [Part B decisions](#part-b-decisions-owner-2026-12-06)).
 
 **Rejected alternative: the recipient's phone decides.** The server would wake every opted-in device for every gift wrap, spam and self-copies included, and the phone would decrypt each one to decide whether to alert. The owner rejected it because:
 - every spam DM and every sent message would cost a background wake and a decrypt;
@@ -377,17 +379,18 @@ Tap behavior:
 - Senders on other Nostr clients and DMs routed solely to third-party inbox relays produce no alerts in this rollout. Preserve the recipient's configured inbox routes.
 - The proposal has no scheduled rotation. Revocation and replacement are open.
 
-#### Open Part B decisions
+#### Part B decisions (owner, 2026-12-06)
 
-Resolve these before enabling ticket issuance, registration, handoffs or contact alerts. B1's storage acknowledgment work can proceed independently.
+These replace the open decisions recorded on 2026-11-28. The owner set the rule for who may alert and the protected-minor rule. Engineering picked the remaining details under the owner's instruction to "pick something".
 
-| Decision | Owner and choices |
+| Decision | Ruling |
 | --- | --- |
-| Match **Messages** or authorize per contact? | Product owns eligibility and settings copy. `DmRepository.classifyPotentialRequests` treats a new group as **Messages** only when every other participant is followed. A sender ticket cannot establish this, and B4c omits group-only peers. If parity is required, redesign group authorization or leave group alerts disabled. If contact-level eligibility is acceptable, specify one-way versus mutual follows, group-only peers and which request threads can alert. |
-| What revokes eligibility? | Product and Trust & Safety must specify whether unfollowing and removing a conversation revoke access, accounting for contacts who still qualify another way. For any revocation, Engineering must keep stale devices from re-registering the ticket. A union of hashed snapshots cannot remove a remote-only ticket whose peer is unknown, and concurrent updates can overwrite each other. Specify how opt-out and re-enrollment interact with revocation. |
-| Can a ticket be delegated? | Product and Security must decide whether possession-level authorization meets the stranger-alert requirement. If so, document the transfer limit and how recipients revoke a leaked ticket. If not, require a design that can attest the intended contact without revealing the sender's account to the servers. |
-| What may a protected-minor account authorize? | Trust & Safety must specify whether restricted accounts may issue, register, receive or use tickets, subject to the existing DM gates. If allowed for eligible peers, define when a denied or temporarily unavailable `DmSendPolicy` check consumes a handoff attempt or schedules a retry. Otherwise leave the ticket paths disabled for those accounts. |
-| What sender correlation is acceptable? | Security and Platform must define which network, timing, relay-authentication and delivery-provider metadata is in scope. If those observations violate the sender privacy requirement, revise the design before rollout. If they are accepted, document the exact limit of the privacy claim. |
+| Who can alert you | **Per contact, not per conversation.** A person may alert you when you have sent them a 1:1 message, accepted their 1:1 conversation (it sits in **Messages**, not **Message requests**), or follow them (a one-way follow is enough). A group message alerts only when its sender holds your ticket. The group's other members do not matter, and no group-wide rule applies. Everyone else, including strangers and message requests, never alerts. |
+| What revokes a ticket | Blocking or muting always revokes. Unfollowing a contact, or removing your conversation with them, revokes unless they still qualify another way. A revoked ticket hash goes on a tombstone list, `dmTicketRevokedHashes`, that only grows, in the same encrypted 3083. Every device publishes the union of active hashes minus the union of tombstones, so a stale device cannot restore a revoked ticket. A contact who qualifies again gets a new ticket and never the revoked one. Turning DM alerts off and back on keeps the existing tickets. |
+| Ticket delegation | Accepted. Possession of a ticket is the authorization. If a contact passes their ticket on, blocking or muting that contact revokes it. The settings copy says alerts come from "people you've messaged or follow". |
+| Protected minors | Off. A protected-minor account (`isDmRestrictedProvider`) issues no tickets, attaches none to messages, registers no hashes, sends no handoffs and sends no notify requests. When an account becomes restricted, it publishes an empty `dmTicketHashes`. |
+| Self-messages | Never. An account issues no ticket to itself and never requests an alert for a message to itself (self-messaging, #11769). |
+| Sender correlation | Accepted, within a stated limit. Servers never receive the sender's pubkey. The relay and push-service can see the recipient, a per-contact ticket hash, the time, and the network origin of both the publish and the notify request. That allows timing and network correlation by whoever runs the relay. The privacy claim is worded as "no server is told who sent a DM", not "no server could infer it". |
 
 - [ ] **Step 1. Threat model.** Record how the approved design addresses the open decisions and add any finding from Step 2 before B2 is enabled.
 - [ ] **Step 2. Prove the design in staging before enabling the producer.**
@@ -610,6 +613,28 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - A peer without capability gets a resend on schedule, and a capable peer gets no resend.
 - [ ] **Step 2. Implement and run** the test file.
 - [ ] **Step 3. Commit** `feat(dm): hand DM alert tickets to existing contacts and followed accounts`.
+
+### Task K1: Keycast: sign the notify proof for wraps it builds
+
+Keycast builds gift wraps for its accounts on the server, in `nip17_wrap_batch` (keycast `api/src/api/http/nostr_rpc.rs`). It generates each wrap's ephemeral key there and discards it, so the client cannot sign B4b's notify proof. Without this task, no Keycast account can alert anyone.
+
+**Interfaces**
+- Each recipient entry of `nip17_wrap_batch` accepts an optional `notify: {"url": "<https notify url>", "ticket": "<64 hex>"}`.
+- For an entry that carries it, Keycast signs a kind-27235 NIP-98 event with that wrap's ephemeral key.
+  - Its tags are `u` = url, `method` = `POST`, and `payload` = SHA-256 hex of the canonical body `{"wrapId":"<wrap id>","ticket":"<ticket>"}`, using the same bytes as `dmNotifyBody` in mobile.
+  - Keycast returns that event as `notifyProof` beside the wrap. The ephemeral key is still discarded.
+- Keycast never logs or stores the ticket or the proof. It already sees the plaintext and the sender for these accounts, so the ticket discloses nothing new.
+- Accept only an `https` URL whose host is on a configured allowlist of Divine relay hosts.
+- Mobile passes `notify` when B4b's preconditions hold and stores the returned proof exactly as it stores a locally signed one. An older backend omits `notifyProof`, which means no alert for that wrap.
+
+- [ ] **Step 1. Write failing tests in keycast.**
+  - The proof's signer equals the wrap's pubkey.
+  - The `payload` tag matches the canonical body bytes.
+  - An entry without `notify` returns no proof.
+  - A non-allowlisted or `http` URL is rejected for that entry, and the wrap is still built.
+  - No ticket appears in the captured logs.
+- [ ] **Step 2. Implement, and run** `cargo test` in keycast.
+- [ ] **Step 3. Wire mobile.** `KeycastRpc.nip17WrapBatch` sends `notify` and parses `notifyProof`. Add a mobile test that a Keycast-built wrap stores and sends that proof.
 
 ### Task B5: Staging proof and pilot
 
