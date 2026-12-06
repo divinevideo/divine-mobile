@@ -315,6 +315,34 @@ void main() {
       }
 
       testWidgets(
+        "ends the navigator's user gesture when the page goes away while "
+        'settling open',
+        (tester) async {
+          await pumpPlayer(tester);
+          final navigator = tester.state<NavigatorState>(
+            find.byType(Navigator),
+          );
+          final route = ModalRoute.of(
+            tester.element(find.byType(_Player)),
+          )!;
+          // Short of three tenths, so letting go settles it back open.
+          final gesture = await dragBy(tester, 120);
+          await gesture.up();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(route.animation!.isAnimating, isTrue);
+          expect(navigator.userGestureInProgress, isTrue);
+
+          navigator.removeRoute(route);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(_Player, skipOffstage: false), findsNothing);
+          expect(navigator.userGestureInProgress, isFalse);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+
+      testWidgets(
         "ends the navigator's user gesture when the page goes away",
         (tester) async {
           await pumpPlayer(tester);

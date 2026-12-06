@@ -104,6 +104,9 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
 
   BackSwipeGesture? _gesture;
 
+  /// The released gesture, until its route has settled.
+  BackSwipeGesture? _settlingGesture;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -118,8 +121,12 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
   @override
   void dispose() {
     _recognizer.dispose();
+    // The route can go away mid-drag or while settling, taking its
+    // transition, and the gesture's end with it.
     _gesture?.abandon();
+    _settlingGesture?.abandon();
     _gesture = null;
+    _settlingGesture = null;
     super.dispose();
   }
 
@@ -132,15 +139,19 @@ class _BackSwipeDetectorState extends State<BackSwipeDetector> {
   }
 
   void _onEnd(DragEndDetails details) {
-    _gesture?.dragEnd(
+    _release(
       _logical(details.velocity.pixelsPerSecond.dx / context.size!.width),
     );
-    _gesture = null;
   }
 
   void _onCancel() {
     // Also called for a pointer that never started a drag.
-    _gesture?.dragEnd(0);
+    _release(0);
+  }
+
+  void _release(double velocity) {
+    _gesture?.dragEnd(velocity);
+    if (_gesture != null) _settlingGesture = _gesture;
     _gesture = null;
   }
 
@@ -356,6 +367,9 @@ class BackSwipeGesture {
   /// the finger no longer moves it, even after a cover above has gone.
   bool _interrupted = false;
 
+  /// Whether the navigator's user gesture has ended.
+  bool _stopped = false;
+
   /// The finger has moved [delta] screen widths towards closing.
   ///
   /// Once the route is popped or covered, the finger no longer moves it: a
@@ -412,8 +426,11 @@ class BackSwipeGesture {
     }
   }
 
-  /// The route went away mid-drag, taking its transition with it.
+  /// The route went away mid-drag or while settling, taking its transition
+  /// with it.
   void abandon() {
+    if (_stopped) return;
+    _stopped = true;
     // Disposal is no time to change the navigator's state.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (navigator.mounted) navigator.didStopUserGesture();
@@ -421,6 +438,8 @@ class BackSwipeGesture {
   }
 
   void _stop() {
+    if (_stopped) return;
+    _stopped = true;
     inProgress?.value = false;
     if (navigator.mounted) navigator.didStopUserGesture();
   }
