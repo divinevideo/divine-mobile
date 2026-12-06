@@ -274,6 +274,37 @@ class _BackSwipeRecognizer extends HorizontalDragGestureRecognizer {
   }
 }
 
+/// A page route that a [BackSwipeDetector] swipes back.
+///
+/// Holds the swipe until every route popped above it has finished closing,
+/// or a second swipe made in the meantime would pop this route too. The
+/// route's secondary animation is not enough to tell: it only follows a route
+/// above that animates together with this one, not a fade page or a sheet.
+mixin BackSwipeRoute<T> on PageRoute<T> {
+  /// The routes popped above this one, until they have left the navigator.
+  final List<Route<dynamic>> _poppedAbove = [];
+
+  /// Whether a swipe may start now.
+  bool get canStartBackSwipe =>
+      isCurrent &&
+      popGestureEnabled &&
+      !popGestureInProgress &&
+      _poppedAbove.every(_hasLeftNavigator);
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    _poppedAbove
+      ..removeWhere(_hasLeftNavigator)
+      ..add(nextRoute);
+  }
+
+  // A popped route is disposed, leaving its navigator, once it has finished
+  // closing.
+  static bool _hasLeftNavigator(Route<dynamic> route) =>
+      route.navigator == null;
+}
+
 /// Drags a route's transition back by hand, from 1 (open) towards 0 (closed),
 /// and when released pops the route or settles it back open.
 ///
@@ -295,13 +326,6 @@ class BackSwipeGesture {
     navigator.didStartUserGesture();
     inProgress?.value = true;
   }
-
-  /// Whether [route] can start a swipe after the previous transition settles.
-  static bool canStart(PageRoute<dynamic> route) =>
-      route.isCurrent &&
-      route.popGestureEnabled &&
-      !route.popGestureInProgress &&
-      route.secondaryAnimation!.isDismissed;
 
   /// The navigator the route is in.
   final NavigatorState navigator;

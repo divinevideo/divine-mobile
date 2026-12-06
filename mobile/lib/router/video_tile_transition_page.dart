@@ -60,7 +60,8 @@ class VideoTileTransitionPage extends Page<void> {
       _VideoTileTransitionRoute(page: this);
 }
 
-class _VideoTileTransitionRoute extends PageRoute<void> {
+class _VideoTileTransitionRoute extends PageRoute<void>
+    with BackSwipeRoute<void> {
   _VideoTileTransitionRoute({required VideoTileTransitionPage page})
     : super(settings: page);
 
@@ -105,8 +106,7 @@ class _VideoTileTransitionRoute extends PageRoute<void> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) => BackSwipeDetector(
-    enabledCallback: () =>
-        platformHasBackSwipe && BackSwipeGesture.canStart(this),
+    enabledCallback: () => platformHasBackSwipe && canStartBackSwipe,
     onStartPopGesture: _startPopGesture,
     child: VideoTileFlightTransition(
       animation: animation,
