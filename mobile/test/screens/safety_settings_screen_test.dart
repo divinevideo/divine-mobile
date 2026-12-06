@@ -277,6 +277,24 @@ void main() {
       expect(find.text(npub), findsOneWidget);
     });
 
+    testWidgets('confirms an unblock once a relay accepts it', (tester) async {
+      await mockBlocklistRepository.blockUser(blockedPubkey);
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      final unblock = find.text(l10n.safetySettingsUnblock);
+      await scrollUntilTappable(tester, unblock, 200);
+      await tester.tap(unblock);
+      await tester.pumpAndSettle();
+
+      expect(unblock, findsNothing);
+      expect(find.text(l10n.safetySettingsUserUnblocked), findsOneWidget);
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsNothing,
+      );
+    });
+
     testWidgets('shows a pending notice when an unblock only saves locally', (
       tester,
     ) async {
