@@ -225,9 +225,9 @@ class TimelineOverlayItem extends Equatable {
   /// range, which still shape its motion but are not shown.
   final List<Duration> keyframeTimes;
 
-  /// When the keyframes of a layer item's shape mask sit, measured from
-  /// [startTime] and in order, like [keyframeTimes]. Empty for any other item
-  /// and a layer whose mask has none.
+  /// When the keyframes of a layer or effect item's shape mask sit, measured
+  /// from [startTime] and in order, like [keyframeTimes]. Empty for any other
+  /// item and one whose mask has none.
   final List<Duration> maskKeyframeTimes;
 
   /// Whether an effect item fires on the beat of the music, which its tile

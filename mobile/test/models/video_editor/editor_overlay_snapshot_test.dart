@@ -9,7 +9,12 @@ import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show CustomVideoEffect, VideoEffect;
+    show
+        CustomVideoEffect,
+        LayerShapeMask,
+        LayerShapeMaskKeyframe,
+        LayerShapeMaskShape,
+        VideoEffect;
 
 ExportedLayer _layer({String id = 'l', Duration? start, Duration? end}) {
   return ExportedLayer(
@@ -612,6 +617,41 @@ void main() {
             endTime: _s3,
           ),
         ]);
+      });
+    });
+
+    group('windowedTo effect shape masks', () {
+      LayerShapeMask maskWithKeyframeAt(Duration time) => LayerShapeMask(
+        shape: LayerShapeMaskShape.ellipse,
+        keyframes: [
+          LayerShapeMaskKeyframe(time: time, center: const Offset(0.75, 0.5)),
+        ],
+      );
+
+      test('keep a mask changing on the frames it did on the timeline', () {
+        // Both keyframes sit at 5 s on the timeline, 2 s into the clip.
+        final result = EditorOverlaySnapshot(
+          effects: [
+            VideoEffect.pixelate(
+              startTime: _s1,
+              shapeMask: maskWithKeyframeAt(_s4),
+            ),
+          ],
+          customEffects: [
+            CustomVideoEffect(
+              id: 'divine.echo',
+              startTime: _s4,
+              shapeMask: maskWithKeyframeAt(_s1),
+            ),
+          ],
+        ).windowedTo(start: _s3, end: _s6);
+
+        // The pixelate now starts with the clip, the echo a second in.
+        expect(result.effects.single.shapeMask!.keyframes.single.time, _s2);
+        expect(
+          result.customEffects.single.shapeMask!.keyframes.single.time,
+          _s1,
+        );
       });
     });
 

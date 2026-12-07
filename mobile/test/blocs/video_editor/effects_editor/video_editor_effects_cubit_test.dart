@@ -502,6 +502,35 @@ void main() {
         expect(edited.fadeOut, const Duration(seconds: 1));
       });
 
+      test('keeps the shape an edited effect is limited to, and previews it '
+          'there', () {
+        const mask = LayerShapeMask(
+          shape: LayerShapeMaskShape.heart,
+          keyframes: [
+            LayerShapeMaskKeyframe(
+              time: Duration(seconds: 1),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+        final cubit = buildCubit()
+          ..syncApplied([vhs.withShapeMask(mask), vignette])
+          ..startEditing(effectId: 'vhs')
+          ..selectType(EditorEffectType.swirl)
+          ..setIntensity(0.9);
+        addTearDown(cubit.close);
+
+        // The pick previews over the whole video, so the mask's keyframe,
+        // a second after the effect's start at 1 s, is 2 s from there.
+        expect(
+          cubit.state.selection!.shapeMask!.keyframes.single.time,
+          const Duration(seconds: 2),
+        );
+        final edited = cubit.confirm().effects.first;
+        expect(edited.type, EditorEffectType.swirl);
+        expect(edited.shapeMask, mask);
+      });
+
       test('removes an edited effect dialed down to no intensity', () {
         final cubit = buildCubit()
           ..syncApplied(const [vhs, vignette])

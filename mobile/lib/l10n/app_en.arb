@@ -9330,11 +9330,11 @@
   },
   "videoEditorShapeMaskLabel": "Shape mask",
   "@videoEditorShapeMaskLabel": {
-    "description": "Caption of the button in the timeline controls of a clip, or of a layer (text, sticker, drawing or a clip detached onto the canvas), and title of the screen it opens, where the item is shown only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside \"Color mask\" (videoEditorChromaKeyLabel), which hides a color instead: translate \"mask\" the same way that key does. Keep it short — it sits under a 52dp icon."
+    "description": "Caption of the button in the timeline controls of a clip, of a layer (text, sticker, drawing or a clip detached onto the canvas) or of a video effect, and title of the screen it opens, where the item is shown, or the effect applied, only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside \"Color mask\" (videoEditorChromaKeyLabel), which hides a color instead: translate \"mask\" the same way that key does. Keep it short — it sits under a 52dp icon."
   },
   "videoEditorShapeMaskSemanticLabel": "Show the selected item inside a shape",
   "@videoEditorShapeMaskSemanticLabel": {
-    "description": "Accessibility label for the Shape mask button in the timeline controls of a clip or a layer."
+    "description": "Accessibility label for the Shape mask button in the timeline controls of a clip, a layer or a video effect."
   },
   "videoEditorShapeMaskHint": "Drag to move the shape. Pinch to resize or turn it, or drag a handle to stretch it.",
   "@videoEditorShapeMaskHint": {

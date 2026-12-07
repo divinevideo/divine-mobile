@@ -29,6 +29,9 @@ import 'package:openvine/collab_room/view/widgets/collab_room_cell_guide.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/audio_volume_curve_mapping.dart';
+import 'package:openvine/extensions/clip_keyframes.dart'
+    show clipFrameAtTimelinePosition;
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/extensions/equalizer_settings_mapping.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
@@ -97,7 +100,7 @@ import 'package:openvine/widgets/video_editor/video_editor_widget_layer_loader.d
 import 'package:pro_image_editor/pro_image_editor.dart'
     hide AudioTrack, VideoClip;
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVolumeCurve, VideoSpeedRamp;
+    show AudioVolumeCurve, CustomVideoEffect, LayerShapeMask, VideoSpeedRamp;
 import 'package:sound_service/sound_service.dart' show AudioSourceConfig;
 import 'package:unified_logger/unified_logger.dart';
 
@@ -2246,13 +2249,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// sharpening last, as in the export (see `customVideoEffectsInRenderOrder`
   /// and `adjustVideoEffectsOf`); while the Adjust editor is open its sliders
   /// stand in for them.
+  ///
+  /// An effect limited to a shape brings it along (see [_frameEffectMask]).
   void _syncFrameEffects() {
     final player = _videoPlayer;
     if (player == null || !mounted) return;
     final state = context.read<VideoEditorEffectsCubit>().state;
-    final timelineMap = TransitionTimelineMap.fromClips(
-      context.read<ClipEditorBloc>().state.clips,
-    );
+    final clips = context.read<ClipEditorBloc>().state.clips;
+    final timelineMap = TransitionTimelineMap.fromClips(clips);
     final isTuning =
         context.read<VideoEditorMainBloc>().state.openSubEditor ==
         SubEditorType.tune;
@@ -2299,6 +2303,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   'params': params,
                   'startUs': onPlayer(effect.startTime),
                   'endUs': onPlayer(effect.endTime),
+                  if (_frameEffectMask(effect, clips) case final mask?)
+                    'shapeMask': mask.toMap(),
                 },
           ])
           .catchError(
@@ -2309,6 +2315,36 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             ),
           ),
     );
+  }
+
+  /// The shape [effect] is limited to as the native player draws it, or `null`
+  /// when it covers the whole frame.
+  ///
+  /// The player draws effects on the file under the playhead, before the
+  /// canvas crops it to the composition's shape, so the mask moves from the
+  /// frame the canvas shows into the frame of the clip the effect starts in;
+  /// its keyframes count from where the effect starts on the player's
+  /// timeline.
+  LayerShapeMask? _frameEffectMask(
+    CustomVideoEffect effect,
+    List<DivineVideoClip> clips,
+  ) {
+    final mask = effect.shapeMask;
+    if (mask == null || clips.isEmpty) return null;
+    final start = effect.startTime ?? Duration.zero;
+    final clip = clipFrameAtTimelinePosition(clips, start)?.clip ?? clips.first;
+    return mask
+        .retimedOnto(
+          editorStart: start,
+          renderedStart: effect.startTime == null
+              ? Duration.zero
+              : _composition.timelineToPlayer(start),
+          toRendered: _composition.timelineToPlayer,
+        )
+        .placedInVideoFrame(
+          videoAspectRatio: clip.videoAspectRatio,
+          targetAspectRatio: clips.first.targetAspectRatio.value,
+        );
   }
 
   /// The dips of every sound in [overlay] that ducks under the voice-over,

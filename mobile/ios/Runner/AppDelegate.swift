@@ -19,6 +19,9 @@ extension FlutterError: @retroactive Error {}
   ) -> Bool {
     UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
     // Divine's own video effects, for the editor preview and the export (#9708).
+    // An effect limited to a shape draws it in the preview as the export
+    // does (#11692).
+    EffectShapeMasks.register()
     EchoVideoEffect.register()
     TimeVideoEffects.register()
     PixelSortVideoEffect.register()

@@ -19707,13 +19707,13 @@ abstract class AppLocalizations {
   /// **'Difference'**
   String get videoEditorBlendModeDifference;
 
-  /// Caption of the button in the timeline controls of a clip, or of a layer (text, sticker, drawing or a clip detached onto the canvas), and title of the screen it opens, where the item is shown only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside "Color mask" (videoEditorChromaKeyLabel), which hides a color instead: translate "mask" the same way that key does. Keep it short — it sits under a 52dp icon.
+  /// Caption of the button in the timeline controls of a clip, of a layer (text, sticker, drawing or a clip detached onto the canvas) or of a video effect, and title of the screen it opens, where the item is shown, or the effect applied, only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside "Color mask" (videoEditorChromaKeyLabel), which hides a color instead: translate "mask" the same way that key does. Keep it short — it sits under a 52dp icon.
   ///
   /// In en, this message translates to:
   /// **'Shape mask'**
   String get videoEditorShapeMaskLabel;
 
-  /// Accessibility label for the Shape mask button in the timeline controls of a clip or a layer.
+  /// Accessibility label for the Shape mask button in the timeline controls of a clip, a layer or a video effect.
   ///
   /// In en, this message translates to:
   /// **'Show the selected item inside a shape'**
