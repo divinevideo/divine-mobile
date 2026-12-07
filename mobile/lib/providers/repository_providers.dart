@@ -1212,18 +1212,7 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
   final publishBaseUrl = ref.watch(
     currentEnvironmentProvider.select((env) => env.eventPublishBaseUrl),
   );
-  bool isSignedIn(String owner) =>
-      ref.mounted &&
-      ref.read(nostrSessionProvider).signedInPubkey?.toLowerCase() == owner;
-  bool issuanceEnabled(String owner) {
-    if (!isSignedIn(owner)) return false;
-    final flags = ref.read(featureFlagServiceProvider);
-    return flags.isLoaded &&
-        flags.isEnabled(FeatureFlag.dmPushTicketIssuance) &&
-        !ref.read(isDmRestrictedProvider) &&
-        ref.read(currentEnvironmentProvider).eventPublishBaseUrl ==
-            publishBaseUrl;
-  }
+  bool isSignedIn(String owner) => _isSignedInAs(ref, owner);
 
   return DmPushTickets(
     notifyUrl: Uri.parse('$publishBaseUrl$dmNotifyPath'),
@@ -1266,17 +1255,43 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
           ),
       ];
     },
-    mayIssue: (owner) async {
-      // The kill switch: off, no ticket is issued or attached to a message.
-      // Not loaded yet counts as off; a ticket can go with the next message.
-      if (!issuanceEnabled(owner)) return false;
-      final preferences = await ref
-          .read(notificationPreferencesServiceProvider)
-          .loadPreferences();
-      return preferences.directMessagesEnabled && issuanceEnabled(owner);
-    },
+    mayIssue: (owner) =>
+        _mayIssueDmPushTickets(ref, owner, publishBaseUrl: publishBaseUrl),
   );
 });
+
+/// Whether [owner] is the account signed in now; `false` once [ref] is
+/// disposed.
+bool _isSignedInAs(Ref ref, String owner) =>
+    ref.mounted &&
+    ref.read(nostrSessionProvider).signedInPubkey?.toLowerCase() == owner;
+
+/// Whether [owner] may issue DM push tickets now: signed in, the issuance
+/// switch loaded and on, not a confirmed protected minor, DM alerts on, and
+/// the environment still the one whose endpoint [publishBaseUrl] names.
+Future<bool> _mayIssueDmPushTickets(
+  Ref ref,
+  String owner, {
+  required String publishBaseUrl,
+}) async {
+  bool issuanceEnabled() {
+    if (!_isSignedInAs(ref, owner)) return false;
+    final flags = ref.read(featureFlagServiceProvider);
+    return flags.isLoaded &&
+        flags.isEnabled(FeatureFlag.dmPushTicketIssuance) &&
+        !ref.read(isDmRestrictedProvider) &&
+        ref.read(currentEnvironmentProvider).eventPublishBaseUrl ==
+            publishBaseUrl;
+  }
+
+  // The kill switch: off, no ticket is issued or attached to a message.
+  // Not loaded yet counts as off; a ticket can go with the next message.
+  if (!issuanceEnabled()) return false;
+  final preferences = await ref
+      .read(notificationPreferencesServiceProvider)
+      .loadPreferences();
+  return preferences.directMessagesEnabled && issuanceEnabled();
+}
 
 /// Whether [follows]'s list is evidence enough to revoke a ticket for an
 /// account missing from it: loaded, settled by a relay (its kind 3, or a
@@ -1720,6 +1735,12 @@ final challengeAppSessionProvider = FutureProvider<ChallengeAppSession?>((
 /// preference, the feature flags or the protected-minor status change, and
 /// revokes a handed-over ticket when its contact leaves the follow list and
 /// no longer qualifies another way.
+///
+/// Nothing else but a DM screen starts that first drain, so an account that
+/// never opens one would register no ticket and hand none over. While the
+/// account may issue tickets (the issuance switch and DM alerts on, not a
+/// protected minor), the first drain is started here, once, and that is
+/// checked again whenever one of them changes.
 void _watchPushTickets(
   Ref ref, {
   required String owner,
@@ -1763,11 +1784,46 @@ void _watchPushTickets(
     logName: 'DmRepository',
   );
 
+  final publishBaseUrl = ref
+      .read(currentEnvironmentProvider)
+      .eventPublishBaseUrl;
+  var drainStarted = false;
+  Future<void> startFirstDrain() async {
+    if (drainStarted ||
+        disposed ||
+        repository.hasCompletedHistoryRecoveryBefore) {
+      return;
+    }
+    if (!await _mayIssueDmPushTickets(
+      ref,
+      owner,
+      publishBaseUrl: publishBaseUrl,
+    )) {
+      return;
+    }
+    // Without credentials a drain does nothing; the session's ready build
+    // makes a repository that has them.
+    if (drainStarted || disposed || !repository.isInitialized) return;
+    drainStarted = true;
+    runProviderDetached(
+      repository.backfillHistoryIfNeeded(),
+      'restore DM history to register push tickets',
+      logName: 'DmRepository',
+    );
+  }
+
   // Anything that can reopen a closed handoff gate: a closed gate plans
   // nothing and sets no timer, so only these start the next run.
   final gates = StreamController<void>.broadcast();
   void openGate() {
     if (!gates.isClosed) gates.add(null);
+    if (!drainStarted && !disposed) {
+      runProviderDetached(
+        startFirstDrain(),
+        'start the first DM history drain',
+        logName: 'DmRepository',
+      );
+    }
   }
 
   ProviderSubscription<bool>? restriction;
@@ -1777,18 +1833,11 @@ void _watchPushTickets(
   StreamSubscription<void>? preferenceChanges;
   // Each source is listened to, not read, so a rebuilt service is followed
   // too, as the follow repository is below.
-  void watchGates() {
+  void watchAccountGates() {
+    if (restriction != null) return;
     restriction = ref.listen<bool>(isDmRestrictedProvider, (_, _) {
       openGate();
     });
-    flagSource = ref.listen<FeatureFlagService>(featureFlagServiceProvider, (
-      _,
-      service,
-    ) {
-      flags?.removeListener(openGate);
-      flags = service..addListener(openGate);
-      openGate();
-    }, fireImmediately: true);
     preferenceSource = ref.listen<NotificationPreferencesService>(
       notificationPreferencesServiceProvider,
       (_, service) {
@@ -1803,6 +1852,35 @@ void _watchPushTickets(
       },
       fireImmediately: true,
     );
+  }
+
+  // While the issuance switch is off no gate can open, so before the first
+  // drain the account's own gates are only watched once it is on.
+  void switchChanged() {
+    final service = flags;
+    if (service != null &&
+        service.isLoaded &&
+        service.isEnabled(FeatureFlag.dmPushTicketIssuance)) {
+      watchAccountGates();
+    }
+    openGate();
+  }
+
+  void watchSwitch() {
+    if (flagSource != null) return;
+    flagSource = ref.listen<FeatureFlagService>(featureFlagServiceProvider, (
+      _,
+      service,
+    ) {
+      flags?.removeListener(switchChanged);
+      flags = service..addListener(switchChanged);
+      switchChanged();
+    }, fireImmediately: true);
+  }
+
+  void watchGates() {
+    watchSwitch();
+    watchAccountGates();
   }
 
   // Unfollows are watched from the end of the initial history drain on: an
@@ -1903,6 +1981,9 @@ void _watchPushTickets(
     }, fireImmediately: true);
   }
 
+  // Before the first drain, the gates decide when to start it.
+  if (!repository.hasCompletedHistoryRecoveryBefore) watchSwitch();
+
   final feed = ref.read(dmTicketHashFeedProvider);
   final states =
       DmTicketRegistration.afterHistoryDrain(
@@ -1940,7 +2021,7 @@ void _watchPushTickets(
     unawaited(pendingTextSends?.cancel());
     restriction?.close();
     flagSource?.close();
-    flags?.removeListener(openGate);
+    flags?.removeListener(switchChanged);
     preferenceSource?.close();
     unawaited(preferenceChanges?.cancel());
     unawaited(gates.close());

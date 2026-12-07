@@ -138,8 +138,18 @@ class _FakeNotificationPreferences extends Fake
     implements NotificationPreferencesService {
   _FakeNotificationPreferences({required this.alertsOn, this.onLoad});
 
-  final bool alertsOn;
+  bool alertsOn;
   final Future<void> Function()? onLoad;
+  final _changes = StreamController<void>.broadcast();
+
+  /// Turns DM alerts on, as the settings switch does.
+  void turnAlertsOn() {
+    alertsOn = true;
+    _changes.add(null);
+  }
+
+  @override
+  Stream<void> get preferenceChanges => _changes.stream;
 
   @override
   Future<NotificationPreferences> loadPreferences() async {
@@ -265,6 +275,7 @@ void main() {
       FeatureFlagService? featureFlagService,
       FollowRepository? followRepository,
       NotificationPreferencesService? ticketPreferences,
+      bool restricted = false,
     }) {
       return ProviderContainer(
         overrides: [
@@ -273,7 +284,7 @@ void main() {
             notificationPreferencesServiceProvider.overrideWithValue(
               ticketPreferences,
             ),
-            isDmRestrictedProvider.overrideWithValue(false),
+            isDmRestrictedProvider.overrideWithValue(restricted),
           ],
           if (featureFlagService != null)
             featureFlagServiceProvider.overrideWithValue(featureFlagService),
@@ -516,6 +527,12 @@ void main() {
       when(
         () => flags.isEnabled(FeatureFlag.groupMessages),
       ).thenAnswer((_) => groupMessages);
+      // A session that has not drained its DM history asks the issuance
+      // switch whether to start a drain.
+      when(() => flags.isLoaded).thenReturn(true);
+      when(
+        () => flags.isEnabled(FeatureFlag.dmPushTicketIssuance),
+      ).thenReturn(false);
       final container = createContainer(
         readiness: const NostrSessionReadiness.identityKnown(
           pubkey: testPubkey,
@@ -1709,6 +1726,100 @@ void main() {
         },
       );
     }
+
+    // Only a drain stamps the drain version.
+    int drainVersion() => DmSyncState(prefs).drainVersion(testPubkey);
+
+    // Long enough for a drain started by the session to stamp it.
+    Future<void> settleSession() async {
+      for (var i = 0; i < 10; i++) {
+        await pumpEventQueue();
+      }
+    }
+
+    Future<ProviderContainer> startSession({
+      required bool flagOn,
+      required _FakeNotificationPreferences preferences,
+      bool restricted = false,
+    }) async {
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        featureFlagService: ticketIssuanceFlags(on: flagOn),
+        ticketPreferences: preferences,
+        restricted: restricted,
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      await settleSession();
+      return container;
+    }
+
+    test('the first DM history drain starts while the account may issue '
+        'tickets, with no DM screen open', () async {
+      expect(drainVersion(), isZero);
+
+      await startSession(
+        flagOn: true,
+        preferences: _FakeNotificationPreferences(alertsOn: true),
+      );
+
+      expect(drainVersion(), DmSyncState.currentDrainVersion);
+    });
+
+    for (final (why, flagOn, alertsOn, restricted) in [
+      ('the issuance switch is off', false, true, false),
+      ('DM alerts are off', true, false, false),
+      ('the account is a protected minor', true, true, true),
+    ]) {
+      test('the first DM history drain does not start while $why', () async {
+        await startSession(
+          flagOn: flagOn,
+          preferences: _FakeNotificationPreferences(alertsOn: alertsOn),
+          restricted: restricted,
+        );
+
+        expect(drainVersion(), isZero);
+      });
+    }
+
+    test(
+      'the first DM history drain starts once DM alerts are turned on',
+      () async {
+        final preferences = _FakeNotificationPreferences(alertsOn: false);
+        await startSession(flagOn: true, preferences: preferences);
+        expect(drainVersion(), isZero);
+
+        preferences.turnAlertsOn();
+        await settleSession();
+
+        expect(drainVersion(), DmSyncState.currentDrainVersion);
+      },
+    );
+
+    test('the first DM history drain does not start for an account that '
+        'already drained', () async {
+      // The block list loaded, so the drained account's ticket state flows
+      // and every gate is watched, as after any drain.
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+
+      final container = await startSession(
+        flagOn: true,
+        preferences: _FakeNotificationPreferences(alertsOn: true),
+      );
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+      await settleSession();
+
+      expect(drainVersion(), isZero);
+    });
 
     const hiddenPeer =
         '7777777777777777777777777777777777777777777777777777777777777777';
