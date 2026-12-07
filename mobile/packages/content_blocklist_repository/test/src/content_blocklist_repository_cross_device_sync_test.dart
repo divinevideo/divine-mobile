@@ -717,17 +717,44 @@ void main() {
       });
     });
 
-    test('a persisted unblock is applied before any relay read', () async {
-      final prefs = await createPrefs({
-        'blocklist_active_pubkey': ourPubkey,
-        'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
-        'pending_unblocks.$ourPubkey': jsonEncode({targetA: 1000}),
-      });
-      final repo = ContentBlocklistRepository(prefs: prefs);
-      addTearDown(repo.dispose);
+    test(
+      'repairing a recovered toggle endures after relay confirmation',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'muted_users_list.$ourPubkey': jsonEncode([targetA]),
+          'pending_blocks.$ourPubkey': jsonEncode({
+            targetA: 1000,
+            targetB: 2000,
+          }),
+          'pending_unblocks.$ourPubkey': jsonEncode({
+            targetA: 2000,
+            targetB: 1000,
+          }),
+        });
+        final first = ContentBlocklistRepository(prefs: prefs);
+        expect(first.isBlocked(targetA), isFalse);
+        expect(first.isMutedByUs(targetA), isFalse);
+        expect(first.isBlocked(targetB), isTrue);
 
-      expect(repo.isBlocked(targetA), isFalse);
-    });
+        stubMuteRead(
+          events: [
+            buildOwnMuteList(pubkeys: [targetB]),
+          ],
+        );
+        await first.syncMuteListsInBackground(mockClient, ourPubkey);
+        expect(await first.refreshOwnMuteList(), isTrue);
+        await pumpEventQueue();
+        first.dispose();
+
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        expect(restarted.isBlocked(targetA), isFalse);
+        expect(restarted.isMutedByUs(targetA), isFalse);
+        expect(restarted.isBlocked(targetB), isTrue);
+      },
+    );
 
     test(
       'a signer that switched accounts cannot send the previous list',

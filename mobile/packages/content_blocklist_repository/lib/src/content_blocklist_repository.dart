@@ -184,6 +184,10 @@ class ContentBlocklistRepository {
   // concurrent edits and retries never interleave across relay awaits.
   Future<void> _publishQueue = Future<void>.value();
 
+  // Persist recovery repairs before any later write can retire the recovered
+  // intent. Capture the account key and snapshot when each write is queued.
+  Future<void> _listStateWrites = Future<void>.value();
+
   // Latest replaceable kind-10000 mute-list event timestamp per author.
   // Prevent stale relay delivery order from resurrecting old mute state.
   final Map<String, int> _latestMuteListEventCreatedAtByAuthor =
@@ -639,20 +643,28 @@ class ContentBlocklistRepository {
   /// Save blocked users to SharedPreferences
   ///
   /// Awaits the platform write so the block survives an immediate app kill.
-  Future<void> _saveBlockedUsers() async {
-    final prefs = _prefs;
-    if (prefs == null) return;
+  Future<void> _saveBlockedUsers() =>
+      _saveListState(_blockedUsersPrefsKey, _runtimeBlocklist.toList());
 
-    try {
-      final json = jsonEncode(_runtimeBlocklist.toList());
-      await prefs.setString(_scopedKey(_blockedUsersPrefsKey), json);
-    } on Object catch (e) {
-      Log.error(
-        'Failed to persist blocked users: $e',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-    }
+  Future<void> _saveListState(String base, Object state) {
+    final prefs = _prefs;
+    if (prefs == null) return Future<void>.value();
+
+    final key = _scopedKey(base);
+    final encoded = jsonEncode(state);
+    final write = _listStateWrites.then((_) async {
+      try {
+        await prefs.setString(key, encoded);
+      } on Object catch (e) {
+        Log.error(
+          'Failed to persist blocklist key $base: $e',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+      }
+    });
+    _listStateWrites = write;
+    return write;
   }
 
   /// Load blocks whose kind 10000 publish was never confirmed (#10812).
@@ -682,22 +694,8 @@ class ContentBlocklistRepository {
     }
   }
 
-  Future<void> _savePendingBlocks() async {
-    final prefs = _prefs;
-    if (prefs == null) return;
-
-    final key = _scopedKey(_pendingBlocksPrefsKey);
-    final encoded = jsonEncode(_pendingBlocks);
-    try {
-      await prefs.setString(key, encoded);
-    } on Object catch (e) {
-      Log.error(
-        'Failed to persist pending blocks: $e',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-    }
-  }
+  Future<void> _savePendingBlocks() =>
+      _saveListState(_pendingBlocksPrefsKey, _pendingBlocks);
 
   /// Load unblocks whose kind 10000 publish was never confirmed (#8263).
   void _loadPendingUnblocks() {
@@ -728,37 +726,36 @@ class ContentBlocklistRepository {
 
   /// Applies the journal over the cache after a partially persisted edit.
   void _reconcileLoadedPendingIntents() {
+    var pendingBlocksChanged = false;
+    var pendingUnblocksChanged = false;
+    var blocksChanged = false;
+    var mutesChanged = false;
     for (final pubkey in _pendingUnblocks.keys.toList()) {
       final blockedAt = _pendingBlocks[pubkey];
       if (blockedAt != null && blockedAt >= _pendingUnblocks[pubkey]!) {
         _pendingUnblocks.remove(pubkey);
         _pendingUnblockRevisions.remove(pubkey);
+        pendingUnblocksChanged = true;
       } else {
-        _pendingBlocks.remove(pubkey);
+        pendingBlocksChanged =
+            _pendingBlocks.remove(pubkey) != null || pendingBlocksChanged;
         _pendingBlockRevisions.remove(pubkey);
-        _runtimeBlocklist.remove(pubkey);
-        _mutedPubkeys.remove(pubkey);
+        blocksChanged = _runtimeBlocklist.remove(pubkey) || blocksChanged;
+        mutesChanged = _mutedPubkeys.remove(pubkey) || mutesChanged;
       }
     }
-    _runtimeBlocklist.addAll(_pendingBlocks.keys);
-  }
-
-  Future<void> _savePendingUnblocks() async {
-    final prefs = _prefs;
-    if (prefs == null) return;
-
-    final key = _scopedKey(_pendingUnblocksPrefsKey);
-    final encoded = jsonEncode(_pendingUnblocks);
-    try {
-      await prefs.setString(key, encoded);
-    } on Object catch (e) {
-      Log.error(
-        'Failed to persist pending unblocks: $e',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
+    for (final pubkey in _pendingBlocks.keys) {
+      blocksChanged = _runtimeBlocklist.add(pubkey) || blocksChanged;
     }
+
+    if (pendingBlocksChanged) unawaited(_savePendingBlocks());
+    if (pendingUnblocksChanged) unawaited(_savePendingUnblocks());
+    if (blocksChanged) unawaited(_saveBlockedUsers());
+    if (mutesChanged) unawaited(_saveMutedUsers());
   }
+
+  Future<void> _savePendingUnblocks() =>
+      _saveListState(_pendingUnblocksPrefsKey, _pendingUnblocks);
 
   /// Load persisted muted authors from SharedPreferences.
   ///
@@ -791,21 +788,8 @@ class ContentBlocklistRepository {
   /// Save muted authors to SharedPreferences
   ///
   /// Awaits the platform write so the data survives an immediate app kill.
-  Future<void> _saveMutedUsers() async {
-    final prefs = _prefs;
-    if (prefs == null) return;
-
-    try {
-      final json = jsonEncode(_mutedPubkeys.toList());
-      await prefs.setString(_scopedKey(_mutedUsersPrefsKey), json);
-    } on Object catch (e) {
-      Log.error(
-        'Failed to persist muted authors: $e',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-      );
-    }
-  }
+  Future<void> _saveMutedUsers() =>
+      _saveListState(_mutedUsersPrefsKey, _mutedPubkeys.toList());
 
   /// Returns `true` when [candidate] supersedes [current] under NIP-01
   /// replaceable event ordering: higher `created_at` wins; on equal
