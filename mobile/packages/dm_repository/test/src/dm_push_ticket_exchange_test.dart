@@ -739,6 +739,113 @@ void main() {
         );
         expect(reported.single.error, isA<StateError>());
       });
+
+      group('a queued 1:1 rumor that no longer parses', () {
+        late String rumorId;
+        late String truncatedJson;
+
+        setUp(() async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          final rumor = Event(_owner, EventKind.privateDirectMessage, [
+            ['p', _peer],
+            ['dm_push_ticket', _ticket],
+          ], 'hi');
+          final json = jsonEncode(rumor.toJson());
+          rumorId = rumor.id;
+          // Cut short just after the ticket: the parse error quotes the last
+          // 75 characters, which hold the ticket but not its whole tag name.
+          truncatedJson = json.substring(
+            0,
+            json.indexOf(_ticket) + _ticket.length + 1,
+          );
+        });
+
+        Future<void> queue({required OutgoingWrapStatus recipientWrap}) =>
+            OutgoingDmsDao(db).enqueue(
+              OutgoingDm(
+                id: rumorId,
+                conversationId: DmRepository.computeConversationId([
+                  _owner,
+                  _peer,
+                ]),
+                recipientPubkey: _peer,
+                content: 'hi',
+                createdAt: _now(),
+                rumorEventJson: truncatedJson,
+                recipientWrapStatus: recipientWrap,
+                selfWrapStatus: OutgoingWrapStatus.failed,
+                queuedAt: DateTime.now(),
+                ownerPubkey: _owner,
+              ),
+            );
+
+        Future<String> capturedLogs() async =>
+            (await LogCaptureService().getAllLogsAsText()).join('\n');
+
+        test('fails with a parse error that quotes the ticket past the log '
+            'redaction', () {
+          // The error itself must leak the ticket, or the tests below prove
+          // nothing.
+          expect(
+            () => jsonDecode(truncatedJson),
+            throwsA(
+              isA<FormatException>().having(
+                (error) => redactLogSecrets('$error'),
+                'redacted text',
+                contains(_ticket),
+              ),
+            ),
+          );
+        });
+
+        test(
+          'a full-send recovery logs and keeps only the error type',
+          () async {
+            await queue(recipientWrap: OutgoingWrapStatus.failed);
+
+            final result = await repository.recoverFullSend(rumorId: rumorId);
+
+            expect(result.success, isFalse);
+            final logs = await capturedLogs();
+            expect(logs, contains('Failed to parse rumor JSON for $rumorId'));
+            expect(logs, isNot(contains(_ticket)));
+            expect(result.error, isNot(contains(_ticket)));
+            final row = await OutgoingDmsDao(db).getById(rumorId);
+            expect(row!.recipientWrapLastError, contains('FormatException'));
+            expect(row.recipientWrapLastError, isNot(contains(_ticket)));
+            expect(row.selfWrapLastError, isNot(contains(_ticket)));
+            expect(
+              reported.map((call) => '${call.error}'),
+              everyElement(isNot(contains(_ticket))),
+            );
+          },
+        );
+
+        test('a self-wrap recovery logs only the error type and reports a '
+            'stand-in naming it', () async {
+          await queue(recipientWrap: OutgoingWrapStatus.sent);
+
+          final result = await repository.recoverSelfWrap(rumorId: rumorId);
+
+          expect(result.success, isFalse);
+          final logs = await capturedLogs();
+          expect(logs, contains('Failed to parse rumor JSON for $rumorId'));
+          expect(logs, isNot(contains(_ticket)));
+          expect(reported, hasLength(1));
+          expect(
+            reported.single.site,
+            equals(DmRepositoryReportableSites.recoverSelfWrapRumorJsonParse),
+          );
+          expect(
+            reported.single.error.toString(),
+            allOf(contains('FormatException'), isNot(contains(_ticket))),
+          );
+          expect(result.error, isNot(contains(_ticket)));
+          final row = await OutgoingDmsDao(db).getById(rumorId);
+          expect(row!.selfWrapLastError, isNot(contains(_ticket)));
+        });
+      });
     });
 
     group('incoming push tickets', () {

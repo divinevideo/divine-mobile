@@ -8696,20 +8696,17 @@ class DmRepository {
       final json = jsonDecode(row.rumorEventJson) as Map<String, dynamic>;
       rumor = Event.fromJson(json);
     } on Object catch (e, stackTrace) {
-      // A ticket handoff's rumor carries a DM push ticket, which a parse
-      // error can quote: only the error's type is kept for one.
-      final handoff = DmPushTickets.isHandoffQueueRow(row);
-      final described = handoff ? '${e.runtimeType}' : '$e';
+      // A handoff's rumor and a 1:1 message's carry a DM push ticket, which
+      // a parse error can quote with its label cut off: only the error's
+      // type is kept.
+      final described = '${e.runtimeType}';
       Log.error(
         'Failed to parse rumor JSON for $rumorId: $described',
         category: LogCategory.system,
-        error: handoff ? null : e,
         stackTrace: stackTrace,
       );
       _errorReporter?.call(
-        handoff
-            ? StateError('ticket handoff rumor JSON parse failed: $described')
-            : e,
+        StateError('queued rumor JSON parse failed: $described'),
         stackTrace,
         site: DmRepositoryReportableSites.recoverSelfWrapRumorJsonParse,
       );
@@ -9038,10 +9035,12 @@ class DmRepository {
       final json = jsonDecode(row.rumorEventJson) as Map<String, dynamic>;
       rumor = Event.fromJson(json);
     } on Object catch (e, stackTrace) {
+      // A 1:1 message's rumor carries a DM push ticket, which a parse error
+      // can quote with its label cut off: only the error's type is kept.
+      final described = '${e.runtimeType}';
       Log.error(
-        'Failed to parse rumor JSON for $rumorId: $e',
+        'Failed to parse rumor JSON for $rumorId: $described',
         category: LogCategory.system,
-        error: e,
         stackTrace: stackTrace,
       );
       // Mark both wraps failed with the parse error so the row stays
@@ -9050,10 +9049,10 @@ class DmRepository {
       await _finalizeAfterRecipientFailure(
         outgoingDao: dao,
         rumorId: rumorId,
-        errorMessage: 'rumor JSON parse failed: $e',
+        errorMessage: 'rumor JSON parse failed: $described',
       );
       await _chargeFailedReplay(dao: dao, rumorId: rumorId);
-      return NIP17SendResult.failure('rumor JSON parse failed: $e');
+      return NIP17SendResult.failure('rumor JSON parse failed: $described');
     }
 
     // Re-resolve the recipient's kind-10050 DM inbox at retry time (10050 is
