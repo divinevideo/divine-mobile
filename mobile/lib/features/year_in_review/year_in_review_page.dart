@@ -333,6 +333,10 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
                     DivineTextField(
                       controller: _caption,
                       labelText: l10n.videoMetadataDescriptionLabel,
+                      keyboardType: .multiline,
+                      textInputAction: .newline,
+                      minLines: 1,
+                      maxLines: 10,
                       maxLength: 500,
                     ),
                     DivineButton(
