@@ -337,14 +337,25 @@ void main() {
         expect(await dao.find(owner, wrap), isNotNull);
       });
 
-      test('deleting a conversation, or every row of an account, drops its '
-          'queued requests', () async {
+      test('deleting a conversation drops its queued requests', () async {
         await keep();
         await database.outgoingDmsDao.deleteForConversation(
           conversationId: 'conversation',
           ownerPubkey: owner,
         );
         expect(await dao.find(owner, wrap), isNull);
+      });
+
+      test("clearing an account's queued DMs drops its queued requests and "
+          "leaves another account's", () async {
+        await keep();
+        await keep(ownerPubkey: otherOwner);
+        expect(await dao.find(owner, wrap), isNotNull);
+
+        await database.outgoingDmsDao.clearAllForUser(owner);
+
+        expect(await dao.find(owner, wrap), isNull);
+        expect(await dao.find(otherOwner, wrap), isNotNull);
       });
     });
 
