@@ -5,7 +5,8 @@ part of 'year_in_review_renderer.dart';
 final class _RecapArtwork {
   const _RecapArtwork(this.request, this.wordmark);
 
-  static const rankSize = Size(624, 112);
+  static Size rankSize(YearInReviewRenderClip clip) =>
+      Size(624, clip.stats.isEmpty ? 112 : 216);
   static const List<Color> _statColors = [
     VineTheme.accentLime,
     VineTheme.accentViolet,
@@ -134,12 +135,12 @@ final class _RecapArtwork {
     },
   );
 
-  Future<EditorLayerImage> rank(String label) => _paint(
-    rankSize,
+  Future<EditorLayerImage> rank(YearInReviewRenderClip clip) => _paint(
+    rankSize(clip),
     (canvas) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Offset.zero & rankSize,
+          Offset.zero & rankSize(clip),
           const Radius.circular(20),
         ),
         Paint()..color = VineTheme.primaryDarkGreen,
@@ -156,15 +157,93 @@ final class _RecapArtwork {
       );
       _text(
         canvas,
-        label,
+        clip.title,
         VineTheme.titleMediumFont(color: VineTheme.accentLime)
             .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 39),
         width: 118,
         center: const Offset(542, 56),
         maxLines: 1,
       );
+      final stats = clip.stats;
+      for (final (index, stat) in stats.indexed) {
+        final visualIndex = request.textDirection == TextDirection.rtl
+            ? stats.length - 1 - index
+            : index;
+        final width = 624 / stats.length;
+        final x = width * (visualIndex + 0.5);
+        final primary = index == 0;
+        _text(
+          canvas,
+          stat.value,
+          VineTheme.titleMediumFont(
+            color: primary ? VineTheme.accentLime : VineTheme.vineGreenLight,
+          ).copyWith(
+            fontFamily: VineTheme.fontFamilyBricolage,
+            fontSize: primary ? 36 : 32,
+            height: 1.1,
+          ),
+          width: width - 20,
+          center: Offset(x, 141),
+          maxLines: 1,
+        );
+        _text(
+          canvas,
+          stat.label,
+          VineTheme.bodyMediumFont(color: VineTheme.vineGreenLight).copyWith(
+            fontFamily: VineTheme.fontFamilyInter,
+            fontSize: primary ? 20 : 18,
+            height: 1.1,
+          ),
+          width: width - 20,
+          center: Offset(x, 184),
+          maxLines: 2,
+        );
+      }
     },
   );
+
+  /// Complete credits stay legible at normal lengths and wrap without an
+  /// ellipsis. Long blocks fit within the lower quarter of the video.
+  Future<({EditorLayerImage image, Size size})> credits(
+    List<String> lines,
+  ) async {
+    var fontSize = 18.0;
+    late TextPainter painter;
+    while (true) {
+      painter = TextPainter(
+        text: TextSpan(
+          text: lines.join('\n'),
+          style: VineTheme.bodySmallFont(color: VineTheme.vineGreenLight)
+              .copyWith(
+                fontFamily: VineTheme.fontFamilyInter,
+                fontSize: fontSize,
+                height: 1.25,
+              ),
+        ),
+        textDirection: request.textDirection,
+        textAlign: TextAlign.center,
+      )..layout(minWidth: 584, maxWidth: 584);
+      if (painter.height <= 280) break;
+      painter.dispose();
+      fontSize *= 0.8;
+    }
+    final size = Size(624, (painter.height + 32).ceilToDouble());
+    try {
+      final image = await _paint(size, (canvas) {
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Offset.zero & size,
+            const Radius.circular(16),
+          ),
+          Paint()..color = VineTheme.primaryDarkGreen,
+        );
+        painter.paint(canvas, const Offset(20, 16));
+      });
+      return (image: image, size: size);
+    } finally {
+      painter.dispose();
+    }
+  }
 
   void _wordmark(
     Canvas canvas, {
