@@ -19,6 +19,7 @@ final class _RecapArtwork {
   Future<EditorLayerImage> cover(
     String title, {
     String? ranking,
+    String? notice,
     String? footer,
   }) => _paint(
     _canvasSize,
@@ -62,6 +63,17 @@ final class _RecapArtwork {
           width: _canvasSize.width - 128,
           center: const Offset(360, 951),
           maxLines: 2,
+        );
+      }
+      if (notice != null) {
+        _text(
+          canvas,
+          notice,
+          VineTheme.bodyLargeFont(color: VineTheme.accentLime)
+              .copyWith(fontFamily: VineTheme.fontFamilyInter, fontSize: 30),
+          width: _canvasSize.width - 144,
+          center: const Offset(360, 951),
+          maxLines: 3,
         );
       }
       if (footer != null) {

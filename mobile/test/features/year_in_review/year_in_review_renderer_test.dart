@@ -27,6 +27,7 @@ void main() {
     YearInReviewRenderRequest request(
       List<YearInReviewRenderClip> clips, {
       bool includeStats = true,
+      String rankingLabel = 'Top 10 by likes',
       void Function(int)? onOmittedClips,
     }) {
       return YearInReviewRenderRequest(
@@ -34,7 +35,8 @@ void main() {
         endTitle: '2016 called. The loops are back.',
         creatorName: 'Jamie Rivers',
         creatorIdentifier: '@jamierivers',
-        rankingLabel: 'Top 10 by likes',
+        rankingLabel: rankingLabel,
+        clipsUnavailableLabel: 'Some videos were unavailable and left out.',
         stats: includeStats
             ? const [
                 YearInReviewRenderStat(value: '24', label: 'Divines posted'),
@@ -177,10 +179,11 @@ void main() {
         );
 
         editor.metadataFailure = (file: 'source_2.mp4', code: 'METADATA_ERROR');
+        final rankedClips = [clip(4), clip(2), clip(3), clip(1)];
         final omissions = <int>[];
         final file = await renderer.render(
           request(
-            [clip(4), clip(2), clip(3), clip(1)],
+            rankedClips,
             onOmittedClips: omissions.add,
           ),
         );
@@ -190,6 +193,18 @@ void main() {
         expect(editor.cards.first.frames, hasLength(5));
         expect(editor.tasks.single.imageLayers, hasLength(2));
         expect(omissions, [2]);
+
+        final partialCover = editor.cards.first.frames.first.image.byteArray!;
+        final secondEditor = _RecordingEditor()
+          ..metadataFailure = editor.metadataFailure;
+        ProVideoEditor.instance = secondEditor;
+        await renderer.render(
+          request(rankedClips, rankingLabel: 'Top 4 by likes'),
+        );
+        expect(
+          secondEditor.cards.first.frames.first.image.byteArray,
+          orderedEquals(partialCover),
+        );
       },
     );
 
