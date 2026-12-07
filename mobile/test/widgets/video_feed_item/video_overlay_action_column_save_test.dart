@@ -44,6 +44,7 @@ void main() {
     WidgetTester tester, {
     required VideoEvent video,
     String? viewerPubkey,
+    bool fullscreen = false,
   }) async {
     final follow = createMockFollowRepository();
     when(() => follow.isFollowing(any())).thenReturn(false);
@@ -65,9 +66,16 @@ void main() {
           home: Scaffold(
             body: BlocProvider<VideoInteractionsBloc>.value(
               value: interactionsBloc,
-              child: SingleChildScrollView(
-                child: VideoOverlayActionColumn(video: video),
-              ),
+              child: fullscreen
+                  ? VideoOverlayActions(
+                      video: video,
+                      isVisible: true,
+                      isActive: true,
+                      isFullscreen: true,
+                    )
+                  : SingleChildScrollView(
+                      child: VideoOverlayActionColumn(video: video),
+                    ),
             ),
           ),
         ),
@@ -107,6 +115,31 @@ void main() {
           findsOneWidget,
         );
         expect(find.bySemanticsIdentifier('report_button'), findsNothing);
+      });
+
+      testWidgets('keeps Like reachable in a short fullscreen player', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(800, 430);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await pumpColumn(
+          tester,
+          video: videoBy(testPubkeyFromSeed(1)),
+          viewerPubkey: testPubkeyFromSeed(2),
+          fullscreen: true,
+        );
+
+        final save = find.bySemanticsIdentifier(SemanticIds.saveButton);
+        await tester.drag(save, const Offset(0, 90));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier('like_button').hitTestable(),
+          findsOneWidget,
+        );
       });
     });
   });
