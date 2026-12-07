@@ -64,6 +64,23 @@ void main() {
     });
 
     group('fromJson', () {
+      test('preserves unavailable counters through VideoEvent conversion', () {
+        for (final value in [null, -1, 'unknown', '18446744073709551615']) {
+          final video = VideoStats.fromJson({
+            'reactions': value,
+            'comments': value,
+          }).toVideoEvent();
+          expect(video.nostrLikeCount, isNull, reason: '$value');
+          expect(video.nostrCommentCount, isNull, reason: '$value');
+        }
+        final measured = VideoStats.fromJson(const {
+          'reactions': 0,
+          'comments': '0',
+        }).toVideoEvent();
+        expect(measured.nostrLikeCount, 0);
+        expect(measured.nostrCommentCount, 0);
+      });
+
       test('parses basic flat JSON', () {
         final json = {
           'id': 'abc123',

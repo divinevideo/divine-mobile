@@ -18,6 +18,7 @@ import 'package:openvine/features/year_in_review/year_in_review_preview.dart';
 import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
@@ -464,6 +465,36 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
     ];
   }
 
+  List<YearInReviewRenderStat> _clipStats(
+    BuildContext context,
+    VideoEvent video,
+  ) {
+    final l10n = context.l10n;
+    final format = NumberFormat.compact(locale: l10n.localeName);
+    final hasLoops =
+        video.originalLoops != null ||
+        int.tryParse(video.rawTags['views'] ?? '') != null;
+    final loops =
+        video.loopCountSnapshot?.count ?? (hasLoops ? video.totalLoops : null);
+    return [
+      if (loops != null && loops >= 0)
+        YearInReviewRenderStat(
+          value: format.format(loops),
+          label: l10n.metadataLoopsLabel(loops),
+        ),
+      if (video.nostrLikeCount case final likes? when likes >= 0)
+        YearInReviewRenderStat(
+          value: format.format(likes),
+          label: l10n.analyticsLikes,
+        ),
+      if (video.nostrCommentCount case final comments? when comments >= 0)
+        YearInReviewRenderStat(
+          value: format.format(comments),
+          label: l10n.analyticsComments,
+        ),
+    ];
+  }
+
   YearInReviewRenderRequest _request(
     BuildContext context,
     YearInReviewRecap recap,
@@ -492,8 +523,9 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
             YearInReviewRenderClip(
               url: url,
               title: '#${index + 1}',
-              includeAudio:
-                  !video.hasAudioReference && video.soundCredits.isEmpty,
+              includeAudio: true,
+              soundCredits: yearInReviewSoundCredits(video),
+              stats: _includeStats ? _clipStats(context, video) : const [],
             ),
       ],
     );

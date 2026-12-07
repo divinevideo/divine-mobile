@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Nip19;
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/year_in_review/year_in_review_cubit.dart';
@@ -180,36 +181,109 @@ void main() {
 
   group(YearInReviewView, () {
     group('render request', () {
-      testWidgets('keeps original audio only on clips with no sound of their '
-          'own', (tester) async {
-        final plain = _video(1);
-        final referencesSound = _video(2, audioEventId: 'e' * 64);
-        const credit =
-            '${soundCreditPrefix}Dance Future – mika55, CC BY 4.0 '
-            '$soundCreditEditedMark';
-        final creditsSound = _video(
-          3,
-          content: withSoundCreditLines('Dancing', const [credit]),
-        );
-        expect(referencesSound.hasAudioReference, isTrue);
-        expect(creditsSound.soundCredits, hasLength(1));
-        final recorder = _Recorder();
-        await _pumpView(
-          tester,
-          recorder.cubit(_recap([plain, referencesSound, creditsSound])),
-        );
+      testWidgets(
+        'preserves the selected videos audio, including referenced sounds',
+        (tester) async {
+          final plain = _video(1);
+          final referencesSound = _video(2, audioEventId: 'e' * 64);
+          const credit =
+              '${soundCreditPrefix}Example Sound – Example Creator, CC BY 4.0 '
+              '$soundCreditEditedMark';
+          final creditsSound = _video(
+            3,
+            content: withSoundCreditLines('Dancing', const [credit]),
+          );
+          expect(referencesSound.hasAudioReference, isTrue);
+          expect(creditsSound.soundCredits, hasLength(1));
+          final recorder = _Recorder();
+          await _pumpView(
+            tester,
+            recorder.cubit(_recap([plain, referencesSound, creditsSound])),
+          );
 
+          await _makeRecap(tester);
+
+          final clips = recorder.renders.single.clips;
+          expect(
+            {for (final clip in clips) clip.url.toString(): clip.includeAudio},
+            equals({
+              plain.videoUrl: true,
+              referencesSound.videoUrl: true,
+              creditsSound.videoUrl: true,
+            }),
+          );
+          expect(clips.first.soundCredits, [credit]);
+          expect(clips[1].soundCredits, [
+            'nostr:${Nip19.encodeNoteId(referencesSound.audioEventId!)}',
+          ]);
+        },
+      );
+
+      testWidgets('puts loops first, then likes and comments on each clip', (
+        tester,
+      ) async {
+        final video = _video(1).copyWith(
+          rawTags: const {'views': '12000'},
+          nostrLikeCount: 34,
+          nostrCommentCount: 5,
+        );
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([video])));
         await _makeRecap(tester);
 
-        final clips = recorder.renders.single.clips;
         expect(
-          {for (final clip in clips) clip.url.toString(): clip.includeAudio},
-          equals({
-            plain.videoUrl: true,
-            referencesSound.videoUrl: false,
-            creditsSound.videoUrl: false,
-          }),
+          [
+            for (final stat in recorder.renders.single.clips.single.stats)
+              (stat.value, stat.label),
+          ],
+          [
+            ('12K', _l10n.metadataLoopsLabel(12000)),
+            ('34', _l10n.analyticsLikes),
+            ('5', _l10n.analyticsComments),
+          ],
         );
+      });
+
+      testWidgets('omits unavailable video metrics and keeps measured zero', (
+        tester,
+      ) async {
+        final video = VideoStats.fromJson({
+          'id': '1' * 64,
+          'pubkey': _owner,
+          'created_at': 1767225601,
+          'kind': 34236,
+          'video_url': 'https://media.example/video1.mp4',
+          'reactions': 0,
+        }).toVideoEvent();
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([video])));
+        await _makeRecap(tester);
+
+        expect(
+          [
+            for (final stat in recorder.renders.single.clips.single.stats)
+              (stat.value, stat.label),
+          ],
+          [('0', _l10n.analyticsLikes)],
+        );
+      });
+
+      testWidgets('the stats switch also hides per-video metrics', (
+        tester,
+      ) async {
+        final video = _video(1).copyWith(
+          rawTags: const {'views': '12000'},
+          nostrLikeCount: 34,
+          nostrCommentCount: 5,
+        );
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([video])));
+        await tester.tap(find.byType(DivineSwitchTile));
+        await tester.pumpAndSettle();
+        await _makeRecap(tester);
+
+        expect(recorder.renders.single.stats, isEmpty);
+        expect(recorder.renders.single.clips.single.stats, isEmpty);
       });
 
       testWidgets('orders clips as a countdown ending on #1', (tester) async {
@@ -307,6 +381,36 @@ void main() {
           recorder.publishes,
           equals([(title: _l10n.yearInReviewTitle, caption: 'Best year yet')]),
         );
+      });
+
+      testWidgets('keeps sound credits when posting an edited caption', (
+        tester,
+      ) async {
+        const credit = '♪ Example Sound – Example Creator, CC BY 4.0 (edited)';
+        final recorder = _Recorder();
+        await _pumpView(
+          tester,
+          recorder.cubit(
+            _recap([
+              _video(
+                1,
+                content: withSoundCreditLines('Dance', [credit]),
+                audioEventId: 'e' * 64,
+              ),
+              _video(2, content: withSoundCreditLines('Again', [credit])),
+            ]),
+          ),
+        );
+        await _makeRecap(tester);
+        await _tapButton(tester, _l10n.yearInReviewPost);
+        await tester.enterText(find.byType(TextField), 'My year');
+        await _tapButton(tester, _l10n.videoMetadataPostButton);
+        final caption = recorder.publishes.single.caption;
+        final reference = 'nostr:${Nip19.encodeNoteId('e' * 64)}';
+        expect(caption, 'My year\n\n$reference\n\n$credit');
+        final posted = _video(1, content: caption);
+        expect(posted.soundCredits.single.line, credit);
+        expect(posted.displayContent, 'My year\n\n$reference');
       });
 
       testWidgets('gives the caption a multiline keyboard with a return key', (

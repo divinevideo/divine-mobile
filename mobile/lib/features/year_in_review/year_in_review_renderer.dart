@@ -40,12 +40,21 @@ final class YearInReviewRenderClip {
     required this.url,
     required this.title,
     this.includeAudio = false,
+    this.stats = const [],
+    this.soundCredits = const [],
   });
 
   final Uri url;
   final String title;
 
-  /// Preserves original sound when the caller permits republishing it.
+  /// Localized per-video metrics, ordered by importance.
+  final List<YearInReviewRenderStat> stats;
+
+  /// Complete source sound credits and Nostr audio references, baked into
+  /// the shared video whenever this clip's audio is retained.
+  final List<String> soundCredits;
+
+  /// Keeps this source video's audio in the composition.
   final bool includeAudio;
 }
 
@@ -122,6 +131,7 @@ final class YearInReviewRenderer {
 
   // The Way It Is by Zane Little Music (CC0).
   // https://opengameart.org/content/the-way-it-is
+  // The 92-second excerpt covers the cards and all ten full-length clips.
   static const _soundtrackAsset = 'assets/recap/the-way-it-is.mp3';
   static const _maxStats = 4;
   static const int _maxDownloadBytes = 64 * 1024 * 1024;
@@ -373,13 +383,25 @@ final class YearInReviewRenderer {
       final end = position + source.duration;
       overlays.add(
         ImageLayer(
-          image: await artwork.rank(source.clip.title),
+          image: await artwork.rank(source.clip),
           startTime: position,
           endTime: end,
           offset: const Offset(48, 100),
-          size: _RecapArtwork.rankSize,
+          size: _RecapArtwork.rankSize(source.clip),
         ),
       );
+      if (source.clip.includeAudio && source.clip.soundCredits.isNotEmpty) {
+        final credits = await artwork.credits(source.clip.soundCredits);
+        overlays.add(
+          ImageLayer(
+            image: credits.image,
+            startTime: position,
+            endTime: end,
+            offset: Offset(48, _canvasSize.height - credits.size.height - 40),
+            size: credits.size,
+          ),
+        );
+      }
       position = end;
     }
     segments.add(
@@ -431,10 +453,12 @@ final class YearInReviewRenderer {
         VideoAudioTrack(
           path: music.path,
           startTime: Duration.zero,
+          // Keep the score off after the first clip, including the outro.
           endTime: sources.isEmpty ? endTime : intro.duration,
-          volume: 0.28,
           fadeInDuration: const Duration(milliseconds: 250),
-          fadeOutDuration: const Duration(milliseconds: 550),
+          fadeOutDuration: sources.isEmpty
+              ? const Duration(milliseconds: 1600)
+              : const Duration(milliseconds: 750),
         ),
       ],
     );
