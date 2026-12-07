@@ -189,7 +189,7 @@ void main() {
   group(YearInReviewView, () {
     group('render request', () {
       testWidgets(
-        'keeps original, credited and Nostr-sound audio, mutes unlinkable sounds',
+        'preserves source audio for original, credited, bundled and malformed references',
         (tester) async {
           final plain = _video(1);
           final referencesSound = _video(2, audioEventId: 'e' * 64);
@@ -205,6 +205,10 @@ void main() {
             content: withSoundCreditLines('Dancing', const [credit]),
             audioEventId: 'd' * 64,
           );
+          final malformedReference = _video(
+            5,
+            audioEventId: 'invalid-reference',
+          );
           expect(referencesSound.hasAudioReference, isTrue);
           expect(referencesBundled.hasAudioReference, isTrue);
           expect(creditsSound.soundCredits, hasLength(1));
@@ -212,7 +216,13 @@ void main() {
           await _pumpView(
             tester,
             recorder.cubit(
-              _recap([plain, referencesSound, referencesBundled, creditsSound]),
+              _recap([
+                plain,
+                referencesSound,
+                referencesBundled,
+                creditsSound,
+                malformedReference,
+              ]),
             ),
           );
 
@@ -230,7 +240,8 @@ void main() {
             equals({
               plain.videoUrl: true,
               referencesSound.videoUrl: true,
-              referencesBundled.videoUrl: false,
+              referencesBundled.videoUrl: true,
+              malformedReference.videoUrl: true,
               creditsSound.videoUrl: true,
             }),
           );
@@ -242,6 +253,7 @@ void main() {
             'nostr:${Nip19.encodeNoteId('e' * 64)}',
           ]);
           expect(clips[referencesBundled.videoUrl]!.soundCredits, isEmpty);
+          expect(clips[malformedReference.videoUrl]!.soundCredits, isEmpty);
           expect(clips[plain.videoUrl]!.soundCredits, isEmpty);
         },
       );
