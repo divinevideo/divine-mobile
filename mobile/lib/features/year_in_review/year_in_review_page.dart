@@ -144,9 +144,11 @@ class _YearInReviewSession extends ConsumerWidget {
               }
               return token?.authorizationHeader;
             },
+            // Relay copies carry no moderation labels, so read Funnelcake's.
             loadVideos: (ids) => videos.getVideosForList(
               ids,
               includeFeedShape: false,
+              apiOnly: true,
             ),
           ),
           render: renderer.render,
