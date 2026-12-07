@@ -2,6 +2,7 @@ import copy
 import http.client
 import json
 import unittest
+from urllib.parse import parse_qs, urlparse
 
 import release_train_fakes  # adds repository scripts to sys.path
 from release_train.providers import ProviderError
@@ -944,18 +945,30 @@ class AppleLocalePreflightJournalTest(unittest.TestCase):
 
 
 class _IssueGitHub:
-    def __init__(self, issues=(), fail=False, fail_create=False):
+    """Lists issues the way GitHub filters them, and can drop labels on create."""
+
+    def __init__(self, issues=(), fail=False, fail_create=False, drop_labels=False):
         self.issues = list(issues)
         self.fail = fail
         self.fail_create = fail_create
+        self.drop_labels = drop_labels
         self.created = []
+        self.listings = []
 
     def pages(self, path, field=None):
         if self.fail:
             raise self.fail
         if not path.startswith("/issues?"):
             raise AssertionError(path)
-        return self.issues
+        self.listings.append(path)
+        query = parse_qs(urlparse(path).query)
+        state = query.get("state", ["open"])[0]
+        labels = set(query["labels"][0].split(",")) if "labels" in query else set()
+        return [
+            issue for issue in self.issues
+            if labels <= set(issue.get("labels", []))
+            and state in ("all", issue.get("state", "open"))
+        ]
 
     def call(self, method, path, body=None):
         if (method, path) != ("POST", "/issues"):
@@ -964,8 +977,15 @@ class _IssueGitHub:
             raise self.fail_create
         number = 100 + len(self.created)
         self.created.append(body)
-        self.issues.append({"number": number, "body": body["body"]})
+        self.issues.append(_train_issue(
+            number, body["body"], labels=[] if self.drop_labels else body["labels"]))
         return {"number": number}
+
+
+def _train_issue(number, body, **fields):
+    return {"number": number, "body": body, "state": "open",
+            "labels": [runner.REJECTION_ISSUE_LABEL],
+            "user": {"login": runner.REJECTION_ISSUE_AUTHOR}} | fields
 
 
 def _rejection_snapshot(*builds):
@@ -1004,12 +1024,60 @@ class RejectionIssueTest(unittest.TestCase):
 
     def test_issue_survives_lost_state_without_a_duplicate(self):
         marker = "<!-- release-train:macos-build:mb911 -->"
-        gh = _IssueGitHub(issues=[{"number": 7, "body": marker + "\nbody"}])
+        gh = _IssueGitHub(issues=[_train_issue(7, marker + "\nbody")])
         state = {}
         self.runtime(gh).audit_observations(
             _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
         self.assertEqual(gh.created, [])
         self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 7})
+
+    def test_closed_issue_is_found_after_lost_state(self):
+        marker = "<!-- release-train:macos-build:mb911 -->"
+        gh = _IssueGitHub(issues=[_train_issue(7, marker, state="closed")])
+        state = {}
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(gh.created, [])
+        self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 7})
+
+    def test_issue_someone_else_wrote_is_not_taken_as_the_train_issue(self):
+        marker = "<!-- release-train:macos-build:mb911 -->"
+        for item in [
+            _train_issue(7, marker, user={"login": "someone-else"}),
+            _train_issue(8, marker, pull_request={"url": "pr"}),
+        ]:
+            with self.subTest(number=item["number"]):
+                gh = _IssueGitHub(issues=[item])
+                state = {}
+                self.runtime(gh).audit_observations(
+                    _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+                self.assertEqual(len(gh.created), 1)
+                self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 100})
+
+    def test_state_alone_prevents_a_duplicate_when_the_label_is_dropped(self):
+        gh = _IssueGitHub(drop_labels=True)
+        runtime = self.runtime(gh)
+        state = {}
+        snap = _rejection_snapshot(_mac_build(911, "BETA_REJECTED"))
+        runtime.audit_observations(snap, state)
+        runtime.audit_observations(snap, state)
+        self.assertEqual(len(gh.created), 1)
+        self.assertEqual(len(gh.listings), 1)
+
+    def test_listing_asks_only_for_labelled_issues_in_any_state(self):
+        gh = _IssueGitHub()
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), {})
+        query = parse_qs(urlparse(gh.listings[0]).query)
+        self.assertEqual(query.get("labels"), [runner.REJECTION_ISSUE_LABEL])
+        self.assertEqual(query.get("state"), ["all"])
+
+    def test_labelled_issue_with_no_body_does_not_block_filing(self):
+        gh = _IssueGitHub(issues=[_train_issue(3, None)])
+        state = {}
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(len(gh.created), 1)
 
     def test_superseded_rejection_is_inactive_and_files_nothing(self):
         gh = _IssueGitHub()

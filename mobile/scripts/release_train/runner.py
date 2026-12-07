@@ -392,6 +392,9 @@ def acknowledge(state, item, snapshot):
 
 
 REJECTION_ISSUE_LABEL = "release-train-rejection"
+# The workflow token files these issues. Anyone can edit the body of an issue
+# they opened, so only an issue this account filed counts as a duplicate.
+REJECTION_ISSUE_AUTHOR = "github-actions[bot]"
 
 
 def rejection_issue(platform, build, marker):
@@ -1169,7 +1172,9 @@ class Runtime:
                 for issue in self.gh.pages(
                     "/issues?state=all&labels=" + REJECTION_ISSUE_LABEL
                 )
-                if marker in (issue.get("body") or "")
+                if "pull_request" not in issue
+                and (issue.get("user") or {}).get("login") == REJECTION_ISSUE_AUTHOR
+                and marker in (issue.get("body") or "")
             ]
             if existing:
                 issues[key] = existing[0]
