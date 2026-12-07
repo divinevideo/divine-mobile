@@ -352,8 +352,8 @@ class CoordinatorTest(unittest.TestCase):
             result["reasons"],
         )
         self.assertIn(
-            "ios app-store: held by the beta rejection above until Apple passes a newer "
-            "ios build or someone acknowledges it",
+            "ios app-store: held until every beta rejection above is acknowledged "
+            "or superseded by a newer ios build that Apple passes",
             result["reasons"],
         )
 

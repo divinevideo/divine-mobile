@@ -408,7 +408,7 @@ def rejection_issue(platform, build, marker):
     rebuilds = (
         f" Rebuilds of `{sha}` stay out of beta and App Store review until someone"
         f" acknowledges `{key}` and any other beta rejection of that commit."
-        " The run summary names each one."
+        " When the train sees a rebuild, the run summary lists the outstanding acknowledgements."
         if sha
         else ""
     )
@@ -420,7 +420,7 @@ Apple's TestFlight beta review rejected Divine {label} for {name}{source}.
 
 **Fix it on `main`.** While `RELEASE_TRAIN_{platform.upper()}` is `testflight` or `app-store`, the release train sends the next build from new source to beta review, at most {TESTFLIGHT_DAILY_LIMIT} public TestFlight releases per rolling day. Once Apple passes a {name} build newer than {number}, this rejection stops holding App Store submission on its own.{rebuilds}
 
-**If Apple got it wrong,** reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md), then run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to clear the hold without waiting for a newer build.
+**If Apple got it wrong,** reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md), then run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to clear this rejection's hold without waiting for a newer build.
 
 Close this issue once the fix has shipped.
 """

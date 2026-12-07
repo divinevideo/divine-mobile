@@ -501,8 +501,8 @@ def plan_tick(snapshot, state, levels):
                 )
                 if rejected:
                     reasons.append(
-                        f"{platform} app-store: held by the beta rejection above until Apple "
-                        f"passes a newer {platform} build or someone acknowledges it"
+                        f"{platform} app-store: held until every beta rejection above is "
+                        f"acknowledged or superseded by a newer {platform} build that Apple passes"
                     )
                 blocked = blocked or rejected
                 resumable = {
