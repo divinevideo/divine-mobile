@@ -60,6 +60,7 @@ final class YearInReviewRenderRequest {
     required this.clips,
     this.rankingLabel,
     this.periodLabel,
+    this.clipsUnavailableLabel,
     this.onOmittedClips,
     this.textDirection = TextDirection.ltr,
   });
@@ -72,6 +73,7 @@ final class YearInReviewRenderRequest {
   final List<YearInReviewRenderStat> stats;
   final List<YearInReviewRenderClip> clips;
   final String? periodLabel;
+  final String? clipsUnavailableLabel;
 
   /// Called with the number of unavailable highlights after a successful export.
   final void Function(int)? onOmittedClips;
@@ -169,6 +171,7 @@ final class YearInReviewRenderer {
           request: request,
           stats: stats,
           sources: sources,
+          omittedClips: sources.length != clips.length,
           artwork: _RecapArtwork(request, wordmark),
         );
       } finally {
@@ -308,6 +311,7 @@ final class YearInReviewRenderer {
     required YearInReviewRenderRequest request,
     required List<YearInReviewRenderStat> stats,
     required List<_RecapClip> sources,
+    required bool omittedClips,
     required _RecapArtwork artwork,
   }) async {
     task.throwIfCancelled();
@@ -319,7 +323,10 @@ final class YearInReviewRenderer {
         StopMotionFrame(
           image: await artwork.cover(
             request.title,
-            ranking: sources.isEmpty ? null : request.rankingLabel,
+            ranking: sources.isEmpty || omittedClips
+                ? null
+                : request.rankingLabel,
+            notice: omittedClips ? request.clipsUnavailableLabel : null,
             footer: request.periodLabel,
           ),
           duration: titleDuration,
