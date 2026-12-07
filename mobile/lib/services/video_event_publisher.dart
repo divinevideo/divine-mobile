@@ -28,6 +28,7 @@ import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_publish/proofmode_publish_tagger.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
+import 'package:openvine/services/video_publish/retry_event_reuse.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/services/video_publish/video_audio_publisher.dart';
 import 'package:openvine/services/video_publish/video_event_tags.dart';
@@ -533,18 +534,14 @@ class VideoEventPublisher {
       final cached = scheduledAt == null && cachedId != null
           ? _personalEventCache?.getEventById(cachedId)
           : null;
-      final canReuse =
-          cached != null &&
-          cached.kind == videoKind &&
-          (!isNormalVideo ||
-              matchesNormalVideoRetry(
-                cached,
-                upload: upload,
-                contentWarning: contentWarning,
-              )) &&
-          await Nip89ClientTag.wantsClientTag(videoKind) ==
-              Nip89ClientTag.hasClientTag(cached.tags);
-      final reusedEvent = canReuse ? cached : null;
+      final reusedEvent = scheduledAt == null
+          ? await reusableRetryEvent(
+              upload: upload,
+              cached: cached,
+              videoKind: videoKind,
+              contentWarning: contentWarning,
+            )
+          : null;
 
       if (replyContext != null) {
         addVideoReplyTags(tags, replyContext, addReplyToFeed: addReplyToFeed);
