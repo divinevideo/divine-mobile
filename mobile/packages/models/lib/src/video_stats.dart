@@ -688,6 +688,7 @@ class VideoStats {
         .where((tag) => tag.isNotEmpty)
         .toList();
     final content = description ?? '';
+    final audioReference = videoAudioReferenceFromTags(eventTags);
     final attribution = VideoEventAttribution.fromTags(
       eventTags,
       authorPubkey: pubkey,
@@ -745,6 +746,8 @@ class VideoStats {
       isVerifiedArchive: isVerifiedArchive,
       isArchiveVerificationUnknown: isArchiveVerificationUnknown,
       archiveAudioReuseEnabled: archiveAudioReuseEnabled,
+      audioEventId: audioReference?.id,
+      audioEventRelay: audioReference?.relay,
       nostrEventTags: eventTags,
       seriesCoordinate: series,
       rawTags: {
