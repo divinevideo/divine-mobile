@@ -18631,4 +18631,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Couldn\'t read or write the file. Check there\'s enough space and try again.';
+
+  @override
+  String get yearInReviewTitle => '2026 in Loops';
+
+  @override
+  String get yearInReviewUnavailable => 'Your recap is unavailable.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Through $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Include stats';
+
+  @override
+  String get yearInReviewTopVideos => 'Top videos';
+
+  @override
+  String get yearInReviewPreview => 'Make my recap';
+
+  @override
+  String get yearInReviewSharePost => 'Share post';
+
+  @override
+  String get yearInReviewPublicPost => 'Anyone can watch and share this post.';
+
+  @override
+  String get yearInReviewPost => 'Post on Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Divine’s year in videos';
+
+  @override
+  String get yearInReviewPosts => 'Divines posted';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Unique viewers since $date';
+  }
 }

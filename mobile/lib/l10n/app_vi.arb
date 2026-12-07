@@ -8250,5 +8250,17 @@
   "libraryBackupNotABackup": "Tệp này không phải bản sao lưu của Divine.",
   "libraryBackupNewerVersion": "Bản sao lưu này từ phiên bản Divine mới hơn. Hãy cập nhật ứng dụng rồi thử lại.",
   "libraryBackupDamaged": "Bản sao lưu này bị hỏng. Không có gì được khôi phục.",
-  "libraryBackupStorageFailed": "Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại."
+  "libraryBackupStorageFailed": "Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.",
+  "yearInReviewTitle": "2026 qua những vòng lặp",
+  "yearInReviewUnavailable": "Bản tổng kết của bạn hiện không có sẵn.",
+  "yearInReviewThrough": "Đến {date}",
+  "yearInReviewIncludeStats": "Hiện số liệu thống kê",
+  "yearInReviewTopVideos": "Video nổi bật",
+  "yearInReviewPreview": "Tạo bản tổng kết của tôi",
+  "yearInReviewSharePost": "Chia sẻ bài đăng",
+  "yearInReviewPublicPost": "Ai cũng có thể xem và chia sẻ bài đăng này.",
+  "yearInReviewPost": "Đăng lên Divine",
+  "yearInReviewCommunity": "Một năm của Divine qua video",
+  "yearInReviewPosts": "Video Divine đã đăng",
+  "yearInReviewViewersSince": "Người xem duy nhất kể từ {date}"
 }

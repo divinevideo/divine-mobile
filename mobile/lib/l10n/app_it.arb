@@ -7005,5 +7005,17 @@
   "libraryBackupNotABackup": "Questo file non è un backup di Divine.",
   "libraryBackupNewerVersion": "Questo backup viene da una versione più recente di Divine. Aggiorna l'app e riprova.",
   "libraryBackupDamaged": "Questo backup è danneggiato. Non è stato ripristinato niente.",
-  "libraryBackupStorageFailed": "Impossibile leggere o scrivere il file. Controlla di avere abbastanza spazio e riprova."
+  "libraryBackupStorageFailed": "Impossibile leggere o scrivere il file. Controlla di avere abbastanza spazio e riprova.",
+  "yearInReviewTitle": "2026 in loop",
+  "yearInReviewUnavailable": "Il tuo riepilogo non è disponibile.",
+  "yearInReviewThrough": "Fino al {date}",
+  "yearInReviewIncludeStats": "Includi le statistiche",
+  "yearInReviewTopVideos": "Video migliori",
+  "yearInReviewPreview": "Crea il mio riepilogo",
+  "yearInReviewSharePost": "Condividi il post",
+  "yearInReviewPublicPost": "Chiunque può guardare e condividere questo post.",
+  "yearInReviewPost": "Pubblica su Divine",
+  "yearInReviewCommunity": "L’anno di Divine in video",
+  "yearInReviewPosts": "Divine pubblicati",
+  "yearInReviewViewersSince": "Spettatori unici dal {date}"
 }

@@ -7005,5 +7005,17 @@
   "libraryBackupNotABackup": "Diese Datei ist kein Divine-Backup.",
   "libraryBackupNewerVersion": "Dieses Backup stammt aus einer neueren Version von Divine. Aktualisiere die App und versuch es nochmal.",
   "libraryBackupDamaged": "Dieses Backup ist beschädigt. Es wurde nichts wiederhergestellt.",
-  "libraryBackupStorageFailed": "Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal."
+  "libraryBackupStorageFailed": "Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal.",
+  "yearInReviewTitle": "2026 in Loops",
+  "yearInReviewUnavailable": "Dein Jahresrückblick ist nicht verfügbar.",
+  "yearInReviewThrough": "Bis {date}",
+  "yearInReviewIncludeStats": "Statistiken hinzufügen",
+  "yearInReviewTopVideos": "Top-Videos",
+  "yearInReviewPreview": "Meinen Rückblick erstellen",
+  "yearInReviewSharePost": "Beitrag teilen",
+  "yearInReviewPublicPost": "Alle können diesen Beitrag ansehen und teilen.",
+  "yearInReviewPost": "Auf Divine posten",
+  "yearInReviewCommunity": "Divines Jahr in Videos",
+  "yearInReviewPosts": "Veröffentlichte Divines",
+  "yearInReviewViewersSince": "Einzelne Zuschauer seit {date}"
 }

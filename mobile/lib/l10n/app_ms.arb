@@ -8250,5 +8250,17 @@
   "libraryBackupNotABackup": "Fail ini bukan sandaran Divine.",
   "libraryBackupNewerVersion": "Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.",
   "libraryBackupDamaged": "Sandaran ini rosak. Tiada apa-apa dipulihkan.",
-  "libraryBackupStorageFailed": "Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi."
+  "libraryBackupStorageFailed": "Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.",
+  "yearInReviewTitle": "2026 dalam Gelung",
+  "yearInReviewUnavailable": "Imbas kembali anda tidak tersedia.",
+  "yearInReviewThrough": "Hingga {date}",
+  "yearInReviewIncludeStats": "Sertakan statistik",
+  "yearInReviewTopVideos": "Video teratas",
+  "yearInReviewPreview": "Buat imbas kembali saya",
+  "yearInReviewSharePost": "Kongsi siaran",
+  "yearInReviewPublicPost": "Sesiapa sahaja boleh menonton dan berkongsi siaran ini.",
+  "yearInReviewPost": "Siarkan di Divine",
+  "yearInReviewCommunity": "Setahun Divine dalam video",
+  "yearInReviewPosts": "Divine yang disiarkan",
+  "yearInReviewViewersSince": "Penonton unik sejak {date}"
 }

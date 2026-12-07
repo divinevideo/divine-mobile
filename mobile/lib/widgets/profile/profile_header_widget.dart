@@ -28,6 +28,7 @@ import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/features/monetization/monetization_analytics.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
 import 'package:openvine/features/people_lists/view/people_list_membership_indicator.dart';
+import 'package:openvine/features/year_in_review/year_in_review_page.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -487,6 +488,9 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
               profileStats: widget.profileStats,
             ),
           ),
+
+          if (widget.isOwnProfile && !isVanished && !isAccountEnforced)
+            const YearInReviewEntryTile(),
 
           ProfileActionButtons(
             userIdHex: widget.userIdHex,

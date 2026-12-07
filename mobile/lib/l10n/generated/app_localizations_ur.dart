@@ -18516,4 +18516,45 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get yearInReviewTitle => 'لوپس میں 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'آپ کا سالانہ خلاصہ دستیاب نہیں۔';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date تک';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'اعداد و شمار شامل کریں';
+
+  @override
+  String get yearInReviewTopVideos => 'بہترین ویڈیوز';
+
+  @override
+  String get yearInReviewPreview => 'میرا خلاصہ بنائیں';
+
+  @override
+  String get yearInReviewSharePost => 'پوسٹ شیئر کریں';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'کوئی بھی یہ پوسٹ دیکھ اور شیئر کر سکتا ہے۔';
+
+  @override
+  String get yearInReviewPost => 'Divine پر پوسٹ کریں';
+
+  @override
+  String get yearInReviewCommunity => 'ویڈیوز میں Divine کا سال';
+
+  @override
+  String get yearInReviewPosts => 'پوسٹ کیے گئے Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date سے منفرد ناظرین';
+  }
 }

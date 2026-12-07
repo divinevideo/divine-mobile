@@ -7005,5 +7005,17 @@
   "libraryBackupNotABackup": "Ce fichier n'est pas une sauvegarde Divine.",
   "libraryBackupNewerVersion": "Cette sauvegarde vient d'une version plus récente de Divine. Mets l'app à jour et réessaie.",
   "libraryBackupDamaged": "Cette sauvegarde est endommagée. Rien n'a été restauré.",
-  "libraryBackupStorageFailed": "Impossible de lire ou d'écrire le fichier. Vérifie qu'il reste assez d'espace et réessaie."
+  "libraryBackupStorageFailed": "Impossible de lire ou d'écrire le fichier. Vérifie qu'il reste assez d'espace et réessaie.",
+  "yearInReviewTitle": "2026 en boucles",
+  "yearInReviewUnavailable": "Ton récap est indisponible.",
+  "yearInReviewThrough": "Jusqu’au {date}",
+  "yearInReviewIncludeStats": "Inclure les stats",
+  "yearInReviewTopVideos": "Meilleures vidéos",
+  "yearInReviewPreview": "Créer mon récap",
+  "yearInReviewSharePost": "Partager la publication",
+  "yearInReviewPublicPost": "Tout le monde peut voir et partager cette publication.",
+  "yearInReviewPost": "Publier sur Divine",
+  "yearInReviewCommunity": "L’année de Divine en vidéos",
+  "yearInReviewPosts": "Divines publiés",
+  "yearInReviewViewersSince": "Spectateurs uniques depuis le {date}"
 }

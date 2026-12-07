@@ -94,6 +94,8 @@ class BuildConfiguration {
             const bool.fromEnvironment('FF_SONG_CATALOG');
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
+      case FeatureFlag.yearInReview:
+        return const bool.fromEnvironment('FF_YEAR_IN_REVIEW');
       case FeatureFlag.seriesPlayer:
         // Off until watching and finding series are ready, so creating series
         // never ships without them (#11402).
@@ -184,6 +186,8 @@ class BuildConfiguration {
         return 'FF_SONG_CATALOG';
       case FeatureFlag.confirmationSignIn:
         return 'FF_CONFIRMATION_SIGN_IN';
+      case FeatureFlag.yearInReview:
+        return 'FF_YEAR_IN_REVIEW';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
       case FeatureFlag.dmPushNotify:

@@ -7005,5 +7005,17 @@
   "libraryBackupNotABackup": "Ten plik nie jest kopią z Divine.",
   "libraryBackupNewerVersion": "Ta kopia pochodzi z nowszej wersji Divine. Zaktualizuj aplikację i spróbuj ponownie.",
   "libraryBackupDamaged": "Ta kopia jest uszkodzona. Nic nie zostało przywrócone.",
-  "libraryBackupStorageFailed": "Nie udało się odczytać ani zapisać pliku. Sprawdź, czy jest dość miejsca, i spróbuj ponownie."
+  "libraryBackupStorageFailed": "Nie udało się odczytać ani zapisać pliku. Sprawdź, czy jest dość miejsca, i spróbuj ponownie.",
+  "yearInReviewTitle": "2026 w pętli",
+  "yearInReviewUnavailable": "Twoje podsumowanie jest niedostępne.",
+  "yearInReviewThrough": "Do {date}",
+  "yearInReviewIncludeStats": "Uwzględnij statystyki",
+  "yearInReviewTopVideos": "Najlepsze filmy",
+  "yearInReviewPreview": "Utwórz moje podsumowanie",
+  "yearInReviewSharePost": "Udostępnij post",
+  "yearInReviewPublicPost": "Każdy może obejrzeć i udostępnić ten post.",
+  "yearInReviewPost": "Opublikuj w Divine",
+  "yearInReviewCommunity": "Rok Divine w filmach",
+  "yearInReviewPosts": "Opublikowane Diviny",
+  "yearInReviewViewersSince": "Unikalni widzowie od {date}"
 }

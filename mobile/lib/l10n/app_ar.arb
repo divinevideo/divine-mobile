@@ -7005,5 +7005,17 @@
   "libraryBackupNotABackup": "هذا الملف ليس نسخة احتياطية من Divine.",
   "libraryBackupNewerVersion": "هذه النسخة الاحتياطية من إصدار أحدث من Divine. يُرجى تحديث التطبيق والمحاولة مرة أخرى.",
   "libraryBackupDamaged": "هذه النسخة الاحتياطية تالفة، ولم تتم استعادة أي شيء.",
-  "libraryBackupStorageFailed": "تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى."
+  "libraryBackupStorageFailed": "تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.",
+  "yearInReviewTitle": "2026 في مقاطع متكررة",
+  "yearInReviewUnavailable": "ملخّصك غير متاح.",
+  "yearInReviewThrough": "حتى {date}",
+  "yearInReviewIncludeStats": "تضمين الإحصاءات",
+  "yearInReviewTopVideos": "أفضل الفيديوهات",
+  "yearInReviewPreview": "أنشئ ملخّصي",
+  "yearInReviewSharePost": "مشاركة المنشور",
+  "yearInReviewPublicPost": "يمكن لأي شخص مشاهدة هذا المنشور ومشاركته.",
+  "yearInReviewPost": "انشر على Divine",
+  "yearInReviewCommunity": "عام Divine في فيديوهات",
+  "yearInReviewPosts": "مقاطع Divine المنشورة",
+  "yearInReviewViewersSince": "مشاهدون فريدون منذ {date}"
 }

@@ -16425,5 +16425,31 @@
   "libraryBackupStorageFailed": "Couldn't read or write the file. Check there's enough space and try again.",
   "@libraryBackupStorageFailed": {
     "description": "Shown when reading or writing the backup file failed, for example because the device is full."
+  },
+  "yearInReviewTitle": "2026 in Loops",
+  "yearInReviewUnavailable": "Your recap is unavailable.",
+  "yearInReviewThrough": "Through {date}",
+  "yearInReviewIncludeStats": "Include stats",
+  "yearInReviewTopVideos": "Top videos",
+  "yearInReviewPreview": "Make my recap",
+  "yearInReviewSharePost": "Share post",
+  "yearInReviewPublicPost": "Anyone can watch and share this post.",
+  "yearInReviewPost": "Post on Divine",
+  "yearInReviewCommunity": "Divine’s year in videos",
+  "yearInReviewPosts": "Divines posted",
+  "yearInReviewViewersSince": "Unique viewers since {date}",
+  "@yearInReviewThrough": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@yearInReviewViewersSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

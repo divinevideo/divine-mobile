@@ -18582,4 +18582,45 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.';
+
+  @override
+  String get yearInReviewTitle => '2026 في مقاطع متكررة';
+
+  @override
+  String get yearInReviewUnavailable => 'ملخّصك غير متاح.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'حتى $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'تضمين الإحصاءات';
+
+  @override
+  String get yearInReviewTopVideos => 'أفضل الفيديوهات';
+
+  @override
+  String get yearInReviewPreview => 'أنشئ ملخّصي';
+
+  @override
+  String get yearInReviewSharePost => 'مشاركة المنشور';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'يمكن لأي شخص مشاهدة هذا المنشور ومشاركته.';
+
+  @override
+  String get yearInReviewPost => 'انشر على Divine';
+
+  @override
+  String get yearInReviewCommunity => 'عام Divine في فيديوهات';
+
+  @override
+  String get yearInReviewPosts => 'مقاطع Divine المنشورة';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'مشاهدون فريدون منذ $date';
+  }
 }
