@@ -407,7 +407,9 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
               settings: settings,
             )
             .withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut)
-            .withShapeMask(entry.shapeMask),
+            // A new window takes the mask as the selection previewed it,
+            // its motion still on the frames it was set on.
+            .withShapeMask(keepsWindow ? entry.shapeMask : picked.shapeMask),
       );
     }
     if (committedId == null && picked != null) {

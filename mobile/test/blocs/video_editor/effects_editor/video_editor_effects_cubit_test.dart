@@ -1664,6 +1664,36 @@ void main() {
         ]);
       });
 
+      test('keeps the shape of an outro turned into an effect over the whole '
+          'video on the frames it was set on, as it previews it', () {
+        const mask = LayerShapeMask(
+          shape: LayerShapeMaskShape.heart,
+          keyframes: [
+            LayerShapeMaskKeyframe(
+              time: Duration(milliseconds: 500),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+        final outro = introOutro(
+          'outro',
+          EditorEffectType.outroFade,
+          startTime: const Duration(seconds: 5),
+        ).withShapeMask(mask);
+        final cubit = editing(applied: [outro], effectId: 'outro')
+          ..selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
+
+        // Half a second into the outro at 5 s is 5.5 s into the whole video.
+        const onFrames = Duration(milliseconds: 5500);
+        expect(
+          cubit.state.selection!.shapeMask!.keyframes.single.time,
+          onFrames,
+        );
+        final edited = cubit.confirm().effects.single;
+        expect(edited.startTime, isNull);
+        expect(edited.shapeMask!.keyframes.single.time, onFrames);
+      });
+
       test('keeps the trimmed window of an intro switched to another '
           'intro', () {
         final trimmed = introOutro(
