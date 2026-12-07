@@ -886,6 +886,118 @@ void main() {
         expect(issued.single.updatedAt, equals(600));
       });
 
+      group('endpoint binding', () {
+        const endpoint = 'https://relay.example/api/dm/notify';
+
+        Future<DmPushTicketRow> receivedRow() async => (await dao.ticketsFor(
+          ownerPubkey: owner,
+          direction: DmPushTicketDirection.received,
+        )).single;
+
+        setUp(
+          () => conversation(
+            'room',
+            ownerPubkey: owner,
+            participants: [owner, peer],
+          ),
+        );
+
+        test('binds the tickets of three-element tags to the endpoint they '
+            'name, received and issued alike', () async {
+          await message(
+            'from-peer',
+            conversationId: 'room',
+            sender: peer,
+            ownerPubkey: owner,
+            tags: [
+              ['p', owner],
+              ['dm_push_ticket', ticket(1), endpoint],
+            ],
+          );
+          await message(
+            'from-owner',
+            conversationId: 'room',
+            sender: owner,
+            ownerPubkey: owner,
+            tags: [
+              ['p', peer],
+              ['dm_push_ticket', ticket(2), endpoint],
+            ],
+          );
+
+          await dao.backfillFromDirectMessages();
+
+          expect(
+            await dao.newestTicketForService(
+              ownerPubkey: owner,
+              peerPubkey: peer,
+              direction: DmPushTicketDirection.received,
+              notifyUrl: endpoint,
+            ),
+            equals(ticket(1)),
+          );
+          expect(
+            await dao.newestTicketForService(
+              ownerPubkey: owner,
+              peerPubkey: peer,
+              direction: DmPushTicketDirection.issued,
+              notifyUrl: endpoint,
+            ),
+            equals(ticket(2)),
+          );
+        });
+
+        test('leaves the ticket of a tag with more than three elements '
+            'unbound, as live ingest does', () async {
+          await message(
+            'from-peer',
+            conversationId: 'room',
+            sender: peer,
+            ownerPubkey: owner,
+            tags: [
+              ['dm_push_ticket', ticket(1), endpoint, 'extra'],
+            ],
+          );
+
+          await dao.backfillFromDirectMessages();
+
+          final row = await receivedRow();
+          expect(row.ticket, equals(ticket(1)));
+          expect(row.notifyUrl, isNull);
+        });
+
+        test('keeps the endpoint of the first message that carried a '
+            'ticket', () async {
+          const firstEndpoint = 'https://a.example/api/dm/notify';
+          const laterEndpoint = 'https://b.example/api/dm/notify';
+          await message(
+            'later',
+            conversationId: 'room',
+            sender: peer,
+            ownerPubkey: owner,
+            tags: [
+              ['dm_push_ticket', ticket(1), laterEndpoint],
+            ],
+            createdAt: 600,
+          );
+          await message(
+            'first',
+            conversationId: 'room',
+            sender: peer,
+            ownerPubkey: owner,
+            tags: [
+              ['dm_push_ticket', ticket(1), firstEndpoint],
+            ],
+          );
+
+          await dao.backfillFromDirectMessages();
+
+          final row = await receivedRow();
+          expect(row.notifyUrl, equals(firstEndpoint));
+          expect(row.updatedAt, equals(500));
+        });
+      });
+
       test(
         'revokes pruned issued tickets while retaining the per-peer cap',
         () async {

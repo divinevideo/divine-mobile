@@ -619,6 +619,72 @@ void main() {
       );
     });
 
+    test('v42 backfills the endpoint each three-element ticket tag '
+        'binds', () async {
+      final schema = await verifier.schemaAt(41);
+      final owner = 'a' * 64;
+      final peer = 'd' * 64;
+      final received = '1' * 64;
+      final issued = '2' * 64;
+      const endpoint = 'https://relay.example/api/dm/notify';
+      schema.rawDatabase
+        ..execute(
+          'INSERT INTO conversations (id, participant_pubkeys, created_at, '
+          'owner_pubkey) VALUES (?,?,?,?)',
+          ['room', '["$owner","$peer"]', 10, owner],
+        )
+        ..execute(
+          'INSERT INTO direct_messages (id, conversation_id, sender_pubkey, '
+          'content, created_at, gift_wrap_id, owner_pubkey, tags_json) '
+          'VALUES (?,?,?,?,?,?,?,?)',
+          [
+            'in',
+            'room',
+            peer,
+            'hello',
+            20,
+            'wrap-in',
+            owner,
+            '[["p","$owner"],["dm_push_ticket","$received","$endpoint"]]',
+          ],
+        )
+        ..execute(
+          'INSERT INTO direct_messages (id, conversation_id, sender_pubkey, '
+          'content, created_at, gift_wrap_id, owner_pubkey, tags_json) '
+          'VALUES (?,?,?,?,?,?,?,?)',
+          [
+            'out',
+            'room',
+            owner,
+            'hi back',
+            30,
+            'wrap-out',
+            owner,
+            '[["p","$peer"],["dm_push_ticket","$issued","$endpoint"]]',
+          ],
+        );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 42);
+
+      for (final (direction, ticket) in [
+        (DmPushTicketDirection.received, received),
+        (DmPushTicketDirection.issued, issued),
+      ]) {
+        expect(
+          await db.dmPushTicketsDao.newestTicketForService(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            direction: direction,
+            notifyUrl: endpoint,
+          ),
+          equals(ticket),
+          reason: '$direction',
+        );
+      }
+    });
+
     for (final previousVersion in [41, 42]) {
       test('v42 clears pre-binding notify proofs exactly once when opening '
           'a v$previousVersion database', () async {

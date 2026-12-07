@@ -689,13 +689,14 @@ Version 42 adds the `dm_push_tickets` table: owner-scoped push tickets, each
 and ticket. The upgrade backfills it from stored 1:1 messages whose
 `tags_json` carries a `dm_push_ticket` tag: a peer's message gives a
 `received` ticket from its sender, the owner's own message an `issued` ticket
-to the other participant. Group conversations and tickets that are not 64
-lowercase hex characters are skipped, and at most four tickets per peer and
-direction are kept. Pruning records issued hashes as revocations in the
-same transaction. The backfill is best-effort: when a table or column it
-reads is missing, or it fails, the upgrade goes on without it, because the
-tickets also come back with the DM history. `AppDatabase.pushTicketBackfillIssue`
-then names why, by kind only.
+to the other participant. A ticket is bound to the alert endpoint its first
+message named in a three-element tag, as live ingest binds it. Group
+conversations and tickets that are not 64 lowercase hex characters are
+skipped, and at most four tickets per peer and direction are kept. Pruning
+records issued hashes as revocations in the same transaction. The backfill
+is best-effort: when a table or column it reads is missing, or it fails, the
+upgrade goes on without it, because the tickets also come back with the DM
+history. `AppDatabase.pushTicketBackfillIssue` then names why, by kind only.
 
 Before the v42 backfill, once every other upgrade step has run, an upgrade
 checks for previously shipped schema damage and, only when it finds some, runs

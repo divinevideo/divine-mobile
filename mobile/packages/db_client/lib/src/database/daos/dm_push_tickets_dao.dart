@@ -527,13 +527,17 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// peer's message gives a `received` ticket from its sender, the owner's
   /// own message an `issued` one to the other participant.
   ///
-  /// Each ticket keeps the `created_at` of the first message that carried it.
+  /// Each ticket keeps the `created_at` of the first message that carried it,
+  /// and the endpoint that message bound it to: the third element of a tag
+  /// with exactly three, as live ingest reads it.
   /// Group conversations and malformed tickets are skipped.
   Future<void> backfillFromDirectMessages() => transaction(() async {
+    // notify_url is a bare column beside the one MIN() aggregate, so SQLite
+    // takes it from the row holding that minimum: the first message.
     await customStatement('''
 INSERT OR IGNORE INTO dm_push_tickets
-  (owner_pubkey, peer_pubkey, direction, ticket, updated_at)
-SELECT owner, peer, direction, ticket, MIN(created_at) FROM (
+  (owner_pubkey, peer_pubkey, direction, ticket, notify_url, updated_at)
+SELECT owner, peer, direction, ticket, notify_url, MIN(created_at) FROM (
   SELECT
     m.owner_pubkey AS owner,
     CASE WHEN m.sender_pubkey = m.owner_pubkey THEN (
@@ -543,6 +547,9 @@ SELECT owner, peer, direction, ticket, MIN(created_at) FROM (
     CASE WHEN m.sender_pubkey = m.owner_pubkey
       THEN 'issued' ELSE 'received' END AS direction,
     json_extract(t.value, '\$[1]') AS ticket,
+    CASE WHEN json_array_length(t.value) = 3
+      AND json_type(t.value, '\$[2]') = 'text'
+      THEN json_extract(t.value, '\$[2]') END AS notify_url,
     m.created_at AS created_at
   FROM direct_messages AS m
   JOIN conversations AS c
