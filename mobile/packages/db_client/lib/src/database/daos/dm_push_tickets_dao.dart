@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
+import 'package:nostr_sdk/nip59/dm_push_ticket_hash.dart';
 
 part 'dm_push_tickets_dao.g.dart';
 
@@ -516,7 +517,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   ///
   /// Each ticket keeps the `created_at` of the first message that carried it.
   /// Group conversations and malformed tickets are skipped.
-  Future<void> backfillFromDirectMessages() async {
+  Future<void> backfillFromDirectMessages() => transaction(() async {
     await customStatement('''
 INSERT OR IGNORE INTO dm_push_tickets
   (owner_pubkey, peer_pubkey, direction, ticket, updated_at)
@@ -552,6 +553,27 @@ WHERE peer IS NOT NULL
   AND ticket NOT GLOB '*[^0-9a-f]*'
 GROUP BY owner, peer, direction, ticket
 ''');
+    // Keep revocation authority before dropping historical issued tickets.
+    // Received tickets belong to the peer and need no local tombstone.
+    final pruned = await customSelect('''
+SELECT owner_pubkey, ticket FROM (
+  SELECT owner_pubkey, direction, ticket, updated_at, ROW_NUMBER() OVER (
+    PARTITION BY owner_pubkey, peer_pubkey, direction
+    ORDER BY updated_at DESC, ticket DESC
+  ) AS position FROM dm_push_tickets
+) WHERE position > $maxTicketsPerPeer AND direction = 'issued'
+ORDER BY updated_at DESC, ticket DESC
+''').get();
+    final hashesByOwner = <String, List<String>>{};
+    for (final row in pruned) {
+      hashesByOwner
+          .putIfAbsent(row.read<String>('owner_pubkey'), () => [])
+          .add(dmPushTicketHash(row.read<String>('ticket')));
+    }
+    final revokedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    for (final entry in hashesByOwner.entries) {
+      await _insertRevocations(entry.key, entry.value, revokedAt);
+    }
     await customStatement('''
 DELETE FROM dm_push_tickets WHERE rowid IN (
   SELECT rowid FROM (
@@ -562,5 +584,5 @@ DELETE FROM dm_push_tickets WHERE rowid IN (
   ) WHERE position > $maxTicketsPerPeer
 )
 ''');
-  }
+  });
 }

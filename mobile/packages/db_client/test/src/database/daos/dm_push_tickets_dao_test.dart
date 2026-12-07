@@ -886,6 +886,62 @@ void main() {
         expect(issued.single.updatedAt, equals(600));
       });
 
+      test(
+        'revokes pruned issued tickets while retaining the per-peer cap',
+        () async {
+          await conversation(
+            'room',
+            ownerPubkey: owner,
+            participants: [owner, peer],
+          );
+          for (var n = 1; n <= 5; n++) {
+            await message(
+              'issued-$n',
+              conversationId: 'room',
+              sender: owner,
+              ownerPubkey: owner,
+              tags: [
+                ['dm_push_ticket', ticket(n)],
+              ],
+              createdAt: n * 100,
+            );
+            await message(
+              'received-$n',
+              conversationId: 'room',
+              sender: peer,
+              ownerPubkey: owner,
+              tags: [
+                ['dm_push_ticket', ticket(n + 10)],
+              ],
+              createdAt: n * 100,
+            );
+          }
+
+          await dao.backfillFromDirectMessages();
+
+          final issued = await dao.issuedTo(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+          );
+          expect(issued.map((row) => row.ticket), [
+            for (var n = 5; n >= 2; n--) ticket(n),
+          ]);
+          // Known hash of the synthetic ticket 1. Losing its row must not
+          // lose the authority to exclude it from a published registration.
+          expect(await dao.revokedHashes(owner), {'7EkW3Sj8TBDXjih8pdnMUQ'});
+          expect(await dao.revokedHashes(otherOwner), isEmpty);
+          expect(
+            await dao.ticketsFor(
+              ownerPubkey: owner,
+              direction: DmPushTicketDirection.received,
+            ),
+            hasLength(4),
+          );
+          await dao.backfillFromDirectMessages();
+          expect(await dao.revokedHashes(owner), {'7EkW3Sj8TBDXjih8pdnMUQ'});
+        },
+      );
+
       test('ignores group messages and malformed tickets', () async {
         await conversation(
           'group',

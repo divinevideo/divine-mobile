@@ -572,8 +572,8 @@ void main() {
       );
     });
 
-    test('v42 upgrades a v41 database that has lost direct_messages, with '
-        'no tickets backfilled', () async {
+    test('v42 repairs a v41 database that has lost direct_messages during '
+        'the upgrade', () async {
       final schema = await verifier.schemaAt(41);
       schema.rawDatabase.execute('DROP TABLE direct_messages');
       final db = AppDatabase(schema.newConnection());
@@ -587,38 +587,27 @@ void main() {
         ),
         isEmpty,
       );
-      expect(db.pushTicketBackfillIssue, equals('missing-input'));
-      await db.close();
-
-      // The next open is not an upgrade, so its repair brings the table back.
-      final reopened = AppDatabase(schema.newConnection());
-      addTearDown(reopened.close);
+      // The first upgraded session can use DMs immediately.
       expect(
-        await reopened.directMessagesDao.getMessageById(
-          'none',
-          ownerPubkey: '',
-        ),
+        await db.directMessagesDao.getMessageById('none', ownerPubkey: ''),
         isNull,
       );
+      expect(db.pushTicketBackfillIssue, isNull);
     });
 
     for (final table in ['conversations', 'outgoing_dms']) {
-      test('v42 upgrades a v41 database that has lost $table, and the next '
-          'open brings it back', () async {
+      test('v42 repairs a v41 database that has lost $table during '
+          'the upgrade', () async {
         final schema = await verifier.schemaAt(41);
         schema.rawDatabase.execute('DROP TABLE $table');
         final db = AppDatabase(schema.newConnection());
         addTearDown(db.close);
 
-        await db.customSelect('SELECT 1').get();
-        await db.close();
-
-        final reopened = AppDatabase(schema.newConnection());
-        addTearDown(reopened.close);
         expect(
-          await reopened.customSelect('SELECT COUNT(*) AS n FROM $table').get(),
+          await db.customSelect('SELECT COUNT(*) AS n FROM $table').get(),
           hasLength(1),
         );
+        expect(db.pushTicketBackfillIssue, isNull);
       });
     }
 

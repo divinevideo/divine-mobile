@@ -691,16 +691,18 @@ and ticket. The upgrade backfills it from stored 1:1 messages whose
 `received` ticket from its sender, the owner's own message an `issued` ticket
 to the other participant. Group conversations and tickets that are not 64
 lowercase hex characters are skipped, and at most four tickets per peer and
-direction are kept. The backfill is best-effort: when a table or column it
+direction are kept. Pruning records issued hashes as revocations in the
+same transaction. The backfill is best-effort: when a table or column it
 reads is missing, or it fails, the upgrade goes on without it, because the
 tickets also come back with the DM history. `AppDatabase.pushTicketBackfillIssue`
 then names why, by kind only.
 
-The versioned-column step of every upgrade (`_migrateVersionedColumns`) now
-skips a table a damaged database has lost, instead of failing on its `ALTER
-TABLE` and never opening. Such a database opens without the table for that
-run, and the repair on the next open, which is not an upgrade, recreates it. The table is in the `beforeOpen` repair probe and is
-dropped by salvage, since it rebuilds from the same DM history.
+Before the v42 backfill, an upgrade checks for previously shipped schema
+damage and runs the same idempotent repair chain used by current-version
+opens. Missing DM tables are recreated during the upgrade, so the first
+upgraded session can use them. The versioned-column step skips tables absent
+from historical target schemas. Salvage can still discard DM tables because
+they rebuild from relay history.
 
 Version 42 also adds the `dm_push_ticket_revocations` table: the hashes of the
 tickets an account revoked, keyed by owner and hash. A revoked ticket's issued

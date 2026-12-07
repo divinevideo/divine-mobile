@@ -464,6 +464,9 @@ class AppDatabase extends _$AppDatabase {
         await _ensurePendingViewEvents(m);
       }
       if (from < 42 && to >= 42) {
+        if (await _needsSchemaRepair(useV36CacheIndexes: to >= 36)) {
+          await _repairDamagedSchema(to);
+        }
         await _ensureDmPushTickets(m);
         await _backfillPushTicketsBestEffort();
       }
@@ -496,39 +499,45 @@ class AppDatabase extends _$AppDatabase {
           await _needsSchemaRepair(
             useV36CacheIndexes: details.versionNow >= 36,
           )) {
-        await _normalizeLegacyV1Schema(
-          useV36CacheIndexes: details.versionNow >= 36,
-        );
-        await _repairSchemaV3();
-        await _repairSchemaV5();
-        await _repairSchemaV6();
-        await _createConsolidatedIndexes(
-          useV36CacheIndexes: details.versionNow >= 36,
-        );
-        await _repairSchemaV8();
-        await _repairSchemaV10();
-        await _repairSchemaV11();
-        await _migrateToV12OwnerScopedDmKeys();
-        await _repairSchemaV14();
-        await _repairSchemaV20();
-        await _repairConversationDismissals();
-        await _repairSchemaV28();
-        if (details.versionNow >= 33) {
-          await _repairSchemaV33(createMigrator());
-        }
-        await _withholdV31Columns(details.versionNow);
-        await _withholdV34Columns(details.versionNow);
-        await _migrateVersionedColumns(details.versionNow);
-        await _withholdV39Columns(details.versionNow);
-        if (details.versionNow >= 42) {
-          await _ensureDmPushTickets(createMigrator());
-        }
+        await _repairDamagedSchema(details.versionNow);
       }
 
       // Run cleanup of expired data on every app startup
       await runStartupCleanup();
     },
   );
+
+  /// The idempotent recovery for already-shipped schema damage. Upgrades
+  /// must run it themselves because their beforeOpen skips this recovery.
+  Future<void> _repairDamagedSchema(int version) async {
+    await _normalizeLegacyV1Schema(
+      useV36CacheIndexes: version >= 36,
+    );
+    await _repairSchemaV3();
+    await _repairSchemaV5();
+    await _repairSchemaV6();
+    await _createConsolidatedIndexes(
+      useV36CacheIndexes: version >= 36,
+    );
+    await _repairSchemaV8();
+    await _repairSchemaV10();
+    await _repairSchemaV11();
+    await _migrateToV12OwnerScopedDmKeys();
+    await _repairSchemaV14();
+    await _repairSchemaV20();
+    await _repairConversationDismissals();
+    await _repairSchemaV28();
+    if (version >= 33) {
+      await _repairSchemaV33(createMigrator());
+    }
+    await _withholdV31Columns(version);
+    await _withholdV34Columns(version);
+    await _migrateVersionedColumns(version);
+    await _withholdV39Columns(version);
+    if (version >= 42) {
+      await _ensureDmPushTickets(createMigrator());
+    }
+  }
 
   Future<void> _replaceEventCacheV36(Migrator m) => transaction(() async {
     // An older build can lower user_version after this cache has already
@@ -891,10 +900,8 @@ class AppDatabase extends _$AppDatabase {
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
-      // A table a damaged database lost has no column to add or drop. The
-      // repair on the next open, which is not an upgrade, recreates it with
-      // today's columns; failing here would keep the database from ever
-      // opening.
+      // Historical targets may not own this table yet. Upgrades that need
+      // it repair missing tables before reaching the column steps.
       if (!await _tableExists(table)) continue;
       if (version >= added) {
         await _addColumnIfMissing(table, column, definition);
