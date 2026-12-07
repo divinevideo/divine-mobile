@@ -211,11 +211,11 @@ void main() {
           final session = adaptive
               ? ClassicFeedSession(
                   loadPage: (_) async => page,
-                  decoratePage: mixer.decorate,
+                  decoratePage: mixer.prepare,
                 )
               : null;
           final bloc = buildBloc(
-            decorateClassicPage: mixer.decorate,
+            decorateClassicPage: mixer.prepare,
             classicSession: session,
             warmupProgress: history.progress,
             preferences: preferences,
@@ -265,7 +265,7 @@ void main() {
               [tutorial.id, nextTutorial.id].contains(video.id),
           loadTutorials: () async => [tutorial, nextTutorial],
         );
-        final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+        final bloc = buildBloc(decorateClassicPage: mixer.prepare);
         addTearDown(bloc.close);
         bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
         await pumpEventQueue();
@@ -292,7 +292,7 @@ void main() {
           decorateClassicPage: (page, preceding) async {
             entered.complete();
             await ready.future;
-            return page;
+            return (_) => page;
           },
         );
         addTearDown(bloc.close);
@@ -330,7 +330,7 @@ void main() {
             isTutorial: (v) => v.id == tutorial.id,
             loadTutorials: () async => [tutorial],
           );
-          final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+          final bloc = buildBloc(decorateClassicPage: mixer.prepare);
           addTearDown(bloc.close);
           bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
           await pumpEventQueue();
@@ -351,6 +351,7 @@ void main() {
           final tutorial = _video('a' * 64);
           final entered = Completer<void>();
           final ready = Completer<List<VideoEvent>>();
+          var tutorialReads = 0;
           when(
             () => homeFeedCache.readVideos(
               pubkey: any(named: 'pubkey'),
@@ -368,11 +369,12 @@ void main() {
             isEnabled: () => true,
             isTutorial: (v) => v.id == tutorial.id,
             loadTutorials: () {
+              tutorialReads++;
               if (!entered.isCompleted) entered.complete();
               return ready.future;
             },
           );
-          final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+          final bloc = buildBloc(decorateClassicPage: mixer.prepare);
           addTearDown(bloc.close);
           bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
           await entered.future;
@@ -387,6 +389,7 @@ void main() {
             ...fresh.skip(1),
           ]);
           expect(bloc.state.videos[bloc.state.currentIndex], cached[2]);
+          expect(tutorialReads, 1);
         },
       );
 
@@ -418,7 +421,7 @@ void main() {
             isTutorial: (v) => v.id == tutorial.id,
             loadTutorials: () async => [tutorial],
           );
-          final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+          final bloc = buildBloc(decorateClassicPage: mixer.prepare);
           addTearDown(bloc.close);
           bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
           await pumpEventQueue();

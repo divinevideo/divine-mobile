@@ -2732,33 +2732,37 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     bool skipCache = false,
     _ClassicPageMerge merge = _ClassicPageMerge.replace,
   }) async {
+    final loadGeneration = _loadGeneration;
+    final paginationGeneration = _paginationGeneration;
+    bool isCurrent() =>
+        !_isClosing &&
+        state.source.type == VideoFeedSourceType.classic &&
+        loadGeneration == _loadGeneration &&
+        (merge != _ClassicPageMerge.append ||
+            paginationGeneration == _paginationGeneration);
+
     final page = await _videosRepository.getClassicVideos(
       cursor: cursor,
       skipCache: skipCache,
       archiveOnly: true,
     );
     final decorate = _decorateClassicPage;
-    if (decorate == null) return page;
-    while (true) {
-      final existing = state.videos;
-      final currentIndex = state.currentIndex;
-      final prefix = switch (merge) {
-        _ClassicPageMerge.replace => const <VideoEvent>[],
-        _ClassicPageMerge.splice => _resumeManager.prefixForSplice(
-          existing: existing,
-          currentIndex: currentIndex,
-        ),
-        _ClassicPageMerge.append => existing,
-      };
-      final decorated = await decorate(page, prefix);
-      if (!identical(existing, state.videos) ||
-          currentIndex != state.currentIndex) {
-        continue;
-      }
-      return decorated.withVideos(
-        _removalRepository.applyContentPreferences(decorated.videos),
-      );
-    }
+    if (decorate == null || !isCurrent()) return page;
+
+    List<VideoEvent> prefix() => switch (merge) {
+      _ClassicPageMerge.replace => const <VideoEvent>[],
+      _ClassicPageMerge.splice => _resumeManager.prefixForSplice(
+        existing: state.videos,
+        currentIndex: state.currentIndex,
+      ),
+      _ClassicPageMerge.append => state.videos,
+    };
+    final mix = await decorate(page, prefix());
+    if (!isCurrent()) return page;
+    final decorated = mix(prefix());
+    return decorated.withVideos(
+      _removalRepository.applyContentPreferences(decorated.videos),
+    );
   }
 
   Future<HomeFeedResult> _fetchHashtagVideos(

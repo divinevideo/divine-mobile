@@ -157,7 +157,7 @@ class VideoFeedPage extends ConsumerWidget {
             create: (context) =>
                 VideoFeedBloc(
                   videosRepository: videosRepository,
-                  decorateClassicPage: tutorials.decorate,
+                  decorateClassicPage: tutorials.prepare,
                   classicsWarmupProgress: viewerPubkey == null
                       ? null
                       : ref
@@ -177,7 +177,7 @@ class VideoFeedPage extends ConsumerWidget {
                           ref,
                           viewerPubkey,
                           isUnavailable: unavailabilityGate.isVideoBroken,
-                          decoratePage: tutorials.decorate,
+                          decoratePage: tutorials.prepare,
                         )
                       : null,
                   createClassicSession: adaptiveClassicsEnabled
@@ -186,7 +186,7 @@ class VideoFeedPage extends ConsumerWidget {
                                 ref,
                                 viewerPubkey,
                                 isUnavailable: unavailabilityGate.isVideoBroken,
-                                decoratePage: tutorials.decorate,
+                                decoratePage: tutorials.prepare,
                               )
                             : null
                       : null,

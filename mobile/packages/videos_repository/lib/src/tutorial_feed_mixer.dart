@@ -4,9 +4,13 @@ import 'package:models/models.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/src/home_feed_result.dart';
 
-/// Decorates a Classics page with knowledge of the retained playback prefix.
+/// Composes a prepared page after the owner has read the live playback prefix.
+typedef ClassicFeedPageMix =
+    HomeFeedResult Function(List<VideoEvent> preceding);
+
+/// Prepares a Classics page once, without freezing its playback prefix.
 typedef ClassicFeedPageDecorator =
-    Future<HomeFeedResult> Function(
+    Future<ClassicFeedPageMix> Function(
       HomeFeedResult page,
       List<VideoEvent> precedingVideos,
     );
@@ -45,15 +49,22 @@ class TutorialFeedMixer {
     HomeFeedResult page, [
     List<VideoEvent> precedingVideos = const [],
   ]) async {
-    if (!_isEnabled() || page.videos.isEmpty) return page;
-    var classics =
-        precedingVideos.reversed
-            .takeWhile(
-              (video) => !_isTutorial(video),
-            )
-            .length %
-        _classicsPerTutorial;
-    if (classics + page.videos.length < _classicsPerTutorial) return page;
+    final mix = await prepare(page, precedingVideos);
+    return mix(precedingVideos);
+  }
+
+  /// Loads optional tutorials once. The caller supplies the up-to-date prefix
+  /// when composing the page, which may have changed while the read ran.
+  Future<ClassicFeedPageMix> prepare(
+    HomeFeedResult page,
+    List<VideoEvent> precedingVideos,
+  ) async {
+    if (!_isEnabled() ||
+        page.videos.isEmpty ||
+        _classicsSinceTutorial(precedingVideos) + page.videos.length <
+            _classicsPerTutorial) {
+      return (_) => page;
+    }
 
     final List<VideoEvent> tutorials;
     try {
@@ -66,9 +77,24 @@ class TutorialFeedMixer {
         error: error,
         stackTrace: stackTrace,
       );
-      return page;
+      return (_) => page;
     }
+    HomeFeedResult mix(List<VideoEvent> preceding) =>
+        _mix(page, preceding, tutorials);
+    return mix;
+  }
+
+  int _classicsSinceTutorial(List<VideoEvent> preceding) =>
+      preceding.reversed.takeWhile((video) => !_isTutorial(video)).length %
+      _classicsPerTutorial;
+
+  HomeFeedResult _mix(
+    HomeFeedResult page,
+    List<VideoEvent> precedingVideos,
+    List<VideoEvent> tutorials,
+  ) {
     if (!_isEnabled()) return page;
+    var classics = _classicsSinceTutorial(precedingVideos);
     final keys = {for (final video in precedingVideos) video.feedDedupKey};
     final fresh = _filterVideos(
       page.videos,

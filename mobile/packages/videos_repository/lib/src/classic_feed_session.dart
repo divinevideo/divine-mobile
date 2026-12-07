@@ -434,33 +434,28 @@ class ClassicFeedSession {
         return _result(const []);
       }
       _adaptiveAvailable = !_revoked && result.recommendationPageCount > 0;
-      final sourcePage = result;
-      late List<VideoEvent> existing;
-      late List<VideoEvent> preserved;
-      final decorate = _decoratePage;
-      while (true) {
-        reapplyFilters();
-        existing = state.videos;
-        final currentIndex = state.currentIndex;
-        final furthestIndex = _furthestIndex;
+      List<VideoEvent> preservedFrom(List<VideoEvent> queue) {
         final protectedCount = replaceAll
             ? 0
-            : replaceTail && sourcePage.videos.isNotEmpty
-            ? min(existing.length, furthestIndex + 1 + _stableVideosAhead)
-            : existing.length;
-        preserved = existing.take(protectedCount).toList();
-        if (decorate == null) break;
-        result = await decorate(sourcePage, preserved);
+            : replaceTail && result.videos.isNotEmpty
+            ? min(queue.length, _furthestIndex + 1 + _stableVideosAhead)
+            : queue.length;
+        return queue.take(protectedCount).toList();
+      }
+
+      reapplyFilters();
+      final decorate = _decoratePage;
+      ClassicFeedPageMix? mix;
+      if (decorate != null) {
+        mix = await decorate(result, preservedFrom(state.videos));
         if (_disposed || !_active || generation != _generation) {
           return _result(const []);
         }
-        // Playback and policy remain live while tutorials are read.
-        if (identical(existing, state.videos) &&
-            currentIndex == state.currentIndex &&
-            furthestIndex == _furthestIndex) {
-          break;
-        }
+        reapplyFilters();
       }
+      final existing = state.videos;
+      final preserved = preservedFrom(existing);
+      if (mix != null) result = mix(preserved);
       final keys = <String>{};
       final merged = <VideoEvent>[
         for (final video in [...preserved, ...result.videos])

@@ -54,7 +54,7 @@ void main() {
               entered.complete();
               await pending.future;
             }
-            return page;
+            return (_) => page;
           },
         );
         addTearDown(session.dispose);
@@ -100,7 +100,7 @@ void main() {
         loadTutorials: () async => [_video(101)],
       );
       final session = ClassicFeedSession(
-        decoratePage: mixer.decorate,
+        decoratePage: mixer.prepare,
         loadPage: (r) async => r.cursor == null
             ? _page([1, 2, 3, 4])
             : _page([4, 5], cursor: null),
@@ -124,7 +124,7 @@ void main() {
           loadTutorials: () async => [tutorial],
         );
         final session = ClassicFeedSession(
-          decoratePage: mixer.decorate,
+          decoratePage: mixer.prepare,
           loadPage: (request) async => request.cursor == null
               ? _page([1, 2, 3, 4])
               : _page([5, 6], cursor: null),
@@ -143,7 +143,7 @@ void main() {
     test(
       'discards decorated pages when disposed during tutorial reads',
       () async {
-        final decorating = Completer<HomeFeedResult>();
+        final decorating = Completer<ClassicFeedPageMix>();
         final entered = Completer<void>();
         final session = ClassicFeedSession(
           loadPage: (_) async => _page([1, 2, 3, 4, 5]),
@@ -155,7 +155,7 @@ void main() {
         final loading = session.loadInitial();
         await entered.future;
         await session.dispose();
-        decorating.complete(_page([1, 2, 3, 4, 5, 101]));
+        decorating.complete((_) => _page([1, 2, 3, 4, 5, 101]));
         await loading;
         expect(session.state.videos, isEmpty);
       },
