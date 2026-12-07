@@ -81,7 +81,8 @@ class PollPublishException implements Exception {
   String toString() => 'PollPublishException: $message';
 }
 
-/// A full-length video no longer matches its authorized upload.
+/// A full-length (kind 34235) publish whose active account, or whose signed
+/// event, no longer matches the owner and coordinate it was started for.
 class VideoPublishIdentityException implements Exception {
   const VideoPublishIdentityException.inactiveOwner()
     : reason = 'The upload owner is no longer the active account.';

@@ -159,10 +159,12 @@ void addVideoMetadataTags(
   }
 }
 
-/// Whether a signed normal-video event still matches the creator's post.
+/// Whether a signed normal-video [event] still carries [upload]'s author,
+/// d-tag, title, summary, hashtags and content warnings.
 ///
-/// Periodic timestamps are ignored so retrying lost acknowledgments keeps the
-/// original event. A change to the caption or warnings requires a new revision.
+/// Other tags, `published_at` among them, are not compared, so a retry after a
+/// lost acknowledgment resends the signed event, while a change to any compared
+/// field signs a new revision.
 bool matchesNormalVideoRetry(
   Event event, {
   required PendingUpload upload,
