@@ -523,7 +523,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
             YearInReviewRenderClip(
               url: url,
               title: '#${index + 1}',
-              includeAudio: true,
+              includeAudio: yearInReviewKeepsClipAudio(video),
               soundCredits: yearInReviewSoundCredits(video),
               stats: _includeStats ? _clipStats(context, video) : const [],
             ),

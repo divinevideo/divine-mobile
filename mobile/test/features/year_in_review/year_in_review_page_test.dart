@@ -91,9 +91,16 @@ class _Recorder {
       render: (request) async {
         renders.add(request);
         if (omittedClips > 0) request.onOmittedClips?.call(omittedClips);
-        // Never created on disk, so close() has nothing to delete.
-        return File(
-          '${Directory.systemTemp.path}/year_in_review_page_test_recap.mp4',
+        // Never created on disk, so close() has nothing to delete. Every
+        // requested clip is treated as retained.
+        return YearInReviewRender(
+          file: File(
+            '${Directory.systemTemp.path}/year_in_review_page_test_recap.mp4',
+          ),
+          soundCredits: {
+            for (final clip in request.clips)
+              if (clip.includeAudio) ...clip.soundCredits,
+          }.toList(),
         );
       },
       cancelRender: () async {},
@@ -182,40 +189,56 @@ void main() {
   group(YearInReviewView, () {
     group('render request', () {
       testWidgets(
-        'preserves the selected videos audio, including referenced sounds',
+        'keeps original and credited audio, and mutes uncredited references',
         (tester) async {
           final plain = _video(1);
           final referencesSound = _video(2, audioEventId: 'e' * 64);
+          final referencesBundled = _video(
+            3,
+            audioEventId: 'bundled_freesound_yay',
+          );
           const credit =
               '${soundCreditPrefix}Example Sound – Example Creator, CC BY 4.0 '
               '$soundCreditEditedMark';
           final creditsSound = _video(
-            3,
+            4,
             content: withSoundCreditLines('Dancing', const [credit]),
+            audioEventId: 'd' * 64,
           );
           expect(referencesSound.hasAudioReference, isTrue);
+          expect(referencesBundled.hasAudioReference, isTrue);
           expect(creditsSound.soundCredits, hasLength(1));
           final recorder = _Recorder();
           await _pumpView(
             tester,
-            recorder.cubit(_recap([plain, referencesSound, creditsSound])),
+            recorder.cubit(
+              _recap([plain, referencesSound, referencesBundled, creditsSound]),
+            ),
           );
 
           await _makeRecap(tester);
 
-          final clips = recorder.renders.single.clips;
+          final clips = {
+            for (final clip in recorder.renders.single.clips)
+              clip.url.toString(): clip,
+          };
           expect(
-            {for (final clip in clips) clip.url.toString(): clip.includeAudio},
+            {
+              for (final MapEntry(:key, :value) in clips.entries)
+                key: value.includeAudio,
+            },
             equals({
               plain.videoUrl: true,
-              referencesSound.videoUrl: true,
+              referencesSound.videoUrl: false,
+              referencesBundled.videoUrl: false,
               creditsSound.videoUrl: true,
             }),
           );
-          expect(clips.first.soundCredits, [credit]);
-          expect(clips[1].soundCredits, [
-            'nostr:${Nip19.encodeNoteId(referencesSound.audioEventId!)}',
+          expect(clips[creditsSound.videoUrl]!.soundCredits, [
+            credit,
+            'nostr:${Nip19.encodeNoteId('d' * 64)}',
           ]);
+          expect(clips[plain.videoUrl]!.soundCredits, isEmpty);
         },
       );
 
