@@ -787,10 +787,13 @@ class DmPushTickets {
     String peerPubkey,
   ) => revokeUnlessQualified(ownerPubkey, peerPubkey);
 
-  /// Makes again every revocation check [ownerPubkey] has waiting because
-  /// the follow list or the block list was not known: revokes those who no
-  /// longer qualify, keeps those who do, and leaves the rest waiting. Run
-  /// when the follow list settles or the block list changes.
+  /// Makes again every revocation check [ownerPubkey] has waiting: one that
+  /// could not be told while the block list or the settled follow list was
+  /// unknown or a text message to the peer was being sent, and one a removed
+  /// conversation recorded whose own check failed or never ran. Revokes
+  /// those who no longer qualify, keeps those who do, and leaves the rest
+  /// waiting. Run when the follow list settles, the block list changes or a
+  /// pending text send ends.
   Future<void> recheckDeferredRevocations(String ownerPubkey) {
     final owner = ownerPubkey.toLowerCase();
     return _inTurn(owner, () async {
@@ -799,6 +802,23 @@ class DmPushTickets {
       }
     });
   }
+
+  /// Records that [peerPubkey]'s tickets owe a check like
+  /// [revokeUnlessQualified]'s since [since], which that check clears and
+  /// [recheckDeferredRevocations] makes if nothing clears it first. Keeps an
+  /// earlier time already recorded.
+  ///
+  /// Not queued behind the other revocation upkeep: a caller records it in
+  /// its own transaction, which that upkeep may be waiting to read.
+  Future<void> deferRevocationCheck(
+    String ownerPubkey,
+    String peerPubkey, {
+    required int since,
+  }) => _dao.deferRevocationCheck(
+    ownerPubkey: ownerPubkey.toLowerCase(),
+    peerPubkey: peerPubkey.toLowerCase(),
+    since: since,
+  );
 
   /// Judges, for revocation, whether [peer] keeps their tickets and acts on
   /// it. [deferred] is whether a check for them is already waiting.

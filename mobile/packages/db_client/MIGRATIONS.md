@@ -738,7 +738,9 @@ first carried a ticket, and since when a revocation check of the contact has
 waited. An unfollow, a follow that rolled back, a removed conversation or the
 unfollow sweep leaves one waiting while the block list is not known, the
 follow list is not settled, or a text message to the contact is still being
-sent. It is created by the same upgrade step, is in
+sent. A removed conversation also records one in its own transaction, which
+stays if the check after the removal fails or never runs. It is created by the
+same upgrade step, is in
 the `beforeOpen` repair probe, is cleared with an account's push tickets, and is
 kept by salvage: it holds hashes and waiting revocation checks, never a ticket.
 

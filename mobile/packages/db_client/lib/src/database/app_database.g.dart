@@ -26209,7 +26209,9 @@ class DmPushTicketHandoffRow extends DataClass
   /// they still qualify. An unfollow, a follow that rolled back, a removed
   /// conversation or the unfollow sweep asked, and it could not be told: the
   /// block list was not known, the follow list was not settled, or a text
-  /// message to the contact was still being sent. The earliest time is kept.
+  /// message to the contact was still being sent. A removed conversation
+  /// also records it in its own transaction, so it waits when the check
+  /// after the removal fails or never runs. The earliest time is kept.
   /// Checked again whenever one of those changes, and cleared once it can be
   /// told. `null` when nothing waits.
   final int? revocationCheckSince;

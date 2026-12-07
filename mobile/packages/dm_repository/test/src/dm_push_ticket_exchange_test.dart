@@ -33,6 +33,42 @@ class _MockNostrClient extends Mock implements NostrClient {
 
 class _MockMessageService extends Mock implements NIP17MessageService {}
 
+/// An operational ticket-store failure, as a busy or full database raises.
+class _StoreFailure implements Exception {
+  const _StoreFailure();
+}
+
+/// A real ticket store whose next call named [failOn] throws, by default a
+/// [_StoreFailure].
+class _FlakyTicketsDao extends DmPushTicketsDao {
+  _FlakyTicketsDao(super.attachedDatabase);
+
+  String? failOn;
+  Never Function() fail = () => throw const _StoreFailure();
+
+  void _failIfArmed(String call) {
+    if (call != failOn) return;
+    failOn = null;
+    fail();
+  }
+
+  @override
+  Future<void> revoke({
+    required String ownerPubkey,
+    required Map<String, String> tickets,
+    required int revokedAt,
+    Set<String> revokedHashes = const {},
+  }) {
+    _failIfArmed('revoke');
+    return super.revoke(
+      ownerPubkey: ownerPubkey,
+      tickets: tickets,
+      revokedAt: revokedAt,
+      revokedHashes: revokedHashes,
+    );
+  }
+}
+
 /// A relay that hands its stored events over each time the app subscribes.
 class _Relay {
   _Relay(this.stored);
@@ -112,6 +148,7 @@ Future<Event> _wrap({
 
 void main() {
   late AppDatabase db;
+  late _FlakyTicketsDao ticketsDao;
   late DmPushTickets tickets;
   late bool alertsOn;
   late Set<String> followed;
@@ -124,11 +161,12 @@ void main() {
 
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
+    ticketsDao = _FlakyTicketsDao(db);
     alertsOn = true;
     followed = {};
     tickets = DmPushTickets(
       notifyUrl: Uri.parse('https://relay.example.com/notify'),
-      dao: db.dmPushTicketsDao,
+      dao: ticketsDao,
       conversationsDao: db.conversationsDao,
       outgoingDmsDao: db.outgoingDmsDao,
       hiddenPeers: (_) => const {},
@@ -425,6 +463,11 @@ void main() {
           await db.dmPushTicketsDao.revokedHashes(_owner),
           equals({DmPushTickets.hashOf(peerTicket.ticket)}),
         );
+        // Both checks were made, so neither waits for a recheck.
+        expect(
+          await db.dmPushTicketsDao.deferredRevocationChecks(_owner),
+          isEmpty,
+        );
       });
 
       test('removing one conversation revokes the same way', () async {
@@ -437,6 +480,43 @@ void main() {
 
         expect(await issued(), isEmpty);
         expect(await db.dmPushTicketsDao.revokedHashes(_owner), hasLength(1));
+      });
+
+      group('when the revocation after a removal fails', () {
+        final removals = {
+          'removeConversation': (String id) async {
+            await repository.removeConversation(id);
+          },
+          'removeConversations': (String id) async {
+            await repository.removeConversations([id]);
+          },
+        };
+
+        for (final MapEntry(key: name, value: remove) in removals.entries) {
+          test('$name leaves the check for the next recheck to make', () async {
+            await queuedTags(_peer);
+            await confirmedConversationWith(_peer);
+            final ticket = (await issued()).single.ticket;
+            ticketsDao.failOn = 'revoke';
+
+            await remove(DmRepository.computeConversationId([_owner, _peer]));
+
+            expect(await db.select(db.conversations).get(), isEmpty);
+            expect((await issued()).map((row) => row.ticket), equals([ticket]));
+
+            await tickets.recheckDeferredRevocations(_owner);
+
+            expect(await issued(), isEmpty);
+            expect(
+              await db.dmPushTicketsDao.revokedHashes(_owner),
+              equals({DmPushTickets.hashOf(ticket)}),
+            );
+            expect(
+              await db.dmPushTicketsDao.deferredRevocationChecks(_owner),
+              isEmpty,
+            );
+          });
+        }
       });
     });
 

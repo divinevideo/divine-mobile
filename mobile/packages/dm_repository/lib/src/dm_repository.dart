@@ -15435,6 +15435,10 @@ class DmRepository {
   /// transaction, before the delete, so a later kind 5 naming one can be
   /// settled and a replay of it is not stored again (#8179).
   ///
+  /// So is the revocation check a 1:1 peer's push tickets owe, made once the
+  /// transaction commits: one that fails, or never runs because the app
+  /// stopped, waits for [DmPushTickets.recheckDeferredRevocations].
+  ///
   /// Returns [ConversationRemovalOutcome.refused] without deleting anything
   /// when the injected [DmConversationRemovalPolicy] protects the peer — the
   /// single chokepoint every removal path inherits, so a new caller cannot
@@ -15503,6 +15507,7 @@ class DmRepository {
       await _reactionsRepository?.deleteForConversations([
         conversationId,
       ], ownerPubkey: owner);
+      await _owePushTicketChecks(owner, ticketPeers, since: removedAt);
     });
     await _revokeTicketsOfRemoved(owner, ticketPeers);
     return ConversationRemovalOutcome.removed;
@@ -15510,7 +15515,7 @@ class DmRepository {
 
   /// Remove multiple conversations, their messages, their queued sends, and
   /// their queued reactions atomically. See [removeConversation] for why the
-  /// reaction rows go with them and for the ids it records.
+  /// reaction rows go with them, and for the ids and ticket checks it records.
   ///
   /// No-op when [conversationIds] is empty.
   ///
@@ -15583,6 +15588,7 @@ class DmRepository {
         removable,
         ownerPubkey: owner,
       );
+      await _owePushTicketChecks(owner, ticketPeers, since: removedAt);
     });
     await _revokeTicketsOfRemoved(owner, ticketPeers);
     return (removed: removed, refused: refused);
@@ -15611,9 +15617,37 @@ class DmRepository {
     return peers;
   }
 
+  /// Records, in the removal's transaction, that the push tickets of [peers]
+  /// owe a revocation check since [since], so the check survives a failure
+  /// or a stop before [_revokeTicketsOfRemoved] makes it. A failure costs the
+  /// record, never the removal.
+  Future<void> _owePushTicketChecks(
+    String owner,
+    List<String> peers, {
+    required int since,
+  }) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return;
+    for (final peer in peers) {
+      try {
+        await tickets.deferRevocationCheck(owner, peer, since: since);
+      } on Object catch (e) {
+        // Only the type, as for every ticket store failure.
+        Log.warning(
+          'Could not record the DM push ticket check owed by '
+          '${pubkeyForLogs(peer)} after removing their conversation: '
+          '${e.runtimeType}',
+          category: LogCategory.system,
+        );
+      }
+    }
+  }
+
   /// Revokes the push tickets of the peers whose conversations were just
   /// removed, unless they still qualify, for instance because the account
-  /// follows them. Best-effort: a failure never undoes the removal.
+  /// follows them, and clears the check the removal recorded. Best-effort: a
+  /// failure never undoes the removal, and leaves that check for
+  /// [DmPushTickets.recheckDeferredRevocations].
   Future<void> _revokeTicketsOfRemoved(
     String owner,
     List<String> peers,
