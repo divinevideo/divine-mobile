@@ -12,7 +12,7 @@ import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show DmFileMetadata;
+import 'package:models/models.dart' show DmFileMetadata, NIP17SendResult;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
@@ -184,6 +184,83 @@ class _GatedSigner extends _KeycastStyleSigner {
     if (!readingKey.isCompleted) readingKey.complete();
     await releaseKey.future;
     return super.getPublicKey();
+  }
+}
+
+/// The real message service, recording what each send asks of the
+/// recipient's alert: the request to sign and the relay whose `OK` it needs.
+class _AlertRecordingMessageService extends NIP17MessageService {
+  _AlertRecordingMessageService({
+    required super.signer,
+    required super.senderPublicKey,
+    required super.nostrService,
+    super.sendPolicy,
+    super.isOffline,
+    super.isolateGiftWrapBatchBuilder,
+  });
+
+  final asked = <({DmNotifySpec? notify, String? notifyRelayUrl})>[];
+
+  @override
+  Future<NIP17SendResult> sendRumor({
+    required Event rumorEvent,
+    required String recipientPubkey,
+    List<String>? targetRelays,
+    List<String>? selfWrapTargetRelays,
+    bool awaitRecipientOk = false,
+    bool selfWrapOnSoftUnconfirmed = true,
+    Duration? recipientWrapBuildTimeout = DmBatchSendBudget.recipientWrapBuild,
+    Duration? selfWrapBuildTimeout = DmSendBudget.selfWrapBuild,
+    void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    Event? recipientWrap,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
+    NIP17SendResult? Function()? sessionRefusal,
+    DmNotifySpec? recipientNotify,
+    DmNotifyRequest? recipientWrapNotifyRequest,
+    String? notifyRelayUrl,
+    void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
+  }) {
+    asked.add((notify: recipientNotify, notifyRelayUrl: notifyRelayUrl));
+    return super.sendRumor(
+      rumorEvent: rumorEvent,
+      recipientPubkey: recipientPubkey,
+      targetRelays: targetRelays,
+      selfWrapTargetRelays: selfWrapTargetRelays,
+      awaitRecipientOk: awaitRecipientOk,
+      selfWrapOnSoftUnconfirmed: selfWrapOnSoftUnconfirmed,
+      recipientWrapBuildTimeout: recipientWrapBuildTimeout,
+      selfWrapBuildTimeout: selfWrapBuildTimeout,
+      onSelfWrapDue: onSelfWrapDue,
+      recipientWrap: recipientWrap,
+      publishRefusal: publishRefusal,
+      sessionRefusal: sessionRefusal,
+      recipientNotify: recipientNotify,
+      recipientWrapNotifyRequest: recipientWrapNotifyRequest,
+      notifyRelayUrl: notifyRelayUrl,
+      onRecipientNotify: onRecipientNotify,
+    );
+  }
+}
+
+/// A ticket store recording each read of a ticket for an alert request.
+class _RecordingPushTickets extends DmPushTickets {
+  _RecordingPushTickets({
+    required super.dao,
+    required super.conversationsDao,
+    required super.outgoingDmsDao,
+    required super.hiddenPeers,
+    required super.mayIssue,
+    super.notifyUrl,
+  });
+
+  /// The peers whose ticket was read for an alert request, in order.
+  final notifyLookups = <String>[];
+
+  @override
+  Future<String?> receivedForNotify(String owner, String peer, Uri url) {
+    notifyLookups.add(peer);
+    return super.receivedForNotify(owner, peer, url);
   }
 }
 
@@ -768,6 +845,101 @@ void main() {
         expect(await outgoingDao.getById(rowId), isNull);
         final kept = await requests.find(owner, wrapsTo(peer).single.id);
         expect(kept?.wrapId, isNull);
+      });
+    });
+
+    group('with DM alerts off', () {
+      late _RecordingPushTickets recordingTickets;
+      late _AlertRecordingMessageService service;
+
+      setUp(() async {
+        recordingTickets = _RecordingPushTickets(
+          notifyUrl: _notifyUrl,
+          dao: db.dmPushTicketsDao,
+          conversationsDao: db.conversationsDao,
+          outgoingDmsDao: db.outgoingDmsDao,
+          hiddenPeers: (_) => const {},
+          mayIssue: (_) async => true,
+        );
+        tickets = recordingTickets;
+        service = _AlertRecordingMessageService(
+          signer: _IsolateSigner(_ownerKey),
+          senderPublicKey: owner,
+          nostrService: nostrClient,
+          sendPolicy: (_) async => DmSendPolicyDecision.allowed,
+          isOffline: () async => false,
+          isolateGiftWrapBatchBuilder: buildGiftWrapBatch,
+        );
+        repository = buildRepository(messageService: service);
+        await receiveTicket(peer, peerTicket);
+        alertsOn = false;
+      });
+
+      /// Checks no send asked for an alert, so no proof was signed and no
+      /// ticket left this device, and that no ticket was read for one.
+      void expectNoAlertAsked() {
+        expect(service.asked, isNotEmpty, reason: 'precondition: it sent');
+        for (final send in service.asked) {
+          expect(send.notify, isNull);
+          expect(send.notifyRelayUrl, isNull);
+        }
+        expect(recordingTickets.notifyLookups, isEmpty);
+      }
+
+      /// Turns alerts on and checks [send] then asks for the alert, so the
+      /// recording above can see one, and posts it.
+      Future<void> expectAlertAskedWith(
+        Future<NIP17SendResult> Function() send,
+      ) async {
+        alertsOn = true;
+        service.asked.clear();
+
+        expect((await send()).success, isTrue);
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(service.asked.single.notify?.recipientPubkey, equals(peer));
+        expect(service.asked.single.notifyRelayUrl, equals(_divineRelay));
+        expect(recordingTickets.notifyLookups, equals([peer]));
+      }
+
+      test('a message asks the message service for no alert and reads no '
+          'ticket for one', () async {
+        final sent = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+
+        expect(sent.success, isTrue);
+        expectNoAlertAsked();
+        await expectAlertAskedWith(
+          () => repository.sendMessage(recipientPubkey: peer, content: 'again'),
+        );
+      });
+
+      test('a file asks the message service for no alert and reads no ticket '
+          'for one', () async {
+        Future<NIP17SendResult> sendFile(String url) =>
+            repository.sendFileMessage(
+              recipientPubkey: peer,
+              fileUrl: url,
+              fileMetadata: const DmFileMetadata(
+                fileType: 'image/jpeg',
+                encryptionAlgorithm: 'aes-gcm',
+                decryptionKey: 'key',
+                decryptionNonce: 'nonce',
+                fileHash: 'hash',
+              ),
+            );
+
+        expect(
+          (await sendFile('https://blossom.example/first')).success,
+          isTrue,
+        );
+        expectNoAlertAsked();
+        await expectAlertAskedWith(
+          () => sendFile('https://blossom.example/second'),
+        );
       });
     });
 
@@ -1603,6 +1775,19 @@ void main() {
         await requests.markDelivered(owner, wrap.id);
         return wrap;
       }
+
+      test('starting to listen sends the request an earlier session left, '
+          'with no new message', () async {
+        final wrap = await leftUnsentRequest();
+
+        await repository.startListening();
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+        expect(await requests.find(owner, wrap.id), isNull);
+        expect(published, isEmpty, reason: 'no message was sent');
+      });
 
       test('reconnects while a retry is scheduled leave the request to that '
           'retry, spending one attempt', () {
