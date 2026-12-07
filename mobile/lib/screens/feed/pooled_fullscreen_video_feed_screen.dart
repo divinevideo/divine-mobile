@@ -703,7 +703,7 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// [initialVideoKey], every other video is attributed to For You.
   final bool loadMoreOnEndSwipe;
 
-  /// Clip limit. The single-video recap permalink plays the full cut.
+  /// Native clip end for each video; null plays the whole file.
   final Duration? maxPlaybackDuration;
 
   /// Overrides the app-bar back action when the feed is embedded as a parent
