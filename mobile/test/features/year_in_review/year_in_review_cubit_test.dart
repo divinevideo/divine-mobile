@@ -6,8 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/features/year_in_review/year_in_review_cubit.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _Repository extends Mock implements YearInReviewRepository {}
 
@@ -132,6 +134,106 @@ void main() {
       await rendering;
       expect(cancelled, isTrue);
       expect(file.existsSync(), isFalse);
+    });
+
+    group('failure logging', () {
+      late LogCaptureService logs;
+
+      setUp(() async {
+        logs = LogCaptureService();
+        await logs.clearAllLogs();
+      });
+
+      tearDown(() async => logs.clearAllLogs());
+
+      Iterable<LogEntry> cubitWarnings() => logs.getRecentLogs().where(
+        (entry) =>
+            entry.name == 'YearInReviewCubit' &&
+            entry.level == LogLevel.warning,
+      );
+
+      test(
+        'logs a publish failure that settles after the page closes',
+        () async {
+          final folder = await Directory.systemTemp.createTemp();
+          addTearDown(() => folder.delete(recursive: true));
+          final file = await File('${folder.path}/recap.mp4').writeAsBytes([0]);
+          final repository = _Repository();
+          when(() => repository.load(owner: _owner, year: 2026))
+              .thenAnswer((_) async => _recap());
+          final pending = Completer<Uri>();
+          final cubit = YearInReviewCubit(
+            owner: _owner,
+            repository: repository,
+            render: (_) async => file,
+            cancelRender: () async {},
+            publish: (_, _, _, _) => pending.future,
+          );
+          await cubit.load();
+          await cubit.render(_request);
+          final publishing = cubit.publish(title: '2026 in Loops', caption: '');
+          await cubit.close();
+          pending.completeError(
+            const YearInReviewPublishException(
+              YearInReviewPublishFailure.uploadNotReady,
+            ),
+          );
+          await publishing;
+
+          final warning = cubitWarnings().single;
+          expect(warning.message, contains('publish failed'));
+          expect('${warning.error}', contains('uploadNotReady'));
+          expect(file.existsSync(), isFalse);
+        },
+      );
+
+      test('logs the status of a failed recap load', () async {
+        final repository = _Repository();
+        when(
+          () => repository.load(owner: _owner, year: 2026),
+        ).thenThrow(const YearInReviewLoadException(503));
+        final cubit = YearInReviewCubit(
+          owner: _owner,
+          repository: repository,
+          render: (_) async => throw StateError('unexpected render'),
+          cancelRender: () async {},
+          publish: (_, _, _, _) async =>
+              throw StateError('unexpected publication'),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.load();
+
+        expect(cubit.state.failure, YearInReviewFailure.load);
+        final warning = cubitWarnings().single;
+        expect(warning.message, contains(_owner));
+        expect('${warning.error}', contains('503'));
+      });
+
+      test(
+        'keeps the message of an unrecognized error out of the log',
+        () async {
+          final repository = _Repository();
+          when(
+            () => repository.load(owner: _owner, year: 2026),
+          ).thenThrow(StateError('/private/path/recap.mp4'));
+          final cubit = YearInReviewCubit(
+            owner: _owner,
+            repository: repository,
+            render: (_) async => throw StateError('unexpected render'),
+            cancelRender: () async {},
+            publish: (_, _, _, _) async =>
+                throw StateError('unexpected publication'),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          final warning = cubitWarnings().single;
+          expect('${warning.error}', 'StateError');
+          expect(warning.message, isNot(contains('/private/path')));
+        },
+      );
     });
   });
 }
