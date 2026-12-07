@@ -14639,6 +14639,8 @@ class DmRepository {
     }
     try {
       final row = await dao.find(owner, wrapId);
+      // The alert switch answers for whichever account is signed in now.
+      if (!_notifySessionLive(owner)) return;
       if (row == null || !row.delivered || !row.divineAcked) return;
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       final status = notify.status();

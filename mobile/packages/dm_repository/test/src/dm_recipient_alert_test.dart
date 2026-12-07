@@ -1919,6 +1919,32 @@ void main() {
         expect(restartedClient.requests, isEmpty);
         expect(await requests.find(owner, wrapsTo(peer).single.id), isNull);
       });
+
+      test('a request being read when the account switches is left to its '
+          'own account, whatever the next account allows', () async {
+        final wrap = await leftUnsentRequest();
+        final gate = Completer<void>();
+        final reading = gatedRequests = _GatedNotifyRequestsDao(db)
+          ..gate = gate;
+        final switching = buildRepository();
+        final resumed = switching.resumeRecipientAlerts();
+        await settle();
+        expect(reading.calls, equals(['deliveredFor', 'find']));
+
+        switching.setCredentials(
+          userPubkey: getPublicKey(_otherOwnerKey),
+          signer: _IsolateSigner(_otherOwnerKey),
+          messageService: messageServiceFor(_otherOwnerKey),
+        );
+        // The alert switch is app-wide: it now answers for the next account.
+        alertsOn = false;
+        gate.complete();
+        await resumed;
+        await settle();
+
+        expect(notifyClient.requests, isEmpty);
+        expect(await requests.find(owner, wrap.id), isNotNull);
+      });
     });
 
     group('listening', () {
