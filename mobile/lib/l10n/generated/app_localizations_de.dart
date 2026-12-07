@@ -18899,7 +18899,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Statistiken hinzufügen';
 
   @override
-  String get yearInReviewTopVideos => 'Top-Videos';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Top $countString nach Likes';
+  }
+
+  @override
+  String get yearInReviewTagline =>
+      '2016 hat angerufen. Die Loops sind zurück.';
 
   @override
   String get yearInReviewPreview => 'Meinen Rückblick erstellen';

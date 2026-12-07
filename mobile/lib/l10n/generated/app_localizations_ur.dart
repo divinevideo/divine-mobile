@@ -18691,7 +18691,16 @@ class AppLocalizationsUr extends AppLocalizations {
   String get yearInReviewIncludeStats => 'اعداد و شمار شامل کریں';
 
   @override
-  String get yearInReviewTopVideos => 'بہترین ویڈیوز';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'پسندیدگیوں کے لحاظ سے سرفہرست $countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 سے فون آیا۔ لوپس واپس آ گئے ہیں۔';
 
   @override
   String get yearInReviewPreview => 'میرا خلاصہ بنائیں';

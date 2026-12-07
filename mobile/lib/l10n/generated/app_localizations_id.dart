@@ -18564,7 +18564,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Sertakan statistik';
 
   @override
-  String get yearInReviewTopVideos => 'Video teratas';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString teratas berdasarkan suka';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 menelepon. Video loop kembali.';
 
   @override
   String get yearInReviewPreview => 'Buat rekapku';

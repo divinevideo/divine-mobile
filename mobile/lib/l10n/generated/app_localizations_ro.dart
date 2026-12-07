@@ -19035,7 +19035,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Include statisticile';
 
   @override
-  String get yearInReviewTopVideos => 'Videoclipuri de top';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Top $countString după aprecieri';
+  }
+
+  @override
+  String get yearInReviewTagline => 'A sunat 2016. Buclele s-au întors.';
 
   @override
   String get yearInReviewPreview => 'Creează-mi retrospectiva';

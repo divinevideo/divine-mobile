@@ -18595,7 +18595,16 @@ class AppLocalizationsTr extends AppLocalizations {
   String get yearInReviewIncludeStats => 'İstatistikleri ekle';
 
   @override
-  String get yearInReviewTopVideos => 'En iyi videolar';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Beğenilere göre ilk $countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 aradı. Döngüler geri döndü.';
 
   @override
   String get yearInReviewPreview => 'Özetimi oluştur';

@@ -18719,7 +18719,16 @@ class AppLocalizationsSv extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Inkludera statistik';
 
   @override
-  String get yearInReviewTopVideos => 'Toppvideor';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Topp $countString efter gilla-markeringar';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 ringde. Looparna är tillbaka.';
 
   @override
   String get yearInReviewPreview => 'Skapa min årssammanfattning';

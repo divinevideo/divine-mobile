@@ -35,6 +35,11 @@ void main() {
       'signs the exact request and keeps the server rank and null metrics',
       () async {
         const baseUrl = 'https://api.example.org';
+        final extras = List.generate(
+          5,
+          (index) => index.toRadixString(16).padLeft(64, 'f'),
+        );
+        final topTen = [_one, _two, _three, _four, _five, ...extras];
         final expected = Uri.parse(
           '$baseUrl/api/users/$_owner/year-in-review?year=2026',
         );
@@ -52,7 +57,7 @@ void main() {
                 'unique_viewers': null,
                 'comments': 28,
                 'likes': 56,
-                'video_ids': [_one, _two, _three, _four, _five],
+                'video_ids': topTen,
               }),
               200,
             );
@@ -63,8 +68,9 @@ void main() {
             return 'Nostr test';
           },
           loadVideos: (ids) async {
-            expect(ids, [_one, _two, _three, _four, _five]);
+            expect(ids, topTen);
             return [
+              ...extras.reversed.map(_video),
               _video(_three),
               _video(_one),
               _video(_two, pubkey: _other),
@@ -77,7 +83,11 @@ void main() {
         expect(recap.uniqueViewers, isNull);
         expect(recap.posts, 12);
         expect(recap.lastDay, DateTime.utc(2026, 12, 5));
-        expect(recap.videos.map((video) => video.id), [_one, _three]);
+        expect(recap.videos.map((video) => video.id), [
+          _one,
+          _three,
+          ...extras,
+        ]);
       },
     );
 

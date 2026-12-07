@@ -18845,7 +18845,16 @@ class AppLocalizationsFil extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Isama ang stats';
 
   @override
-  String get yearInReviewTopVideos => 'Mga nangungunang video';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Top $countString ayon sa likes';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Tumawag ang 2016. Balik na ang mga loop.';
 
   @override
   String get yearInReviewPreview => 'Gawin ang buod ko';

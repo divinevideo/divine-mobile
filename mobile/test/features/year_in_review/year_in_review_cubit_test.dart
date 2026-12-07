@@ -26,6 +26,8 @@ const _owner =
 const _request = YearInReviewRenderRequest(
   title: '2026 in Loops',
   endTitle: 'Make yours',
+  creatorName: 'Jamie Rivers',
+  creatorIdentifier: '@jamierivers',
   stats: [YearInReviewRenderStat(value: '24', label: 'Divines posted')],
   clips: [],
 );

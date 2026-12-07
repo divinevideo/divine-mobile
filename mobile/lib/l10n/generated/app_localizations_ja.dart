@@ -17837,7 +17837,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get yearInReviewIncludeStats => '統計を含める';
 
   @override
-  String get yearInReviewTopVideos => '人気動画';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'いいね数トップ$countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016年から着信。ループが帰ってきた。';
 
   @override
   String get yearInReviewPreview => '振り返りを作る';
