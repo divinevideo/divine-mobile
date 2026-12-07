@@ -3,6 +3,8 @@
 
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -33,26 +35,86 @@ class _IsolateSigner extends LocalNostrSigner implements IsolateDecryptSigner {
   T withPrivateKeyHex<T>(T Function(String hex) operation) => operation(_key);
 }
 
+/// How a [_ServerBatchSigner] answers an alert target.
+enum _ServerProof {
+  /// An older backend: no proof.
+  none,
+
+  /// The proof Keycast signs with the wrap's own ephemeral key.
+  valid,
+
+  /// Signed with a key other than the wrap's.
+  wrongSigner,
+
+  /// Over a body other than the wrap's.
+  wrongPayload,
+
+  /// Naming a URL other than the one asked for.
+  wrongUrl,
+
+  /// Not an event at all.
+  garbage,
+}
+
 /// A Keycast-style signer that builds both wraps on the server, where the
-/// ephemeral keys stay.
+/// ephemeral keys stay, and signs an alert proof with a wrap's key when it
+/// is asked for one.
 class _ServerBatchSigner extends LocalNostrSigner
     implements GiftWrapBatchWrapper {
-  _ServerBatchSigner(super._privateKey);
+  _ServerBatchSigner(super._privateKey, {this.proof = _ServerProof.none});
+
+  final _ServerProof proof;
+
+  /// The alert targets each batch asked for, in order.
+  final targets = <Map<String, GiftWrapNotifyTarget>>[];
 
   @override
   Future<List<GiftWrapSlot>?> nip17WrapBatch(
     Map<String, dynamic> rumor,
-    List<String> recipientPubkeys,
-  ) async => [
-    for (final recipient in recipientPubkeys)
-      GiftWrapSlot.success(_serverWrap(recipient)),
-  ];
+    List<String> recipientPubkeys, {
+    Map<String, GiftWrapNotifyTarget> notify = const {},
+  }) async {
+    targets.add(notify);
+    return [
+      for (final recipient in recipientPubkeys) _slot(recipient, notify),
+    ];
+  }
 
-  static Map<String, dynamic> _serverWrap(String recipient) {
+  GiftWrapSlot _slot(
+    String recipient,
+    Map<String, GiftWrapNotifyTarget> notify,
+  ) {
     final key = generatePrivateKey();
-    return (Event(getPublicKey(key), 1059, [
+    final wrap = Event(getPublicKey(key), 1059, [
       ['p', recipient],
-    ], 'ciphertext')..sign(key)).toJson();
+    ], 'ciphertext')..sign(key);
+    final target = notify[recipient];
+    if (target == null || proof == _ServerProof.none) {
+      return GiftWrapSlot.success(wrap.toJson());
+    }
+    if (proof == _ServerProof.garbage) {
+      return GiftWrapSlot.success(
+        wrap.toJson(),
+        notifyProof: const {'kind': 'nope'},
+      );
+    }
+    // Written out as keycast's sign_notify_proof does, not through the
+    // template under test.
+    final body = proof == _ServerProof.wrongPayload
+        ? '{}'
+        : '{"wrapId":"${wrap.id}","ticket":"${target.ticket}"}';
+    final signer = proof == _ServerProof.wrongSigner
+        ? generatePrivateKey()
+        : key;
+    final u = proof == _ServerProof.wrongUrl
+        ? '${target.url}/other'
+        : target.url;
+    final signed = Event(getPublicKey(signer), 27235, [
+      ['u', u],
+      ['method', 'POST'],
+      ['payload', sha256.convert(utf8.encode(body)).toString()],
+    ], '')..sign(signer);
+    return GiftWrapSlot.success(wrap.toJson(), notifyProof: signed.toJson());
   }
 }
 
@@ -292,17 +354,80 @@ void main() {
       expect(armed, isEmpty);
     });
 
-    test('a server-built wrap carries no request: its ephemeral key never '
-        'reached this device', () async {
-      answerRecipient(accepted: const [_divineRelay]);
+    group('a wrap the signer backend builds', () {
+      test('carries the proof the backend signed with its key, armed as '
+          'a request with the exact body', () async {
+        answerRecipient(accepted: const [_divineRelay]);
+        final signer = _ServerBatchSigner(
+          senderKey,
+          proof: _ServerProof.valid,
+        );
 
-      final result = await send(
-        service(_ServerBatchSigner(senderKey)),
-        notify: spec(),
-      );
+        final result = await send(service(signer), notify: spec());
 
-      expect(result.success, isTrue);
-      expect(armed, isEmpty);
+        expect(result.success, isTrue);
+        final wrap = published.firstWhere(
+          (event) => event.tags.any((tag) => tag[1] == recipient),
+        );
+        expect(armed.single.request.wrapId, equals(wrap.id));
+        expectRequestFor(armed.single.request, wrap, ticket);
+        expect(watched.single, equals(wrap.id));
+      });
+
+      test('asks for a proof for the recipient wrap only, never the self '
+          'copy', () async {
+        answerRecipient(accepted: const [_divineRelay]);
+        final signer = _ServerBatchSigner(
+          senderKey,
+          proof: _ServerProof.valid,
+        );
+
+        await send(service(signer), notify: spec());
+
+        final asked = signer.targets.single;
+        expect(asked.keys, equals([recipient]));
+        expect(asked[recipient]!.url, equals(_url));
+        expect(asked[recipient]!.ticket, equals(ticket));
+      });
+
+      test('asks for no proof without a ticket', () async {
+        answerRecipient(accepted: const [_divineRelay]);
+        final signer = _ServerBatchSigner(
+          senderKey,
+          proof: _ServerProof.valid,
+        );
+
+        await send(service(signer));
+
+        expect(signer.targets.single, isEmpty);
+        expect(armed, isEmpty);
+      });
+
+      for (final (name, kind) in [
+        ('an older backend that returns no proof', _ServerProof.none),
+        ('a proof signed by another key', _ServerProof.wrongSigner),
+        ('a proof over another body', _ServerProof.wrongPayload),
+        ('a proof naming another URL', _ServerProof.wrongUrl),
+        ('a proof that is not an event', _ServerProof.garbage),
+      ]) {
+        test('$name still delivers the wrap and arms nothing', () async {
+          answerRecipient(accepted: const [_divineRelay]);
+
+          final result = await send(
+            service(_ServerBatchSigner(senderKey, proof: kind)),
+            notify: spec(),
+          );
+
+          expect(result.success, isTrue);
+          expect(
+            published.where(
+              (event) => event.tags.any((tag) => tag[1] == recipient),
+            ),
+            hasLength(1),
+          );
+          expect(armed, isEmpty);
+        });
+      }
     });
 
     test('a refused publish arms nothing', () async {

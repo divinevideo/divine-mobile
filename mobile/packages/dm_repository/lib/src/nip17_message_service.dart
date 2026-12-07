@@ -480,23 +480,15 @@ class NIP17MessageService {
       // be a regression, not a speed-up. A failed recipient *slot* does not
       // reach here at all; it ends the send above (#8534).
       //
-      // The server keeps each wrap's ephemeral key, so a wrap built there can
-      // carry no notify proof and its recipient gets no alert.
+      // The server signs the recipient wrap's notify proof when [notify]
+      // asks for one, before discarding that wrap's ephemeral key.
       final wraps = await _buildBothWrapsOnServer(
         wrapper: wrapper,
         rumorEvent: rumorEvent,
         recipientPubkey: recipientPubkey,
+        notify: notify,
       );
-      if (wraps != null) {
-        if (notify != null) {
-          Log.debug(
-            'Server-built gift wrap carries no notify proof: its ephemeral '
-            'key stays on the signer backend',
-            category: LogCategory.system,
-          );
-        }
-        return (wraps.$1, wraps.$2, null);
-      }
+      if (wraps != null) return wraps;
     }
     // No batch path applied, or one was abandoned before producing slots:
     // build only the recipient wrap. The self-wrap is built lazily by
@@ -520,17 +512,30 @@ class NIP17MessageService {
   /// recipient's own slot failed. A self-slot failure is NOT a fallback — the
   /// recipient wrap is still good, and `_publishSelfWrap` rebuilds the self
   /// copy exactly as it does for a signer with no batch support at all.
-  Future<(Event?, Event?)?> _buildBothWrapsOnServer({
+  ///
+  /// With [notify], the backend is asked to sign the recipient wrap's notify
+  /// proof with that wrap's ephemeral key. The proof is taken only when
+  /// [DmNotifyRequest.fromBackendProof] accepts it; a missing or wrong proof
+  /// costs the alert, never the wrap.
+  Future<(Event?, Event?, DmNotifyRequest?)?> _buildBothWrapsOnServer({
     required GiftWrapBatchWrapper wrapper,
     required Event rumorEvent,
     required String recipientPubkey,
+    DmNotifySpec? notify,
   }) async {
     final List<GiftWrapSlot>? slots;
     try {
-      slots = await wrapper.nip17WrapBatch(rumorEvent.toJson(), [
-        recipientPubkey,
-        _senderPublicKey,
-      ]);
+      slots = await wrapper.nip17WrapBatch(
+        rumorEvent.toJson(),
+        [recipientPubkey, _senderPublicKey],
+        notify: {
+          if (notify != null)
+            recipientPubkey: GiftWrapNotifyTarget(
+              url: notify.url,
+              ticket: notify.ticket,
+            ),
+        },
+      );
     } on Object catch (e) {
       // Transient: a 5xx, an expired token, a timeout, or an ambiguous
       // policy refusal (#7337). Fall back for THIS send without latching —
@@ -594,7 +599,21 @@ class NIP17MessageService {
     } else {
       selfWrap = null;
     }
-    return (recipientWrap, selfWrap);
+    final request = notify == null
+        ? null
+        : DmNotifyRequest.fromBackendProof(
+            wrap: recipientWrap,
+            proof: recipientSlot.notifyProof,
+            spec: notify,
+          );
+    if (notify != null && request == null) {
+      Log.debug(
+        'Server-built recipient wrap came back without a usable alert '
+        'proof; it is sent without an alert',
+        category: LogCategory.system,
+      );
+    }
+    return (recipientWrap, selfWrap, request);
   }
 
   Event? _serverWrapFromSlot({
@@ -851,8 +870,10 @@ class NIP17MessageService {
   ///
   /// [recipientNotify] asks for a notify request for the recipient wrap: its
   /// exact body and a proof signed at build time with that wrap's ephemeral
-  /// key, which never leaves the build. A wrap a signer backend builds
-  /// carries none: its key stays there. [recipientWrapNotifyRequest] is the
+  /// key, which never leaves the build. A signer backend that builds the
+  /// wrap signs that proof itself, where the key stays; one that returns
+  /// none, or a proof that is not exactly that one, gets no request.
+  /// [recipientWrapNotifyRequest] is the
   /// request kept with [recipientWrap], used as it is only when that wrap is
   /// sent again. Only a message or file rumor to someone other than the
   /// sender gets one.

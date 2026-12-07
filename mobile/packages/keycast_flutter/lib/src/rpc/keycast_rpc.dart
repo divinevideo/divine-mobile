@@ -155,6 +155,10 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   final Set<http.Client> _clientsPendingClose = HashSet.identity();
   final TokenRefreshCallback? _onTokenRefresh;
   bool _signCanonicalUnsupported = false;
+
+  /// Latched when this backend turns out to reject `nip17_wrap_batch`
+  /// recipient objects, so later batches send plain pubkeys only.
+  bool _wrapBatchNotifyUnsupported = false;
   bool _isClosed = false;
 
   /// The zone every HTTP request and client close of this signer runs in:
@@ -671,26 +675,37 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   /// session, and a single blip is not evidence the verb is gone.
   /// [nip17UnwrapBatch] follows the same rule since #7323; before that it
   /// collapsed every [RpcException] into `null`.
+  ///
+  /// A recipient with an entry in [notify] is sent as
+  /// `{"pubkey": ..., "notify": {"url": ..., "ticket": ...}}`, asking the
+  /// backend to sign an alert proof with that wrap's ephemeral key; it comes
+  /// back as [GiftWrapSlot.notifyProof]. A backend that predates this reads
+  /// every entry as a string and answers `invalid_recipient` for an object
+  /// without building its wrap. Those recipients are then asked for again as
+  /// plain pubkeys, in one follow-up call, and once a plain retry succeeds
+  /// this signer sends plain pubkeys only, so an older backend costs one
+  /// extra round trip, once.
   Future<List<GiftWrapSlot>?> nip17WrapBatch(
     Map<String, dynamic> rumor,
-    List<String> recipientPubkeys,
-  ) async {
+    List<String> recipientPubkeys, {
+    Map<String, GiftWrapNotifyTarget> notify = const {},
+  }) async {
+    final targets = _wrapBatchNotifyUnsupported
+        ? const <String, GiftWrapNotifyTarget>{}
+        : notify;
+    final entries = <Object>[
+      for (final pubkey in recipientPubkeys)
+        if (targets[pubkey] case final target?)
+          {
+            'pubkey': pubkey,
+            'notify': {'url': target.url, 'ticket': target.ticket},
+          }
+        else
+          pubkey,
+    ];
+    final List<GiftWrapSlot>? slots;
     try {
-      return await _call(
-        'nip17_wrap_batch',
-        [rumor, recipientPubkeys],
-        (result) => [
-          for (final slot in result as List)
-            _parseWrapSlot(slot as Map<String, dynamic>),
-        ],
-        // Builds a seal + wrap per recipient server-side, so it legitimately
-        // runs longer than a single op — keep it on the batch bound rather
-        // than the tighter single-op [requestTimeout].
-        // The unsupported-method probe is an expected outcome on an older
-        // backend, not an incident; the branch below logs it at info instead.
-        logHttpErrors: false,
-        timeout: batchRequestTimeout,
-      );
+      slots = await _wrapBatch(rumor, entries);
     } on RpcException catch (error) {
       if (!_isUnsupportedMethod(error)) rethrow;
       Log.info(
@@ -701,14 +716,82 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       );
       return null;
     }
+    return _retryRejectedObjects(rumor, recipientPubkeys, entries, slots);
   }
+
+  /// One `nip17_wrap_batch` call for [entries], already shaped for the wire.
+  Future<List<GiftWrapSlot>> _wrapBatch(
+    Map<String, dynamic> rumor,
+    List<Object> entries,
+  ) => _call(
+    'nip17_wrap_batch',
+    [rumor, entries],
+    (result) => [
+      for (final slot in result as List)
+        _parseWrapSlot(slot as Map<String, dynamic>),
+    ],
+    // Builds a seal + wrap per recipient server-side, so it legitimately
+    // runs longer than a single op — keep it on the batch bound rather
+    // than the tighter single-op [requestTimeout].
+    // The unsupported-method probe is an expected outcome on an older
+    // backend, not an incident; the caller logs it at info instead.
+    logHttpErrors: false,
+    timeout: batchRequestTimeout,
+  );
+
+  /// [slots] with every object entry the backend answered
+  /// `invalid_recipient` built again from its plain pubkey, without an alert
+  /// proof.
+  ///
+  /// A plain retry that succeeds proves the backend rejected the object
+  /// shape rather than the pubkey, so the session stops sending objects. A
+  /// retry that fails the same way leaves the first answer, and the latch.
+  Future<List<GiftWrapSlot>> _retryRejectedObjects(
+    Map<String, dynamic> rumor,
+    List<String> recipientPubkeys,
+    List<Object> entries,
+    List<GiftWrapSlot> slots,
+  ) async {
+    if (slots.length != entries.length) return slots;
+    final rejected = [
+      for (var i = 0; i < entries.length; i++)
+        if (entries[i] is Map && slots[i].error == _invalidRecipient) i,
+    ];
+    if (rejected.isEmpty) return slots;
+    final retried = await _wrapBatch(rumor, [
+      for (final i in rejected) recipientPubkeys[i],
+    ]);
+    if (retried.length != rejected.length) return slots;
+    final merged = [...slots];
+    for (var j = 0; j < rejected.length; j++) {
+      merged[rejected[j]] = retried[j];
+      if (retried[j].isSuccess) _wrapBatchNotifyUnsupported = true;
+    }
+    if (_wrapBatchNotifyUnsupported) {
+      Log.info(
+        '[Keycast RPC] nip17_wrap_batch does not take alert targets; '
+        'DM sends from this signer will ask for no alert proofs',
+        name: 'KeycastRpc',
+        category: LogCategory.auth,
+      );
+    }
+    return merged;
+  }
+
+  static const _invalidRecipient = 'invalid_recipient';
 
   static GiftWrapSlot _parseWrapSlot(Map<String, dynamic> slot) {
     final error = slot['error'];
     if (error != null) return GiftWrapSlot.failure(error.toString());
     final giftWrap = slot['gift_wrap'];
     if (giftWrap is Map<String, dynamic>) {
-      return GiftWrapSlot.success(giftWrap);
+      // A proof of any other shape is ignored: it costs the alert, never
+      // the wrap.
+      final proof = slot['notifyProof'];
+      return GiftWrapSlot.success(
+        giftWrap,
+        notifyProof: proof is Map<String, dynamic> ? proof : null,
+      );
     }
     return const GiftWrapSlot.failure('invalid_slot');
   }

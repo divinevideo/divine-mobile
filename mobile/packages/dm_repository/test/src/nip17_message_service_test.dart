@@ -183,8 +183,9 @@ class _BatchWrapSigner implements NostrSigner, GiftWrapBatchWrapper {
   @override
   Future<List<GiftWrapSlot>?> nip17WrapBatch(
     Map<String, dynamic> rumor,
-    List<String> recipientPubkeys,
-  ) {
+    List<String> recipientPubkeys, {
+    Map<String, GiftWrapNotifyTarget> notify = const {},
+  }) {
     batchCalls++;
     return _onBatch(rumor, recipientPubkeys);
   }

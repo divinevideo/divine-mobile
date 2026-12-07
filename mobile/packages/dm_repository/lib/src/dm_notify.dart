@@ -145,6 +145,51 @@ class DmNotifyRequest {
     proofPubkey: proof.pubkey,
   );
 
+  /// The request for [wrap] from [proof], an alert proof a signer backend
+  /// signed with the wrap's ephemeral key for [spec], or `null` when [proof]
+  /// is absent or is not exactly that proof.
+  ///
+  /// The proof is taken only when it is a valid, signed kind-27235 event by
+  /// [wrap]'s key, naming [spec]'s URL and `POST`, over the SHA-256 of
+  /// [dmNotifyBody] for [wrap] and [spec]'s ticket. The request is then the
+  /// one [DmNotifyRequest.signed] makes for a locally signed proof, so it is
+  /// stored and sent the same way. Never throws: anything else costs the
+  /// alert, never the wrap.
+  static DmNotifyRequest? fromBackendProof({
+    required Event wrap,
+    required Map<String, dynamic>? proof,
+    required DmNotifySpec spec,
+  }) {
+    if (proof == null) return null;
+    try {
+      final event = Event.fromJson(proof);
+      final body = dmNotifyBody(wrapId: wrap.id, ticket: spec.ticket);
+      final authentic =
+          event.kind == EventKind.httpAuth &&
+          event.pubkey == wrap.pubkey &&
+          event.isValid &&
+          event.isSigned;
+      if (!authentic ||
+          _tagValue(event, 'u') != spec.url ||
+          _tagValue(event, 'method') != 'POST' ||
+          dmNotifyPayloadOf(event) != dmNotifyPayloadHash(body)) {
+        return null;
+      }
+      return DmNotifyRequest.signed(wrap: wrap, proof: event, body: body);
+    } on Object {
+      // Neither the cause nor the proof is reported: the proof is a
+      // credential, and a malformed one only costs this wrap its alert.
+      return null;
+    }
+  }
+
+  static String? _tagValue(Event event, String name) {
+    for (final tag in event.tags) {
+      if (tag.length >= 2 && tag[0] == name) return tag[1];
+    }
+    return null;
+  }
+
   /// The request kept for wrap [wrapId], or `null` when [proofJson] no longer
   /// reads as a signed event.
   static DmNotifyRequest? stored({

@@ -1704,6 +1704,238 @@ void main() {
         expect(slots, hasLength(1));
         expect(slots![0].isSuccess, isTrue);
       });
+
+      group('alert targets', () {
+        const url = 'https://relay.divine.video/api/dm/notify';
+        const ticket =
+            'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
+        final peer = 'e' * 64;
+        final self = 'd' * 64;
+        final proof = {
+          'id': '9' * 64,
+          'pubkey': 'f' * 64,
+          'created_at': 1700000000,
+          'kind': 27235,
+          'tags': [
+            ['u', url],
+            ['method', 'POST'],
+            ['payload', '8' * 64],
+          ],
+          'content': '',
+          'sig': 'a' * 128,
+        };
+        const target = GiftWrapNotifyTarget(url: url, ticket: ticket);
+        final objectEntry = {
+          'pubkey': peer,
+          'notify': {'url': url, 'ticket': ticket},
+        };
+
+        test('sends an object entry for a recipient with a target and a '
+            'plain pubkey for the rest, and returns the proof', () async {
+          final params = <Object?>[];
+          mockClient = MockClient((request) async {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            params.add(body['params']);
+            return http.Response(
+              jsonEncode({
+                'result': [
+                  {'gift_wrap': wrap('11'), 'notifyProof': proof},
+                  {'gift_wrap': wrap('22')},
+                ],
+              }),
+              200,
+            );
+          });
+
+          final slots = await rpcWith(mockClient).nip17WrapBatch(
+            rumor,
+            [peer, self],
+            notify: {peer: target},
+          );
+
+          expect(params, [
+            [
+              rumor,
+              [objectEntry, self],
+            ],
+          ]);
+          expect(slots![0].notifyProof, equals(proof));
+          expect(slots[1].notifyProof, isNull);
+        });
+
+        test(
+          'ignores a proof that is not an object, keeping the wrap',
+          () async {
+            mockClient = MockClient(
+              (request) async => http.Response(
+                jsonEncode({
+                  'result': [
+                    {'gift_wrap': wrap('11'), 'notifyProof': 'not-an-event'},
+                  ],
+                }),
+                200,
+              ),
+            );
+
+            final slots = await rpcWith(mockClient).nip17WrapBatch(
+              rumor,
+              [peer],
+              notify: {peer: target},
+            );
+
+            expect(slots!.single.isSuccess, isTrue);
+            expect(slots.single.giftWrap, equals(wrap('11')));
+            expect(slots.single.notifyProof, isNull);
+          },
+        );
+
+        test('a backend that rejects object entries gets those recipients '
+            'again as plain pubkeys, and none after that', () async {
+          final params = <Object?>[];
+          mockClient = MockClient((request) async {
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            final sent = (body['params'] as List)[1] as List;
+            params.add(sent);
+            // The deployed parser reads every entry with as_str(): an
+            // object is an invalid_recipient slot and no wrap is built.
+            return http.Response(
+              jsonEncode({
+                'result': [
+                  for (final (i, entry) in sent.indexed)
+                    entry is String
+                        ? {'gift_wrap': wrap('${i + 1}${i + 1}')}
+                        : {'error': 'invalid_recipient'},
+                ],
+              }),
+              200,
+            );
+          });
+          final rpc = rpcWith(mockClient);
+
+          final slots = await rpc.nip17WrapBatch(
+            rumor,
+            [peer, self],
+            notify: {peer: target},
+          );
+
+          expect(params, [
+            [objectEntry, self],
+            [peer],
+          ]);
+          expect(slots, hasLength(2));
+          expect(slots![0].isSuccess, isTrue);
+          expect(slots[0].giftWrap, equals(wrap('11')));
+          expect(slots[0].notifyProof, isNull);
+          expect(slots[1].giftWrap, equals(wrap('22')));
+
+          params.clear();
+          final later = await rpc.nip17WrapBatch(
+            rumor,
+            [peer, self],
+            notify: {peer: target},
+          );
+
+          expect(params, [
+            [peer, self],
+          ], reason: 'the session stops sending objects');
+          expect(later!.every((slot) => slot.isSuccess), isTrue);
+        });
+
+        test(
+          'a recipient the backend rejects as a plain pubkey too keeps '
+          'its error and does not stop the session sending objects',
+          () async {
+            final params = <Object?>[];
+            mockClient = MockClient((request) async {
+              final body = jsonDecode(request.body) as Map<String, dynamic>;
+              final sent = (body['params'] as List)[1] as List;
+              params.add(sent);
+              return http.Response(
+                jsonEncode({
+                  'result': [
+                    for (final _ in sent) {'error': 'invalid_recipient'},
+                  ],
+                }),
+                200,
+              );
+            });
+            final rpc = rpcWith(mockClient);
+
+            final slots = await rpc.nip17WrapBatch(
+              rumor,
+              [peer],
+              notify: {peer: target},
+            );
+
+            expect(slots!.single.error, equals('invalid_recipient'));
+            expect(params, [
+              [objectEntry],
+              [peer],
+            ]);
+
+            params.clear();
+            await rpc.nip17WrapBatch(
+              rumor,
+              [peer],
+              notify: {peer: target},
+            );
+
+            expect(params.first, [objectEntry]);
+          },
+        );
+
+        test(
+          'a plain recipient rejected as invalid is not sent again',
+          () async {
+            var calls = 0;
+            mockClient = MockClient((request) async {
+              calls++;
+              return http.Response(
+                jsonEncode({
+                  'result': [
+                    {'error': 'invalid_recipient'},
+                  ],
+                }),
+                200,
+              );
+            });
+
+            final slots = await rpcWith(
+              mockClient,
+            ).nip17WrapBatch(rumor, [peer]);
+
+            expect(calls, equals(1));
+            expect(slots!.single.error, equals('invalid_recipient'));
+          },
+        );
+
+        test('a retry answered with the wrong slot count keeps the first '
+            'answer', () async {
+          var calls = 0;
+          mockClient = MockClient((request) async {
+            calls++;
+            return http.Response(
+              jsonEncode({
+                'result': calls == 1
+                    ? [
+                        {'error': 'invalid_recipient'},
+                      ]
+                    : <Object>[],
+              }),
+              200,
+            );
+          });
+
+          final slots = await rpcWith(mockClient).nip17WrapBatch(
+            rumor,
+            [peer],
+            notify: {peer: target},
+          );
+
+          expect(calls, equals(2));
+          expect(slots!.single.error, equals('invalid_recipient'));
+        });
+      });
     });
   });
 }

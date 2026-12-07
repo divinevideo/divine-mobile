@@ -16,6 +16,7 @@ import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
+import 'package:nostr_sdk/nip59/gift_wrap_batch_wrap.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/isolate_decrypt_signer.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
@@ -123,6 +124,51 @@ class _IsolateSigner extends LocalNostrSigner implements IsolateDecryptSigner {
 
   @override
   T withPrivateKeyHex<T>(T Function(String hex) operation) => operation(_key);
+}
+
+/// A Keycast-style signer: it builds every gift wrap on its backend, where
+/// the wraps' ephemeral keys stay, and signs a wrap's alert proof with that
+/// key when asked, as keycast's `sign_notify_proof` does.
+class _KeycastStyleSigner extends LocalNostrSigner
+    implements GiftWrapBatchWrapper {
+  _KeycastStyleSigner(super._privateKey, {this.signsProofs = true});
+
+  /// False for a backend that predates alert proofs.
+  final bool signsProofs;
+
+  /// Every proof the backend returned, as returned.
+  final proofs = <Map<String, dynamic>>[];
+
+  @override
+  Future<List<GiftWrapSlot>?> nip17WrapBatch(
+    Map<String, dynamic> rumor,
+    List<String> recipientPubkeys, {
+    Map<String, GiftWrapNotifyTarget> notify = const {},
+  }) async => [
+    for (final recipient in recipientPubkeys) _slot(recipient, notify),
+  ];
+
+  GiftWrapSlot _slot(
+    String recipient,
+    Map<String, GiftWrapNotifyTarget> notify,
+  ) {
+    final key = generatePrivateKey();
+    final wrap = Event(getPublicKey(key), EventKind.giftWrap, [
+      ['p', recipient],
+    ], 'ciphertext')..sign(key);
+    final target = notify[recipient];
+    if (target == null || !signsProofs) {
+      return GiftWrapSlot.success(wrap.toJson());
+    }
+    final body = '{"wrapId":"${wrap.id}","ticket":"${target.ticket}"}';
+    final proof = (Event(getPublicKey(key), EventKind.httpAuth, [
+      ['u', target.url],
+      ['method', 'POST'],
+      ['payload', sha256.convert(utf8.encode(body)).toString()],
+    ], '')..sign(key)).toJson();
+    proofs.add(proof);
+    return GiftWrapSlot.success(wrap.toJson(), notifyProof: proof);
+  }
 }
 
 typedef _Request = ({Uri url, String body, String authorization});
@@ -249,9 +295,10 @@ void main() {
     DmRepository buildRepository({
       bool withNotify = true,
       _FakeNotifyClient? client,
+      NIP17MessageService? messageService,
     }) => DmRepository(
       nostrClient: nostrClient,
-      messageService: messageServiceFor(_ownerKey),
+      messageService: messageService ?? messageServiceFor(_ownerKey),
       directMessagesDao: DirectMessagesDao(db),
       conversationsDao: ConversationsDao(db),
       outgoingDmsDao: outgoingDao,
@@ -697,6 +744,96 @@ void main() {
         await sending;
         await settle();
 
+        expect(notifyClient.requests, isEmpty);
+      });
+    });
+
+    group('wraps a signer backend builds', () {
+      NIP17MessageService keycastService(_KeycastStyleSigner signer) =>
+          NIP17MessageService(
+            signer: signer,
+            senderPublicKey: owner,
+            nostrService: nostrClient,
+            sendPolicy: (_) async => DmSendPolicyDecision.allowed,
+            isOffline: () async => false,
+          );
+
+      test('the proof the backend signed is asked with, exactly as a '
+          'locally signed one', () async {
+        await receiveTicket(peer, peerTicket);
+        final signer = _KeycastStyleSigner(_ownerKey);
+        repository = buildRepository(messageService: keycastService(signer));
+
+        final result = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(result.success, isTrue);
+        final wrap = wrapsTo(peer).single;
+        expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+        final signed = jsonEncode(signer.proofs.single);
+        expect(
+          notifyClient.requests.single.authorization,
+          equals('Nostr ${base64Encode(utf8.encode(signed))}'),
+          reason: 'the bytes the backend signed, not a rebuilt proof',
+        );
+        expect(await requests.find(owner, wrap.id), isNull);
+      });
+
+      test('an unconfirmed wrap keeps the backend proof, and sends it once '
+          'that wrap is stored', () async {
+        await receiveTicket(peer, peerTicket);
+        final signer = _KeycastStyleSigner(_ownerKey);
+        repository = buildRepository(messageService: keycastService(signer));
+        relay = _Relay.staysSilent;
+
+        final first = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await settle();
+
+        expect(first.retryablePending, isTrue, reason: 'precondition: soft');
+        final wrap = wrapsTo(peer).single;
+        final kept = (await requests.find(owner, wrap.id))!;
+        expect(kept.proofJson, equals(jsonEncode(signer.proofs.single)));
+        expect(
+          kept.requestBody,
+          equals('{"wrapId":"${wrap.id}","ticket":"$peerTicket"}'),
+        );
+
+        relay = _Relay.divineAccepts;
+        final retried = await repository.recoverFullSend(
+          rumorId: first.queuedRumorId!,
+        );
+        await notifyClient.untilRequests(1);
+        await settle();
+
+        expect(retried.success, isTrue);
+        expect(notifyClient.requests, hasLength(1));
+        expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+      });
+
+      test('an older backend that signs no proof still delivers the message '
+          'and asks nothing', () async {
+        await receiveTicket(peer, peerTicket);
+        repository = buildRepository(
+          messageService: keycastService(
+            _KeycastStyleSigner(_ownerKey, signsProofs: false),
+          ),
+        );
+
+        final result = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await settle();
+
+        expect(result.success, isTrue);
+        expect(wrapsTo(peer), hasLength(1));
         expect(notifyClient.requests, isEmpty);
       });
     });

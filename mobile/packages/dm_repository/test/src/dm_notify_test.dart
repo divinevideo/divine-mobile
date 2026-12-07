@@ -229,6 +229,212 @@ void main() {
     });
   });
 
+  group('cross-language vector', () {
+    // Pinned with keycast core/src/dm_notify.rs
+    // `body_matches_the_pinned_mobile_vector_byte_for_byte`. The payload was
+    // computed with `printf '%s' "$BODY" | shasum -a 256`, not by this code.
+    const vectorWrapId =
+        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    const vectorTicket =
+        'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210';
+
+    test('the body and payload match the bytes Keycast signs', () {
+      final body = dmNotifyBody(wrapId: vectorWrapId, ticket: vectorTicket);
+
+      expect(
+        body,
+        equals(
+          '{"wrapId":"0123456789abcdef0123456789abcdef0123456789abcdef'
+          '0123456789abcdef","ticket":"fedcba9876543210fedcba9876543210'
+          'fedcba9876543210fedcba9876543210"}',
+        ),
+      );
+      expect(utf8.encode(body), hasLength(153));
+      expect(
+        dmNotifyPayloadHash(body),
+        equals(
+          '8d420144c06ce29a9c785a23a33d42e298fa5d73c9ecec91f1afb8094c8afa25',
+        ),
+      );
+    });
+  });
+
+  group('DmNotifyRequest.fromBackendProof', () {
+    late String ephemeralKey;
+    late Event wrap;
+    late DmNotifySpec spec;
+    late String body;
+
+    setUp(() {
+      ephemeralKey = generatePrivateKey();
+      wrap = Event(getPublicKey(ephemeralKey), EventKind.giftWrap, [
+        ['p', 'c' * 64],
+      ], 'ciphertext')..sign(ephemeralKey);
+      spec = DmNotifySpec(url: url, recipientPubkey: 'c' * 64, ticket: ticket);
+      body = '{"wrapId":"${wrap.id}","ticket":"$ticket"}';
+    });
+
+    /// A proof built the way Keycast builds it, written out here rather than
+    /// through [dmNotifyProofTemplate].
+    Map<String, dynamic> backendProof({
+      String? key,
+      String? u,
+      String? payload,
+      String method = 'POST',
+      int kind = EventKind.httpAuth,
+    }) {
+      final signer = key ?? ephemeralKey;
+      return (Event(getPublicKey(signer), kind, [
+        ['u', u ?? url],
+        ['method', method],
+        ['payload', payload ?? sha256.convert(utf8.encode(body)).toString()],
+      ], '')..sign(signer)).toJson();
+    }
+
+    test('takes a proof signed with the wrap key over the exact body', () {
+      final proof = backendProof();
+
+      final request = DmNotifyRequest.fromBackendProof(
+        wrap: wrap,
+        proof: proof,
+        spec: spec,
+      );
+
+      expect(request, isNotNull);
+      expect(request!.wrapId, equals(wrap.id));
+      expect(request.body, equals(body));
+      expect(request.proofJson, equals(jsonEncode(proof)));
+      expect(request.belongsTo(wrap), isTrue);
+    });
+
+    test('is stored and sent exactly as a locally signed request', () {
+      final proof = Event.fromJson(backendProof());
+
+      final fromBackend = DmNotifyRequest.fromBackendProof(
+        wrap: wrap,
+        proof: proof.toJson(),
+        spec: spec,
+      )!;
+      final local = DmNotifyRequest.signed(
+        wrap: wrap,
+        proof: proof,
+        body: body,
+      );
+
+      expect(fromBackend.body, equals(local.body));
+      expect(fromBackend.proofJson, equals(local.proofJson));
+      expect(fromBackend.authorization, equals(local.authorization));
+      expect(fromBackend.expiresAt, equals(local.expiresAt));
+    });
+
+    test('refuses no proof at all: an older backend', () {
+      expect(
+        DmNotifyRequest.fromBackendProof(wrap: wrap, proof: null, spec: spec),
+        isNull,
+      );
+    });
+
+    test('refuses a proof signed by any key but the wrap key', () {
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(key: generatePrivateKey()),
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses a payload that is not the hash of the body', () {
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(payload: dmNotifyPayloadHash('{}')),
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses a proof naming another URL', () {
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(u: 'https://relay.divine.video/api/dm/other'),
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses another method or kind', () {
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(method: 'GET'),
+          spec: spec,
+        ),
+        isNull,
+      );
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(kind: EventKind.textNote),
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses a proof whose id or signature does not check out', () {
+      final tampered = backendProof()..['created_at'] = 1;
+      final unsigned = backendProof()..['sig'] = '0' * 128;
+
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: tampered,
+          spec: spec,
+        ),
+        isNull,
+      );
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: unsigned,
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses a proof that does not read as an event', () {
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: const {'kind': 'nope'},
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses a spec whose ticket cannot form a body', () {
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(),
+          spec: DmNotifySpec(
+            url: url,
+            recipientPubkey: 'c' * 64,
+            ticket: 'not-hex',
+          ),
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('dmNotifyAppliesToKind', () {
     test('applies to messages and files', () {
       expect(dmNotifyAppliesToKind(EventKind.privateDirectMessage), isTrue);
