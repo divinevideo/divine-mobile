@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -160,6 +161,23 @@ void main() {
         expect(result.videos.map((v) => v.id), [1, 2, 3, 4, 5, 102].map(_id));
       },
     );
+
+    test('returns the ready Classics page when a tutorial read stalls', () {
+      fakeAsync((async) {
+        final pending = Completer<List<VideoEvent>>();
+        final mixer = TutorialFeedMixer(
+          isTutorial: (video) => video.pubkey == _id(2000),
+          isEnabled: () => true,
+          loadTutorials: () => pending.future,
+        );
+        final page = _page(5);
+        HomeFeedResult? result;
+        unawaited(mixer.decorate(page).then((value) => result = value));
+        async.elapse(const Duration(seconds: 3));
+        expect(result, same(page));
+        pending.complete([_video(101)]);
+      });
+    });
 
     test('returns classics when tutorial reads fail', () async {
       final mixer = TutorialFeedMixer(

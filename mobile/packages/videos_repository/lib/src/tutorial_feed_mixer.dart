@@ -31,6 +31,10 @@ class TutorialFeedMixer {
   static List<VideoEvent> _identity(List<VideoEvent> videos) => videos;
 
   static const _classicsPerTutorial = 5;
+
+  // Classics is ready by this point. Bound the extra wait for the optional
+  // author read, which may itself make several requests to hydrate stats.
+  static const _tutorialReadBudget = Duration(seconds: 3);
   final List<VideoEvent> Function(List<VideoEvent>) _filterVideos;
   final bool Function() _isEnabled;
   final bool Function(VideoEvent) _isTutorial;
@@ -53,7 +57,7 @@ class TutorialFeedMixer {
 
     final List<VideoEvent> tutorials;
     try {
-      tutorials = await _loadTutorials();
+      tutorials = await _loadTutorials().timeout(_tutorialReadBudget);
     } on Object catch (error, stackTrace) {
       Log.warning(
         'Could not load starter tutorials; keeping Classics',
