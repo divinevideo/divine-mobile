@@ -1026,6 +1026,7 @@ class RejectionIssueTest(unittest.TestCase):
         self.assertIn("rejected Divine 1.0.37 (911) for macOS from `" + "a" * 40 + "`.",
                       issue["body"])
         self.assertIn("While `RELEASE_TRAIN_MACOS` is `testflight` or `app-store`", issue["body"])
+        self.assertIn("Once Apple passes any macOS build newer than 911,", issue["body"])
         self.assertIn("Rebuilds of `" + "a" * 40 + "` stay out of beta and App Store review "
                       "until someone acknowledges `macos-build:mb911` and any other beta "
                       "rejection of that commit. When the train sees a rebuild, the run summary "
@@ -1037,6 +1038,16 @@ class RejectionIssueTest(unittest.TestCase):
         self.assertEqual(issue["labels"], [runner.REJECTION_ISSUE_LABEL])
         self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 100})
         self.assertIn(("macos-testflight-public", 911, "failure", "rejected"), runtime.deployed)
+
+    def test_ios_issue_names_the_platform_in_its_hold_sentence(self):
+        title, body = runner.rejection_issue(
+            "ios",
+            {"id": "ib965", "number": 965, "version": "1.0.39", "sha": "a" * 40},
+            "<!-- release-train:ios-build:ib965 -->",
+        )
+        self.assertEqual(title, "fix(ios): Apple rejected iOS TestFlight build 1.0.39 (965)")
+        self.assertIn("While `RELEASE_TRAIN_IOS` is `testflight` or `app-store`", body)
+        self.assertIn("Once Apple passes any iOS build newer than 965,", body)
 
     def test_rejection_with_no_known_source_still_files_an_issue(self):
         gh = _IssueGitHub()
