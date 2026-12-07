@@ -1144,13 +1144,13 @@ void main() {
       const recapTag = [yearInReviewVideoHashtag];
       const feedCap = AppConstants.maxFeedPlaybackDuration;
       for (final (label, kind, hashtags, staticFeed, cap, loadsMore)
-          in const <(String, int, List<String>, bool, Duration?, bool)>[
+          in const <(String, int, List<String>, bool, Duration, bool)>[
             (
               'a recap permalink',
               NIP71VideoKinds.addressableNormalVideo,
               recapTag,
               true,
-              null,
+              yearInReviewMaxPlaybackDuration,
               false,
             ),
             (
@@ -1185,9 +1185,7 @@ void main() {
         );
 
         testWidgets(
-          cap == null
-              ? 'plays $label in full'
-              : 'caps $label at ${cap.inSeconds} seconds',
+          'caps $label at ${cap.inSeconds} seconds',
           (tester) async {
             await pumpSingleVideo(tester, video: video, staticFeed: staticFeed);
 
