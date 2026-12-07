@@ -3484,12 +3484,15 @@ class FollowRepository {
       final messageType = jsonMsg[0] as String;
 
       if (messageType == 'EVENT' && jsonMsg.length >= 3) {
-        final eventJson = jsonMsg[2] as Map<String, dynamic>;
         try {
-          final event = Event.fromJson(eventJson);
-          if (bestEvent == null || event.createdAt > bestEvent!.createdAt) {
-            bestEvent = event;
+          final event = Event.fromJson(jsonMsg[2] as Map<String, dynamic>);
+          if (event.pubkey != pubkey ||
+              event.kind != EventKind.contactList ||
+              !event.isValid ||
+              !event.isSigned) {
+            return;
           }
+          bestEvent = _pickBestContactList(bestEvent, event);
         } catch (e) {
           Log.warning(
             'Failed to parse kind 3 event from '

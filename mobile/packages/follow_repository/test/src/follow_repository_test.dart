@@ -7372,23 +7372,30 @@ void main() {
       });
 
       group('_loadContactListFromIndexer', () {
+        final privateKey = '2' * 64;
+        final owner = getPublicKey(privateKey);
+        setUp(() => when(() => mockNostrClient.publicKey).thenReturn(owner));
+
         test(
-          'loads contact list from indexer during initialization',
+          'loads only verified contact lists from the indexer',
           () async {
-            final contactListJson = {
-              'pubkey': testCurrentUserPubkey,
-              'kind': EventKind.contactList,
-              'id':
-                  'aaaa000000000000000000000000000000000000000000000000000000000000',
-              'sig':
-                  'bbbb000000000000000000000000000000000000000000000000000000000000bbbb000000000000000000000000000000000000000000000000000000000000',
-              'content': '',
-              'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-              'tags': [
+            final signedList = Event(
+              owner,
+              EventKind.contactList,
+              [
                 ['p', testTargetPubkey],
                 ['p', testTargetPubkey2],
               ],
-            };
+              '',
+              createdAt: 1000000,
+            )..sign(privateKey);
+            final unsignedList = Event(
+              owner,
+              EventKind.contactList,
+              const [],
+              '',
+              createdAt: 2000000,
+            );
 
             // Connected relays return nothing (empty stream +
             // queryContactList returns null)
@@ -7412,7 +7419,8 @@ void main() {
               indexerRelayUrls: const [indexerUrl],
               relayFactory: fakeRelayFactory(
                 responses: [
-                  ['EVENT', 'sub1', contactListJson],
+                  ['EVENT', 'sub1', signedList.toJson()],
+                  ['EVENT', 'sub1', unsignedList.toJson()],
                   ['EOSE', 'sub1'],
                 ],
               ),
@@ -7531,7 +7539,7 @@ void main() {
             const newerTs = 2000000;
 
             final olderEvent = Event(
-              testCurrentUserPubkey,
+              owner,
               EventKind.contactList,
               [
                 ['p', testTargetPubkey],
@@ -7540,20 +7548,16 @@ void main() {
               createdAt: olderTs,
             );
 
-            final newerContactListJson = {
-              'pubkey': testCurrentUserPubkey,
-              'kind': EventKind.contactList,
-              'id':
-                  'cccc000000000000000000000000000000000000000000000000000000000000',
-              'sig':
-                  'dddd000000000000000000000000000000000000000000000000000000000000dddd000000000000000000000000000000000000000000000000000000000000',
-              'content': '',
-              'created_at': newerTs,
-              'tags': [
+            final newerContactList = Event(
+              owner,
+              EventKind.contactList,
+              [
                 ['p', testTargetPubkey],
                 ['p', testTargetPubkey2],
               ],
-            };
+              '',
+              createdAt: newerTs,
+            )..sign(privateKey);
 
             var subscribeCallCount = 0;
             when(
@@ -7582,7 +7586,7 @@ void main() {
               indexerRelayUrls: const [indexerUrl],
               relayFactory: fakeRelayFactory(
                 responses: [
-                  ['EVENT', 'sub1', newerContactListJson],
+                  ['EVENT', 'sub1', newerContactList.toJson()],
                   ['EOSE', 'sub1'],
                 ],
               ),
@@ -7858,6 +7862,22 @@ void main() {
     });
 
     group('remaining error paths', () {
+      Map<String, dynamic> signedIndexerList(List<String> follows, int at) {
+        final key = '2' * 64;
+        final owner = getPublicKey(key);
+        when(() => mockNostrClient.publicKey).thenReturn(owner);
+        final event = Event(
+          owner,
+          EventKind.contactList,
+          [
+            for (final pubkey in follows) ['p', pubkey],
+          ],
+          '',
+          createdAt: at,
+        )..sign(key);
+        return event.toJson();
+      }
+
       test(
         'getFollowerStats catch returns persisted fallback',
         () async {
@@ -8154,19 +8174,9 @@ void main() {
         () async {
           // Create a relay that sends an EVENT but no EOSE
           // → completer times out → returns bestEvent
-          final contactListJson = {
-            'pubkey': testCurrentUserPubkey,
-            'kind': EventKind.contactList,
-            'id':
-                'aaaa000000000000000000000000000000000000000000000000000000000000',
-            'sig':
-                'bbbb000000000000000000000000000000000000000000000000000000000000bbbb000000000000000000000000000000000000000000000000000000000000',
-            'content': '',
-            'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-            'tags': [
-              ['p', testTargetPubkey],
-            ],
-          };
+          final contactListJson = signedIndexerList([
+            testTargetPubkey,
+          ], 1000000);
 
           when(
             () => mockNostrClient.subscribe(
@@ -8218,19 +8228,9 @@ void main() {
       test(
         '_queryIndexerForContactList handles send error',
         () async {
-          final contactListJson = {
-            'pubkey': testCurrentUserPubkey,
-            'kind': EventKind.contactList,
-            'id':
-                'aaaa000000000000000000000000000000000000000000000000000000000000',
-            'sig':
-                'bbbb000000000000000000000000000000000000000000000000000000000000bbbb000000000000000000000000000000000000000000000000000000000000',
-            'content': '',
-            'created_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
-            'tags': [
-              ['p', testTargetPubkey],
-            ],
-          };
+          final contactListJson = signedIndexerList([
+            testTargetPubkey,
+          ], 1000000);
 
           when(
             () => mockNostrClient.subscribe(
@@ -8336,34 +8336,13 @@ void main() {
       test(
         '_queryIndexerForContactList uses an opaque id',
         () async {
-          final olderContactList = {
-            'pubkey': testCurrentUserPubkey,
-            'kind': EventKind.contactList,
-            'id':
-                'aaaa000000000000000000000000000000000000000000000000000000000000',
-            'sig':
-                'bbbb000000000000000000000000000000000000000000000000000000000000bbbb000000000000000000000000000000000000000000000000000000000000',
-            'content': '',
-            'created_at': 1000000,
-            'tags': [
-              ['p', testTargetPubkey],
-            ],
-          };
-
-          final newerContactList = {
-            'pubkey': testCurrentUserPubkey,
-            'kind': EventKind.contactList,
-            'id':
-                'cccc000000000000000000000000000000000000000000000000000000000000',
-            'sig':
-                'dddd000000000000000000000000000000000000000000000000000000000000dddd000000000000000000000000000000000000000000000000000000000000',
-            'content': '',
-            'created_at': 2000000,
-            'tags': [
-              ['p', testTargetPubkey],
-              ['p', testTargetPubkey2],
-            ],
-          };
+          final olderContactList = signedIndexerList([
+            testTargetPubkey,
+          ], 1000000);
+          final newerContactList = signedIndexerList([
+            testTargetPubkey,
+            testTargetPubkey2,
+          ], 2000000);
 
           when(
             () => mockNostrClient.subscribe(
@@ -8425,19 +8404,7 @@ void main() {
       test(
         'generates a different id for each contact-list query',
         () async {
-          final contactList = {
-            'pubkey': testCurrentUserPubkey,
-            'kind': EventKind.contactList,
-            'id':
-                'aaaa000000000000000000000000000000000000000000000000000000000000',
-            'sig':
-                'bbbb000000000000000000000000000000000000000000000000000000000000bbbb000000000000000000000000000000000000000000000000000000000000',
-            'content': '',
-            'created_at': 1000000,
-            'tags': [
-              ['p', testTargetPubkey],
-            ],
-          };
+          final contactList = signedIndexerList([testTargetPubkey], 1000000);
 
           when(
             () => mockNostrClient.subscribe(
