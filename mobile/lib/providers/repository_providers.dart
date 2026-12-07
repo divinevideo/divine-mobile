@@ -1934,8 +1934,9 @@ void _watchPushTickets(
       // A list that was skipped while unsettled is swept once it settles; a
       // settle that shows the list already swept counts for nothing.
       List<String>? lastSwept;
-      void sweep(List<String> list) {
+      void sweep() {
         if (!_isSettledFollowList(follows)) return;
+        final list = follows.followingPubkeys;
         recheckDeferred();
         if (lastSwept != null && listEquals(lastSwept, list)) return;
         lastSwept = list;
@@ -1946,9 +1947,12 @@ void _watchPushTickets(
         );
       }
 
-      followList = follows.followingStream.listen(sweep, onError: onError);
+      followList = follows.followingStream.listen(
+        (_) => sweep(),
+        onError: onError,
+      );
       followSettled = follows.settledChanges.listen(
-        (_) => sweep(List<String>.of(follows.followingPubkeys)),
+        (_) => sweep(),
         onError: onError,
       );
       // A committed unfollow needs no list to confirm it: revoke at once.

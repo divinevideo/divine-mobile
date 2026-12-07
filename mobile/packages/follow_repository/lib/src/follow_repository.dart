@@ -378,7 +378,7 @@ class FollowRepository {
   // In-memory cache — following
   List<String> _followingPubkeys = [];
   Event? _currentUserContactListEvent;
-  String? _confirmedContactListEventId;
+  ({String id, Set<String> pubkeys})? _confirmedContactList;
 
   // ── Contact-list freshness (NIP-01) ──────────────────────────────────
   //
@@ -606,19 +606,34 @@ class FollowRepository {
       _contactListBroadcastPending ||
       _queuedOfflineEdits.isNotEmpty;
 
-  /// Whether a relay settled what the list is: it returned this account's
-  /// kind 3, this session published one ([isFollowingConfirmedByRelay]), or
-  /// the relays answered conclusively that there is none. Unlike
-  /// [isFollowingConfirmedByRelay] it also holds for an account that has
-  /// never published a contact list.
+  /// Whether relay evidence agrees with [followingPubkeys]. Cached
+  /// membership can include offline edits even when the cache has the same
+  /// event ID as the relay. Blocked accounts can differ because publication
+  /// can omit them intentionally. A conclusive empty answer settles an empty
+  /// list.
   ///
   /// "None" counts only from a read that skipped the cache, that every
   /// network relay taking part finished, that at least one network relay
   /// answered and that left no readable relay unasked. A timeout, a cache
   /// relay answering alone and a relay that never took the request settle
   /// nothing: an absence from this list can revoke something for good.
-  bool get isFollowingSettledByRelay =>
-      _followingConfirmedByRelay || _followingAnsweredEmpty;
+  bool get isFollowingSettledByRelay {
+    final confirmed = _confirmedContactList;
+    if (confirmed == null) {
+      return !_followingConfirmedByRelay &&
+          _followingAnsweredEmpty &&
+          _followingPubkeys.isEmpty;
+    }
+    if (confirmed.id != _currentUserContactListEvent?.id) return false;
+    final blocked =
+        _blockedPubkeys?.call(_nostrClient.publicKey) ?? const <String>{};
+    final relayMembership = confirmed.pubkeys.difference(blocked);
+    final localMembership = _followingPubkeys.where(
+      (pubkey) => !blocked.contains(pubkey),
+    );
+    return relayMembership.length == localMembership.length &&
+        localMembership.every(relayMembership.contains);
+  }
 
   /// Fires when the list may have become settled, or a pending change
   /// resolved: [initialize] finished, a relay confirmed the list or sent a
@@ -3366,7 +3381,11 @@ class FollowRepository {
   /// or a probe is running. Never awaited: the answer arrives on
   /// [settledChanges].
   void _startMissingContactListProbe(String pubkey) {
-    if (isFollowingSettledByRelay || _missingContactListProbe != null) return;
+    if (_followingConfirmedByRelay ||
+        _followingAnsweredEmpty ||
+        _missingContactListProbe != null) {
+      return;
+    }
     final probe = _probeForMissingContactList(pubkey);
     _missingContactListProbe = probe;
     unawaited(probe.whenComplete(() => _missingContactListProbe = null));
@@ -3886,7 +3905,7 @@ class FollowRepository {
   /// exactly the follows a broadcast would publish now.
   bool _newestContactListMatchesPublishable() {
     final newest = _currentUserContactListEvent;
-    if (newest == null || newest.id != _confirmedContactListEventId) {
+    if (newest == null || newest.id != _confirmedContactList?.id) {
       return false;
     }
     final published = {
@@ -3928,8 +3947,9 @@ class FollowRepository {
     // The list this publish is built from. An edit made while it is sending is
     // still pending, so it must not become part of the adopted base.
     final base = List<String>.from(_followingPubkeys);
+    final publishable = _publishableFollows();
     final contactList = ContactList();
-    for (final pubkey in _publishableFollows()) {
+    for (final pubkey in publishable) {
       contactList.add(Contact(publicKey: pubkey));
     }
 
@@ -3951,7 +3971,7 @@ class FollowRepository {
     // older event merely because that send finished later.
     _rememberContactListEvent(event);
     if (_currentUserContactListEvent?.id == event.id) {
-      _confirmedContactListEventId = event.id;
+      _confirmedContactList = (id: event.id, pubkeys: publishable.toSet());
     }
     final provenance = _followingProvenance;
     if (provenance == null || _isNewer(event.createdAt, event.id, provenance)) {
@@ -3991,8 +4011,12 @@ class FollowRepository {
         _pendingFollowEdits.isNotEmpty || _contactListBroadcastPending
         ? _pendingLocalChange()
         : null;
+    final pubkeys = _followsOf(
+      event,
+      source: 'network Kind 3 event ${event.id}',
+    );
     final adopted = _adoptContactList(
-      _followsOf(event, source: 'network Kind 3 event ${event.id}'),
+      pubkeys,
       createdAt: event.createdAt,
       eventId: event.id,
       source: 'network Kind 3 event ${event.id}',
@@ -4000,7 +4024,7 @@ class FollowRepository {
     );
     _rememberContactListEvent(event);
     if (_currentUserContactListEvent?.id == event.id) {
-      _confirmedContactListEventId = event.id;
+      _confirmedContactList = (id: event.id, pubkeys: pubkeys.toSet());
     }
     final firstConfirmation = !_followingConfirmedByRelay;
     _followingConfirmedByRelay = true;

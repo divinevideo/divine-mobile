@@ -47,6 +47,7 @@ void main() {
   late FollowRepository repository;
   late FakeCacheDao cacheDao;
   late StreamController<Event> contactListEvents;
+  late Set<String> blockedPubkeys;
   var subscribeCalls = 0;
 
   setUpAll(() {
@@ -62,6 +63,7 @@ void main() {
     await CacheSync.init(dao: cacheDao);
     nostrClient = _MockNostrClient();
     contactListEvents = StreamController<Event>.broadcast(sync: true);
+    blockedPubkeys = {};
     subscribeCalls = 0;
 
     when(() => nostrClient.hasKeys).thenReturn(true);
@@ -86,6 +88,7 @@ void main() {
 
     repository = FollowRepository(
       nostrClient: nostrClient,
+      blockedPubkeys: (_) => blockedPubkeys,
       isCacheInitialized: () => false,
       getCachedEventsByKind: (_) => const <Event>[],
       cacheUserEvent: (_) {},
@@ -213,6 +216,7 @@ void main() {
     }
 
     test('every network relay answering "none" settles the list', () async {
+      SharedPreferences.setMockInitialValues({});
       stubConclusiveRead(
         () => const QueryResult(
           events: [],
@@ -324,6 +328,7 @@ void main() {
 
     test('initialized completes without waiting for the startup probe, '
         'which settles the list when it answers', () async {
+      SharedPreferences.setMockInitialValues({});
       final probe = Completer<QueryResult>();
       stubConclusiveRead(() => probe.future);
       final settledWhenFired = <bool>[];
@@ -352,6 +357,53 @@ void main() {
       expect(repository.isFollowingSettledByRelay, isTrue);
       expect(settledWhenFired.last, isTrue);
     });
+
+    test('a replay does not settle cached membership after an offline '
+        'unfollow and restart', () async {
+      final event = ownContactList(createdAt: 2000000000, id: 'a' * 64);
+      SharedPreferences.setMockInitialValues({
+        FollowingCacheRecord.storageKey(ownerPubkey): FollowingCacheRecord(
+          pubkeys: const [],
+          createdAt: event.createdAt,
+          eventId: event.id,
+        ).encode(),
+      });
+      await repository.initialize();
+
+      contactListEvents.add(event);
+
+      expect(repository.followingPubkeys, isEmpty);
+      expect(repository.hasPendingContactListChange, isFalse);
+      expect(repository.isFollowingConfirmedByRelay, isTrue);
+      expect(repository.isFollowingSettledByRelay, isFalse);
+
+      final published = ownContactList(createdAt: 2000000100, id: 'b' * 64);
+      when(() => published.tags).thenReturn([]);
+      contactListEvents.add(published);
+
+      expect(repository.isFollowingSettledByRelay, isTrue);
+    });
+
+    test(
+      'intentionally omitting a blocked follow still settles membership',
+      () async {
+        blockedPubkeys.add(creatorPubkey);
+        when(
+          () => nostrClient.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((_) async => _MockEvent());
+        await repository.initialize();
+
+        await repository.republishContactList();
+
+        expect(repository.followingPubkeys, [creatorPubkey]);
+        expect(repository.isFollowingSettledByRelay, isTrue);
+      },
+    );
 
     test('a probe that answers after the account changed settles '
         'nothing', () async {
