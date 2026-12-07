@@ -12864,6 +12864,7 @@ class DmRepository {
         selfWrapTargetRelays: selfWrapRelays,
         awaitRecipientOk: true,
         selfWrapOnSoftUnconfirmed: false,
+        publishRefusal: () => ended() ? accountChanged : null,
         recipientNotify: recipientNotify,
         notifyRelayUrl: alerts ? _notify?.relayUrl : null,
         onRecipientNotify: alerts

@@ -17570,6 +17570,7 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
@@ -17653,6 +17654,7 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
@@ -17722,6 +17724,7 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(
               named: 'selfWrapOnSoftUnconfirmed',
@@ -17803,6 +17806,7 @@ void main() {
               createdAt: any(named: 'createdAt'),
               targetRelays: any(named: 'targetRelays'),
               selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+              publishRefusal: any(named: 'publishRefusal'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               selfWrapOnSoftUnconfirmed: any(
                 named: 'selfWrapOnSoftUnconfirmed',
@@ -17948,6 +17952,7 @@ void main() {
                   : createdAt as int,
               targetRelays: any(named: 'targetRelays'),
               selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+              publishRefusal: any(named: 'publishRefusal'),
               awaitRecipientOk: any(named: 'awaitRecipientOk'),
               selfWrapOnSoftUnconfirmed: any(
                 named: 'selfWrapOnSoftUnconfirmed',
@@ -18009,6 +18014,7 @@ void main() {
                         selfWrapTargetRelays: any(
                           named: 'selfWrapTargetRelays',
                         ),
+                        publishRefusal: any(named: 'publishRefusal'),
                         awaitRecipientOk: any(named: 'awaitRecipientOk'),
                         selfWrapOnSoftUnconfirmed: any(
                           named: 'selfWrapOnSoftUnconfirmed',
@@ -18139,6 +18145,7 @@ void main() {
             createdAt: any(named: 'createdAt'),
             targetRelays: any(named: 'targetRelays'),
             selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+            publishRefusal: any(named: 'publishRefusal'),
             awaitRecipientOk: any(named: 'awaitRecipientOk'),
             selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
           ),
@@ -18222,6 +18229,7 @@ void main() {
                     createdAt: any(named: 'createdAt'),
                     targetRelays: any(named: 'targetRelays'),
                     selfWrapTargetRelays: any(named: 'selfWrapTargetRelays'),
+                    publishRefusal: any(named: 'publishRefusal'),
                     awaitRecipientOk: any(named: 'awaitRecipientOk'),
                     selfWrapOnSoftUnconfirmed: any(
                       named: 'selfWrapOnSoftUnconfirmed',

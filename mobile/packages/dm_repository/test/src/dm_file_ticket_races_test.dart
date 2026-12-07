@@ -16,6 +16,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/nip44/nip44_v2.dart';
+import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 
@@ -118,6 +119,8 @@ void main() {
   late Completer<void> inboxEntered;
   late Completer<void>? publishGate;
   late Completer<void> publishEntered;
+  late Completer<void>? wrapGate;
+  late Completer<void> wrapEntered;
   late Completer<void>? notifyGate;
   late Completer<void> notifyEntered;
 
@@ -125,6 +128,11 @@ void main() {
     signer: LocalNostrSigner(secret),
     senderPublicKey: getPublicKey(secret),
     nostrService: client,
+    giftWrapBuilder: (nostr, rumor, recipient) async {
+      if (!wrapEntered.isCompleted) wrapEntered.complete();
+      await wrapGate?.future;
+      return GiftWrapUtil.getGiftWrapEvent(nostr, rumor, recipient);
+    },
   );
 
   setUpAll(() {
@@ -138,10 +146,12 @@ void main() {
     alertsOn = true;
     inboxGate = null;
     publishGate = null;
+    wrapGate = null;
     notifyGate = null;
     notifyEntered = Completer<void>();
     inboxEntered = Completer<void>();
     publishEntered = Completer<void>();
+    wrapEntered = Completer<void>();
     published = [];
     client = _Client();
     when(() => client.connectedRelayCount).thenReturn(1);
@@ -302,6 +312,24 @@ void main() {
         expect((await sending).success, isFalse);
         expect(published, isEmpty);
         expect(await db.select(db.directMessages).get(), isEmpty);
+      },
+    );
+
+    test(
+      'an account switch during wrap building prevents publication',
+      () async {
+        wrapGate = Completer<void>();
+        final sending = repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+        );
+        await wrapEntered.future;
+        switchAccount();
+        wrapGate!.complete();
+
+        expect((await sending).success, isFalse);
+        expect(published, isEmpty);
       },
     );
 

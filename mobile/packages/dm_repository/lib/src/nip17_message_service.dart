@@ -1730,6 +1730,8 @@ class NIP17MessageService {
   /// retry passes the first attempt's, so the same content and tags give the
   /// same rumor id and the recipient keeps one copy (A′ in
   /// `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  /// [publishRefusal] can cancel delivery after wrapping, before the first
+  /// publish starts.
   @useResult
   Future<NIP17SendResult> sendPrivateMessage({
     required String recipientPubkey,
@@ -1741,6 +1743,7 @@ class NIP17MessageService {
     List<String>? selfWrapTargetRelays,
     bool awaitRecipientOk = false,
     bool selfWrapOnSoftUnconfirmed = true,
+    NIP17SendResult? Function()? publishRefusal,
     DmNotifySpec? recipientNotify,
     String? notifyRelayUrl,
     void Function(DmNotifyRequest request, Future<bool> divineAck)?
@@ -1760,6 +1763,7 @@ class NIP17MessageService {
       selfWrapTargetRelays: selfWrapTargetRelays,
       awaitRecipientOk: awaitRecipientOk,
       selfWrapOnSoftUnconfirmed: selfWrapOnSoftUnconfirmed,
+      publishRefusal: publishRefusal,
       recipientNotify: recipientNotify,
       notifyRelayUrl: notifyRelayUrl,
       onRecipientNotify: onRecipientNotify,
