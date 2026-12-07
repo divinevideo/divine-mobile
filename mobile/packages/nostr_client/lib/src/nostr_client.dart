@@ -3068,7 +3068,7 @@ class NostrClient {
     return null;
   }
 
-  /// Sends a contact list
+  /// Sends a contact list and returns it once a relay accepts it.
   ///
   /// Successfully sent events are cached locally with 1-day expiry.
   Future<Event?> sendContactList(
@@ -3084,14 +3084,11 @@ class NostrClient {
       content,
     );
 
-    final result = await publishEvent(
+    final result = await publishEventAwaitOk(
       contactListEvent,
       targetRelays: targetRelays ?? tempRelays,
     );
-    if (result case PublishSuccess(:final event)) {
-      return event;
-    }
-    return null;
+    return result.acceptedByAny ? contactListEvent : null;
   }
 
   /// Known NIP-50 compatible search relays.

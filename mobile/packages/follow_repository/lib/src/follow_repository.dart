@@ -378,6 +378,7 @@ class FollowRepository {
   // In-memory cache — following
   List<String> _followingPubkeys = [];
   Event? _currentUserContactListEvent;
+  String? _confirmedContactListEventId;
 
   // ── Contact-list freshness (NIP-01) ──────────────────────────────────
   //
@@ -3864,7 +3865,9 @@ class FollowRepository {
   /// exactly the follows a broadcast would publish now.
   bool _newestContactListMatchesPublishable() {
     final newest = _currentUserContactListEvent;
-    if (newest == null) return false;
+    if (newest == null || newest.id != _confirmedContactListEventId) {
+      return false;
+    }
     final published = {
       for (final tag in newest.tags)
         if (tag.length > 1 && tag[0] == 'p') tag[1],
@@ -3926,6 +3929,9 @@ class FollowRepository {
     // event was sending. Do not replace its content or adopted list with an
     // older event merely because that send finished later.
     _rememberContactListEvent(event);
+    if (_currentUserContactListEvent?.id == event.id) {
+      _confirmedContactListEventId = event.id;
+    }
     final provenance = _followingProvenance;
     if (provenance == null || _isNewer(event.createdAt, event.id, provenance)) {
       _followingProvenance = (createdAt: event.createdAt, id: event.id);
@@ -3972,6 +3978,9 @@ class FollowRepository {
       pending: pending,
     );
     _rememberContactListEvent(event);
+    if (_currentUserContactListEvent?.id == event.id) {
+      _confirmedContactListEventId = event.id;
+    }
     final firstConfirmation = !_followingConfirmedByRelay;
     _followingConfirmedByRelay = true;
     // A relay replaying the event already held settles nothing new.
