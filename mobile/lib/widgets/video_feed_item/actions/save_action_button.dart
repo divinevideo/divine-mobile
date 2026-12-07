@@ -82,8 +82,8 @@ class SaveActionView extends StatelessWidget {
             onPressed: () {
               onInteracted?.call();
               runDetached(
-                context.read<VideoSaveCubit>().toggleSaved(),
-                'toggle saved video',
+                context.read<VideoSaveCubit>().setSaved(!isSaved),
+                'update video bookmark',
                 logName: 'SaveActionButton',
                 category: LogCategory.ui,
               );

@@ -85,9 +85,9 @@ void showVideoContentActionFeedback(
 /// less. Both network-shaped failures are worded that way: the read runs with
 /// requireAllRelaysSettled, so a single slow relay reports timedOut while the
 /// device is merely degraded, not offline. An unreadable private list names
-/// neither add nor remove: the repository refused because it cannot tell
-/// which one Save would be. Everything else keeps the add- or remove-specific
-/// copy.
+/// neither add nor remove because the repository cannot establish whether the
+/// requested state already holds. Other publication failures use the add- or
+/// remove-specific copy.
 (String, bool) videoSaveFeedbackMessage(
   AppLocalizations l10n,
   VideoContentSaveResult result,

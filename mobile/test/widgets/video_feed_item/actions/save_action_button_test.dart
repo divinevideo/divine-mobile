@@ -27,7 +27,7 @@ void main() {
 
     setUp(() {
       cubit = _MockVideoSaveCubit();
-      when(() => cubit.toggleSaved()).thenAnswer((_) async {});
+      when(() => cubit.setSaved(any())).thenAnswer((_) async {});
     });
 
     Widget buildView({VoidCallback? onInteracted}) {
@@ -89,18 +89,35 @@ void main() {
     });
 
     group('interactions', () {
-      testWidgets('tapping toggles the save and reports the interaction', (
-        tester,
-      ) async {
-        when(() => cubit.state).thenReturn(const VideoSaveState());
-        var interactions = 0;
-        await tester.pumpWidget(buildView(onInteracted: () => interactions++));
+      testWidgets(
+        'tapping an unsaved video requests Save and reports the interaction',
+        (
+          tester,
+        ) async {
+          when(() => cubit.state).thenReturn(const VideoSaveState());
+          var interactions = 0;
+          await tester.pumpWidget(
+            buildView(onInteracted: () => interactions++),
+          );
+
+          await tester.tap(find.byType(VideoActionButton));
+          await tester.pump();
+
+          verify(() => cubit.setSaved(true)).called(1);
+          expect(interactions, equals(1));
+        },
+      );
+
+      testWidgets('tapping a saved video requests removal', (tester) async {
+        when(() => cubit.state).thenReturn(
+          const VideoSaveState(status: VideoSaveStatus.saved),
+        );
+        await tester.pumpWidget(buildView());
 
         await tester.tap(find.byType(VideoActionButton));
         await tester.pump();
 
-        verify(() => cubit.toggleSaved()).called(1);
-        expect(interactions, equals(1));
+        verify(() => cubit.setSaved(false)).called(1);
       });
 
       testWidgets('shows a snackbar when the video is saved', (tester) async {

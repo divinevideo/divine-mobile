@@ -17,7 +17,7 @@ part 'video_save_state.dart';
 
 /// Reportable call sites in [VideoSaveCubit].
 abstract class VideoSaveReportableSites {
-  static const String toggleSaved = 'toggleSaved';
+  static const String setSaved = 'setSaved';
 }
 
 /// Tracks whether [VideoEvent] is in the viewer's bookmarks for the overlay
@@ -25,9 +25,8 @@ abstract class VideoSaveReportableSites {
 ///
 /// The status is read from what [BookmarksRepository] already holds and kept
 /// current through [BookmarksRepository.watchGlobalBookmarks], so a save made
-/// from a sheet shows here too. It never asks the relays itself: every video
-/// in a feed builds one of these, and the toggle reconciles with the relays
-/// before it acts anyway.
+/// from a sheet shows here too. Only an explicit save or removal reconciles
+/// with the relays.
 class VideoSaveCubit extends Cubit<VideoSaveState>
     with CloseGuardedEmit<VideoSaveState> {
   VideoSaveCubit({
@@ -75,11 +74,11 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
     );
   }
 
-  /// Adds the video to the viewer's bookmarks, or removes it when it is
-  /// there, and reports the outcome in [VideoSaveState.result].
+  /// Applies the action shown to the viewer and reports the result in
+  /// [VideoSaveState.result].
   ///
   /// Ignored while a toggle is already running.
-  Future<void> toggleSaved() async {
+  Future<void> setSaved(bool saved) async {
     if (state.isSaving) return;
 
     final bookmarksRepository = _bookmarksRepository;
@@ -96,13 +95,11 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
     }
 
     emit(state.copyWith(isSaving: true, clearResult: true));
-    // Used only to word the message if the toggle throws before it can
-    // report the direction it reconciled.
-    final guessedWasSaved = state.status == VideoSaveStatus.saved;
     try {
       // The coordinate keeps the bookmark on the video across edits (#7135).
-      final result = await bookmarksRepository.toggleVideoInGlobalBookmarks(
+      final result = await bookmarksRepository.setVideoBookmarkedGlobally(
         _video.id,
+        bookmarked: saved,
         addressableId: _video.addressableId,
       );
       emitIfOpen(
@@ -113,7 +110,7 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
           status: _readStatus(bookmarksRepository, _video),
           result: VideoContentSaveResult(
             succeeded: result.succeeded,
-            removed: result.succeeded && result.wasBookmarked,
+            removed: result.succeeded && !saved,
             wasBookmarkedBeforeToggle: result.wasBookmarked,
             failure: result.failure,
           ),
@@ -121,7 +118,7 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
       );
     } catch (e, stackTrace) {
       addError(
-        Reportable(e, context: VideoSaveReportableSites.toggleSaved),
+        Reportable(e, context: VideoSaveReportableSites.setSaved),
         stackTrace,
       );
       Log.error(
@@ -135,7 +132,7 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
           status: _readStatus(bookmarksRepository, _video),
           result: VideoContentSaveResult(
             succeeded: false,
-            wasBookmarkedBeforeToggle: guessedWasSaved,
+            wasBookmarkedBeforeToggle: !saved,
           ),
         ),
       );

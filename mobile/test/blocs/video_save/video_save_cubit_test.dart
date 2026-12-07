@@ -106,13 +106,14 @@ void main() {
       );
     });
 
-    group('toggleSaved', () {
+    group('setSaved', () {
       blocTest<VideoSaveCubit, VideoSaveState>(
         'saves the video and reports the addition',
         setUp: () {
           when(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               any(),
+              bookmarked: any(named: 'bookmarked'),
               addressableId: any(named: 'addressableId'),
             ),
           ).thenAnswer((_) async {
@@ -125,7 +126,7 @@ void main() {
           });
         },
         build: buildCubit,
-        act: (cubit) => cubit.toggleSaved(),
+        act: (cubit) => cubit.setSaved(true),
         expect: () => [
           const VideoSaveState(
             status: VideoSaveStatus.notSaved,
@@ -139,8 +140,9 @@ void main() {
         ],
         verify: (_) {
           verify(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               video.id,
+              bookmarked: true,
               addressableId: video.addressableId,
             ),
           ).called(1);
@@ -152,8 +154,9 @@ void main() {
         setUp: () {
           stubBookmarked(true);
           when(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               any(),
+              bookmarked: any(named: 'bookmarked'),
               addressableId: any(named: 'addressableId'),
             ),
           ).thenAnswer((_) async {
@@ -166,7 +169,7 @@ void main() {
           });
         },
         build: buildCubit,
-        act: (cubit) => cubit.toggleSaved(),
+        act: (cubit) => cubit.setSaved(false),
         skip: 1,
         expect: () => [
           isA<VideoSaveState>()
@@ -179,8 +182,9 @@ void main() {
         'keeps the cached status when reconciliation times out',
         setUp: () {
           when(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               any(),
+              bookmarked: any(named: 'bookmarked'),
               addressableId: any(named: 'addressableId'),
             ),
           ).thenAnswer(
@@ -193,7 +197,7 @@ void main() {
           );
         },
         build: buildCubit,
-        act: (cubit) => cubit.toggleSaved(),
+        act: (cubit) => cubit.setSaved(true),
         skip: 1,
         expect: () => [
           isA<VideoSaveState>()
@@ -208,57 +212,60 @@ void main() {
       );
 
       blocTest<VideoSaveCubit, VideoSaveState>(
-        'reflects the reconciled bookmark when publishing fails',
+        'reflects a locked private list discovered during reconciliation',
         setUp: () {
+          stubBookmarked(true);
           when(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               any(),
+              bookmarked: any(named: 'bookmarked'),
               addressableId: any(named: 'addressableId'),
             ),
           ).thenAnswer((_) async {
-            stubBookmarked(true);
+            when(() => repository.hasUnreadablePrivateItems).thenReturn(true);
             bookmarksChanges.add([BookmarkItem(type: 'e', id: video.id)]);
             await pumpEventQueue();
             return const BookmarkToggleResult(
               succeeded: false,
               wasBookmarked: true,
               isBookmarked: true,
-              failure: BookmarkToggleFailure.publishDidNotComplete,
+              failure: BookmarkToggleFailure.privateItemsUnreadable,
             );
           });
         },
         build: buildCubit,
-        act: (cubit) => cubit.toggleSaved(),
+        act: (cubit) => cubit.setSaved(false),
         expect: () => [
           const VideoSaveState(
-            status: VideoSaveStatus.notSaved,
+            status: VideoSaveStatus.saved,
             isSaving: true,
           ),
           isA<VideoSaveState>()
-              .having((s) => s.status, 'status', VideoSaveStatus.saved)
+              .having((s) => s.status, 'status', VideoSaveStatus.unknown)
               .having((s) => s.isSaving, 'isSaving', isFalse)
               .having((s) => s.result?.succeeded, 'succeeded', isFalse)
               .having(
                 (s) => s.result?.failure,
                 'failure',
-                BookmarkToggleFailure.publishDidNotComplete,
+                BookmarkToggleFailure.privateItemsUnreadable,
               ),
         ],
       );
 
       blocTest<VideoSaveCubit, VideoSaveState>(
-        'reports a failure when the toggle throws',
+        'reports a failure when the bookmark operation throws',
         setUp: () {
           stubBookmarked(true);
           when(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               any(),
+              bookmarked: any(named: 'bookmarked'),
               addressableId: any(named: 'addressableId'),
             ),
           ).thenThrow(StateError('boom'));
         },
         build: buildCubit,
-        act: (cubit) => cubit.toggleSaved(),
+        act: (cubit) => cubit.setSaved(false),
         skip: 1,
         expect: () => [
           isA<VideoSaveState>()
@@ -283,7 +290,7 @@ void main() {
       blocTest<VideoSaveCubit, VideoSaveState>(
         'reports a failure without a repository',
         build: () => VideoSaveCubit(video: video),
-        act: (cubit) => cubit.toggleSaved(),
+        act: (cubit) => cubit.setSaved(true),
         expect: () => [
           isA<VideoSaveState>()
               .having((s) => s.isSaving, 'isSaving', isFalse)
@@ -292,28 +299,30 @@ void main() {
       );
 
       blocTest<VideoSaveCubit, VideoSaveState>(
-        'ignores a second tap while a toggle runs',
+        'ignores a second tap while a bookmark update runs',
         setUp: () {
           final pending = Completer<BookmarkToggleResult>();
           when(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               any(),
+              bookmarked: any(named: 'bookmarked'),
               addressableId: any(named: 'addressableId'),
             ),
           ).thenAnswer((_) => pending.future);
         },
         build: buildCubit,
         act: (cubit) async {
-          unawaited(cubit.toggleSaved());
-          await cubit.toggleSaved();
+          unawaited(cubit.setSaved(true));
+          await cubit.setSaved(true);
         },
         expect: () => const [
           VideoSaveState(status: VideoSaveStatus.notSaved, isSaving: true),
         ],
         verify: (_) {
           verify(
-            () => repository.toggleVideoInGlobalBookmarks(
+            () => repository.setVideoBookmarkedGlobally(
               any(),
+              bookmarked: any(named: 'bookmarked'),
               addressableId: any(named: 'addressableId'),
             ),
           ).called(1);
