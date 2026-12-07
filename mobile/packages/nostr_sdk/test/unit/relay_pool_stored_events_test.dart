@@ -442,6 +442,9 @@ void main() {
       await gated.deliver(['OK', gated.authEventId, false, 'restricted: no']);
 
       expect(ends, [0]);
+      expect(refused, [
+        {'wss://gated.example'},
+      ]);
     });
 
     test('a CLOSED after part of the batch keeps it open', () async {
@@ -552,6 +555,7 @@ void main() {
       await gated.deliver(['EVENT', subId, _event(1700000050)]);
       await gated.deliver(['EOSE', subId]);
       expect(ends, [1]);
+      expect(refused, [<String>{}]);
     });
 
     test('a relay waiting on AUTH keeps it open', () async {

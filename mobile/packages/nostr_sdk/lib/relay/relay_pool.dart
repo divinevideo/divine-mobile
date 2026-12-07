@@ -2758,18 +2758,21 @@ class RelayPool {
     int generation, {
     required bool completesBatch,
     bool dropsRequest = false,
+    bool parksForAuth = false,
     List<dynamic>? eoseFrame,
   }) {
     final phase = _storedEventsPhases[subId];
     if (phase == null) return;
     phase.expected.add(relay.url);
     if (dropsRequest) phase.refused.add(relay.url);
+    if (parksForAuth) phase.parkedForAuth.add(relay.url);
     final round = phase.roundFor(relay.url, generation);
     if (round == null) return;
     final wasAnswered = round.answered;
     if (!wasAnswered) round.answers++;
     if (completesBatch && round.answered) {
       phase.sendingStored.remove(relay.url);
+      phase.parkedForAuth.remove(relay.url);
       // A relay that was never sent this REQ can still name its id, which a
       // public pubkey derives, so only a relay holding it is judged.
       if (!wasAnswered && relay.hasSubscriptionById(subId)) {
@@ -2918,6 +2921,11 @@ class RelayPool {
         continue;
       }
       final gateClosed = _authGateClosed.contains(url);
+      // Refused until AUTH, then AUTH failed: it answered with nothing.
+      if (gateClosed && phase.parkedForAuth.contains(url)) {
+        refused.add(url);
+        continue;
+      }
       // No age limit here, unlike for queries: a remote signer can take
       // longer, and the subscriber bounds its own wait.
       if (!gateClosed && _authHandshakeStartedAt.containsKey(url)) return;
@@ -3805,6 +3813,7 @@ class RelayPool {
           subscriptionId,
           receivedOnGeneration,
           completesBatch: false,
+          parksForAuth: true,
         );
         // The relay named the gate itself. With no live handshake nothing is
         // going to run that replay, and this refusal is the evidence
@@ -5820,6 +5829,10 @@ class _StoredEventsPhase {
   /// URLs of relays that ended this REQ with `CLOSED` and dropped it. Their
   /// own reconnect does not send it again.
   final Set<String> refused = {};
+
+  /// URLs of relays that refused this REQ until AUTH and have not completed
+  /// a batch since. If their AUTH gate then closes, they sent nothing.
+  final Set<String> parkedForAuth = {};
 
   /// Relay URL -> what it has sent in its current stored batch, with the
   /// (generation, resends) of that batch.

@@ -171,8 +171,8 @@ class StoredEventsEnd {
   final Map<String, int?> possiblyCappedRelays;
 
   /// The relays that ended this subscription's REQ with `CLOSED` and do not
-  /// hold it now, by url. The phase ends without them, so nothing they hold
-  /// was received; a caller that needs every relay's events treats the
+  /// hold it now, or that refused it until AUTH and then had AUTH refused, by
+  /// url. The phase ends without them, so nothing they hold was received; a caller that needs every relay's events treats the
   /// phase as incomplete while this is non-empty.
   final Set<String> refusedRelays;
 }
