@@ -283,6 +283,68 @@ void main() {
         },
       );
 
+      group('fatal handlers', () {
+        final ticket = '5e' * 32;
+        // How a failed DM write quotes the rumor it was persisting.
+        final quotingTicket = StateError(
+          'insert failed, parameters: [["dm_push_ticket","$ticket"]]',
+        );
+
+        setUpAll(
+          () => registerFallbackValue(
+            const FlutterErrorDetails(exception: Object()),
+          ),
+        );
+
+        setUp(() {
+          when(
+            () => crashlytics.recordError(
+              any(),
+              any(),
+              fatal: any(named: 'fatal'),
+            ),
+          ).thenAnswer((_) async {});
+          when(
+            () => crashlytics.recordFlutterFatalError(any()),
+          ).thenAnswer((_) async {});
+        });
+
+        test('report a framework error quoting a push ticket without the '
+            'ticket', () async {
+          await service.initialize();
+          final stack = StackTrace.current;
+
+          FlutterError.onError!(
+            FlutterErrorDetails(exception: quotingTicket, stack: stack),
+          );
+
+          final reported = verify(
+            () => crashlytics.recordError(captureAny(), stack, fatal: true),
+          ).captured.single.toString();
+          expect(reported, contains('insert failed'));
+          expect(reported, isNot(contains(ticket)));
+          verifyNever(() => crashlytics.recordFlutterFatalError(any()));
+        });
+
+        test('report an asynchronous error quoting a push ticket without the '
+            'ticket', () async {
+          await service.initialize();
+          final stack = StackTrace.current;
+
+          final handled = PlatformDispatcher.instance.onError!(
+            quotingTicket,
+            stack,
+          );
+
+          expect(handled, isTrue);
+          final reported = verify(
+            () => crashlytics.recordError(captureAny(), stack, fatal: true),
+          ).captured.single.toString();
+          expect(reported, contains('insert failed'));
+          expect(reported, isNot(contains(ticket)));
+        });
+      });
+
       test('a completion-log failure does not revoke readiness', () async {
         when(() => crashlytics.isCrashlyticsCollectionEnabled).thenReturn(true);
         when(
