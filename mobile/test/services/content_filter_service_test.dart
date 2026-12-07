@@ -57,6 +57,23 @@ void main() {
           equals(ContentFilterPreference.show),
         );
       });
+
+      test('keeps valid saved entries after an invalid one, without '
+          'reporting the saved policy as loaded', () async {
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          jsonEncode({'violence': 'bogus', 'spoiler': 'hide'}),
+        );
+
+        await service.initialize();
+
+        expect(service.isInitialized, isTrue);
+        expect(
+          service.getPreference(ContentLabel.spoiler),
+          equals(ContentFilterPreference.hide),
+        );
+        expect(service.hasLoadedPreferences, isFalse);
+      });
     });
 
     group('default preferences', () {

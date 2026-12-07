@@ -235,15 +235,17 @@ class ContentFilterService extends ChangeNotifier {
 
       // Load saved preferences
       final json = prefs.getString(filterPrefsStorageKey);
+      // An unreadable entry must not discard the valid saved entries after it,
+      // but it does mean the saved policy is not fully known.
+      var sawInvalidPreference = false;
       if (json != null) {
         final map = jsonDecode(json) as Map<String, dynamic>;
         for (final entry in map.entries) {
           final label = ContentLabel.fromValue(entry.key);
           final pref = _preferenceFromString(entry.value as String);
           if (label != null && pref == null) {
-            throw const FormatException('Invalid saved content preference');
-          }
-          if (label != null && pref != null) {
+            sawInvalidPreference = true;
+          } else if (label != null && pref != null) {
             _preferences[label] = pref;
           }
         }
@@ -259,7 +261,7 @@ class ContentFilterService extends ChangeNotifier {
       }
 
       _initialized = true;
-      _preferencesLoaded = true;
+      _preferencesLoaded = !sawInvalidPreference;
 
       Log.debug(
         'Content filter preferences loaded: ${_preferences.length} categories',
