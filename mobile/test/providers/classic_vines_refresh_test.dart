@@ -558,7 +558,21 @@ void main() {
 
           final repository = container.read(feedRepositoryProvider);
           final source = ClassicVinesViewSource(anchor: ranked);
+          // Keep playback open through revocation. A one-shot `.first` read
+          // cancels its subscription and lets an otherwise unused feed pause.
+          final playbackVideos = <List<VideoEvent>>[];
+          final playback = repository
+              .watchView(source)
+              .listen(playbackVideos.add);
+          addTearDown(playback.cancel);
+          final playbackHasMore = <bool>[];
+          final pagination = repository
+              .watchHasMore(source)
+              .listen(playbackHasMore.add);
+          addTearDown(pagination.cancel);
           expect(await repository.watchView(source).first, [ranked]);
+          expect(playbackVideos.last, [ranked]);
+          expect(playbackHasMore.last, isTrue);
           expect(container.read(classicVinesFeedCountProvider), 1);
 
           container.read(_eligibilityProvider.notifier).setEligible(false);
@@ -567,6 +581,8 @@ void main() {
           expect(reads, 2);
           expect(await repository.watchView(source).first, isEmpty);
           expect(await repository.watchHasMore(source).first, isFalse);
+          expect(playbackVideos.last, isEmpty);
+          expect(playbackHasMore.last, isFalse);
           expect(container.read(classicVinesFeedCountProvider), 0);
 
           final archived = _videoEvent('archive');
@@ -574,6 +590,7 @@ void main() {
           expect(await gridIds(container), ['archive']);
           await container.pump();
           expect(await repository.watchView(source).first, [archived]);
+          expect(playbackVideos.last, [archived]);
           expect(container.read(classicVinesFeedCountProvider), 1);
         },
       );
