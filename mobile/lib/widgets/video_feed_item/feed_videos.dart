@@ -273,8 +273,7 @@ class FeedVideos extends ConsumerStatefulWidget {
   /// alive, keeps the first video warm while the last one plays.
   final bool replaceInPlaceOnAdvance;
 
-  /// Native clip end that bounds feed loops. Null is used for a full-length
-  /// recap opened on its single-video permalink.
+  /// Native clip end for each video; null plays the whole file.
   final Duration? maxPlaybackDuration;
 
   @override
@@ -865,8 +864,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
             }
             widget.onActiveVideoChanged?.call(video, index);
           },
-          // A native clip end keeps the feed's loop seam in the platform
-          // player (#5544, #6421), including for longer third-party files.
+          // A Vine-length cap applied as a native clip end keeps the loop seam
+          // in the platform player (#5544, #6421).
           maxPlaybackDuration: widget.maxPlaybackDuration,
           onVideoLoopCompleted: _handleVideoLoopCompleted,
           shouldPortraitExpand: fillsViewport,

@@ -305,9 +305,9 @@ class VideoEventPublisher {
 
   /// Publish a video directly without polling (for direct upload)
   ///
-  /// Concurrent calls for the same [PendingUpload.videoId] (the
-  /// addressable event's d-tag) are coalesced: the second caller awaits
-  /// the in-flight publish's result instead of signing and broadcasting
+  /// Concurrent calls for the same NIP-71 coordinate (author, `videoKind`
+  /// and the [PendingUpload.videoId] d-tag) are coalesced: the second caller
+  /// awaits the in-flight publish's result instead of signing and broadcasting
   /// a duplicate event with a fresh id (#6018). The audio-reuse step can
   /// keep a publish in flight for 20s+, which is the window where the
   /// duplicates were minted.
