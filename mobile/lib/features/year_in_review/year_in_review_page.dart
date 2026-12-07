@@ -99,14 +99,29 @@ class _YearInReviewSession extends ConsumerWidget {
     final authService = ref.watch(authServiceProvider);
     final videos = ref.watch(videosRepositoryProvider);
     final http = ref.watch(_recapHttpClientProvider);
-    final publisher = YearInReviewPublisher(
-      uploadManager: ref.watch(uploadManagerProvider),
-      eventPublisher: ref.watch(videoEventPublisherProvider),
-      authService: authService,
-    );
+    final uploadManager = ref.watch(uploadManagerProvider);
+    final eventPublisher = ref.watch(videoEventPublisherProvider);
     return BlocProvider(
-      key: ValueKey((owner, base)),
+      // The cubit captures every watched dependency, so a rebuilt one starts a
+      // fresh session instead of signing through a stale instance.
+      key: ValueKey(
+        (
+          owner,
+          base,
+          auth,
+          authService,
+          videos,
+          http,
+          uploadManager,
+          eventPublisher,
+        ),
+      ),
       create: (_) {
+        final publisher = YearInReviewPublisher(
+          uploadManager: uploadManager,
+          eventPublisher: eventPublisher,
+          authService: authService,
+        );
         final renderer = YearInReviewRenderer();
         return YearInReviewCubit(
           owner: owner,
