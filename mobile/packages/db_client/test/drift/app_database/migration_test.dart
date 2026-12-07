@@ -901,6 +901,24 @@ void main() {
       addTearDown(db.close);
 
       await verifier.migrateAndValidate(db, 41);
+
+      // migrateAndValidate ignores tables the target schema does not have.
+      final v42Tables = [
+        db.dmPushTicketEntries.actualTableName,
+        db.dmPushTicketRevocations.actualTableName,
+        db.dmNotifyRequests.actualTableName,
+        db.dmPushTicketHandoffs.actualTableName,
+      ];
+      final present = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN "
+            '(${List.filled(v42Tables.length, '?').join(', ')})',
+            variables: [
+              for (final name in v42Tables) Variable.withString(name),
+            ],
+          )
+          .get();
+      expect(present, isEmpty);
     });
 
     test(
