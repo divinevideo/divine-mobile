@@ -12851,26 +12851,47 @@ class DmRepository {
     if (ended()) return accountChanged;
     DmNotifyRequest? armed;
     int? ackWatchUntil;
-    final result = await service.sendPrivateMessage(
-      recipientPubkey: recipient,
-      content: fileUrl,
-      eventKind: EventKind.fileMessage,
-      additionalTags: additionalTags,
-      createdAt: rumorCreatedAt,
-      targetRelays: inbox.relays,
-      selfWrapTargetRelays: selfWrapRelays,
-      awaitRecipientOk: true,
-      selfWrapOnSoftUnconfirmed: false,
-      recipientNotify: recipientNotify,
-      notifyRelayUrl: alerts ? _notify?.relayUrl : null,
-      onRecipientNotify: alerts
-          ? (request, divineAck) {
-              if (ended()) return;
-              armed = request;
-              ackWatchUntil = _armNotify(owner, request.wrapId, divineAck);
-            }
-          : null,
-    );
+    NIP17SendResult? kept;
+    final NIP17SendResult result;
+    try {
+      result = await service.sendPrivateMessage(
+        recipientPubkey: recipient,
+        content: fileUrl,
+        eventKind: EventKind.fileMessage,
+        additionalTags: additionalTags,
+        createdAt: rumorCreatedAt,
+        targetRelays: inbox.relays,
+        selfWrapTargetRelays: selfWrapRelays,
+        awaitRecipientOk: true,
+        selfWrapOnSoftUnconfirmed: false,
+        recipientNotify: recipientNotify,
+        notifyRelayUrl: alerts ? _notify?.relayUrl : null,
+        onRecipientNotify: alerts
+            ? (request, divineAck) {
+                if (ended()) return;
+                armed = request;
+                ackWatchUntil = _armNotify(owner, request.wrapId, divineAck);
+              }
+            : null,
+      );
+      // Only a session still here records the delivery a request waits for.
+      if (!ended()) kept = result;
+    } finally {
+      // Decided even when the send threw or the session ended. A file send
+      // has no queue to retry it, so only a delivered wrap's request is
+      // worth keeping.
+      final request = armed;
+      if (request != null) {
+        await _keepNotifyRequest(
+          owner,
+          null,
+          request,
+          kept,
+          ackWatchUntil: ackWatchUntil,
+          keepUnconfirmed: false,
+        );
+      }
+    }
     // The file is on the relays now. A stop of this repository for the same
     // account still skips the local copy, which a published self-copy brings
     // back, so the delivery is reported rather than a failure its sender would
@@ -12882,22 +12903,14 @@ class DmRepository {
           : result;
     }
 
-    if (ended()) return endedAfterPublish();
-    // A file send has no queue to retry it, so only a delivered wrap's
-    // request is worth keeping.
-    final request = armed;
-    if (request != null) {
-      await _keepNotifyRequest(
-        owner,
-        null,
-        request,
-        result,
-        ackWatchUntil: ackWatchUntil,
-        keepUnconfirmed: false,
-      );
+    // No queue row resumes a file send's request, so one kept for a delivery
+    // that was never recorded would never be sent.
+    Future<NIP17SendResult> endedBeforeDelivery() async {
+      if (kept != null) await _discardNotify(owner, armed?.wrapId);
+      return endedAfterPublish();
     }
 
-    if (ended()) return endedAfterPublish();
+    if (ended()) return endedBeforeDelivery();
     if (result.success) {
       final participants = [owner, recipient]..sort();
       final conversationId = computeConversationId(participants);
@@ -12957,7 +12970,7 @@ class DmRepository {
           requireCurrentSession();
         });
       } on _FileSendSessionEnded {
-        return endedAfterPublish();
+        return endedBeforeDelivery();
       }
       if (ended()) return endedAfterPublish();
       _settleNotifyDetached(owner, result.messageEventId);
@@ -14423,9 +14436,9 @@ class DmRepository {
 
   /// Stores [request] once its wrap reached a relay: delivered by [result], or
   /// kept for a retry as its unconfirmed wrap when [keepUnconfirmed]. A wrap
-  /// that went nowhere, or a send that threw ([result] `null`), needs no
-  /// request. Either way the send's decision is made, so an ACK or a miss
-  /// remembered for a request that is not stored is forgotten.
+  /// that went nowhere, or a send that threw or whose session ended ([result]
+  /// `null`), needs no request. Either way the send's decision is made, so an
+  /// ACK or a miss remembered for a request that is not stored is forgotten.
   Future<void> _keepNotifyRequest(
     String owner,
     String? outgoingId,

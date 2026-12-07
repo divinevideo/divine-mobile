@@ -38,6 +38,12 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
   /// Once set, an attempt is reserved but reported only after it opens.
   Completer<void>? reserveGate;
 
+  /// Runs once a request is stored, before the store answers.
+  void Function()? onKeep;
+
+  /// Runs once a request is marked delivered, before the store answers.
+  void Function()? onMarkDelivered;
+
   /// The statements the repository asked for, by method, in order.
   final calls = <String>[];
 
@@ -66,9 +72,36 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
   }
 
   @override
-  Future<bool> markDelivered(String ownerPubkey, String wrapId) {
+  Future<void> keep({
+    required String ownerPubkey,
+    required String wrapId,
+    required String? outgoingId,
+    required String requestBody,
+    required String proofJson,
+    required int expiresAt,
+    bool acked = false,
+    int? ackWatchUntil,
+  }) async {
+    calls.add('keep');
+    await super.keep(
+      ownerPubkey: ownerPubkey,
+      wrapId: wrapId,
+      outgoingId: outgoingId,
+      requestBody: requestBody,
+      proofJson: proofJson,
+      expiresAt: expiresAt,
+      acked: acked,
+      ackWatchUntil: ackWatchUntil,
+    );
+    onKeep?.call();
+  }
+
+  @override
+  Future<bool> markDelivered(String ownerPubkey, String wrapId) async {
     calls.add('markDelivered');
-    return super.markDelivered(ownerPubkey, wrapId);
+    final marked = await super.markDelivered(ownerPubkey, wrapId);
+    onMarkDelivered?.call();
+    return marked;
   }
 
   @override
@@ -1460,6 +1493,57 @@ void main() {
 
         expect(notifyClient.requests, hasLength(1));
         expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+      });
+    });
+
+    group('file sends a session leaves', () {
+      Future<NIP17SendResult> sendFile(DmRepository from) =>
+          from.sendFileMessage(
+            recipientPubkey: peer,
+            fileUrl: 'https://blossom.example/file',
+            fileMetadata: const DmFileMetadata(
+              fileType: 'image/jpeg',
+              encryptionAlgorithm: 'aes-gcm',
+              decryptionKey: 'key',
+              decryptionNonce: 'nonce',
+              fileHash: 'hash',
+            ),
+          );
+
+      test('an account switch as the request is stored leaves no request, '
+          'and the send reports the switch', () async {
+        await receiveTicket(peer, peerTicket);
+        final storing = gatedRequests = _GatedNotifyRequestsDao(db);
+        final sending = buildRepository();
+        storing.onKeep = () => sending.setCredentials(
+          userPubkey: getPublicKey(_otherOwnerKey),
+          signer: _IsolateSigner(_otherOwnerKey),
+          messageService: messageServiceFor(_otherOwnerKey),
+        );
+
+        final result = await sendFile(sending);
+        await settle();
+
+        expect(storing.calls, contains('keep'));
+        expect(result.success, isFalse);
+        expect(notifyClient.requests, isEmpty);
+        expect(await requests.find(owner, wrapsTo(peer).single.id), isNull);
+      });
+
+      test('a stop as the delivery is recorded leaves no request, and the '
+          'send reports the delivery its self-copy brings back', () async {
+        await receiveTicket(peer, peerTicket);
+        final recording = gatedRequests = _GatedNotifyRequestsDao(db);
+        final sending = buildRepository();
+        recording.onMarkDelivered = () => unawaited(sending.stopListening());
+
+        final result = await sendFile(sending);
+        await settle();
+
+        expect(recording.calls, contains('markDelivered'));
+        expect(result.success, isTrue);
+        expect(notifyClient.requests, isEmpty);
+        expect(await requests.find(owner, wrapsTo(peer).single.id), isNull);
       });
     });
 
