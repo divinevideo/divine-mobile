@@ -138,8 +138,8 @@ internal interface DisplayRateTarget {
  * watches touches on the FlutterView that hosts it.
  *
  * The view is looked up when needed, not when attached: plugins attach to the
- * Activity before the FlutterFragment creates its view, and the view can be
- * replaced afterwards.
+ * Activity before the FlutterFragment creates its view. A view that has left
+ * the window is looked up again with the next declaration.
  */
 internal class FlutterSurfaceDisplayRateTarget(private val activity: Activity) :
     DisplayRateTarget {
