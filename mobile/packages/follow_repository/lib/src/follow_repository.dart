@@ -2810,8 +2810,7 @@ class FollowRepository {
 
       // Check if offline and queue if needed
       if (_isOnline != null && !_isOnline() && _queueOfflineAction != null) {
-        await _queueOfflineAction(isFollow: true, pubkey: pubkey);
-        _queuedOfflineEdits.add(pubkey);
+        await _queueOfflineEdit(pubkey, isFollow: true);
 
         // Save to local storage for persistence
         await _saveToLocalStorage();
@@ -2958,9 +2957,7 @@ class FollowRepository {
 
       // Check if offline and queue if needed
       if (_isOnline != null && !_isOnline() && _queueOfflineAction != null) {
-        await _queueOfflineAction(isFollow: false, pubkey: pubkey);
-        _queuedOfflineEdits.add(pubkey);
-        _queuedOfflineUnfollows.add(pubkey);
+        await _queueOfflineEdit(pubkey, isFollow: false);
 
         // Save to local storage for persistence
         await _saveToLocalStorage();
@@ -3823,6 +3820,24 @@ class FollowRepository {
         category: LogCategory.system,
       );
       return false;
+    }
+  }
+
+  Future<void> _queueOfflineEdit(
+    String pubkey, {
+    required bool isFollow,
+  }) async {
+    final remainsQueued = await _queueOfflineAction!(
+      isFollow: isFollow,
+      pubkey: pubkey,
+    );
+    if (remainsQueued) {
+      _queuedOfflineEdits.add(pubkey);
+      if (!isFollow) _queuedOfflineUnfollows.add(pubkey);
+    } else {
+      _queuedOfflineEdits.remove(pubkey);
+      _queuedOfflineUnfollows.remove(pubkey);
+      _supersededOfflineUnfollows.remove(pubkey);
     }
   }
 

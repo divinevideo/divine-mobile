@@ -4945,6 +4945,7 @@ void main() {
               }) async {
                 queuedAction = isFollow ? 'follow' : 'unfollow';
                 queuedPubkey = pubkey;
+                return true;
               },
         );
 
@@ -4991,6 +4992,7 @@ void main() {
               }) async {
                 queuedAction = isFollow ? 'follow' : 'unfollow';
                 queuedPubkey = pubkey;
+                return true;
               },
         );
 

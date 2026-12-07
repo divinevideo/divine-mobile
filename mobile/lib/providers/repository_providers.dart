@@ -310,12 +310,14 @@ FollowRepository followRepository(Ref ref) {
     isConnected: () => connectionStatus.isOnline,
     queueOfflineAction: pendingActionService != null
         ? ({required bool isFollow, required String pubkey}) async {
+            final type = isFollow
+                ? PendingActionType.follow
+                : PendingActionType.unfollow;
             await pendingActionService.queueAction(
-              type: isFollow
-                  ? PendingActionType.follow
-                  : PendingActionType.unfollow,
+              type: type,
               targetId: pubkey,
             );
+            return pendingActionService.hasPendingAction(pubkey, type);
           }
         : null,
   );

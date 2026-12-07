@@ -535,9 +535,11 @@ void main() {
   group('offline edits', () {
     late List<({bool isFollow, String pubkey})> queued;
     late FollowRepository offline;
+    late bool coalesceOpposites;
 
     setUp(() {
       queued = [];
+      coalesceOpposites = false;
       offline = FollowRepository(
         nostrClient: nostrClient,
         isCacheInitialized: () => false,
@@ -545,8 +547,18 @@ void main() {
         cacheUserEvent: (_) {},
         indexerRelayUrls: const [],
         isOnline: () => false,
-        queueOfflineAction: ({required isFollow, required pubkey}) async =>
-            queued.add((isFollow: isFollow, pubkey: pubkey)),
+        queueOfflineAction: ({required isFollow, required pubkey}) async {
+          final previous = queued.length;
+          if (coalesceOpposites) {
+            queued.removeWhere(
+              (action) =>
+                  action.pubkey == pubkey && action.isFollow != isFollow,
+            );
+          }
+          if (queued.length != previous) return false;
+          queued.add((isFollow: isFollow, pubkey: pubkey));
+          return true;
+        },
         queryContactList:
             ({
               required eventStream,
@@ -565,6 +577,21 @@ void main() {
     });
 
     tearDown(() => offline.dispose());
+
+    test(
+      'opposite offline edits that cancel leave no pending marker',
+      () async {
+        coalesceOpposites = true;
+        await offline.initialize();
+        await offline.unfollow(creatorPubkey);
+        expect(offline.hasPendingContactListChange, isTrue);
+
+        await offline.follow(creatorPubkey);
+
+        expect(queued, isEmpty);
+        expect(offline.hasPendingContactListChange, isFalse);
+      },
+    );
 
     test('a follow queued offline is pending until the queue executes '
         'it', () async {
