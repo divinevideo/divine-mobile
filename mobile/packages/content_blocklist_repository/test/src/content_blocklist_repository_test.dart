@@ -11,10 +11,27 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
+import 'package:nostr_sdk/subscription.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    when(
+      () => subscribe(
+        any(),
+        relayTypes: RelayType.network,
+        onStoredEventsStart: any(named: 'onStoredEventsStart'),
+        onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+      ),
+    ).thenAnswer((call) {
+      final end =
+          call.namedArguments[#onStoredEventsEnd]
+              as void Function(StoredEventsEnd);
+      end(const StoredEventsEnd(deliveredEventCount: 0));
+      return subscribe(call.positionalArguments.single as List<Filter>);
+    });
+
     // Reuse the per-test publish fixtures for kind 10000. The other kind
     // continues to use the optimistic send API for legacy retirement.
     when(() => publishEventAwaitOk(any())).thenAnswer((call) async {
@@ -38,6 +55,7 @@ class _MockNostrClient extends Mock implements NostrClient {
     when(
       () => queryEventsDetailed(
         any(),
+        relayTypes: any(named: 'relayTypes'),
         useCache: any(named: 'useCache'),
         requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
       ),
@@ -60,6 +78,7 @@ class _FakeEvent extends Fake implements Event {}
 
 void main() {
   setUpAll(() {
+    registerFallbackValue(const <int>[]);
     registerFallbackValue(<Filter>[]);
     registerFallbackValue(_FakeEvent());
   });
@@ -1225,6 +1244,7 @@ void main() {
         when(
           () => mockNostrService.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
             useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
@@ -2425,6 +2445,8 @@ void main() {
               ..sig = 'sig',
           );
 
+        await pumpEventQueue();
+
         // Blocked-by bucket via the kind 30000 d=block stream.
         when(
           () => mockBlockClient.subscribe(any()),
@@ -2561,6 +2583,8 @@ void main() {
             ..id = 'mutual-mute'
             ..sig = 'sig',
         );
+
+      await pumpEventQueue();
 
       final mockSigner = _MockBlockListSigner();
       when(() => mockSigner.isAuthenticated).thenReturn(false);
@@ -3707,6 +3731,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
             useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
@@ -3852,6 +3877,7 @@ void main() {
         verify(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: RelayType.network,
             useCache: false,
             requireAllRelaysSettled: true,
           ),
@@ -4073,6 +4099,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
             useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
@@ -4089,6 +4116,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
             useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
@@ -4652,6 +4680,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
                 useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
@@ -4714,6 +4743,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
                 useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
               ),
@@ -4773,6 +4803,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
                 useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
@@ -4832,6 +4863,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
                 useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
@@ -4890,6 +4922,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                relayTypes: any(named: 'relayTypes'),
                 useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
@@ -4949,6 +4982,7 @@ void main() {
           when(
             () => mockClient.queryEventsDetailed(
               any(),
+              relayTypes: any(named: 'relayTypes'),
               useCache: any(named: 'useCache'),
               requireAllRelaysSettled: any(
                 named: 'requireAllRelaysSettled',
@@ -6002,6 +6036,7 @@ void main() {
       when(
         () => mockClient.queryEventsDetailed(
           any(),
+          relayTypes: any(named: 'relayTypes'),
           useCache: any(named: 'useCache'),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
@@ -6032,6 +6067,7 @@ void main() {
       verify(
         () => mockClient.queryEventsDetailed(
           any(),
+          relayTypes: RelayType.network,
           useCache: false,
           requireAllRelaysSettled: true,
         ),

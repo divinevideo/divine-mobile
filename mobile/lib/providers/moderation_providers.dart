@@ -331,18 +331,21 @@ class BlocklistVersion extends _$BlocklistVersion {
 /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
-/// It also flushes a mute-list publish that was withheld because the read
-/// preceding it was inconclusive (#6750). A block is kept local rather than
-/// published over a list we could not read, so something has to retry it: a
-/// later block republishes the whole list anyway, and this covers the user who
-/// blocked once while relays were unhealthy and has not blocked since. The
-/// signal is the app returning to the foreground — "we might be healthy
-/// again". A restart is covered inside the repository instead, which
-/// reconciles its persisted blocks against the list the relay serves back.
+/// Refreshes the own mute list at startup, on foreground return, and on
+/// relay reconnect. A settled read also flushes locally pending edits (#6750).
 @Riverpod(keepAlive: true)
 void blocklistSyncBridge(Ref ref) {
   final authService = ref.watch(authServiceProvider);
   final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
+
+  void refreshForReadySession() {
+    if (!ref.mounted) return;
+    final readiness = ref.read(nostrSessionProvider);
+    if (readiness.isReadyForActiveClient &&
+        authService.currentIdentity?.pubkey == readiness.pubkey) {
+      unawaited(blocklistRepository.refreshOwnMuteList());
+    }
+  }
 
   Future<void> startSync(NostrSessionReadiness readiness) async {
     final pubkey = readiness.pubkey;
@@ -364,7 +367,7 @@ void blocklistSyncBridge(Ref ref) {
           pubkey,
         ),
       ]);
-      unawaited(blocklistRepository.refreshOwnMuteList());
+      refreshForReadySession();
       Log.info(
         '[BRIDGE] Block/mute list sync started',
         name: 'BlocklistSyncBridge',
@@ -397,15 +400,13 @@ void blocklistSyncBridge(Ref ref) {
 
   ref.listen<bool>(appForegroundProvider, (previous, next) {
     if (next && previous != true) {
-      unawaited(blocklistRepository.refreshOwnMuteList());
+      refreshForReadySession();
     }
   });
 
   final stopListeningForReconnect = ref
       .read(connectionStatusServiceProvider)
-      .registerOnReconnectCallback(
-        () => unawaited(blocklistRepository.refreshOwnMuteList()),
-      );
+      .registerOnReconnectCallback(refreshForReadySession);
   ref.onDispose(stopListeningForReconnect);
 }
 
@@ -416,7 +417,7 @@ void blocklistSyncBridge(Ref ref) {
 /// but blocking never runs through follow/unfollow and nothing republishes
 /// kind 3 on a schedule — so without a trigger the contradiction would sit
 /// on relays until the user's next unrelated follow, possibly never (#6903).
-/// Three triggers cover it:
+/// These triggers cover it:
 ///
 /// - a fresh block, via [ContentBlocklistRepository.changes];
 /// - the follow list arriving, via `followingStream`. This is the one that
@@ -425,7 +426,8 @@ void blocklistSyncBridge(Ref ref) {
 ///   predate this code.
 /// - [FollowRepository.initialized], for the launch where the relay list
 ///   matches LocalStorage: the merge emits nothing then, so the two stream
-///   triggers would both miss a contradiction that was already on disk.
+///   triggers would both miss a contradiction that was already on disk;
+/// - own mute-list reconciliation, which confirms cached blocks for publishing.
 ///
 /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
 /// relay query lands, `followingStream` carries the LocalStorage snapshot,

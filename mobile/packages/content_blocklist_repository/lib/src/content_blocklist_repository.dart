@@ -14,6 +14,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:nostr_sdk/utils/nostr_timestamp.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -951,7 +952,8 @@ class ContentBlocklistRepository {
         Log.warning(
           'Withholding mute list publish - latest own kind 10000 timestamp '
           'is outside the accepted clock window '
-          '(latestCreatedAt=$latestCreatedAt, defaultCreatedAt=$defaultCreatedAt)',
+          '(latestCreatedAt=$latestCreatedAt, '
+          'defaultCreatedAt=$defaultCreatedAt)',
           name: 'ContentBlocklistRepository',
           category: LogCategory.system,
         );
@@ -1076,6 +1078,7 @@ class ContentBlocklistRepository {
       [
         Filter(authors: [ourPubkey], kinds: const [10000]),
       ],
+      relayTypes: RelayType.network,
       useCache: false,
       requireAllRelaysSettled: true,
     );
@@ -1913,7 +1916,41 @@ class ContentBlocklistRepository {
       // relay-based restoration after reinstall)
       final ownFilter = Filter(authors: [ourPubkey], kinds: const [10000]);
 
-      final subscription = nostrService.subscribe([mutualFilter, ownFilter]);
+      // A reconnect can replay older own-list versions from several relays.
+      // Apply only the winner of the stored batch before pruning cached blocks
+      // or allowing them to rewrite the follow and commenter lists.
+      var replayingStoredEvents = true;
+      var receivedEvents = 0;
+      int? storedEventCount;
+      Event? newestStoredOwnList;
+
+      void finishStoredEvents() {
+        final count = storedEventCount;
+        if (count == null || receivedEvents < count) return;
+        replayingStoredEvents = false;
+        storedEventCount = null;
+        final newest = newestStoredOwnList;
+        newestStoredOwnList = null;
+        if (newest != null &&
+            _isStillActiveAccount(ourPubkey) &&
+            identical(_nostrClient, nostrService)) {
+          _handleOwnMuteListEvent(newest);
+        }
+      }
+
+      final subscription = nostrService.subscribe(
+        [mutualFilter, ownFilter],
+        relayTypes: RelayType.network,
+        onStoredEventsStart: () {
+          replayingStoredEvents = true;
+          storedEventCount = null;
+        },
+        onStoredEventsEnd: (end) {
+          // The SDK's callback can precede delivery on the Dart stream.
+          storedEventCount = end.deliveredEventCount;
+          finishStoredEvents();
+        },
+      );
 
       _mutualMuteSyncStarted = true;
       _mutualMuteSyncClient = nostrService;
@@ -1924,7 +1961,23 @@ class ContentBlocklistRepository {
       // error; without onError it would escape to the zone as an uncaught
       // async error, because the try/catch here only covers the setup.
       subscription.listen(
-        _handleMuteListEvent,
+        (event) {
+          if (!_isStillActiveAccount(ourPubkey) ||
+              !identical(_nostrClient, nostrService)) {
+            return;
+          }
+          receivedEvents++;
+          if (replayingStoredEvents &&
+              event.pubkey == ourPubkey &&
+              event.kind == 10000) {
+            if (_isNewerReplaceableEvent(event, newestStoredOwnList)) {
+              newestStoredOwnList = event;
+            }
+          } else {
+            _handleMuteListEvent(event);
+          }
+          finishStoredEvents();
+        },
         onError: (Object error) {
           Log.warning(
             'Mutual mute subscription ended: $error',
@@ -2092,6 +2145,7 @@ class ContentBlocklistRepository {
         [
           Filter(authors: [ourPubkey], kinds: const [10000]),
         ],
+        relayTypes: RelayType.network,
         useCache: false,
         requireAllRelaysSettled: true,
       );

@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -18,6 +19,8 @@ import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/stub_blocklist_mute_subscription.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -56,6 +59,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
 
       final outgoingClient = _MockNostrClient();
+      stubBlocklistMuteSubscription(outgoingClient);
       when(
         () => outgoingClient.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());
@@ -71,6 +75,7 @@ void main() {
       final incomingClient = _MockNostrClient();
       when(() => incomingClient.hasKeys).thenReturn(true);
       when(() => incomingClient.publicKey).thenReturn(incomingPubkey);
+      stubBlocklistMuteSubscription(incomingClient);
       when(() => incomingClient.subscribe(any())).thenAnswer((invocation) {
         incomingSubscriptions.add(
           invocation.positionalArguments.first as List<Filter>,
@@ -150,12 +155,14 @@ void main() {
         final client = _MockNostrClient();
         when(() => client.hasKeys).thenReturn(true);
         when(() => client.publicKey).thenReturn(incomingPubkey);
+        stubBlocklistMuteSubscription(client);
         when(
           () => client.subscribe(any()),
         ).thenAnswer((_) => const Stream<Event>.empty());
         when(
           () => client.queryEventsDetailed(
             any(),
+            relayTypes: RelayType.network,
             useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
@@ -202,6 +209,7 @@ void main() {
         verify(
           () => client.queryEventsDetailed(
             any(),
+            relayTypes: RelayType.network,
             useCache: false,
             requireAllRelaysSettled: true,
           ),
@@ -214,6 +222,7 @@ void main() {
         verify(
           () => client.queryEventsDetailed(
             any(),
+            relayTypes: RelayType.network,
             useCache: false,
             requireAllRelaysSettled: true,
           ),
@@ -227,6 +236,7 @@ void main() {
         verify(
           () => client.queryEventsDetailed(
             any(),
+            relayTypes: RelayType.network,
             useCache: false,
             requireAllRelaysSettled: true,
           ),

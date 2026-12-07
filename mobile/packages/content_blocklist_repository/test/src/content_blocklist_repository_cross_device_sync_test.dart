@@ -11,9 +11,28 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
+import 'package:nostr_sdk/subscription.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockNostrClient extends Mock implements NostrClient {}
+class _MockNostrClient extends Mock implements NostrClient {
+  _MockNostrClient() {
+    when(
+      () => subscribe(
+        any(),
+        relayTypes: RelayType.network,
+        onStoredEventsStart: any(named: 'onStoredEventsStart'),
+        onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+      ),
+    ).thenAnswer((call) {
+      final end =
+          call.namedArguments[#onStoredEventsEnd]
+              as void Function(StoredEventsEnd);
+      end(const StoredEventsEnd(deliveredEventCount: 0));
+      return subscribe(call.positionalArguments.single as List<Filter>);
+    });
+  }
+}
 
 class _MockBlockListSigner extends Mock implements BlockListSigner {}
 
@@ -30,6 +49,7 @@ void main() {
       '00000000000000000000000000000000000000000000000000000000000000bb';
 
   setUpAll(() {
+    registerFallbackValue(const <int>[]);
     registerFallbackValue(_FakeEvent());
     registerFallbackValue(const <Filter>[]);
   });
@@ -126,6 +146,7 @@ void main() {
       when(
         () => mockClient.queryEventsDetailed(
           any(),
+          relayTypes: any(named: 'relayTypes'),
           useCache: any(named: 'useCache'),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
@@ -449,6 +470,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
             useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
@@ -622,6 +644,56 @@ void main() {
       expect(repo.isBlocked(targetA), isFalse);
     });
 
+    test('waits for stored own lists before releasing cached blocks', () async {
+      final prefs = await createPrefs({
+        'blocklist_active_pubkey': ourPubkey,
+        'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+      });
+      void Function()? storedStart;
+      void Function(StoredEventsEnd)? storedEnd;
+      when(
+        () => mockClient.subscribe(
+          any(),
+          relayTypes: RelayType.network,
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+        ),
+      ).thenAnswer((call) {
+        storedStart =
+            call.namedArguments[#onStoredEventsStart] as void Function();
+        storedEnd =
+            call.namedArguments[#onStoredEventsEnd]
+                as void Function(StoredEventsEnd);
+        return ownListStream.stream;
+      });
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+
+      // The faster relay still has a copy from before the remote unblock.
+      ownListStream.add(buildOwnMuteList(pubkeys: [targetA], createdAt: 1000));
+      await pumpEventQueue();
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
+
+      ownListStream.add(buildOwnMuteList());
+      // The completion signal can reach the caller before the stream event.
+      storedEnd!(const StoredEventsEnd(deliveredEventCount: 2));
+      await pumpEventQueue();
+      expect(repo.isBlocked(targetA), isFalse);
+      expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
+
+      storedStart!();
+      ownListStream.add(buildOwnMuteList(pubkeys: [targetB], createdAt: 3000));
+      await pumpEventQueue();
+      expect(repo.isMutedByUs(targetB), isFalse);
+
+      ownListStream.add(buildOwnMuteList(createdAt: 4000));
+      storedEnd!(const StoredEventsEnd(deliveredEventCount: 4));
+      await pumpEventQueue();
+      expect(repo.isMutedByUs(targetB), isFalse);
+    });
+
     test('a rapid reblock remains pending through restart', () async {
       final prefs = await createPrefs();
       stubMuteRead(timedOut: true);
@@ -717,6 +789,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            relayTypes: any(named: 'relayTypes'),
             useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),

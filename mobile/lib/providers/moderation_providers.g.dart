@@ -565,14 +565,8 @@ abstract class _$BlocklistVersion extends $Notifier<int> {
 /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
-/// It also flushes a mute-list publish that was withheld because the read
-/// preceding it was inconclusive (#6750). A block is kept local rather than
-/// published over a list we could not read, so something has to retry it: a
-/// later block republishes the whole list anyway, and this covers the user who
-/// blocked once while relays were unhealthy and has not blocked since. The
-/// signal is the app returning to the foreground — "we might be healthy
-/// again". A restart is covered inside the repository instead, which
-/// reconciles its persisted blocks against the list the relay serves back.
+/// Refreshes the own mute list at startup, on foreground return, and on
+/// relay reconnect. A settled read also flushes locally pending edits (#6750).
 
 @ProviderFor(blocklistSyncBridge)
 final blocklistSyncBridgeProvider = BlocklistSyncBridgeProvider._();
@@ -588,14 +582,8 @@ final blocklistSyncBridgeProvider = BlocklistSyncBridgeProvider._();
 /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
 /// `_blockListSyncStarted`) so duplicate calls are no-ops.
 ///
-/// It also flushes a mute-list publish that was withheld because the read
-/// preceding it was inconclusive (#6750). A block is kept local rather than
-/// published over a list we could not read, so something has to retry it: a
-/// later block republishes the whole list anyway, and this covers the user who
-/// blocked once while relays were unhealthy and has not blocked since. The
-/// signal is the app returning to the foreground — "we might be healthy
-/// again". A restart is covered inside the repository instead, which
-/// reconciles its persisted blocks against the list the relay serves back.
+/// Refreshes the own mute list at startup, on foreground return, and on
+/// relay reconnect. A settled read also flushes locally pending edits (#6750).
 
 final class BlocklistSyncBridgeProvider
     extends $FunctionalProvider<void, void, void>
@@ -611,14 +599,8 @@ final class BlocklistSyncBridgeProvider
   /// Both sync methods have internal guards (`_mutualMuteSyncStarted`,
   /// `_blockListSyncStarted`) so duplicate calls are no-ops.
   ///
-  /// It also flushes a mute-list publish that was withheld because the read
-  /// preceding it was inconclusive (#6750). A block is kept local rather than
-  /// published over a list we could not read, so something has to retry it: a
-  /// later block republishes the whole list anyway, and this covers the user who
-  /// blocked once while relays were unhealthy and has not blocked since. The
-  /// signal is the app returning to the foreground — "we might be healthy
-  /// again". A restart is covered inside the repository instead, which
-  /// reconciles its persisted blocks against the list the relay serves back.
+  /// Refreshes the own mute list at startup, on foreground return, and on
+  /// relay reconnect. A settled read also flushes locally pending edits (#6750).
   BlocklistSyncBridgeProvider._()
     : super(
         from: null,
@@ -653,7 +635,7 @@ final class BlocklistSyncBridgeProvider
 }
 
 String _$blocklistSyncBridgeHash() =>
-    r'2a8d9caa509ee943e38234aa3746237f113e9a72';
+    r'6f91e81d9ebf7a952eb398da415c81842e4dfef2';
 
 /// Republishes the contact list when a block contradicts the published
 /// follow list.
@@ -662,7 +644,7 @@ String _$blocklistSyncBridgeHash() =>
 /// but blocking never runs through follow/unfollow and nothing republishes
 /// kind 3 on a schedule — so without a trigger the contradiction would sit
 /// on relays until the user's next unrelated follow, possibly never (#6903).
-/// Three triggers cover it:
+/// These triggers cover it:
 ///
 /// - a fresh block, via [ContentBlocklistRepository.changes];
 /// - the follow list arriving, via `followingStream`. This is the one that
@@ -671,7 +653,8 @@ String _$blocklistSyncBridgeHash() =>
 ///   predate this code.
 /// - [FollowRepository.initialized], for the launch where the relay list
 ///   matches LocalStorage: the merge emits nothing then, so the two stream
-///   triggers would both miss a contradiction that was already on disk.
+///   triggers would both miss a contradiction that was already on disk;
+/// - own mute-list reconciliation, which confirms cached blocks for publishing.
 ///
 /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
 /// relay query lands, `followingStream` carries the LocalStorage snapshot,
@@ -691,7 +674,7 @@ final blockedFollowReconcilerProvider = BlockedFollowReconcilerProvider._();
 /// but blocking never runs through follow/unfollow and nothing republishes
 /// kind 3 on a schedule — so without a trigger the contradiction would sit
 /// on relays until the user's next unrelated follow, possibly never (#6903).
-/// Three triggers cover it:
+/// These triggers cover it:
 ///
 /// - a fresh block, via [ContentBlocklistRepository.changes];
 /// - the follow list arriving, via `followingStream`. This is the one that
@@ -700,7 +683,8 @@ final blockedFollowReconcilerProvider = BlockedFollowReconcilerProvider._();
 ///   predate this code.
 /// - [FollowRepository.initialized], for the launch where the relay list
 ///   matches LocalStorage: the merge emits nothing then, so the two stream
-///   triggers would both miss a contradiction that was already on disk.
+///   triggers would both miss a contradiction that was already on disk;
+/// - own mute-list reconciliation, which confirms cached blocks for publishing.
 ///
 /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
 /// relay query lands, `followingStream` carries the LocalStorage snapshot,
@@ -720,7 +704,7 @@ final class BlockedFollowReconcilerProvider
   /// but blocking never runs through follow/unfollow and nothing republishes
   /// kind 3 on a schedule — so without a trigger the contradiction would sit
   /// on relays until the user's next unrelated follow, possibly never (#6903).
-  /// Three triggers cover it:
+  /// These triggers cover it:
   ///
   /// - a fresh block, via [ContentBlocklistRepository.changes];
   /// - the follow list arriving, via `followingStream`. This is the one that
@@ -729,7 +713,8 @@ final class BlockedFollowReconcilerProvider
   ///   predate this code.
   /// - [FollowRepository.initialized], for the launch where the relay list
   ///   matches LocalStorage: the merge emits nothing then, so the two stream
-  ///   triggers would both miss a contradiction that was already on disk.
+  ///   triggers would both miss a contradiction that was already on disk;
+  /// - own mute-list reconciliation, which confirms cached blocks for publishing.
   ///
   /// Every trigger is gated on [FollowRepository.isInitialized]. Until the
   /// relay query lands, `followingStream` carries the LocalStorage snapshot,

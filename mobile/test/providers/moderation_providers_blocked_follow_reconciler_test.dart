@@ -16,6 +16,7 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/stub_blocklist_mute_subscription.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
@@ -54,6 +55,7 @@ void main() {
     when(() => nostrClient.publicKey).thenAnswer((_) => clientKeyCache);
     when(() => nostrClient.hasKeys)
         .thenAnswer((_) => clientKeyCache.isNotEmpty);
+    stubBlocklistMuteSubscription(nostrClient);
     when(
       () => nostrClient.subscribe(any()),
     ).thenAnswer((_) => const Stream<Event>.empty());
@@ -337,6 +339,7 @@ void main() {
         nostrClient = _MockNostrClient();
         when(() => nostrClient.publicKey).thenReturn(ourPubkey);
         when(() => nostrClient.hasKeys).thenReturn(true);
+        stubBlocklistMuteSubscription(nostrClient);
         when(
           () => nostrClient.subscribe(any()),
         ).thenAnswer((_) => ownList.stream);
@@ -418,6 +421,7 @@ void main() {
         nostrClient = _MockNostrClient();
         when(() => nostrClient.publicKey).thenReturn(ourPubkey);
         when(() => nostrClient.hasKeys).thenReturn(true);
+        stubBlocklistMuteSubscription(nostrClient);
         when(
           () => nostrClient.subscribe(any()),
         ).thenAnswer((_) => ownList.stream);

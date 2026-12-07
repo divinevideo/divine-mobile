@@ -58,6 +58,8 @@ import 'package:video_responses_repository/video_responses_repository.dart'
 import '../helpers/committed_list_account.dart';
 import '../helpers/curated_list_publish_stubs.dart';
 
+import '../helpers/stub_blocklist_mute_subscription.dart';
+
 class _MockMyFollowersDao extends Mock implements MyFollowersDao {}
 
 class _MockConnectionStatus extends Mock implements ConnectionStatusService {}
@@ -133,6 +135,7 @@ void main() {
       addTearDown(blocklistRepository.dispose);
       final client = _MockNostrClient();
       when(() => client.publicKey).thenReturn(owner);
+      stubBlocklistMuteSubscription(client);
       when(
         () => client.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());
