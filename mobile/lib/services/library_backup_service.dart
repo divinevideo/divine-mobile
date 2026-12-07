@@ -162,8 +162,9 @@ class LibraryBackupService {
   /// The app's own clips that were left unsigned, for example offline, are
   /// signed first, in the library and in the drafts, and so are the files
   /// the editor rendered on the way to them, such as a reversed copy. A clip
-  /// then goes into the backup only when it carries valid credentials; one
-  /// whose footage is gone or that has none is left out with its reason. A
+  /// then goes into the backup only when it carries valid credentials, and
+  /// so does the second camera of a dual-camera take; one whose footage is
+  /// gone or that has none is left out with its reason. A
   /// draft goes in only when every clip its timeline holds, in any step of
   /// its editor history, and every clip laid over it does, and keeps
   /// whatever of its other files are still here, as the drafts list would
@@ -179,9 +180,13 @@ class LibraryBackupService {
       backedUpStatuses,
     );
     final footage = [
-      for (final clip in library)
-        if (_hasVideoFile(clip)) clip,
-      for (final draft in unsignedDrafts) ..._clipsOf(draft),
+      for (final clip in [
+        for (final clip in library)
+          if (_hasVideoFile(clip)) clip,
+        for (final draft in unsignedDrafts) ..._clipsOf(draft),
+      ])
+      // A dual-camera take's second camera is a recording of its own.
+      ...[clip, ?clip.secondaryCamera?.clip],
     ];
     final pending = await _signLate(
       [
@@ -948,9 +953,23 @@ class _CredentialCheck {
 
   /// Why [clip] cannot go into a backup, or null when it carries valid
   /// credentials or this platform cannot check them.
+  ///
+  /// A dual-camera take's second camera has to carry them too: the app lays
+  /// it over the clip by itself, even in a post made without the editor, and
+  /// signs that post as an edit of the clip's sources.
   Future<LibraryBackupLeftOutReason?> problemOf(DivineVideoClip clip) async {
     final verifier = _verifier;
     if (verifier == null) return null;
+    final problem = await _problemOfVideo(clip, verifier);
+    if (problem != null) return problem;
+    final second = clip.secondaryCamera?.clip;
+    return second == null ? null : problemOf(second);
+  }
+
+  Future<LibraryBackupLeftOutReason?> _problemOfVideo(
+    DivineVideoClip clip,
+    ClipProvenanceVerifier verifier,
+  ) async {
     if (clip.isStopMotion) return LibraryBackupLeftOutReason.stopMotion;
     final named = clip.video?.file?.path;
     if (named == null) return LibraryBackupLeftOutReason.noProof;

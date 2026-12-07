@@ -23,6 +23,7 @@ import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -117,6 +118,16 @@ DivineVideoClip _reversedTake(_Device device, String id) {
         derivedFrom: [C2paEditSource(path: forward)],
       );
 }
+
+/// The dual-camera take `<id>`, whose second camera recorded
+/// `<id>-second.mp4`.
+DivineVideoClip _dualTake(_Device device, String id) =>
+    _clip(
+      device,
+      id,
+    ).copyWith(
+      secondaryCamera: SecondaryCameraTake(clip: _clip(device, '$id-second')),
+    );
 
 DivineVideoClip _clip(
   _Device device,
@@ -746,6 +757,60 @@ void main() {
         });
       });
 
+      group('dual-camera takes', () {
+        test('signs the second camera before checking it', () async {
+          final offered = <String>[];
+          final device = checkedDevice(
+            sign: (clips) async {
+              for (final clip in clips) {
+                offered.add(clip.id);
+                statuses.remove(clip.id);
+              }
+              return const {};
+            },
+          );
+          statuses['take-second'] = ClipProvenanceStatus.noCredentials;
+          await device.clips.saveClip(_dualTake(device, 'take'));
+
+          final collection = await device.backup.collect();
+
+          expect(offered, contains('take-second'));
+          expect(collection.leftOut, isEmpty);
+          expect(
+            collection.contents.files.map((file) => file.archivePath),
+            contains('take-second.mp4'),
+          );
+        });
+
+        test('leaves out a clip whose second camera does not verify', () async {
+          final device = checkedDevice(sign: (_) async => const {});
+          statuses['take-second'] = ClipProvenanceStatus.untrustedSigner;
+          await device.clips.saveClip(_dualTake(device, 'take'));
+
+          expect(
+            await leftOut(device),
+            equals([('take', LibraryBackupLeftOutReason.notVerified)]),
+          );
+        });
+
+        test('names a take whose second camera signing could not reach '
+            'yet', () async {
+          final device = checkedDevice(
+            sign: (clips) async => {
+              for (final clip in clips)
+                if (clip.id == 'take-second') clip.id,
+            },
+          );
+          statuses['take-second'] = ClipProvenanceStatus.noCredentials;
+          await device.clips.saveClip(_dualTake(device, 'take'));
+
+          expect(
+            await leftOut(device),
+            equals([('take', LibraryBackupLeftOutReason.signingUnavailable)]),
+          );
+        });
+      });
+
       test('leaves out a stop-motion clip without checking it', () async {
         final device = checkedDevice();
         final frame = device.write('motion-frame.jpg', const [1, 2]);
@@ -1158,6 +1223,52 @@ void main() {
               reason: name,
             );
           }
+        });
+
+        test('leaves out a clip whose second camera does not verify', () async {
+          await checkOnRestore();
+          statuses['take-second'] = ClipProvenanceStatus.noCredentials;
+          await deviceA.clips.saveClip(_dualTake(deviceA, 'take'));
+
+          final result = await transfer();
+
+          expect(result.restoredClips, isZero);
+          expect(result.unproven, equals(1));
+          expect(await deviceB.clips.getClipById('take'), isNull);
+          expect(
+            File(p.join(deviceB.documents.path, 'take-second.mp4'))
+                .existsSync(),
+            isFalse,
+          );
+        });
+
+        test('leaves out a draft whose take has a second camera that does '
+            'not verify', () async {
+          await checkOnRestore();
+          statuses['take-second'] = ClipProvenanceStatus.noCredentials;
+          await deviceA.drafts.saveDraft(draft([_dualTake(deviceA, 'take')]));
+
+          final result = await transfer();
+
+          expect(result.restoredDrafts, isZero);
+          expect(result.unproven, equals(1));
+          expect(await deviceB.drafts.getDraftById('draft-1'), isNull);
+        });
+
+        test('brings back a take whose second camera verifies', () async {
+          await checkOnRestore();
+          await deviceA.clips.saveClip(_dualTake(deviceA, 'take'));
+
+          final result = await transfer();
+
+          expect(result.restoredClips, equals(1));
+          final restored = (await deviceB.clips.getClipById('take'))!;
+          expect(restored.secondaryCamera?.clip.id, equals('take-second'));
+          expect(
+            File(p.join(deviceB.documents.path, 'take-second.mp4'))
+                .existsSync(),
+            isTrue,
+          );
         });
 
         test('leaves out a draft whose earlier timeline holds a clip that '
