@@ -1,7 +1,6 @@
 // ABOUTME: Issues, stores, revokes and registers the private DM push tickets
 // ABOUTME: an account exchanges with its contacts inside encrypted 1:1 rumors.
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -38,7 +37,8 @@ typedef DmTicketHandoffPlan = ({
 ///
 /// Each account gives a random 32-byte ticket to each contact allowed to wake
 /// its phone. The ticket rides inside the encrypted rumor of every 1:1 DM the
-/// account sends that contact, as `["dm_push_ticket", <64 hex>]`. The recipient
+/// account sends that contact, as `["dm_push_ticket", <64 hex>, <notify URL>]`.
+/// The recipient
 /// stores it as `received`; the sender's other devices read it back from the
 /// self-copy and store it as `issued`. The account registers the [hashOf] of
 /// every active issued ticket with the push service, which only delivers an
@@ -83,7 +83,9 @@ class DmPushTickets {
   /// while that is not known yet; [hiddenChanges] fires when it may have
   /// changed. [follows] reports whether an account follows a peer, or `null`
   /// while that is not known. [mayIssue] reports whether the account may
-  /// issue tickets now: DM alerts on, and not a protected minor.
+  /// issue tickets now: DM alerts on, and not a protected minor. [notifyUrl]
+  /// is the local notify endpoint. Without one, tickets cannot authorize a
+  /// notify request.
   /// [followedPeers] lists the accounts an owner follows, newest follow
   /// first, or `null` while that is not known; handoffs to follows wait for
   /// it, those to conversation peers do not. [settledFollows] answers like
@@ -96,6 +98,7 @@ class DmPushTickets {
     required OutgoingDmsDao outgoingDmsDao,
     required Set<String>? Function(String owner) hiddenPeers,
     required Future<bool> Function(String owner) mayIssue,
+    Uri? notifyUrl,
     bool? Function(String owner, String peer)? follows,
     List<DmFollowedPeer>? Function(String owner)? followedPeers,
     bool? Function(String owner, String peer)? settledFollows,
@@ -107,6 +110,7 @@ class DmPushTickets {
        _outgoingDmsDao = outgoingDmsDao,
        _hiddenPeers = hiddenPeers,
        _mayIssue = mayIssue,
+       _notifyUrl = notifyUrl?.toString(),
        _follows = follows ?? ((_, _) => null),
        _followedPeers = followedPeers ?? ((_) => null),
        _settledFollows = settledFollows ?? follows ?? ((_, _) => null),
@@ -153,7 +157,7 @@ class DmPushTickets {
       row.messageKind == EventKind.privateDirectMessage &&
       row.recipientWrapStatus == OutgoingWrapStatus.pending;
 
-  /// The tags of a handoff rumor, after the `p` tag naming its recipient.
+  /// Legacy handoff tags without a notify service binding.
   static List<List<String>> handoffTags(String ticket) => [
     ['d', handoffDTag],
     [tag, ticket],
@@ -186,7 +190,7 @@ class DmPushTickets {
   final Stream<void> _hiddenChanges;
   final Random _random;
   final int Function() _nowSeconds;
-  final _minting = <String, Future<String?>>{};
+  final String? _notifyUrl;
 
   /// Whether [value] is a well-formed ticket: 64 lowercase hex characters.
   static bool isValidTicket(String? value) =>
@@ -196,13 +200,18 @@ class DmPushTickets {
   /// encoding of the first 16 bytes of SHA-256 over the ticket's 32 bytes.
   static String hashOf(String ticket) => dmPushTicketHash(ticket);
 
-  /// The first well-formed ticket tag of [rumor], or `null`.
-  static String? ticketIn(Event rumor) {
+  /// The first well-formed ticket of [rumor], or `null`.
+  static String? ticketIn(Event rumor) => _ticketTagIn(rumor)?[1];
+
+  static List<String>? _ticketTagIn(Event rumor) {
     for (final t in rumor.tags) {
-      if (t.length >= 2 && t[0] == tag && isValidTicket(t[1])) return t[1];
+      if (t.length >= 2 && t[0] == tag && isValidTicket(t[1])) return t;
     }
     return null;
   }
+
+  /// The issuer's exact endpoint travels with the bearer inside the seal.
+  List<String> ticketTag(String ticket) => [tag, ticket, ?_notifyUrl];
 
   Set<String>? _hidden(String owner) =>
       _hiddenPeers(owner)?.map((key) => key.toLowerCase()).toSet();
@@ -216,56 +225,74 @@ class DmPushTickets {
   Future<String?> ticketFor(String ownerPubkey, String peerPubkey) async {
     final owner = ownerPubkey.toLowerCase();
     final peer = peerPubkey.toLowerCase();
-    if (owner == peer) return null;
-    final hidden = _hidden(owner);
-    if (hidden == null || hidden.contains(peer)) return null;
-    if (!await _mayIssue(owner)) return null;
-    final key = '$owner:$peer';
-    final pending = _minting[key];
-    if (pending != null) return pending;
-    final minted = _inTurn<String?>(owner, () async {
-      // Consent can yield while a block completes. Read the current hidden
-      // set inside the same turn as revocation, so no issued row can appear
-      // behind a completed block sweep.
-      final currentHidden = _hidden(owner);
-      if (currentHidden == null || currentHidden.contains(peer)) return null;
-      final stored = await _dao.newestTicket(
+    if (!await mayIssueTo(owner, peer)) return null;
+    final ticket = await _inTurn<String?>(owner, () async {
+      if (!await mayIssueTo(owner, peer)) return null;
+      final stored = await _dao.newestTicketForService(
         ownerPubkey: owner,
         peerPubkey: peer,
         direction: DmPushTicketDirection.issued,
+        notifyUrl: _notifyUrl,
       );
-      if (stored != null) {
-        final hiddenNow = _hidden(owner);
-        return hiddenNow == null || hiddenNow.contains(peer) ? null : stored;
-      }
+      if (stored != null) return stored;
       String ticket;
       do {
+        if (!await mayIssueTo(owner, peer)) return null;
         ticket = _mint();
       } while (await _dao.isRevoked(owner, hashOf(ticket)));
-      await _dao.store(
-        ownerPubkey: owner,
-        peerPubkey: peer,
-        direction: DmPushTicketDirection.issued,
-        ticket: ticket,
-        updatedAt: _nowSeconds(),
-        hashPruned: hashOf,
-      );
-      final hiddenNow = _hidden(owner);
-      if (hiddenNow == null || hiddenNow.contains(peer)) {
-        if (hiddenNow?.contains(peer) ?? false) await revokePeer(owner, peer);
+      if (!await mayIssueTo(owner, peer)) return null;
+      try {
+        return await _dao.transaction(() async {
+          final inserted = await _dao.store(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            direction: DmPushTicketDirection.issued,
+            ticket: ticket,
+            notifyUrl: _notifyUrl,
+            updatedAt: _nowSeconds(),
+            hashPruned: hashOf,
+          );
+          // A duplicate keeps its original binding, which may name another
+          // service. Only an insert grants this endpoint a new bearer.
+          if (!inserted) return null;
+          if (await mayIssueTo(owner, peer)) return ticket;
+          if (_hidden(owner)?.contains(peer) ?? false) {
+            await revokePeer(owner, peer);
+            return null;
+          }
+          // Consent closed during the write. Roll back the new row and any
+          // pruning before a registration watcher can observe either change.
+          throw const _IssuanceWithdrawn();
+        });
+      } on _IssuanceWithdrawn {
         return null;
       }
-      return ticket;
     });
-    _minting[key] = minted;
-    try {
-      return await minted;
-    } finally {
-      if (identical(_minting[key], minted)) unawaited(_minting.remove(key));
-    }
+    // A stored ticket or a completed transaction still crosses an await.
+    return ticket != null && await mayIssueTo(owner, peer) ? ticket : null;
   }
 
-  /// The newest ticket [peer] gave [owner], or `null`.
+  /// Whether a 1:1 send may attach an issued ticket to this peer right now.
+  Future<bool> mayIssueTo(String ownerPubkey, String peerPubkey) async {
+    final owner = ownerPubkey.toLowerCase();
+    final peer = peerPubkey.toLowerCase();
+    if (owner == peer || (_hidden(owner)?.contains(peer) ?? true)) return false;
+    return await _mayIssue(owner) && !(_hidden(owner)?.contains(peer) ?? true);
+  }
+
+  /// Reads only bearers whose issuer authorized the exact notify destination.
+  Future<String?> receivedForNotify(String owner, String peer, Uri url) async {
+    if (_notifyUrl == null || url.toString() != _notifyUrl) return null;
+    return _dao.newestTicketForService(
+      ownerPubkey: owner.toLowerCase(),
+      peerPubkey: peer.toLowerCase(),
+      direction: DmPushTicketDirection.received,
+      notifyUrl: _notifyUrl,
+    );
+  }
+
+  /// The newest ticket [peer] gave [owner] across services, or `null`.
+  /// Notify proof construction must use [receivedForNotify].
   Future<String?> receivedFrom(String owner, String peer) => _dao.newestTicket(
     ownerPubkey: owner.toLowerCase(),
     peerPubkey: peer.toLowerCase(),
@@ -286,8 +313,10 @@ class DmPushTickets {
     required bool outgoing,
   }) async {
     if (!_ticketKinds.contains(rumor.kind)) return false;
-    final ticket = ticketIn(rumor);
-    if (ticket == null) return false;
+    final ticketTag = _ticketTagIn(rumor);
+    if (ticketTag == null) return false;
+    final ticket = ticketTag[1];
+    final notifyUrl = ticketTag.length == 3 ? ticketTag[2] : null;
     final owner = ownerPubkey.toLowerCase();
     final author = rumor.pubkey.toLowerCase();
     final recipients = {
@@ -327,6 +356,7 @@ class DmPushTickets {
         peerPubkey: peer,
         direction: direction,
         ticket: ticket,
+        notifyUrl: notifyUrl,
         updatedAt: min(rumor.createdAt, _nowSeconds()),
         // An issued ticket pruned for being old must stay revocable: tombstone
         // it, or it would stay registered with no row left for a block to find.
@@ -338,7 +368,8 @@ class DmPushTickets {
       }
       if (outgoing &&
           _isHandoff(rumor) &&
-          await _dao.newestTicket(
+          await _dao.newestTicketForService(
+                notifyUrl: notifyUrl,
                 ownerPubkey: owner,
                 peerPubkey: peer,
                 direction: DmPushTicketDirection.issued,
@@ -473,7 +504,9 @@ class DmPushTickets {
       ownerPubkey: owner,
       direction: DmPushTicketDirection.issued,
     )) {
-      issued.putIfAbsent(row.peerPubkey, () => row);
+      if (row.notifyUrl == _notifyUrl) {
+        issued.putIfAbsent(row.peerPubkey, () => row);
+      }
     }
     final lastSent = await _conversationsDao.lastSentTimestampsByConversation(
       owner,
@@ -611,12 +644,13 @@ class DmPushTickets {
     if (qualified != true) return qualified;
     if (!await _mayIssue(owner)) return false;
     if (await _dao.isRevoked(owner, hashOf(ticket))) return false;
-    final newest = await _dao.newestTicket(
+    final newest = await _dao.newestTicketForService(
+      notifyUrl: _notifyUrl,
       ownerPubkey: owner,
       peerPubkey: peer,
       direction: DmPushTicketDirection.issued,
     );
-    return newest == ticket;
+    return newest == ticket && await mayIssueTo(owner, peer);
   }
 
   /// Revokes the ticket of every contact [ownerPubkey] handed a ticket to
@@ -859,14 +893,15 @@ class DmPushTickets {
     ).whereNotNull().distinct(_sameState);
   }
 
-  static DmTicketState _stateOf(
+  DmTicketState _stateOf(
     Set<String> hidden,
     List<DmPushTicketRow> issued,
     Set<String> revoked,
   ) => (
     active: {
       for (final row in issued)
-        if (!hidden.contains(row.peerPubkey)) hashOf(row.ticket),
+        if (row.notifyUrl == _notifyUrl && !hidden.contains(row.peerPubkey))
+          hashOf(row.ticket),
     }..removeAll(revoked),
     revoked: revoked,
   );
@@ -884,4 +919,8 @@ class DmPushTickets {
     }
     return buffer.toString();
   }
+}
+
+class _IssuanceWithdrawn implements Exception {
+  const _IssuanceWithdrawn();
 }

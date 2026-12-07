@@ -357,7 +357,7 @@ Tap behavior:
 
 **Proposed design.**
 1. **Tickets.** Each account gives a private *push ticket* (32 random bytes, one per contact) to everyone allowed to wake its phone.
-   - Alice's client attaches her ticket for Bob, as the tag `["dm_push_ticket", <64-hex>]`, to every encrypted 1:1 rumor she sends him (Task B4a).
+   - Alice's client attaches her ticket for Bob, as the tag `["dm_push_ticket", <64-hex>, <exact notify URL>]`, to every encrypted 1:1 rumor she sends him (Task B4a).
    - At launch, and whenever needed after that, Alice's client sends the ticket in a hidden handoff (Task B4c) to eligible existing 1:1 peers and followed accounts. This covers a contact who writes first. The ticket is scoped to a contact, while the inbox classifies whole conversations.
 2. **Registration.** Alice's client registers a hash of each ticket she has issued in her NIP-44-encrypted kind-3083 preferences (`dmTicketHashes`).
    - The hash is the unpadded base64url encoding of the first 16 bytes of SHA-256(ticket).
@@ -524,13 +524,13 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 **Interfaces**
 - Drift table `dm_push_tickets`:
-  - Columns: `owner_pubkey`, `peer_pubkey`, `direction` (`issued` | `received`), `ticket` (64 hex), `updated_at`. Primary key (`owner_pubkey`, `peer_pubkey`, `direction`, `ticket`).
-  - Several issued tickets per peer are valid at once: two devices can mint before their self-copies sync. The newest received ticket is the one used.
+  - Columns: `owner_pubkey`, `peer_pubkey`, `direction` (`issued` | `received`), `ticket` (64 hex), nullable `notify_url`, `updated_at`. Primary key (`owner_pubkey`, `peer_pubkey`, `direction`, `ticket`).
+  - Several issued tickets per peer are valid at once: two devices can mint before their self-copies sync. The newest received ticket bound to the exact configured notify endpoint is the one used. A different environment mints a distinct issued bearer; it never retargets a cached bearer.
   - Retention: bounded by contacts, at most 4 rows per peer per direction with the oldest dropped. Deleted on account removal and by `sweepRowsOfUnknownAccounts`.
   - Salvage: `tablesDroppedBySalvage`. The table rebuilds from message history, including self-copies.
 - `DmPushTickets`:
-  - `ticketFor(owner, peer)` returns the newest stored issued ticket, or mints one with `Random.secure()`. The owner itself never gets a ticket.
-  - `receivedFrom(owner, peer)`.
+  - `ticketFor(owner, peer)` returns the newest stored issued ticket for this endpoint, or mints one with `Random.secure()`. It checks issuance eligibility inside the serialized operation and after storage; the caller also checks `mayIssueTo(owner, peer)` immediately before attachment. The owner itself never gets a ticket.
+  - `receivedForNotify(owner, peer, url)` authorizes only tickets whose signed rumor tag binds the exact endpoint. Legacy two-element tags and old rows with no binding cannot authorize a notify request. `ticketTag(ticket)` writes the bound tag for text, file and handoff rumors.
   - `ingestRumor(owner, rumor, outgoing:)` reads `dm_push_ticket`. A self-copy stores `issued` for the recipient, and an inbound rumor stores `received` from its verified seal author.
   - `watchRegisteredHashes(owner)` emits the B0 hash of every issued ticket, minus peers the account blocks or mutes, read through the share sheet's `isBlocked` source.
 - An eligible outgoing 1:1 kind 14 or 15 rumor carries its ticket while alerts are enabled and under the approved issuance rules. Group rumors carry none because members would see each other's tickets.
@@ -539,7 +539,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - Reconcile local and remote ticket state using the approved multi-device revocation rule. A union of hash lists is insufficient on its own.
   - The first ticket-bearing publish waits for the initial DM history drain.
   - Keep opt-out and unrelated preference updates on the existing consent path, including while ticket reconciliation is pending.
-- The ticket tag persists in `direct_messages.tags_json` like any rumor tag, inside the encrypted database. On upgrade, B4a backfills `received` and `issued` rows from stored messages that carry it.
+- The ticket tag persists in `direct_messages.tags_json` like any rumor tag, in the account-scoped local database. The permitted platform storage boundary and any required encryption at rest must be verified before rollout. On upgrade, B4a backfills `received` and `issued` rows from stored messages that carry it.
 - The inbound app-data branch handles the `divine-dm-push-ticket` d-tag (Task B4c) before the existing rule that records other accounts' kind-30078 app data as terminally processed (`dm_repository.dart`, the `EventKind.appSpecificData` branch, #10023).
 
 - [ ] **Step 1. Write failing tests.**
@@ -595,7 +595,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 **Interfaces**
 - The handoff is a gift-wrapped NIP-78 rumor:
-  - kind `30078`, empty content, tags `[["d","divine-dm-push-ticket"],["dm_push_ticket", <ticket>]]`;
+  - kind `30078`, empty content, tags `[["d","divine-dm-push-ticket"],["dm_push_ticket", <ticket>, <exact notify URL>]]`;
   - recipient wrap plus self-wrap through the existing durable queue;
   - `skipNip04Fallback: true`.
 - On receive it is ingested into `dm_push_tickets` and recorded in `processed_gift_wraps`. It creates no message or conversation row.

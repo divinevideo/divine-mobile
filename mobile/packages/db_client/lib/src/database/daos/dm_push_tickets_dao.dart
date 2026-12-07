@@ -30,7 +30,8 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
 
   /// Records [ticket] for [peerPubkey] and returns `true`, or returns `false`
   /// without writing when it is already stored, which keeps the time it was
-  /// first seen. Adding a row drops all but the [maxTicketsPerPeer] newest
+  /// first seen and its original [notifyUrl]. A later tag cannot rebind the
+  /// same bearer. Adding a row drops all but the [maxTicketsPerPeer] newest
   /// tickets for that peer and direction.
   ///
   /// With [hashPruned], each dropped ticket is revoked in the same
@@ -43,6 +44,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required DmPushTicketDirection direction,
     required String ticket,
     required int updatedAt,
+    String? notifyUrl,
     String Function(String ticket)? hashPruned,
   }) => transaction(() async {
     final existing =
@@ -61,6 +63,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
         peerPubkey: peerPubkey,
         direction: direction,
         ticket: ticket,
+        notifyUrl: Value(notifyUrl),
         updatedAt: updatedAt,
       ),
     );
@@ -103,19 +106,28 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required String ownerPubkey,
     required String peerPubkey,
     required DmPushTicketDirection direction,
-  }) async {
+  }) => _newestForPeer(_owned(ownerPubkey, direction), peerPubkey);
+
+  /// Newest ticket explicitly issued for this endpoint. A null endpoint
+  /// selects legacy unbound rows only.
+  Future<String?> newestTicketForService({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String? notifyUrl,
+  }) => _newestForPeer(
+    _owned(ownerPubkey, direction)
+      ..where((t) => t.notifyUrl.equalsNullable(notifyUrl)),
+    peerPubkey,
+  );
+
+  Future<String?> _newestForPeer(
+    SimpleSelectStatement<$DmPushTicketEntriesTable, DmPushTicketRow> query,
+    String peerPubkey,
+  ) async {
     final row =
-        await (select(dmPushTicketEntries)
-              ..where(
-                (t) =>
-                    t.ownerPubkey.equals(ownerPubkey) &
-                    t.peerPubkey.equals(peerPubkey) &
-                    t.direction.equalsValue(direction),
-              )
-              ..orderBy([
-                (t) => OrderingTerm.desc(t.updatedAt),
-                (t) => OrderingTerm.desc(t.ticket),
-              ])
+        await (query
+              ..where((t) => t.peerPubkey.equals(peerPubkey))
               ..limit(1))
             .getSingleOrNull();
     return row?.ticket;

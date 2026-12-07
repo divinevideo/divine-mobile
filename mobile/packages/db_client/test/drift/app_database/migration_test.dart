@@ -570,6 +570,39 @@ void main() {
         ),
         issued,
       );
+      expect(
+        await db.dmPushTicketsDao.newestTicketForService(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.received,
+          notifyUrl: 'https://relay.example/api/dm/notify',
+        ),
+        isNull,
+      );
+    });
+
+    test('opening a previous v42 ticket table preserves rows without '
+        'authorizing any endpoint', () async {
+      final schema = await verifier.schemaAt(42);
+      final owner = 'a' * 64;
+      final peer = 'b' * 64;
+      final ticket = '1' * 64;
+      schema.rawDatabase
+        ..execute('ALTER TABLE dm_push_tickets DROP COLUMN notify_url')
+        ..execute(
+          'INSERT INTO dm_push_tickets '
+          '(owner_pubkey, peer_pubkey, direction, ticket, updated_at) '
+          'VALUES (?, ?, ?, ?, ?)',
+          [owner, peer, 'received', ticket, 100],
+        );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+      final rows = await db.dmPushTicketsDao.ticketsFor(
+        ownerPubkey: owner,
+        direction: DmPushTicketDirection.received,
+      );
+      expect(rows.single.ticket == ticket, isTrue);
+      expect(rows.single.notifyUrl, isNull);
     });
 
     test('v42 repairs a v41 database that has lost direct_messages during '

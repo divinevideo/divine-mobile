@@ -2512,6 +2512,9 @@ class DmPushTicketEntries extends Table {
   /// 64 lowercase hex characters.
   TextColumn get ticket => text()();
 
+  /// Exact notify endpoint authorized by the issuer. Legacy rows have none.
+  TextColumn get notifyUrl => text().nullable()();
+
   /// Unix seconds when this device first learned the ticket: the mint time,
   /// or the `created_at` of the first rumor that carried it.
   IntColumn get updatedAt => integer().named('updated_at')();

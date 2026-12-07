@@ -494,12 +494,19 @@ class AppDatabase extends _$AppDatabase {
       }
       // v1 databases are normalized by onUpgrade. This guarded path remains
       // only as recovery for damaged or manually-mutated databases.
-      if (!details.wasCreated &&
-          !details.hadUpgrade &&
-          await _needsSchemaRepair(
-            useV36CacheIndexes: details.versionNow >= 36,
-          )) {
-        await _repairDamagedSchema(details.versionNow);
+      if (!details.wasCreated && !details.hadUpgrade) {
+        if (await _needsSchemaRepair(
+          useV36CacheIndexes: details.versionNow >= 36,
+        )) {
+          await _repairDamagedSchema(details.versionNow);
+        } else if (details.versionNow == 42) {
+          // Development v42 databases can predate the issuer's service tag.
+          await _addColumnIfMissing(
+            'dm_push_tickets',
+            'notify_url',
+            'TEXT NULL',
+          );
+        }
       }
 
       // Run cleanup of expired data on every app startup
@@ -927,6 +934,9 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _ensureDmPushTickets(Migrator migrator) async {
     if (!await _tableExists('dm_push_tickets')) {
       await migrator.createTable(dmPushTicketEntries);
+    } else {
+      // An earlier development build of v42 stored unbound bearer tickets.
+      await _addColumnIfMissing('dm_push_tickets', 'notify_url', 'TEXT NULL');
     }
     if (!await _tableExists('dm_push_ticket_revocations')) {
       await migrator.createTable(dmPushTicketRevocations);

@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -27,6 +28,7 @@ class _HeldTicketStore extends DmPushTicketsDao {
     required DmPushTicketDirection direction,
     required String ticket,
     required int updatedAt,
+    String? notifyUrl,
     String Function(String ticket)? hashPruned,
   }) async {
     if (!entered.isCompleted) {
@@ -39,6 +41,7 @@ class _HeldTicketStore extends DmPushTicketsDao {
       peerPubkey: peerPubkey,
       direction: direction,
       ticket: ticket,
+      notifyUrl: notifyUrl,
       updatedAt: updatedAt,
       hashPruned: hashPruned,
     );
@@ -77,7 +80,8 @@ void main() {
     await database.close();
   });
 
-  DmPushTickets ticketsOver(AppDatabase db) => DmPushTickets(
+  DmPushTickets ticketsOver(AppDatabase db, {Uri? notifyUrl}) => DmPushTickets(
+    notifyUrl: notifyUrl,
     dao: db.dmPushTicketsDao,
     conversationsDao: db.conversationsDao,
     outgoingDmsDao: db.outgoingDmsDao,
@@ -159,6 +163,123 @@ void main() {
       });
     });
 
+    group('notify service binding', () {
+      final primary = Uri.parse('https://relay.example/api/dm/notify');
+      final secondary = Uri.parse('https://secondary.example/api/dm/notify');
+
+      Future<void> receive(String ticket, [Uri? endpoint]) async {
+        await ticketsOver(database, notifyUrl: primary).ingestRumor(
+          owner,
+          rumor(
+            author: peer,
+            recipients: [owner],
+            extraTags: [
+              [DmPushTickets.tag, ticket, ?endpoint?.toString()],
+            ],
+          ),
+          outgoing: false,
+        );
+      }
+
+      test(
+        'a newly opened store withholds a ticket from another service',
+        () async {
+          await receive(ticketA, primary);
+          final other = ticketsOver(database, notifyUrl: secondary);
+          expect(
+            await other.receivedForNotify(owner, peer, secondary) == null,
+            isTrue,
+          );
+          expect(
+            await other.receivedForNotify(owner, peer, primary) == null,
+            isTrue,
+          );
+          final original = ticketsOver(database, notifyUrl: primary);
+          expect(
+            await original.receivedForNotify(owner, peer, primary) == ticketA,
+            isTrue,
+          );
+          expect(
+            await original.receivedForNotify(
+                  owner,
+                  peer,
+                  primary.replace(path: '/other'),
+                ) ==
+                null,
+            isTrue,
+          );
+
+          await receive(ticketA, secondary);
+          expect(
+            await other.receivedForNotify(owner, peer, secondary) == null,
+            isTrue,
+          );
+          await receive(ticketB, secondary);
+          expect(
+            await other.receivedForNotify(owner, peer, secondary) == ticketB,
+            isTrue,
+          );
+          expect(
+            await original.receivedForNotify(owner, peer, primary) == ticketA,
+            isTrue,
+          );
+        },
+      );
+
+      test('a legacy tag never authorizes a notify destination', () async {
+        await receive(ticketA);
+        final subject = ticketsOver(database, notifyUrl: primary);
+        expect(await subject.receivedFrom(owner, peer) == ticketA, isTrue);
+        expect(
+          await subject.receivedForNotify(owner, peer, primary) == null,
+          isTrue,
+        );
+        await receive(ticketA, primary);
+        expect(
+          await subject.receivedForNotify(owner, peer, primary) == null,
+          isTrue,
+        );
+      });
+
+      test(
+        'issuing on another service uses and registers a different bearer',
+        () async {
+          final original = ticketsOver(database, notifyUrl: primary);
+          final other = ticketsOver(database, notifyUrl: secondary);
+          final first = (await original.ticketFor(owner, peer))!;
+          final second = (await other.ticketFor(owner, peer))!;
+          expect(first != second, isTrue);
+          expect(original.ticketTag(first)[2], primary.toString());
+          expect(other.ticketTag(second)[2], secondary.toString());
+          expect(await original.ticketFor(owner, peer) == first, isTrue);
+          expect((await original.state(owner))!.active, {
+            DmPushTickets.hashOf(first),
+          });
+          expect((await other.state(owner))!.active, {
+            DmPushTickets.hashOf(second),
+          });
+        },
+      );
+      test('a mint collision cannot rebind a bearer', () async {
+        DmPushTickets store(Uri endpoint) => DmPushTickets(
+          dao: dao,
+          conversationsDao: database.conversationsDao,
+          outgoingDmsDao: database.outgoingDmsDao,
+          hiddenPeers: (_) => hidden,
+          mayIssue: (_) async => mayIssue,
+          notifyUrl: endpoint,
+          random: Random(42),
+        );
+        final original = (await store(primary).ticketFor(owner, peer))!;
+        final other = store(secondary);
+        final collision = await other.ticketFor(owner, peer);
+        expect(collision == original, isFalse);
+        final next = await other.ticketFor(owner, peer);
+        expect(DmPushTickets.isValidTicket(next), isTrue);
+        expect(next == original, isFalse);
+      });
+    });
+
     group('ticketFor', () {
       test('is stable per peer and distinct across peers', () async {
         final subject = tickets();
@@ -200,6 +321,53 @@ void main() {
           final state = await subject.state(owner);
           expect(state!.active, isEmpty);
           expect(state.revoked, isEmpty);
+        },
+      );
+
+      test('closing issuance during storage withholds the ticket', () async {
+        final held = _HeldTicketStore(database);
+        final subject = DmPushTickets(
+          dao: held,
+          conversationsDao: database.conversationsDao,
+          outgoingDmsDao: database.outgoingDmsDao,
+          hiddenPeers: (_) => hidden,
+          mayIssue: (_) async => mayIssue,
+        );
+        final pending = subject.ticketFor(owner, peer);
+        await held.entered.future;
+        mayIssue = false;
+        held.release.complete();
+
+        expect(await pending == null, isTrue);
+        expect((await issued()).isEmpty, isTrue);
+        mayIssue = true;
+        expect(
+          DmPushTickets.isValidTicket(await subject.ticketFor(owner, peer)),
+          isTrue,
+        );
+      });
+
+      test(
+        'closing issuance while waiting in the owner queue prevents minting',
+        () async {
+          final held = _HeldTicketStore(database);
+          final subject = DmPushTickets(
+            dao: held,
+            conversationsDao: database.conversationsDao,
+            outgoingDmsDao: database.outgoingDmsDao,
+            hiddenPeers: (_) => hidden,
+            mayIssue: (_) async => mayIssue,
+          );
+          final first = subject.ticketFor(owner, peer);
+          await held.entered.future;
+          final queued = subject.ticketFor(owner, secondPeer);
+          await pumpEventQueue();
+          mayIssue = false;
+          held.release.complete();
+          await first;
+
+          expect(await queued == null, isTrue);
+          expect((await issued(secondPeer)).isEmpty, isTrue);
         },
       );
 

@@ -4562,6 +4562,16 @@
             "dsl_features": []
           },
           {
+            "name": "notify_url",
+            "getter_name": "notifyUrl",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "updated_at",
             "getter_name": "updatedAt",
             "moor_type": "int",
@@ -5530,7 +5540,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_tickets\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"ticket\" TEXT NOT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\", \"direction\", \"ticket\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_tickets\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"ticket\" TEXT NOT NULL, \"notify_url\" TEXT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\", \"direction\", \"ticket\"));"
         }
       ]
     },

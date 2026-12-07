@@ -134,13 +134,16 @@ class _FollowListHarness {
 
 class _FakeNotificationPreferences extends Fake
     implements NotificationPreferencesService {
-  _FakeNotificationPreferences({required this.alertsOn});
+  _FakeNotificationPreferences({required this.alertsOn, this.onLoad});
 
   final bool alertsOn;
+  final Future<void> Function()? onLoad;
 
   @override
-  Future<NotificationPreferences> loadPreferences() async =>
-      NotificationPreferences(directMessagesEnabled: alertsOn);
+  Future<NotificationPreferences> loadPreferences() async {
+    await onLoad?.call();
+    return NotificationPreferences(directMessagesEnabled: alertsOn);
+  }
 }
 
 class _FakeFilter extends Fake implements nostr_filter.Filter {}
@@ -259,10 +262,17 @@ void main() {
       required NostrSessionReadiness readiness,
       FeatureFlagService? featureFlagService,
       FollowRepository? followRepository,
+      NotificationPreferencesService? ticketPreferences,
     }) {
       return ProviderContainer(
         overrides: [
           accountDmStateProvider.overrideWithValue(null),
+          if (ticketPreferences != null) ...[
+            notificationPreferencesServiceProvider.overrideWithValue(
+              ticketPreferences,
+            ),
+            isDmRestrictedProvider.overrideWithValue(false),
+          ],
           if (featureFlagService != null)
             featureFlagServiceProvider.overrideWithValue(featureFlagService),
           if (followRepository != null)
@@ -1549,6 +1559,36 @@ void main() {
       await pumpEventQueue();
 
       expect(published.single.active, {'h1'});
+    });
+
+    test('closing the issuance switch during the preference read '
+        'prevents attachment', () async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      final flags = ticketIssuanceFlags(on: true);
+      final loadEntered = Completer<void>();
+      final release = Completer<void>();
+      final container = createContainer(
+        readiness: const NostrSessionReadiness.identityKnown(
+          pubkey: testPubkey,
+        ),
+        featureFlagService: flags,
+        ticketPreferences: _FakeNotificationPreferences(
+          alertsOn: true,
+          onLoad: () {
+            loadEntered.complete();
+            return release.future;
+          },
+        ),
+      );
+      addTearDown(container.dispose);
+      final mayAttach = container
+          .read(dmPushTicketsProvider)
+          .mayIssueTo(testPubkey, _ordinaryPeerPubkey);
+      await loadEntered.future;
+      when(() => flags.isEnabled(FeatureFlag.dmPushTicketIssuance))
+          .thenReturn(false);
+      release.complete();
+      expect(await mayAttach, isFalse);
     });
 
     for (final (flagOn, alertsOn, restricted, issues) in [

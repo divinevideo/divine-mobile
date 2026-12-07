@@ -1208,9 +1208,24 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
   final db = ref.watch(databaseProvider);
   // keepAlive and built only from SharedPreferences.
   final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+  final publishBaseUrl = ref.watch(
+    currentEnvironmentProvider.select((env) => env.eventPublishBaseUrl),
+  );
   bool isSignedIn(String owner) =>
+      ref.mounted &&
       ref.read(nostrSessionProvider).signedInPubkey?.toLowerCase() == owner;
+  bool issuanceEnabled(String owner) {
+    if (!isSignedIn(owner)) return false;
+    final flags = ref.read(featureFlagServiceProvider);
+    return flags.isLoaded &&
+        flags.isEnabled(FeatureFlag.dmPushTicketIssuance) &&
+        !ref.read(isDmRestrictedProvider) &&
+        ref.read(currentEnvironmentProvider).eventPublishBaseUrl ==
+            publishBaseUrl;
+  }
+
   return DmPushTickets(
+    notifyUrl: Uri.parse('$publishBaseUrl$dmNotifyPath'),
     dao: db.dmPushTicketsDao,
     conversationsDao: db.conversationsDao,
     outgoingDmsDao: db.outgoingDmsDao,
@@ -1253,18 +1268,11 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
     mayIssue: (owner) async {
       // The kill switch: off, no ticket is issued or attached to a message.
       // Not loaded yet counts as off; a ticket can go with the next message.
-      if (!ref
-          .read(featureFlagServiceProvider)
-          .isEnabled(FeatureFlag.dmPushTicketIssuance)) {
-        return false;
-      }
-      if (!isSignedIn(owner) || ref.read(isDmRestrictedProvider)) return false;
+      if (!issuanceEnabled(owner)) return false;
       final preferences = await ref
           .read(notificationPreferencesServiceProvider)
           .loadPreferences();
-      return preferences.directMessagesEnabled &&
-          isSignedIn(owner) &&
-          !ref.read(isDmRestrictedProvider);
+      return preferences.directMessagesEnabled && issuanceEnabled(owner);
     },
   );
 });

@@ -20264,6 +20264,14 @@ class DmPushTickets extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  late final GeneratedColumn<String> notifyUrl = GeneratedColumn<String>(
+    'notify_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
     'updated_at',
     aliasedName,
@@ -20278,6 +20286,7 @@ class DmPushTickets extends Table
     peerPubkey,
     direction,
     ticket,
+    notifyUrl,
     updatedAt,
   ];
   @override
@@ -20312,6 +20321,10 @@ class DmPushTickets extends Table
         DriftSqlType.string,
         data['${effectivePrefix}ticket'],
       )!,
+      notifyUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notify_url'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -20338,12 +20351,14 @@ class DmPushTicketsData extends DataClass
   final String peerPubkey;
   final String direction;
   final String ticket;
+  final String? notifyUrl;
   final int updatedAt;
   const DmPushTicketsData({
     required this.ownerPubkey,
     required this.peerPubkey,
     required this.direction,
     required this.ticket,
+    this.notifyUrl,
     required this.updatedAt,
   });
   @override
@@ -20353,6 +20368,9 @@ class DmPushTicketsData extends DataClass
     map['peer_pubkey'] = Variable<String>(peerPubkey);
     map['direction'] = Variable<String>(direction);
     map['ticket'] = Variable<String>(ticket);
+    if (!nullToAbsent || notifyUrl != null) {
+      map['notify_url'] = Variable<String>(notifyUrl);
+    }
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -20363,6 +20381,9 @@ class DmPushTicketsData extends DataClass
       peerPubkey: Value(peerPubkey),
       direction: Value(direction),
       ticket: Value(ticket),
+      notifyUrl: notifyUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notifyUrl),
       updatedAt: Value(updatedAt),
     );
   }
@@ -20377,6 +20398,7 @@ class DmPushTicketsData extends DataClass
       peerPubkey: serializer.fromJson<String>(json['peerPubkey']),
       direction: serializer.fromJson<String>(json['direction']),
       ticket: serializer.fromJson<String>(json['ticket']),
+      notifyUrl: serializer.fromJson<String?>(json['notifyUrl']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -20388,6 +20410,7 @@ class DmPushTicketsData extends DataClass
       'peerPubkey': serializer.toJson<String>(peerPubkey),
       'direction': serializer.toJson<String>(direction),
       'ticket': serializer.toJson<String>(ticket),
+      'notifyUrl': serializer.toJson<String?>(notifyUrl),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -20397,12 +20420,14 @@ class DmPushTicketsData extends DataClass
     String? peerPubkey,
     String? direction,
     String? ticket,
+    Value<String?> notifyUrl = const Value.absent(),
     int? updatedAt,
   }) => DmPushTicketsData(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
     peerPubkey: peerPubkey ?? this.peerPubkey,
     direction: direction ?? this.direction,
     ticket: ticket ?? this.ticket,
+    notifyUrl: notifyUrl.present ? notifyUrl.value : this.notifyUrl,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   DmPushTicketsData copyWithCompanion(DmPushTicketsCompanion data) {
@@ -20415,6 +20440,7 @@ class DmPushTicketsData extends DataClass
           : this.peerPubkey,
       direction: data.direction.present ? data.direction.value : this.direction,
       ticket: data.ticket.present ? data.ticket.value : this.ticket,
+      notifyUrl: data.notifyUrl.present ? data.notifyUrl.value : this.notifyUrl,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -20426,14 +20452,21 @@ class DmPushTicketsData extends DataClass
           ..write('peerPubkey: $peerPubkey, ')
           ..write('direction: $direction, ')
           ..write('ticket: $ticket, ')
+          ..write('notifyUrl: $notifyUrl, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(ownerPubkey, peerPubkey, direction, ticket, updatedAt);
+  int get hashCode => Object.hash(
+    ownerPubkey,
+    peerPubkey,
+    direction,
+    ticket,
+    notifyUrl,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -20442,6 +20475,7 @@ class DmPushTicketsData extends DataClass
           other.peerPubkey == this.peerPubkey &&
           other.direction == this.direction &&
           other.ticket == this.ticket &&
+          other.notifyUrl == this.notifyUrl &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -20450,6 +20484,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
   final Value<String> peerPubkey;
   final Value<String> direction;
   final Value<String> ticket;
+  final Value<String?> notifyUrl;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const DmPushTicketsCompanion({
@@ -20457,6 +20492,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     this.peerPubkey = const Value.absent(),
     this.direction = const Value.absent(),
     this.ticket = const Value.absent(),
+    this.notifyUrl = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -20465,6 +20501,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     required String peerPubkey,
     required String direction,
     required String ticket,
+    this.notifyUrl = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
@@ -20477,6 +20514,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     Expression<String>? peerPubkey,
     Expression<String>? direction,
     Expression<String>? ticket,
+    Expression<String>? notifyUrl,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -20485,6 +20523,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
       if (peerPubkey != null) 'peer_pubkey': peerPubkey,
       if (direction != null) 'direction': direction,
       if (ticket != null) 'ticket': ticket,
+      if (notifyUrl != null) 'notify_url': notifyUrl,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -20495,6 +20534,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     Value<String>? peerPubkey,
     Value<String>? direction,
     Value<String>? ticket,
+    Value<String?>? notifyUrl,
     Value<int>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -20503,6 +20543,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
       peerPubkey: peerPubkey ?? this.peerPubkey,
       direction: direction ?? this.direction,
       ticket: ticket ?? this.ticket,
+      notifyUrl: notifyUrl ?? this.notifyUrl,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -20523,6 +20564,9 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     if (ticket.present) {
       map['ticket'] = Variable<String>(ticket.value);
     }
+    if (notifyUrl.present) {
+      map['notify_url'] = Variable<String>(notifyUrl.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -20539,6 +20583,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
           ..write('peerPubkey: $peerPubkey, ')
           ..write('direction: $direction, ')
           ..write('ticket: $ticket, ')
+          ..write('notifyUrl: $notifyUrl, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
