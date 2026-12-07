@@ -1157,46 +1157,55 @@ class Runtime:
         state["deployment_stages"][key] = marker
 
     def track_rejection(self, platform, build, state):
-        """Open one issue per rejected build so the cause is fixed, not waited on.
+        """Open one issue per open beta rejection so the cause gets fixed.
 
-        Filing is best effort: a GitHub outage must not stop the store queues.
+        Returns the run-summary line for it. Filing is best effort: a GitHub
+        outage must not stop the store queues.
         """
         key = f"{platform}-build:{build['id']}"
         issues = state.setdefault("rejection_issues", {})
-        if key in issues:
-            return
-        marker = f"<!-- release-train:{key} -->"
-        try:
-            existing = [
-                issue["number"]
-                for issue in self.gh.pages(
-                    "/issues?state=all&labels=" + REJECTION_ISSUE_LABEL
+        if key not in issues:
+            marker = f"<!-- release-train:{key} -->"
+            try:
+                existing = [
+                    issue["number"]
+                    for issue in self.gh.pages(
+                        "/issues?state=all&labels=" + REJECTION_ISSUE_LABEL
+                    )
+                    if "pull_request" not in issue
+                    and (issue.get("user") or {}).get("login") == REJECTION_ISSUE_AUTHOR
+                    and marker in (issue.get("body") or "")
+                ]
+                if existing:
+                    issues[key] = existing[0]
+                else:
+                    title, body = rejection_issue(platform, build, marker)
+                    created = self.gh.call(
+                        "POST",
+                        "/issues",
+                        {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
+                    )
+                    issues[key] = created["number"]
+            except (
+                ProviderError,
+                KeyError,
+                TypeError,
+                ValueError,
+                OSError,
+                http.client.HTTPException,
+            ) as error:
+                note = (
+                    f"{platform}: could not file the GitHub issue for {key} ({error}); "
+                    "the next tick tries again"
                 )
-                if "pull_request" not in issue
-                and (issue.get("user") or {}).get("login") == REJECTION_ISSUE_AUTHOR
-                and marker in (issue.get("body") or "")
-            ]
-            if existing:
-                issues[key] = existing[0]
-                return
-            title, body = rejection_issue(platform, build, marker)
-            created = self.gh.call(
-                "POST",
-                "/issues",
-                {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
-            )
-            issues[key] = created["number"]
-        except (
-            ProviderError,
-            KeyError,
-            TypeError,
-            ValueError,
-            OSError,
-            http.client.HTTPException,
-        ) as error:
-            print(f"{platform}: could not file the rejection issue for {key}: {error}")
+                # A workflow command, so the failure shows on the run page too.
+                print("::warning::" + note)
+                return note
+        return f"{platform}: {key} is tracked in issue #{issues[key]}"
 
     def audit_observations(self, snapshot, state):
+        """Record store outcomes as deployments; returns run-summary lines."""
+        notes = []
         acknowledged_items = current_acknowledgements(snapshot, state)
         for platform in APPLE_PLATFORMS:
             apple_data = snapshot.get(platform, {})
@@ -1208,7 +1217,7 @@ class Runtime:
             }
             for build in apple_data.get("builds", []):
                 if build["id"] in open_ids:
-                    self.track_rejection(platform, build, state)
+                    notes.append(self.track_rejection(platform, build, state))
                 if not build.get("sha"):
                     continue
                 if build.get("valid") and build.get("internal_available"):
@@ -1307,6 +1316,7 @@ class Runtime:
                     self.deploy(
                         environment, action["build"], "inactive", state, "acknowledged"
                     )
+        return notes
 
     def release_bundle(self, platform, source, snapshot, retained=None):
         from release_train.release_notes import (
@@ -1783,6 +1793,7 @@ def main(env=os.environ):
         plan, snapshot, store_review_approval, dry=dry,
         confirmed=state.get("store_review_confirmations", {}),
     )
+    rejection_notes = []
     if not dry:
         if confirmations:
             state.setdefault("store_review_confirmations", {}).update(confirmations)
@@ -1791,13 +1802,14 @@ def main(env=os.environ):
         for platform in ["ios", "macos", "android"]:
             if levels[platform] in {"off", "dry-run"}:
                 audit_snapshot[platform] = {}
-        runtime.audit_observations(audit_snapshot, state)
+        rejection_notes = runtime.audit_observations(audit_snapshot, state)
         runtime.store.save(state)
         execute_plan(plan, state, snapshot, runtime.store, runtime)
     draft_messages = publish_release_drafts(snapshot, env, levels, dry_run=dry)
     summary = [
         "Release train " + ("dry run" if dry else "tick"),
         *plan["reasons"],
+        *rejection_notes,
         *plan["errors"],
         *draft_messages,
     ]

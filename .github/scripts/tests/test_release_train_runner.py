@@ -1,7 +1,12 @@
 import copy
 import http.client
+import io
 import json
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
 import release_train_fakes  # adds repository scripts to sys.path
@@ -1011,9 +1016,10 @@ class RejectionIssueTest(unittest.TestCase):
         runtime = self.runtime(gh)
         state = {}
         snap = _rejection_snapshot(_mac_build(911, "BETA_REJECTED"))
-        runtime.audit_observations(snap, state)
-        runtime.audit_observations(snap, state)
+        notes = [runtime.audit_observations(snap, state) for _ in range(2)]
         self.assertEqual(len(gh.created), 1)
+        self.assertEqual(
+            notes, [["macos: macos-build:mb911 is tracked in issue #100"]] * 2)
         issue = gh.created[0]
         self.assertTrue(issue["title"].startswith("fix(macos): "))
         self.assertIn("1.0.37 (911)", issue["title"])
@@ -1093,8 +1099,12 @@ class RejectionIssueTest(unittest.TestCase):
         runtime = self.runtime(
             _IssueGitHub(fail_create=http.client.IncompleteRead(b"{", 10)))
         state = {}
-        runtime.audit_observations(
-            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        with redirect_stdout(io.StringIO()) as output:
+            notes = runtime.audit_observations(
+                _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("could not file the GitHub issue for macos-build:mb911", notes[0])
+        self.assertIn("::warning::" + notes[0], output.getvalue())
         self.assertEqual(state.get("rejection_issues"), {})
         self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
                       runtime.deployed)
@@ -1110,3 +1120,40 @@ class RejectionIssueTest(unittest.TestCase):
                 self.assertEqual(state.get("rejection_issues"), {})
                 self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
                               runtime.deployed)
+
+
+class RejectionSummaryTest(unittest.TestCase):
+    def test_tick_summary_reports_the_rejection_issue_outcome(self):
+        note = "macos: could not file the GitHub issue for macos-build:mb911 (x)"
+        source = {
+            "now": 100, "candidate": None, "ci_passed": False, "changes": {},
+            "cm": [], "ios": {}, "android": {},
+            "macos": {"builds": [], "versions": [], "submissions": [],
+                      "group_valid": True, "review_submissions": []},
+        }
+        runtime = Mock()
+        runtime.snapshot.return_value = source
+        runtime.store.load.return_value = {}
+        runtime.ledger.paths.return_value = []
+        runtime.audit_observations.return_value = [note]
+        with tempfile.TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary"
+            env = {
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule",
+                "GITHUB_REPOSITORY": "synthetic/repository",
+                "GITHUB_WORKFLOW_REF": "synthetic/repository/.github/workflows/release_train.yml@refs/heads/main",
+                "GITHUB_SHA": "a" * 40,
+                "GITHUB_WORKFLOW_SHA": "a" * 40,
+                "GITHUB_STEP_SUMMARY": str(summary),
+                "RELEASE_TRAIN_MACOS": "testflight",
+            }
+            with (
+                patch.object(runner, "Runtime", return_value=runtime),
+                patch.object(runner.subprocess, "check_output", return_value="a" * 40),
+                patch.object(runner, "reconcile"),
+                patch.object(runner, "publish_release_drafts", return_value=[]),
+                redirect_stdout(io.StringIO()),
+            ):
+                runner.main(env)
+            self.assertIn(note, summary.read_text().split("\n\n"))
