@@ -148,7 +148,7 @@ void main() {
     );
 
     test(
-      'plays a single fading soundtrack through the full countdown',
+      'stops the soundtrack when the first highlight starts',
       () async {
         editor.sourceDuration = AppConstants.maxFeedPlaybackDuration;
         await renderer.render(
@@ -161,7 +161,10 @@ void main() {
         expect(music.loop, isFalse);
         expect(music.volume, inInclusiveRange(0.1, 0.4));
         expect(music.startTime, Duration.zero);
-        expect(music.endTime, yearInReviewMaxPlaybackDuration);
+        final clips = export.composition!.layers.single.clips;
+        expect(export.endTime, yearInReviewMaxPlaybackDuration);
+        expect(music.endTime, clips[1].timelineStart);
+        expect(music.endTime, lessThan(export.endTime!));
         expect(music.fadeOutDuration, greaterThan(Duration.zero));
         expect(editor.soundtrackBytes, greaterThan(0));
       },
@@ -280,6 +283,8 @@ void main() {
       expect(result.existsSync(), isTrue);
       expect(editor.cards.first.frames, hasLength(5));
       expect(editor.sourceContents, isEmpty);
+      final export = editor.tasks.single;
+      expect(export.audioTracks.single.endTime, export.endTime);
       expect(omissions, [1]);
     });
 
