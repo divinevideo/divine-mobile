@@ -67,6 +67,7 @@
         "mobile/lib/services/web_iframe_nostr_bridge*.dart",
         "mobile/lib/utils/nostr_apps_platform_support.dart",
         "mobile/lib/providers/nostr_apps_providers.dart",
+        "mobile/lib/router/widgets/missing_sandbox_app_screen.dart",
         "mobile/test/screens/apps/**",
         "mobile/test/blocs/app_detail/**",
         "mobile/test/blocs/apps_directory/**",
