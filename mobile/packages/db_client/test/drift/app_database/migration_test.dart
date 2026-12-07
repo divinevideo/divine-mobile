@@ -23,6 +23,12 @@ import 'generated/schema_v18.dart' as v18;
 import 'generated/schema_v9.dart' as v9;
 import 'generated/schema_v19.dart' as v19;
 
+/// A rebuilt table moves to a new root page, so an unchanged page proves the
+/// upgrade did not copy the table.
+const _dmTableRootPages =
+    "SELECT name, rootpage FROM sqlite_master WHERE type = 'table' "
+    "AND name IN ('direct_messages', 'conversations')";
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   late SchemaVerifier verifier;
@@ -34,6 +40,38 @@ void main() {
     final current = AppDatabase(connection);
     addTearDown(current.close);
     await verifier.migrateAndValidate(current, current.schemaVersion);
+  }
+
+  // A snapshot from verifier.schemaAt lacks the indexes the app's own
+  // normalization creates outside Drift's schema, which every installed
+  // database has. Without them the damage probe calls a healthy database
+  // damaged.
+  Future<void> addNormalizationIndexes(
+    void Function(String sql) execute,
+  ) async {
+    const names = legacyV1NormalizationRepairIndexes;
+    final current = AppDatabase(NativeDatabase.memory());
+    addTearDown(current.close);
+    final rows = await current
+        .customSelect(
+          "SELECT sql FROM sqlite_master WHERE type = 'index' AND name IN "
+          '(${List.filled(names.length, '?').join(', ')})',
+          variables: [for (final name in names) Variable.withString(name)],
+        )
+        .get();
+    expect(rows, hasLength(names.length));
+    for (final row in rows) {
+      // Some of them are already in the snapshot, and sqlite_master keeps
+      // each statement without IF NOT EXISTS.
+      execute(
+        row
+            .read<String>('sql')
+            .replaceFirstMapped(
+              RegExp('^CREATE (UNIQUE )?INDEX '),
+              (m) => 'CREATE ${m[1] ?? ''}INDEX IF NOT EXISTS ',
+            ),
+      );
+    }
   }
 
   setUpAll(() {
@@ -701,6 +739,58 @@ void main() {
         expect(db.pushTicketBackfillIssue, isNull);
       });
     }
+
+    // The repair rebuilds every DM table and rewrites stored rows, so an
+    // upgrade runs it only for damage it finds, never because the database
+    // is behind.
+    for (final from in [36, 37, 38, 39, 40, 41]) {
+      test('v42 keeps the DM tables of a healthy v$from database in '
+          'place', () async {
+        final schema = await verifier.schemaAt(from);
+        await addNormalizationIndexes(schema.rawDatabase.execute);
+        final before = {
+          for (final row in schema.rawDatabase.select(_dmTableRootPages))
+            row['name'] as String: row['rootpage'] as int,
+        };
+        expect(
+          before.keys,
+          unorderedEquals(['conversations', 'direct_messages']),
+        );
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await verifier.migrateAndValidate(db, 42);
+
+        final after = {
+          for (final row in await db.customSelect(_dmTableRootPages).get())
+            row.read<String>('name'): row.read<int>('rootpage'),
+        };
+        expect(after, equals(before));
+      });
+    }
+
+    test('v42 leaves a queued view without an addressable d tag as it '
+        'was', () async {
+      final schema = await verifier.schemaAt(41);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO pending_view_events '
+        '(id, video_id, video_pubkey, video_vine_id, user_pubkey, '
+        'watch_duration_ms, total_duration_ms, loop_count, traffic_source, '
+        'status, created_at, phase) '
+        "VALUES ('queued', 'video', 'author', 'vine123', 'viewer', 5000, "
+        "6000, 1, 'home', 'pending', 0, 'end')",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 42);
+
+      final row = await db.pendingViewEventsDao.getById('queued');
+      expect(row, isNotNull);
+      expect(row!.videoVineId, equals('vine123'));
+      expect(row.videoAddressableDTag, isNull);
+    });
 
     test('v42 upgrades a v41 database the backfill fails on, and names only '
         'the kind of failure', () async {

@@ -697,12 +697,16 @@ reads is missing, or it fails, the upgrade goes on without it, because the
 tickets also come back with the DM history. `AppDatabase.pushTicketBackfillIssue`
 then names why, by kind only.
 
-Before the v42 backfill, an upgrade checks for previously shipped schema
-damage and runs the same idempotent repair chain used by current-version
-opens. Missing DM tables are recreated during the upgrade, so the first
-upgraded session can use them. The versioned-column step skips tables absent
-from historical target schemas. Salvage can still discard DM tables because
-they rebuild from relay history.
+Before the v42 backfill, once every other upgrade step has run, an upgrade
+checks for previously shipped schema damage and, only when it finds some, runs
+the same idempotent repair chain used by current-version opens. The check
+waits for those steps because before them a database that is only behind looks
+damaged, and the chain rebuilds `direct_messages` and `conversations` and
+rewrites stored rows. Missing DM tables are recreated during the upgrade, so
+the first upgraded session can use them. The versioned-column step skips
+tables absent from historical target schemas, or lost from a damaged
+database, which the repair then recreates. Salvage can still discard DM tables
+because they rebuild from relay history.
 
 Version 42 also adds the `dm_push_ticket_revocations` table: the hashes of the
 tickets an account revoked, keyed by owner and hash. A revoked ticket's issued

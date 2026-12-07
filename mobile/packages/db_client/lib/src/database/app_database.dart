@@ -464,16 +464,21 @@ class AppDatabase extends _$AppDatabase {
         await _ensurePendingViewEvents(m);
       }
       if (from < 42 && to >= 42) {
-        if (await _needsSchemaRepair(useV36CacheIndexes: to >= 36)) {
-          await _repairDamagedSchema(to);
-        }
         await _ensureDmPushTickets(m);
-        await _backfillPushTicketsBestEffort();
       }
       await _withholdV39Columns(to);
       await _withholdV31Columns(to);
       await _withholdV34Columns(to);
       await _migrateVersionedColumns(to);
+      if (from < 42 && to >= 42) {
+        // Probe only after every step above, so it finds damage rather than
+        // tables and columns this upgrade has not added yet: the repair
+        // rebuilds the DM tables and rewrites rows.
+        if (await _needsSchemaRepair(useV36CacheIndexes: to >= 36)) {
+          await _repairDamagedSchema(to);
+        }
+        await _backfillPushTicketsBestEffort();
+      }
     },
     beforeOpen: (details) async {
       // Salvage may preserve only one of these local-only tables. A missing
@@ -902,8 +907,9 @@ class AppDatabase extends _$AppDatabase {
       (41, 'pending_view_events', 'credited_loops', 'REAL NULL'),
     ];
     for (final (added, table, column, definition) in columns) {
-      // Historical targets may not own this table yet. Upgrades that need
-      // it repair missing tables before reaching the column steps.
+      // A historical target may not own this table yet, and a damaged
+      // database may have lost it. The v42 upgrade repairs a lost table
+      // after this step, and the repair runs this step again.
       if (!await _tableExists(table)) continue;
       if (version >= added) {
         await _addColumnIfMissing(table, column, definition);
