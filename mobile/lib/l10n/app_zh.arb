@@ -2585,6 +2585,8 @@
   "reportDetailsTextOnly": "仅限文字——无法在此附加照片或 GIF。",
   "reportReasonSpam": "垃圾或不受欢迎的内容",
   "reportReasonSpamSubtitle": "不受欢迎或重复的内容",
+  "reportReasonImpersonation": "冒充他人",
+  "reportReasonImpersonationSubtitle": "假装是其他人",
   "reportReasonHarassment": "骚扰、霸凌或威胁",
   "reportReasonHarassmentSubtitle": "有害且不受欢迎的回复或提及",
   "reportReasonViolence": "暴力或极端主义内容",

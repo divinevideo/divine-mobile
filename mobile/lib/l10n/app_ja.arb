@@ -1840,6 +1840,8 @@
   "reportDetailsRequired": "問題の内容を記入してください",
   "reportDetailsTextOnly": "テキストのみです。ここには写真やGIFを添付できません。",
   "reportReasonSpam": "スパムや迷惑なコンテンツ",
+  "reportReasonImpersonation": "なりすまし",
+  "reportReasonImpersonationSubtitle": "他の人になりすましている",
   "reportReasonHarassment": "嫌がらせ、いじめ、脅迫",
   "reportReasonViolence": "暴力的・過激なコンテンツ",
   "reportReasonSexualContent": "性的・成人向けコンテンツ",

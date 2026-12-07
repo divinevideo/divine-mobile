@@ -5592,6 +5592,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'محتوى غير مرغوب فيه أو متكرر';
 
   @override
+  String get reportReasonImpersonation => 'انتحال الهوية';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'التظاهر بأنه شخص آخر';
+
+  @override
   String get reportReasonHarassment => 'تحرُّش أو تنمُّر أو تهديدات';
 
   @override

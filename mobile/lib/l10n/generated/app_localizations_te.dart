@@ -5767,6 +5767,13 @@ class AppLocalizationsTe extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'అవాంఛిత లేదా పునరావృత కంటెంట్';
 
   @override
+  String get reportReasonImpersonation => 'వేరొకరిలా నటించడం';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'మరొక వ్యక్తిగా నటిస్తున్న ఖాతా';
+
+  @override
   String get reportReasonHarassment =>
       'వేధింపులు, బెదిరింపులు లేదా బెదిరింపులు';
 

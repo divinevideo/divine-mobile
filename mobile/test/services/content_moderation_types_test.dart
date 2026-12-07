@@ -78,6 +78,7 @@ void main() {
       const expected = {
         ContentFilterReason.spam: 'spam',
         ContentFilterReason.harassment: 'profanity',
+        ContentFilterReason.impersonation: 'impersonation',
         ContentFilterReason.violence: 'illegal',
         ContentFilterReason.sexualContent: 'nudity',
         ContentFilterReason.copyright: 'illegal',
@@ -109,6 +110,7 @@ void main() {
       const expected = {
         ContentFilterReason.spam: 'NS-spam',
         ContentFilterReason.harassment: 'NS-harassment',
+        ContentFilterReason.impersonation: 'NS-impersonation',
         ContentFilterReason.violence: 'NS-violence',
         ContentFilterReason.sexualContent: 'NS-sexualContent',
         ContentFilterReason.copyright: 'NS-copyright',

@@ -5516,6 +5516,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Konten yang tidak diinginkan atau berulang';
 
   @override
+  String get reportReasonImpersonation => 'Penyamaran identitas';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Berpura-pura menjadi orang lain';
+
+  @override
   String get reportReasonHarassment => 'Pelecehan, Perundungan, atau Ancaman';
 
   @override

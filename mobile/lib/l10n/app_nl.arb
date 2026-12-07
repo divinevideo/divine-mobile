@@ -1850,6 +1850,8 @@
   "reportDetailsRequired": "Beschrijf het probleem",
   "reportDetailsTextOnly": "Alleen tekst — je kunt hier geen foto's of GIF's toevoegen.",
   "reportReasonSpam": "Spam of ongewenste inhoud",
+  "reportReasonImpersonation": "Identiteitsmisbruik",
+  "reportReasonImpersonationSubtitle": "Doet zich voor als iemand anders",
   "reportReasonHarassment": "Intimidatie, pesten of bedreigingen",
   "reportReasonViolence": "Gewelddadige of extremistische inhoud",
   "reportReasonSexualContent": "Seksuele inhoud of inhoud voor volwassenen",

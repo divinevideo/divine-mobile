@@ -5603,6 +5603,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'ناپسندیدہ یا بار بار کا مواد';
 
   @override
+  String get reportReasonImpersonation => 'کسی اور کی نقالی';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'خود کو کوئی اور ظاہر کرنا';
+
+  @override
   String get reportReasonHarassment => 'ہراسانی، دھتکار، یا دھمکیاں';
 
   @override

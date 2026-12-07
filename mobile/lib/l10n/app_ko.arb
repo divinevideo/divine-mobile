@@ -1393,6 +1393,8 @@
   "reportDetailsRequired": "문제를 설명해 주세요",
   "reportDetailsTextOnly": "텍스트만 입력할 수 있습니다. 여기에는 사진이나 GIF를 첨부할 수 없습니다.",
   "reportReasonSpam": "스팸 또는 원치 않는 콘텐츠",
+  "reportReasonImpersonation": "사칭",
+  "reportReasonImpersonationSubtitle": "다른 사람인 척하는 계정",
   "reportReasonHarassment": "괴롭힘, 따돌림, 협박",
   "reportReasonViolence": "폭력적이거나 극단적인 콘텐츠",
   "reportReasonSexualContent": "성적이거나 성인용 콘텐츠",

@@ -1847,6 +1847,8 @@
   "reportDetailsRequired": "Jelaskan masalahnya",
   "reportDetailsTextOnly": "Hanya teks — foto dan GIF tidak dapat dilampirkan di sini.",
   "reportReasonSpam": "Spam atau Konten Tidak Diinginkan",
+  "reportReasonImpersonation": "Penyamaran identitas",
+  "reportReasonImpersonationSubtitle": "Berpura-pura menjadi orang lain",
   "reportReasonHarassment": "Pelecehan, Perundungan, atau Ancaman",
   "reportReasonViolence": "Konten Kekerasan atau Ekstremis",
   "reportReasonSexualContent": "Konten Seksual atau Dewasa",

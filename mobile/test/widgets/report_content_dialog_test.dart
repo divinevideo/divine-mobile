@@ -2019,6 +2019,44 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('submits an impersonation report against the account', (
+      tester,
+    ) async {
+      await setLargeSurface(tester);
+      await tester.pumpWidget(buildUserReportSubject());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Report'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.reportReasonImpersonation), findsOneWidget);
+      expect(find.text(l10n.reportReasonImpersonationSubtitle), findsOneWidget);
+      await tester.tap(find.text(l10n.reportReasonImpersonation));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        'This account is pretending to be me.',
+      );
+      await tester.tap(find.widgetWithText(DivineButton, l10n.reportSubmit));
+      await tester.pumpAndSettle();
+
+      final captured = verify(
+        () => mockReportingService.reportUser(
+          userPubkey: testUserPubkey,
+          reason: captureAny(named: 'reason'),
+          details: 'This account is pretending to be me.',
+          moderationContent: any(named: 'moderationContent'),
+          moderationTags: captureAny(named: 'moderationTags'),
+        ),
+      ).captured;
+      expect(find.text(l10n.reportReceivedTitle), findsOneWidget);
+      expect(captured[0], ContentFilterReason.impersonation);
+      expect(captured[1], contains(['report_type', 'impersonation']));
+      expect(
+        captured[1],
+        contains(['l', 'NS-impersonation', 'social.nos.ontology']),
+      );
+    });
+
     testWidgets('DM omits sha256 even when a video was also supplied', (
       tester,
     ) async {

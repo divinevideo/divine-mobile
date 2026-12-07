@@ -5587,6 +5587,13 @@ class AppLocalizationsSv extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'Oönskat eller repetitivt innehåll';
 
   @override
+  String get reportReasonImpersonation => 'Utger sig för någon annan';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Utger sig för att vara någon annan';
+
+  @override
   String get reportReasonHarassment => 'Trakasserier, mobbning eller hot';
 
   @override

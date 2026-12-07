@@ -5742,6 +5742,12 @@ class AppLocalizationsPl extends AppLocalizations {
       'Niechciane lub powtarzające się treści';
 
   @override
+  String get reportReasonImpersonation => 'Podszywanie się';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Udawanie kogoś innego';
+
+  @override
   String get reportReasonHarassment => 'Nagabywanie, zniesławianie lub groźby';
 
   @override

@@ -5273,6 +5273,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reportReasonSpamSubtitle => '迷惑または繰り返しのコンテンツ';
 
   @override
+  String get reportReasonImpersonation => 'なりすまし';
+
+  @override
+  String get reportReasonImpersonationSubtitle => '他の人になりすましている';
+
+  @override
   String get reportReasonHarassment => '嫌がらせ、いじめ、脅迫';
 
   @override

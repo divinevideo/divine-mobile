@@ -9341,6 +9341,18 @@ abstract class AppLocalizations {
   /// **'Unwanted or repetitive content'**
   String get reportReasonSpamSubtitle;
 
+  /// Report reason for an account pretending to be another person.
+  ///
+  /// In en, this message translates to:
+  /// **'Impersonation'**
+  String get reportReasonImpersonation;
+
+  /// Explanation of the impersonation report reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Pretending to be someone else'**
+  String get reportReasonImpersonationSubtitle;
+
   /// No description provided for @reportReasonHarassment.
   ///
   /// In en, this message translates to:

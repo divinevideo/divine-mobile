@@ -1840,6 +1840,8 @@
   "reportDetailsRequired": "يرجى وصف المشكلة",
   "reportDetailsTextOnly": "نص فقط — لا يمكن إرفاق الصور أو ملفات GIF هنا.",
   "reportReasonSpam": "محتوى غير مرغوب فيه أو مزعج",
+  "reportReasonImpersonation": "انتحال الهوية",
+  "reportReasonImpersonationSubtitle": "التظاهر بأنه شخص آخر",
   "reportReasonHarassment": "تحرُّش أو تنمُّر أو تهديدات",
   "reportReasonViolence": "محتوى عنيف أو متطرف",
   "reportReasonSexualContent": "محتوى جنسي أو للبالغين",

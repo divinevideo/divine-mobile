@@ -5460,6 +5460,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'ያልተፈለገ ወይም ተደጋጋሚ ይዘት';
 
   @override
+  String get reportReasonImpersonation => 'ሌላ ሰው መምሰል';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'ሌላ ሰው እንደሆነ ማስመሰል';
+
+  @override
   String get reportReasonHarassment => 'ማስፈራራት፣ ማስፈራራት ወይም ማስፈራራት';
 
   @override

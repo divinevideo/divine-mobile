@@ -1847,6 +1847,8 @@
   "reportDetailsRequired": "Lütfen sorunu açıkla",
   "reportDetailsTextOnly": "Yalnızca metin — buraya fotoğraf veya GIF eklenemez.",
   "reportReasonSpam": "Spam veya İstenmeyen İçerik",
+  "reportReasonImpersonation": "Başkasının kimliğine bürünme",
+  "reportReasonImpersonationSubtitle": "Başka biriymiş gibi davranma",
   "reportReasonHarassment": "Taciz, Zorbalık veya Tehdit",
   "reportReasonViolence": "Şiddet veya Aşırı İçerik",
   "reportReasonSexualContent": "Cinsel veya Yetişkin İçerik",

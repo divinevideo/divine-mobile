@@ -5628,6 +5628,12 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi gustong o paulit-ulit na content';
 
   @override
+  String get reportReasonImpersonation => 'Pagpapanggap';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Nagpapanggap na ibang tao';
+
+  @override
   String get reportReasonHarassment => 'Harassment, Bullying, o Pagbabanta';
 
   @override
