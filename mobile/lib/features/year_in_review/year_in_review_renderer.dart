@@ -122,7 +122,6 @@ final class YearInReviewRenderer {
 
   // The Way It Is by Zane Little Music (CC0).
   // https://opengameart.org/content/the-way-it-is
-  // The 92-second excerpt covers the cards and all ten full-length clips.
   static const _soundtrackAsset = 'assets/recap/the-way-it-is.mp3';
   static const _maxStats = 4;
   static const int _maxDownloadBytes = 64 * 1024 * 1024;
@@ -432,10 +431,10 @@ final class YearInReviewRenderer {
         VideoAudioTrack(
           path: music.path,
           startTime: Duration.zero,
-          endTime: endTime,
+          endTime: sources.isEmpty ? endTime : intro.duration,
           volume: 0.28,
           fadeInDuration: const Duration(milliseconds: 250),
-          fadeOutDuration: const Duration(milliseconds: 1600),
+          fadeOutDuration: const Duration(milliseconds: 550),
         ),
       ],
     );
