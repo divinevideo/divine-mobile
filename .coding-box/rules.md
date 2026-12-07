@@ -17,7 +17,7 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 ## Architecture & State Management
 - Follow `docs/STATE_MANAGEMENT.md`: prefer BLoC (`flutter_bloc`) for new feature state and keep UI widgets decoupled from repositories/services.
 - Do not introduce direct network calls in unit/widget tests; use mocks or fakes.
-- If localization (`.arb`) files change, run `flutter test --no-pub --test-randomize-ordering-seed random test/l10n`.
+- If localization (`.arb`) files change, run `test/l10n` with the app-test flags above.
 
 ## Pull Requests
 - Use Conventional Commit PR titles (`fix(divine_ui): ...`, `feat(apps): ...`, `chore(ci): ...`) and link the target issue (`Closes #<N>` or `Refs #<N>`).

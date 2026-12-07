@@ -77,7 +77,7 @@
       ],
       "kind": "unit",
       "timeoutMs": 300000,
-      "command": "flutter test --no-pub --test-randomize-ordering-seed random test/l10n"
+      "command": "flutter test --no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random test/l10n"
     }
   ],
   "rules": [
