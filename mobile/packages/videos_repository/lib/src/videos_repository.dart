@@ -1000,9 +1000,11 @@ class VideosRepository {
   Future<List<VideoEvent>> getVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
+    bool apiOnly = false,
   }) => watchVideosForList(
     videoRefs,
     includeFeedShape: includeFeedShape,
+    apiOnly: apiOnly,
   ).last;
 
   /// Fetches hydrated videos from a public NIP-51 curated list via Funnelcake's
@@ -1077,12 +1079,19 @@ class VideosRepository {
   /// [relayOnly] reads every reference from the relays alone, with no
   /// Funnelcake read, fallback or counts, for a list whose contents must not
   /// reach Funnelcake in one request, such as the viewer's own private list.
+  ///
+  /// [apiOnly] reads event ids from Funnelcake alone and leaves out every
+  /// reference it does not return, coordinates included. Only Funnelcake's
+  /// copies carry its moderation labels, so a caller that must exclude
+  /// moderated videos cannot accept a relay copy.
   Stream<List<VideoEvent>> watchVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
     bool relayOnly = false,
     bool prioritizeFirstPage = false,
+    bool apiOnly = false,
   }) async* {
+    assert(!(relayOnly && apiOnly), 'relayOnly and apiOnly exclude each other');
     final refToVideo = <String, VideoEvent>{};
     List<VideoEvent> inListOrder() {
       final byVideoKey = <String, VideoEvent>{};
@@ -1125,6 +1134,10 @@ class VideosRepository {
           yield inListOrder();
         }
       }
+    }
+    if (apiOnly) {
+      yield inListOrder();
+      return;
     }
     final unanswered = [
       for (final ref in refs)
