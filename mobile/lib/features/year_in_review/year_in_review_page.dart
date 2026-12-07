@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -35,8 +36,6 @@ import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
 
-const _communityListAuthor =
-    'c4a39f1291291d452405cd8ddd798c4a29a3858c52cd0d843f1f6852cf17682e';
 const _communityListId = 'list_1794339500367';
 
 class YearInReviewEntryTile extends ConsumerWidget {
@@ -382,7 +381,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
                   title: l10n.yearInReviewCommunity,
                   onTap: () => context.push(
                     RoutePaths.curatedListByAuthorFor(
-                      pubkey: _communityListAuthor,
+                      pubkey: kHqPubkeyHex,
                       listId: _communityListId,
                     ),
                   ),
