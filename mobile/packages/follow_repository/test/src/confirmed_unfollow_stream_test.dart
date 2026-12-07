@@ -232,6 +232,59 @@ void main() {
       expect(repository.isFollowingConfirmedByRelay, isFalse);
     });
 
+    test('every network relay answering "none" leaves a cached list that '
+        'names follows unsettled', () async {
+      stubConclusiveRead(
+        () => const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 2,
+        ),
+      );
+
+      await repository.initialize();
+      await pumpEventQueue();
+
+      expect(repository.followingPubkeys, [creatorPubkey]);
+      expect(repository.isFollowingSettledByRelay, isFalse);
+    });
+
+    test('a relay copy older than the list a read adopted ends what a "none" '
+        'answer settled', () async {
+      SharedPreferences.setMockInitialValues({});
+      stubConclusiveRead(
+        () => const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
+      await repository.initialize();
+      await pumpEventQueue();
+      expect(repository.isFollowingSettledByRelay, isTrue);
+      final read = ownContactList(createdAt: 2000000100, id: 'b' * 64);
+      when(() => read.tags).thenReturn([]);
+      when(
+        () => nostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[read], timedOut: false, noRelays: false),
+      );
+      expect(await repository.refreshFollowingForFeed(), isTrue);
+      final older = ownContactList(createdAt: 2000000000, id: 'a' * 64);
+      when(() => older.tags).thenReturn([]);
+
+      contactListEvents.add(older);
+      await pumpEventQueue();
+
+      expect(repository.followingPubkeys, isEmpty);
+      expect(repository.isFollowingConfirmedByRelay, isTrue);
+      expect(repository.isFollowingSettledByRelay, isFalse);
+    });
+
     for (final (why, result) in [
       (
         'only the cache relay answered',
