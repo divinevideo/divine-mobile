@@ -7081,6 +7081,11 @@
   "settingsStorageFixProblemsSubtitle": "اپنی کلپس چیک کریں یا ایپ ڈیٹا ری سیٹ کریں",
   "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} کلپ چل نہیں سکتی} other{{count} کلپس چل نہیں سکتیں}}",
   "settingsStorageBrokenClipsSubtitle": "ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔",
+  "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} ریکارڈنگ آپ کی لائبریری میں نہیں ہے} other{{count} ریکارڈنگز آپ کی لائبریری میں نہیں ہیں}}",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} استعمال میں۔ حذف کرنے کے لیے ٹیپ کریں۔",
+  "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{{count} ریکارڈنگ حذف کریں؟} other{{count} ریکارڈنگز حذف کریں؟}}",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{کوئی کلپ یا ڈرافٹ یہ ریکارڈنگ استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیو ہے۔ حذف کرنے سے {size} خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔} other{کوئی کلپ یا ڈرافٹ یہ ریکارڈنگز استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیوز ہیں۔ حذف کرنے سے {size} خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔}}",
+  "settingsStorageRecordingsRemoved": "ریکارڈنگز حذف ہو گئیں",
   "settingsStorageChecking": "چیک ہو رہا ہے…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."

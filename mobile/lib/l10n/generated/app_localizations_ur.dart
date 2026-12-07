@@ -15334,6 +15334,49 @@ class AppLocalizationsUr extends AppLocalizations {
       'ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ریکارڈنگز آپ کی لائبریری میں نہیں ہیں',
+      one: '$count ریکارڈنگ آپ کی لائبریری میں نہیں ہے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size استعمال میں۔ حذف کرنے کے لیے ٹیپ کریں۔';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ریکارڈنگز حذف کریں؟',
+      one: '$count ریکارڈنگ حذف کریں؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'کوئی کلپ یا ڈرافٹ یہ ریکارڈنگز استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیوز ہیں۔ حذف کرنے سے $size خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔',
+      one:
+          'کوئی کلپ یا ڈرافٹ یہ ریکارڈنگ استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیو ہے۔ حذف کرنے سے $size خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'ریکارڈنگز حذف ہو گئیں';
+
+  @override
   String get settingsStorageChecking => 'چیک ہو رہا ہے…';
 
   @override

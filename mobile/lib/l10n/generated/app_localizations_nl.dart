@@ -15419,6 +15419,49 @@ class AppLocalizationsNl extends AppLocalizations {
       'Het videobestand ontbreekt. Tik om te verwijderen.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count opnames staan niet in je bibliotheek',
+      one: '$count opname staat niet in je bibliotheek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size in gebruik. Tik om te verwijderen.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count opnames verwijderen?',
+      one: '$count opname verwijderen?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Geen clip of concept gebruikt deze opnames, maar het zijn nog steeds je video\'s. Verwijderen maakt $size vrij. Dit kan niet ongedaan worden gemaakt.',
+      one:
+          'Geen clip of concept gebruikt deze opname, maar het is nog steeds je video. Verwijderen maakt $size vrij. Dit kan niet ongedaan worden gemaakt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Opnames verwijderd';
+
+  @override
   String get settingsStorageChecking => 'Controleren…';
 
   @override

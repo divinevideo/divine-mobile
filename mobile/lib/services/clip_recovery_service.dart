@@ -107,6 +107,11 @@ class ClipRecoveryService {
     caseSensitive: false,
   );
 
+  /// Whether [fileName] (a basename) is a camera recording this tool can
+  /// restore. The Storage screen keeps such files out of its routine sweep.
+  static bool isRecordingFileName(String fileName) =>
+      _recordingFileName.hasMatch(fileName);
+
   static Future<VideoMetadata> _readMetadata(String videoPath) =>
       ProVideoEditor.instance.getMetadata(EditorVideo.file(File(videoPath)));
 
@@ -237,7 +242,7 @@ class ClipRecoveryService {
       // and every package's private storage.
       await for (final entity in documents.list(followLinks: false)) {
         if (entity is! File) continue;
-        if (!_recordingFileName.hasMatch(p.basename(entity.path))) continue;
+        if (!isRecordingFileName(p.basename(entity.path))) continue;
         candidates.add(entity);
       }
     } on Object catch (error) {

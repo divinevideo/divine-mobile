@@ -15478,6 +15478,49 @@ class AppLocalizationsBg extends AppLocalizations {
       'Видеофайлът липсва. Докосни, за да го премахнеш.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записа не са в библиотеката ти',
+      one: '$count запис не е в библиотеката ти',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size се използват. Докосни, за да изтриеш.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Да се изтрият ли $count записа?',
+      one: 'Да се изтрие ли $count запис?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Нито един клип или чернова не използва тези записи, но те все още са твои видеа. Изтриването им освобождава $size. Това не може да се отмени.',
+      one:
+          'Нито един клип или чернова не използва този запис, но той все още е твое видео. Изтриването му освобождава $size. Това не може да се отмени.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Записите са изтрити';
+
+  @override
   String get settingsStorageChecking => 'Проверка…';
 
   @override

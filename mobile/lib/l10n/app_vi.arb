@@ -7081,6 +7081,11 @@
   "settingsStorageFixProblemsSubtitle": "Kiểm tra clip hoặc đặt lại dữ liệu ứng dụng",
   "settingsStorageBrokenClipsTitle": "{count} clip không phát được",
   "settingsStorageBrokenClipsSubtitle": "Thiếu tệp video. Nhấn để xóa.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} bản ghi không có trong thư viện của bạn",
+  "settingsStorageUnclaimedRecordingsSubtitle": "Đang dùng {size}. Nhấn để xóa.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "Xóa {count} bản ghi?",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{Không clip hay bản nháp nào dùng bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng {size}. Không thể hoàn tác.} other{Không clip hay bản nháp nào dùng các bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng {size}. Không thể hoàn tác.}}",
+  "settingsStorageRecordingsRemoved": "Đã xóa bản ghi",
   "settingsStorageChecking": "Đang kiểm tra…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."

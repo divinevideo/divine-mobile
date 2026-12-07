@@ -15645,6 +15645,57 @@ class AppLocalizationsPl extends AppLocalizations {
       'Brak pliku wideo. Stuknij, aby usunąć.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nagrania jest poza twoją biblioteką',
+      many: '$count nagrań jest poza twoją biblioteką',
+      few: '$count nagrania są poza twoją biblioteką',
+      one: '$count nagranie jest poza twoją biblioteką',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return 'Zajęte: $size. Stuknij, aby usunąć.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Usunąć $count nagrania?',
+      many: 'Usunąć $count nagrań?',
+      few: 'Usunąć $count nagrania?',
+      one: 'Usunąć $count nagranie?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      many:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      few:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      one:
+          'Żaden klip ani wersja robocza nie używa tego nagrania, ale to nadal twój film. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Nagrania usunięte';
+
+  @override
   String get settingsStorageChecking => 'Sprawdzanie…';
 
   @override

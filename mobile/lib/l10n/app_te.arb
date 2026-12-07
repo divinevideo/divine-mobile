@@ -8020,6 +8020,11 @@
   "settingsStorageFixProblemsSubtitle": "మీ క్లిప్‌లను తనిఖీ చేయండి లేదా యాప్ డేటాను రీసెట్ చేయండి",
   "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} క్లిప్ ప్లే కావడం లేదు} other{{count} క్లిప్‌లు ప్లే కావడం లేదు}}",
   "settingsStorageBrokenClipsSubtitle": "వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} రికార్డింగ్ మీ లైబ్రరీలో లేదు} other{{count} రికార్డింగ్‌లు మీ లైబ్రరీలో లేవు}}",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} ఉపయోగంలో ఉంది. తొలగించడానికి నొక్కండి.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{{count} రికార్డింగ్‌ను తొలగించాలా?} other{{count} రికార్డింగ్‌లను తొలగించాలా?}}",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌ను ఉపయోగించడం లేదు, కానీ ఇది ఇప్పటికీ మీ వీడియోనే. తొలగిస్తే {size} ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.} other{ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌లను ఉపయోగించడం లేదు, కానీ అవి ఇప్పటికీ మీ వీడియోలే. తొలగిస్తే {size} ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.}}",
+  "settingsStorageRecordingsRemoved": "రికార్డింగ్‌లు తొలగించబడ్డాయి",
   "settingsStorageChecking": "తనిఖీ చేస్తోంది…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."

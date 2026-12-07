@@ -7081,6 +7081,11 @@
   "settingsStorageFixProblemsSubtitle": "检查片段或重置应用数据",
   "settingsStorageBrokenClipsTitle": "{count} 个片段无法播放",
   "settingsStorageBrokenClipsSubtitle": "视频文件丢失。点按即可移除。",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} 条录像不在你的片段库中",
+  "settingsStorageUnclaimedRecordingsSubtitle": "已用 {size}。点按即可删除。",
+  "settingsStorageRemoveRecordingsConfirmTitle": "删除 {count} 条录像？",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{没有片段或草稿在用这条录像，但它仍是你的视频。删除后可腾出 {size}。此操作无法撤销。} other{没有片段或草稿在用这些录像，但它们仍是你的视频。删除后可腾出 {size}。此操作无法撤销。}}",
+  "settingsStorageRecordingsRemoved": "录像已删除",
   "settingsStorageChecking": "正在检查…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."

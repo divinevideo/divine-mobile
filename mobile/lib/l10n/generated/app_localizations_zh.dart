@@ -14453,6 +14453,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '视频文件丢失。点按即可移除。';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count 条录像不在你的片段库中';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '已用 $size。点按即可删除。';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '删除 $count 条录像？';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '没有片段或草稿在用这些录像，但它们仍是你的视频。删除后可腾出 $size。此操作无法撤销。',
+      one: '没有片段或草稿在用这条录像，但它仍是你的视频。删除后可腾出 $size。此操作无法撤销。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => '录像已删除';
+
+  @override
   String get settingsStorageChecking => '正在检查…';
 
   @override

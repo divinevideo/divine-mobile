@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/screens/settings/storage/storage_fix_problems_page.dart';
 import 'package:openvine/services/storage_management_service.dart';
+import 'package:openvine/utils/byte_size_format.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' as editor;
 
 class _MockService extends Mock implements StorageManagementService {}
@@ -130,6 +132,171 @@ void main() {
       await tester.tap(find.text(l10n.settingsStorageScanButton));
       await tester.pumpAndSettle();
 
+      expect(find.text(l10n.settingsStorageError), findsOneWidget);
+    });
+  });
+
+  group('unclaimed recordings', () {
+    const recordingBytes = 300 * 1024 * 1024;
+    const withRecordings = DocumentsUsage(
+      contentBytes: 8192,
+      orphanedFileCount: 0,
+      orphanedBytes: 0,
+      unclaimedRecordingCount: 2,
+      unclaimedRecordingBytes: recordingBytes,
+    );
+    const withoutRecordings = DocumentsUsage(
+      contentBytes: 8192,
+      orphanedFileCount: 0,
+      orphanedBytes: 0,
+    );
+
+    /// A cubit that has measured [usage], as the page does on entry.
+    Future<StorageCubit> measuredCubit(DocumentsUsage usage) async {
+      when(service.documentsUsage).thenAnswer((_) async => usage);
+      final cubit = StorageCubit(service: service);
+      addTearDown(cubit.close);
+      await cubit.loadDocumentsUsage();
+      return cubit;
+    }
+
+    Future<void> openDeleteSheet(WidgetTester tester) async {
+      await tester.tap(
+        find.text(l10n.settingsStorageUnclaimedRecordingsTitle(2)),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows no row when every recording is in the library', (
+      tester,
+    ) async {
+      final cubit = await measuredCubit(withoutRecordings);
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+
+      // Check library and Reset app data only.
+      expect(find.byType(DivineListTile), findsNWidgets(2));
+    });
+
+    testWidgets('shows how many recordings there are and their size', (
+      tester,
+    ) async {
+      final cubit = await measuredCubit(withRecordings);
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.settingsStorageUnclaimedRecordingsTitle(2)),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          l10n.settingsStorageUnclaimedRecordingsSubtitle(
+            formatByteSize(recordingBytes),
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('warns that deleting cannot be undone before deleting', (
+      tester,
+    ) async {
+      final announcements = <String>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+            message,
+          ) async {
+            if (message is Map) {
+              final data = message['data'] as Map<Object?, Object?>?;
+              final text = data?['message'];
+              if (text is String) announcements.add(text);
+            }
+            return null;
+          });
+      addTearDown(
+        () async => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      final cubit = await measuredCubit(withRecordings);
+      when(service.removeUnclaimedRecordings).thenAnswer((_) async {
+        when(
+          service.documentsUsage,
+        ).thenAnswer((_) async => withoutRecordings);
+        return recordingBytes;
+      });
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+      await openDeleteSheet(tester);
+
+      expect(
+        find.text(l10n.settingsStorageRemoveRecordingsConfirmTitle(2)),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          l10n.settingsStorageRemoveRecordingsConfirmMessage(
+            2,
+            formatByteSize(recordingBytes),
+          ),
+        ),
+        findsOneWidget,
+      );
+      final deleteButton = tester.widget<DivineButton>(
+        find.widgetWithText(DivineButton, l10n.commonDelete),
+      );
+      expect(deleteButton.type, DivineButtonType.error);
+      verifyNever(service.removeUnclaimedRecordings);
+
+      await tester.tap(find.text(l10n.commonDelete));
+      await tester.pumpAndSettle();
+
+      verify(service.removeUnclaimedRecordings).called(1);
+      expect(
+        find.text(l10n.settingsStorageUnclaimedRecordingsTitle(2)),
+        findsNothing,
+      );
+      expect(announcements, [l10n.settingsStorageRecordingsRemoved]);
+    });
+
+    testWidgets('cancelling deletes nothing', (tester) async {
+      final cubit = await measuredCubit(withRecordings);
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+      await openDeleteSheet(tester);
+      await tester.tap(find.text(l10n.settingsCancel));
+      await tester.pumpAndSettle();
+
+      verifyNever(service.removeUnclaimedRecordings);
+      expect(
+        find.text(l10n.settingsStorageUnclaimedRecordingsTitle(2)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a failed delete says so on the row', (tester) async {
+      final cubit = await measuredCubit(withRecordings);
+      when(
+        service.removeUnclaimedRecordings,
+      ).thenThrow(const FileSystemException('busy'));
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+      await openDeleteSheet(tester);
+      await tester.tap(find.text(l10n.commonDelete));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.settingsStorageUnclaimedRecordingsTitle(2)),
+        findsOneWidget,
+      );
       expect(find.text(l10n.settingsStorageError), findsOneWidget);
     });
   });

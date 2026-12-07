@@ -15355,6 +15355,49 @@ class AppLocalizationsSv extends AppLocalizations {
       'Videofilen saknas. Tryck för att ta bort.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count inspelningar finns inte i ditt bibliotek',
+      one: '$count inspelning finns inte i ditt bibliotek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size används. Tryck för att radera.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Radera $count inspelningar?',
+      one: 'Radera $count inspelning?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Inget klipp eller utkast använder de här inspelningarna, men de är fortfarande dina videor. Att radera dem frigör $size. Det går inte att ångra.',
+      one:
+          'Inget klipp eller utkast använder den här inspelningen, men den är fortfarande din video. Att radera den frigör $size. Det går inte att ångra.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Inspelningar raderade';
+
+  @override
   String get settingsStorageChecking => 'Kontrollerar…';
 
   @override

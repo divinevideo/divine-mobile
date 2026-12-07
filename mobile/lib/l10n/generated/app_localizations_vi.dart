@@ -15272,6 +15272,37 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thiếu tệp video. Nhấn để xóa.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count bản ghi không có trong thư viện của bạn';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return 'Đang dùng $size. Nhấn để xóa.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return 'Xóa $count bản ghi?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Không clip hay bản nháp nào dùng các bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng $size. Không thể hoàn tác.',
+      one:
+          'Không clip hay bản nháp nào dùng bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng $size. Không thể hoàn tác.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Đã xóa bản ghi';
+
+  @override
   String get settingsStorageChecking => 'Đang kiểm tra…';
 
   @override

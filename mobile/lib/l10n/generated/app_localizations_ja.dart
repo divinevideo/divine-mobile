@@ -14631,6 +14631,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '動画ファイルがありません。タップして削除します。';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return 'ライブラリにない録画が$count件あります';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size 使用中。タップして削除します。';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '$count件の録画を削除しますか？';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'これらの録画はどのクリップや下書きにも使われていませんが、あなたの動画です。削除すると$sizeの空きができます。元に戻すことはできません。',
+      one:
+          'この録画はどのクリップや下書きにも使われていませんが、あなたの動画です。削除すると$sizeの空きができます。元に戻すことはできません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => '録画を削除しました';
+
+  @override
   String get settingsStorageChecking => '確認中…';
 
   @override

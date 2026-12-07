@@ -319,6 +319,44 @@ void main() {
         verify: (_) => verifyNever(service.clearCaches),
       );
 
+      blocTest<StorageCubit, StorageState>(
+        'leaves recordings no row uses for their own removal',
+        setUp: () {
+          when(service.clearCaches).thenAnswer((_) async {});
+          when(service.removeOrphanedFiles).thenAnswer((_) async => 1024);
+          stubRemeasure();
+          when(service.documentsUsage).thenAnswer(
+            (_) async => const DocumentsUsage(
+              contentBytes: 8192,
+              orphanedFileCount: 0,
+              orphanedBytes: 0,
+              unclaimedRecordingCount: 2,
+              unclaimedRecordingBytes: 300,
+            ),
+          );
+        },
+        build: build,
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          cacheSizeBytes: 4096,
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: DocumentsUsage(
+            contentBytes: 8192,
+            orphanedFileCount: 3,
+            orphanedBytes: 1024,
+            unclaimedRecordingCount: 2,
+            unclaimedRecordingBytes: 300,
+          ),
+        ),
+        act: (cubit) => cubit.freeUpSpace(),
+        verify: (cubit) {
+          verifyNever(service.removeUnclaimedRecordings);
+          expect(cubit.state.freedBytes, 4096 + 1024);
+          expect(cubit.state.reclaimableBytes, 0);
+          expect(cubit.state.keptBytes, 8192 + 300);
+        },
+      );
+
       test('completing after close does not emit', () async {
         final clear = Completer<void>();
         when(service.clearCaches).thenAnswer((_) => clear.future);
@@ -482,6 +520,105 @@ void main() {
             ),
           ),
         ),
+      );
+    });
+
+    group('removeUnclaimedRecordings', () {
+      const withRecordings = DocumentsUsage(
+        contentBytes: 8192,
+        orphanedFileCount: 1,
+        orphanedBytes: 64,
+        unclaimedRecordingCount: 2,
+        unclaimedRecordingBytes: 300,
+      );
+      const withoutRecordings = DocumentsUsage(
+        contentBytes: 8192,
+        orphanedFileCount: 1,
+        orphanedBytes: 64,
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'deletes the recordings and re-measures the documents',
+        setUp: () {
+          when(
+            service.removeUnclaimedRecordings,
+          ).thenAnswer((_) async => 300);
+          when(
+            service.documentsUsage,
+          ).thenAnswer((_) async => withoutRecordings);
+        },
+        build: build,
+        seed: () => const StorageState(
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: withRecordings,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        expect: () => const [
+          StorageState(
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: withRecordings,
+            recordingsStatus: StorageRecordingsStatus.removing,
+          ),
+          StorageState(
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: withoutRecordings,
+            recordingsStatus: StorageRecordingsStatus.removing,
+          ),
+          StorageState(
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: withoutRecordings,
+            recordingsStatus: StorageRecordingsStatus.removed,
+          ),
+        ],
+        verify: (_) {
+          verify(service.removeUnclaimedRecordings).called(1);
+          verifyNever(service.removeOrphanedFiles);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'reports failure and still re-measures when deleting throws',
+        setUp: () {
+          when(
+            service.removeUnclaimedRecordings,
+          ).thenThrow(Exception('boom'));
+          when(service.documentsUsage).thenAnswer((_) async => withRecordings);
+        },
+        build: build,
+        seed: () => const StorageState(
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: withRecordings,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        errors: () => [isA<Exception>()],
+        verify: (cubit) {
+          expect(cubit.state.recordingsStatus, StorageRecordingsStatus.failure);
+          verify(service.documentsUsage).called(1);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'does nothing when no recording is unclaimed',
+        build: build,
+        seed: () => const StorageState(
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: withoutRecordings,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        expect: () => const <StorageState>[],
+        verify: (_) => verifyNever(service.removeUnclaimedRecordings),
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'ignores a second request while one is running',
+        build: build,
+        seed: () => const StorageState(
+          documentsUsage: withRecordings,
+          recordingsStatus: StorageRecordingsStatus.removing,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        expect: () => const <StorageState>[],
+        verify: (_) => verifyNever(service.removeUnclaimedRecordings),
       );
     });
 

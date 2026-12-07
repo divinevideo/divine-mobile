@@ -15419,6 +15419,49 @@ class AppLocalizationsEn extends AppLocalizations {
       'The video file is missing. Tap to remove.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recordings aren\'t in your library',
+      one: '$count recording isn\'t in your library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size in use. Tap to delete.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete $count recordings?',
+      one: 'Delete $count recording?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'No clip or draft uses these recordings, but they\'re still your videos. Deleting them frees up $size. This can\'t be undone.',
+      one:
+          'No clip or draft uses this recording, but it\'s still your video. Deleting it frees up $size. This can\'t be undone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Recordings deleted';
+
+  @override
   String get settingsStorageChecking => 'Checking…';
 
   @override

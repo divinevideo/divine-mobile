@@ -15,6 +15,7 @@ import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/storage_footprint.dart';
 import 'package:openvine/services/c2pa_debris_janitor.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/clip_recovery_service.dart';
 import 'package:openvine/services/temp_render_janitor.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -110,14 +111,19 @@ class CacheUsage extends Equatable {
 /// recordings, drafts, renders, stills, and sounds. [contentBytes] is what a
 /// clip, draft, pending upload, or sound-library entry still owns; the
 /// orphaned figures are media files nothing points at any more, which the
-/// Storage screen can remove (#7641). The two add up to everything under the
-/// directory except the regenerable caches [CacheUsage] already covers.
+/// Storage screen can remove (#7641). Camera recordings nothing points at are
+/// counted apart, as unclaimed recordings: Developer Options → Clip recovery
+/// can still bring them back, so they are never removed alongside the
+/// orphans. Together the three add up to everything under the directory
+/// except the regenerable caches [CacheUsage] already covers.
 class DocumentsUsage extends Equatable {
   /// Creates a documents usage breakdown.
   const DocumentsUsage({
     required this.contentBytes,
     required this.orphanedFileCount,
     required this.orphanedBytes,
+    this.unclaimedRecordingCount = 0,
+    this.unclaimedRecordingBytes = 0,
   });
 
   /// Empty usage for initial UI state.
@@ -134,17 +140,33 @@ class DocumentsUsage extends Equatable {
 
   /// Media files under the documents root that no clip, draft, or pending
   /// upload references and that are old enough not to belong to an in-flight
-  /// render.
+  /// render. Camera recordings are not among them; see
+  /// [unclaimedRecordingCount].
   final int orphanedFileCount;
 
   /// Bytes held by the orphaned files.
   final int orphanedBytes;
 
+  /// Camera recordings (`VID_*.mp4`) that no clip, draft, or pending upload
+  /// references, typically because the database lost their rows. Clip
+  /// recovery can rebuild those rows, so only an explicit, separately
+  /// confirmed removal deletes them.
+  final int unclaimedRecordingCount;
+
+  /// Bytes held by the unclaimed recordings.
+  final int unclaimedRecordingBytes;
+
   /// Everything under the documents directory that is not a regenerable cache.
-  int get totalBytes => contentBytes + orphanedBytes;
+  int get totalBytes => contentBytes + orphanedBytes + unclaimedRecordingBytes;
 
   @override
-  List<Object?> get props => [contentBytes, orphanedFileCount, orphanedBytes];
+  List<Object?> get props => [
+    contentBytes,
+    orphanedFileCount,
+    orphanedBytes,
+    unclaimedRecordingCount,
+    unclaimedRecordingBytes,
+  ];
 }
 
 class _DirectorySize {
@@ -165,14 +187,24 @@ class _DocumentsFile {
 }
 
 /// One pass over the documents root: what the user's content holds and which
-/// files no row references.
+/// files no row references, with the camera's own recordings kept apart.
 class _DocumentsScan {
-  const _DocumentsScan({required this.contentBytes, required this.orphans});
+  const _DocumentsScan({
+    required this.contentBytes,
+    required this.orphans,
+    required this.recordings,
+  });
 
   final int contentBytes;
   final List<_DocumentsFile> orphans;
+  final List<_DocumentsFile> recordings;
 
-  int get orphanedBytes => orphans.fold(0, (sum, file) => sum + file.bytes);
+  int get orphanedBytes => _sum(orphans);
+
+  int get recordingBytes => _sum(recordings);
+
+  static int _sum(List<_DocumentsFile> files) =>
+      files.fold(0, (sum, file) => sum + file.bytes);
 }
 
 /// Clears re-downloadable / regenerable media caches, measures and sweeps the
@@ -190,7 +222,9 @@ class _DocumentsScan {
 /// the abandoned, interrupted, and failed renders that were unreachable from
 /// every other screen. A file younger than [orphanGraceAge] is never swept,
 /// so a render still being written is safe even though its row does not
-/// exist yet.
+/// exist yet. Camera recordings nothing references are left out: only
+/// [removeUnclaimedRecordings] deletes them, because Clip recovery can still
+/// restore them to the library.
 ///
 /// `docs/STORAGE_MANAGEMENT.md` lists every Storage action with what it
 /// removes and what it leaves alone.
@@ -425,31 +459,54 @@ class StorageManagementService {
       contentBytes: scan.contentBytes,
       orphanedFileCount: scan.orphans.length,
       orphanedBytes: scan.orphanedBytes,
+      unclaimedRecordingCount: scan.recordings.length,
+      unclaimedRecordingBytes: scan.recordingBytes,
     );
   }
 
   /// Deletes every orphaned file [documentsUsage] would report, re-running the
   /// scan first so a file that gained a row since the last measurement is
   /// re-checked and kept. That reference check is taken once before the delete
-  /// pass, not per file. Returns the bytes freed.
+  /// pass, not per file. Unclaimed camera recordings are kept; see
+  /// [removeUnclaimedRecordings]. Returns the bytes freed.
   Future<int> removeOrphanedFiles() async {
     final scan = await _scanDocuments();
+    return _deleteAll(scan.orphans, kind: 'orphaned file');
+  }
+
+  /// Deletes the camera recordings no clip, draft or pending upload
+  /// references, re-running the scan first like [removeOrphanedFiles].
+  ///
+  /// Kept apart from the routine sweep because Developer Options → Clip
+  /// recovery can rebuild library rows for exactly these files: removing them
+  /// is permanent, so the Storage screen asks separately and says so. Returns
+  /// the bytes freed.
+  Future<int> removeUnclaimedRecordings() async {
+    final scan = await _scanDocuments();
+    return _deleteAll(scan.recordings, kind: 'unclaimed recording');
+  }
+
+  /// Deletes [files], logging and skipping any that fail. Returns the bytes
+  /// freed.
+  Future<int> _deleteAll(
+    List<_DocumentsFile> files, {
+    required String kind,
+  }) async {
     var freed = 0;
-    for (final orphan in scan.orphans) {
+    for (final file in files) {
       try {
-        await orphan.file.delete();
-        freed += orphan.bytes;
+        await file.file.delete();
+        freed += file.bytes;
       } on Object catch (error) {
         Log.warning(
-          '$_logName: deleting orphaned ${orphan.file.path} failed: $error',
+          '$_logName: deleting $kind ${file.file.path} failed: $error',
           name: _logName,
           category: LogCategory.system,
         );
       }
     }
     Log.info(
-      '$_logName: removed ${scan.orphans.length} orphaned file(s), '
-      '$freed bytes',
+      '$_logName: removed ${files.length} $kind(s), $freed bytes',
       name: _logName,
       category: LogCategory.system,
     );
@@ -683,7 +740,11 @@ class StorageManagementService {
   Future<_DocumentsScan> _scanDocuments() async {
     final docs = await _documentsDirectoryProvider();
     if (!docs.existsSync()) {
-      return const _DocumentsScan(contentBytes: 0, orphans: []);
+      return const _DocumentsScan(
+        contentBytes: 0,
+        orphans: [],
+        recordings: [],
+      );
     }
     // Pending uploads store the absolute path they were created with, and iOS
     // moves the container on every update — so protect by basename, the same
@@ -724,14 +785,21 @@ class StorageManagementService {
       candidates.map((file) => file.name).toSet(),
     );
     final orphans = <_DocumentsFile>[];
+    final recordings = <_DocumentsFile>[];
     for (final candidate in candidates) {
       if (referenced.contains(candidate.name)) {
         contentBytes += candidate.bytes;
+      } else if (ClipRecoveryService.isRecordingFileName(candidate.name)) {
+        recordings.add(candidate);
       } else {
         orphans.add(candidate);
       }
     }
-    return _DocumentsScan(contentBytes: contentBytes, orphans: orphans);
+    return _DocumentsScan(
+      contentBytes: contentBytes,
+      orphans: orphans,
+      recordings: recordings,
+    );
   }
 
   /// Whether [file] is media the sweep may remove once no row claims it.

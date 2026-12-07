@@ -1,5 +1,6 @@
 // ABOUTME: Settings "Fix problems" screen under Storage — checks the clip
-// ABOUTME: library for clips that lost their video, and resets app data.
+// ABOUTME: library for clips that lost their video, deletes recordings no clip
+// ABOUTME: uses, and resets app data.
 
 import 'dart:async';
 
@@ -38,8 +39,16 @@ class StorageFixProblemsPage extends ConsumerWidget {
     final recoverAllCaches = ref.watch(recoverAllCachesProvider);
     return BlocProvider(
       key: ValueKey((service, recoverAllCaches)),
-      create: (_) =>
-          StorageCubit(service: service, recoverAllCaches: recoverAllCaches),
+      create: (_) {
+        final cubit = StorageCubit(
+          service: service,
+          recoverAllCaches: recoverAllCaches,
+        );
+        // Finds the recordings no clip or draft uses, which this page offers
+        // to delete.
+        unawaited(cubit.loadDocumentsUsage());
+        return cubit;
+      },
       child: const StorageFixProblemsView(),
     );
   }
@@ -73,6 +82,11 @@ class StorageFixProblemsView extends StatelessWidget {
           ),
           BlocListener<StorageCubit, StorageState>(
             listenWhen: (prev, curr) =>
+                prev.recordingsStatus != curr.recordingsStatus,
+            listener: _announceRecordings,
+          ),
+          BlocListener<StorageCubit, StorageState>(
+            listenWhen: (prev, curr) =>
                 prev.recoveryStatus != curr.recoveryStatus,
             listener: _announceReset,
           ),
@@ -86,12 +100,25 @@ class StorageFixProblemsView extends StatelessWidget {
                 top: 8,
                 bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
               ),
-              children: const [_CheckLibraryTile(), _ResetAppDataTile()],
+              children: const [
+                _CheckLibraryTile(),
+                _UnclaimedRecordingsTile(),
+                _ResetAppDataTile(),
+              ],
             ),
           ),
         ),
       ),
     );
+  }
+
+  void _announceRecordings(BuildContext context, StorageState state) {
+    final l10n = context.l10n;
+    announceStorageStatus(context, switch (state.recordingsStatus) {
+      StorageRecordingsStatus.removed => l10n.settingsStorageRecordingsRemoved,
+      StorageRecordingsStatus.failure => l10n.settingsStorageError,
+      _ => null,
+    });
   }
 
   void _announceReset(BuildContext context, StorageState state) {
@@ -153,6 +180,65 @@ class _CheckLibraryTile extends StatelessWidget {
             : () => context.read<StorageCubit>().scanLibrary(),
       ),
     );
+  }
+}
+
+/// Camera recordings no clip, draft or upload uses any more, usually because
+/// the library lost track of them. Shown only when there are some.
+///
+/// "Free up space" leaves them alone: Developer Options → Clip recovery can
+/// still bring them back, so deleting them is permanent in a way the routine
+/// clear is not, and the confirmation says so.
+class _UnclaimedRecordingsTile extends StatelessWidget {
+  const _UnclaimedRecordingsTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final count = context.select(
+      (StorageCubit c) => c.state.documentsUsage.unclaimedRecordingCount,
+    );
+    final bytes = context.select(
+      (StorageCubit c) => c.state.documentsUsage.unclaimedRecordingBytes,
+    );
+    final status = context.select(
+      (StorageCubit c) => c.state.recordingsStatus,
+    );
+    if (count == 0) return const SizedBox.shrink();
+
+    return DivineListTile(
+      icon: DivineIconName.camera,
+      title: l10n.settingsStorageUnclaimedRecordingsTitle(count),
+      subtitle: status == StorageRecordingsStatus.failure
+          ? l10n.settingsStorageError
+          : l10n.settingsStorageUnclaimedRecordingsSubtitle(
+              formatByteSize(bytes),
+            ),
+      trailingIcon: null,
+      onTap: status == StorageRecordingsStatus.removing
+          ? null
+          : () => _confirmDelete(context, count, bytes),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    int count,
+    int bytes,
+  ) async {
+    final l10n = context.l10n;
+    final cubit = context.read<StorageCubit>();
+    final confirmed = await confirmStorageAction(
+      context,
+      title: l10n.settingsStorageRemoveRecordingsConfirmTitle(count),
+      message: l10n.settingsStorageRemoveRecordingsConfirmMessage(
+        count,
+        formatByteSize(bytes),
+      ),
+      confirmLabel: l10n.commonDelete,
+      cubit: cubit,
+    );
+    if (confirmed) await cubit.removeUnclaimedRecordings();
   }
 }
 

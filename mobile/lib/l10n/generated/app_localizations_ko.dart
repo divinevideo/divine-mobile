@@ -14653,6 +14653,37 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '동영상 파일이 없습니다. 탭하여 삭제하세요.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '라이브러리에 없는 녹화 $count개';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size 사용 중. 탭하여 삭제하세요.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '녹화 $count개를 삭제할까요?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '이 녹화들을 쓰는 클립이나 초안은 없지만, 여전히 내 동영상이에요. 삭제하면 공간이 $size 늘어나요. 되돌릴 수 없어요.',
+      one:
+          '이 녹화를 쓰는 클립이나 초안은 없지만, 여전히 내 동영상이에요. 삭제하면 공간이 $size 늘어나요. 되돌릴 수 없어요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => '녹화를 삭제했어요';
+
+  @override
   String get settingsStorageChecking => '확인 중…';
 
   @override

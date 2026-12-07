@@ -15489,6 +15489,53 @@ class AppLocalizationsPt extends AppLocalizations {
       'O arquivo de vídeo sumiu. Toque para remover.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count gravações não estão na sua biblioteca',
+      many: '$count gravações não estão na sua biblioteca',
+      one: '$count gravação não está na sua biblioteca',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size em uso. Toque para excluir.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Excluir $count gravações?',
+      many: 'Excluir $count gravações?',
+      one: 'Excluir $count gravação?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Nenhum clipe ou rascunho usa estas gravações, mas elas ainda são vídeos seus. Excluir libera $size. Não dá para desfazer.',
+      many:
+          'Nenhum clipe ou rascunho usa estas gravações, mas elas ainda são vídeos seus. Excluir libera $size. Não dá para desfazer.',
+      one:
+          'Nenhum clipe ou rascunho usa esta gravação, mas ela ainda é um vídeo seu. Excluir libera $size. Não dá para desfazer.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Gravações excluídas';
+
+  @override
   String get settingsStorageChecking => 'Verificando…';
 
   @override

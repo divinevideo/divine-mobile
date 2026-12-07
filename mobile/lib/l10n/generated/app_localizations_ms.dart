@@ -15326,6 +15326,37 @@ class AppLocalizationsMs extends AppLocalizations {
       'Fail video tiada. Ketik untuk mengalih keluar.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count rakaman tiada dalam pustaka anda';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size digunakan. Ketik untuk memadam.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return 'Padam $count rakaman?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Tiada klip atau draf yang menggunakan rakaman-rakaman ini, tetapi semuanya masih video anda. Memadamnya membebaskan $size. Ini tidak boleh dibuat asal.',
+      one:
+          'Tiada klip atau draf yang menggunakan rakaman ini, tetapi ia masih video anda. Memadamnya membebaskan $size. Ini tidak boleh dibuat asal.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Rakaman dipadam';
+
+  @override
   String get settingsStorageChecking => 'Menyemak…';
 
   @override

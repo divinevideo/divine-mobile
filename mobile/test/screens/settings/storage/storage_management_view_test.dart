@@ -120,6 +120,32 @@ void main() {
       );
     });
 
+    testWidgets('counts recordings no clip uses as content, not as freeable', (
+      tester,
+    ) async {
+      when(service.documentsUsage).thenAnswer(
+        (_) async => const DocumentsUsage(
+          contentBytes: 5 * _mb,
+          orphanedFileCount: 2,
+          orphanedBytes: _mb,
+          unclaimedRecordingCount: 1,
+          unclaimedRecordingBytes: 2 * _mb,
+        ),
+      );
+      final cubit = await loadedCubit();
+
+      await tester.pumpWidget(wrap(cubit));
+      await tester.pumpAndSettle();
+
+      // 3 MB of cache + 5 MB of content + 1 MB of leftovers + 2 MB recording.
+      expect(find.text('11 MB'), findsOneWidget);
+      expect(find.text('7.0 MB'), findsOneWidget);
+      expect(
+        find.text(l10n.settingsStorageFreeUpButton('4.0 MB')),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the bar splits its width between content and the rest', (
       tester,
     ) async {

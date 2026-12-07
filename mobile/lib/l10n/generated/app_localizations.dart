@@ -25834,6 +25834,36 @@ abstract class AppLocalizations {
   /// **'The video file is missing. Tap to remove.'**
   String get settingsStorageBrokenClipsSubtitle;
 
+  /// Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} recording isn\'t in your library} other{{count} recordings aren\'t in your library}}'**
+  String settingsStorageUnclaimedRecordingsTitle(int count);
+
+  /// Subtitle of that row: how much space the recordings take up, and that tapping deletes them.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} in use. Tap to delete.'**
+  String settingsStorageUnclaimedRecordingsSubtitle(String size);
+
+  /// Title of the confirmation sheet before deleting the camera recordings no clip or draft uses.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete {count} recording?} other{Delete {count} recordings?}}'**
+  String settingsStorageRemoveRecordingsConfirmTitle(int count);
+
+  /// Body of that confirmation sheet. Says the recordings are still the user's videos, how much space deleting them frees, and that it is permanent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No clip or draft uses this recording, but it\'s still your video. Deleting it frees up {size}. This can\'t be undone.} other{No clip or draft uses these recordings, but they\'re still your videos. Deleting them frees up {size}. This can\'t be undone.}}'**
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size);
+
+  /// Accessibility announcement after the recordings no clip or draft uses are deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings deleted'**
+  String get settingsStorageRecordingsRemoved;
+
   /// Shown while the clip library is being checked.
   ///
   /// In en, this message translates to:

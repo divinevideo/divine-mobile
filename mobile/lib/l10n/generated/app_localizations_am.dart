@@ -14987,6 +14987,49 @@ class AppLocalizationsAm extends AppLocalizations {
       'የቪዲዮ ፋይሉ የለም። ለማስወገድ መታ ያድርጉ።';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች በቤተ-መጻሕፍትዎ ውስጥ የሉም',
+      one: '$count ቅጂ በቤተ-መጻሕፍትዎ ውስጥ የለም',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ጥቅም ላይ ውሏል። ለመሰረዝ መታ ያድርጉ።';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች ይሰረዙ?',
+      one: '$count ቅጂ ይሰረዝ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'እነዚህን ቅጂዎች ምንም ክሊፕ ወይም ረቂቅ አይጠቀማቸውም፣ ግን አሁንም የእርስዎ ቪዲዮዎች ናቸው። መሰረዛቸው $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+      one:
+          'ይህን ቅጂ ምንም ክሊፕ ወይም ረቂቅ አይጠቀመውም፣ ግን አሁንም የእርስዎ ቪዲዮ ነው። መሰረዙ $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'ቅጂዎቹ ተሰርዘዋል';
+
+  @override
   String get settingsStorageChecking => 'በመፈተሽ ላይ…';
 
   @override

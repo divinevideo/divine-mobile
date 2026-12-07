@@ -7081,6 +7081,11 @@
   "settingsStorageFixProblemsSubtitle": "Semak klip anda atau set semula data apl",
   "settingsStorageBrokenClipsTitle": "{count} klip tidak dapat dimainkan",
   "settingsStorageBrokenClipsSubtitle": "Fail video tiada. Ketik untuk mengalih keluar.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} rakaman tiada dalam pustaka anda",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} digunakan. Ketik untuk memadam.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "Padam {count} rakaman?",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{Tiada klip atau draf yang menggunakan rakaman ini, tetapi ia masih video anda. Memadamnya membebaskan {size}. Ini tidak boleh dibuat asal.} other{Tiada klip atau draf yang menggunakan rakaman-rakaman ini, tetapi semuanya masih video anda. Memadamnya membebaskan {size}. Ini tidak boleh dibuat asal.}}",
+  "settingsStorageRecordingsRemoved": "Rakaman dipadam",
   "settingsStorageChecking": "Menyemak…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."

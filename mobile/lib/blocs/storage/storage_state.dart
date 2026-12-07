@@ -49,6 +49,21 @@ enum StorageFreeUpStatus {
   failure,
 }
 
+/// Lifecycle of removing the camera recordings no clip or draft uses.
+enum StorageRecordingsStatus {
+  /// Nothing in flight.
+  idle,
+
+  /// Deleting the recordings and re-measuring.
+  removing,
+
+  /// Finished. Distinct from [idle] so the UI can confirm the result once.
+  removed,
+
+  /// Deleting failed. The usage was still re-measured.
+  failure,
+}
+
 /// Lifecycle of the clip-library audit section.
 enum StorageLibraryStatus {
   /// Not scanned yet.
@@ -122,6 +137,7 @@ class StorageState extends Equatable {
     this.documentsUsage = DocumentsUsage.empty,
     this.freeUpStatus = StorageFreeUpStatus.idle,
     this.freedBytes = 0,
+    this.recordingsStatus = StorageRecordingsStatus.idle,
     this.libraryStatus = StorageLibraryStatus.idle,
     this.brokenClips = const [],
     this.recoveryStatus = StorageRecoveryStatus.idle,
@@ -183,7 +199,16 @@ class StorageState extends Equatable {
   int get totalUsageBytes => cacheSizeBytes + documentsUsage.totalBytes;
 
   /// What "Free up space" can release: the caches and the leftover files.
+  /// Unclaimed recordings are not part of it.
   int get reclaimableBytes => cacheSizeBytes + documentsUsage.orphanedBytes;
+
+  /// What "Free up space" leaves alone: the user's content, including the
+  /// camera recordings no clip or draft uses any more.
+  int get keptBytes =>
+      documentsUsage.contentBytes + documentsUsage.unclaimedRecordingBytes;
+
+  /// Lifecycle of removing the unclaimed camera recordings.
+  final StorageRecordingsStatus recordingsStatus;
 
   /// Lifecycle of the clip-library audit section.
   final StorageLibraryStatus libraryStatus;
@@ -215,6 +240,7 @@ class StorageState extends Equatable {
     DocumentsUsage? documentsUsage,
     StorageFreeUpStatus? freeUpStatus,
     int? freedBytes,
+    StorageRecordingsStatus? recordingsStatus,
     StorageLibraryStatus? libraryStatus,
     List<DivineVideoClip>? brokenClips,
     StorageRecoveryStatus? recoveryStatus,
@@ -234,6 +260,7 @@ class StorageState extends Equatable {
       documentsUsage: documentsUsage ?? this.documentsUsage,
       freeUpStatus: freeUpStatus ?? this.freeUpStatus,
       freedBytes: freedBytes ?? this.freedBytes,
+      recordingsStatus: recordingsStatus ?? this.recordingsStatus,
       libraryStatus: libraryStatus ?? this.libraryStatus,
       brokenClips: brokenClips ?? this.brokenClips,
       recoveryStatus: recoveryStatus ?? this.recoveryStatus,
@@ -256,6 +283,7 @@ class StorageState extends Equatable {
     documentsUsage,
     freeUpStatus,
     freedBytes,
+    recordingsStatus,
     libraryStatus,
     brokenClips,
     recoveryStatus,

@@ -15687,6 +15687,50 @@ class AppLocalizationsTe extends AppLocalizations {
       'వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count రికార్డింగ్‌లు మీ లైబ్రరీలో లేవు',
+      one: '$count రికార్డింగ్ మీ లైబ్రరీలో లేదు',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ఉపయోగంలో ఉంది. తొలగించడానికి నొక్కండి.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count రికార్డింగ్‌లను తొలగించాలా?',
+      one: '$count రికార్డింగ్‌ను తొలగించాలా?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌లను ఉపయోగించడం లేదు, కానీ అవి ఇప్పటికీ మీ వీడియోలే. తొలగిస్తే $size ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.',
+      one:
+          'ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌ను ఉపయోగించడం లేదు, కానీ ఇది ఇప్పటికీ మీ వీడియోనే. తొలగిస్తే $size ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved =>
+      'రికార్డింగ్‌లు తొలగించబడ్డాయి';
+
+  @override
   String get settingsStorageChecking => 'తనిఖీ చేస్తోంది…';
 
   @override

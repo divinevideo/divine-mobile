@@ -15644,6 +15644,53 @@ class AppLocalizationsRo extends AppLocalizations {
       'Lipsește fișierul video. Atinge pentru a-l elimina.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de înregistrări nu sunt în biblioteca ta',
+      few: '$count înregistrări nu sunt în biblioteca ta',
+      one: '$count înregistrare nu e în biblioteca ta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size utilizați. Atinge pentru a șterge.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ștergi $count de înregistrări?',
+      few: 'Ștergi $count înregistrări?',
+      one: 'Ștergi $count înregistrare?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Niciun clip sau schiță nu folosește aceste înregistrări, dar sunt tot videoclipurile tale. Ștergerea eliberează $size. Nu poate fi anulată.',
+      few:
+          'Niciun clip sau schiță nu folosește aceste înregistrări, dar sunt tot videoclipurile tale. Ștergerea eliberează $size. Nu poate fi anulată.',
+      one:
+          'Niciun clip sau schiță nu folosește această înregistrare, dar e tot videoclipul tău. Ștergerea eliberează $size. Nu poate fi anulată.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Înregistrări șterse';
+
+  @override
   String get settingsStorageChecking => 'Se verifică…';
 
   @override

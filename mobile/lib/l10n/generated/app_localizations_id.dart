@@ -15231,6 +15231,37 @@ class AppLocalizationsId extends AppLocalizations {
       'File video hilang. Ketuk untuk menghapus.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count rekaman tidak ada di pustakamu';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size terpakai. Ketuk untuk menghapus.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return 'Hapus $count rekaman?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Tidak ada klip atau draf yang memakai rekaman-rekaman ini, tapi semuanya tetap videomu. Menghapusnya membebaskan $size. Ini tidak bisa dibatalkan.',
+      one:
+          'Tidak ada klip atau draf yang memakai rekaman ini, tapi ini tetap videomu. Menghapusnya membebaskan $size. Ini tidak bisa dibatalkan.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Rekaman dihapus';
+
+  @override
   String get settingsStorageChecking => 'Memeriksa…';
 
   @override

@@ -15258,6 +15258,37 @@ class AppLocalizationsTr extends AppLocalizations {
       'Video dosyası eksik. Kaldırmak için dokun.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count kayıt kütüphanende yok';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size kullanımda. Silmek için dokun.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '$count kayıt silinsin mi?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Hiçbir klip ya da taslak bu kayıtları kullanmıyor ama hâlâ senin videoların. Silmek $size yer açar. Bu geri alınamaz.',
+      one:
+          'Hiçbir klip ya da taslak bu kaydı kullanmıyor ama hâlâ senin videon. Silmek $size yer açar. Bu geri alınamaz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Kayıtlar silindi';
+
+  @override
   String get settingsStorageChecking => 'Kontrol ediliyor…';
 
   @override

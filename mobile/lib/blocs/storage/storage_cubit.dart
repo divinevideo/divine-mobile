@@ -201,7 +201,8 @@ class StorageCubit extends Cubit<StorageState>
 
   /// Clears the caches and deletes the leftover files [loadDocumentsUsage]
   /// found, then re-measures both so the readout shows what was actually
-  /// freed. Neither touches a clip, draft or pending upload.
+  /// freed. Neither touches a clip, draft, pending upload or unclaimed camera
+  /// recording.
   Future<void> freeUpSpace() async {
     if (state.freeUpStatus == StorageFreeUpStatus.freeing) return;
     final before = state.reclaimableBytes;
@@ -224,6 +225,33 @@ class StorageCubit extends Cubit<StorageState>
             ? StorageFreeUpStatus.freed
             : StorageFreeUpStatus.failure,
         freedBytes: freed < 0 ? 0 : freed,
+      ),
+    );
+  }
+
+  /// Deletes the camera recordings no clip, draft or pending upload uses, then
+  /// re-measures the documents directory.
+  ///
+  /// Kept out of [freeUpSpace]: Clip recovery can still restore these
+  /// recordings, so removing them is a separate, explicit choice.
+  Future<void> removeUnclaimedRecordings() async {
+    if (state.recordingsStatus == StorageRecordingsStatus.removing) return;
+    if (state.documentsUsage.unclaimedRecordingCount == 0) return;
+    emit(state.copyWith(recordingsStatus: StorageRecordingsStatus.removing));
+    var succeeded = true;
+    try {
+      await _service.removeUnclaimedRecordings();
+    } catch (error, stackTrace) {
+      addError(error, stackTrace);
+      succeeded = false;
+    }
+    // Re-measure after a failure too: some recordings may be gone already.
+    await _measureDocuments();
+    emitIfOpen(
+      state.copyWith(
+        recordingsStatus: succeeded
+            ? StorageRecordingsStatus.removed
+            : StorageRecordingsStatus.failure,
       ),
     );
   }

@@ -174,9 +174,7 @@ class _UsageOverview extends StatelessWidget {
     final colors = context.vineColors;
     final measured = context.select((StorageCubit c) => c.state.usageMeasured);
     final total = context.select((StorageCubit c) => c.state.totalUsageBytes);
-    final contentBytes = context.select(
-      (StorageCubit c) => c.state.documentsUsage.contentBytes,
-    );
+    final contentBytes = context.select((StorageCubit c) => c.state.keptBytes);
     final reclaimable = context.select(
       (StorageCubit c) => c.state.reclaimableBytes,
     );

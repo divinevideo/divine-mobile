@@ -15376,6 +15376,65 @@ class AppLocalizationsAr extends AppLocalizations {
       'ملف الفيديو مفقود. انقر لإزالته.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تسجيل ليست في مكتبتك',
+      many: '$count تسجيلًا ليست في مكتبتك',
+      few: '$count تسجيلات ليست في مكتبتك',
+      two: 'تسجيلان ليسا في مكتبتك',
+      one: 'تسجيل واحد ليس في مكتبتك',
+      zero: 'لا توجد تسجيلات خارج مكتبتك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size قيد الاستخدام. انقر للحذف.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'حذف $count تسجيل؟',
+      many: 'حذف $count تسجيلًا؟',
+      few: 'حذف $count تسجيلات؟',
+      two: 'حذف تسجيلين؟',
+      one: 'حذف تسجيل واحد؟',
+      zero: 'حذف التسجيلات؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات، لكنها لا تزال من فيديوهاتك. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+      many:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات، لكنها لا تزال من فيديوهاتك. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+      few:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات، لكنها لا تزال من فيديوهاتك. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+      two:
+          'لا يستخدم أي مقطع أو مسودة هذين التسجيلين، لكنهما لا يزالان من فيديوهاتك. حذفهما يحرر $size، ولا يمكن التراجع عنه.',
+      one:
+          'لا يستخدم أي مقطع أو مسودة هذا التسجيل، لكنه لا يزال فيديو خاصًا بك. حذفه يحرر $size، ولا يمكن التراجع عنه.',
+      zero:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'تم حذف التسجيلات';
+
+  @override
   String get settingsStorageChecking => 'جارٍ الفحص…';
 
   @override

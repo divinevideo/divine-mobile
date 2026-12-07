@@ -12787,6 +12787,51 @@
   "@settingsStorageBrokenClipsSubtitle": {
     "description": "Subtitle of the warning row for clips that lost their video file. Tapping the row offers to remove them."
   },
+  "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} recording isn't in your library} other{{count} recordings aren't in your library}}",
+  "@settingsStorageUnclaimedRecordingsTitle": {
+    "description": "Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} in use. Tap to delete.",
+  "@settingsStorageUnclaimedRecordingsSubtitle": {
+    "description": "Subtitle of that row: how much space the recordings take up, and that tapping deletes them.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "120 MB"
+      }
+    }
+  },
+  "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{Delete {count} recording?} other{Delete {count} recordings?}}",
+  "@settingsStorageRemoveRecordingsConfirmTitle": {
+    "description": "Title of the confirmation sheet before deleting the camera recordings no clip or draft uses.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{No clip or draft uses this recording, but it's still your video. Deleting it frees up {size}. This can't be undone.} other{No clip or draft uses these recordings, but they're still your videos. Deleting them frees up {size}. This can't be undone.}}",
+  "@settingsStorageRemoveRecordingsConfirmMessage": {
+    "description": "Body of that confirmation sheet. Says the recordings are still the user's videos, how much space deleting them frees, and that it is permanent.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String",
+        "example": "120 MB"
+      }
+    }
+  },
+  "settingsStorageRecordingsRemoved": "Recordings deleted",
+  "@settingsStorageRecordingsRemoved": {
+    "description": "Accessibility announcement after the recordings no clip or draft uses are deleted."
+  },
   "settingsStorageChecking": "Checking…",
   "@settingsStorageChecking": {
     "description": "Shown while the clip library is being checked."

@@ -15584,6 +15584,53 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le fichier vidéo est introuvable. Touche pour le supprimer.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count enregistrements ne sont pas dans ta bibliothèque',
+      many: '$count enregistrements ne sont pas dans ta bibliothèque',
+      one: '$count enregistrement n\'est pas dans ta bibliothèque',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size utilisés. Touche pour supprimer.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Supprimer $count enregistrements ?',
+      many: 'Supprimer $count enregistrements ?',
+      one: 'Supprimer $count enregistrement ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Aucun clip ni brouillon n\'utilise ces enregistrements, mais ce sont toujours tes vidéos. Les supprimer libère $size. C\'est irréversible.',
+      many:
+          'Aucun clip ni brouillon n\'utilise ces enregistrements, mais ce sont toujours tes vidéos. Les supprimer libère $size. C\'est irréversible.',
+      one:
+          'Aucun clip ni brouillon n\'utilise cet enregistrement, mais c\'est toujours ta vidéo. Le supprimer libère $size. C\'est irréversible.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Enregistrements supprimés';
+
+  @override
   String get settingsStorageChecking => 'Vérification…';
 
   @override

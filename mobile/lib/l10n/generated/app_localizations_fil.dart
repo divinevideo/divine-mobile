@@ -15469,6 +15469,49 @@ class AppLocalizationsFil extends AppLocalizations {
       'Nawawala ang video file. I-tap para alisin.';
 
   @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recording ang wala sa library mo',
+      one: '$count recording ang wala sa library mo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ang ginagamit. I-tap para burahin.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Burahin ang $count recording?',
+      one: 'Burahin ang $count recording?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Walang clip o draft na gumagamit ng mga recording na ito, pero mga video mo pa rin sila. Mapapalaya ang $size kapag binura. Hindi na ito maibabalik.',
+      one:
+          'Walang clip o draft na gumagamit ng recording na ito, pero video mo pa rin ito. Mapapalaya ang $size kapag binura. Hindi na ito maibabalik.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Nabura na ang mga recording';
+
+  @override
   String get settingsStorageChecking => 'Sinusuri…';
 
   @override
