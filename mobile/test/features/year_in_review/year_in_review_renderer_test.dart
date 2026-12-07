@@ -148,27 +148,80 @@ void main() {
     );
 
     test(
-      'stops the soundtrack when the first highlight starts',
+      'fades louder intro music out before clips and keeps the closing card silent',
       () async {
         editor.sourceDuration = AppConstants.maxFeedPlaybackDuration;
         await renderer.render(
-          request([for (var rank = 10; rank >= 1; rank--) clip(rank)]),
+          request([
+            for (var rank = 10; rank >= 1; rank--)
+              clip(rank, includeAudio: true),
+          ]),
         );
 
         final export = editor.tasks.single;
         expect(export.enableAudio, isTrue);
         final music = export.audioTracks.single;
         expect(music.loop, isFalse);
-        expect(music.volume, inInclusiveRange(0.1, 0.4));
+        expect(music.volume, 1.0);
+        final segments = export.composition!.layers.single.clips;
+        final firstClipStart = segments[1].timelineStart!;
+        expect(music.endTime, firstClipStart);
+        expect(music.endTime, lessThan(segments.last.timelineStart!));
+        expect(music.volumeCurve, isNull);
+        expect(music.fadeOutDuration, const Duration(milliseconds: 750));
+        expect(
+          segments.skip(1).take(10).map((segment) => segment.volume),
+          everyElement(1.0),
+        );
         expect(music.startTime, Duration.zero);
-        final clips = export.composition!.layers.single.clips;
-        expect(export.endTime, yearInReviewMaxPlaybackDuration);
-        expect(music.endTime, clips[1].timelineStart);
-        expect(music.endTime, lessThan(export.endTime!));
         expect(music.fadeOutDuration, greaterThan(Duration.zero));
         expect(editor.soundtrackBytes, greaterThan(0));
       },
     );
+
+    test('draws per-video metrics beneath the countdown header', () async {
+      await renderer.render(
+        request([
+          YearInReviewRenderClip(
+            url: Uri.https('media.example.com', '/1.mp4'),
+            title: 'No. 1',
+            includeAudio: true,
+            stats: const [
+              YearInReviewRenderStat(value: '12K', label: 'Loops'),
+              YearInReviewRenderStat(value: '34', label: 'Likes'),
+              YearInReviewRenderStat(value: '5', label: 'Comments'),
+            ],
+          ),
+        ]),
+      );
+      final overlay = editor.tasks.single.imageLayers!.single;
+      expect(overlay.size, const Size(624, 216));
+      expect(overlay.startTime, const Duration(seconds: 15));
+      expect(overlay.endTime, const Duration(seconds: 21));
+    });
+
+    test('bakes retained source credits into the shared video', () async {
+      await renderer.render(
+        request([
+          YearInReviewRenderClip(
+            url: Uri.https('media.example.com', '/1.mp4'),
+            title: 'No. 1',
+            includeAudio: true,
+            soundCredits: const [
+              '♪ Example Sound – Example Creator, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited)',
+            ],
+          ),
+        ]),
+      );
+      final overlays = editor.tasks.single.imageLayers!;
+      expect(overlays, hasLength(2));
+      final credit = overlays.last;
+      expect(credit.startTime, const Duration(seconds: 15));
+      expect(credit.endTime, const Duration(seconds: 21));
+      expect(credit.size!.width, 624);
+      expect(credit.size!.height, greaterThan(40));
+      expect(credit.offset!.dy, greaterThan(800));
+    });
 
     test('cancels the native export and removes partial files', () async {
       editor.holdRender = true;
@@ -283,9 +336,15 @@ void main() {
       expect(result.existsSync(), isTrue);
       expect(editor.cards.first.frames, hasLength(5));
       expect(editor.sourceContents, isEmpty);
-      final export = editor.tasks.single;
-      expect(export.audioTracks.single.endTime, export.endTime);
       expect(omissions, [1]);
+      final export = editor.tasks.single;
+      final outroStart =
+          export.composition!.layers.single.clips.last.timelineStart!;
+      expect(
+        export.audioTracks.single.volumeCurve?.volumeAt(outroStart) ?? 1,
+        1,
+        reason: 'Without clips, the score must not dip between the cards.',
+      );
     });
 
     test('propagates a native metadata-system failure', () async {
