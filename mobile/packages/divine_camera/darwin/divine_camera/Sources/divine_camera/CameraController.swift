@@ -2,6 +2,10 @@
 // ABOUTME: Handles camera initialization, preview, recording, and controls
 
 import AVFoundation
+// CocoaPods builds the Objective-C files into this module; SwiftPM into their own.
+#if canImport(divine_camera_objc)
+import divine_camera_objc
+#endif
 #if os(iOS)
 import Flutter
 import UIKit
@@ -1807,11 +1811,6 @@ class CameraController: NSObject {
         observeActiveLens(of: device)
         do {
             try device.lockForConfiguration()
-            device.setPrimaryConstituentDeviceSwitchingBehavior(
-                .restricted,
-                restrictedSwitchingBehaviorConditions: .videoZoomChanged
-            )
-            device.unlockForConfiguration()
         } catch {
             DivineCameraLog.shared.warning(
                 "Failed to restrict lens switching to zoom changes: \(error.localizedDescription)",
@@ -1819,7 +1818,34 @@ class CameraController: NSObject {
             )
             return
         }
+        defer { device.unlockForConfiguration() }
+        // Some cameras raise an exception here although the guard above
+        // passed (iPhone19,4, #11860). They keep switching lenses on their own.
+        do {
+            try DivineCameraLensSwitching.setSwitchingBehavior(
+                .restricted,
+                conditions: .videoZoomChanged,
+                on: device
+            )
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Camera rejected restricting lens switching to zoom changes "
+                    + "(\(Self.lensSwitchingDescription(of: device))): \(error.localizedDescription)",
+                name: "DivineCamera.Lens"
+            )
+            return
+        }
         DivineCameraLog.shared.debug("Lens switching restricted to zoom changes", name: "DivineCamera.Lens")
+    }
+
+    /// The device's lenses and switching state, for a report of a camera
+    /// that rejected a switching behavior.
+    private static func lensSwitchingDescription(of device: AVCaptureDevice) -> String {
+        "type=\(device.deviceType.rawValue), "
+            + "constituents=\(device.constituentDevices.map(\.deviceType.rawValue)), "
+            + "fallbacks=\(device.supportedFallbackPrimaryConstituentDevices.map(\.deviceType.rawValue)), "
+            + "behavior=\(device.primaryConstituentDeviceSwitchingBehavior.rawValue), "
+            + "activeBehavior=\(device.activePrimaryConstituentDeviceSwitchingBehavior.rawValue)"
     }
 
     /// Logs every lens change of a multi-lens camera, so a report of the

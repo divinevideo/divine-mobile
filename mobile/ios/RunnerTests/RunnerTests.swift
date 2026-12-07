@@ -3,6 +3,7 @@ import AVFoundation
 import WebKit
 import background_uploader
 import divine_camera
+import divine_camera_objc
 @testable import divine_video_player
 import CryptoKit
 import Flutter
@@ -406,6 +407,62 @@ final class MediaSessionScopePolicyTests: XCTestCase {
     var policy = MediaSessionScopePolicy()
     XCTAssertFalse(policy.onDisable())
     XCTAssertFalse(policy.isEnabled)
+  }
+}
+
+/// A camera can raise `NSInvalidArgumentException` for a lens switching
+/// behavior it does not support, which killed the app when the camera opened
+/// (#11860). `DivineCameraLensSwitching` returns that exception as an error.
+final class DivineCameraLensSwitchingTests: XCTestCase {
+  /// Stands in for an `AVCaptureDevice`, which cannot be created in a test:
+  /// the helper only sends it the switching behavior setter.
+  private final class FakeCamera: NSObject {
+    var rejectsBehavior = false
+    var received: (behavior: Int, conditions: UInt)?
+
+    @objc(setPrimaryConstituentDeviceSwitchingBehavior:restrictedSwitchingBehaviorConditions:)
+    func setSwitchingBehavior(_ behavior: Int, conditions: UInt) {
+      if rejectsBehavior {
+        NSException(
+          name: .invalidArgumentException,
+          reason: "The selected switchingBehavior is not supported on this receiver"
+        ).raise()
+      }
+      received = (behavior, conditions)
+    }
+
+    var asDevice: AVCaptureDevice { unsafeBitCast(self, to: AVCaptureDevice.self) }
+  }
+
+  func testReturnsTheRejectionAsAnError() {
+    let camera = FakeCamera()
+    camera.rejectsBehavior = true
+
+    XCTAssertThrowsError(
+      try DivineCameraLensSwitching.setSwitchingBehavior(
+        .restricted, conditions: .videoZoomChanged, on: camera.asDevice)
+    ) { error in
+      XCTAssertEqual((error as? DivineCameraLensSwitchingError)?.code, .rejected)
+      XCTAssertEqual(
+        error.localizedDescription,
+        "The selected switchingBehavior is not supported on this receiver")
+    }
+    XCTAssertNil(camera.received)
+  }
+
+  func testPassesTheBehaviorToTheCamera() throws {
+    let camera = FakeCamera()
+
+    try DivineCameraLensSwitching.setSwitchingBehavior(
+      .restricted, conditions: .videoZoomChanged, on: camera.asDevice)
+
+    XCTAssertEqual(
+      camera.received?.behavior,
+      AVCaptureDevice.PrimaryConstituentDeviceSwitchingBehavior.restricted.rawValue)
+    XCTAssertEqual(
+      camera.received?.conditions,
+      AVCaptureDevice.PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions
+        .videoZoomChanged.rawValue)
   }
 }
 
