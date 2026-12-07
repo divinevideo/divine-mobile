@@ -1,5 +1,6 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -309,6 +310,42 @@ void main() {
           find.byKey(const ValueKey('row0')).hitTestable(),
           findsOneWidget,
         );
+      });
+
+      testWidgets('an iOS status-bar tap scrolls the rows back to the top', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme.copyWith(platform: TargetPlatform.iOS),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            // The Scaffold only handles a tap on a status bar with a height.
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(padding: const EdgeInsets.only(top: 20)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SettingsSearchView(entries: const [], children: rows),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await scroll(tester, -600);
+        final firstRow = find.byKey(const ValueKey('row0')).hitTestable();
+        expect(firstRow, findsNothing);
+
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          SystemChannels.statusBar.name,
+          SystemChannels.statusBar.codec.encodeMethodCall(
+            const MethodCall('handleScrollToTop'),
+          ),
+          (_) {},
+        );
+        await tester.pumpAndSettle();
+        expect(firstRow, findsOneWidget);
       });
     });
   });
