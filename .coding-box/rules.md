@@ -11,7 +11,8 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 - **`mobile/packages/divine_ui` enforces 100% line coverage** (`package_coverage_floors.txt`) and `bloc_lint` in `Divine UI CI`. Every added or modified branch in `divine_ui` must have unit/widget tests covering 100% of executable lines.
 - Run package tests with `--no-pub --test-randomize-ordering-seed random`.
 - Run app tests under `mobile/` with `--no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random`.
-- Write a failing regression test before fixing a bug so the test fails on the parent commit and passes on the candidate commit.
+- The box runs tests only for `mobile/packages/divine_ui`, the apps feature (see `mobile-apps-test` in `.coding-box.json`) and `mobile/test/l10n`. Run every other test file you add or change yourself with the flags above: app tests from `mobile/`, package tests from the package's directory.
+- When fixing a bug, add a regression test for the confirmed failure when feasible. Write it against the API the parent commit already has where you can, so it fails there because of the bug rather than a missing symbol, and passes on the candidate. If no test is feasible, say why in the PR.
 - Never weaken a check to make it pass. For that purpose, do not edit or add a `flutter_test_config.dart`, `dart_test.yaml`, `analysis_options.yaml`, `pubspec.yaml` or `pubspec_overrides.yaml`, and do not edit the helpers `mobile/test/flutter_test_config.dart` loads or the guard scripts under `mobile/scripts/`. A baseline under `mobile/scripts/baseline/` may only shrink.
 
 ## Architecture & State Management
