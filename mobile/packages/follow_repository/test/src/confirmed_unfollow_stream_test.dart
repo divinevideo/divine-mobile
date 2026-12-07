@@ -457,8 +457,8 @@ void main() {
       expect(initializedWhenFired, contains(isTrue));
     });
 
-    test('a contact list event fires settledChanges only when it first '
-        'confirms the list or is newer than the one held', () async {
+    test('a contact list event fires settledChanges when it first confirms '
+        'the list or is newer than the one held, not on a replay', () async {
       await repository.initialize();
       await pumpEventQueue();
       var settled = 0;
@@ -481,6 +481,38 @@ void main() {
       );
       await pumpEventQueue();
       expect(settled, equals(2));
+    });
+
+    test('a relay copy of a list the feed read adopted first settles it and '
+        'fires settledChanges', () async {
+      await repository.initialize();
+      contactListEvents.add(
+        ownContactList(createdAt: 2000000000, id: 'a' * 64),
+      );
+      await pumpEventQueue();
+      expect(repository.isFollowingSettledByRelay, isTrue);
+      final newer = ownContactList(createdAt: 2000000100, id: 'b' * 64);
+      when(
+        () => nostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[newer], timedOut: false, noRelays: false),
+      );
+      expect(await repository.refreshFollowingForFeed(), isTrue);
+      await pumpEventQueue();
+      expect(repository.isFollowingSettledByRelay, isFalse);
+      var settled = 0;
+      final subscription = repository.settledChanges.listen((_) => settled++);
+      addTearDown(subscription.cancel);
+
+      contactListEvents.add(newer);
+      await pumpEventQueue();
+
+      expect(repository.isFollowingSettledByRelay, isTrue);
+      expect(settled, equals(1));
     });
 
     test('a weak "none" from the feed refresh settles nothing itself, and '

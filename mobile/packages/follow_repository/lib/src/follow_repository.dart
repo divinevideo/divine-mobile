@@ -4006,6 +4006,7 @@ class FollowRepository {
   /// fingerprint it looked for — and it re-broadcast the union, publishing the
   /// resurrected follows back to the relay (#8266).
   void _processContactListEvent(Event event) {
+    final settledBefore = isFollowingSettledByRelay;
     // Preserve edits while a publish is in flight or waiting for a retry.
     final pending =
         _pendingFollowEdits.isNotEmpty || _contactListBroadcastPending
@@ -4028,8 +4029,13 @@ class FollowRepository {
     }
     final firstConfirmation = !_followingConfirmedByRelay;
     _followingConfirmedByRelay = true;
-    // A relay replaying the event already held settles nothing new.
-    if (adopted || firstConfirmation) _notifySettled();
+    // A relay replaying the event already held settles nothing new, unless a
+    // read adopted it first and only this copy confirms it.
+    if (adopted ||
+        firstConfirmation ||
+        (!settledBefore && isFollowingSettledByRelay)) {
+      _notifySettled();
+    }
     if (!adopted) return;
     unawaited(_saveToLocalStorage());
     unawaited(_invalidateMyFollowingCache());
