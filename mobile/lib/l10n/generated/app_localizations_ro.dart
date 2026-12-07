@@ -18767,6 +18767,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Cheia contului tău nu poate fi accesată. Verifică-ți conexiunea și încearcă din nou.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Acreditările de conținut nu au putut fi verificate. Conectează-te la internet și încearcă din nou.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Această copie aparține altui cont. Conectează-te cu acel cont ca s-o restaurezi.';
 

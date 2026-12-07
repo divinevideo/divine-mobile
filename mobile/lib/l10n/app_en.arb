@@ -16315,6 +16315,10 @@
   "@libraryBackupSignerFailed": {
     "description": "Shown when the account's signer could not lock or unlock the backup key, for example a remote signer that is offline."
   },
+  "libraryBackupCheckUnavailable": "Couldn't check the content credentials. Connect to the internet and try again.",
+  "@libraryBackupCheckUnavailable": {
+    "description": "Shown when a restore stopped because the app could not check the content credentials of the backup's videos, usually because it is offline. Nothing unchecked was restored; online, the same file can be restored again."
+  },
   "libraryBackupWrongAccount": "This backup belongs to another account. Sign in with that account to restore it.",
   "@libraryBackupWrongAccount": {
     "description": "Shown when the picked backup was made by another account."

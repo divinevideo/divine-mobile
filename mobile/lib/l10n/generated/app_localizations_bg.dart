@@ -18583,6 +18583,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Ключът на профила ти е недостъпен. Провери връзката си и опитай пак.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Удостоверенията за съдържанието не можаха да бъдат проверени. Свържи се с интернет и опитай пак.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Това копие е на друг профил. Влез с този профил, за да го възстановиш.';
 

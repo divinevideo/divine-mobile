@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "الحساب غير جاهز بعد. يُرجى المحاولة مرة أخرى بعد قليل.",
   "libraryBackupNothingToBackUp": "لا يوجد ما يمكن نسخه احتياطيًا بعد.",
   "libraryBackupSignerFailed": "تعذّر الوصول إلى مفتاح الحساب. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.",
+  "libraryBackupCheckUnavailable": "تعذّر التحقق من بيانات اعتماد المحتوى. يُرجى الاتصال بالإنترنت والمحاولة مرة أخرى.",
   "libraryBackupWrongAccount": "هذه النسخة الاحتياطية تخص حسابًا آخر. لاستعادتها، يلزم تسجيل الدخول بذلك الحساب.",
   "libraryBackupNotABackup": "هذا الملف ليس نسخة احتياطية من Divine.",
   "libraryBackupNewerVersion": "هذه النسخة الاحتياطية من إصدار أحدث من Divine. يُرجى تحديث التطبيق والمحاولة مرة أخرى.",

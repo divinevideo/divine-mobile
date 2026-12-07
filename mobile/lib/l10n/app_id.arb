@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "Akunmu belum siap. Coba lagi sebentar lagi.",
   "libraryBackupNothingToBackUp": "Belum ada yang bisa dicadangkan.",
   "libraryBackupSignerFailed": "Kunci akunmu tidak bisa dijangkau. Periksa koneksimu dan coba lagi.",
+  "libraryBackupCheckUnavailable": "Kredensial konten tidak bisa diperiksa. Sambungkan ke internet dan coba lagi.",
   "libraryBackupWrongAccount": "Cadangan ini milik akun lain. Masuk dengan akun itu untuk memulihkannya.",
   "libraryBackupNotABackup": "File ini bukan cadangan Divine.",
   "libraryBackupNewerVersion": "Cadangan ini dari versi Divine yang lebih baru. Perbarui aplikasinya dan coba lagi.",

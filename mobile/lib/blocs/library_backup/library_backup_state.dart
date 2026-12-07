@@ -57,6 +57,10 @@ enum LibraryBackupFailure {
   /// The backup was changed, cut short, or is damaged.
   damaged,
 
+  /// The restore could not check the content credentials of the backup's
+  /// videos, for example offline, and stopped.
+  unchecked,
+
   /// A file could not be read or written, for example on a full disk.
   storage,
 

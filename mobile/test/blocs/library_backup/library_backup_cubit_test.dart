@@ -722,6 +722,29 @@ void main() {
       );
 
       blocTest<LibraryBackupCubit, LibraryBackupState>(
+        'names a restore that could not check credentials',
+        setUp: () {
+          stubStage((_) async => _staged);
+          when(
+            () => service.restore(any()),
+          ).thenThrow(const LibraryBackupUncheckedException());
+        },
+        build: build,
+        act: (cubit) => cubit.restore(),
+        skip: 2,
+        expect: () => const [
+          LibraryBackupState(
+            status: LibraryBackupStatus.failed,
+            failure: LibraryBackupFailure.unchecked,
+          ),
+        ],
+        errors: () => [isA<LibraryBackupUncheckedException>()],
+        verify: (_) {
+          verify(() => service.deleteStaleStaging()).called(2);
+        },
+      );
+
+      blocTest<LibraryBackupCubit, LibraryBackupState>(
         'goes back when cancelled',
         setUp: () => stubStage(
           (_) async => throw const LibraryBackupCancelledException(),

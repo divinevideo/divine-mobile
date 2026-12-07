@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "Ditt konto är inte redo än. Försök igen om en stund.",
   "libraryBackupNothingToBackUp": "Det finns inget att säkerhetskopiera än.",
   "libraryBackupSignerFailed": "Det gick inte att nå ditt kontos nyckel. Kontrollera anslutningen och försök igen.",
+  "libraryBackupCheckUnavailable": "Det gick inte att kontrollera innehållsuppgifterna. Anslut till internet och försök igen.",
   "libraryBackupWrongAccount": "Den här säkerhetskopian hör till ett annat konto. Logga in med det kontot för att återställa den.",
   "libraryBackupNotABackup": "Den här filen är ingen säkerhetskopia från Divine.",
   "libraryBackupNewerVersion": "Den här säkerhetskopian kommer från en nyare version av Divine. Uppdatera appen och försök igen.",

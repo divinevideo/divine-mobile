@@ -17988,6 +17988,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'የመለያዎን ቁልፍ ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'የይዘት መታወቂያዎችን ማረጋገጥ አልተቻለም። ከበይነመረብ ጋር ይገናኙና እንደገና ይሞክሩ።';
+
+  @override
   String get libraryBackupWrongAccount =>
       'ይህ ምትኬ የሌላ መለያ ነው። ለመመለስ በዚያ መለያ ይግቡ።';
 

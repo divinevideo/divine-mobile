@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "Twoje konto nie jest jeszcze gotowe. Spróbuj ponownie za chwilę.",
   "libraryBackupNothingToBackUp": "Nie ma jeszcze czego kopiować.",
   "libraryBackupSignerFailed": "Nie udało się dotrzeć do klucza twojego konta. Sprawdź połączenie i spróbuj ponownie.",
+  "libraryBackupCheckUnavailable": "Nie udało się sprawdzić poświadczeń treści. Połącz się z internetem i spróbuj ponownie.",
   "libraryBackupWrongAccount": "Ta kopia należy do innego konta. Zaloguj się na to konto, żeby ją przywrócić.",
   "libraryBackupNotABackup": "Ten plik nie jest kopią z Divine.",
   "libraryBackupNewerVersion": "Ta kopia pochodzi z nowszej wersji Divine. Zaktualizuj aplikację i spróbuj ponownie.",

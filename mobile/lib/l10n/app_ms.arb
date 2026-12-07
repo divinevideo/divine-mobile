@@ -8278,6 +8278,7 @@
   "libraryBackupUnavailable": "Akaun anda belum sedia. Cuba lagi sebentar nanti.",
   "libraryBackupNothingToBackUp": "Belum ada apa-apa untuk disandarkan.",
   "libraryBackupSignerFailed": "Kunci akaun anda tidak dapat dicapai. Semak sambungan anda dan cuba lagi.",
+  "libraryBackupCheckUnavailable": "Kelayakan kandungan tidak dapat disemak. Sambung ke internet dan cuba lagi.",
   "libraryBackupWrongAccount": "Sandaran ini milik akaun lain. Log masuk dengan akaun itu untuk memulihkannya.",
   "libraryBackupNotABackup": "Fail ini bukan sandaran Divine.",
   "libraryBackupNewerVersion": "Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.",

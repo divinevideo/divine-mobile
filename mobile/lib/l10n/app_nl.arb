@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "Je account is nog niet klaar. Probeer het zo opnieuw.",
   "libraryBackupNothingToBackUp": "Er is nog niets om te back-uppen.",
   "libraryBackupSignerFailed": "De sleutel van je account is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
+  "libraryBackupCheckUnavailable": "De content credentials konden niet worden gecontroleerd. Maak verbinding met internet en probeer het opnieuw.",
   "libraryBackupWrongAccount": "Deze back-up hoort bij een ander account. Log in met dat account om hem terug te zetten.",
   "libraryBackupNotABackup": "Dit bestand is geen Divine-back-up.",
   "libraryBackupNewerVersion": "Deze back-up komt uit een nieuwere versie van Divine. Werk de app bij en probeer het opnieuw.",

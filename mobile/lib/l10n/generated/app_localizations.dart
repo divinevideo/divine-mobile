@@ -30860,6 +30860,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t reach your account\'s key. Check your connection and try again.'**
   String get libraryBackupSignerFailed;
 
+  /// Shown when a restore stopped because the app could not check the content credentials of the backup's videos, usually because it is offline. Nothing unchecked was restored; online, the same file can be restored again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the content credentials. Connect to the internet and try again.'**
+  String get libraryBackupCheckUnavailable;
+
   /// Shown when the picked backup was made by another account.
   ///
   /// In en, this message translates to:

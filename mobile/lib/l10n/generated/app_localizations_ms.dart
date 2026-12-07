@@ -18428,6 +18428,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kunci akaun anda tidak dapat dicapai. Semak sambungan anda dan cuba lagi.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Kelayakan kandungan tidak dapat disemak. Sambung ke internet dan cuba lagi.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Sandaran ini milik akaun lain. Log masuk dengan akaun itu untuk memulihkannya.';
 

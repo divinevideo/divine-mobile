@@ -17377,6 +17377,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryBackupSignerFailed => '无法访问你账号的密钥。请检查网络连接后再试。';
 
   @override
+  String get libraryBackupCheckUnavailable => '无法检查内容凭证。请连接网络后再试。';
+
+  @override
   String get libraryBackupWrongAccount => '这个备份属于另一个账号。请用那个账号登录后再恢复。';
 
   @override

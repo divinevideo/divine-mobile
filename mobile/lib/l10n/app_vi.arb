@@ -8278,6 +8278,7 @@
   "libraryBackupUnavailable": "Tài khoản của bạn chưa sẵn sàng. Hãy thử lại sau giây lát.",
   "libraryBackupNothingToBackUp": "Chưa có gì để sao lưu.",
   "libraryBackupSignerFailed": "Không truy cập được khóa của tài khoản bạn. Hãy kiểm tra kết nối và thử lại.",
+  "libraryBackupCheckUnavailable": "Không kiểm tra được chứng nhận nội dung. Hãy kết nối internet và thử lại.",
   "libraryBackupWrongAccount": "Bản sao lưu này thuộc về tài khoản khác. Hãy đăng nhập bằng tài khoản đó để khôi phục.",
   "libraryBackupNotABackup": "Tệp này không phải bản sao lưu của Divine.",
   "libraryBackupNewerVersion": "Bản sao lưu này từ phiên bản Divine mới hơn. Hãy cập nhật ứng dụng rồi thử lại.",

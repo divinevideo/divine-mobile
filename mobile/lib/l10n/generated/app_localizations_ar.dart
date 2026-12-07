@@ -18481,6 +18481,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر الوصول إلى مفتاح الحساب. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'تعذّر التحقق من بيانات اعتماد المحتوى. يُرجى الاتصال بالإنترنت والمحاولة مرة أخرى.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'هذه النسخة الاحتياطية تخص حسابًا آخر. لاستعادتها، يلزم تسجيل الدخول بذلك الحساب.';
 

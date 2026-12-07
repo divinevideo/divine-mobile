@@ -18315,6 +18315,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Kunci akunmu tidak bisa dijangkau. Periksa koneksimu dan coba lagi.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Kredensial konten tidak bisa diperiksa. Sambungkan ke internet dan coba lagi.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Cadangan ini milik akun lain. Masuk dengan akun itu untuk memulihkannya.';
 

@@ -130,6 +130,7 @@ String _failureMessage(AppLocalizations l10n, LibraryBackupFailure? failure) =>
       LibraryBackupFailure.notABackup => l10n.libraryBackupNotABackup,
       LibraryBackupFailure.newerVersion => l10n.libraryBackupNewerVersion,
       LibraryBackupFailure.damaged => l10n.libraryBackupDamaged,
+      LibraryBackupFailure.unchecked => l10n.libraryBackupCheckUnavailable,
       LibraryBackupFailure.storage => l10n.libraryBackupStorageFailed,
       LibraryBackupFailure.unknown || null => l10n.commonSomethingWentWrong,
     };

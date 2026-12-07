@@ -18816,6 +18816,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఖాతా కీని చేరుకోలేకపోయాం. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'కంటెంట్ ఆధారాలను తనిఖీ చేయలేకపోయాం. ఇంటర్నెట్‌కు కనెక్ట్ అయి మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'ఈ బ్యాకప్ మరో ఖాతాకు చెందినది. దాన్ని పునరుద్ధరించడానికి ఆ ఖాతాతో సైన్ ఇన్ చేయండి.';
 

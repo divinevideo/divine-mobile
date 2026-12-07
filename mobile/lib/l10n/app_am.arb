@@ -7038,6 +7038,7 @@
   "libraryBackupUnavailable": "መለያዎ ገና ዝግጁ አይደለም። ከትንሽ ቆይታ በኋላ እንደገና ይሞክሩ።",
   "libraryBackupNothingToBackUp": "እስካሁን ምትኬ የሚቀመጥለት ነገር የለም።",
   "libraryBackupSignerFailed": "የመለያዎን ቁልፍ ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
+  "libraryBackupCheckUnavailable": "የይዘት መታወቂያዎችን ማረጋገጥ አልተቻለም። ከበይነመረብ ጋር ይገናኙና እንደገና ይሞክሩ።",
   "libraryBackupWrongAccount": "ይህ ምትኬ የሌላ መለያ ነው። ለመመለስ በዚያ መለያ ይግቡ።",
   "libraryBackupNotABackup": "ይህ ፋይል የDivine ምትኬ አይደለም።",
   "libraryBackupNewerVersion": "ይህ ምትኬ ከአዲስ የDivine ስሪት የመጣ ነው። መተግበሪያውን ያዘምኑና እንደገና ይሞክሩ።",

@@ -18427,6 +18427,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کے اکاؤنٹ کی کلید تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'مواد کی اسناد کی جانچ نہیں ہو سکی۔ انٹرنیٹ سے جڑیں اور دوبارہ کوشش کریں۔';
+
+  @override
   String get libraryBackupWrongAccount =>
       'یہ بیک اپ کسی دوسرے اکاؤنٹ کا ہے۔ اسے بحال کرنے کے لیے اسی اکاؤنٹ سے سائن ان کریں۔';
 

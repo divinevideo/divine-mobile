@@ -44,6 +44,20 @@ class LibraryBackupWrongAccountException implements Exception {
   String toString() => 'LibraryBackupWrongAccountException';
 }
 
+/// A restore could not check the content credentials of a backed-up video,
+/// for example offline on a device that never loaded the trust anchors.
+///
+/// The restore stops there: anyone can put a manifest in a file, so one that
+/// could not be checked is never let in. What it restored before stays, and
+/// the same file can be restored again once the check can run.
+class LibraryBackupUncheckedException implements Exception {
+  /// Creates the exception.
+  const LibraryBackupUncheckedException();
+
+  @override
+  String toString() => 'LibraryBackupUncheckedException';
+}
+
 /// Signs the app's own clips among the given ones that are still without
 /// content credentials, and returns the ids of those that could be signed
 /// later but are still unsigned, for example offline.
@@ -532,17 +546,22 @@ class LibraryBackupService {
   /// restored draft that was this device's recovery draft on the other one
   /// becomes an ordinary draft when this device has its own.
   ///
-  /// Throws when the library cannot be written. What was restored before
-  /// stays.
+  /// Throws [LibraryBackupUncheckedException] when a video's credentials
+  /// cannot be checked, and when the library cannot be written. What was
+  /// restored before stays.
   Future<LibraryRestoreResult> restore(StagedLibraryBackup staged) async {
     try {
       final categoryIds = await _restoreCategories(staged.records);
       final moved = <String>{};
       // The files are checked where they are now: still in staging, or
-      // already on this device when an identical copy was here.
+      // already on this device when an identical copy was here. A check that
+      // cannot run stops the restore rather than trusting any manifest:
+      // anyone can put one in a file, and cutting off the trust anchors only
+      // takes airplane mode.
       final check = _CredentialCheck(
         verifier: _verifier,
-        hasCredentials: _hasCredentials,
+        hasCredentials: null,
+        refuseUnchecked: true,
         canSign: false,
         pendingClips: const {},
         pendingFiles: const {},
@@ -927,9 +946,11 @@ class _CredentialCheck {
     required bool canSign,
     required Set<String> pendingClips,
     required Set<String> pendingFiles,
+    bool refuseUnchecked = false,
     String Function(String path) locate = _inPlace,
   }) : _verifier = verifier,
        _hasCredentials = hasCredentials,
+       _refuseUnchecked = refuseUnchecked,
        _canSign = canSign,
        _pendingClips = pendingClips,
        _pendingFiles = pendingFiles,
@@ -938,6 +959,10 @@ class _CredentialCheck {
   final ClipProvenanceVerifier? _verifier;
   final LibraryBackupCredentialCheck? _hasCredentials;
   final bool _canSign;
+
+  /// Whether a check that cannot run throws
+  /// [LibraryBackupUncheckedException] instead of looking for a manifest.
+  final bool _refuseUnchecked;
 
   /// Ids of the clips signing could not reach yet.
   final Set<String> _pendingClips;
@@ -1000,10 +1025,13 @@ class _CredentialCheck {
     final result = await verifier.verify(path);
     return switch (result.status) {
       ClipProvenanceStatus.verified => true,
-      // The check could not run, which says nothing about the clip, so the
-      // backup still needs to know that the file carries a manifest.
+      // The check could not run, which says nothing about the clip. A
+      // backup of this device's own library still needs to know that the
+      // file carries a manifest; a restore lets nothing in unchecked.
       ClipProvenanceStatus.unavailable =>
-        await (_hasCredentials?.call(path) ?? Future.value(true)),
+        _refuseUnchecked
+            ? throw const LibraryBackupUncheckedException()
+            : await (_hasCredentials?.call(path) ?? Future.value(true)),
       ClipProvenanceStatus.noCredentials => false,
       ClipProvenanceStatus.untrustedSigner ||
       ClipProvenanceStatus.invalid ||

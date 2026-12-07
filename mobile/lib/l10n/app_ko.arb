@@ -6538,6 +6538,7 @@
   "libraryBackupUnavailable": "계정이 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.",
   "libraryBackupNothingToBackUp": "아직 백업할 항목이 없어요.",
   "libraryBackupSignerFailed": "계정 키에 접근할 수 없어요. 연결을 확인하고 다시 시도해 주세요.",
+  "libraryBackupCheckUnavailable": "콘텐츠 자격 증명을 확인할 수 없어요. 인터넷에 연결하고 다시 시도해 주세요.",
   "libraryBackupWrongAccount": "이 백업은 다른 계정의 것이에요. 복원하려면 그 계정으로 로그인하세요.",
   "libraryBackupNotABackup": "이 파일은 Divine 백업이 아니에요.",
   "libraryBackupNewerVersion": "이 백업은 더 새로운 버전의 Divine에서 만들어졌어요. 앱을 업데이트하고 다시 시도해 주세요.",

@@ -18633,6 +18633,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Schlüssel deines Kontos ist nicht erreichbar. Prüf deine Verbindung und versuch es nochmal.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Die Content Credentials konnten nicht geprüft werden. Verbinde dich mit dem Internet und versuch es nochmal.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Dieses Backup gehört zu einem anderen Konto. Melde dich mit diesem Konto an, um es wiederherzustellen.';
 

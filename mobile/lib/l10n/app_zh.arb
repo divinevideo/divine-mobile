@@ -8278,6 +8278,7 @@
   "libraryBackupUnavailable": "你的账号还没准备好，请稍后再试。",
   "libraryBackupNothingToBackUp": "还没有可以备份的内容。",
   "libraryBackupSignerFailed": "无法访问你账号的密钥。请检查网络连接后再试。",
+  "libraryBackupCheckUnavailable": "无法检查内容凭证。请连接网络后再试。",
   "libraryBackupWrongAccount": "这个备份属于另一个账号。请用那个账号登录后再恢复。",
   "libraryBackupNotABackup": "这个文件不是 Divine 备份。",
   "libraryBackupNewerVersion": "这个备份来自更新版本的 Divine。请更新应用后再试。",

@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "Il tuo account non è ancora pronto. Riprova tra un attimo.",
   "libraryBackupNothingToBackUp": "Non c'è ancora niente di cui fare il backup.",
   "libraryBackupSignerFailed": "Impossibile raggiungere la chiave del tuo account. Controlla la connessione e riprova.",
+  "libraryBackupCheckUnavailable": "Impossibile verificare le credenziali di contenuto. Connettiti a internet e riprova.",
   "libraryBackupWrongAccount": "Questo backup appartiene a un altro account. Accedi con quell'account per ripristinarlo.",
   "libraryBackupNotABackup": "Questo file non è un backup di Divine.",
   "libraryBackupNewerVersion": "Questo backup viene da una versione più recente di Divine. Aggiorna l'app e riprova.",

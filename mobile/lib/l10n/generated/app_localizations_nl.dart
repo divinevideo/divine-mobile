@@ -18525,6 +18525,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'De sleutel van je account is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'De content credentials konden niet worden gecontroleerd. Maak verbinding met internet en probeer het opnieuw.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Deze back-up hoort bij een ander account. Log in met dat account om hem terug te zetten.';
 

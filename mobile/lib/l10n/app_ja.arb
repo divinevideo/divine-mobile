@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "アカウントの準備がまだできていません。少し待ってからもう一度お試しください。",
   "libraryBackupNothingToBackUp": "まだバックアップするものがありません。",
   "libraryBackupSignerFailed": "アカウントのキーにアクセスできませんでした。接続を確認して、もう一度お試しください。",
+  "libraryBackupCheckUnavailable": "コンテンツ認証情報を確認できませんでした。インターネットに接続して、もう一度お試しください。",
   "libraryBackupWrongAccount": "このバックアップは別のアカウントのものです。復元するには、そのアカウントでサインインしてください。",
   "libraryBackupNotABackup": "このファイルはDivineのバックアップではありません。",
   "libraryBackupNewerVersion": "このバックアップは新しいバージョンのDivineで作成されました。アプリをアップデートして、もう一度お試しください。",

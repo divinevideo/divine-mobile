@@ -260,6 +260,7 @@ class LibraryBackupCubit extends Cubit<LibraryBackupState>
       NotALibraryBackupException() => LibraryBackupFailure.notABackup,
       UnsupportedLibraryBackupException() => LibraryBackupFailure.newerVersion,
       CorruptedLibraryBackupException() => LibraryBackupFailure.damaged,
+      LibraryBackupUncheckedException() => LibraryBackupFailure.unchecked,
       BackupSourceChangedException() ||
       FileSystemException() ||
       LibraryBackupFilesException() => LibraryBackupFailure.storage,

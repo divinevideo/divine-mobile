@@ -18450,6 +18450,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att nå ditt kontos nyckel. Kontrollera anslutningen och försök igen.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Det gick inte att kontrollera innehållsuppgifterna. Anslut till internet och försök igen.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Den här säkerhetskopian hör till ett annat konto. Logga in med det kontot för att återställa den.';
 

@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "Contul tău nu e încă pregătit. Încearcă din nou peste puțin timp.",
   "libraryBackupNothingToBackUp": "Încă nu e nimic de salvat.",
   "libraryBackupSignerFailed": "Cheia contului tău nu poate fi accesată. Verifică-ți conexiunea și încearcă din nou.",
+  "libraryBackupCheckUnavailable": "Acreditările de conținut nu au putut fi verificate. Conectează-te la internet și încearcă din nou.",
   "libraryBackupWrongAccount": "Această copie aparține altui cont. Conectează-te cu acel cont ca s-o restaurezi.",
   "libraryBackupNotABackup": "Acest fișier nu este o copie Divine.",
   "libraryBackupNewerVersion": "Această copie e dintr-o versiune mai nouă de Divine. Actualizează aplicația și încearcă din nou.",

@@ -17596,6 +17596,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'アカウントのキーにアクセスできませんでした。接続を確認して、もう一度お試しください。';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'コンテンツ認証情報を確認できませんでした。インターネットに接続して、もう一度お試しください。';
+
+  @override
   String get libraryBackupWrongAccount =>
       'このバックアップは別のアカウントのものです。復元するには、そのアカウントでサインインしてください。';
 

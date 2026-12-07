@@ -18640,6 +18640,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo acceder a la clave de tu cuenta. Revisá tu conexión y probá de nuevo.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'No se pudieron comprobar las credenciales de contenido. Conectate a internet y probá de nuevo.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Esta copia es de otra cuenta. Iniciá sesión con esa cuenta para restaurarla.';
 

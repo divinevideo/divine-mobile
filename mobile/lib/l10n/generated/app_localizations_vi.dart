@@ -18365,6 +18365,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không truy cập được khóa của tài khoản bạn. Hãy kiểm tra kết nối và thử lại.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Không kiểm tra được chứng nhận nội dung. Hãy kết nối internet và thử lại.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Bản sao lưu này thuộc về tài khoản khác. Hãy đăng nhập bằng tài khoản đó để khôi phục.';
 

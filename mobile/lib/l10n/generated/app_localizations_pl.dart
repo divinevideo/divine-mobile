@@ -18791,6 +18791,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się dotrzeć do klucza twojego konta. Sprawdź połączenie i spróbuj ponownie.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Nie udało się sprawdzić poświadczeń treści. Połącz się z internetem i spróbuj ponownie.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Ta kopia należy do innego konta. Zaloguj się na to konto, żeby ją przywrócić.';
 

@@ -6985,6 +6985,7 @@
   "libraryBackupUnavailable": "Hesabın henüz hazır değil. Birazdan tekrar dene.",
   "libraryBackupNothingToBackUp": "Henüz yedeklenecek bir şey yok.",
   "libraryBackupSignerFailed": "Hesabının anahtarına ulaşılamadı. Bağlantını kontrol et ve tekrar dene.",
+  "libraryBackupCheckUnavailable": "İçerik kimlik bilgileri kontrol edilemedi. İnternete bağlan ve tekrar dene.",
   "libraryBackupWrongAccount": "Bu yedek başka bir hesaba ait. Geri yüklemek için o hesapla giriş yap.",
   "libraryBackupNotABackup": "Bu dosya bir Divine yedeği değil.",
   "libraryBackupNewerVersion": "Bu yedek, Divine'ın daha yeni bir sürümünden. Uygulamayı güncelle ve tekrar dene.",

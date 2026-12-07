@@ -18612,6 +18612,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível acessar a chave da sua conta. Confira sua conexão e tente de novo.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Não foi possível verificar as credenciais de conteúdo. Conecte-se à internet e tente de novo.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Este backup é de outra conta. Entre com essa conta para restaurá-lo.';
 

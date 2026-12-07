@@ -17612,6 +17612,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '계정 키에 접근할 수 없어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      '콘텐츠 자격 증명을 확인할 수 없어요. 인터넷에 연결하고 다시 시도해 주세요.';
+
+  @override
   String get libraryBackupWrongAccount =>
       '이 백업은 다른 계정의 것이에요. 복원하려면 그 계정으로 로그인하세요.';
 

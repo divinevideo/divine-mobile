@@ -18710,6 +18710,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'accéder à la clé de ton compte. Vérifie ta connexion et réessaie.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Impossible de vérifier les Content Credentials. Connecte-toi à Internet et réessaie.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Cette sauvegarde appartient à un autre compte. Connecte-toi avec ce compte pour la restaurer.';
 

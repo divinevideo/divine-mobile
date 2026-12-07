@@ -18348,6 +18348,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Hesabının anahtarına ulaşılamadı. Bağlantını kontrol et ve tekrar dene.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'İçerik kimlik bilgileri kontrol edilemedi. İnternete bağlan ve tekrar dene.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Bu yedek başka bir hesaba ait. Geri yüklemek için o hesapla giriş yap.';
 

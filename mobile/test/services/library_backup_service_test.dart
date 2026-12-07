@@ -1009,16 +1009,39 @@ void main() {
           });
         }
 
-        test('leaves out a clip without a manifest when the check cannot '
-            'run', () async {
-          await checkOnRestore(hasCredentials: (_) async => false);
+        test('stops when the check cannot run and lets nothing in', () async {
+          // Anyone can put a manifest in a file, and offline the signer is
+          // never checked.
+          await checkOnRestore(hasCredentials: (_) async => true);
           statuses['forged'] = ClipProvenanceStatus.unavailable;
           await deviceA.clips.saveClip(_clip(deviceA, 'forged'));
 
-          final result = await transfer();
+          await expectLater(
+            transfer(),
+            throwsA(isA<LibraryBackupUncheckedException>()),
+          );
 
-          expect(result.unproven, equals(1));
           expect(await deviceB.clips.getClipById('forged'), isNull);
+          expect(
+            deviceB.documents.listSync().map(
+              (entity) => p.basename(entity.path),
+            ),
+            isEmpty,
+          );
+        });
+
+        test('stops when a file the editor could swap in cannot be '
+            'checked', () async {
+          await checkOnRestore(hasCredentials: (_) async => true);
+          statuses['trip-take'] = ClipProvenanceStatus.unavailable;
+          await deviceA.clips.saveClip(_reversedTake(deviceA, 'trip'));
+
+          await expectLater(
+            transfer(),
+            throwsA(isA<LibraryBackupUncheckedException>()),
+          );
+
+          expect(await deviceB.clips.getClipById('trip'), isNull);
         });
 
         test('leaves out a draft with a clip whose video does not '

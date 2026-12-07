@@ -18540,6 +18540,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t reach your account\'s key. Check your connection and try again.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Couldn\'t check the content credentials. Connect to the internet and try again.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'This backup belongs to another account. Sign in with that account to restore it.';
 

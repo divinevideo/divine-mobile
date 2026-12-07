@@ -7102,6 +7102,7 @@
   "libraryBackupUnavailable": "Профилът ти още не е готов. Опитай пак след малко.",
   "libraryBackupNothingToBackUp": "Още няма какво да се архивира.",
   "libraryBackupSignerFailed": "Ключът на профила ти е недостъпен. Провери връзката си и опитай пак.",
+  "libraryBackupCheckUnavailable": "Удостоверенията за съдържанието не можаха да бъдат проверени. Свържи се с интернет и опитай пак.",
   "libraryBackupWrongAccount": "Това копие е на друг профил. Влез с този профил, за да го възстановиш.",
   "libraryBackupNotABackup": "Този файл не е копие от Divine.",
   "libraryBackupNewerVersion": "Това копие е от по-нова версия на Divine. Обнови приложението и опитай пак.",

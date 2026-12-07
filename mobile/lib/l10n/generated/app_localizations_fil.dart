@@ -18579,6 +18579,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi maabot ang key ng account mo. Tingnan ang koneksyon mo at subukan ulit.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Hindi masuri ang content credentials. Kumonekta sa internet at subukan ulit.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Para sa ibang account ang backup na ito. Mag-sign in gamit ang account na iyon para i-restore ito.';
 

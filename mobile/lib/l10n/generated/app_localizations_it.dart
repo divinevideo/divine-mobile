@@ -18662,6 +18662,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Impossibile raggiungere la chiave del tuo account. Controlla la connessione e riprova.';
 
   @override
+  String get libraryBackupCheckUnavailable =>
+      'Impossibile verificare le credenziali di contenuto. Connettiti a internet e riprova.';
+
+  @override
   String get libraryBackupWrongAccount =>
       'Questo backup appartiene a un altro account. Accedi con quell\'account per ripristinarlo.';
 
