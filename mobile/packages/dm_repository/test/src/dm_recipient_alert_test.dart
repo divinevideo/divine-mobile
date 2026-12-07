@@ -9,6 +9,7 @@ import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show DmFileMetadata;
@@ -1543,6 +1544,109 @@ void main() {
 
         expect(restartedClient.requests, isEmpty);
         expect(await requests.find(owner, wrapsTo(peer).single.id), isNull);
+      });
+    });
+
+    group('listening', () {
+      /// The live REQs the repository opened, oldest first.
+      late List<StreamController<Event>> liveReqs;
+
+      setUp(() {
+        liveReqs = [];
+        when(
+          () => nostrClient.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            tempRelays: any(named: 'tempRelays'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          ),
+        ).thenAnswer((_) {
+          final req = StreamController<Event>();
+          liveReqs.add(req);
+          return req.stream;
+        });
+        when(() => nostrClient.unsubscribe(any())).thenAnswer((_) async {});
+      });
+
+      tearDown(() => repository.stopListening());
+
+      /// Stores the request an earlier session left for a wrap to [peer]:
+      /// delivered, ACKed by the notify relay, and never posted.
+      Future<Event> leftUnsentRequest() async {
+        final wrapKey = generatePrivateKey();
+        final wrap = Event(getPublicKey(wrapKey), EventKind.giftWrap, [
+          ['p', peer],
+        ], 'ciphertext')..sign(wrapKey);
+        final proof = dmNotifyProofTemplate(
+          giftWrap: wrap,
+          spec: DmNotifySpec(
+            url: _notifyUrl.toString(),
+            recipientPubkey: peer,
+            ticket: peerTicket,
+          ),
+        )..sign(wrapKey);
+        final request = DmNotifyRequest.signed(
+          wrap: wrap,
+          proof: proof,
+          body: dmNotifyBody(wrapId: wrap.id, ticket: peerTicket),
+        );
+        await requests.keep(
+          ownerPubkey: owner,
+          wrapId: wrap.id,
+          outgoingId: null,
+          requestBody: request.body,
+          proofJson: request.proofJson,
+          expiresAt: request.expiresAt,
+          acked: true,
+        );
+        await requests.markDelivered(owner, wrap.id);
+        return wrap;
+      }
+
+      test('reconnects while a retry is scheduled leave the request to that '
+          'retry, spending one attempt', () {
+        fakeAsync((async) {
+          Event? wrap;
+          unawaited(leftUnsentRequest().then((stored) => wrap = stored));
+          async.flushMicrotasks();
+          expect(wrap, isNotNull);
+          notifyClient.outcome = DmNotifyOutcome.retryable;
+          final counting = gatedRequests = _GatedNotifyRequestsDao(db);
+          final flaky = buildRepository(
+            retryDelays: const [Duration(seconds: 5), Duration(seconds: 30)],
+          );
+
+          unawaited(flaky.startListening());
+          async.flushMicrotasks();
+          expect(notifyClient.requests, hasLength(1));
+
+          // The connection drops twice inside the first retry's wait.
+          for (var drop = 0; drop < 2; drop++) {
+            unawaited(liveReqs.last.close());
+            async.elapse(const Duration(seconds: 2));
+          }
+
+          expect(
+            counting.calls.where((call) => call == 'deliveredFor'),
+            hasLength(3),
+            reason: 'precondition: the start and both reconnects resumed',
+          );
+          expect(notifyClient.requests, hasLength(1));
+          DmNotifyRequestRow? row;
+          unawaited(
+            requests.find(owner, wrap!.id).then((found) => row = found),
+          );
+          async.flushMicrotasks();
+          expect(row!.attempts, equals(1));
+
+          // Only the retry scheduled after the first attempt falls due.
+          async.elapse(const Duration(seconds: 1));
+          expect(notifyClient.requests, hasLength(2));
+
+          unawaited(flaky.stopListening());
+          async.flushMicrotasks();
+        });
       });
     });
 

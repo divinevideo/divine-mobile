@@ -1226,9 +1226,11 @@ class DmRepository {
   /// no retry outlives the session that signed its copy (#8506).
   final Map<Timer, _Nip04Copy> _nip04CopyRetryTimers = {};
 
-  /// Pending retries of recipient alert requests the notify relay asked to
-  /// have tried again. Cancelled by [stopListening] and [_resetState].
-  final Set<Timer> _alertRetryTimers = {};
+  /// The pending retry of each recipient wrap's alert request the notify
+  /// relay asked to have tried again, by wrap id: at most one per wrap, and
+  /// only it posts that request until it fires. Cancelled by [stopListening]
+  /// and [_resetState].
+  final Map<String, Timer> _alertRetryTimers = {};
 
   /// How many watches for the Divine relay's `OK` are running per recipient
   /// wrap. A retry of the same wrap can start one while an earlier one still
@@ -14564,12 +14566,19 @@ class DmRepository {
   ///
   /// Ends, deleting the request, on the relay's answer, when the alert is
   /// switched off (or the account became a protected minor), on expiry, or
-  /// after [_alertRetryDelays] runs out. Logs carry no wrap id, ticket,
-  /// proof or body.
+  /// after [_alertRetryDelays] runs out. A wrap being posted, or waiting for
+  /// its scheduled retry, is left to that: another trigger, such as a
+  /// reconnect's resume, neither spends an attempt early nor stacks a second
+  /// retry. Logs carry no wrap id, ticket, proof or body.
   Future<void> _sendNotify(String owner, String wrapId) async {
     final dao = _notifyRequests;
     final notify = _notify;
-    if (dao == null || notify == null || !_notifyInFlight.add(wrapId)) return;
+    if (dao == null ||
+        notify == null ||
+        _alertRetryTimers.containsKey(wrapId) ||
+        !_notifyInFlight.add(wrapId)) {
+      return;
+    }
     try {
       final row = await dao.find(owner, wrapId);
       if (row == null || !row.delivered || !row.divineAcked) return;
@@ -14643,12 +14652,10 @@ class DmRepository {
         return;
       }
       if (!_notifySessionLive(owner)) return;
-      late final Timer retry;
-      retry = Timer(_alertRetryDelays[attempt - 1], () {
-        _alertRetryTimers.remove(retry);
+      _alertRetryTimers[wrapId] = Timer(_alertRetryDelays[attempt - 1], () {
+        _alertRetryTimers.remove(wrapId);
         _runNotifyDetached(_sendNotify(owner, wrapId));
       });
-      _alertRetryTimers.add(retry);
     } finally {
       _notifyInFlight.remove(wrapId);
     }
@@ -14657,8 +14664,9 @@ class DmRepository {
   /// Picks up the alert requests the last session of this account left:
   /// a delivered and acknowledged one is sent, and a delivered one whose ACK
   /// watch ended with the process is discarded, since its evidence can no
-  /// longer arrive. Requests kept for a retry stay for it. Run when the
-  /// account starts listening.
+  /// longer arrive. Requests kept for a retry stay for it. Run each time the
+  /// account starts listening, a reconnect included; a request this session
+  /// is posting or will retry is left to that.
   @visibleForTesting
   Future<void> resumeRecipientAlerts() async {
     final dao = _notifyRequests;
@@ -14707,7 +14715,7 @@ class DmRepository {
   /// Cancels every pending alert retry. The requests stay stored, so the
   /// account's next start picks them up.
   void _cancelRecipientAlertRetries() {
-    for (final retry in _alertRetryTimers) {
+    for (final retry in _alertRetryTimers.values) {
       retry.cancel();
     }
     _alertRetryTimers.clear();
