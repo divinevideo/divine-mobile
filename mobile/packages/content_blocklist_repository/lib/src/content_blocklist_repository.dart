@@ -669,9 +669,6 @@ class ContentBlocklistRepository {
         if (blockedAt is int) {
           _pendingBlocks[entry.key] = blockedAt;
           _pendingBlockRevisions[entry.key] = ++_intentRevision;
-          // Ensure an explicit pending block is active locally even if a crash
-          // landed between saving pending_blocks and blocked_users_list.
-          _runtimeBlocklist.add(entry.key);
         }
       }
       if (_pendingBlocks.isNotEmpty) _muteListPublishPending = true;
@@ -728,26 +725,21 @@ class ContentBlocklistRepository {
     }
   }
 
-  /// Resolves any overlap if an app kill landed between persisting a new
-  /// intent and dropping its contradictory counterpart.
+  /// Applies the journal over the cache after a partially persisted edit.
   void _reconcileLoadedPendingIntents() {
-    if (_pendingBlocks.isEmpty || _pendingUnblocks.isEmpty) return;
-    final overlap = _pendingBlocks.keys
-        .where(_pendingUnblocks.containsKey)
-        .toList();
-    for (final pubkey in overlap) {
-      final blockedAt = _pendingBlocks[pubkey]!;
-      final unblockedAt = _pendingUnblocks[pubkey]!;
-      if (unblockedAt > blockedAt) {
+    for (final pubkey in _pendingUnblocks.keys.toList()) {
+      final blockedAt = _pendingBlocks[pubkey];
+      if (blockedAt != null && blockedAt >= _pendingUnblocks[pubkey]!) {
+        _pendingUnblocks.remove(pubkey);
+        _pendingUnblockRevisions.remove(pubkey);
+      } else {
         _pendingBlocks.remove(pubkey);
         _pendingBlockRevisions.remove(pubkey);
         _runtimeBlocklist.remove(pubkey);
-      } else {
-        _pendingUnblocks.remove(pubkey);
-        _pendingUnblockRevisions.remove(pubkey);
-        _runtimeBlocklist.add(pubkey);
+        _mutedPubkeys.remove(pubkey);
       }
     }
+    _runtimeBlocklist.addAll(_pendingBlocks.keys);
   }
 
   Future<void> _savePendingUnblocks() async {
@@ -1530,7 +1522,8 @@ class ContentBlocklistRepository {
   /// Returns whether the publish was confirmed (see [blockUser]); a batch with
   /// nothing new to block returns the current publish status.
   Future<bool> blockUsers(Iterable<String> pubkeys, {String? ourPubkey}) async {
-    final selfPubkey = ourPubkey ?? _ourPubkey;
+    final owner = _ourPubkey;
+    final selfPubkey = ourPubkey ?? owner;
     var skippedSelf = false;
     var hasEligibleTarget = false;
     final newlyBlocked = <String>[];
@@ -1551,13 +1544,14 @@ class ContentBlocklistRepository {
       if (addedBlock) {
         newlyBlocked.add(pubkey);
       }
-      final removedPendingUnblock = _pendingUnblocks.remove(pubkey) != null;
-      if (removedPendingUnblock) {
+      final unblockedAt = _pendingUnblocks.remove(pubkey);
+      if (unblockedAt != null) {
         _pendingUnblockRevisions.remove(pubkey);
         retiredPendingUnblock = true;
       }
-      if (addedBlock || removedPendingUnblock) {
-        _pendingBlocks[pubkey] = math.max(_pendingBlocks[pubkey] ?? now, now);
+      if (addedBlock || unblockedAt != null) {
+        // Make opposite toggles sortable on disk even in the same second.
+        _pendingBlocks[pubkey] = math.max(now, (unblockedAt ?? now - 1) + 1);
         _pendingBlockRevisions[pubkey] = ++_intentRevision;
         recordedPendingBlock = true;
       }
@@ -1574,8 +1568,10 @@ class ContentBlocklistRepository {
     // Persist the explicit pending-block intent alongside the block before
     // announcing the change or dropping a contradictory pending unblock.
     if (recordedPendingBlock) await _savePendingBlocks();
+    if (owner != null && !_isStillActiveAccount(owner)) return false;
     if (newlyBlocked.isNotEmpty) {
       await _saveBlockedUsers();
+      if (owner != null && !_isStillActiveAccount(owner)) return false;
       for (final pubkey in newlyBlocked) {
         _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.blocked));
       }
@@ -1587,6 +1583,7 @@ class ContentBlocklistRepository {
     // mute rather than a block -- a weaker state, and one no unblock
     // affordance in the app can reach.
     if (retiredPendingUnblock) await _savePendingUnblocks();
+    if (owner != null && !_isStillActiveAccount(owner)) return false;
     if (newlyBlocked.isNotEmpty || retiredPendingUnblock) {
       published = await _publishMuteListToNostr();
 
@@ -1637,15 +1634,17 @@ class ContentBlocklistRepository {
     }
     // coverage:ignore-end
 
+    final owner = _ourPubkey;
     final removedBlock = _runtimeBlocklist.remove(pubkey);
     final removedMute = _mutedPubkeys.remove(pubkey);
-    final hadPendingBlock = _pendingBlocks.containsKey(pubkey);
+    final blockedAt = _pendingBlocks.remove(pubkey);
+    _pendingBlockRevisions.remove(pubkey);
     final hadPendingUnblock = _pendingUnblocks.containsKey(pubkey);
     final publishedListCarries = _latestOwnMuteListCarries(pubkey);
     final hasExplicitUnblock =
         removedBlock ||
         removedMute ||
-        hadPendingBlock ||
+        blockedAt != null ||
         hadPendingUnblock ||
         publishedListCarries;
 
@@ -1670,24 +1669,24 @@ class ContentBlocklistRepository {
     // and as the tiebreak in the legacy-key merge above, which keeps the
     // later of two copies. Keep it monotonic so both stay meaningful.
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final recordedAt = _pendingUnblocks[pubkey];
-    if (recordedAt == null || recordedAt < now) {
-      _pendingUnblocks[pubkey] = now;
-    }
+    final recordedAt = _pendingUnblocks[pubkey] ?? now;
+    _pendingUnblocks[pubkey] = math.max(recordedAt, (blockedAt ?? now - 1) + 1);
     _pendingUnblockRevisions[pubkey] = ++_intentRevision;
     await _savePendingUnblocks();
+    if (owner != null && !_isStillActiveAccount(owner)) return false;
 
-    if (hadPendingBlock) {
-      _pendingBlocks.remove(pubkey);
-      _pendingBlockRevisions.remove(pubkey);
+    if (blockedAt != null) {
       await _savePendingBlocks();
+      if (owner != null && !_isStillActiveAccount(owner)) return false;
     }
     if (removedBlock) {
       await _saveBlockedUsers();
+      if (owner != null && !_isStillActiveAccount(owner)) return false;
       _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.unblocked));
     }
     if (removedMute) {
       await _saveMutedUsers();
+      if (owner != null && !_isStillActiveAccount(owner)) return false;
       _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.unmutedByUs));
     }
     if (removedBlock || removedMute) {
@@ -2120,14 +2119,15 @@ class ContentBlocklistRepository {
       //    anything. Legacy entries are our blocks; the rest of the relay's
       //    mute list is preserved as mutes (our own blocks are kept out of
       //    the mute set, matching [_handleOwnMuteListEvent]).
-      final newlyBlocked = relayBlocks.difference(_runtimeBlocklist);
-      _runtimeBlocklist.addAll(relayBlocks);
+      final legacyBlocks = relayBlocks.difference(
+        _pendingUnblocks.keys.toSet(),
+      );
+      final newlyBlocked = legacyBlocks.difference(_runtimeBlocklist);
+      _runtimeBlocklist.addAll(legacyBlocks);
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      for (final pubkey in relayBlocks) {
-        if (!_pendingUnblocks.containsKey(pubkey)) {
-          _pendingBlocks[pubkey] = math.max(_pendingBlocks[pubkey] ?? now, now);
-          _pendingBlockRevisions[pubkey] = ++_intentRevision;
-        }
+      for (final pubkey in legacyBlocks) {
+        _pendingBlocks[pubkey] = math.max(_pendingBlocks[pubkey] ?? now, now);
+        _pendingBlockRevisions[pubkey] = ++_intentRevision;
       }
       final mutedBeforeMerge = <String>{..._mutedPubkeys};
       if (newestMuteList != null) {

@@ -622,6 +622,38 @@ void main() {
       expect(repo.isBlocked(targetA), isFalse);
     });
 
+    test('a rapid reblock remains pending through restart', () async {
+      final prefs = await createPrefs();
+      stubMuteRead(timedOut: true);
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      await repo.syncBlockListsInBackground(mockClient, mockSigner, ourPubkey);
+      expect(await repo.blockUser(targetA), isFalse);
+
+      final unblocking = repo.unblockUser(targetA);
+      final reblocking = repo.blockUser(targetA);
+      await Future.wait([unblocking, reblocking]);
+      expect(repo.isBlocked(targetA), isTrue);
+      repo.dispose();
+
+      final restarted = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(restarted.dispose);
+      expect(restarted.publishableBlockedPubkeysForAccount(ourPubkey), {
+        targetA,
+      });
+    });
+
+    test('a persisted unblock is applied before any relay read', () async {
+      final prefs = await createPrefs({
+        'blocklist_active_pubkey': ourPubkey,
+        'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        'pending_unblocks.$ourPubkey': jsonEncode({targetA: 1000}),
+      });
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+
+      expect(repo.isBlocked(targetA), isFalse);
+    });
+
     test('a relay rejection leaves the local block pending', () async {
       final prefs = await createPrefs();
       when(() => mockClient.publishEventAwaitOk(any())).thenAnswer((
