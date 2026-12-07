@@ -12711,8 +12711,9 @@ class DmRepository {
   /// back: then it is a failure, so a retry stores the file.
   ///
   /// Throws [StateError] if the repository has not been initialized.
-  /// Throws [ArgumentError] if [recipientPubkey] is invalid or required
-  /// metadata is missing.
+  /// Throws [ArgumentError] if [recipientPubkey] is invalid, [fileUrl] is
+  /// empty, or a retained [rumor] does not match this account, recipient,
+  /// file and [createdAt].
   @useResult
   Future<NIP17SendResult> sendFileMessage({
     required String recipientPubkey,
