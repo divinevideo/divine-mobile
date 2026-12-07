@@ -470,7 +470,7 @@ class _FullscreenFeedBody extends ConsumerWidget {
                 source is HashtagViewSource ||
                 source is ClassicVinesViewSource),
         maxPlaybackDuration: isRecapPermalink
-            ? null
+            ? yearInReviewMaxPlaybackDuration
             : AppConstants.maxFeedPlaybackDuration,
         initialVideoKey: switch (source) {
           SingleVideoViewSource(:final video) => video.feedDedupKey,
