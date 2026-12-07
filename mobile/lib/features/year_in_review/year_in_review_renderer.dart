@@ -7,6 +7,7 @@ import 'package:divine_camera/divine_camera.dart' show DivineVideoQuality;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:http/http.dart' as http;
 import 'package:media_cache/media_cache.dart';
 import 'package:openvine/constants/app_constants.dart';
@@ -52,6 +53,7 @@ final class YearInReviewRenderRequest {
     required this.stats,
     required this.clips,
     this.periodLabel,
+    this.onOmittedClips,
     this.textDirection = TextDirection.ltr,
   });
 
@@ -60,6 +62,10 @@ final class YearInReviewRenderRequest {
   final List<YearInReviewRenderStat> stats;
   final List<YearInReviewRenderClip> clips;
   final String? periodLabel;
+
+  /// Called with the number of unavailable highlights after a successful export.
+  final void Function(int)? onOmittedClips;
+
   final TextDirection textDirection;
 }
 
@@ -137,6 +143,9 @@ final class YearInReviewRenderer {
       working = await root.createTemp('divine_year_in_review_');
       final stem = p.basename(working.path);
       final sources = await _fetchSources(task, working, clips);
+      if (sources.isEmpty && stats.isEmpty) {
+        throw const YearInReviewRenderException(.source);
+      }
       final composition = await _buildStory(
         task: task,
         working: working,
@@ -161,6 +170,8 @@ final class YearInReviewRenderer {
       await _deleteTemporary(working);
       working = null;
       task.throwIfCancelled();
+      final omitted = clips.length - sources.length;
+      if (omitted > 0) request.onOmittedClips?.call(omitted);
       return completed;
     } on Object catch (error, stackTrace) {
       if (completed != null) await _deleteTemporary(completed);
@@ -196,47 +207,78 @@ final class YearInReviewRenderer {
       final sources = <_RecapClip>[];
       for (final (index, clip) in clips.indexed) {
         task.throwIfCancelled();
-        if (clip.url.scheme != 'https' || !clip.url.hasAuthority) {
-          throw const YearInReviewRenderException(.source);
-        }
-        final download = downloader.download(
-          url: clip.url.toString(),
-          targetFile: File(p.join(working.path, 'source_$index.mp4')),
-        );
-        task.download = download;
-        final progress = download.progressBytes.listen((bytes) {
-          if (bytes > _maxDownloadBytes) download.cancel();
-        });
-        final File? source;
-        try {
-          source = await download.file.timeout(
-            _downloadTimeout,
-            onTimeout: () {
-              download.cancel();
-              return download.file;
-            },
-          );
-        } finally {
-          task.download = null;
-          await progress.cancel();
-        }
-        task.throwIfCancelled();
-        if (source == null || await source.length() > _maxDownloadBytes) {
-          throw const YearInReviewRenderException(.source);
-        }
-        final video = EditorVideo.file(source);
-        final duration = await _durationOf(video, .source);
-        const limit = AppConstants.maxFeedPlaybackDuration;
-        sources.add((
-          video: video,
+        final source = await _fetchSource(
+          task: task,
+          downloader: downloader,
           clip: clip,
-          duration: duration <= limit ? duration : limit,
-        ));
+          target: File(p.join(working.path, 'source_$index.mp4')),
+        );
+        task.throwIfCancelled();
+        if (source != null) sources.add(source);
       }
       return sources;
     } finally {
       await downloader.close();
     }
+  }
+
+  Future<_RecapClip?> _fetchSource({
+    required _RecapRenderTask task,
+    required CancellableDownloader downloader,
+    required YearInReviewRenderClip clip,
+    required File target,
+  }) async {
+    if (clip.url.scheme != 'https' || clip.url.host.isEmpty) return null;
+
+    final download = downloader.download(
+      url: clip.url.toString(),
+      targetFile: target,
+    );
+    task.download = download;
+    var unavailable = false;
+    final progress = download.progressBytes.listen((bytes) {
+      if (bytes > _maxDownloadBytes) {
+        unavailable = true;
+        download.cancel();
+      }
+    });
+    final CancellableDownloadResult result;
+    try {
+      result = await download.result.timeout(
+        _downloadTimeout,
+        onTimeout: () {
+          unavailable = true;
+          download.cancel();
+          return download.result;
+        },
+      );
+    } finally {
+      task.download = null;
+      await progress.cancel();
+    }
+    task.throwIfCancelled();
+    final file = result.file;
+    final status = result.statusCode;
+    if (unavailable || (status != null && status != HttpStatus.ok)) return null;
+    // The downloader also returns null when a local write or the transport
+    // fails without a response. Keep those failures visible to the caller.
+    if (file == null) throw const YearInReviewRenderException(.source);
+
+    final size = await file.length();
+    final video = EditorVideo.file(file);
+    final duration = size == 0 || size > _maxDownloadBytes
+        ? null
+        : await _readDuration(video);
+    if (duration == null) {
+      await _deleteTemporary(file);
+      return null;
+    }
+    const limit = AppConstants.maxFeedPlaybackDuration;
+    return (
+      video: video,
+      clip: clip,
+      duration: duration <= limit ? duration : limit,
+    );
   }
 
   Future<VideoRenderData> _buildStory({
@@ -374,28 +416,26 @@ final class YearInReviewRenderer {
       ),
     );
     final video = EditorVideo.file(path);
-    return (video: video, duration: await _durationOf(video, .encode));
+    final duration = await _readDuration(video);
+    if (duration == null) throw const YearInReviewRenderException(.encode);
+    return (video: video, duration: duration);
   }
 
-  static Future<Duration> _durationOf(
-    EditorVideo video,
-    YearInReviewRenderFailure failure,
-  ) async {
+  static Future<Duration?> _readDuration(EditorVideo video) async {
     try {
       final metadata = await ProVideoEditor.instance.getMetadata(video);
       if (metadata.duration > Duration.zero && !metadata.resolution.isEmpty) {
         return metadata.duration;
       }
-    } on Exception catch (error, stackTrace) {
+    } on PlatformException catch (error) {
+      if (error.code != 'METADATA_ERROR') rethrow;
       Log.warning(
-        'Could not read recap media',
+        'Recap media has unreadable video metadata',
         name: _logName,
         category: .video,
-        error: error,
-        stackTrace: stackTrace,
       );
     }
-    throw YearInReviewRenderException(failure);
+    return null;
   }
 
   static Future<void> _deleteTemporary(FileSystemEntity entity) async {

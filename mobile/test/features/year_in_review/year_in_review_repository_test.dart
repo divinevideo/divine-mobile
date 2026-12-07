@@ -15,6 +15,11 @@ const _two = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _three =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 
+const _four =
+    'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+const _five =
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+
 VideoEvent _video(String id, {String pubkey = _owner}) => VideoEvent(
   id: id,
   pubkey: pubkey,
@@ -47,7 +52,7 @@ void main() {
                 'unique_viewers': null,
                 'comments': 28,
                 'likes': 56,
-                'video_ids': [_one, _two, _three],
+                'video_ids': [_one, _two, _three, _four, _five],
               }),
               200,
             );
@@ -58,8 +63,14 @@ void main() {
             return 'Nostr test';
           },
           loadVideos: (ids) async {
-            expect(ids, [_one, _two, _three]);
-            return [_video(_three), _video(_one), _video(_two, pubkey: _other)];
+            expect(ids, [_one, _two, _three, _four, _five]);
+            return [
+              _video(_three),
+              _video(_one),
+              _video(_two, pubkey: _other),
+              _video(_four).copyWith(warnLabels: ['trusted-warning']),
+              _video(_five).copyWith(contentWarningLabels: ['creator-warning']),
+            ];
           },
         );
         final recap = await repository.load(owner: _owner, year: 2026);
