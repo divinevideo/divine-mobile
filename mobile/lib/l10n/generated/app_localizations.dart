@@ -31013,7 +31013,7 @@ abstract class AppLocalizations {
   /// Heading for the creator’s highest-liked recap videos.
   ///
   /// In en, this message translates to:
-  /// **'Top {count} by likes'**
+  /// **'{count, plural, one{Top {count} by likes} other{Top {count} by likes}}'**
   String yearInReviewTopVideos(int count);
 
   /// Closing card celebrating the return of looping short videos a decade after 2016.

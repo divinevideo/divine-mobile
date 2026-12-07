@@ -18652,7 +18652,13 @@ class AppLocalizationsEn extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Top $countString by likes';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Top $countString by likes',
+      one: 'Top $countString by likes',
+    );
+    return '$_temp0';
   }
 
   @override
