@@ -548,7 +548,8 @@ class NIP17MessageService {
       // sendRumor classifies it as a hard failure, and a blip must not
       // cost the rest of the session its fast path.
       Log.warning(
-        'Server gift-wrap batch failed for rumor ${rumorEvent.id}: $e; '
+        'Server gift-wrap batch failed for rumor ${rumorEvent.id}: '
+        '${e.runtimeType}; '
         'falling back to the per-wrap signing path',
         category: LogCategory.system,
       );
@@ -574,14 +575,16 @@ class NIP17MessageService {
     if (!recipientSlot.isSuccess) {
       Log.warning(
         'Server gift-wrap batch: recipient slot failed '
-        '(${recipientSlot.error}); falling back to the per-wrap signing path',
+        '(${_safeServerWrapError(recipientSlot)}); '
+        'falling back to the per-wrap signing path',
         category: LogCategory.system,
       );
       return null;
     }
     if (!selfSlot.isSuccess) {
       Log.debug(
-        'Server gift-wrap batch: self-wrap slot failed (${selfSlot.error}); '
+        'Server gift-wrap batch: self-wrap slot failed '
+        '(${_safeServerWrapError(selfSlot)}); '
         '_publishSelfWrap will rebuild it',
         category: LogCategory.system,
       );
@@ -621,6 +624,19 @@ class NIP17MessageService {
     return (recipientWrap, selfWrap, request);
   }
 
+  /// Server errors can quote a ticket from the request. Log known codes only.
+  static String _safeServerWrapError(GiftWrapSlot slot) => switch (slot.error) {
+    final code?
+        when const {
+          'invalid_recipient',
+          'permission_denied',
+          'encrypt_failed',
+          'invalid_slot',
+        }.contains(code) =>
+      code,
+    _ => 'unknown_error',
+  };
+
   Event? _serverWrapFromSlot({
     required GiftWrapSlot slot,
     required String expectedRecipientPubkey,
@@ -649,7 +665,8 @@ class NIP17MessageService {
       // A slot that parsed as JSON but is not a usable event. Never publish a
       // half-understood wrap; take the path that builds one we control.
       Log.warning(
-        'Server gift-wrap batch returned an unusable $slotName event: $e; '
+        'Server gift-wrap batch returned an unusable $slotName event: '
+        '${e.runtimeType}; '
         'falling back to the per-wrap signing path',
         category: LogCategory.system,
       );

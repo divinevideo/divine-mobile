@@ -18,6 +18,7 @@ import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/isolate_decrypt_signer.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -65,9 +66,16 @@ enum _ServerProof {
 /// is asked for one.
 class _ServerBatchSigner extends LocalNostrSigner
     implements GiftWrapBatchWrapper {
-  _ServerBatchSigner(super._privateKey, {this.proof = _ServerProof.none});
+  _ServerBatchSigner(
+    super._privateKey, {
+    this.proof = _ServerProof.none,
+    this.throwFailure = false,
+    this.failSlot = false,
+  });
 
   final _ServerProof proof;
+  final bool throwFailure;
+  final bool failSlot;
 
   /// The alert targets each batch asked for, in order.
   final targets = <Map<String, GiftWrapNotifyTarget>>[];
@@ -79,6 +87,7 @@ class _ServerBatchSigner extends LocalNostrSigner
     Map<String, GiftWrapNotifyTarget> notify = const {},
   }) async {
     targets.add(notify);
+    if (throwFailure) throw FormatException(notify.values.single.ticket);
     return [
       for (final recipient in recipientPubkeys) _slot(recipient, notify),
     ];
@@ -93,6 +102,7 @@ class _ServerBatchSigner extends LocalNostrSigner
       ['p', recipient],
     ], 'ciphertext')..sign(key);
     final target = notify[recipient];
+    if (target != null && failSlot) return GiftWrapSlot.failure(target.ticket);
     if (target == null || proof == _ServerProof.none) {
       return GiftWrapSlot.success(wrap.toJson());
     }
@@ -284,6 +294,30 @@ void main() {
 
       expectRequestFor(armed.single.request, published.single, ticket);
     });
+
+    for (final failSlot in [false, true]) {
+      test(
+        'redacts untrusted batch ${failSlot ? 'slot' : 'request'} errors',
+        () async {
+          final logCapture = LogCaptureService();
+          await logCapture.clearAllLogs();
+          addTearDown(logCapture.clearAllLogs);
+          answerRecipient(accepted: const [_divineRelay]);
+          final signer = _ServerBatchSigner(
+            senderKey,
+            throwFailure: !failSlot,
+            failSlot: failSlot,
+          );
+
+          final result = await send(service(signer), notify: spec());
+
+          expect(result.success, isTrue);
+          final logs = (await logCapture.getAllLogsAsText()).join('\n');
+          expect(logs, contains('falling back to the per-wrap signing path'));
+          expect(logs, isNot(contains(ticket)));
+        },
+      );
+    }
 
     test('watches the Divine relay for the wrap before publishing it, for '
         'the ACK window', () async {
