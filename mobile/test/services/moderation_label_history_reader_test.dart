@@ -69,30 +69,60 @@ void main() {
         expect(result.completeForPreview, isFalse);
       },
     );
-    test(
-      'an exhaustive finish proves a full timestamp bucket complete',
-      () async {
-        var reads = 0;
-        final reader = ModerationLabelHistoryReader(
-          pageSize: 2,
-          maxPages: 10,
-          budget: const Duration(seconds: 5),
-          readPage: (_) async {
-            reads++;
-            return QueryResult(
-              events: [_Event('aa' * 32, 2), _Event('bb' * 32, 2)],
-              endedBy: QueryEnd.complete,
-              answeredNetworkRelayCount: 1,
-              confirmedExhaustive: true,
-            );
-          },
-        );
-        final result = await reader.read(pubkey, isCurrent: () => true);
-        expect(reads, 1);
-        expect(result.stop, LabelerHistoryStop.complete);
-        expect(result.completeForPreview, isTrue);
-      },
-    );
+    test('a full exhaustive page still pages, because the client trims merged '
+        'results to the filter limit', () async {
+      final a = _Event('aa' * 32, 3);
+      final b = _Event('bb' * 32, 2);
+      final c = _Event('cc' * 32, 1);
+      final cursors = <int?>[];
+      QueryResult exhaustive(List<Event> events) => QueryResult(
+        events: events,
+        endedBy: QueryEnd.complete,
+        answeredNetworkRelayCount: 1,
+        confirmedExhaustive: true,
+      );
+      final reader = ModerationLabelHistoryReader(
+        pageSize: 2,
+        maxPages: 10,
+        budget: const Duration(seconds: 5),
+        readPage: (filters) async {
+          final until = filters.single.until;
+          cursors.add(until);
+          return until == null
+              ? exhaustive([a, b])
+              : until == 2
+              ? exhaustive([b, c])
+              : exhaustive([c]);
+        },
+      );
+      final result = await reader.read(pubkey, isCurrent: () => true);
+      expect(cursors, [null, 2, 1]);
+      expect(result.events.map((e) => e.id), [a.id, b.id, c.id]);
+      expect(result.stop, LabelerHistoryStop.complete);
+      expect(result.completeForPreview, isTrue);
+    });
+
+    test('an exhaustive short page ends the history', () async {
+      var reads = 0;
+      final reader = ModerationLabelHistoryReader(
+        pageSize: 2,
+        maxPages: 10,
+        budget: const Duration(seconds: 5),
+        readPage: (_) async {
+          reads++;
+          return QueryResult(
+            events: [_Event('aa' * 32, 2)],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            confirmedExhaustive: true,
+          );
+        },
+      );
+      final result = await reader.read(pubkey, isCurrent: () => true);
+      expect(reads, 1);
+      expect(result.stop, LabelerHistoryStop.complete);
+      expect(result.completeForPreview, isTrue);
+    });
 
     test(
       'a silent, unsent or capped-empty relay never establishes empty history',

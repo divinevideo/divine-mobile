@@ -117,10 +117,13 @@ class ModerationLabelHistoryReader {
           result.answeredNetworkRelayCount == 0;
       // An incomplete page cannot promise there is more history; treat it as
       // terminal (below) rather than a full page to page past.
+      // A full page is never proof of the end: the client trims merged relay
+      // and cache rows to the filter limit while keeping the relays' own
+      // exhaustive flag.
       final morePossible =
           !incomplete &&
-          !result.confirmedExhaustive &&
-          (result.possiblyCapped || page.length >= _labelerHistoryPageSize);
+          (page.length >= _labelerHistoryPageSize ||
+              (!result.confirmedExhaustive && result.possiblyCapped));
 
       // Collect this page's events — even an incomplete one, whose events carry
       // cached rows still worth applying (matching the pre-paging behaviour of
