@@ -18440,4 +18440,160 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'тема тъмен режим светъл режим цветове';
+
+  @override
+  String get libraryBackupTitle => 'Резервно копие на библиотеката';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Премести клиповете и черновите си на друго устройство. Удостоверенията за съдържанието идват с тях.';
+
+  @override
+  String get settingsStorageBackupButton => 'Създай или възстанови копие';
+
+  @override
+  String get libraryBackupIntro =>
+      'Запази клиповете и черновите си в един файл, а после го възстанови на друго устройство. Удостоверенията за съдържанието остават с клиповете ти.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Файлът е шифрован. Само твоят профил може да го отвори.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Създай копие на библиотеката';
+
+  @override
+  String get libraryBackupRestoreButton => 'Възстанови от копие';
+
+  @override
+  String get libraryBackupPreparing => 'Подготвяме библиотеката ти…';
+
+  @override
+  String get libraryBackupWriting => 'Записване на копието…';
+
+  @override
+  String get libraryBackupReading => 'Отваряне на копието…';
+
+  @override
+  String get libraryBackupRestoring => 'Възстановяване на библиотеката…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done от $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Остави Divine отворено, докато приключи.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Копието е запазено';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Библиотеката е възстановена';
+
+  @override
+  String get libraryBackupSizeLabel => 'Размер';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Някои клипове остават извън копието';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Копието съдържа само клипове с удостоверения за съдържанието и чернови, чиито клипове ги имат всички, за да доказва всичко възстановено, че е заснето с Divine. Тези не могат да влязат:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Пропуснати клипове';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Създай копие на останалото';
+
+  @override
+  String get libraryBackupNothingLeft => 'Още нищо не може да влезе в копие.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Видеофайлът му вече не е на това устройство.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Удостоверенията за съдържанието му не можаха да се добавят сега, може би защото си офлайн. Създай копие отново по-късно, за да го включиш.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Тази версия на Divine не може да добавя удостоверения за съдържанието.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Стоп моушън клиповете са направени от снимки, които не могат да носят удостоверения за съдържанието.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Няма удостоверения за съдържанието и Divine не може да ги добави по-късно.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Удостоверенията му за съдържанието не потвърждават, че е заснет с Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Пропуснати чернови';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Един от клиповете ѝ вече не е на това устройство.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Удостоверенията за съдържанието на един от клиповете ѝ не можаха да се добавят сега, може би защото си офлайн. Създай копие отново по-късно, за да я включиш.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Един от клиповете ѝ няма удостоверения за съдържанието и Divine не може да ги добави по-късно.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Удостоверенията за съдържанието на един от клиповете ѝ не потвърждават, че е заснет с Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Вече са на това устройство';
+
+  @override
+  String get libraryBackupConflictLabel => 'Пропуснати, друг файл пречи';
+
+  @override
+  String get libraryBackupUnreadableLabel =>
+      'Пропуснати, не могат да се прочетат';
+
+  @override
+  String get libraryBackupDoneButton => 'Готово';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Профилът ти още не е готов. Опитай пак след малко.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Още няма какво да се архивира.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Ключът на профила ти е недостъпен. Провери връзката си и опитай пак.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Това копие е на друг профил. Влез с този профил, за да го възстановиш.';
+
+  @override
+  String get libraryBackupNotABackup => 'Този файл не е копие от Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Това копие е от по-нова версия на Divine. Обнови приложението и опитай пак.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Това копие е повредено. Нищо не е възстановено.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Файлът не може да се прочете или запише. Провери дали има достатъчно място и опитай пак.';
 }

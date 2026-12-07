@@ -18336,4 +18336,163 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'سمة مظهر وضع داكن وضع فاتح ألوان';
+
+  @override
+  String get libraryBackupTitle => 'النسخ الاحتياطي للمكتبة';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'نقل المقاطع والمسودات إلى جهاز آخر، مع الاحتفاظ ببيانات اعتماد المحتوى الخاصة بها.';
+
+  @override
+  String get settingsStorageBackupButton => 'النسخ الاحتياطي أو الاستعادة';
+
+  @override
+  String get libraryBackupIntro =>
+      'حفظ المقاطع والمسودات في ملف واحد، ثم استعادته على جهاز آخر. تبقى بيانات اعتماد المحتوى مع المقاطع.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'الملف مشفّر، ولا يمكن فتحه إلا من حسابك.';
+
+  @override
+  String get libraryBackupBackUpButton => 'نسخ المكتبة احتياطيًا';
+
+  @override
+  String get libraryBackupRestoreButton => 'الاستعادة من نسخة احتياطية';
+
+  @override
+  String get libraryBackupPreparing => 'جارٍ تجهيز المكتبة…';
+
+  @override
+  String get libraryBackupWriting => 'جارٍ حفظ النسخة الاحتياطية…';
+
+  @override
+  String get libraryBackupReading => 'جارٍ فتح النسخة الاحتياطية…';
+
+  @override
+  String get libraryBackupRestoring => 'جارٍ استعادة المكتبة…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done من $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'يُرجى إبقاء Divine مفتوحًا حتى الانتهاء.';
+
+  @override
+  String get libraryBackupSavedTitle => 'تم حفظ النسخة الاحتياطية';
+
+  @override
+  String get libraryBackupRestoredTitle => 'تمت استعادة المكتبة';
+
+  @override
+  String get libraryBackupSizeLabel => 'الحجم';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'بعض المقاطع لن تُضمَّن';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'لا تضم النسخة الاحتياطية إلا المقاطع التي تحمل بيانات اعتماد المحتوى والمسودات التي تحملها كل مقاطعها، كي يظل كل ما يُستعاد دليلًا على تصويره باستخدام Divine. لا يمكن تضمين ما يلي:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'مقاطع مستبعدة';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'نسخ الباقي احتياطيًا';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'لا يوجد بعد ما يمكن تضمينه في نسخة احتياطية.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'ملف الفيديو الخاص به لم يعد موجودًا على هذا الجهاز.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'تعذّرت إضافة بيانات اعتماد المحتوى الآن، ربما بسبب عدم الاتصال بالإنترنت. يمكن تضمينه عند النسخ الاحتياطي مرة أخرى لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'لا يمكن لهذا الإصدار من Divine إضافة بيانات اعتماد المحتوى.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'مقاطع الإيقاف الحركي مصنوعة من صور، والصور لا يمكنها أن تحمل بيانات اعتماد المحتوى.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'لا يحمل بيانات اعتماد المحتوى، ولا يمكن لـ Divine إضافتها لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'بيانات اعتماد المحتوى الخاصة به لا تؤكد تصويره باستخدام Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'مسودات مستبعدة';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'أحد مقاطعها لم يعد موجودًا على هذا الجهاز.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'تعذّرت إضافة بيانات اعتماد المحتوى إلى أحد مقاطعها الآن، ربما بسبب عدم الاتصال بالإنترنت. يمكن تضمينها عند النسخ الاحتياطي مرة أخرى لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'أحد مقاطعها لا يحمل بيانات اعتماد المحتوى، ولا يمكن لـ Divine إضافتها لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'بيانات اعتماد المحتوى لأحد مقاطعها لا تؤكد تصويره باستخدام Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'موجودة بالفعل على هذا الجهاز';
+
+  @override
+  String get libraryBackupConflictLabel =>
+      'تم التخطي لوجود ملف آخر في المكان نفسه';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'تم التخطي لتعذّر القراءة';
+
+  @override
+  String get libraryBackupDoneButton => 'تم';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'الحساب غير جاهز بعد. يُرجى المحاولة مرة أخرى بعد قليل.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'لا يوجد ما يمكن نسخه احتياطيًا بعد.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'تعذّر الوصول إلى مفتاح الحساب. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'هذه النسخة الاحتياطية تخص حسابًا آخر. لاستعادتها، يلزم تسجيل الدخول بذلك الحساب.';
+
+  @override
+  String get libraryBackupNotABackup =>
+      'هذا الملف ليس نسخة احتياطية من Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'هذه النسخة الاحتياطية من إصدار أحدث من Divine. يُرجى تحديث التطبيق والمحاولة مرة أخرى.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'هذه النسخة الاحتياطية تالفة، ولم تتم استعادة أي شيء.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.';
 }

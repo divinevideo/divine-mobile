@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 import UserNotifications
 import AVFoundation
 import divine_camera
@@ -156,6 +157,11 @@ extension FlutterError: @retroactive Error {}
 
     // Whether the Large Screen Layout feature is on, for the orientation mask.
     setupLargeScreenLayoutChannel(with: engineBridge)
+
+    // Library backups: where they are saved and which one is restored (#11841).
+    LibraryBackupFilesChannel.setup(
+      messenger: engineBridge.applicationRegistrar.messenger()
+    )
 
     NSLog("✅ AppDelegate: Implicit Flutter engine initialized with UIScene lifecycle")
   }
@@ -898,5 +904,168 @@ private func zendeskStatusCode(_ value: Any?) -> Int? {
   case let number as NSNumber: return number.intValue
   case let text as String: return Int(text)
   default: return nil
+  }
+}
+
+/// The iOS side of `LibraryBackupFiles` (#11841).
+///
+/// Dart writes a backup to a temporary file and this hands it to the user
+/// with an export picker that moves it, so a library of gigabytes is never
+/// on disk twice. A backup to restore is opened in place, holding its
+/// security-scoped access until Dart has read it twice: once for the header,
+/// once for everything.
+final class LibraryBackupFilesChannel: NSObject, UIDocumentPickerDelegate {
+  static let channelName = "divine/library_backup_files"
+  private static let backupTypeIdentifier = "co.openvine.app.library-backup"
+  private static let exportDirectoryName = "library_backups"
+
+  // Process-lifetime, like the channel. Holds no engine reference.
+  private static var shared: LibraryBackupFilesChannel?
+
+  private enum PendingPick {
+    case export(URL)
+    case open
+  }
+
+  private var pendingResult: FlutterResult?
+  private var pendingPick: PendingPick?
+  private var accessedURLs: [String: URL] = [:]
+
+  static func setup(messenger: FlutterBinaryMessenger) {
+    let instance = LibraryBackupFilesChannel()
+    shared = instance
+    FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        instance.handle(call, result: result)
+      }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any]
+    let path = args?["path"] as? String
+    switch call.method {
+    case "createExport":
+      createExport(fileName: args?["fileName"] as? String, result: result)
+    case "finishExport":
+      guard let path else { return result(Self.noPath) }
+      let url = URL(fileURLWithPath: path)
+      present(
+        UIDocumentPickerViewController(forExporting: [url], asCopy: false),
+        pick: .export(url),
+        result: result
+      )
+    case "discardExport":
+      if let path { try? FileManager.default.removeItem(atPath: path) }
+      result(nil)
+    case "pickImport":
+      let type = UTType(Self.backupTypeIdentifier) ?? .data
+      present(
+        UIDocumentPickerViewController(forOpeningContentTypes: [type], asCopy: false),
+        pick: .open,
+        result: result
+      )
+    case "releaseImport":
+      if let path, let url = accessedURLs.removeValue(forKey: path) {
+        url.stopAccessingSecurityScopedResource()
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func createExport(fileName: String?, result: @escaping FlutterResult) {
+    let manager = FileManager.default
+    let directory = manager.temporaryDirectory
+      .appendingPathComponent(Self.exportDirectoryName, isDirectory: true)
+    // Only an unfinished export is ever left here, by a crash or a kill.
+    try? manager.removeItem(at: directory)
+    do {
+      try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+      let name = (fileName as NSString?)?.lastPathComponent ?? "library.divinebackup"
+      let url = directory.appendingPathComponent(name)
+      guard manager.createFile(atPath: url.path, contents: nil) else {
+        return result(FlutterError(code: "IO", message: "Could not create the backup file", details: nil))
+      }
+      result(["path": url.path])
+    } catch {
+      result(FlutterError(code: "IO", message: error.localizedDescription, details: nil))
+    }
+  }
+
+  private func present(
+    _ picker: UIDocumentPickerViewController,
+    pick: PendingPick,
+    result: @escaping FlutterResult
+  ) {
+    guard pendingResult == nil else {
+      return result(FlutterError(code: "ALREADY_ACTIVE", message: "A backup pick is already in progress", details: nil))
+    }
+    guard let presenter = Self.topViewController() else {
+      return result(FlutterError(code: "NO_CONTROLLER", message: "No view controller to present the picker", details: nil))
+    }
+    pendingResult = result
+    pendingPick = pick
+    picker.delegate = self
+    presenter.present(picker, animated: true)
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    guard let result = pendingResult, let pick = pendingPick else { return }
+    pendingResult = nil
+    pendingPick = nil
+    switch pick {
+    case .export:
+      result(true)
+    case .open:
+      guard let url = urls.first else { return result(nil) }
+      let accessing = url.startAccessingSecurityScopedResource()
+      // A coordinated read downloads a file that is only in iCloud first.
+      DispatchQueue.global(qos: .userInitiated).async {
+        var coordinationError: NSError?
+        var readable = false
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { _ in
+          readable = true
+        }
+        DispatchQueue.main.async {
+          guard readable else {
+            if accessing { url.stopAccessingSecurityScopedResource() }
+            return result(FlutterError(
+              code: "UNREADABLE",
+              message: coordinationError?.localizedDescription,
+              details: nil
+            ))
+          }
+          if accessing { self.accessedURLs[url.path] = url }
+          result(["path": url.path, "name": url.lastPathComponent])
+        }
+      }
+    }
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    guard let result = pendingResult, let pick = pendingPick else { return }
+    pendingResult = nil
+    pendingPick = nil
+    switch pick {
+    case .export(let url):
+      try? FileManager.default.removeItem(at: url)
+      result(false)
+    case .open:
+      result(nil)
+    }
+  }
+
+  private static let noPath = FlutterError(code: "NO_PATH", message: "The call names no file", details: nil)
+
+  private static func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+    let window = scene?.windows.first { $0.isKeyWindow } ?? scene?.windows.first
+    var top = window?.rootViewController
+    while let presented = top?.presentedViewController {
+      top = presented
+    }
+    return top
   }
 }

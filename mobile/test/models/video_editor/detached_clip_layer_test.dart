@@ -80,6 +80,68 @@ void main() {
       },
     );
 
+    group('clipsInHistory', () {
+      test('names each detached clip once, undone ones included', () {
+        final first = _clip(id: 'first', filePath: '/old/first.mp4');
+        final second = _clip(id: 'second', filePath: '/old/second.mp4');
+        final history = <String, dynamic>{
+          'history': [
+            {
+              'layers': [
+                DetachedClipLayerData(clip: first, layerId: 'layer-1').toMeta(),
+              ],
+            },
+            {
+              'layers': [
+                DetachedClipLayerData(clip: first, layerId: 'layer-1').toMeta(),
+                DetachedClipLayerData(
+                  clip: second,
+                  layerId: 'layer-2',
+                ).toMeta(),
+              ],
+            },
+          ],
+          'position': 0,
+        };
+
+        final clips = DetachedClipLayerData.clipsInHistory(
+          history,
+          '/documents',
+        );
+
+        expect(
+          clips.map((clip) => (clip.id, clip.video?.file?.path)),
+          equals([
+            ('first', '/documents/first.mp4'),
+            ('second', '/documents/second.mp4'),
+          ]),
+        );
+      });
+
+      test('skips a layer whose clip cannot be read', () {
+        final history = <String, dynamic>{
+          'history': [
+            {
+              'layers': [
+                {
+                  ...DetachedClipLayerData(
+                    clip: _clip(filePath: '/old/clip-1.mp4'),
+                    layerId: 'layer-1',
+                  ).toMeta(),
+                  detachedClipLayerClipKey: 'not a clip',
+                },
+              ],
+            },
+          ],
+        };
+
+        expect(
+          DetachedClipLayerData.clipsInHistory(history, '/documents'),
+          isEmpty,
+        );
+      });
+    });
+
     test(
       "protects the backdrop photo a layer's own green screen points at",
       () {

@@ -18673,4 +18673,160 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'థీమ్ చీకటి మోడ్ కాంతి మోడ్ రంగులు';
+
+  @override
+  String get libraryBackupTitle => 'లైబ్రరీ బ్యాకప్';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'మీ క్లిప్‌లు మరియు చిత్తుప్రతులను మరో పరికరానికి తరలించండి. వాటి కంటెంట్ ఆధారాలు కూడా వాటితో వస్తాయి.';
+
+  @override
+  String get settingsStorageBackupButton =>
+      'బ్యాకప్ చేయండి లేదా పునరుద్ధరించండి';
+
+  @override
+  String get libraryBackupIntro =>
+      'మీ క్లిప్‌లు మరియు చిత్తుప్రతులను ఒకే ఫైల్‌లో సేవ్ చేసి, మరో పరికరంలో పునరుద్ధరించండి. కంటెంట్ ఆధారాలు మీ క్లిప్‌లతోనే ఉంటాయి.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'ఫైల్ ఎన్‌క్రిప్ట్ చేయబడింది. మీ ఖాతా మాత్రమే దాన్ని తెరవగలదు.';
+
+  @override
+  String get libraryBackupBackUpButton => 'లైబ్రరీని బ్యాకప్ చేయండి';
+
+  @override
+  String get libraryBackupRestoreButton => 'బ్యాకప్ నుండి పునరుద్ధరించండి';
+
+  @override
+  String get libraryBackupPreparing => 'మీ లైబ్రరీని సిద్ధం చేస్తోంది…';
+
+  @override
+  String get libraryBackupWriting => 'బ్యాకప్‌ను సేవ్ చేస్తోంది…';
+
+  @override
+  String get libraryBackupReading => 'బ్యాకప్‌ను తెరుస్తోంది…';
+
+  @override
+  String get libraryBackupRestoring => 'లైబ్రరీని పునరుద్ధరిస్తోంది…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$totalలో $done';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'పూర్తయ్యే వరకు Divineను తెరిచి ఉంచండి.';
+
+  @override
+  String get libraryBackupSavedTitle => 'బ్యాకప్ సేవ్ చేయబడింది';
+
+  @override
+  String get libraryBackupRestoredTitle => 'లైబ్రరీ పునరుద్ధరించబడింది';
+
+  @override
+  String get libraryBackupSizeLabel => 'పరిమాణం';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'కొన్ని క్లిప్‌లు బ్యాకప్‌లో చేరవు';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'కంటెంట్ ఆధారాలు ఉన్న క్లిప్‌లు, అన్ని క్లిప్‌లకు ఆధారాలు ఉన్న చిత్తుప్రతులు మాత్రమే బ్యాకప్‌లో ఉంటాయి, తద్వారా పునరుద్ధరించిన ప్రతిదీ Divineతో చిత్రీకరించబడిందని రుజువు చేస్తూనే ఉంటుంది. వీటిని చేర్చలేము:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'వదిలేసిన క్లిప్‌లు';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'మిగిలినవాటిని బ్యాకప్ చేయండి';
+
+  @override
+  String get libraryBackupNothingLeft => 'ఇంకా ఏదీ బ్యాకప్‌లో చేరదు.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'దీని వీడియో ఫైల్ ఇప్పుడు ఈ పరికరంలో లేదు.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'దీని కంటెంట్ ఆధారాలను ఇప్పుడు జోడించలేకపోయాం, బహుశా మీరు ఆఫ్‌లైన్‌లో ఉన్నందువల్ల. దీన్ని చేర్చడానికి తర్వాత మళ్లీ బ్యాకప్ చేయండి.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Divine యొక్క ఈ వెర్షన్ కంటెంట్ ఆధారాలను జోడించలేదు.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'స్టాప్-మోషన్ క్లిప్‌లు ఫోటోలతో తయారవుతాయి, ఫోటోలు కంటెంట్ ఆధారాలను మోయలేవు.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'దీనికి కంటెంట్ ఆధారాలు లేవు, Divine వాటిని తర్వాత జోడించలేదు.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'దీని కంటెంట్ ఆధారాలు ఇది Divineతో చిత్రీకరించబడిందని నిర్ధారించవు.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'వదిలేసిన చిత్తుప్రతులు';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'దీనిలోని ఒక క్లిప్ ఇప్పుడు ఈ పరికరంలో లేదు.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'దీనిలోని ఒక క్లిప్‌కు కంటెంట్ ఆధారాలను ఇప్పుడు జోడించలేకపోయాం, బహుశా మీరు ఆఫ్‌లైన్‌లో ఉన్నందువల్ల. దీన్ని చేర్చడానికి తర్వాత మళ్లీ బ్యాకప్ చేయండి.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'దీనిలోని ఒక క్లిప్‌కు కంటెంట్ ఆధారాలు లేవు, Divine వాటిని తర్వాత జోడించలేదు.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'దీనిలోని ఒక క్లిప్ కంటెంట్ ఆధారాలు అది Divineతో చిత్రీకరించబడిందని నిర్ధారించవు.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'ఇప్పటికే ఈ పరికరంలో ఉన్నాయి';
+
+  @override
+  String get libraryBackupConflictLabel =>
+      'దాటవేయబడింది, మరో ఫైల్ అడ్డుగా ఉంది';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'దాటవేయబడింది, చదవలేకపోయింది';
+
+  @override
+  String get libraryBackupDoneButton => 'పూర్తయింది';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'మీ ఖాతా ఇంకా సిద్ధంగా లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'బ్యాకప్ చేయడానికి ఇంకా ఏమీ లేదు.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'మీ ఖాతా కీని చేరుకోలేకపోయాం. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'ఈ బ్యాకప్ మరో ఖాతాకు చెందినది. దాన్ని పునరుద్ధరించడానికి ఆ ఖాతాతో సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get libraryBackupNotABackup => 'ఈ ఫైల్ Divine బ్యాకప్ కాదు.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'ఈ బ్యాకప్ Divine యొక్క కొత్త వెర్షన్ నుండి వచ్చింది. యాప్‌ను అప్‌డేట్ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'ఈ బ్యాకప్ పాడైంది. ఏమీ పునరుద్ధరించబడలేదు.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'ఫైల్‌ను చదవడం లేదా రాయడం సాధ్యం కాలేదు. తగినంత స్థలం ఉందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
 }

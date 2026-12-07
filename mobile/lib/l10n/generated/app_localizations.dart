@@ -30619,6 +30619,270 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'theme dark mode light mode colors'**
   String get settingsSearchAppearanceKeywords;
+
+  /// Title of the library backup screen, and of its section on the Storage settings screen. The backup holds every clip and draft in one encrypted file.
+  ///
+  /// In en, this message translates to:
+  /// **'Library backup'**
+  String get libraryBackupTitle;
+
+  /// Explains the library backup section on the Storage settings screen. 'Content credentials' is the C2PA provenance record of a clip; use the same term as videoMetadataC2paMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move your clips and drafts to another device. Their content credentials go with them.'**
+  String get settingsStorageBackupDescription;
+
+  /// Button on the Storage settings screen that opens the library backup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up or restore'**
+  String get settingsStorageBackupButton;
+
+  /// Intro on the library backup screen. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your clips and drafts to one file, then restore it on another device. Content credentials stay with your clips.'**
+  String get libraryBackupIntro;
+
+  /// Shown under the intro: the backup file is encrypted to the signed-in account.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is encrypted. Only your account can open it.'**
+  String get libraryBackupEncryptionNote;
+
+  /// Starts writing a backup of every clip and draft to a file the user picks.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up library'**
+  String get libraryBackupBackUpButton;
+
+  /// Starts restoring clips and drafts from a backup file the user picks.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get libraryBackupRestoreButton;
+
+  /// Status while the app gathers what goes into the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your library ready…'**
+  String get libraryBackupPreparing;
+
+  /// Status while the backup file is written.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving backup…'**
+  String get libraryBackupWriting;
+
+  /// Status while the picked backup file is opened and its key unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening backup…'**
+  String get libraryBackupReading;
+
+  /// Status while clips and drafts are read from the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring library…'**
+  String get libraryBackupRestoring;
+
+  /// Progress under the status, for example '120 MB of 1.4 GB'.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String libraryBackupProgress(String done, String total);
+
+  /// Shown while a backup or restore runs: leaving the app can pause it.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Divine open until it\'s done.'**
+  String get libraryBackupKeepOpen;
+
+  /// Shown when the backup file was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get libraryBackupSavedTitle;
+
+  /// Shown when a restore finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Library restored'**
+  String get libraryBackupRestoredTitle;
+
+  /// Label beside the size of the saved backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get libraryBackupSizeLabel;
+
+  /// Title above the clips a library backup leaves out because they lack content credentials (C2PA) or their footage.
+  ///
+  /// In en, this message translates to:
+  /// **'Some clips stay out'**
+  String get libraryBackupLeftOutTitle;
+
+  /// Explains why clips are left out of a library backup; the list of those clips follows. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup only holds clips with content credentials, and drafts whose clips all have them, so everything it brings back is still proven to be shot with Divine. These can\'t go in:'**
+  String get libraryBackupLeftOutIntro;
+
+  /// Label beside the number of clips a library backup left out.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips left out'**
+  String get libraryBackupLeftOutLabel;
+
+  /// Continues the library backup without the clips listed as left out.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up the rest'**
+  String get libraryBackupBackUpRestButton;
+
+  /// Shown instead of the continue button when no clip and no draft can go into a library backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can go into a backup yet.'**
+  String get libraryBackupNothingLeft;
+
+  /// Why one clip is left out of a library backup: its video file is gone from the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Its video file is no longer on this device.'**
+  String get libraryBackupLeftOutMissingFootage;
+
+  /// Why one clip is left out of a library backup: adding its content credentials failed for now, for example offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Its content credentials couldn\'t be added just now, maybe because you\'re offline. Back up again later to include it.'**
+  String get libraryBackupLeftOutSigningUnavailable;
+
+  /// Why one clip is left out of a library backup: this build of the app cannot sign clips.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Divine can\'t add content credentials.'**
+  String get libraryBackupLeftOutSigningUnsupported;
+
+  /// Why one clip is left out of a library backup: stop-motion clips are made from photos without content credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop-motion clips are made from photos, which can\'t carry content credentials.'**
+  String get libraryBackupLeftOutStopMotion;
+
+  /// Why one clip is left out of a library backup: it has no content credentials and none can be added, for example footage the app did not record.
+  ///
+  /// In en, this message translates to:
+  /// **'It has no content credentials, and Divine can\'t add them afterwards.'**
+  String get libraryBackupLeftOutNoProof;
+
+  /// Why one clip is left out of a library backup: its credentials do not prove it was shot with Divine, for example because the file changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Its content credentials don\'t confirm it was shot with Divine.'**
+  String get libraryBackupLeftOutNotVerified;
+
+  /// Label beside the number of drafts a library backup left out because one of their clips cannot go in.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts left out'**
+  String get libraryBackupLeftOutDraftsLabel;
+
+  /// Why one draft is left out of a library backup: the video file of one of its clips is gone from the device.
+  ///
+  /// In en, this message translates to:
+  /// **'One of its clips is no longer on this device.'**
+  String get libraryBackupLeftOutDraftMissingFootage;
+
+  /// Why one draft is left out of a library backup: adding content credentials to one of its clips failed for now, for example offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Content credentials couldn\'t be added to one of its clips just now, maybe because you\'re offline. Back up again later to include it.'**
+  String get libraryBackupLeftOutDraftSigningUnavailable;
+
+  /// Why one draft is left out of a library backup: one of its clips has no content credentials and none can be added.
+  ///
+  /// In en, this message translates to:
+  /// **'One of its clips has no content credentials, and Divine can\'t add them afterwards.'**
+  String get libraryBackupLeftOutDraftNoProof;
+
+  /// Why one draft is left out of a library backup: the credentials of one of its clips do not prove it was shot with Divine.
+  ///
+  /// In en, this message translates to:
+  /// **'The content credentials of one of its clips don\'t confirm it was shot with Divine.'**
+  String get libraryBackupLeftOutDraftNotVerified;
+
+  /// Label beside the number of clips and drafts a restore left out because this device already has them.
+  ///
+  /// In en, this message translates to:
+  /// **'Already on this device'**
+  String get libraryBackupAlreadyHereLabel;
+
+  /// Label beside the number of clips and drafts a restore left out because a different file with the same name is already on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped, another file is in the way'**
+  String get libraryBackupConflictLabel;
+
+  /// Label beside the number of clips and drafts a restore left out because their record in the backup could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped, couldn\'t be read'**
+  String get libraryBackupUnreadableLabel;
+
+  /// Closes the result of a backup or restore and returns to the start of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get libraryBackupDoneButton;
+
+  /// Shown on the library backup screen while the signed-in account cannot yet lock or unlock a backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account isn\'t ready yet. Try again in a moment.'**
+  String get libraryBackupUnavailable;
+
+  /// Shown when the user starts a backup but has no clips or drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s nothing to back up yet.'**
+  String get libraryBackupNothingToBackUp;
+
+  /// Shown when the account's signer could not lock or unlock the backup key, for example a remote signer that is offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account\'s key. Check your connection and try again.'**
+  String get libraryBackupSignerFailed;
+
+  /// Shown when the picked backup was made by another account.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup belongs to another account. Sign in with that account to restore it.'**
+  String get libraryBackupWrongAccount;
+
+  /// Shown when the picked file is not a Divine backup.
+  ///
+  /// In en, this message translates to:
+  /// **'This file isn\'t a Divine backup.'**
+  String get libraryBackupNotABackup;
+
+  /// Shown when the backup was written by a newer app version with a format this version cannot read.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is from a newer version of Divine. Update the app and try again.'**
+  String get libraryBackupNewerVersion;
+
+  /// Shown when the backup file is damaged or was changed. Nothing is added to the library in that case.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is damaged. Nothing was restored.'**
+  String get libraryBackupDamaged;
+
+  /// Shown when reading or writing the backup file failed, for example because the device is full.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read or write the file. Check there\'s enough space and try again.'**
+  String get libraryBackupStorageFailed;
 }
 
 class _AppLocalizationsDelegate

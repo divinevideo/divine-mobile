@@ -1,0 +1,720 @@
+// ABOUTME: Collects an account's clip library and drafts for a backup, and
+// ABOUTME: restores a staged backup's clips, drafts and categories.
+
+import 'dart:io';
+
+import 'package:library_backup/library_backup.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show NostrSigner, pubkeysEqual;
+import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/draft_local_audio_extensions.dart';
+import 'package:openvine/models/clip_category.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/library_backup_contents.dart';
+import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
+import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/utils/draft_audio_path_resolver.dart';
+import 'package:openvine/utils/json_tree_rewrite.dart';
+import 'package:openvine/utils/local_media_fields.dart';
+import 'package:path/path.dart' as p;
+import 'package:unified_logger/unified_logger.dart';
+import 'package:uuid/uuid.dart';
+
+/// The signer could not wrap or unwrap a backup's key: it refused, failed,
+/// or is a remote signer that is not reachable.
+class LibraryBackupSignerException implements Exception {
+  /// Creates the exception.
+  const LibraryBackupSignerException();
+
+  @override
+  String toString() => 'LibraryBackupSignerException';
+}
+
+/// The backup belongs to another account than the signed-in one, so its key
+/// cannot be unwrapped here.
+class LibraryBackupWrongAccountException implements Exception {
+  /// Creates the exception.
+  const LibraryBackupWrongAccountException();
+
+  @override
+  String toString() => 'LibraryBackupWrongAccountException';
+}
+
+/// Signs the app's own clips among the given ones that are still without
+/// content credentials, and returns the ids of those that could be signed
+/// later but are still unsigned, for example offline.
+typedef LibraryBackupClipSigner = Future<Set<String>> Function(
+  List<DivineVideoClip> clips,
+);
+
+/// Whether the video at a path carries a C2PA manifest at all.
+typedef LibraryBackupCredentialCheck = Future<bool> Function(String path);
+
+/// Backs up the signed-in account's clip library and drafts, and restores
+/// them.
+///
+/// A clip carries its C2PA provenance two ways: the manifest inside its file,
+/// which a byte-for-byte copy keeps, and fields of its library entry
+/// (proof, recording hash, edit sources). The backup stores both, so a
+/// restored clip can still be signed and verified like the original.
+///
+/// A backup holds only clips that carry valid credentials, and only drafts
+/// whose every clip does: the app's own clips left unsigned are signed first,
+/// and every clip is then checked the way a gallery import checks its copy
+/// (see [collect]).
+///
+/// A backup's key is wrapped with NIP-44 to [ownerPubkey] itself, so only
+/// that account's signer opens it, on any device.
+class LibraryBackupService {
+  /// Creates the service for the library [clipLibrary] and [draftStorage]
+  /// hold, with files below [documentsPath], for the account [ownerPubkey]
+  /// whose [signer] wraps the keys.
+  ///
+  /// Without a [verifier] no clip is signed or checked: on a platform that
+  /// cannot read C2PA, every clip with its footage is backed up.
+  /// [signOwnClips] signs the app's own clips that were left unsigned,
+  /// [canSign] says whether this build can sign at all, and [hasCredentials]
+  /// tells whether a file carries a manifest when the [verifier] cannot
+  /// check it, for example offline before it ever loaded its trust anchors.
+  LibraryBackupService({
+    required ClipLibraryService clipLibrary,
+    required DraftStorageService draftStorage,
+    required NostrSigner signer,
+    required this.ownerPubkey,
+    required this.documentsPath,
+    ClipProvenanceVerifier? verifier,
+    LibraryBackupClipSigner? signOwnClips,
+    LibraryBackupCredentialCheck? hasCredentials,
+    bool canSign = false,
+    DateTime Function() now = DateTime.now,
+  }) : _clipLibrary = clipLibrary,
+       _draftStorage = draftStorage,
+       _signer = signer,
+       _verifier = verifier,
+       _signOwnClips = signOwnClips,
+       _hasCredentials = hasCredentials,
+       _canSign = canSign,
+       _now = now;
+
+  /// Prefix of the directories below [documentsPath] a restore stages files
+  /// in.
+  static const String stagingDirectoryPrefix = '.library_restore_';
+
+  /// Draft states a backup carries. A draft being published or already
+  /// published is in the feed, and a scheduled one would be published a
+  /// second time from the other device.
+  static const Set<PublishStatus> backedUpStatuses = {
+    PublishStatus.draft,
+    PublishStatus.failed,
+  };
+
+  /// Fields that describe this device rather than the clip: whether the
+  /// recording was saved to this device's gallery, and how often this device
+  /// tried to find its lost files.
+  static const List<String> _deviceFields = [
+    'galleryBackup',
+    'assetRecoveryAttempts',
+  ];
+
+  final ClipLibraryService _clipLibrary;
+  final DraftStorageService _draftStorage;
+  final NostrSigner _signer;
+  final ClipProvenanceVerifier? _verifier;
+  final LibraryBackupClipSigner? _signOwnClips;
+  final LibraryBackupCredentialCheck? _hasCredentials;
+  final bool _canSign;
+  final DateTime Function() _now;
+
+  /// Hex public key of the signed-in account every backup belongs to.
+  final String ownerPubkey;
+
+  /// The documents directory every backed-up file lives below.
+  final String documentsPath;
+
+  /// Everything a backup of this library holds, and the clips and drafts it
+  /// leaves out.
+  ///
+  /// The app's own clips that were left unsigned, for example offline, are
+  /// signed first, in the library and in the drafts. A clip then goes into
+  /// the backup only when it carries valid credentials; one whose footage is
+  /// gone or that has none is left out with its reason. A draft goes in only
+  /// when every clip on its track and every clip laid over it does, and
+  /// keeps whatever of its other files are still here, as the drafts list
+  /// would open it. A cached render whose credentials do not verify is
+  /// dropped from the draft, so it is rendered and signed again.
+  ///
+  /// Throws when the library or the drafts cannot be read.
+  Future<LibraryBackupCollection> collect() async {
+    final library = await _clipLibrary.getAllClips();
+    final unsignedDrafts = await _draftStorage.getDraftsByPublishStatuses(
+      backedUpStatuses,
+    );
+    final pending = await _signLate([
+      for (final clip in library)
+        if (_filesOf(clip.toJson(), clip.ownedFilePaths, requireAll: true) !=
+            null)
+          clip,
+      for (final draft in unsignedDrafts) ...[
+        ..._clipsOf(draft),
+        ?draft.finalRenderedClip,
+      ],
+    ]);
+    // Signing writes each new proof onto the library and draft entries.
+    final clips = pending == null ? library : await _clipLibrary.getAllClips();
+    final drafts = pending == null
+        ? unsignedDrafts
+        : await _draftStorage.getDraftsByPublishStatuses(backedUpStatuses);
+    final categories = await _clipLibrary.getCategories();
+
+    final files = <String, LibraryBackupFile>{};
+    final clipRecords = <Map<String, Object?>>[];
+    final draftRecords = <Map<String, Object?>>[];
+    final leftOut = <LibraryBackupLeftOutClip>[];
+    final leftOutDrafts = <LibraryBackupLeftOutDraft>[];
+    final check = _CredentialCheck(
+      verifier: _verifier,
+      hasCredentials: _hasCredentials,
+      canSign: _canSign,
+      pending: pending ?? const {},
+    );
+
+    for (final clip in clips) {
+      final json = clip.toJson();
+      final clipFiles = _filesOf(json, clip.ownedFilePaths, requireAll: true);
+      final reason = clipFiles == null
+          ? LibraryBackupLeftOutReason.missingFootage
+          : await check.problemOf(clip);
+      if (reason != null) {
+        leftOut.add(LibraryBackupLeftOutClip(clip, reason));
+        continue;
+      }
+      files.addAll(clipFiles!);
+      clipRecords.add({
+        LibraryBackupRecord.type: LibraryBackupRecord.clipType,
+        LibraryBackupRecord.clip: json,
+        LibraryBackupRecord.categoryId: ?clip.categoryId,
+        if (clip.archivedAt case final at?)
+          LibraryBackupRecord.archivedAt: at.toUtc().toIso8601String(),
+        LibraryBackupRecord.files: clipFiles.keys.toList(),
+      });
+    }
+
+    for (final unchecked in drafts) {
+      final reason = await _firstProblem(_clipsOf(unchecked), check);
+      if (reason != null) {
+        leftOutDrafts.add(LibraryBackupLeftOutDraft(unchecked, reason));
+        continue;
+      }
+      final render = unchecked.finalRenderedClip;
+      final draft = render != null && await check.problemOf(render) != null
+          ? unchecked.copyWith(
+              clearFinalRenderedClip: true,
+              skipUpdateLastModified: true,
+            )
+          : unchecked;
+      final json = draft.toJson();
+      final draftFiles = _filesOf(
+        json,
+        _draftOwnedPaths(draft),
+        requireAll: false,
+      )!;
+      files.addAll(draftFiles);
+      draftRecords.add({
+        LibraryBackupRecord.type: LibraryBackupRecord.draftType,
+        LibraryBackupRecord.draft: json,
+        LibraryBackupRecord.files: draftFiles.keys.toList(),
+      });
+    }
+
+    final fileList = files.values.toList();
+    return LibraryBackupCollection(
+      contents: LibraryBackupContents(
+        records: [
+          {
+            LibraryBackupRecord.type: LibraryBackupRecord.summaryType,
+            LibraryBackupRecord.clipCount: clipRecords.length,
+            LibraryBackupRecord.draftCount: draftRecords.length,
+            LibraryBackupRecord.totalBytes: fileList.fold<int>(
+              0,
+              (sum, file) => sum + file.size,
+            ),
+          },
+          {
+            LibraryBackupRecord.type: LibraryBackupRecord.categoriesType,
+            LibraryBackupRecord.categories: [
+              for (final category in categories)
+                {
+                  'id': category.id,
+                  'name': category.name,
+                  'orderIndex': category.orderIndex,
+                },
+            ],
+          },
+          ...clipRecords,
+          ...draftRecords,
+        ],
+        files: fileList,
+        clipCount: clipRecords.length,
+        draftCount: draftRecords.length,
+      ),
+      leftOut: leftOut,
+      leftOutDrafts: leftOutDrafts,
+    );
+  }
+
+  /// The clips [draft] is made of: those on its track and those laid over
+  /// it anywhere in its editor history.
+  List<DivineVideoClip> _clipsOf(DivineVideoDraft draft) => [
+    ...draft.clips,
+    ...DetachedClipLayerData.clipsInHistory(
+      draft.editorStateHistory,
+      documentsPath,
+    ),
+  ];
+
+  /// Why the first of [clips] that cannot go into a backup stays out, or
+  /// null when all of them can.
+  static Future<LibraryBackupLeftOutReason?> _firstProblem(
+    List<DivineVideoClip> clips,
+    _CredentialCheck check,
+  ) async {
+    for (final clip in clips) {
+      final reason = await check.problemOf(clip);
+      if (reason != null) return reason;
+    }
+    return null;
+  }
+
+  /// Signs the app's own unsigned clips among [clips], and returns the ids of
+  /// those that signing again later can still fix, or null when nothing was
+  /// signed because this device or build cannot.
+  Future<Set<String>?> _signLate(List<DivineVideoClip> clips) async {
+    final sign = _signOwnClips;
+    if (_verifier == null || sign == null || !_canSign || clips.isEmpty) {
+      return null;
+    }
+    try {
+      return await sign(clips);
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Signing clips for a library backup failed: ${error.runtimeType}',
+        name: 'LibraryBackupService',
+        category: LogCategory.storage,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      // Nothing is known about what was signed, so a later backup may help.
+      return {for (final clip in clips) clip.id};
+    }
+  }
+
+  /// A fresh key for one backup, wrapped for [ownerPubkey].
+  ///
+  /// Throws [LibraryBackupSignerException] when the signer does not wrap it.
+  Future<LibraryBackupKey> newKey() => LibraryBackupKey.generate((key) async {
+    final String? wrapped;
+    try {
+      wrapped = await _signer.nip44Encrypt(ownerPubkey, key);
+    } on Exception {
+      throw const LibraryBackupSignerException();
+    }
+    if (wrapped == null || wrapped.isEmpty) {
+      throw const LibraryBackupSignerException();
+    }
+    return wrapped;
+  });
+
+  /// The base64 key of the backup [header] opens.
+  ///
+  /// Throws [LibraryBackupWrongAccountException] for another account's
+  /// backup, and [LibraryBackupSignerException] when the signer does not
+  /// unwrap the key.
+  Future<String> unwrapKey(LibraryBackupHeader header) async {
+    if (!pubkeysEqual(header.ownerPubkey, ownerPubkey)) {
+      throw const LibraryBackupWrongAccountException();
+    }
+    final String? key;
+    try {
+      key = await _signer.nip44Decrypt(ownerPubkey, header.wrappedKey);
+    } on Exception {
+      throw const LibraryBackupSignerException();
+    }
+    if (key == null || key.isEmpty) throw const LibraryBackupSignerException();
+    return key;
+  }
+
+  /// A new directory path for one restore to stage its files in.
+  String newStagingPath() => p.join(
+    documentsPath,
+    '$stagingDirectoryPrefix${const Uuid().v4()}',
+  );
+
+  /// Deletes staging directories a restore that was interrupted left behind.
+  Future<void> deleteStaleStaging() async {
+    final documents = Directory(documentsPath);
+    if (!documents.existsSync()) return;
+    await for (final entity in documents.list()) {
+      if (entity is Directory &&
+          p.basename(entity.path).startsWith(stagingDirectoryPrefix)) {
+        await _deleteQuietly(entity);
+      }
+    }
+  }
+
+  /// Restores the clips, drafts and categories of [staged], then deletes its
+  /// staging directory.
+  ///
+  /// A clip or draft this device already has is kept as it is, and one that
+  /// needs a file which differs from one already here is left out. Both are
+  /// counted in the result. A restored draft that was this device's recovery
+  /// draft on the other one becomes an ordinary draft when this device has
+  /// its own.
+  ///
+  /// Throws when the library cannot be written. What was restored before
+  /// stays.
+  Future<LibraryRestoreResult> restore(StagedLibraryBackup staged) async {
+    try {
+      final categoryIds = await _restoreCategories(staged.records);
+      final moved = <String>{};
+      var clips = 0;
+      var drafts = 0;
+      var present = 0;
+      var conflicting = 0;
+      var unreadable = 0;
+      for (final record in staged.records) {
+        final kind = record[LibraryBackupRecord.type];
+        if (kind != LibraryBackupRecord.clipType &&
+            kind != LibraryBackupRecord.draftType) {
+          continue;
+        }
+        final outcome = kind == LibraryBackupRecord.clipType
+            ? await _restoreClip(record, staged, moved, categoryIds)
+            : await _restoreDraft(record, staged, moved);
+        switch (outcome) {
+          case _Outcome.restored:
+            kind == LibraryBackupRecord.clipType ? clips++ : drafts++;
+          case _Outcome.alreadyPresent:
+            present++;
+          case _Outcome.conflicting:
+            conflicting++;
+          case _Outcome.unreadable:
+            unreadable++;
+        }
+      }
+      Log.info(
+        'Restored $clips clips and $drafts drafts; skipped $present present, '
+        '$conflicting conflicting, $unreadable unreadable',
+        name: 'LibraryBackupService',
+        category: LogCategory.storage,
+      );
+      return LibraryRestoreResult(
+        restoredClips: clips,
+        restoredDrafts: drafts,
+        alreadyPresent: present,
+        conflicting: conflicting,
+        unreadable: unreadable,
+      );
+    } finally {
+      await _deleteQuietly(Directory(staged.stagingPath));
+    }
+  }
+
+  /// The files [json] and [owned] name that are on this device, by archive
+  /// path, or `null` when [requireAll] and a file [json] cannot do without
+  /// is missing.
+  Map<String, LibraryBackupFile>? _filesOf(
+    Map<String, dynamic> json,
+    Iterable<String?> owned, {
+    required bool requireAll,
+  }) {
+    final found = <String, LibraryBackupFile>{};
+    var missingRequired = false;
+    rewriteJsonMaps(json, (map) {
+      for (final field in localMediaFieldsOf(map)) {
+        final local = field.audio
+            ? resolveAudioPath(field.value, documentsPath)
+            : p.join(documentsPath, p.basename(field.value));
+        if (!_addFile(found, local) && !field.optional) missingRequired = true;
+      }
+      return null;
+    });
+    if (requireAll && missingRequired) return null;
+    for (final path in owned) {
+      if (path != null && path.isNotEmpty) _addFile(found, path);
+    }
+    return found;
+  }
+
+  /// Adds [localPath] to [found] when it is a file below [documentsPath].
+  bool _addFile(Map<String, LibraryBackupFile> found, String localPath) {
+    final normalized = p.normalize(localPath);
+    if (!p.isWithin(documentsPath, normalized)) return false;
+    final archivePath = p.relative(normalized, from: documentsPath);
+    if (found.containsKey(archivePath)) return true;
+    if (!isValidBackupPath(archivePath)) return false;
+    final stat = File(normalized).statSync();
+    if (stat.type != FileSystemEntityType.file) return false;
+    found[archivePath] = LibraryBackupFile(
+      archivePath: archivePath,
+      localPath: normalized,
+      size: stat.size,
+    );
+    return true;
+  }
+
+  Iterable<String?> _draftOwnedPaths(DivineVideoDraft draft) sync* {
+    for (final clip in draft.clips) {
+      yield* clip.ownedFilePaths;
+    }
+    yield* draft.finalRenderedClip?.ownedFilePaths ?? const <String?>[];
+    yield draft.customThumbnailPath;
+    yield* draft.localAudioFilePaths;
+    yield* DetachedClipLayerData.ownedFilePathsInHistory(
+      draft.editorStateHistory,
+      documentsPath,
+    );
+  }
+
+  /// Maps each category id of the backup to a category of this account with
+  /// the same name, creating the ones it lacks.
+  Future<Map<String, String>> _restoreCategories(
+    List<Map<String, dynamic>> records,
+  ) async {
+    final record = records.firstWhere(
+      (record) =>
+          record[LibraryBackupRecord.type] ==
+          LibraryBackupRecord.categoriesType,
+      orElse: () => const {},
+    );
+    final entries = record[LibraryBackupRecord.categories];
+    if (entries is! List) return const {};
+
+    final byName = {
+      for (final category in await _clipLibrary.getCategories())
+        category.name: category.id,
+    };
+    final sorted = entries.whereType<Map<String, dynamic>>().toList()
+      ..sort(
+        (a, b) => _intOr(a['orderIndex']).compareTo(_intOr(b['orderIndex'])),
+      );
+    final ids = <String, String>{};
+    for (final entry in sorted) {
+      final id = entry['id'];
+      final name = ClipCategory.sanitizeName('${entry['name'] ?? ''}');
+      if (id is! String || name == null) continue;
+      final local =
+          byName[name] ?? (await _clipLibrary.createCategory(name))?.id;
+      if (local == null) continue;
+      byName[name] = local;
+      ids[id] = local;
+    }
+    return ids;
+  }
+
+  Future<_Outcome> _restoreClip(
+    Map<String, dynamic> record,
+    StagedLibraryBackup staged,
+    Set<String> moved,
+    Map<String, String> categoryIds,
+  ) async {
+    final json = record[LibraryBackupRecord.clip];
+    final files = _stringList(record[LibraryBackupRecord.files]);
+    if (json is! Map<String, dynamic> || files == null) {
+      return _Outcome.unreadable;
+    }
+    final DivineVideoClip clip;
+    try {
+      clip = DivineVideoClip.fromJson(
+        _withoutDeviceFields(json),
+        documentsPath,
+      );
+    } catch (e) {
+      Log.warning(
+        'Skipping a backed-up clip that cannot be read: ${e.runtimeType}',
+        name: 'LibraryBackupService',
+        category: LogCategory.storage,
+      );
+      return _Outcome.unreadable;
+    }
+    if (await _clipLibrary.getClipById(clip.id) != null ||
+        await _clipLibrary.belongsToAnotherAccount(clip.id)) {
+      return _Outcome.alreadyPresent;
+    }
+    if (_conflicts(files, staged)) return _Outcome.conflicting;
+
+    await _moveIntoPlace(files, staged, moved);
+    await _clipLibrary.saveClip(clip);
+    final categoryId = categoryIds[record[LibraryBackupRecord.categoryId]];
+    if (categoryId != null) {
+      await _clipLibrary.setClipCategory(
+        clipId: clip.id,
+        categoryId: categoryId,
+      );
+    }
+    if (record[LibraryBackupRecord.archivedAt] is String) {
+      await _clipLibrary.setClipArchived(clipId: clip.id, archived: true);
+    }
+    return _Outcome.restored;
+  }
+
+  Future<_Outcome> _restoreDraft(
+    Map<String, dynamic> record,
+    StagedLibraryBackup staged,
+    Set<String> moved,
+  ) async {
+    final json = record[LibraryBackupRecord.draft];
+    final files = _stringList(record[LibraryBackupRecord.files]);
+    if (json is! Map<String, dynamic> || files == null) {
+      return _Outcome.unreadable;
+    }
+    var id = json['id'];
+    if (id is! String || id.isEmpty) return _Outcome.unreadable;
+    if (await _draftStorage.draftExists(id)) {
+      // This device's own recovery draft is its unsaved work; the one from
+      // the backup comes back beside it as an ordinary draft.
+      if (id != VideoEditorConstants.autoSaveId) return _Outcome.alreadyPresent;
+      id = 'draft_${_now().microsecondsSinceEpoch}';
+    }
+    final DivineVideoDraft draft;
+    try {
+      draft = DivineVideoDraft.fromJson({
+        ..._withoutDeviceFields(json),
+        'id': id,
+      }, documentsPath);
+    } catch (e) {
+      Log.warning(
+        'Skipping a backed-up draft that cannot be read: ${e.runtimeType}',
+        name: 'LibraryBackupService',
+        category: LogCategory.storage,
+      );
+      return _Outcome.unreadable;
+    }
+    if (_conflicts(files, staged)) return _Outcome.conflicting;
+
+    await _moveIntoPlace(files, staged, moved);
+    await _draftStorage.saveDraft(draft);
+    return _Outcome.restored;
+  }
+
+  static bool _conflicts(List<String> files, StagedLibraryBackup staged) =>
+      files.any((path) => staged.files[path] == StagedFileState.conflicting);
+
+  /// Moves the staged files among [files] into the documents directory.
+  /// [moved] records the ones moved before, which another record shares.
+  Future<void> _moveIntoPlace(
+    List<String> files,
+    StagedLibraryBackup staged,
+    Set<String> moved,
+  ) async {
+    for (final path in files) {
+      if (staged.files[path] != StagedFileState.added || !moved.add(path)) {
+        continue;
+      }
+      final target = File(p.join(documentsPath, path));
+      // Checked again: something may have written the file since staging.
+      if (target.existsSync()) continue;
+      await target.parent.create(recursive: true);
+      await File(p.join(staged.stagingPath, path)).rename(target.path);
+    }
+  }
+
+  /// [json] without [_deviceFields] at any depth.
+  static Map<String, dynamic> _withoutDeviceFields(Map<String, dynamic> json) =>
+      rewriteJsonMaps(json, (map) {
+            if (!_deviceFields.any(map.containsKey)) return null;
+            final copy = Map<String, dynamic>.from(map);
+            _deviceFields.forEach(copy.remove);
+            return copy;
+          })!
+          as Map<String, dynamic>;
+
+  static List<String>? _stringList(Object? value) =>
+      value is List && value.every((item) => item is String)
+      ? value.cast<String>()
+      : null;
+
+  static int _intOr(Object? value) => value is int ? value : 0;
+
+  static Future<void> _deleteQuietly(Directory directory) async {
+    try {
+      if (directory.existsSync()) await directory.delete(recursive: true);
+    } on FileSystemException catch (e) {
+      Log.warning(
+        'Could not delete a restore staging directory: ${e.osError?.errorCode}',
+        name: 'LibraryBackupService',
+        category: LogCategory.storage,
+      );
+    }
+  }
+}
+
+enum _Outcome { restored, alreadyPresent, conflicting, unreadable }
+
+/// Checks clips' content credentials for one backup, checking each video
+/// file once however many clips and drafts share it.
+class _CredentialCheck {
+  _CredentialCheck({
+    required ClipProvenanceVerifier? verifier,
+    required LibraryBackupCredentialCheck? hasCredentials,
+    required bool canSign,
+    required Set<String> pending,
+  }) : _verifier = verifier,
+       _hasCredentials = hasCredentials,
+       _canSign = canSign,
+       _pending = pending;
+
+  final ClipProvenanceVerifier? _verifier;
+  final LibraryBackupCredentialCheck? _hasCredentials;
+  final bool _canSign;
+
+  /// Ids of the clips signing could not reach yet.
+  final Set<String> _pending;
+
+  /// Whether each video file carries credentials a backup accepts, by path.
+  final Map<String, Future<bool?>> _byPath = {};
+
+  /// Why [clip] cannot go into a backup, or null when it carries valid
+  /// credentials or this platform cannot check them.
+  Future<LibraryBackupLeftOutReason?> problemOf(DivineVideoClip clip) async {
+    final verifier = _verifier;
+    if (verifier == null) return null;
+    if (clip.isStopMotion) return LibraryBackupLeftOutReason.stopMotion;
+    final path = clip.video?.file?.path;
+    if (path == null) return LibraryBackupLeftOutReason.noProof;
+    if (!File(path).existsSync()) {
+      return LibraryBackupLeftOutReason.missingFootage;
+    }
+    return switch (await (_byPath[path] ??= _accepts(verifier, path))) {
+      true => null,
+      false => _missingCredentials(clip),
+      null => LibraryBackupLeftOutReason.notVerified,
+    };
+  }
+
+  /// Whether the file at [path] carries valid credentials (true), none
+  /// (false), or credentials that do not prove a Divine capture (null).
+  Future<bool?> _accepts(ClipProvenanceVerifier verifier, String path) async {
+    final result = await verifier.verify(path);
+    return switch (result.status) {
+      ClipProvenanceStatus.verified => true,
+      // The check could not run, which says nothing about the clip, so the
+      // backup still needs to know that the file carries a manifest.
+      ClipProvenanceStatus.unavailable =>
+        await (_hasCredentials?.call(path) ?? Future.value(true)),
+      ClipProvenanceStatus.noCredentials => false,
+      ClipProvenanceStatus.untrustedSigner ||
+      ClipProvenanceStatus.invalid ||
+      ClipProvenanceStatus.notCameraCapture => null,
+    };
+  }
+
+  LibraryBackupLeftOutReason _missingCredentials(DivineVideoClip clip) {
+    if (!_canSign) return LibraryBackupLeftOutReason.signingUnsupported;
+    if (_pending.contains(clip.id)) {
+      return LibraryBackupLeftOutReason.signingUnavailable;
+    }
+    return LibraryBackupLeftOutReason.noProof;
+  }
+}

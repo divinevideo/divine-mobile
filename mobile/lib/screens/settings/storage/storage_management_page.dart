@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/storage_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -40,6 +42,9 @@ class StorageManagementPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final service = ref.watch(storageManagementServiceProvider);
     final recoverAllCaches = ref.watch(recoverAllCachesProvider);
+    final showLibraryBackup = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.libraryBackup),
+    );
     return BlocProvider(
       key: ValueKey((service, recoverAllCaches)),
       create: (_) {
@@ -53,7 +58,7 @@ class StorageManagementPage extends ConsumerWidget {
         unawaited(cubit.loadDocumentsUsage());
         return cubit;
       },
-      child: const StorageManagementView(),
+      child: StorageManagementView(showLibraryBackup: showLibraryBackup),
     );
   }
 }
@@ -63,7 +68,10 @@ class StorageManagementPage extends ConsumerWidget {
 class StorageManagementView extends StatelessWidget {
   /// Creates the view.
   @visibleForTesting
-  const StorageManagementView({super.key});
+  const StorageManagementView({super.key, this.showLibraryBackup = false});
+
+  /// Whether the section that opens the library backup is shown.
+  final bool showLibraryBackup;
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +129,10 @@ class StorageManagementView extends StatelessWidget {
                   context.l10n.settingsStorageLibrarySectionTitle,
                 ),
                 const _LibrarySection(),
+                if (showLibraryBackup) ...[
+                  DivineSectionHeader(context.l10n.libraryBackupTitle),
+                  const _BackupSection(),
+                ],
                 DivineSectionHeader(
                   context.l10n.settingsStorageRepairSectionTitle,
                 ),
@@ -710,6 +722,37 @@ class _LibrarySection extends StatelessWidget {
       ],
     );
     if (confirmed ?? false) await cubit.removeBrokenClips();
+  }
+}
+
+/// Opens the screen that backs up the library to one file and restores it.
+class _BackupSection extends StatelessWidget {
+  const _BackupSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Text(
+            l10n.settingsStorageBackupDescription,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.mutedText,
+            ),
+          ),
+          DivineButton(
+            label: l10n.settingsStorageBackupButton,
+            type: DivineButtonType.secondary,
+            expanded: true,
+            onPressed: () => context.push(RoutePaths.libraryBackup),
+          ),
+        ],
+      ),
+    );
   }
 }
 

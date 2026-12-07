@@ -49,6 +49,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
+import 'package:openvine/screens/settings/storage/library_backup_page.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
@@ -564,6 +565,18 @@ class StorageManagementRouteData extends GoRouteData
         setting: setting,
         child: const StorageManagementPage(),
       );
+}
+
+@TypedGoRoute<LibraryBackupRouteData>(
+  path: LibraryBackupPage.path,
+  name: LibraryBackupPage.routeName,
+)
+class LibraryBackupRouteData extends GoRouteData with $LibraryBackupRouteData {
+  const LibraryBackupRouteData();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const LibraryBackupPage();
 }
 
 @TypedGoRoute<MonetizationLinksSettingsRouteData>(

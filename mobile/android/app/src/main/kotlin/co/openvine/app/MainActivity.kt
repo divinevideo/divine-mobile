@@ -193,6 +193,9 @@ class MainActivity : FlutterFragmentActivity() {
         // Audio import picker that never loads the picked file into memory (#10065).
         flutterEngine.plugins.add(AudioFilePickerPlugin())
 
+        // Library backups, streamed to and from the document the user picks (#11841).
+        flutterEngine.plugins.add(LibraryBackupFilesPlugin())
+
         // Divine's own video effects, for the editor preview and the export (#9708).
         EchoVideoEffect.register()
         TimeVideoEffects.register()

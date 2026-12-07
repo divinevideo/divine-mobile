@@ -677,6 +677,41 @@ class DetachedClipLayerData {
     return paths;
   }
 
+  /// Every detached clip anywhere in serialized editor state, once per
+  /// video file, in the order the history first names it.
+  ///
+  /// Walks the whole history like [ownedFilePathsInHistory]: an undone layer
+  /// is still durable draft state that putting it back would show.
+  static List<DivineVideoClip> clipsInHistory(
+    Map<String, dynamic> history,
+    String documentsPath,
+  ) {
+    final clips = <String, DivineVideoClip>{};
+
+    void visit(Object? value) {
+      if (value is Map) {
+        final map = Map<String, dynamic>.from(value);
+        if (isDetachedClipMeta(map)) {
+          try {
+            final clip = fromMeta(map, documentsPath)?.clip;
+            if (clip != null) {
+              clips.putIfAbsent(clip.video?.file?.path ?? clip.id, () => clip);
+            }
+          } on Object {
+            // A corrupt history entry renders as nothing in the editor, so it
+            // names no clip here either.
+          }
+        }
+        map.values.forEach(visit);
+      } else if (value is Iterable) {
+        value.forEach(visit);
+      }
+    }
+
+    visit(history);
+    return clips.values.toList();
+  }
+
   /// Key under which a layer's interaction policy is serialized.
   static const String _layerInteractionKey = 'interaction';
 

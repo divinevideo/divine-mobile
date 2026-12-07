@@ -18223,4 +18223,160 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'chủ đề chế độ tối chế độ sáng màu sắc';
+
+  @override
+  String get libraryBackupTitle => 'Sao lưu thư viện';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Chuyển clip và bản nháp của bạn sang thiết bị khác. Chứng nhận nội dung đi kèm theo.';
+
+  @override
+  String get settingsStorageBackupButton => 'Sao lưu hoặc khôi phục';
+
+  @override
+  String get libraryBackupIntro =>
+      'Lưu clip và bản nháp của bạn vào một tệp, rồi khôi phục trên thiết bị khác. Chứng nhận nội dung vẫn đi cùng clip của bạn.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Tệp được mã hóa. Chỉ tài khoản của bạn mới mở được.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Sao lưu thư viện';
+
+  @override
+  String get libraryBackupRestoreButton => 'Khôi phục từ bản sao lưu';
+
+  @override
+  String get libraryBackupPreparing => 'Đang chuẩn bị thư viện của bạn…';
+
+  @override
+  String get libraryBackupWriting => 'Đang lưu bản sao lưu…';
+
+  @override
+  String get libraryBackupReading => 'Đang mở bản sao lưu…';
+
+  @override
+  String get libraryBackupRestoring => 'Đang khôi phục thư viện…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Hãy giữ Divine mở cho đến khi xong.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Đã lưu bản sao lưu';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Đã khôi phục thư viện';
+
+  @override
+  String get libraryBackupSizeLabel => 'Dung lượng';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Một số clip sẽ không được đưa vào';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Bản sao lưu chỉ chứa clip có chứng nhận nội dung và bản nháp có mọi clip đều có chứng nhận, để mọi thứ được khôi phục vẫn chứng minh được là quay bằng Divine. Những mục này không thể đưa vào:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Clip không được đưa vào';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Sao lưu phần còn lại';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Chưa có gì có thể đưa vào bản sao lưu.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Tệp video của clip không còn trên thiết bị này.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Chưa thể thêm chứng nhận nội dung lúc này, có thể vì bạn đang ngoại tuyến. Hãy sao lưu lại sau để đưa clip vào.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Phiên bản Divine này không thể thêm chứng nhận nội dung.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Clip stop-motion được tạo từ ảnh, mà ảnh thì không thể mang chứng nhận nội dung.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Clip không có chứng nhận nội dung, và Divine không thể thêm sau.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Chứng nhận nội dung của clip không xác nhận được là quay bằng Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Bản nháp không được đưa vào';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Một clip trong bản nháp không còn trên thiết bị này.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Chưa thể thêm chứng nhận nội dung cho một clip trong bản nháp lúc này, có thể vì bạn đang ngoại tuyến. Hãy sao lưu lại sau để đưa bản nháp vào.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Một clip trong bản nháp không có chứng nhận nội dung, và Divine không thể thêm sau.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Chứng nhận nội dung của một clip trong bản nháp không xác nhận được là quay bằng Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Đã có trên thiết bị này';
+
+  @override
+  String get libraryBackupConflictLabel => 'Bị bỏ qua, có tệp khác cản trở';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Bị bỏ qua, không đọc được';
+
+  @override
+  String get libraryBackupDoneButton => 'Xong';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Tài khoản của bạn chưa sẵn sàng. Hãy thử lại sau giây lát.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Chưa có gì để sao lưu.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Không truy cập được khóa của tài khoản bạn. Hãy kiểm tra kết nối và thử lại.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Bản sao lưu này thuộc về tài khoản khác. Hãy đăng nhập bằng tài khoản đó để khôi phục.';
+
+  @override
+  String get libraryBackupNotABackup =>
+      'Tệp này không phải bản sao lưu của Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Bản sao lưu này từ phiên bản Divine mới hơn. Hãy cập nhật ứng dụng rồi thử lại.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Bản sao lưu này bị hỏng. Không có gì được khôi phục.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.';
 }

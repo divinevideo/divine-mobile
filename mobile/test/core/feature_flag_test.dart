@@ -115,6 +115,18 @@ void main() {
       );
     });
 
+    test('libraryBackup is internal and off by default', () {
+      expect(FeatureFlag.libraryBackup.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.libraryBackup),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.libraryBackup),
+        'FF_LIBRARY_BACKUP',
+      );
+    });
+
     test('confirmationSignIn is internal and off by default', () {
       expect(
         FeatureFlag.confirmationSignIn.audience,
