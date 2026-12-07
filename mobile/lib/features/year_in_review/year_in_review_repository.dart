@@ -102,6 +102,11 @@ class YearInReviewRepository {
       for (final video in videos)
         if (video.pubkey == owner &&
             !video.countsAsArchiveVine &&
+            !video.shouldShowWarning &&
+            video.contentWarningLabels.isEmpty &&
+            video.clipSourceCredits.every(
+              (credit) => credit.authorPubkey == owner,
+            ) &&
             yearInReviewSource(video) != null)
           video.id: video,
     };
