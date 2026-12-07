@@ -71,11 +71,15 @@ class _ServerBatchSigner extends LocalNostrSigner
     this.proof = _ServerProof.none,
     this.throwFailure = false,
     this.failSlot = false,
+    this.slotError,
   });
 
   final _ServerProof proof;
   final bool throwFailure;
   final bool failSlot;
+
+  /// The code the alert recipient's slot fails with, as Keycast answers one.
+  final String? slotError;
 
   /// The alert targets each batch asked for, in order.
   final targets = <Map<String, GiftWrapNotifyTarget>>[];
@@ -103,6 +107,8 @@ class _ServerBatchSigner extends LocalNostrSigner
     ], 'ciphertext')..sign(key);
     final target = notify[recipient];
     if (target != null && failSlot) return GiftWrapSlot.failure(target.ticket);
+    final error = slotError;
+    if (target != null && error != null) return GiftWrapSlot.failure(error);
     if (target == null || proof == _ServerProof.none) {
       return GiftWrapSlot.success(wrap.toJson());
     }
@@ -317,6 +323,32 @@ void main() {
           expect(logs, isNot(contains(ticket)));
         },
       );
+    }
+
+    // Fixed codes, never a quote of the request, so the log keeps them.
+    for (final code in [
+      'invalid_recipient',
+      'permission_denied',
+      'encrypt_failed',
+      'sign_failed',
+      'wrap_failed',
+      'authorization_invalid',
+      'internal',
+      'invalid_slot',
+    ]) {
+      test('logs a failed recipient slot by its code $code', () async {
+        final logCapture = LogCaptureService();
+        await logCapture.clearAllLogs();
+        addTearDown(logCapture.clearAllLogs);
+        answerRecipient(accepted: const [_divineRelay]);
+        final signer = _ServerBatchSigner(senderKey, slotError: code);
+
+        final result = await send(service(signer), notify: spec());
+
+        expect(result.success, isTrue);
+        final logs = (await logCapture.getAllLogsAsText()).join('\n');
+        expect(logs, contains('recipient slot failed ($code)'));
+      });
     }
 
     test('watches the Divine relay for the wrap before publishing it, for '

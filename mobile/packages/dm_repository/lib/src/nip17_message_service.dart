@@ -652,13 +652,19 @@ class NIP17MessageService {
     return (recipientWrap, selfWrap, request);
   }
 
-  /// Server errors can quote a ticket from the request. Log known codes only.
+  /// Server errors can quote a ticket from the request. Log known codes only:
+  /// Keycast's fixed per-recipient codes, and `invalid_slot`, which
+  /// keycast_flutter reports for a slot it cannot parse.
   static String _safeServerWrapError(GiftWrapSlot slot) => switch (slot.error) {
     final code?
         when const {
           'invalid_recipient',
           'permission_denied',
           'encrypt_failed',
+          'sign_failed',
+          'wrap_failed',
+          'authorization_invalid',
+          'internal',
           'invalid_slot',
         }.contains(code) =>
       code,
