@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show NIP71VideoKinds;
@@ -31,6 +32,22 @@ void main() {
     late int probes;
     late YearInReviewPublisher publisher;
 
+    PendingUpload failedRecapUpload({int retryCount = 0}) => PendingUpload(
+      id: 'recap-upload',
+      localVideoPath: file.path,
+      nostrPubkey: owner,
+      hashtags: const ['yearinreview'],
+      status: UploadStatus.failed,
+      createdAt: DateTime.utc(2026, 12),
+      retryCount: retryCount,
+      resumableSession: const BlossomResumableUploadSession(
+        uploadId: 'recap-session',
+        uploadUrl: 'https://media.divine.video/sessions/recap-session',
+        chunkSize: 1048576,
+        nextOffset: 1048576,
+      ),
+    );
+
     setUp(() {
       auth = _Auth();
       uploads = _UploadManager();
@@ -43,7 +60,7 @@ void main() {
         readMetadata: (_) async {
           probes++;
           return (
-            duration: const Duration(seconds: 73),
+            duration: const Duration(seconds: 79),
             width: 720,
             height: 1280,
           );
@@ -52,15 +69,17 @@ void main() {
     });
 
     test(
-      'publishes the measured full-length cut and returns its naddr',
+      'publishes a new full-length cut after the previous transfer reaches its retry limit',
       () async {
         when(() => auth.isAuthenticated).thenReturn(true);
         when(() => auth.currentPublicKeyHex).thenReturn(owner);
-        when(() => uploads.findReusableUpload(file.path)).thenReturn(null);
+        final exhausted = failedRecapUpload(retryCount: 3);
+        when(() => uploads.findReusableUpload(file.path)).thenReturn(exhausted);
         final upload = PendingUpload(
-          id: 'recap-upload',
+          id: 'new-recap-upload',
           localVideoPath: file.path,
           nostrPubkey: owner,
+          hashtags: const ['yearinreview'],
           status: UploadStatus.readyToPublish,
           createdAt: DateTime.utc(2026, 12),
           videoId: 'my-year-in-review',
@@ -73,11 +92,11 @@ void main() {
             nostrPubkey: owner,
             onProgress: any(named: 'onProgress'),
             title: 'Your 2026 in Loops',
-            description: 'Here are my top nine.',
+            description: 'Here are my top ten.',
             hashtags: const ['yearinreview'],
             videoWidth: 720,
             videoHeight: 1280,
-            videoDuration: const Duration(seconds: 73),
+            videoDuration: const Duration(seconds: 79),
           ),
         ).thenAnswer((_) async => upload);
         when(
@@ -86,7 +105,7 @@ void main() {
             allowVideoReuse: false,
             videoKind: NIP71VideoKinds.addressableNormalVideo,
             title: 'Your 2026 in Loops',
-            description: 'Here are my top nine.',
+            description: 'Here are my top ten.',
             hashtags: const ['yearinreview'],
             contentWarning: 'sensitive',
             onPublishedEvent: any(named: 'onPublishedEvent'),
@@ -102,7 +121,7 @@ void main() {
               const [
                 ['d', 'my-year-in-review'],
               ],
-              'Here are my top nine.',
+              'Here are my top ten.',
             ),
           );
           return true;
@@ -112,7 +131,7 @@ void main() {
           file: file,
           ownerPubkey: owner,
           title: 'Your 2026 in Loops',
-          caption: 'Here are my top nine.',
+          caption: 'Here are my top ten.',
           contentWarnings: const ['sensitive', 'sensitive'],
         );
 
@@ -122,6 +141,7 @@ void main() {
         expect(reference.kind, 34235);
         expect(reference.author, owner);
         expect(reference.id, 'my-year-in-review');
+        verifyNever(() => uploads.retryUpload(exhausted.id));
       },
     );
 
@@ -162,7 +182,7 @@ void main() {
           hashtags: const ['yearinreview'],
           videoWidth: 720,
           videoHeight: 1280,
-          videoDuration: const Duration(seconds: 73),
+          videoDuration: const Duration(seconds: 79),
         ),
       ).thenAnswer((_) async => ready);
       when(
@@ -203,6 +223,77 @@ void main() {
         'my-year-in-review',
       );
       expect(probes, 1);
+    });
+
+    test('resumes a failed recap transfer and posts the same upload', () async {
+      when(() => auth.isAuthenticated).thenReturn(true);
+      when(() => auth.currentPublicKeyHex).thenReturn(owner);
+      final failed = failedRecapUpload();
+      final ready = failed.copyWith(
+        status: UploadStatus.readyToPublish,
+        videoId: 'my-year-in-review',
+        cdnUrl: 'https://media.divine.video/recap.mp4',
+        thumbnailPath: 'https://media.divine.video/recap.jpg',
+        resumableSession: null,
+      );
+      PendingUpload stored = failed;
+      when(() => uploads.findReusableUpload(file.path)).thenReturn(failed);
+      when(() => uploads.getUpload(failed.id)).thenAnswer((_) => stored);
+      when(() => uploads.retryUpload(failed.id)).thenAnswer((_) async {
+        stored = ready;
+      });
+      when(
+        () => uploads.startUpload(
+          videoFile: file,
+          nostrPubkey: owner,
+          title: 'My recap',
+          description: 'The highlights',
+          hashtags: const ['yearinreview'],
+          videoWidth: 720,
+          videoHeight: 1280,
+          videoDuration: const Duration(seconds: 79),
+        ),
+      ).thenThrow(StateError('Started a new upload'));
+      when(
+        () => events.publishVideoEvent(
+          upload: ready,
+          allowVideoReuse: false,
+          videoKind: NIP71VideoKinds.addressableNormalVideo,
+          title: 'My recap',
+          description: 'The highlights',
+          hashtags: const ['yearinreview'],
+          onPublishedEvent: any(named: 'onPublishedEvent'),
+        ),
+      ).thenAnswer((invocation) async {
+        final notify =
+            invocation.namedArguments[#onPublishedEvent]
+                as void Function(Event);
+        notify(
+          Event(
+            owner,
+            34235,
+            const [
+              ['d', 'my-year-in-review'],
+            ],
+            'The highlights',
+          ),
+        );
+        return true;
+      });
+
+      final link = await publisher.publish(
+        file: file,
+        ownerPubkey: owner,
+        title: 'My recap',
+        caption: 'The highlights',
+      );
+
+      expect(
+        NIP19Tlv.decodeNaddr(link.pathSegments.last)?.id,
+        'my-year-in-review',
+      );
+      expect(probes, 0);
+      verify(() => uploads.retryUpload(failed.id)).called(1);
     });
 
     test(
