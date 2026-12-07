@@ -58,11 +58,16 @@ void main() {
       );
     }
 
-    YearInReviewRenderClip clip(int rank, {bool includeAudio = false}) {
+    YearInReviewRenderClip clip(
+      int rank, {
+      bool includeAudio = false,
+      List<String> soundCredits = const [],
+    }) {
       return YearInReviewRenderClip(
         url: Uri.https('media.example.com', '/$rank.mp4'),
         title: 'No. $rank',
         includeAudio: includeAudio,
+        soundCredits: soundCredits,
       );
     }
 
@@ -105,8 +110,8 @@ void main() {
           ]),
         );
 
-        expect(result.existsSync(), isTrue);
-        expect(result.path, endsWith('.mp4'));
+        expect(result.file.existsSync(), isTrue);
+        expect(result.file.path, endsWith('.mp4'));
         expect(editor.cards, hasLength(2));
         expect(editor.cards.first.frames, hasLength(5));
         expect(
@@ -254,22 +259,30 @@ void main() {
         );
 
         editor.metadataFailure = (file: 'source_2.mp4', code: 'METADATA_ERROR');
-        final rankedClips = [clip(4), clip(2), clip(3), clip(1)];
+        final rankedClips = [
+          clip(4, includeAudio: true, soundCredits: ['four']),
+          clip(2, includeAudio: true, soundCredits: ['two']),
+          clip(3),
+          clip(1, soundCredits: ['one']),
+        ];
         final omissions = <int>[];
         final logs = LogCaptureService();
         await logs.clearAllLogs();
         addTearDown(logs.clearAllLogs);
-        final file = await renderer.render(
+        final result = await renderer.render(
           request(
             rankedClips,
             onOmittedClips: omissions.add,
           ),
         );
 
-        expect(file.existsSync(), isTrue);
+        expect(result.file.existsSync(), isTrue);
+        // No. 2 was left out and No. 1 kept no audio, so only No. 4 credits.
+        expect(result.soundCredits, ['four']);
         expect(editor.sourceContents, ['/4.mp4', '/1.mp4']);
         expect(editor.cards.first.frames, hasLength(5));
-        expect(editor.tasks.single.imageLayers, hasLength(2));
+        // Two rank badges, plus the credits panel of No. 4's kept audio.
+        expect(editor.tasks.single.imageLayers, hasLength(3));
         expect(omissions, [2]);
         expect(
           [
@@ -333,7 +346,7 @@ void main() {
         request([clip(1)], onOmittedClips: omissions.add),
       );
 
-      expect(result.existsSync(), isTrue);
+      expect(result.file.existsSync(), isTrue);
       expect(editor.cards.first.frames, hasLength(5));
       expect(editor.sourceContents, isEmpty);
       expect(omissions, [1]);
