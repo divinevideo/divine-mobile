@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:hive_ce/hive.dart';
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/observability/reportable_error.dart';
@@ -806,8 +807,26 @@ class NotificationPreferencesService {
           _scheduleTicketPublish(pubkey, attempt: attempt + 1, force: force);
         } else {
           _ticketsPending.add(pubkey);
+          Log.warning(
+            'Push ticket registration for ${pubkeyForLogs(pubkey)} failed '
+            '${attempt + 1} times; the next readiness drain tries again',
+            name: 'NotificationPreferencesService',
+            category: LogCategory.system,
+          );
         }
     }
+  }
+
+  /// [_TicketOutcome.failed], with [why] in the log: a condition, never a
+  /// hash.
+  static _TicketOutcome _ticketFailed(String pubkey, String why) {
+    Log.info(
+      'Push ticket registration for ${pubkeyForLogs(pubkey)} did not go '
+      'out: $why',
+      name: 'NotificationPreferencesService',
+      category: LogCategory.system,
+    );
+    return _TicketOutcome.failed;
   }
 
   /// Publishes the ticket state of [pubkey] with its current preferences:
@@ -844,7 +863,9 @@ class NotificationPreferencesService {
     final tracked = _localTicketStates[pubkey];
     if (tracked == null) return _TicketOutcome.unchanged;
     final preferences = await loadPreferences();
-    if (!isCurrent()) return _TicketOutcome.failed;
+    if (!isCurrent()) {
+      return _ticketFailed(pubkey, 'the signed-in account changed');
+    }
     final alertsOn = preferences.directMessagesEnabled && registering;
     final forced =
         registering &&
@@ -861,7 +882,9 @@ class NotificationPreferencesService {
       return registering ? _TicketOutcome.unchanged : _TicketOutcome.disabled;
     }
     final read = await dmTickets.readPublished(pubkey);
-    if (!isCurrent()) return _TicketOutcome.failed;
+    if (!isCurrent()) {
+      return _ticketFailed(pubkey, 'the signed-in account changed');
+    }
     final restricted = _isTicketRestricted(pubkey);
     // A restriction-only signal can precede the history feed. If the verdict
     // cleared in the meantime, wait for real ticket state before registering.
@@ -872,7 +895,13 @@ class NotificationPreferencesService {
       // history: another device may have registered tickets. It registers
       // nothing and leaves revocation hashes untouched.
       if (!restricted || delivered?.restricted == true) {
-        return _TicketOutcome.failed;
+        return _ticketFailed(
+          pubkey,
+          read == null
+              ? 'its published ticket state could not be read'
+              : 'the relay holds none of the ticket fields this device '
+                    'published',
+        );
       }
       return _publishTicketClear(pubkey, isCurrent);
     }
@@ -886,10 +915,15 @@ class NotificationPreferencesService {
     await dmTickets.absorbRevoked(pubkey, published.revokedAt);
     final local = await dmTickets.localState(pubkey);
     if (!isCurrent() || _isTicketRestricted(pubkey) != restricted) {
-      return _TicketOutcome.failed;
+      return _ticketFailed(
+        pubkey,
+        'the signed-in account or its protected-minor status changed',
+      );
     }
     if (local == null) {
-      if (!restricted) return _TicketOutcome.failed;
+      if (!restricted) {
+        return _ticketFailed(pubkey, 'its local ticket state is not known yet');
+      }
       if (published.active.isEmpty) return _TicketOutcome.unchanged;
       return _publishTicketClear(pubkey, isCurrent);
     }
@@ -961,7 +995,9 @@ class NotificationPreferencesService {
         revoked: revoked,
       ));
     });
-    if (!sent) return _TicketOutcome.failed;
+    if (!sent) {
+      return _ticketFailed(pubkey, 'it was not published and confirmed');
+    }
     await dmTickets.markPublished(pubkey, (
       at: dmTickets.now(),
       state: coveredState,
@@ -987,7 +1023,10 @@ class NotificationPreferencesService {
     final dmTickets = _dmTickets!;
     final covered = _localTicketStates[pubkey];
     if (covered == null || !covered.restricted || !isCurrent()) {
-      return _TicketOutcome.failed;
+      return _ticketFailed(
+        pubkey,
+        'its protected-minor clear no longer applies',
+      );
     }
     final sent = await _serializePublication(pubkey, () async {
       if (!isCurrent() || !_isTicketRestricted(pubkey)) {
@@ -1000,7 +1039,12 @@ class NotificationPreferencesService {
         revoked: null,
       ));
     });
-    if (!sent) return _TicketOutcome.failed;
+    if (!sent) {
+      return _ticketFailed(
+        pubkey,
+        'its protected-minor clear was not published and confirmed',
+      );
+    }
     await dmTickets.markPublished(pubkey, (
       at: dmTickets.now(),
       state: _ticketStateFingerprint(covered),

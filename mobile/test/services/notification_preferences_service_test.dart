@@ -7,6 +7,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/account_preference_store.dart';
@@ -637,6 +638,7 @@ void main() {
           restrictionOf: restrictionOf,
           now: () => clock,
           publish: (_, _, tickets) async {
+            if (!relay.confirms) return false;
             relay.publish(tickets);
             return true;
           },
@@ -1505,6 +1507,74 @@ void main() {
       });
     });
 
+    group('a ticket publish that does not go out', () {
+      setUp(() async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+      });
+
+      List<String> serviceLogs(LogLevel level) => [
+        for (final entry in LogCaptureService().getRecentLogs())
+          if (entry.name == 'NotificationPreferencesService' &&
+              entry.level == level)
+            entry.message,
+      ];
+
+      test('logs why each attempt failed, then parks the publish with a '
+          'warning naming the account and its attempts', () {
+        fakeAsync((async) {
+          final local = device(active: {'h1'})..readable = false;
+          service(local);
+          emit(local);
+          async.elapse(const Duration(seconds: 21));
+
+          final account = pubkeyForLogs(owner);
+          expect(
+            serviceLogs(LogLevel.info).where(
+              (message) =>
+                  message.contains(account) &&
+                  message.contains(
+                    'published ticket state could not be '
+                    'read',
+                  ),
+            ),
+            hasLength(4),
+          );
+          expect(serviceLogs(LogLevel.warning), [
+            allOf(contains(account), contains('4 times')),
+          ]);
+        });
+      });
+
+      for (final (failure, why, arrange)
+          in <(String, String, void Function(_TicketDevice))>[
+            (
+              'an unknown local state',
+              'local ticket state is not known yet',
+              (local) => local.known = false,
+            ),
+            (
+              'an unconfirmed publish',
+              'was not published and confirmed',
+              (_) => relay.confirms = false,
+            ),
+          ]) {
+        test('logs why an attempt failed: $failure', () {
+          fakeAsync((async) {
+            final local = device(active: {'h1'});
+            arrange(local);
+            service(local);
+            emit(local);
+            async.elapse(const Duration(seconds: 6));
+
+            expect(serviceLogs(LogLevel.info), [
+              allOf(contains(pubkeyForLogs(owner)), contains(why)),
+            ]);
+          });
+        });
+      }
+    });
+
     group('stored ticket delivery', () {
       test('round-trips when and what the last publish covered', () {
         final delivery = (at: DateTime(2026, 12, 7, 9, 30), state: 'ab:cd');
@@ -1694,6 +1764,9 @@ class _TicketRelay {
   /// Every publish in order: the index in [_sent] of a ticket publish, or
   /// `null` for a consent-only one.
   final _log = <int?>[];
+
+  /// Whether a ticket publish is confirmed; one that is not is not kept.
+  bool confirms = true;
 
   void publish(DmTicketPublish tickets) {
     lastPublished = tickets;
