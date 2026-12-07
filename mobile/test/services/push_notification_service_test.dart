@@ -1490,6 +1490,127 @@ void main() {
           ),
         ).thenAnswer((_) async => plaintext);
 
+        for (final activeFirst in [false, true]) {
+          test(
+            'same-second clear wins with ${activeFirst ? 'active' : 'clear'} '
+            'first in the relay response',
+            () async {
+              final clear = published('same-second-clear-1', 200);
+              final active = published('same-second-active', 200);
+              // Canonical full event IDs: this clear wins the server's stamp.
+              expect(clear.id.compareTo(active.id), lessThan(0));
+              answerQuery(activeFirst ? [active, clear] : [clear, active]);
+              decrypts('same-second-clear-1', '{"dmTicketHashes":[]}');
+              decrypts(
+                'same-second-active',
+                '{"dmTicketHashes":["h-active"],'
+                    '"dmTicketRevokedHashes":["t-latest"]}',
+              );
+
+              final state = await buildService().fetchPublishedTicketState();
+
+              expect(state!.active, isEmpty);
+              expect(state.latestRevoked, {'t-latest'});
+            },
+          );
+        }
+
+        for (final visibleActive in [false, true]) {
+          test(
+            'a truncated same-second ${visibleActive ? 'active' : 'consent'} '
+            'page cannot bypass a hidden clear',
+            () async {
+              final clear = published('same-second-clear-1', 200);
+              final active = published('same-second-active', 200);
+              expect(clear.id.compareTo(active.id), lessThan(0));
+              answerQuery([
+                if (visibleActive) active,
+                for (
+                  var i = 0;
+                  i <
+                      PushNotificationService.ticketReadLimit -
+                          (visibleActive ? 1 : 0);
+                  i++
+                )
+                  published('same-second-consent-$i', 200),
+                clear,
+                published('older-active', 100),
+              ]);
+              when(() => mockNostrSigner.nip44Decrypt(any(), any()))
+                  .thenAnswer((_) async => '{"kinds":[1]}');
+              decrypts('same-second-clear-1', '{"dmTicketHashes":[]}');
+              decrypts(
+                'same-second-active',
+                '{"dmTicketHashes":["h-active"],'
+                    '"dmTicketRevokedHashes":["t-active"]}',
+              );
+              decrypts(
+                'older-active',
+                '{"dmTicketHashes":["h-old"],'
+                    '"dmTicketRevokedHashes":["t-old"]}',
+              );
+
+              expect(await buildService().fetchPublishedTicketState(), isNull);
+              verifyNever(
+                () => mockNostrSigner.nip44Decrypt(
+                  configuredPushServicePubkey,
+                  'older-active',
+                ),
+              );
+            },
+          );
+        }
+
+        test(
+          'defers an oldest-second event until all of its ties are read',
+          () async {
+            final clear = published('same-second-clear-1', 200);
+            final active = published('same-second-active', 200);
+            expect(clear.id.compareTo(active.id), lessThan(0));
+            answerQuery([
+              for (
+                var i = 0;
+                i < PushNotificationService.ticketReadLimit - 1;
+                i++
+              )
+                published('newer-consent-$i', 300 + i),
+              active,
+              clear,
+              published('older-active', 100),
+            ]);
+            when(() => mockNostrSigner.nip44Decrypt(any(), any()))
+                .thenAnswer((_) async => '{"kinds":[1]}');
+            decrypts('same-second-clear-1', '{"dmTicketHashes":[]}');
+            decrypts(
+              'same-second-active',
+              '{"dmTicketHashes":["h-active"],'
+                  '"dmTicketRevokedHashes":["t-latest"]}',
+            );
+            decrypts(
+              'older-active',
+              '{"dmTicketHashes":["h-old"],'
+                  '"dmTicketRevokedHashes":["t-old"]}',
+            );
+
+            final state = await buildService().fetchPublishedTicketState();
+
+            expect(state!.active, isEmpty);
+            expect(state.latestRevoked, {'t-latest'});
+            verify(
+              () => mockNostrSigner.nip44Decrypt(
+                configuredPushServicePubkey,
+                'same-second-active',
+              ),
+            ).called(1);
+            verifyNever(
+              () => mockNostrSigner.nip44Decrypt(
+                configuredPushServicePubkey,
+                'older-active',
+              ),
+            );
+          },
+        );
+
         test('returns the ticket state of the latest published preferences '
             'that carry one', () async {
           answerQuery([

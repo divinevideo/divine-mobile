@@ -549,8 +549,9 @@ class PushNotificationService {
   ///   caller's call: a relay that dropped older events looks the same.
   ///
   /// `null` when the relay could not answer, an event could not be
-  /// decrypted, or a field is still unknown after [ticketReadMaxPages]
-  /// pages. In these cases the caller cannot safely replace the real state.
+  /// decrypted, a full same-second page prevents proving its winning
+  /// snapshot, or a field is still unknown after [ticketReadMaxPages] pages.
+  /// In these cases the caller cannot safely replace the real state.
   Future<DmTicketRead?> fetchPublishedTicketState() async {
     if (kIsWeb) return null;
     final identity = _authService.currentIdentity;
@@ -600,14 +601,34 @@ class PushNotificationService {
       }
       if (!await _isIdentityCurrent(identity, null)) return null;
       if (result.noRelays || result.timedOut) return null;
-      final own = [
-        for (final event in result.events)
-          if (event.pubkey == identity.pubkey &&
-              event.kind == pushPreferencesKind &&
-              seen.add(event.id))
-            event,
-      ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      final fullPage = result.events.length >= ticketReadLimit;
+      // A full page may omit a lower-ID event at its oldest second. Only
+      // newer seconds are complete; defer that boundary without marking its
+      // IDs seen until an inclusive page also reaches an older second or ends.
+      final boundary = fullPage
+          ? result.events.map((event) => event.createdAt).reduce(math.min)
+          : null;
+      final own =
+          [
+            for (final event in result.events)
+              if (event.pubkey == identity.pubkey &&
+                  event.kind == pushPreferencesKind &&
+                  !seen.contains(event.id) &&
+                  (boundary == null || event.createdAt > boundary))
+                event,
+          ]..sort((a, b) {
+            final timeOrder = b.createdAt.compareTo(a.createdAt);
+            // Match the push service's per-field stamp: lower full event ID wins
+            // when two snapshots share a second.
+            return timeOrder != 0 ? timeOrder : a.id.compareTo(b.id);
+          });
+      // A full bucket with no safe events cannot establish its winning
+      // snapshot. Never decrement until and silently skip a possible clear.
+      if (fullPage && (own.isEmpty || (until != null && boundary! >= until))) {
+        return null;
+      }
       for (final event in own) {
+        seen.add(event.id);
         var fields = _ticketFieldsByEventId[event.id];
         if (fields == null) {
           final Map<String, dynamic> decoded;
@@ -648,18 +669,10 @@ class PushNotificationService {
         }
         if (newestActive != null && newestRevoked != null) return state();
       }
-      // A short page is the end of what the relay holds.
-      if (result.events.length < ticketReadLimit) return state();
-      // Inclusive, so events sharing the oldest second are not skipped; the
-      // ones already read are ignored by id. A full page of those moves on.
-      if (own.isEmpty) {
-        // A full first page of nothing this account published: the relay is
-        // not answering the filter, so nothing it says can be trusted.
-        if (until == null) return null;
-        until -= 1;
-      } else {
-        until = own.last.createdAt;
-      }
+      // A short page proves its oldest second complete and ends the read.
+      if (!fullPage) return state();
+      // Inclusive: the boundary was deferred, so its events remain unseen.
+      until = boundary;
     }
     return null;
   }
