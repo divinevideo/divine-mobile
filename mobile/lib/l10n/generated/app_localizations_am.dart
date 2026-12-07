@@ -18236,4 +18236,44 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get yearInReviewTitle => '2026 በሉፖች';
+
+  @override
+  String get yearInReviewUnavailable => 'የዓመቱ ማጠቃለያዎ አይገኝም።';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'እስከ $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'ስታቲስቲክስ አካትት';
+
+  @override
+  String get yearInReviewTopVideos => 'ምርጥ ቪዲዮዎች';
+
+  @override
+  String get yearInReviewPreview => 'ማጠቃለያዬን ፍጠር';
+
+  @override
+  String get yearInReviewSharePost => 'ልጥፉን አጋራ';
+
+  @override
+  String get yearInReviewPublicPost => 'ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።';
+
+  @override
+  String get yearInReviewPost => 'በDivine ላይ ለጥፍ';
+
+  @override
+  String get yearInReviewCommunity => 'የDivine ዓመት በቪዲዮ';
+
+  @override
+  String get yearInReviewPosts => 'የተለጠፉ Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'ከ$date ጀምሮ ልዩ ተመልካቾች';
+  }
 }

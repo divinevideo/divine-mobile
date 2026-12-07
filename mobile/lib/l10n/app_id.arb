@@ -7050,5 +7050,17 @@
   "libraryBackupNotABackup": "File ini bukan cadangan Divine.",
   "libraryBackupNewerVersion": "Cadangan ini dari versi Divine yang lebih baru. Perbarui aplikasinya dan coba lagi.",
   "libraryBackupDamaged": "Cadangan ini rusak. Tidak ada yang dipulihkan.",
-  "libraryBackupStorageFailed": "File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi."
+  "libraryBackupStorageFailed": "File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi.",
+  "yearInReviewTitle": "2026 dalam Loop",
+  "yearInReviewUnavailable": "Rekapmu tidak tersedia.",
+  "yearInReviewThrough": "Hingga {date}",
+  "yearInReviewIncludeStats": "Sertakan statistik",
+  "yearInReviewTopVideos": "Video teratas",
+  "yearInReviewPreview": "Buat rekapku",
+  "yearInReviewSharePost": "Bagikan postingan",
+  "yearInReviewPublicPost": "Siapa pun dapat menonton dan membagikan postingan ini.",
+  "yearInReviewPost": "Posting di Divine",
+  "yearInReviewCommunity": "Setahun Divine dalam video",
+  "yearInReviewPosts": "Divine yang diposting",
+  "yearInReviewViewersSince": "Penonton unik sejak {date}"
 }

@@ -18598,4 +18598,46 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.';
+
+  @override
+  String get yearInReviewTitle => '2026 qua những vòng lặp';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Bản tổng kết của bạn hiện không có sẵn.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Đến $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Hiện số liệu thống kê';
+
+  @override
+  String get yearInReviewTopVideos => 'Video nổi bật';
+
+  @override
+  String get yearInReviewPreview => 'Tạo bản tổng kết của tôi';
+
+  @override
+  String get yearInReviewSharePost => 'Chia sẻ bài đăng';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Ai cũng có thể xem và chia sẻ bài đăng này.';
+
+  @override
+  String get yearInReviewPost => 'Đăng lên Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Một năm của Divine qua video';
+
+  @override
+  String get yearInReviewPosts => 'Video Divine đã đăng';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Người xem duy nhất kể từ $date';
+  }
 }

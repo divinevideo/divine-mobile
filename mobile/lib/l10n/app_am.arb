@@ -7103,5 +7103,17 @@
   "libraryBackupNotABackup": "ይህ ፋይል የDivine ምትኬ አይደለም።",
   "libraryBackupNewerVersion": "ይህ ምትኬ ከአዲስ የDivine ስሪት የመጣ ነው። መተግበሪያውን ያዘምኑና እንደገና ይሞክሩ።",
   "libraryBackupDamaged": "ይህ ምትኬ ተበላሽቷል። ምንም ነገር አልተመለሰም።",
-  "libraryBackupStorageFailed": "ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።"
+  "libraryBackupStorageFailed": "ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።",
+  "yearInReviewTitle": "2026 በሉፖች",
+  "yearInReviewUnavailable": "የዓመቱ ማጠቃለያዎ አይገኝም።",
+  "yearInReviewThrough": "እስከ {date}",
+  "yearInReviewIncludeStats": "ስታቲስቲክስ አካትት",
+  "yearInReviewTopVideos": "ምርጥ ቪዲዮዎች",
+  "yearInReviewPreview": "ማጠቃለያዬን ፍጠር",
+  "yearInReviewSharePost": "ልጥፉን አጋራ",
+  "yearInReviewPublicPost": "ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።",
+  "yearInReviewPost": "በDivine ላይ ለጥፍ",
+  "yearInReviewCommunity": "የDivine ዓመት በቪዲዮ",
+  "yearInReviewPosts": "የተለጠፉ Divines",
+  "yearInReviewViewersSince": "ከ{date} ጀምሮ ልዩ ተመልካቾች"
 }

@@ -18702,4 +18702,46 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen.';
+
+  @override
+  String get yearInReviewTitle => '2026 i loopar';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Din årssammanfattning är inte tillgänglig.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Till och med $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Inkludera statistik';
+
+  @override
+  String get yearInReviewTopVideos => 'Toppvideor';
+
+  @override
+  String get yearInReviewPreview => 'Skapa min årssammanfattning';
+
+  @override
+  String get yearInReviewSharePost => 'Dela inlägget';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Alla kan titta på och dela det här inlägget.';
+
+  @override
+  String get yearInReviewPost => 'Publicera på Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Divines år i videor';
+
+  @override
+  String get yearInReviewPosts => 'Publicerade Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Unika tittare sedan $date';
+  }
 }

@@ -19043,4 +19043,45 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Nie udało się odczytać ani zapisać pliku. Sprawdź, czy jest dość miejsca, i spróbuj ponownie.';
+
+  @override
+  String get yearInReviewTitle => '2026 w pętli';
+
+  @override
+  String get yearInReviewUnavailable => 'Twoje podsumowanie jest niedostępne.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Do $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Uwzględnij statystyki';
+
+  @override
+  String get yearInReviewTopVideos => 'Najlepsze filmy';
+
+  @override
+  String get yearInReviewPreview => 'Utwórz moje podsumowanie';
+
+  @override
+  String get yearInReviewSharePost => 'Udostępnij post';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Każdy może obejrzeć i udostępnić ten post.';
+
+  @override
+  String get yearInReviewPost => 'Opublikuj w Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Rok Divine w filmach';
+
+  @override
+  String get yearInReviewPosts => 'Opublikowane Diviny';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Unikalni widzowie od $date';
+  }
 }

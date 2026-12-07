@@ -1108,6 +1108,52 @@ void main() {
       }
     }
 
+    group('year in review permalink', () {
+      for (final (kind, hashtags, cap) in <(int, List<String>, Duration?)>[
+        (34235, ['yearinreview'], null),
+        (34235, [], const Duration(seconds: 7)),
+        (34236, ['yearinreview'], const Duration(seconds: 7)),
+      ]) {
+        testWidgets(
+          'applies the permalink playback duration for $kind $hashtags',
+          (
+            tester,
+          ) async {
+            final videoService = createMockVideoEventService();
+            when(() => videoService.shouldHideVideo(any())).thenReturn(false);
+            final video = createTestVideoEvent(
+              eventKind: kind,
+              hashtags: hashtags,
+              duration: 73,
+            );
+            await tester.pumpWidget(
+              BlocProvider<VideoVolumeCubit>.value(
+                value: videoVolumeCubit,
+                child: testMaterialApp(
+                  mockProfileRepository: mockProfileRepository,
+                  mockNip05VerificationService: mockNip05VerificationService,
+                  additionalOverrides: [
+                    pendingActionServiceProvider.overrideWithValue(null),
+                    videoEventServiceProvider.overrideWithValue(videoService),
+                  ],
+                  home: PooledFullscreenVideoFeedScreen(
+                    source: SingleVideoViewSource(video),
+                    feedRepository: StaticFeedRepository(),
+                    initialIndex: 0,
+                  ),
+                ),
+              ),
+            );
+            await tester.pump();
+
+            expect(nativeFeed(tester).maxPlaybackDuration, cap);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+    });
+
     testWidgets('traces its frames as the fullscreen feed', (tester) async {
       final videoService = createMockVideoEventService();
       when(() => videoService.shouldHideVideo(any())).thenReturn(false);

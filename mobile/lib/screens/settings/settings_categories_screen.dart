@@ -10,6 +10,7 @@ import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/screens/feature_flag_screen.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
+import 'package:openvine/features/year_in_review/year_in_review_page.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/apps/apps_directory_screen.dart';
@@ -149,6 +150,7 @@ class CreatingSettingsScreen extends ConsumerWidget {
             onTap: () => context.push(BlueskySettingsScreen.path),
           ),
         DivineSectionHeader(context.l10n.settingsCreatorToolsSection),
+        const YearInReviewEntryTile(),
         DivineListTile(
           icon: DivineIconName.trendUp,
           title: SettingsSearchItem.settingsCreatorAnalytics.title(

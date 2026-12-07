@@ -6087,5 +6087,17 @@
   "libraryBackupNotABackup": "Hindi Divine backup ang file na ito.",
   "libraryBackupNewerVersion": "Galing ang backup na ito sa mas bagong bersyon ng Divine. I-update ang app at subukan ulit.",
   "libraryBackupDamaged": "Sira ang backup na ito. Walang na-restore.",
-  "libraryBackupStorageFailed": "Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit."
+  "libraryBackupStorageFailed": "Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit.",
+  "yearInReviewTitle": "2026 sa Mga Loop",
+  "yearInReviewUnavailable": "Hindi available ang buod mo.",
+  "yearInReviewThrough": "Hanggang {date}",
+  "yearInReviewIncludeStats": "Isama ang stats",
+  "yearInReviewTopVideos": "Mga nangungunang video",
+  "yearInReviewPreview": "Gawin ang buod ko",
+  "yearInReviewSharePost": "I-share ang post",
+  "yearInReviewPublicPost": "Puwedeng panoorin at i-share ng kahit sino ang post na ito.",
+  "yearInReviewPost": "I-post sa Divine",
+  "yearInReviewCommunity": "Ang taon ng Divine sa mga video",
+  "yearInReviewPosts": "Mga na-post na Divine",
+  "yearInReviewViewersSince": "Mga natatanging manonood mula {date}"
 }

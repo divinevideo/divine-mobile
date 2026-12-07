@@ -19,10 +19,12 @@ import 'package:openvine/blocs/inline_comment_composer/inline_comment_composer_c
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
 import 'package:openvine/config/adaptive_classics.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -352,6 +354,10 @@ class _FullscreenFeedBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ranking = this.ranking;
     final source = screen.source;
+    final isRecapPermalink =
+        source is SingleVideoViewSource &&
+        screen.feedRepository is StaticFeedRepository &&
+        isYearInReviewVideo(source.video);
     final onPageChanged = screen.onPageChanged;
     final onActiveVideoChanged = screen.onActiveVideoChanged;
     final playbackRepository = ranking ?? screen.feedRepository;
@@ -457,11 +463,15 @@ class _FullscreenFeedBody extends ConsumerWidget {
         dmReplyContext: screen.dmReplyContext,
         fromMessage: screen.fromMessage,
         loadMoreOnEndSwipe:
-            ranking != null ||
-            source is SingleVideoViewSource ||
-            source is CategoryViewSource ||
-            source is HashtagViewSource ||
-            source is ClassicVinesViewSource,
+            !isRecapPermalink &&
+            (ranking != null ||
+                source is SingleVideoViewSource ||
+                source is CategoryViewSource ||
+                source is HashtagViewSource ||
+                source is ClassicVinesViewSource),
+        maxPlaybackDuration: isRecapPermalink
+            ? null
+            : AppConstants.maxFeedPlaybackDuration,
         initialVideoKey: switch (source) {
           SingleVideoViewSource(:final video) => video.feedDedupKey,
           _ => null,
@@ -641,6 +651,7 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
     this.fromMessage = false,
     this.initialVideoKey,
     this.loadMoreOnEndSwipe = false,
+    this.maxPlaybackDuration = AppConstants.maxFeedPlaybackDuration,
     this.onBack,
     this.isAddYoursSeries = false,
     this.bottomBarBuilder,
@@ -691,6 +702,9 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// Each new swipe retries when a page added no playable video. With an
   /// [initialVideoKey], every other video is attributed to For You.
   final bool loadMoreOnEndSwipe;
+
+  /// Clip limit. The single-video recap permalink plays the full cut.
+  final Duration? maxPlaybackDuration;
 
   /// Overrides the app-bar back action when the feed is embedded as a parent
   /// screen's video mode (see [PooledFullscreenVideoFeedScreen.onBack]).
@@ -1401,6 +1415,8 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                               removeBottom: true,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
+                                                maxPlaybackDuration:
+                                                    widget.maxPlaybackDuration,
                                                 isActive:
                                                     feedExposed &&
                                                     !_ownComposerFocused,

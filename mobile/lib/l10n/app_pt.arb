@@ -7050,5 +7050,17 @@
   "libraryBackupNotABackup": "Este arquivo não é um backup do Divine.",
   "libraryBackupNewerVersion": "Este backup é de uma versão mais nova do Divine. Atualize o app e tente de novo.",
   "libraryBackupDamaged": "Este backup está danificado. Nada foi restaurado.",
-  "libraryBackupStorageFailed": "Não foi possível ler ou gravar o arquivo. Confira se há espaço suficiente e tente de novo."
+  "libraryBackupStorageFailed": "Não foi possível ler ou gravar o arquivo. Confira se há espaço suficiente e tente de novo.",
+  "yearInReviewTitle": "2026 em loop",
+  "yearInReviewUnavailable": "Seu resumo não está disponível.",
+  "yearInReviewThrough": "Até {date}",
+  "yearInReviewIncludeStats": "Incluir estatísticas",
+  "yearInReviewTopVideos": "Vídeos em destaque",
+  "yearInReviewPreview": "Criar meu resumo",
+  "yearInReviewSharePost": "Compartilhar publicação",
+  "yearInReviewPublicPost": "Qualquer pessoa pode assistir a esta publicação e compartilhá-la.",
+  "yearInReviewPost": "Publicar no Divine",
+  "yearInReviewCommunity": "O ano do Divine em vídeos",
+  "yearInReviewPosts": "Divines publicados",
+  "yearInReviewViewersSince": "Espectadores únicos desde {date}"
 }

@@ -7167,5 +7167,17 @@
   "libraryBackupNotABackup": "Този файл не е копие от Divine.",
   "libraryBackupNewerVersion": "Това копие е от по-нова версия на Divine. Обнови приложението и опитай пак.",
   "libraryBackupDamaged": "Това копие е повредено. Нищо не е възстановено.",
-  "libraryBackupStorageFailed": "Файлът не може да се прочете или запише. Провери дали има достатъчно място и опитай пак."
+  "libraryBackupStorageFailed": "Файлът не може да се прочете или запише. Провери дали има достатъчно място и опитай пак.",
+  "yearInReviewTitle": "2026 в цикъл",
+  "yearInReviewUnavailable": "Обобщението ти не е налично.",
+  "yearInReviewThrough": "До {date}",
+  "yearInReviewIncludeStats": "Включи статистиката",
+  "yearInReviewTopVideos": "Топ видеа",
+  "yearInReviewPreview": "Създай обобщението ми",
+  "yearInReviewSharePost": "Сподели публикацията",
+  "yearInReviewPublicPost": "Всеки може да гледа и споделя тази публикация.",
+  "yearInReviewPost": "Публикувай в Divine",
+  "yearInReviewCommunity": "Годината на Divine във видеа",
+  "yearInReviewPosts": "Публикувани Divines",
+  "yearInReviewViewersSince": "Уникални зрители от {date}"
 }

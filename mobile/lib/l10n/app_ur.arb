@@ -8295,5 +8295,17 @@
   "libraryBackupNotABackup": "یہ فائل Divine کا بیک اپ نہیں ہے۔",
   "libraryBackupNewerVersion": "یہ بیک اپ Divine کے نئے ورژن کا ہے۔ ایپ اپ ڈیٹ کریں اور دوبارہ کوشش کریں۔",
   "libraryBackupDamaged": "یہ بیک اپ خراب ہے۔ کچھ بھی بحال نہیں ہوا۔",
-  "libraryBackupStorageFailed": "فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔"
+  "libraryBackupStorageFailed": "فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔",
+  "yearInReviewTitle": "لوپس میں 2026",
+  "yearInReviewUnavailable": "آپ کا سالانہ خلاصہ دستیاب نہیں۔",
+  "yearInReviewThrough": "{date} تک",
+  "yearInReviewIncludeStats": "اعداد و شمار شامل کریں",
+  "yearInReviewTopVideos": "بہترین ویڈیوز",
+  "yearInReviewPreview": "میرا خلاصہ بنائیں",
+  "yearInReviewSharePost": "پوسٹ شیئر کریں",
+  "yearInReviewPublicPost": "کوئی بھی یہ پوسٹ دیکھ اور شیئر کر سکتا ہے۔",
+  "yearInReviewPost": "Divine پر پوسٹ کریں",
+  "yearInReviewCommunity": "ویڈیوز میں Divine کا سال",
+  "yearInReviewPosts": "پوسٹ کیے گئے Divines",
+  "yearInReviewViewersSince": "{date} سے منفرد ناظرین"
 }

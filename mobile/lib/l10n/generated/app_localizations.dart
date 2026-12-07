@@ -31255,6 +31255,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read or write the file. Check there\'s enough space and try again.'**
   String get libraryBackupStorageFailed;
+
+  /// No description provided for @yearInReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2026 in Loops'**
+  String get yearInReviewTitle;
+
+  /// No description provided for @yearInReviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recap is unavailable.'**
+  String get yearInReviewUnavailable;
+
+  /// No description provided for @yearInReviewThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Through {date}'**
+  String yearInReviewThrough(String date);
+
+  /// No description provided for @yearInReviewIncludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Include stats'**
+  String get yearInReviewIncludeStats;
+
+  /// No description provided for @yearInReviewTopVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Top videos'**
+  String get yearInReviewTopVideos;
+
+  /// No description provided for @yearInReviewPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Make my recap'**
+  String get yearInReviewPreview;
+
+  /// No description provided for @yearInReviewSharePost.
+  ///
+  /// In en, this message translates to:
+  /// **'Share post'**
+  String get yearInReviewSharePost;
+
+  /// No description provided for @yearInReviewPublicPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can watch and share this post.'**
+  String get yearInReviewPublicPost;
+
+  /// No description provided for @yearInReviewPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Post on Divine'**
+  String get yearInReviewPost;
+
+  /// No description provided for @yearInReviewCommunity.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine’s year in videos'**
+  String get yearInReviewCommunity;
+
+  /// No description provided for @yearInReviewPosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Divines posted'**
+  String get yearInReviewPosts;
+
+  /// No description provided for @yearInReviewViewersSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Unique viewers since {date}'**
+  String yearInReviewViewersSince(String date);
 }
 
 class _AppLocalizationsDelegate

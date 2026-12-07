@@ -148,7 +148,7 @@ void main() {
         capturedTags = invocation.namedArguments[#tags] as List<List<String>>;
         return publishedEvent = Event(
           testPubkey,
-          NIP71VideoKinds.getPreferredAddressableKind(),
+          invocation.namedArguments[#kind] as int,
           capturedTags,
           'test content',
         );
@@ -168,6 +168,27 @@ void main() {
         ),
       );
     }
+
+    test('signs a recap as a normal video with the full duration', () async {
+      stubSignAndPublish();
+      Event? published;
+      final fullLength = createUpload().copyWith(
+        hashtags: const ['yearinreview'],
+        videoDuration: const Duration(seconds: 73),
+      );
+
+      final result = await publisher.publishVideoEvent(
+        allowVideoReuse: false,
+        upload: fullLength,
+        videoKind: NIP71VideoKinds.addressableNormalVideo,
+        onPublishedEvent: (event) => published = event,
+      );
+
+      expect(result, isTrue);
+      expect(published?.kind, 34235);
+      expect(published?.tags, contains(equals(['t', 'yearinreview'])));
+      expect(published?.tags, contains(equals(['duration', '73'])));
+    });
 
     test('publishVideoEvent passes generic mention p-tags through', () async {
       stubSignAndPublish();

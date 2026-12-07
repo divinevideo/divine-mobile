@@ -18829,4 +18829,45 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Файлът не може да се прочете или запише. Провери дали има достатъчно място и опитай пак.';
+
+  @override
+  String get yearInReviewTitle => '2026 в цикъл';
+
+  @override
+  String get yearInReviewUnavailable => 'Обобщението ти не е налично.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'До $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Включи статистиката';
+
+  @override
+  String get yearInReviewTopVideos => 'Топ видеа';
+
+  @override
+  String get yearInReviewPreview => 'Създай обобщението ми';
+
+  @override
+  String get yearInReviewSharePost => 'Сподели публикацията';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Всеки може да гледа и споделя тази публикация.';
+
+  @override
+  String get yearInReviewPost => 'Публикувай в Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Годината на Divine във видеа';
+
+  @override
+  String get yearInReviewPosts => 'Публикувани Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Уникални зрители от $date';
+  }
 }

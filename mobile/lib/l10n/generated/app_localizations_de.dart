@@ -18882,4 +18882,46 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal.';
+
+  @override
+  String get yearInReviewTitle => '2026 in Loops';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Dein Jahresrückblick ist nicht verfügbar.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Bis $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Statistiken hinzufügen';
+
+  @override
+  String get yearInReviewTopVideos => 'Top-Videos';
+
+  @override
+  String get yearInReviewPreview => 'Meinen Rückblick erstellen';
+
+  @override
+  String get yearInReviewSharePost => 'Beitrag teilen';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Alle können diesen Beitrag ansehen und teilen.';
+
+  @override
+  String get yearInReviewPost => 'Auf Divine posten';
+
+  @override
+  String get yearInReviewCommunity => 'Divines Jahr in Videos';
+
+  @override
+  String get yearInReviewPosts => 'Veröffentlichte Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Einzelne Zuschauer seit $date';
+  }
 }

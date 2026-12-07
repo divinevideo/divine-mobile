@@ -17821,4 +17821,44 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。';
+
+  @override
+  String get yearInReviewTitle => 'ループで振り返る2026年';
+
+  @override
+  String get yearInReviewUnavailable => '振り返りを表示できません。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$dateまで';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '統計を含める';
+
+  @override
+  String get yearInReviewTopVideos => '人気動画';
+
+  @override
+  String get yearInReviewPreview => '振り返りを作る';
+
+  @override
+  String get yearInReviewSharePost => '投稿をシェア';
+
+  @override
+  String get yearInReviewPublicPost => '誰でもこの投稿を視聴してシェアできます。';
+
+  @override
+  String get yearInReviewPost => 'Divineに投稿';
+
+  @override
+  String get yearInReviewCommunity => '動画で振り返るDivineの一年';
+
+  @override
+  String get yearInReviewPosts => '投稿したDivine';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date以降のユニーク視聴者';
+  }
 }
