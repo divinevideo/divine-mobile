@@ -288,6 +288,7 @@ void main() {
         expect(await first.blockUser(targetA), isFalse);
         first.dispose();
 
+        stubSigningAndPublishing(createdAt: () => 6000);
         final relayEvent = buildOwnMuteList(
           pubkeys: [targetB],
           extraTags: const [
@@ -327,6 +328,11 @@ void main() {
         expect(tags, contains(equals(['p', targetB])));
         expect(tags, contains(equals(['t', 'spoilers'])));
         expect(tags, contains(equals(['word', 'spoiler'])));
+        verify(() => mockClient.publishEventAwaitOk(any())).called(1);
+        expect(
+          jsonDecode(prefs.getString('pending_blocks.$ourPubkey')!) as Map,
+          isEmpty,
+        );
       },
     );
 
@@ -679,7 +685,18 @@ void main() {
       expect(repo.isBlocked(targetA), isTrue);
       expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
 
-      ownListStream.add(buildOwnMuteList());
+      // A stored replay can finish even if the relay holding the newer
+      // version declined the request. Keep cached blocks out of writes.
+      stubMuteRead(timedOut: true);
+      storedEnd!(const StoredEventsEnd(deliveredEventCount: 1));
+      await pumpEventQueue();
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
+
+      final remoteUnblock = buildOwnMuteList();
+      stubMuteRead(events: [remoteUnblock]);
+      storedStart!();
+      ownListStream.add(remoteUnblock);
       // The completion signal can reach the caller before the stream event.
       storedEnd!(const StoredEventsEnd(deliveredEventCount: 2));
       await pumpEventQueue();
@@ -691,7 +708,9 @@ void main() {
       await pumpEventQueue();
       expect(repo.isMutedByUs(targetB), isFalse);
 
-      ownListStream.add(buildOwnMuteList(createdAt: 4000));
+      final latest = buildOwnMuteList(createdAt: 4000);
+      stubMuteRead(events: [latest]);
+      ownListStream.add(latest);
       storedEnd!(const StoredEventsEnd(deliveredEventCount: 4));
       await pumpEventQueue();
       expect(repo.isMutedByUs(targetB), isFalse);

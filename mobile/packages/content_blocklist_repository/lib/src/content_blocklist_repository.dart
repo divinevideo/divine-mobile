@@ -1904,8 +1904,9 @@ class ContentBlocklistRepository {
       final ownFilter = Filter(authors: [ourPubkey], kinds: const [10000]);
 
       // A reconnect can replay older own-list versions from several relays.
-      // Apply only the winner of the stored batch before pruning cached blocks
-      // or allowing them to rewrite the follow and commenter lists.
+      // Wait for the batch to end before requesting the latest own list.
+      // A stored replay can end after a relay refuses the request, so it
+      // does not confirm cached blocks for publishing.
       var replayingStoredEvents = true;
       var receivedEvents = 0;
       int? storedEventCount;
@@ -1920,8 +1921,9 @@ class ContentBlocklistRepository {
         newestStoredOwnList = null;
         if (newest != null &&
             _isStillActiveAccount(ourPubkey) &&
-            identical(_nostrClient, nostrService)) {
-          _handleOwnMuteListEvent(newest);
+            identical(_nostrClient, nostrService) &&
+            _isNewerReplaceableEvent(newest, _latestOwnMuteListEvent)) {
+          unawaited(refreshOwnMuteList());
         }
       }
 
