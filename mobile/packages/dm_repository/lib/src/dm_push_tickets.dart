@@ -387,23 +387,29 @@ class DmPushTickets {
     if (hidden == null) return null;
     if (hidden.contains(peer)) return false;
     final conversationId = DmRepository.computeConversationId([owner, peer]);
-    final conversation = await _conversationsDao.getConversation(
-      conversationId,
-      ownerPubkey: owner,
-    );
-    if (conversation != null && conversation.currentUserHasSent) return true;
-    final isFollowed =
-        followed ??
-        (forRevocation ? _settledFollows(owner, peer) : _follows(owner, peer));
-    if (isFollowed == true) return true;
-    // A pending text send counts for the inbox while it is in progress.
-    // Defer an irreversible revocation until it either lands or ends.
-    final queued = await _outgoingDmsDao.getForConversation(
-      conversationId: conversationId,
-      ownerPubkey: owner,
-    );
-    if (queued.any(isPendingTextSend)) return forRevocation ? null : true;
-    return isFollowed;
+    // Delivery commits the sent flag and removes the queued row together.
+    // Read them together so that delivery cannot make both look absent.
+    return _conversationsDao.runInTransaction(() async {
+      final conversation = await _conversationsDao.getConversation(
+        conversationId,
+        ownerPubkey: owner,
+      );
+      if (conversation != null && conversation.currentUserHasSent) return true;
+      final isFollowed =
+          followed ??
+          (forRevocation
+              ? _settledFollows(owner, peer)
+              : _follows(owner, peer));
+      if (isFollowed == true) return true;
+      // A pending text send counts for the inbox while it is in progress.
+      // Defer an irreversible revocation until it either lands or ends.
+      final queued = await _outgoingDmsDao.getForConversation(
+        conversationId: conversationId,
+        ownerPubkey: owner,
+      );
+      if (queued.any(isPendingTextSend)) return forRevocation ? null : true;
+      return isFollowed;
+    });
   }
 
   /// The handoffs [ownerPubkey] should queue now, in order, leaving out the
