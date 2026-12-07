@@ -104,6 +104,7 @@ class _Recorder {
         );
       },
       cancelRender: () async {},
+      loadManifestSounds: () async => {_yay.id: _yay},
       publish: (file, title, caption, recap) async {
         publishes.add((title: title, caption: caption));
         return Uri.parse('https://divine.video/video/recap');
@@ -111,6 +112,20 @@ class _Recorder {
     );
   }
 }
+
+/// The manifest's `freesound_yay` entry (CC BY 4.0). A device-local custom
+/// sound is never in the shipped manifest, so it is never credited.
+final _yay = VineSound.fromJson(const {
+  'id': 'freesound_yay',
+  'title': 'YAY!',
+  'assetPath': 'assets/sounds/yay.mp3',
+  'durationMs': 4762,
+  'artist': 'IFartInUrGeneralDirection',
+  'license': 'CC BY 4.0',
+  'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/',
+  'sourceUrl':
+      'https://freesound.org/people/IFartInUrGeneralDirection/sounds/61691/',
+});
 
 Future<void> _pumpView(
   WidgetTester tester,
@@ -189,7 +204,7 @@ void main() {
   group(YearInReviewView, () {
     group('render request', () {
       testWidgets(
-        'preserves source audio for original, credited, bundled and malformed references',
+        'keeps every clip audible and credits bundled manifest sounds',
         (tester) async {
           final plain = _video(1);
           final referencesSound = _video(2, audioEventId: 'e' * 64);
@@ -209,6 +224,10 @@ void main() {
             5,
             audioEventId: 'invalid-reference',
           );
+          final referencesCustom = _video(
+            6,
+            audioEventId: 'bundled_my_import',
+          );
           expect(referencesSound.hasAudioReference, isTrue);
           expect(referencesBundled.hasAudioReference, isTrue);
           expect(creditsSound.soundCredits, hasLength(1));
@@ -222,6 +241,7 @@ void main() {
                 referencesBundled,
                 creditsSound,
                 malformedReference,
+                referencesCustom,
               ]),
             ),
           );
@@ -242,6 +262,7 @@ void main() {
               referencesSound.videoUrl: true,
               referencesBundled.videoUrl: true,
               malformedReference.videoUrl: true,
+              referencesCustom.videoUrl: true,
               creditsSound.videoUrl: true,
             }),
           );
@@ -252,7 +273,13 @@ void main() {
           expect(clips[referencesSound.videoUrl]!.soundCredits, [
             'nostr:${Nip19.encodeNoteId('e' * 64)}',
           ]);
-          expect(clips[referencesBundled.videoUrl]!.soundCredits, isEmpty);
+          const yayCredit =
+              '${soundCreditPrefix}YAY! – IFartInUrGeneralDirection via Freesound '
+              'https://freesound.org/people/IFartInUrGeneralDirection/sounds/61691/, '
+              'CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ '
+              '$soundCreditEditedMark';
+          expect(clips[referencesBundled.videoUrl]!.soundCredits, [yayCredit]);
+          expect(clips[referencesCustom.videoUrl]!.soundCredits, isEmpty);
           expect(clips[malformedReference.videoUrl]!.soundCredits, isEmpty);
           expect(clips[plain.videoUrl]!.soundCredits, isEmpty);
         },

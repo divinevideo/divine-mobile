@@ -154,6 +154,7 @@ class _YearInReviewSession extends ConsumerWidget {
           ),
           render: renderer.render,
           cancelRender: renderer.cancel,
+          loadManifestSounds: loadYearInReviewManifestSounds,
           publish: (file, title, caption, recap) => publisher.publish(
             file: file,
             ownerPubkey: owner,
@@ -525,6 +526,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
               title: '#${index + 1}',
               includeAudio: true,
               soundCredits: yearInReviewSoundCredits(video),
+              bundledSoundId: yearInReviewBundledSoundId(video),
               stats: _includeStats ? _clipStats(context, video) : const [],
             ),
       ],
