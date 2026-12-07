@@ -64,9 +64,17 @@ void main() {
 
     setUp(() {
       ephemeralKey = generatePrivateKey();
-      wrap = Event(getPublicKey(ephemeralKey), EventKind.giftWrap, [
-        ['p', 'c' * 64],
-      ], 'ciphertext')..sign(ephemeralKey);
+      // NIP-59 backdates a gift wrap by up to two days.
+      final twoDaysAgo = DateTime.now().subtract(const Duration(days: 2));
+      wrap = Event(
+        getPublicKey(ephemeralKey),
+        EventKind.giftWrap,
+        [
+          ['p', 'c' * 64],
+        ],
+        'ciphertext',
+        createdAt: twoDaysAgo.millisecondsSinceEpoch ~/ 1000,
+      )..sign(ephemeralKey);
     });
 
     test('binds the method, URL and SHA-256 of the exact body', () {
@@ -100,13 +108,15 @@ void main() {
 
     test('stamps the current time, not the backdated wrap time', () {
       final before = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      expect(wrap.createdAt, lessThan(before));
 
       final proof = dmNotifyProofTemplate(
         giftWrap: wrap,
         spec: DmNotifySpec(url: url, recipientPubkey: 'c' * 64, ticket: ticket),
       );
 
-      expect(proof.createdAt, greaterThanOrEqualTo(before));
+      final after = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      expect(proof.createdAt, inInclusiveRange(before, after));
     });
   });
 
