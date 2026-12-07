@@ -32,16 +32,18 @@ class DmNotifyHttpClient implements DmNotifyClient {
     required String authorization,
   }) async {
     try {
+      final request = http.Request('POST', url)
+        // The ticket and proof authorize this exact endpoint.
+        ..followRedirects = false
+        ..headers.addAll({
+          'Authorization': authorization,
+          'Content-Type': 'application/json',
+        })
+        // Bytes, so the body sent is exactly the one the proof hashed.
+        ..bodyBytes = utf8.encode(body);
       final response = await _httpClient
-          .post(
-            url,
-            headers: {
-              'Authorization': authorization,
-              'Content-Type': 'application/json',
-            },
-            // Bytes, so the body sent is exactly the one the proof hashed.
-            body: utf8.encode(body),
-          )
+          .send(request)
+          .then(http.Response.fromStream)
           .timeout(_timeout);
       final outcome = _outcomeOf(response.statusCode);
       if (outcome != DmNotifyOutcome.accepted) {

@@ -43,6 +43,17 @@ void main() {
         expect(seen.bodyBytes, utf8.encode(_body));
       });
 
+      test('keeps credentials on the URL named in the proof', () async {
+        late http.Request sent;
+        final outcome = await _send((request) async {
+          sent = request;
+          return http.Response('', 307, headers: {'location': '/other'});
+        });
+
+        expect(sent.followRedirects, isFalse);
+        expect(outcome, DmNotifyOutcome.rejected);
+      });
+
       test('reports a refusal the relay will repeat as rejected', () async {
         for (final status in [400, 401, 403, 404, 410]) {
           expect(
