@@ -1370,8 +1370,15 @@ class FunnelcakeApiClient {
           url: uri.toString(),
         );
       }
-      final body = jsonDecode(response.body) as Map<String, dynamic>;
-      if (body['policy_version'] != 1) {
+      // Any completed response without the current policy is a refusal,
+      // including a body that is not a JSON object.
+      Object? body;
+      try {
+        body = jsonDecode(response.body);
+      } on FormatException {
+        body = null;
+      }
+      if (body is! Map<String, dynamic> || body['policy_version'] != 1) {
         throw FunnelcakeApiException(
           message: 'Required people discovery policy unavailable',
           statusCode: 503,

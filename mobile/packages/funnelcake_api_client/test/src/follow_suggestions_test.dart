@@ -50,6 +50,26 @@ void main() {
       }
     });
 
+    test('rejects completed responses that are not a JSON object', () async {
+      for (final body in ['[]', 'null', 'not json']) {
+        final client = FunnelcakeApiClient(
+          baseUrl: 'https://example.test',
+          httpClient: MockClient((_) async => http.Response(body, 200)),
+        );
+        await expectLater(
+          client.getFollowSuggestions(pubkey: _ownerPubkey),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (error) => error.statusCode,
+              'policy refusal status',
+              503,
+            ),
+          ),
+        );
+        client.dispose();
+      }
+    });
+
     test(
       'encodes opaque cursors and parses active and archived creators',
       () async {

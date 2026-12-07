@@ -37,9 +37,13 @@ prerequisites, not permission to deploy or enable this client change.
 ### Safety contract and deployment
 
 The client accepts only a response with `policy_version: 1`. Missing or unknown
-versions are a policy refusal, equivalent to HTTP 503: every subscribed
-surface clears its suggestions until a fresh supported response succeeds.
+versions, and a successful response whose body is not a JSON object, are a
+policy refusal, equivalent to HTTP 503: every subscribed surface clears its
+suggestions until a fresh supported response succeeds.
 This prevents a flag-enabled client from rendering an older server's results.
+The client checks only the version marker. The presentation rules below are
+backend obligations: a version 1 response that still carried a preview or an
+archive flag would render them, so verify the backend's output before enabling.
 Both feature defaults remain off. Deploy and verify the policy-capable backend
 before enabling both switches; the Home card also requires `FF_FIND_PEOPLE`.
 
