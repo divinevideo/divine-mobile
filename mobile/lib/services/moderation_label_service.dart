@@ -75,7 +75,10 @@ class ModerationLabelService {
   int _tailAppliedCount = 0;
   int? _tailExpectedCount;
   bool _tailCompletePhase = false;
-  int _tailRequestedSince = 0;
+  // Per-labeler replay floors fixed when a stored batch starts, so a
+  // newest-first replay cannot advance the floor past older warnings.
+  final _tailReplayFloors = <String, int>{};
+  bool _tailInReplay = false;
 
   void _watchPreviewRelays() {
     if (_disposed || _previewRelaySubscription != null) return;
@@ -698,7 +701,7 @@ class ModerationLabelService {
     final since = authors
         .map((pubkey) => _tailReplayFloor(_tailWatermark[pubkey]!))
         .reduce((oldest, value) => value < oldest ? value : oldest);
-    _tailRequestedSince = since;
+    _snapshotTailReplayFloors();
     _tailActive = true;
     final stream = _nostrClient.subscribe(
       [
@@ -706,7 +709,6 @@ class ModerationLabelService {
           authors: authors.toList(),
           kinds: [NostrEventKinds.label],
           since: since,
-          limit: _labelerHistoryPageSize,
         ),
       ],
       subscriptionId: _tailSubscriptionId,
@@ -717,6 +719,7 @@ class ModerationLabelService {
       },
       onStoredEventsStart: () {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
+        _snapshotTailReplayFloors();
         _tailCaughtUp = false;
         _tailExpectedCount = null;
         _tailCompletePhase = false;
@@ -726,6 +729,7 @@ class ModerationLabelService {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
         _tailExpectedCount = end.deliveredEventCount;
         _tailCompletePhase = end.possiblyCappedRelays.isEmpty;
+        _maybeEndTailReplay();
         _updateTailCoverage(generation);
       },
     );
@@ -734,6 +738,7 @@ class ModerationLabelService {
         if (!_disposed && generation == _tailGeneration && _tailActive) {
           _onTailEvent(event);
           _tailAppliedCount++;
+          _maybeEndTailReplay();
           _updateTailCoverage(generation);
         }
       },
@@ -745,18 +750,45 @@ class ModerationLabelService {
   void _onTailEvent(Event event) {
     final watermark = _tailWatermark[event.pubkey];
     if (watermark == null || !_tailAuthors.contains(event.pubkey)) return;
-    final floor = _tailCaughtUp
-        ? _tailReplayFloor(watermark)
-        : _tailRequestedSince;
-    if (event.createdAt < floor) return;
+    if (event.createdAt < _tailAdmissionFloor(event.pubkey, watermark)) {
+      return;
+    }
     if (event.createdAt > watermark) {
       _tailWatermark[event.pubkey] = event.createdAt;
-      _appliedLabelEventIds[event.pubkey]?.removeWhere((_, createdAt) {
-        return createdAt < _tailReplayFloor(event.createdAt);
-      });
+      // Seen ids must outlive the replay that can still deliver them.
+      if (!_tailInReplay) {
+        _appliedLabelEventIds[event.pubkey]?.removeWhere((_, createdAt) {
+          return createdAt < _tailReplayFloor(event.createdAt);
+        });
+      }
     }
     _tailReconnectAttempt = 0;
     _processLabelEvent(event);
+  }
+
+  /// A stored batch's events can still be queued when its end is reported.
+  void _maybeEndTailReplay() {
+    final expected = _tailExpectedCount;
+    if (expected != null && _tailAppliedCount >= expected) {
+      _tailInReplay = false;
+    }
+  }
+
+  void _snapshotTailReplayFloors() {
+    _tailInReplay = true;
+    _tailReplayFloors
+      ..clear()
+      ..addAll({
+        for (final pubkey in _tailAuthors)
+          if (_tailWatermark[pubkey] case final watermark?)
+            pubkey: _tailReplayFloor(watermark),
+      });
+  }
+
+  int _tailAdmissionFloor(String pubkey, int watermark) {
+    final current = _tailReplayFloor(watermark);
+    final fixed = _tailInReplay ? _tailReplayFloors[pubkey] : null;
+    return fixed != null && fixed < current ? fixed : current;
   }
 
   int _tailReplayFloor(int watermark) {
@@ -1040,7 +1072,8 @@ class ModerationLabelService {
       }
 
       final watermark = _tailWatermark[labelerPubkey];
-      if (watermark != null && event.createdAt >= _tailReplayFloor(watermark)) {
+      if (watermark != null &&
+          event.createdAt >= _tailAdmissionFloor(labelerPubkey, watermark)) {
         final applied = _appliedLabelEventIds.putIfAbsent(
           labelerPubkey,
           () => <String, int>{},

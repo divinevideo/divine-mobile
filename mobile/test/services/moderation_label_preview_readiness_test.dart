@@ -266,6 +266,41 @@ void main() {
       },
     );
 
+    test('a replayed older warning delivered twice is cached once', () async {
+      var testTime = DateTime.utc(2026, 12, 8);
+      await withClock(Clock(() => testTime), () async {
+        await service.initialize();
+        completeTail();
+        starts.last();
+        final start = testTime.millisecondsSinceEpoch ~/ 1000;
+        testTime = testTime.add(const Duration(minutes: 20));
+        final older = _Label(
+          eventId: '22' * 32,
+          stamp: start + 2 * 60,
+          value: 'nudity',
+        );
+        tails.last
+          ..add(
+            _Label(
+              eventId: '11' * 32,
+              stamp: start + 18 * 60,
+              value: 'spoiler',
+            ),
+          )
+          ..add(older)
+          ..add(older);
+        ends.last(const StoredEventsEnd(deliveredEventCount: 3));
+        await pumpEventQueue();
+
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .where((label) => label.labelValue == 'nudity'),
+          hasLength(1),
+        );
+      });
+    });
+
     test('requires the full confirmed intended followed-labeler set', () async {
       await service.initialize();
       completeTail();
