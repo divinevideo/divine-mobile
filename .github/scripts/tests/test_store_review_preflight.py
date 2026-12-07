@@ -89,6 +89,7 @@ class StoreReviewTest(unittest.TestCase):
             runtime.store.load.side_effect = lambda: copy.deepcopy(saved[-1])
             runtime.store.save.side_effect = lambda state: saved.append(copy.deepcopy(state))
             runtime.ledger.paths.return_value = []
+            runtime.audit_observations.return_value = []
             runtime.execute.side_effect = outcome
             with (
                 patch.object(runner, 'Runtime', return_value=runtime),
@@ -406,6 +407,7 @@ class StoreReviewTest(unittest.TestCase):
         runtime.snapshot.return_value = snapshot
         runtime.store.load.return_value = {}
         runtime.ledger.paths.return_value = []
+        runtime.audit_observations.return_value = []
         env = {
             'GITHUB_REPOSITORY': 'owner/repo',
             'GITHUB_REF': 'refs/heads/main',

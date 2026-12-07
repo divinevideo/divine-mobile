@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import http.client
 import json
 import math
 import os
@@ -12,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import traceback
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -25,6 +25,7 @@ from release_train.campaign_drafts import publish_release_drafts
 from release_train.coordinator import (
     ACTIVE,
     APPLE_PLATFORMS,
+    TESTFLIGHT_DAILY_LIMIT,
     affects_app,
     consume_version_acknowledgements,
     current_acknowledgements,
@@ -392,25 +393,48 @@ def acknowledge(state, item, snapshot):
 
 
 REJECTION_ISSUE_LABEL = "release-train-rejection"
+# The workflow token files these issues. Anyone can edit the body of an issue
+# they opened, so only an issue this account filed counts as a duplicate.
+REJECTION_ISSUE_AUTHOR = "github-actions[bot]"
 
 
 def rejection_issue(platform, build, marker):
     name = {"ios": "iOS", "macos": "macOS"}[platform]
-    label = f"{build.get('version', '?')} ({build.get('number', '?')})"
-    source = f" from `{build['sha']}`" if build.get("sha") else ""
+    number = build.get("number", "?")
+    label = f"{build.get('version', '?')} ({number})"
+    key = f"{platform}-build:{build['id']}"
+    sha = build.get("sha")
+    source = f" from `{sha}`" if sha else ""
+    rebuilds = (
+        f" Rebuilds of `{sha}` stay out of beta and App Store review until someone"
+        f" acknowledges `{key}` and any other beta rejection of that commit."
+        " When the train sees a rebuild, the run summary lists the outstanding acknowledgements."
+        if sha
+        else ""
+    )
     title = f"fix({platform}): Apple rejected {name} TestFlight build {label}"
     body = f"""{marker}
-Apple's TestFlight beta review rejected Divine Video {label} for {name}{source}.
+Apple's TestFlight beta review rejected Divine {label} for {name}{source}.
 
 **Find the reason.** Open the build in [App Store Connect TestFlight](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight), or the App Review message linked from Apple's "was not approved for beta testing" email. Keep Apple's wording out of this public issue.
 
-**Fix it on `main`.** The release train sends the next build from new source to beta review, within the usual limit of two public TestFlight releases per rolling day. Once Apple passes a build newer than {build.get('number', '?')}, this rejection stops holding public TestFlight and App Store submission on its own. Nobody needs to acknowledge it.
+**Fix it on `main`.** While `RELEASE_TRAIN_{platform.upper()}` is `testflight` or `app-store`, the release train sends the next build from new source to beta review, at most {TESTFLIGHT_DAILY_LIMIT} public TestFlight releases per rolling day. Once Apple passes any {name} build newer than {number}, this rejection stops holding App Store submission on its own.{rebuilds}
 
-If Apple got it wrong, reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md).
+**If Apple got it wrong,** reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md), then run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to clear this rejection's hold without waiting for a newer build.
 
 Close this issue once the fix has shipped.
 """
     return title, body
+
+
+def rejection_issue_failure(platform, key, reason):
+    note = (
+        f"{platform}: could not file the GitHub issue for {key} ({reason}); "
+        "the next tick tries again"
+    )
+    # A workflow command, so the failure shows on the run page too.
+    print("::warning::" + note)
+    return note
 
 
 class GitHub:
@@ -1154,44 +1178,49 @@ class Runtime:
         state["deployment_stages"][key] = marker
 
     def track_rejection(self, platform, build, state):
-        """Open one issue per rejected build so the cause is fixed, not waited on.
+        """Open one issue per open beta rejection so the cause gets fixed.
 
-        Filing is best effort: a GitHub outage must not stop the store queues.
+        Returns the run-summary line for it. Filing is best effort: a GitHub
+        outage must not stop the store queues.
         """
         key = f"{platform}-build:{build['id']}"
         issues = state.setdefault("rejection_issues", {})
-        if key in issues:
-            return
-        marker = f"<!-- release-train:{key} -->"
-        try:
-            existing = [
-                issue["number"]
-                for issue in self.gh.pages(
-                    "/issues?state=all&labels=" + REJECTION_ISSUE_LABEL
+        if key not in issues:
+            marker = f"<!-- release-train:{key} -->"
+            try:
+                existing = [
+                    issue["number"]
+                    for issue in self.gh.pages(
+                        "/issues?state=all&labels=" + REJECTION_ISSUE_LABEL
+                    )
+                    if "pull_request" not in issue
+                    and (issue.get("user") or {}).get("login") == REJECTION_ISSUE_AUTHOR
+                    and marker in (issue.get("body") or "")
+                ]
+                if existing:
+                    issues[key] = existing[0]
+                else:
+                    title, body = rejection_issue(platform, build, marker)
+                    created = self.gh.call(
+                        "POST",
+                        "/issues",
+                        {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
+                    )
+                    issues[key] = created["number"]
+            except ProviderError as error:
+                return rejection_issue_failure(platform, key, str(error))
+            except Exception as error:
+                # Most likely a bug in this method or a response it did not
+                # expect: report it with a traceback, but keep the queues going.
+                traceback.print_exc()
+                return rejection_issue_failure(
+                    platform, key, f"unexpected {type(error).__name__}: {error}"
                 )
-                if marker in (issue.get("body") or "")
-            ]
-            if existing:
-                issues[key] = existing[0]
-                return
-            title, body = rejection_issue(platform, build, marker)
-            created = self.gh.call(
-                "POST",
-                "/issues",
-                {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
-            )
-            issues[key] = created["number"]
-        except (
-            ProviderError,
-            KeyError,
-            TypeError,
-            ValueError,
-            OSError,
-            http.client.HTTPException,
-        ) as error:
-            print(f"{platform}: could not file the rejection issue for {key}: {error}")
+        return f"{platform}: {key} is tracked in issue #{issues[key]}"
 
     def audit_observations(self, snapshot, state):
+        """Record store outcomes as deployments; returns run-summary lines."""
+        notes = []
         acknowledged_items = current_acknowledgements(snapshot, state)
         for platform in APPLE_PLATFORMS:
             apple_data = snapshot.get(platform, {})
@@ -1203,7 +1232,7 @@ class Runtime:
             }
             for build in apple_data.get("builds", []):
                 if build["id"] in open_ids:
-                    self.track_rejection(platform, build, state)
+                    notes.append(self.track_rejection(platform, build, state))
                 if not build.get("sha"):
                     continue
                 if build.get("valid") and build.get("internal_available"):
@@ -1302,6 +1331,7 @@ class Runtime:
                     self.deploy(
                         environment, action["build"], "inactive", state, "acknowledged"
                     )
+        return notes
 
     def release_bundle(self, platform, source, snapshot, retained=None):
         from release_train.release_notes import (
@@ -1778,6 +1808,7 @@ def main(env=os.environ):
         plan, snapshot, store_review_approval, dry=dry,
         confirmed=state.get("store_review_confirmations", {}),
     )
+    rejection_notes = []
     if not dry:
         if confirmations:
             state.setdefault("store_review_confirmations", {}).update(confirmations)
@@ -1786,13 +1817,14 @@ def main(env=os.environ):
         for platform in ["ios", "macos", "android"]:
             if levels[platform] in {"off", "dry-run"}:
                 audit_snapshot[platform] = {}
-        runtime.audit_observations(audit_snapshot, state)
+        rejection_notes = runtime.audit_observations(audit_snapshot, state)
         runtime.store.save(state)
         execute_plan(plan, state, snapshot, runtime.store, runtime)
     draft_messages = publish_release_drafts(snapshot, env, levels, dry_run=dry)
     summary = [
         "Release train " + ("dry run" if dry else "tick"),
         *plan["reasons"],
+        *rejection_notes,
         *plan["errors"],
         *draft_messages,
     ]
