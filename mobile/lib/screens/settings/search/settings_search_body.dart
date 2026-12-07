@@ -7,19 +7,25 @@ import 'package:openvine/blocs/settings_search/settings_search_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/settings/search/settings_search_availability.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
+import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Adds local search to Settings, offering only items whose requirement holds.
 class SettingsSearchBody extends ConsumerStatefulWidget {
   const SettingsSearchBody({
-    required this.child,
+    required this.children,
     this.enabled = true,
     super.key,
   });
-  final Widget child;
 
-  /// When false, renders [child] alone, as the account-only Settings does.
+  /// The Settings rows shown while nothing is searched.
+  final List<Widget> children;
+
+  /// When false, renders [children] alone, as the account-only Settings does.
+  ///
+  /// Only that list can be opened at a search destination, so only it needs
+  /// [SettingsSearchList] to mount its offscreen rows.
   final bool enabled;
 
   @override
@@ -31,7 +37,7 @@ class _SettingsSearchBodyState extends ConsumerState<SettingsSearchBody> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    if (!widget.enabled) return SettingsSearchList(children: widget.children);
     final available = _searching
         ? ref.watch(settingsSearchAvailabilityProvider)
         : const <SettingsSearchRequirement>{};
@@ -43,22 +49,27 @@ class _SettingsSearchBodyState extends ConsumerState<SettingsSearchBody> {
       onSearchingChanged: (searching) {
         if (_searching != searching) setState(() => _searching = searching);
       },
-      child: widget.child,
+      children: widget.children,
     );
   }
 }
 
 /// Search stays mounted while a result is pushed, preserving its query on back.
+///
+/// The search bar floats: it scrolls away with the rows and slides back in as
+/// soon as the list is scrolled back up.
 class SettingsSearchView extends StatefulWidget {
   const SettingsSearchView({
     required this.entries,
-    required this.child,
+    required this.children,
     this.onSearchingChanged,
     super.key,
   });
   final ValueChanged<bool>? onSearchingChanged;
   final List<SettingsSearchEntry> entries;
-  final Widget child;
+
+  /// The rows shown while nothing is searched.
+  final List<Widget> children;
 
   @override
   State<SettingsSearchView> createState() => _SettingsSearchViewState();
@@ -66,6 +77,7 @@ class SettingsSearchView extends StatefulWidget {
 
 class _SettingsSearchViewState extends State<SettingsSearchView> {
   final _controller = TextEditingController();
+  final _scrollController = ScrollController();
   late final _cubit = SettingsSearchCubit()..updateEntries(widget.entries);
 
   @override
@@ -77,6 +89,7 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
   @override
   void dispose() {
     _controller.dispose();
+    _scrollController.dispose();
     runDetached(
       _cubit.close(),
       'close settings search',
@@ -86,81 +99,131 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
     super.dispose();
   }
 
+  void _search(String query) {
+    _cubit.search(query);
+    widget.onSearchingChanged?.call(_cubit.state.isSearching);
+  }
+
+  void _clear() {
+    _controller.clear();
+    _search('');
+  }
+
   @override
   Widget build(BuildContext context) =>
-      BlocBuilder<SettingsSearchCubit, SettingsSearchState>(
+      BlocConsumer<SettingsSearchCubit, SettingsSearchState>(
         bloc: _cubit,
-        builder: (context, state) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: DivineSearchBar(
+        // Rows and results share one scroll view, so each opens at its top.
+        listenWhen: (previous, current) =>
+            previous.isSearching != current.isSearching,
+        listener: (_, _) {
+          if (_scrollController.hasClients) _scrollController.jumpTo(0);
+        },
+        builder: (context, state) => CustomScrollView(
+          controller: _scrollController,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverFloatingHeader(
+              child: _SearchHeader(
                 controller: _controller,
-                hintText: context.l10n.settingsSearchHint,
-                onChanged: (query) {
-                  _cubit.search(query);
-                  widget.onSearchingChanged?.call(_cubit.state.isSearching);
-                },
-                suffixIcon: state.query.isEmpty
-                    ? null
-                    : DivineIconButton(
-                        semanticLabel:
-                            context.l10n.userPickerClearSearchSemantics,
-                        type: DivineIconButtonType.ghostSecondary,
-                        icon: DivineIconName.x,
-                        onPressed: () {
-                          _controller.clear();
-                          _cubit.search('');
-                          widget.onSearchingChanged?.call(false);
-                        },
-                      ),
+                canClear: state.query.isNotEmpty,
+                onChanged: _search,
+                onClear: _clear,
               ),
             ),
-            Expanded(
-              child: !state.isSearching || !state.hasEntries
-                  ? widget.child
-                  : state.results.isEmpty
-                  ? Center(
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            context.l10n.settingsSearchNoResults,
-                            style: VineTheme.bodyLargeFont(
-                              color: context.vineColors.primaryText,
-                            ),
-                          ),
-                        ),
-                      ),
-                    )
-                  : ListView.builder(
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      itemCount: state.results.length,
-                      itemBuilder: (context, index) {
-                        final entry = state.results[index];
-                        return DivineListTile(
-                          key: ValueKey(entry.id),
-                          title: entry.title,
-                          subtitle: entry.breadcrumb,
-                          onTap: () {
-                            FocusScope.of(context).unfocus();
-                            final item = SettingsSearchItem.values.byName(
-                              entry.id,
-                            );
-                            runDetached(
-                              context.push<void>(item.location),
-                              'open settings search result',
-                              logName: 'SettingsSearchView',
-                              category: LogCategory.ui,
-                            );
-                          },
-                        );
-                      },
-                    ),
-            ),
+            if (!state.isSearching || !state.hasEntries)
+              SliverList.list(children: widget.children)
+            else if (state.results.isEmpty)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: _NoResults(),
+              )
+            else
+              SliverList.builder(
+                itemCount: state.results.length,
+                itemBuilder: (context, index) {
+                  final entry = state.results[index];
+                  return _ResultTile(key: ValueKey(entry.id), entry: entry);
+                },
+              ),
+            const SliverBottomSafeArea(),
           ],
         ),
       );
+}
+
+class _SearchHeader extends StatelessWidget {
+  const _SearchHeader({
+    required this.controller,
+    required this.canClear,
+    required this.onChanged,
+    required this.onClear,
+  });
+  final TextEditingController controller;
+  final bool canClear;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    // Matches the Settings background, so rows pass under the floating bar.
+    color: context.vineColors.surface,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: DivineSearchBar(
+        controller: controller,
+        hintText: context.l10n.settingsSearchHint,
+        onChanged: onChanged,
+        suffixIcon: canClear
+            ? DivineIconButton(
+                semanticLabel: context.l10n.userPickerClearSearchSemantics,
+                type: DivineIconButtonType.ghostSecondary,
+                icon: DivineIconName.x,
+                onPressed: onClear,
+              )
+            : null,
+      ),
+    ),
+  );
+}
+
+class _NoResults extends StatelessWidget {
+  const _NoResults();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Semantics(
+      liveRegion: true,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          context.l10n.settingsSearchNoResults,
+          style: VineTheme.bodyLargeFont(
+            color: context.vineColors.primaryText,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _ResultTile extends StatelessWidget {
+  const _ResultTile({required this.entry, super.key});
+  final SettingsSearchEntry entry;
+
+  @override
+  Widget build(BuildContext context) => DivineListTile(
+    title: entry.title,
+    subtitle: entry.breadcrumb,
+    onTap: () {
+      FocusScope.of(context).unfocus();
+      final item = SettingsSearchItem.values.byName(entry.id);
+      runDetached(
+        context.push<void>(item.location),
+        'open settings search result',
+        logName: 'SettingsSearchView',
+        category: LogCategory.ui,
+      );
+    },
+  );
 }
