@@ -8,6 +8,7 @@ import 'helpers/native_source.dart';
 void main() {
   group('iOS lens switching contract', () {
     late final String restrictLensSwitching;
+    late final String lensConfiguration;
     late final String autoLensSwitchBranch;
 
     setUpAll(() {
@@ -15,6 +16,9 @@ void main() {
       restrictLensSwitching = declarationAt(
         controllerSource,
         'private func restrictLensSwitchingToZoom(',
+      );
+      lensConfiguration = readDarwinNativeSource(
+        'LensSwitchingConfiguration.swift',
       );
       autoLensSwitchBranch = declarationAt(
         declarationAt(
@@ -28,25 +32,26 @@ void main() {
     test('lets the lens change only when the zoom changes', () {
       // The iOS default, .auto, also moves to the ultra-wide when the subject
       // is too close for the main lens to focus, and the picture jumps.
-      expect(restrictLensSwitching, contains('.restricted,'));
+      expect(lensConfiguration, contains('.restricted,'));
       expect(
-        restrictLensSwitching,
+        lensConfiguration,
         contains('restrictedSwitchingBehaviorConditions: .videoZoomChanged'),
       );
-      expect(restrictLensSwitching, isNot(contains('.focusModeChanged')));
-      expect(restrictLensSwitching, isNot(contains('.exposureModeChanged')));
+      expect(lensConfiguration, isNot(contains('.focusModeChanged')));
+      expect(lensConfiguration, isNot(contains('.exposureModeChanged')));
     });
 
-    test('skips single-lens cameras, where setting a behavior raises', () {
-      final guarded = restrictLensSwitching.indexOf(
-        'guard device.primaryConstituentDeviceSwitchingBehavior '
-        '!= .unsupported else { return }',
+    test('uses the native capability check before configuring switching', () {
+      expect(
+        restrictLensSwitching,
+        contains(
+          'try LensSwitchingConfiguration.restrictToZoom(device: device)',
+        ),
       );
-      final restricted = restrictLensSwitching.indexOf(
-        'setPrimaryConstituentDeviceSwitchingBehavior(',
+      expect(
+        restrictLensSwitching,
+        isNot(contains('setPrimaryConstituentDeviceSwitchingBehavior(')),
       );
-      expect(guarded, greaterThan(-1));
-      expect(restricted, greaterThan(guarded));
     });
 
     test('applies to every camera the auto lens switch opens', () {

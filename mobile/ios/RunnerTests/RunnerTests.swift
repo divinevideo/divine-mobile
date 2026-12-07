@@ -2,7 +2,7 @@ import XCTest
 import AVFoundation
 import WebKit
 import background_uploader
-import divine_camera
+@testable import divine_camera
 @testable import divine_video_player
 import CryptoKit
 import Flutter
@@ -10,6 +10,89 @@ import Flutter
 import ImageIO
 import ObjectivePGP
 @testable import Runner
+
+/// A configured switching preference is not the active device capability.
+/// An unsupported active behavior must never reach AVFoundation's setter,
+/// which raises an Objective-C exception rather than a Swift Error.
+final class LensSwitchingConfigurationTests: XCTestCase {
+  func testUnsupportedActiveBehaviorSkipsSetterDespiteConfiguredAuto() throws {
+    let device = LensSwitchingDeviceDouble(active: .unsupported)
+    XCTAssertEqual(device.primaryConstituentDeviceSwitchingBehavior, .auto)
+
+    XCTAssertFalse(try LensSwitchingConfiguration.restrictToZoom(device: device))
+
+    XCTAssertTrue(device.requests.isEmpty)
+    XCTAssertFalse(device.isLocked)
+    XCTAssertEqual(device.unlockCount, 1)
+  }
+
+  func testSupportedDeviceRestrictsSwitchingToZoomAndUnlocks() throws {
+    let device = LensSwitchingDeviceDouble(active: .auto)
+
+    XCTAssertTrue(try LensSwitchingConfiguration.restrictToZoom(device: device))
+
+    XCTAssertEqual(device.requests.count, 1)
+    XCTAssertEqual(device.requests.first?.0, .restricted)
+    XCTAssertEqual(device.requests.first?.1, .videoZoomChanged)
+    XCTAssertTrue(device.setterWasLocked)
+    XCTAssertFalse(device.isLocked)
+    XCTAssertEqual(device.unlockCount, 1)
+  }
+
+  func testLockFailureDoesNotReadCapabilityOrCallSetter() {
+    let device = LensSwitchingDeviceDouble(active: .auto)
+    device.lockFails = true
+
+    XCTAssertThrowsError(try LensSwitchingConfiguration.restrictToZoom(device: device))
+
+    XCTAssertEqual(device.capabilityReadCount, 0)
+    XCTAssertTrue(device.requests.isEmpty)
+    XCTAssertFalse(device.isLocked)
+    XCTAssertEqual(device.unlockCount, 0)
+  }
+}
+
+private final class LensSwitchingDeviceDouble: LensSwitchingDevice {
+  typealias Behavior = AVCaptureDevice.PrimaryConstituentDeviceSwitchingBehavior
+  typealias Conditions = AVCaptureDevice.PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions
+  enum LockError: Error { case unavailable }
+
+  // Deliberately disagrees with the active capability in the regression case.
+  let primaryConstituentDeviceSwitchingBehavior: Behavior = .auto
+  private let active: Behavior
+  private(set) var capabilityReadCount = 0
+  var activePrimaryConstituentDeviceSwitchingBehavior: Behavior {
+    capabilityReadCount += 1
+    XCTAssertTrue(isLocked, "Read capability under the configuration lock")
+    return active
+  }
+  var lockFails = false
+  private(set) var isLocked = false
+  private(set) var unlockCount = 0
+  private(set) var setterWasLocked = false
+  private(set) var requests: [(Behavior, Conditions)] = []
+
+  init(active: Behavior) { self.active = active }
+
+  func lockForConfiguration() throws {
+    if lockFails { throw LockError.unavailable }
+    isLocked = true
+  }
+
+  func unlockForConfiguration() {
+    XCTAssertTrue(isLocked)
+    isLocked = false
+    unlockCount += 1
+  }
+
+  func setPrimaryConstituentDeviceSwitchingBehavior(
+    _ switchingBehavior: Behavior,
+    restrictedSwitchingBehaviorConditions: Conditions
+  ) {
+    setterWasLocked = isLocked
+    requests.append((switchingBehavior, restrictedSwitchingBehaviorConditions))
+  }
+}
 
 /// Native coverage for the Nostr bridge frame-attestation plugin. The plugin's
 /// security guarantees rest on two pieces of native logic that the Dart-side

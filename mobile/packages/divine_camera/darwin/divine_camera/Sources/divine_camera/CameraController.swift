@@ -1800,18 +1800,13 @@ class CameraController: NSObject {
     /// change can still pick the ultra-wide for a close subject; otherwise a
     /// close-up needs 0.5x.
     private func restrictLensSwitchingToZoom(device: AVCaptureDevice) {
-        // A single-lens camera reports `.unsupported`, and setting a
-        // behavior on it raises an Objective-C exception.
-        guard device.primaryConstituentDeviceSwitchingBehavior != .unsupported else { return }
+        // Observe only cameras with active constituent switching support.
+        // The configuration helper checks capability again under its lock.
+        guard device.activePrimaryConstituentDeviceSwitchingBehavior != .unsupported else { return }
         // Also when locking fails: the log then shows the switches it let through.
         observeActiveLens(of: device)
         do {
-            try device.lockForConfiguration()
-            device.setPrimaryConstituentDeviceSwitchingBehavior(
-                .restricted,
-                restrictedSwitchingBehaviorConditions: .videoZoomChanged
-            )
-            device.unlockForConfiguration()
+            guard try LensSwitchingConfiguration.restrictToZoom(device: device) else { return }
         } catch {
             DivineCameraLog.shared.warning(
                 "Failed to restrict lens switching to zoom changes: \(error.localizedDescription)",
