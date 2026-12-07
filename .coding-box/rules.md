@@ -16,7 +16,7 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 - Never weaken a check to make it pass. For that purpose, do not edit or add a `flutter_test_config.dart`, `dart_test.yaml`, `analysis_options.yaml`, `pubspec.yaml` or `pubspec_overrides.yaml`, and do not edit the helpers `mobile/test/flutter_test_config.dart` loads or the guard scripts under `mobile/scripts/`. A baseline under `mobile/scripts/baseline/` may only shrink.
 
 ## Architecture & State Management
-- Follow `docs/STATE_MANAGEMENT.md`: prefer BLoC (`flutter_bloc`) for new feature state and keep UI widgets decoupled from repositories/services.
+- Follow `docs/STATE_MANAGEMENT.md`: new feature UI state lives in a BLoC or Cubit (`flutter_bloc`). A new `@riverpod` or `StateProvider` for UI state is not allowed; CI's Riverpod boundary guard fails new ones outside the provider directories. Widgets never call repositories or services directly; an outer `ConsumerWidget` page may read their providers to build its `BlocProvider`, as that doc's examples show.
 - Do not introduce direct network calls in unit/widget tests; use mocks or fakes.
 - If localization (`.arb`) files change, run `test/l10n` with the app-test flags above.
 
