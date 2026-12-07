@@ -7017,5 +7017,6 @@
   "yearInReviewPost": "Plaatsen op Divine",
   "yearInReviewCommunity": "Het jaar van Divine in video’s",
   "yearInReviewPosts": "Geplaatste Divines",
-  "yearInReviewViewersSince": "Unieke kijkers sinds {date}"
+  "yearInReviewViewersSince": "Unieke kijkers sinds {date}",
+  "yearInReviewClipsUnavailable": "Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht."
 }

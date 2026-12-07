@@ -18542,4 +18542,8 @@ class AppLocalizationsMs extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Penonton unik sejak $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Beberapa video tidak tersedia dan tidak disertakan dalam imbas kembali ini.';
 }

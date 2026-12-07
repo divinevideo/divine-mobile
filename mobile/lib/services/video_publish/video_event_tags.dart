@@ -1,6 +1,7 @@
 // ABOUTME: Pure tag builders for a NIP-71 video event: reply threading, text
 // ABOUTME: tracks, metadata, creator credits, linked pages and its series.
 
+import 'package:collection/collection.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:models/models.dart'
     show
@@ -13,6 +14,7 @@ import 'package:models/models.dart'
         videoReplyVisibilityTagName,
         videoSeriesTagMarker,
         withSoundCreditLines;
+import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/models/video_reply_context.dart';
@@ -156,6 +158,39 @@ void addVideoMetadataTags(
     tags.add(['expiration', expirationTimestamp.toString()]);
   }
 }
+
+/// Whether a signed normal-video event still matches the creator's post.
+///
+/// Periodic timestamps are ignored so retrying lost acknowledgments keeps the
+/// original event. A change to the caption or warnings requires a new revision.
+bool matchesNormalVideoRetry(
+  Event event, {
+  required PendingUpload upload,
+  required String? contentWarning,
+}) {
+  if (event.pubkey != upload.nostrPubkey || event.dTagValue != upload.videoId) {
+    return false;
+  }
+  final expected = <List<String>>[];
+  addVideoMetadataTags(
+    expected,
+    upload: upload,
+    publishedAt: DateTime.fromMillisecondsSinceEpoch(
+      event.createdAt * Duration.millisecondsPerSecond,
+    ),
+    contentWarning: contentWarning,
+  );
+  return const DeepCollectionEquality().equals(
+    expected.where(_isNormalVideoRetryTag).toList(),
+    event.tags.where(_isNormalVideoRetryTag).toList(),
+  );
+}
+
+bool _isNormalVideoRetryTag(List<String> tag) => switch (tag) {
+  ['title' || 'summary' || 't' || 'content-warning', _, ...] ||
+  ['l', _, 'content-warning', ...] => true,
+  _ => false,
+};
 
 /// Appends the creator-credit tags: collaborator and mention `p` tags, the
 /// Inspired By `a` tag, clip-source `a` tags, and the notifying `p` tags for

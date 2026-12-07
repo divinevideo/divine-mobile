@@ -17481,4 +17481,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return '自 $date 以来的独立观众';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable => '部分视频无法使用，已从本次回顾中省略。';
 }

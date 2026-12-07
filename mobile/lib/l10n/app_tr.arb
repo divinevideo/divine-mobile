@@ -7017,5 +7017,6 @@
   "yearInReviewPost": "Divine’da yayınla",
   "yearInReviewCommunity": "Videolarla Divine’ın yılı",
   "yearInReviewPosts": "Yayınlanan Divine’lar",
-  "yearInReviewViewersSince": "{date} tarihinden beri benzersiz izleyiciler"
+  "yearInReviewViewersSince": "{date} tarihinden beri benzersiz izleyiciler",
+  "yearInReviewClipsUnavailable": "Bazı videolara ulaşılamadığı için özete eklenmedi."
 }

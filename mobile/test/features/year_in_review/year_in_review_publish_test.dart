@@ -84,6 +84,9 @@ void main() {
             upload: upload,
             allowVideoReuse: false,
             videoKind: NIP71VideoKinds.addressableNormalVideo,
+            title: 'Your 2026 in Loops',
+            description: 'Here are my top nine.',
+            hashtags: const ['yearinreview'],
             contentWarning: 'sensitive',
             onPublishedEvent: any(named: 'onPublishedEvent'),
           ),
@@ -120,6 +123,86 @@ void main() {
         expect(reference.id, 'my-year-in-review');
       },
     );
+
+    test('a failed acknowledgement retries the same ready upload', () async {
+      when(() => auth.isAuthenticated).thenReturn(true);
+      when(() => auth.currentPublicKeyHex).thenReturn(owner);
+      final ready = PendingUpload(
+        id: 'recap-upload',
+        localVideoPath: file.path,
+        nostrPubkey: owner,
+        title: 'My recap',
+        description: 'The highlights',
+        hashtags: const ['yearinreview'],
+        status: UploadStatus.readyToPublish,
+        createdAt: DateTime.utc(2026, 12),
+        videoId: 'my-year-in-review',
+        cdnUrl: 'https://media.divine.video/recap.mp4',
+        thumbnailPath: 'https://media.divine.video/recap.jpg',
+      );
+      final signed = Event(
+        owner,
+        34235,
+        const [
+          ['d', 'my-year-in-review'],
+        ],
+        'The highlights',
+      );
+      final previousPublish = ready.copyWith(nostrEventId: signed.id);
+      PendingUpload? reusable;
+      when(() => uploads.findReusableUpload(file.path))
+          .thenAnswer((_) => reusable);
+      when(
+        () => uploads.startUpload(
+          videoFile: file,
+          nostrPubkey: owner,
+          title: 'My recap',
+          description: 'The highlights',
+          hashtags: const ['yearinreview'],
+          videoWidth: 720,
+          videoHeight: 1280,
+          videoDuration: const Duration(seconds: 73),
+        ),
+      ).thenAnswer((_) async => ready);
+      when(
+        () => events.publishVideoEvent(
+          upload: ready,
+          allowVideoReuse: false,
+          videoKind: NIP71VideoKinds.addressableNormalVideo,
+          title: 'My recap',
+          description: 'The highlights',
+          hashtags: const ['yearinreview'],
+          onPublishedEvent: any(named: 'onPublishedEvent'),
+        ),
+      ).thenAnswer((invocation) async {
+        final attempt = invocation.namedArguments[#upload] as PendingUpload;
+        if (attempt.nostrEventId == null) {
+          reusable = previousPublish;
+          return false;
+        }
+        expect(attempt.nostrEventId, signed.id);
+        final notify =
+            invocation.namedArguments[#onPublishedEvent]
+                as void Function(Event);
+        notify(signed);
+        return true;
+      });
+
+      Future<Uri> publish() => publisher.publish(
+        file: file,
+        ownerPubkey: owner,
+        title: 'My recap',
+        caption: 'The highlights',
+      );
+      await expectLater(publish(), throwsStateError);
+      final link = await publish();
+
+      expect(
+        NIP19Tlv.decodeNaddr(link.pathSegments.last)?.id,
+        'my-year-in-review',
+      );
+      expect(probes, 1);
+    });
 
     test(
       'refuses before reading or uploading a different account cut',

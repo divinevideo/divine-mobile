@@ -7017,5 +7017,6 @@
   "yearInReviewPost": "Publier sur Divine",
   "yearInReviewCommunity": "L’année de Divine en vidéos",
   "yearInReviewPosts": "Divines publiés",
-  "yearInReviewViewersSince": "Spectateurs uniques depuis le {date}"
+  "yearInReviewViewersSince": "Spectateurs uniques depuis le {date}",
+  "yearInReviewClipsUnavailable": "Certaines vidéos étaient indisponibles et ont été retirées du récap."
 }

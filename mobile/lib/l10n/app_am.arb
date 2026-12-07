@@ -7070,5 +7070,6 @@
   "yearInReviewPost": "በDivine ላይ ለጥፍ",
   "yearInReviewCommunity": "የDivine ዓመት በቪዲዮ",
   "yearInReviewPosts": "የተለጠፉ Divines",
-  "yearInReviewViewersSince": "ከ{date} ጀምሮ ልዩ ተመልካቾች"
+  "yearInReviewViewersSince": "ከ{date} ጀምሮ ልዩ ተመልካቾች",
+  "yearInReviewClipsUnavailable": "አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።"
 }

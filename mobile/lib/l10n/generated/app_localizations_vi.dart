@@ -18480,4 +18480,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Người xem duy nhất kể từ $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết.';
 }

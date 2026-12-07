@@ -18557,4 +18557,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return '$date سے منفرد ناظرین';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'کچھ ویڈیوز دستیاب نہیں تھیں، اس لیے انہیں خلاصے میں شامل نہیں کیا گیا۔';
 }

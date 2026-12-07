@@ -18924,4 +18924,8 @@ class AppLocalizationsPl extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Unikalni widzowie od $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu.';
 }

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:ui' show Size;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -23,17 +24,27 @@ void main() {
     late bool previousUseBundledFonts;
     late YearInReviewRenderer renderer;
 
-    YearInReviewRenderRequest request(List<YearInReviewRenderClip> clips) {
+    YearInReviewRenderRequest request(
+      List<YearInReviewRenderClip> clips, {
+      bool includeStats = true,
+      void Function(int)? onOmittedClips,
+    }) {
       return YearInReviewRenderRequest(
         title: 'Your 2026 in Loops',
         endTitle: 'Make yours',
-        stats: const [
-          YearInReviewRenderStat(value: '24', label: 'Divines posted'),
-          YearInReviewRenderStat(value: '3,810', label: 'Unique viewers'),
-          YearInReviewRenderStat(value: '286', label: 'Comments received'),
-          YearInReviewRenderStat(value: '1,204', label: 'Likes received'),
-        ],
+        stats: includeStats
+            ? const [
+                YearInReviewRenderStat(value: '24', label: 'Divines posted'),
+                YearInReviewRenderStat(value: '3,810', label: 'Unique viewers'),
+                YearInReviewRenderStat(
+                  value: '286',
+                  label: 'Comments received',
+                ),
+                YearInReviewRenderStat(value: '1,204', label: 'Likes received'),
+              ]
+            : const [],
         clips: clips,
+        onOmittedClips: onOmittedClips,
       );
     }
 
@@ -133,20 +144,103 @@ void main() {
       expect(await temporary.list().toList(), isEmpty);
     });
 
-    test('removes its private files after a source download fails', () async {
+    test(
+      'keeps stats and playable highlights when sources expire or are unreadable',
+      () async {
+        renderer = YearInReviewRenderer(
+          temporaryDirectory: () async => temporary,
+          createDownloader: () => HttpCancellableDownloader(
+            MockClient((request) async {
+              final path = request.url.path;
+              return path == '/2.mp4'
+                  ? http.Response('expired', 404)
+                  : http.Response(path, 200);
+            }),
+          ),
+        );
+
+        editor.metadataFailure = (file: 'source_2.mp4', code: 'METADATA_ERROR');
+        final omissions = <int>[];
+        final file = await renderer.render(
+          request(
+            [clip(4), clip(2), clip(3), clip(1)],
+            onOmittedClips: omissions.add,
+          ),
+        );
+
+        expect(file.existsSync(), isTrue);
+        expect(editor.sourceContents, ['/4.mp4', '/1.mp4']);
+        expect(editor.cards.first.frames, hasLength(5));
+        expect(editor.tasks.single.imageLayers, hasLength(2));
+        expect(omissions, [2]);
+      },
+    );
+
+    test(
+      'removes its private files when every highlight and stat is absent',
+      () async {
+        renderer = YearInReviewRenderer(
+          temporaryDirectory: () async => temporary,
+          createDownloader: () => HttpCancellableDownloader(
+            MockClient((request) async => http.Response('missing', 404)),
+          ),
+        );
+
+        await expectLater(
+          renderer.render(request([clip(1)], includeStats: false)),
+          throwsA(
+            isA<YearInReviewRenderException>().having(
+              (failure) => failure.reason,
+              'reason',
+              YearInReviewRenderFailure.source,
+            ),
+          ),
+        );
+        expect(await temporary.list().toList(), isEmpty);
+        expect(editor.tasks, isEmpty);
+      },
+    );
+    test('exports the stats when every highlight has expired', () async {
       renderer = YearInReviewRenderer(
         temporaryDirectory: () async => temporary,
         createDownloader: () => HttpCancellableDownloader(
-          MockClient((request) async => http.Response('missing', 404)),
+          MockClient((request) async => http.Response('expired', 410)),
         ),
       );
+      final omissions = <int>[];
+
+      final result = await renderer.render(
+        request([clip(1)], onOmittedClips: omissions.add),
+      );
+
+      expect(result.existsSync(), isTrue);
+      expect(editor.cards.first.frames, hasLength(5));
+      expect(editor.sourceContents, isEmpty);
+      expect(omissions, [1]);
+    });
+
+    test('propagates a native metadata-system failure', () async {
+      editor.metadataFailure = (
+        file: 'source_0.mp4',
+        code: 'INVALID_ARGUMENTS',
+      );
+      final omissions = <int>[];
 
       await expectLater(
-        renderer.render(request([clip(1)])),
-        throwsA(isA<YearInReviewRenderException>()),
+        renderer.render(
+          request([clip(2), clip(1)], onOmittedClips: omissions.add),
+        ),
+        throwsA(
+          isA<YearInReviewRenderException>().having(
+            (failure) => failure.reason,
+            'reason',
+            YearInReviewRenderFailure.encode,
+          ),
+        ),
       );
-      expect(await temporary.list().toList(), isEmpty);
       expect(editor.tasks, isEmpty);
+      expect(omissions, isEmpty);
+      expect(await temporary.list().toList(), isEmpty);
     });
   });
 }
@@ -158,6 +252,7 @@ class _RecordingEditor extends ProVideoEditor {
   final started = Completer<void>();
   final cancelled = Completer<void>();
   bool holdRender = false;
+  ({String file, String code})? metadataFailure;
 
   @override
   Stream<dynamic> initializeStream() => const Stream.empty();
@@ -169,6 +264,9 @@ class _RecordingEditor extends ProVideoEditor {
     NativeLogLevel? nativeLogLevel,
   }) async {
     final name = p.basename(value.file!.path);
+    if (metadataFailure case (:final file, :final code) when file == name) {
+      throw PlatformException(code: code);
+    }
     return VideoMetadata(
       duration: switch (name) {
         'intro.mp4' => const Duration(seconds: 15),

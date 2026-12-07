@@ -7134,5 +7134,6 @@
   "yearInReviewPost": "Публикувай в Divine",
   "yearInReviewCommunity": "Годината на Divine във видеа",
   "yearInReviewPosts": "Публикувани Divines",
-  "yearInReviewViewersSince": "Уникални зрители от {date}"
+  "yearInReviewViewersSince": "Уникални зрители от {date}",
+  "yearInReviewClipsUnavailable": "Някои видеа бяха недостъпни и не са включени в обобщението."
 }

@@ -18118,4 +18118,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'ከ$date ጀምሮ ልዩ ተመልካቾች';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።';
 }

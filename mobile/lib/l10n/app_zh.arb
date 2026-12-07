@@ -8262,5 +8262,6 @@
   "yearInReviewPost": "发布到 Divine",
   "yearInReviewCommunity": "用视频回顾 Divine 的这一年",
   "yearInReviewPosts": "已发布的 Divine 视频",
-  "yearInReviewViewersSince": "自 {date} 以来的独立观众"
+  "yearInReviewViewersSince": "自 {date} 以来的独立观众",
+  "yearInReviewClipsUnavailable": "部分视频无法使用，已从本次回顾中省略。"
 }

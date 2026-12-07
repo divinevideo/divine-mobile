@@ -7017,5 +7017,6 @@
   "yearInReviewPost": "Auf Divine posten",
   "yearInReviewCommunity": "Divines Jahr in Videos",
   "yearInReviewPosts": "Veröffentlichte Divines",
-  "yearInReviewViewersSince": "Einzelne Zuschauer seit {date}"
+  "yearInReviewViewersSince": "Einzelne Zuschauer seit {date}",
+  "yearInReviewClipsUnavailable": "Einige Videos waren nicht verfügbar und fehlen in diesem Rückblick."
 }

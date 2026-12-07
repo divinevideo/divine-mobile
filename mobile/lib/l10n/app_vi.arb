@@ -8262,5 +8262,6 @@
   "yearInReviewPost": "Đăng lên Divine",
   "yearInReviewCommunity": "Một năm của Divine qua video",
   "yearInReviewPosts": "Video Divine đã đăng",
-  "yearInReviewViewersSince": "Người xem duy nhất kể từ {date}"
+  "yearInReviewViewersSince": "Người xem duy nhất kể từ {date}",
+  "yearInReviewClipsUnavailable": "Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết."
 }

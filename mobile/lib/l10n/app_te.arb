@@ -9882,5 +9882,6 @@
   "yearInReviewPost": "Divineలో పోస్ట్ చేయండి",
   "yearInReviewCommunity": "వీడియోల్లో Divine సంవత్సరం",
   "yearInReviewPosts": "పోస్ట్ చేసిన Divines",
-  "yearInReviewViewersSince": "{date} నుంచి ప్రత్యేక వీక్షకులు"
+  "yearInReviewViewersSince": "{date} నుంచి ప్రత్యేక వీక్షకులు",
+  "yearInReviewClipsUnavailable": "కొన్ని వీడియోలు అందుబాటులో లేక ఈ సంగ్రహంలో చేర్చలేదు."
 }

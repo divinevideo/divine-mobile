@@ -18655,4 +18655,8 @@ class AppLocalizationsNl extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Unieke kijkers sinds $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht.';
 }

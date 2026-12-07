@@ -18708,4 +18708,8 @@ class AppLocalizationsFil extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Mga natatanging manonood mula $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'May ilang video na hindi available kaya hindi naisama sa buod.';
 }
