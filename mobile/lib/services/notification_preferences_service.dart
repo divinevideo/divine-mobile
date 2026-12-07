@@ -388,9 +388,8 @@ class DmTicketRegistration {
   /// when it made none or does not know its details.
   final DmTicketDelivery? Function(String owner) lastPublished;
 
-  /// Emits an account's ticket state whenever it changes. It must not emit
-  /// for an account before its initial DM history drain completes; see
-  /// [afterHistoryDrain].
+  /// Emits an account's ticket state whenever it changes. Before the initial
+  /// history drain, it may emit an empty state to clear a restricted account.
   final Stream<DmTicketHashes> registeredHashes;
 
   /// The account's current local ticket state, after revoking the tickets of
@@ -665,6 +664,7 @@ class NotificationPreferencesService {
       // from a stale read and dropped one, and a revoked ticket must not
       // stay registered for the rest of the day.
       if (recent &&
+          !update.restricted &&
           update.revoked.isEmpty &&
           last!.state == _ticketStateFingerprint(update)) {
         _deliveredTicketStates[update.owner] = update;
@@ -825,12 +825,15 @@ class NotificationPreferencesService {
     }
     final read = await dmTickets.readPublished(pubkey);
     if (!isCurrent()) return _TicketOutcome.failed;
+    final restricted = _localTicketStates[pubkey]?.restricted ?? false;
     final readable = read != null && (read.found || !everPublished);
     if (!readable) {
       // An explicit restriction clear needs no read-back or local publish
       // history: another device may have registered tickets. It registers
       // nothing and leaves revocation hashes untouched.
-      if (!tracked.restricted) return _TicketOutcome.failed;
+      if (!restricted || delivered?.restricted == true) {
+        return _TicketOutcome.failed;
+      }
       return _publishTicketClear(pubkey, isCurrent);
     }
     final published = read;
@@ -842,8 +845,14 @@ class NotificationPreferencesService {
     }
     await dmTickets.absorbRevoked(pubkey, published.revokedAt);
     final local = await dmTickets.localState(pubkey);
-    if (local == null || !isCurrent()) return _TicketOutcome.failed;
-    final restricted = _localTicketStates[pubkey]?.restricted ?? false;
+    if (!isCurrent() || _localTicketStates[pubkey]?.restricted != restricted) {
+      return _TicketOutcome.failed;
+    }
+    if (local == null) {
+      if (!restricted) return _TicketOutcome.failed;
+      if (published.active.isEmpty) return _TicketOutcome.unchanged;
+      return _publishTicketClear(pubkey, isCurrent);
+    }
     // Newest first. The published revocations were just absorbed into the
     // local list at the times they were published, so the local order is
     // the order of all of them.
@@ -925,8 +934,8 @@ class NotificationPreferencesService {
         : _TicketOutcome.published;
   }
 
-  /// Publishes an empty active list for a protected minor whose published
-  /// state could not be read.
+  /// Publishes an empty active list for a protected minor while local or
+  /// published ticket state is unavailable.
   ///
   /// The revoked list is left out: without the read-back this device knows
   /// only its own revocations, and a shorter list would replace the push
@@ -936,10 +945,14 @@ class NotificationPreferencesService {
     bool Function() isCurrent,
   ) async {
     final dmTickets = _dmTickets!;
-    final local = await dmTickets.localState(pubkey);
-    if (!isCurrent()) return _TicketOutcome.failed;
+    final covered = _localTicketStates[pubkey];
+    if (covered == null || !covered.restricted || !isCurrent()) {
+      return _TicketOutcome.failed;
+    }
     final sent = await _serializePublication(pubkey, () async {
-      if (!isCurrent()) return false;
+      if (!isCurrent() || _localTicketStates[pubkey]?.restricted != true) {
+        return false;
+      }
       final latest = await loadPreferences();
       if (!isCurrent()) return false;
       return dmTickets.publish(pubkey, latest, (
@@ -948,12 +961,6 @@ class NotificationPreferencesService {
       ));
     });
     if (!sent) return _TicketOutcome.failed;
-    final covered = (
-      owner: pubkey,
-      active: local?.active ?? const <String>{},
-      revoked: local?.revoked ?? const <String>{},
-      restricted: true,
-    );
     await dmTickets.markPublished(pubkey, (
       at: dmTickets.now(),
       state: _ticketStateFingerprint(covered),

@@ -837,6 +837,20 @@ void main() {
       });
     });
 
+    test('a protected minor clears registrations before local state loads', () {
+      fakeAsync((async) {
+        relay.publish((active: {'h1'}, revoked: {'t1'}));
+        final local = device()..known = false;
+        service(local);
+        emit(local, restricted: true);
+        async.elapse(const Duration(minutes: 1));
+
+        expect(relay.events, hasLength(2));
+        expect(relay.latest.active, isEmpty);
+        expect(relay.latest.revoked, equals(['t1']));
+      });
+    });
+
     test('caps the published lists at 2400 hashes by dropping the oldest '
         'revocations only, newest first', () {
       fakeAsync((async) {

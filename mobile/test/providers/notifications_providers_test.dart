@@ -101,5 +101,26 @@ void main() {
 
       expect(await restrictionsAcross(minorA, adult), equals([true, false]));
     });
+
+    test('emits a restriction before the DM history feed emits', () async {
+      signedIn = minorA;
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(auth),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          isDmRestrictedProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+      final emitted = <DmTicketHashes>[];
+      final registration = container.read(dmTicketRegistrationProvider)!;
+      final subscription = registration.registeredHashes.listen(emitted.add);
+      addTearDown(subscription.cancel);
+
+      await pumpEventQueue();
+
+      expect(emitted.single.owner, minorA);
+      expect(emitted.single.restricted, isTrue);
+    });
   });
 }
