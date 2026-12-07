@@ -11,6 +11,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
+import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
+import 'package:openvine/services/classics_warmup.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -128,6 +130,8 @@ void main() {
       VideoFeedBloc buildBloc({
         Duration autoRefreshMinInterval = Duration.zero,
         ClassicFeedPageDecorator? decorateClassicPage,
+        SharedPreferences? preferences,
+        String? viewer,
       }) => VideoFeedBloc(
         videosRepository: videosRepository,
         followRepository: followRepository,
@@ -136,6 +140,44 @@ void main() {
         homeFeedCache: homeFeedCache,
         autoRefreshMinInterval: autoRefreshMinInterval,
         decorateClassicPage: decorateClassicPage,
+        sharedPreferences: preferences,
+        userPubkey: viewer,
+      );
+
+      test(
+        'filters watched tutorial revisions from the archive resume window',
+        () async {
+          final viewer = _id(1000);
+          final preferences = await SharedPreferences.getInstance();
+          await ClassicsWarmup.enroll(preferences, viewer);
+          final history = ClassicsWarmup(preferences, viewer);
+          addTearDown(history.close);
+          final watched = _video(_id(101)).copyWith(
+            pubkey: onboardingTutorialAuthor,
+            addressableDTag: 'watched',
+          );
+          await history.recordView(watched.feedDedupKey);
+          final cachedRevision = watched.copyWith(id: _id(102));
+          final unseen = _video(_id(103))
+              .copyWith(pubkey: onboardingTutorialAuthor);
+          final classic = _video(_id(1));
+          when(
+            () => homeFeedCache.readVideos(pubkey: viewer, mode: 'classic'),
+          ).thenAnswer((_) async => [cachedRevision, unseen, classic]);
+          when(
+            () => videosRepository.getClassicVideos(archiveOnly: true),
+          ).thenAnswer((_) => freshResult.future);
+
+          final bloc = buildBloc(preferences: preferences, viewer: viewer);
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+          await pumpEventQueue();
+          final restoredVideos = bloc.state.videos;
+          freshResult.complete(const HomeFeedResult(videos: []));
+          await pumpEventQueue();
+
+          expect(restoredVideos, [unseen, classic]);
+        },
       );
 
       test('mixes tutorials through archive Home pagination only', () async {

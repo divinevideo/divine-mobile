@@ -27,10 +27,14 @@ final class ClassicsWarmup {
       pubkey != null && (prefs?.containsKey(storageKey(pubkey)) ?? false);
 
   /// Whether [pubkey] is enrolled and has not reached the completion marker.
-  static bool startsInClassics(SharedPreferences? prefs, String? pubkey) {
-    if (pubkey == null) return false;
+  static bool startsInClassics(SharedPreferences? prefs, String? pubkey) =>
+      activeViews(prefs, pubkey) != null;
+
+  /// The logical video keys watched during an active warmup.
+  static List<String>? activeViews(SharedPreferences? prefs, String? pubkey) {
+    if (pubkey == null) return null;
     final views = prefs?.getStringList(storageKey(pubkey));
-    return views != null && !views.contains(_completed);
+    return views != null && !views.contains(_completed) ? views : null;
   }
 
   static Future<void> enroll(SharedPreferences prefs, String pubkey) async {

@@ -1,5 +1,6 @@
 // ABOUTME: Wires the official tutorial source into new-account Home feeds.
 
+import 'package:models/models.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -8,6 +9,25 @@ import 'package:videos_repository/videos_repository.dart';
 const onboardingTutorialAuthor =
     'c59c3812e450966afe860de81bdff3c84fa853c8eccc21eccec19c63164f7f8c';
 
+bool _isTutorial(VideoEvent video) => video.pubkey == onboardingTutorialAuthor;
+
+/// Drops watched tutorials from a saved Classics window, or all tutorials
+/// when the account has finished warmup.
+List<VideoEvent> filterCachedOnboardingTutorials(
+  List<VideoEvent> videos, {
+  required SharedPreferences? preferences,
+  required String? viewerPubkey,
+}) {
+  final watched = ClassicsWarmup.activeViews(preferences, viewerPubkey);
+  return videos
+      .where(
+        (video) =>
+            !_isTutorial(video) ||
+            (watched != null && !watched.contains(video.feedDedupKey)),
+      )
+      .toList();
+}
+
 /// Creates an account-scoped mixer without starting a network request.
 TutorialFeedMixer createOnboardingTutorialFeed({
   required VideosRepository Function() videosRepository,
@@ -15,7 +35,7 @@ TutorialFeedMixer createOnboardingTutorialFeed({
   required String? viewerPubkey,
 }) => TutorialFeedMixer(
   isEnabled: () => ClassicsWarmup.startsInClassics(preferences, viewerPubkey),
-  isTutorial: (video) => video.pubkey == onboardingTutorialAuthor,
+  isTutorial: _isTutorial,
   filterVideos: (videos) => videosRepository().applyContentPreferences(videos),
   loadTutorials: () async {
     final page = await videosRepository().getAuthorFeed(
@@ -24,10 +44,8 @@ TutorialFeedMixer createOnboardingTutorialFeed({
     final permitted = await videosRepository().applyHomeFeedPreferences(
       page.videos,
     );
-    final watched = viewerPubkey == null
-        ? const <String>[]
-        : preferences.getStringList(ClassicsWarmup.storageKey(viewerPubkey)) ??
-              const <String>[];
+    final watched = ClassicsWarmup.activeViews(preferences, viewerPubkey);
+    if (watched == null) return const [];
     return permitted
         .where((video) => !watched.contains(video.feedDedupKey))
         .toList();
