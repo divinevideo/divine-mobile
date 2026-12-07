@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Réserve de frais max",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Modifier",
-  "walletUnfamiliarMintWarning": "Ce jeton provient d’un mint inconnu ({mintHost}). N’encaissez que les jetons provenant de mints de confiance."
+  "walletUnfamiliarMintWarning": "Ce jeton provient d’un mint inconnu ({mintHost}). N’encaissez que les jetons provenant de mints de confiance.",
+  "yearInReviewTitle": "2026 en boucles",
+  "yearInReviewUnavailable": "Ton récap est indisponible.",
+  "yearInReviewThrough": "Jusqu’au {date}",
+  "yearInReviewIncludeStats": "Inclure les stats",
+  "yearInReviewTopVideos": "Meilleures vidéos",
+  "yearInReviewPreview": "Créer mon récap",
+  "yearInReviewSharePost": "Partager la publication",
+  "yearInReviewPublicPost": "Tout le monde peut voir et partager cette publication.",
+  "yearInReviewPost": "Publier sur Divine",
+  "yearInReviewCommunity": "L’année de Divine en vidéos",
+  "yearInReviewPosts": "Divines publiés",
+  "yearInReviewViewersSince": "Spectateurs uniques depuis le {date}"
 }

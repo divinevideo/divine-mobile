@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Maks. rezerwa opłaty",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Edytuj",
-  "walletUnfamiliarMintWarning": "Ten token pochodzi z nieznanego mintu ({mintHost}). Realizuj tylko tokeny z mintów, którym ufasz."
+  "walletUnfamiliarMintWarning": "Ten token pochodzi z nieznanego mintu ({mintHost}). Realizuj tylko tokeny z mintów, którym ufasz.",
+  "yearInReviewTitle": "2026 w pętli",
+  "yearInReviewUnavailable": "Twoje podsumowanie jest niedostępne.",
+  "yearInReviewThrough": "Do {date}",
+  "yearInReviewIncludeStats": "Uwzględnij statystyki",
+  "yearInReviewTopVideos": "Najlepsze filmy",
+  "yearInReviewPreview": "Utwórz moje podsumowanie",
+  "yearInReviewSharePost": "Udostępnij post",
+  "yearInReviewPublicPost": "Każdy może obejrzeć i udostępnić ten post.",
+  "yearInReviewPost": "Opublikuj w Divine",
+  "yearInReviewCommunity": "Rok Divine w filmach",
+  "yearInReviewPosts": "Opublikowane Diviny",
+  "yearInReviewViewersSince": "Unikalni widzowie od {date}"
 }

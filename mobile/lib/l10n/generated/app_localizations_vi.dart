@@ -17440,13 +17440,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Riêng tư, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Riêng tư, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19469,5 +19466,47 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Token này đến từ một mint lạ ($mintHost). Chỉ nhận token từ các mint bạn tin tưởng.';
+  }
+
+  @override
+  String get yearInReviewTitle => '2026 qua những vòng lặp';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Bản tổng kết của bạn hiện không có sẵn.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Đến $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Hiện số liệu thống kê';
+
+  @override
+  String get yearInReviewTopVideos => 'Video nổi bật';
+
+  @override
+  String get yearInReviewPreview => 'Tạo bản tổng kết của tôi';
+
+  @override
+  String get yearInReviewSharePost => 'Chia sẻ bài đăng';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Ai cũng có thể xem và chia sẻ bài đăng này.';
+
+  @override
+  String get yearInReviewPost => 'Đăng lên Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Một năm của Divine qua video';
+
+  @override
+  String get yearInReviewPosts => 'Video Divine đã đăng';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Người xem duy nhất kể từ $date';
   }
 }

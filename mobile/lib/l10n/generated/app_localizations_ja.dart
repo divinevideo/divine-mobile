@@ -16714,13 +16714,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name、非公開、$count',
-        'other': '$name、$count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name、非公開、$count',
+      'other': '$name、$count',
+    });
     return '$_temp0';
   }
 
@@ -18664,5 +18661,45 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'このトークンは未登録のミント（$mintHost）から発行されています。信頼できるミントのトークンのみ受け取ってください。';
+  }
+
+  @override
+  String get yearInReviewTitle => 'ループで振り返る2026年';
+
+  @override
+  String get yearInReviewUnavailable => '振り返りを表示できません。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$dateまで';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '統計を含める';
+
+  @override
+  String get yearInReviewTopVideos => '人気動画';
+
+  @override
+  String get yearInReviewPreview => '振り返りを作る';
+
+  @override
+  String get yearInReviewSharePost => '投稿をシェア';
+
+  @override
+  String get yearInReviewPublicPost => '誰でもこの投稿を視聴してシェアできます。';
+
+  @override
+  String get yearInReviewPost => 'Divineに投稿';
+
+  @override
+  String get yearInReviewCommunity => '動画で振り返るDivineの一年';
+
+  @override
+  String get yearInReviewPosts => '投稿したDivine';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date以降のユニーク視聴者';
   }
 }

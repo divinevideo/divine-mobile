@@ -17871,13 +17871,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Prywatna, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Prywatna, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19952,5 +19949,46 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Ten token pochodzi z nieznanego mintu ($mintHost). Realizuj tylko tokeny z mintów, którym ufasz.';
+  }
+
+  @override
+  String get yearInReviewTitle => '2026 w pętli';
+
+  @override
+  String get yearInReviewUnavailable => 'Twoje podsumowanie jest niedostępne.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Do $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Uwzględnij statystyki';
+
+  @override
+  String get yearInReviewTopVideos => 'Najlepsze filmy';
+
+  @override
+  String get yearInReviewPreview => 'Utwórz moje podsumowanie';
+
+  @override
+  String get yearInReviewSharePost => 'Udostępnij post';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Każdy może obejrzeć i udostępnić ten post.';
+
+  @override
+  String get yearInReviewPost => 'Opublikuj w Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Rok Divine w filmach';
+
+  @override
+  String get yearInReviewPosts => 'Opublikowane Diviny';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Unikalni widzowie od $date';
   }
 }

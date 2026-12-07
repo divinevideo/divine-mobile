@@ -8526,5 +8526,17 @@
   "walletWithdrawFeeReserveLabel": "زیادہ سے زیادہ فیس ریزرو",
   "walletPreviewMintLabel": "منٹ",
   "walletEditInputAction": "ترمیم کریں",
-  "walletUnfamiliarMintWarning": "یہ ٹوکن ایک غیر مانوس منٹ ({mintHost}) سے ہے۔ صرف ان منٹس کے ٹوکن قبول کریں جن پر آپ اعتماد کرتے ہیں۔"
+  "walletUnfamiliarMintWarning": "یہ ٹوکن ایک غیر مانوس منٹ ({mintHost}) سے ہے۔ صرف ان منٹس کے ٹوکن قبول کریں جن پر آپ اعتماد کرتے ہیں۔",
+  "yearInReviewTitle": "لوپس میں 2026",
+  "yearInReviewUnavailable": "آپ کا سالانہ خلاصہ دستیاب نہیں۔",
+  "yearInReviewThrough": "{date} تک",
+  "yearInReviewIncludeStats": "اعداد و شمار شامل کریں",
+  "yearInReviewTopVideos": "بہترین ویڈیوز",
+  "yearInReviewPreview": "میرا خلاصہ بنائیں",
+  "yearInReviewSharePost": "پوسٹ شیئر کریں",
+  "yearInReviewPublicPost": "کوئی بھی یہ پوسٹ دیکھ اور شیئر کر سکتا ہے۔",
+  "yearInReviewPost": "Divine پر پوسٹ کریں",
+  "yearInReviewCommunity": "ویڈیوز میں Divine کا سال",
+  "yearInReviewPosts": "پوسٹ کیے گئے Divines",
+  "yearInReviewViewersSince": "{date} سے منفرد ناظرین"
 }

@@ -8526,5 +8526,17 @@
   "walletWithdrawFeeReserveLabel": "Dự phòng phí tối đa",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Chỉnh sửa",
-  "walletUnfamiliarMintWarning": "Token này đến từ một mint lạ ({mintHost}). Chỉ nhận token từ các mint bạn tin tưởng."
+  "walletUnfamiliarMintWarning": "Token này đến từ một mint lạ ({mintHost}). Chỉ nhận token từ các mint bạn tin tưởng.",
+  "yearInReviewTitle": "2026 qua những vòng lặp",
+  "yearInReviewUnavailable": "Bản tổng kết của bạn hiện không có sẵn.",
+  "yearInReviewThrough": "Đến {date}",
+  "yearInReviewIncludeStats": "Hiện số liệu thống kê",
+  "yearInReviewTopVideos": "Video nổi bật",
+  "yearInReviewPreview": "Tạo bản tổng kết của tôi",
+  "yearInReviewSharePost": "Chia sẻ bài đăng",
+  "yearInReviewPublicPost": "Ai cũng có thể xem và chia sẻ bài đăng này.",
+  "yearInReviewPost": "Đăng lên Divine",
+  "yearInReviewCommunity": "Một năm của Divine qua video",
+  "yearInReviewPosts": "Video Divine đã đăng",
+  "yearInReviewViewersSince": "Người xem duy nhất kể từ {date}"
 }

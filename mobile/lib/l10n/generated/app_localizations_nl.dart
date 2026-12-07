@@ -17614,13 +17614,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Privé, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Privé, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19660,5 +19657,46 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Deze token komt van een onbekende mint ($mintHost). Wissel alleen tokens in van mints die je vertrouwt.';
+  }
+
+  @override
+  String get yearInReviewTitle => '2026 in loops';
+
+  @override
+  String get yearInReviewUnavailable => 'Je jaaroverzicht is niet beschikbaar.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Tot en met $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Statistieken toevoegen';
+
+  @override
+  String get yearInReviewTopVideos => 'Topvideo’s';
+
+  @override
+  String get yearInReviewPreview => 'Mijn jaaroverzicht maken';
+
+  @override
+  String get yearInReviewSharePost => 'Bericht delen';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Iedereen kan dit bericht bekijken en delen.';
+
+  @override
+  String get yearInReviewPost => 'Plaatsen op Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Het jaar van Divine in video’s';
+
+  @override
+  String get yearInReviewPosts => 'Geplaatste Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Unieke kijkers sinds $date';
   }
 }

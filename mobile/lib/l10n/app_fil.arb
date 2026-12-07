@@ -6318,5 +6318,17 @@
   "walletWithdrawFeeReserveLabel": "Max na reserbang bayarin",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "I-edit",
-  "walletUnfamiliarMintWarning": "Ang token na ito ay mula sa hindi pamilyar na mint ({mintHost}). Mag-redeem lamang ng mga token mula sa mga mint na pinagkakatiwalaan mo."
+  "walletUnfamiliarMintWarning": "Ang token na ito ay mula sa hindi pamilyar na mint ({mintHost}). Mag-redeem lamang ng mga token mula sa mga mint na pinagkakatiwalaan mo.",
+  "yearInReviewTitle": "2026 sa Mga Loop",
+  "yearInReviewUnavailable": "Hindi available ang buod mo.",
+  "yearInReviewThrough": "Hanggang {date}",
+  "yearInReviewIncludeStats": "Isama ang stats",
+  "yearInReviewTopVideos": "Mga nangungunang video",
+  "yearInReviewPreview": "Gawin ang buod ko",
+  "yearInReviewSharePost": "I-share ang post",
+  "yearInReviewPublicPost": "Puwedeng panoorin at i-share ng kahit sino ang post na ito.",
+  "yearInReviewPost": "I-post sa Divine",
+  "yearInReviewCommunity": "Ang taon ng Divine sa mga video",
+  "yearInReviewPosts": "Mga na-post na Divine",
+  "yearInReviewViewersSince": "Mga natatanging manonood mula {date}"
 }

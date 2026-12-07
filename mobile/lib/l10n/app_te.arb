@@ -10127,5 +10127,17 @@
   "walletWithdrawFeeReserveLabel": "గరిష్ట రుసుము రిజర్వ్",
   "walletPreviewMintLabel": "మింట్",
   "walletEditInputAction": "సవరించండి",
-  "walletUnfamiliarMintWarning": "ఈ టోకెన్ తెలియని మింట్ ({mintHost}) నుండి వచ్చింది. మీరు నమ్మే మింట్‌ల నుండి మాత్రమే టోకెన్‌లను రిడీమ్ చేయండి."
+  "walletUnfamiliarMintWarning": "ఈ టోకెన్ తెలియని మింట్ ({mintHost}) నుండి వచ్చింది. మీరు నమ్మే మింట్‌ల నుండి మాత్రమే టోకెన్‌లను రిడీమ్ చేయండి.",
+  "yearInReviewTitle": "లూప్‌లలో 2026",
+  "yearInReviewUnavailable": "మీ వార్షిక సంగ్రహం అందుబాటులో లేదు.",
+  "yearInReviewThrough": "{date} వరకు",
+  "yearInReviewIncludeStats": "గణాంకాలను చేర్చండి",
+  "yearInReviewTopVideos": "అగ్ర వీడియోలు",
+  "yearInReviewPreview": "నా సంగ్రహాన్ని రూపొందించండి",
+  "yearInReviewSharePost": "పోస్ట్‌ను షేర్ చేయండి",
+  "yearInReviewPublicPost": "ఎవరైనా ఈ పోస్ట్‌ను చూడవచ్చు, షేర్ చేయవచ్చు.",
+  "yearInReviewPost": "Divineలో పోస్ట్ చేయండి",
+  "yearInReviewCommunity": "వీడియోల్లో Divine సంవత్సరం",
+  "yearInReviewPosts": "పోస్ట్ చేసిన Divines",
+  "yearInReviewViewersSince": "{date} నుంచి ప్రత్యేక వీక్షకులు"
 }

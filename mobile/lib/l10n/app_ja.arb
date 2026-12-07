@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "最大手数料リザーブ",
   "walletPreviewMintLabel": "ミント",
   "walletEditInputAction": "編集",
-  "walletUnfamiliarMintWarning": "このトークンは未登録のミント（{mintHost}）から発行されています。信頼できるミントのトークンのみ受け取ってください。"
+  "walletUnfamiliarMintWarning": "このトークンは未登録のミント（{mintHost}）から発行されています。信頼できるミントのトークンのみ受け取ってください。",
+  "yearInReviewTitle": "ループで振り返る2026年",
+  "yearInReviewUnavailable": "振り返りを表示できません。",
+  "yearInReviewThrough": "{date}まで",
+  "yearInReviewIncludeStats": "統計を含める",
+  "yearInReviewTopVideos": "人気動画",
+  "yearInReviewPreview": "振り返りを作る",
+  "yearInReviewSharePost": "投稿をシェア",
+  "yearInReviewPublicPost": "誰でもこの投稿を視聴してシェアできます。",
+  "yearInReviewPost": "Divineに投稿",
+  "yearInReviewCommunity": "動画で振り返るDivineの一年",
+  "yearInReviewPosts": "投稿したDivine",
+  "yearInReviewViewersSince": "{date}以降のユニーク視聴者"
 }

@@ -7398,5 +7398,17 @@
   "walletWithdrawFeeReserveLabel": "Макс. резерв за такса",
   "walletPreviewMintLabel": "Минт",
   "walletEditInputAction": "Редактирай",
-  "walletUnfamiliarMintWarning": "Този токен е от непознат mint ({mintHost}). Осребрявайте токени само от mint-ове, на които имате доверие."
+  "walletUnfamiliarMintWarning": "Този токен е от непознат mint ({mintHost}). Осребрявайте токени само от mint-ове, на които имате доверие.",
+  "yearInReviewTitle": "2026 в цикъл",
+  "yearInReviewUnavailable": "Обобщението ти не е налично.",
+  "yearInReviewThrough": "До {date}",
+  "yearInReviewIncludeStats": "Включи статистиката",
+  "yearInReviewTopVideos": "Топ видеа",
+  "yearInReviewPreview": "Създай обобщението ми",
+  "yearInReviewSharePost": "Сподели публикацията",
+  "yearInReviewPublicPost": "Всеки може да гледа и споделя тази публикация.",
+  "yearInReviewPost": "Публикувай в Divine",
+  "yearInReviewCommunity": "Годината на Divine във видеа",
+  "yearInReviewPosts": "Публикувани Divines",
+  "yearInReviewViewersSince": "Уникални зрители от {date}"
 }

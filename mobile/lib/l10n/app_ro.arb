@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Rezervă max. comision",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Editează",
-  "walletUnfamiliarMintWarning": "Acest token provine de la un mint necunoscut ({mintHost}). Revendică doar tokenuri de la mint-uri de încredere."
+  "walletUnfamiliarMintWarning": "Acest token provine de la un mint necunoscut ({mintHost}). Revendică doar tokenuri de la mint-uri de încredere.",
+  "yearInReviewTitle": "2026 în buclă",
+  "yearInReviewUnavailable": "Retrospectiva ta nu este disponibilă.",
+  "yearInReviewThrough": "Până la {date}",
+  "yearInReviewIncludeStats": "Include statisticile",
+  "yearInReviewTopVideos": "Videoclipuri de top",
+  "yearInReviewPreview": "Creează-mi retrospectiva",
+  "yearInReviewSharePost": "Distribuie postarea",
+  "yearInReviewPublicPost": "Oricine poate vedea și distribui această postare.",
+  "yearInReviewPost": "Publică pe Divine",
+  "yearInReviewCommunity": "Anul Divine în videoclipuri",
+  "yearInReviewPosts": "Divine-uri publicate",
+  "yearInReviewViewersSince": "Spectatori unici din {date}"
 }

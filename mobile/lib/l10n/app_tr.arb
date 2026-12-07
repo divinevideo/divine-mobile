@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Maks. ücret rezervi",
   "walletPreviewMintLabel": "Darphane",
   "walletEditInputAction": "Düzenle",
-  "walletUnfamiliarMintWarning": "Bu jeton tanınmayan bir darphaneden ({mintHost}) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın."
+  "walletUnfamiliarMintWarning": "Bu jeton tanınmayan bir darphaneden ({mintHost}) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın.",
+  "yearInReviewTitle": "Döngülerle 2026",
+  "yearInReviewUnavailable": "Yıl özetin şu anda kullanılamıyor.",
+  "yearInReviewThrough": "{date} tarihine kadar",
+  "yearInReviewIncludeStats": "İstatistikleri ekle",
+  "yearInReviewTopVideos": "En iyi videolar",
+  "yearInReviewPreview": "Özetimi oluştur",
+  "yearInReviewSharePost": "Gönderiyi paylaş",
+  "yearInReviewPublicPost": "Bu gönderiyi herkes izleyebilir ve paylaşabilir.",
+  "yearInReviewPost": "Divine’da yayınla",
+  "yearInReviewCommunity": "Videolarla Divine’ın yılı",
+  "yearInReviewPosts": "Yayınlanan Divine’lar",
+  "yearInReviewViewersSince": "{date} tarihinden beri benzersiz izleyiciler"
 }

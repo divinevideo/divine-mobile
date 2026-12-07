@@ -17390,13 +17390,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Privat, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Privat, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19418,5 +19415,46 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Token ini berasal dari mint yang tidak dikenal ($mintHost). Hanya tukarkan token dari mint yang Anda percaya.';
+  }
+
+  @override
+  String get yearInReviewTitle => '2026 dalam Loop';
+
+  @override
+  String get yearInReviewUnavailable => 'Rekapmu tidak tersedia.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Hingga $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Sertakan statistik';
+
+  @override
+  String get yearInReviewTopVideos => 'Video teratas';
+
+  @override
+  String get yearInReviewPreview => 'Buat rekapku';
+
+  @override
+  String get yearInReviewSharePost => 'Bagikan postingan';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Siapa pun dapat menonton dan membagikan postingan ini.';
+
+  @override
+  String get yearInReviewPost => 'Posting di Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Setahun Divine dalam video';
+
+  @override
+  String get yearInReviewPosts => 'Divine yang diposting';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Penonton unik sejak $date';
   }
 }

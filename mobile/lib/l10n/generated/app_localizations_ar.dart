@@ -17582,13 +17582,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name، خاصة، $count',
-        'other': '$name، $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name، خاصة، $count',
+      'other': '$name، $count',
+    });
     return '$_temp0';
   }
 
@@ -19659,5 +19656,46 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'هذا الرمز صادر من مزوّد غير معروف ($mintHost). استرد الرموز فقط من المزوّدين الذين تثق بهم.';
+  }
+
+  @override
+  String get yearInReviewTitle => '2026 في مقاطع متكررة';
+
+  @override
+  String get yearInReviewUnavailable => 'ملخّصك غير متاح.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'حتى $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'تضمين الإحصاءات';
+
+  @override
+  String get yearInReviewTopVideos => 'أفضل الفيديوهات';
+
+  @override
+  String get yearInReviewPreview => 'أنشئ ملخّصي';
+
+  @override
+  String get yearInReviewSharePost => 'مشاركة المنشور';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'يمكن لأي شخص مشاهدة هذا المنشور ومشاركته.';
+
+  @override
+  String get yearInReviewPost => 'انشر على Divine';
+
+  @override
+  String get yearInReviewCommunity => 'عام Divine في فيديوهات';
+
+  @override
+  String get yearInReviewPosts => 'مقاطع Divine المنشورة';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'مشاهدون فريدون منذ $date';
   }
 }

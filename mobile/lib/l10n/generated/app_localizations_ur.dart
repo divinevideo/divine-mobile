@@ -17523,13 +17523,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name، نجی، $count',
-        'other': '$name، $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name، نجی، $count',
+      'other': '$name، $count',
+    });
     return '$_temp0';
   }
 
@@ -19560,5 +19557,46 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'یہ ٹوکن ایک غیر مانوس منٹ ($mintHost) سے ہے۔ صرف ان منٹس کے ٹوکن قبول کریں جن پر آپ اعتماد کرتے ہیں۔';
+  }
+
+  @override
+  String get yearInReviewTitle => 'لوپس میں 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'آپ کا سالانہ خلاصہ دستیاب نہیں۔';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date تک';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'اعداد و شمار شامل کریں';
+
+  @override
+  String get yearInReviewTopVideos => 'بہترین ویڈیوز';
+
+  @override
+  String get yearInReviewPreview => 'میرا خلاصہ بنائیں';
+
+  @override
+  String get yearInReviewSharePost => 'پوسٹ شیئر کریں';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'کوئی بھی یہ پوسٹ دیکھ اور شیئر کر سکتا ہے۔';
+
+  @override
+  String get yearInReviewPost => 'Divine پر پوسٹ کریں';
+
+  @override
+  String get yearInReviewCommunity => 'ویڈیوز میں Divine کا سال';
+
+  @override
+  String get yearInReviewPosts => 'پوسٹ کیے گئے Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date سے منفرد ناظرین';
   }
 }

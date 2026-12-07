@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Cadangan biaya maks",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Ubah",
-  "walletUnfamiliarMintWarning": "Token ini berasal dari mint yang tidak dikenal ({mintHost}). Hanya tukarkan token dari mint yang Anda percaya."
+  "walletUnfamiliarMintWarning": "Token ini berasal dari mint yang tidak dikenal ({mintHost}). Hanya tukarkan token dari mint yang Anda percaya.",
+  "yearInReviewTitle": "2026 dalam Loop",
+  "yearInReviewUnavailable": "Rekapmu tidak tersedia.",
+  "yearInReviewThrough": "Hingga {date}",
+  "yearInReviewIncludeStats": "Sertakan statistik",
+  "yearInReviewTopVideos": "Video teratas",
+  "yearInReviewPreview": "Buat rekapku",
+  "yearInReviewSharePost": "Bagikan postingan",
+  "yearInReviewPublicPost": "Siapa pun dapat menonton dan membagikan postingan ini.",
+  "yearInReviewPost": "Posting di Divine",
+  "yearInReviewCommunity": "Setahun Divine dalam video",
+  "yearInReviewPosts": "Divine yang diposting",
+  "yearInReviewViewersSince": "Penonton unik sejak {date}"
 }

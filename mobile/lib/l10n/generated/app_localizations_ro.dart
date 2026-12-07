@@ -17857,13 +17857,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Privată, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Privată, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19921,5 +19918,46 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Acest token provine de la un mint necunoscut ($mintHost). Revendică doar tokenuri de la mint-uri de încredere.';
+  }
+
+  @override
+  String get yearInReviewTitle => '2026 în buclă';
+
+  @override
+  String get yearInReviewUnavailable => 'Retrospectiva ta nu este disponibilă.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Până la $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Include statisticile';
+
+  @override
+  String get yearInReviewTopVideos => 'Videoclipuri de top';
+
+  @override
+  String get yearInReviewPreview => 'Creează-mi retrospectiva';
+
+  @override
+  String get yearInReviewSharePost => 'Distribuie postarea';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Oricine poate vedea și distribui această postare.';
+
+  @override
+  String get yearInReviewPost => 'Publică pe Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Anul Divine în videoclipuri';
+
+  @override
+  String get yearInReviewPosts => 'Divine-uri publicate';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Spectatori unici din $date';
   }
 }

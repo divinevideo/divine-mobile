@@ -17701,13 +17701,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Privada, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Privada, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19769,5 +19766,46 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Este token é de um mint desconhecido ($mintHost). Resgate apenas tokens de mints em que você confia.';
+  }
+
+  @override
+  String get yearInReviewTitle => '2026 em loop';
+
+  @override
+  String get yearInReviewUnavailable => 'Seu resumo não está disponível.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Até $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Incluir estatísticas';
+
+  @override
+  String get yearInReviewTopVideos => 'Vídeos em destaque';
+
+  @override
+  String get yearInReviewPreview => 'Criar meu resumo';
+
+  @override
+  String get yearInReviewSharePost => 'Compartilhar publicação';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Qualquer pessoa pode assistir a esta publicação e compartilhá-la.';
+
+  @override
+  String get yearInReviewPost => 'Publicar no Divine';
+
+  @override
+  String get yearInReviewCommunity => 'O ano do Divine em vídeos';
+
+  @override
+  String get yearInReviewPosts => 'Divines publicados';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Espectadores únicos desde $date';
   }
 }

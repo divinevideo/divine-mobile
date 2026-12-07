@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Max avgiftsreserv",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Redigera",
-  "walletUnfamiliarMintWarning": "Det här tokenet kommer från en okänd mint ({mintHost}). Lös bara in tokens från mints du litar på."
+  "walletUnfamiliarMintWarning": "Det här tokenet kommer från en okänd mint ({mintHost}). Lös bara in tokens från mints du litar på.",
+  "yearInReviewTitle": "2026 i loopar",
+  "yearInReviewUnavailable": "Din årssammanfattning är inte tillgänglig.",
+  "yearInReviewThrough": "Till och med {date}",
+  "yearInReviewIncludeStats": "Inkludera statistik",
+  "yearInReviewTopVideos": "Toppvideor",
+  "yearInReviewPreview": "Skapa min årssammanfattning",
+  "yearInReviewSharePost": "Dela inlägget",
+  "yearInReviewPublicPost": "Alla kan titta på och dela det här inlägget.",
+  "yearInReviewPost": "Publicera på Divine",
+  "yearInReviewCommunity": "Divines år i videor",
+  "yearInReviewPosts": "Publicerade Divines",
+  "yearInReviewViewersSince": "Unika tittare sedan {date}"
 }

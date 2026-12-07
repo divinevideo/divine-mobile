@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Max. kostenreserve",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Bewerken",
-  "walletUnfamiliarMintWarning": "Deze token komt van een onbekende mint ({mintHost}). Wissel alleen tokens in van mints die je vertrouwt."
+  "walletUnfamiliarMintWarning": "Deze token komt van een onbekende mint ({mintHost}). Wissel alleen tokens in van mints die je vertrouwt.",
+  "yearInReviewTitle": "2026 in loops",
+  "yearInReviewUnavailable": "Je jaaroverzicht is niet beschikbaar.",
+  "yearInReviewThrough": "Tot en met {date}",
+  "yearInReviewIncludeStats": "Statistieken toevoegen",
+  "yearInReviewTopVideos": "Topvideo’s",
+  "yearInReviewPreview": "Mijn jaaroverzicht maken",
+  "yearInReviewSharePost": "Bericht delen",
+  "yearInReviewPublicPost": "Iedereen kan dit bericht bekijken en delen.",
+  "yearInReviewPost": "Plaatsen op Divine",
+  "yearInReviewCommunity": "Het jaar van Divine in video’s",
+  "yearInReviewPosts": "Geplaatste Divines",
+  "yearInReviewViewersSince": "Unieke kijkers sinds {date}"
 }

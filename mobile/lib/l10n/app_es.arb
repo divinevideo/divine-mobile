@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "Reserva máxima de comisión",
   "walletPreviewMintLabel": "Mint",
   "walletEditInputAction": "Editar",
-  "walletUnfamiliarMintWarning": "Este token proviene de un mint desconocido ({mintHost}). Canjea tokens solo de mints en los que confíes."
+  "walletUnfamiliarMintWarning": "Este token proviene de un mint desconocido ({mintHost}). Canjea tokens solo de mints en los que confíes.",
+  "yearInReviewTitle": "2026 en bucle",
+  "yearInReviewUnavailable": "Tu resumen no está disponible.",
+  "yearInReviewThrough": "Hasta el {date}",
+  "yearInReviewIncludeStats": "Incluir estadísticas",
+  "yearInReviewTopVideos": "Videos destacados",
+  "yearInReviewPreview": "Crear mi resumen",
+  "yearInReviewSharePost": "Compartir publicación",
+  "yearInReviewPublicPost": "Cualquiera puede ver y compartir esta publicación.",
+  "yearInReviewPost": "Publicar en Divine",
+  "yearInReviewCommunity": "El año de Divine en videos",
+  "yearInReviewPosts": "Divines publicados",
+  "yearInReviewViewersSince": "Espectadores únicos desde el {date}"
 }

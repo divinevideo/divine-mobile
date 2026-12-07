@@ -7281,5 +7281,17 @@
   "walletWithdrawFeeReserveLabel": "الحد الأقصى لاحتياطي الرسوم",
   "walletPreviewMintLabel": "المزوّد",
   "walletEditInputAction": "تعديل",
-  "walletUnfamiliarMintWarning": "هذا الرمز صادر من مزوّد غير معروف ({mintHost}). استرد الرموز فقط من المزوّدين الذين تثق بهم."
+  "walletUnfamiliarMintWarning": "هذا الرمز صادر من مزوّد غير معروف ({mintHost}). استرد الرموز فقط من المزوّدين الذين تثق بهم.",
+  "yearInReviewTitle": "2026 في مقاطع متكررة",
+  "yearInReviewUnavailable": "ملخّصك غير متاح.",
+  "yearInReviewThrough": "حتى {date}",
+  "yearInReviewIncludeStats": "تضمين الإحصاءات",
+  "yearInReviewTopVideos": "أفضل الفيديوهات",
+  "yearInReviewPreview": "أنشئ ملخّصي",
+  "yearInReviewSharePost": "مشاركة المنشور",
+  "yearInReviewPublicPost": "يمكن لأي شخص مشاهدة هذا المنشور ومشاركته.",
+  "yearInReviewPost": "انشر على Divine",
+  "yearInReviewCommunity": "عام Divine في فيديوهات",
+  "yearInReviewPosts": "مقاطع Divine المنشورة",
+  "yearInReviewViewersSince": "مشاهدون فريدون منذ {date}"
 }

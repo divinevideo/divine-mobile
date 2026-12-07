@@ -16731,13 +16731,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, 비공개, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, 비공개, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -18681,5 +18678,45 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return '이 토큰은 익숙하지 않은 민트($mintHost)에서 발행되었습니다. 신뢰하는 민트의 토큰만 수령하세요.';
+  }
+
+  @override
+  String get yearInReviewTitle => '루프로 돌아보는 2026년';
+
+  @override
+  String get yearInReviewUnavailable => '연말 결산을 볼 수 없어요.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date까지';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '통계 포함';
+
+  @override
+  String get yearInReviewTopVideos => '인기 동영상';
+
+  @override
+  String get yearInReviewPreview => '내 결산 만들기';
+
+  @override
+  String get yearInReviewSharePost => '게시물 공유';
+
+  @override
+  String get yearInReviewPublicPost => '누구나 이 게시물을 보고 공유할 수 있어요.';
+
+  @override
+  String get yearInReviewPost => 'Divine에 게시';
+
+  @override
+  String get yearInReviewCommunity => '영상으로 돌아보는 Divine의 한 해';
+
+  @override
+  String get yearInReviewPosts => '게시한 Divine';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date 이후 순 시청자';
   }
 }

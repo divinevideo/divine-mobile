@@ -17427,13 +17427,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Özel, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Özel, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19459,5 +19456,46 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String walletUnfamiliarMintWarning(String mintHost) {
     return 'Bu jeton tanınmayan bir darphaneden ($mintHost) geliyor. Yalnızca güvendiğiniz darphanelerin jetonlarını kullanın.';
+  }
+
+  @override
+  String get yearInReviewTitle => 'Döngülerle 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'Yıl özetin şu anda kullanılamıyor.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date tarihine kadar';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'İstatistikleri ekle';
+
+  @override
+  String get yearInReviewTopVideos => 'En iyi videolar';
+
+  @override
+  String get yearInReviewPreview => 'Özetimi oluştur';
+
+  @override
+  String get yearInReviewSharePost => 'Gönderiyi paylaş';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Bu gönderiyi herkes izleyebilir ve paylaşabilir.';
+
+  @override
+  String get yearInReviewPost => 'Divine’da yayınla';
+
+  @override
+  String get yearInReviewCommunity => 'Videolarla Divine’ın yılı';
+
+  @override
+  String get yearInReviewPosts => 'Yayınlanan Divine’lar';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date tarihinden beri benzersiz izleyiciler';
   }
 }
