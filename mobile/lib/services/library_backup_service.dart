@@ -396,7 +396,7 @@ class LibraryBackupService {
         hasCredentials: _hasCredentials,
         canSign: false,
         pending: const {},
-        locate: (path) => _stagedLocation(path, staged),
+        locate: (path) => _stagedLocation(path, staged, moved),
       );
       var clips = 0;
       var drafts = 0;
@@ -680,12 +680,18 @@ class LibraryBackupService {
           as Map<String, dynamic>;
 
   /// Where the file a restored record names at [path] is now: in the
-  /// staging directory until it is moved into place, otherwise at [path].
-  String _stagedLocation(String path, StagedLibraryBackup staged) {
+  /// staging directory until a record restored before moved it into place,
+  /// as records that share a file do, otherwise at [path].
+  String _stagedLocation(
+    String path,
+    StagedLibraryBackup staged,
+    Set<String> moved,
+  ) {
     final normalized = p.normalize(path);
     if (!p.isWithin(documentsPath, normalized)) return normalized;
     final archivePath = p.relative(normalized, from: documentsPath);
-    return staged.files[archivePath] == StagedFileState.added
+    return staged.files[archivePath] == StagedFileState.added &&
+            !moved.contains(archivePath)
         ? p.join(staged.stagingPath, archivePath)
         : normalized;
   }

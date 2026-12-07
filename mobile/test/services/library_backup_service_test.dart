@@ -789,6 +789,57 @@ void main() {
           );
         });
 
+        test('brings back a clip and a draft that share a video', () async {
+          await checkOnRestore();
+          await deviceA.clips.saveClip(_clip(deviceA, 'shared'));
+          await deviceA.drafts.saveDraft(draft([_clip(deviceA, 'shared')]));
+
+          final result = await transfer();
+
+          expect(result.restoredClips, equals(1));
+          expect(result.restoredDrafts, equals(1));
+          expect(result.unproven, isZero);
+        });
+
+        test('brings back both halves of a split clip', () async {
+          await checkOnRestore();
+          final half = _clip(deviceA, 'half');
+          await deviceA.clips.saveClip(half);
+          await deviceA.clips.saveClip(half.copyWith(id: 'half-2'));
+
+          final result = await transfer();
+
+          expect(result.restoredClips, equals(2));
+          expect(result.unproven, isZero);
+        });
+
+        test('leaves out a draft whose overlay clip does not verify', () async {
+          await checkOnRestore();
+          statuses['overlay'] = ClipProvenanceStatus.noCredentials;
+          await deviceA.drafts.saveDraft(
+            draft([_clip(deviceA, 'signed')]).copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'layers': [
+                      DetachedClipLayerData(
+                        clip: _clip(deviceA, 'overlay'),
+                        layerId: 'layer-1',
+                      ).toMeta(),
+                    ],
+                  },
+                ],
+              },
+            ),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredDrafts, isZero);
+          expect(result.unproven, equals(1));
+          expect(await deviceB.drafts.getDraftById('draft-1'), isNull);
+        });
+
         test('drops a cached render that does not verify and leaves its '
             'files out', () async {
           await checkOnRestore();
