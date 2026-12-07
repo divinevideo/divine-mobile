@@ -792,18 +792,22 @@ class DmPushTickets {
   ) async {
     if (revokedAt.isEmpty) return;
     final owner = ownerPubkey.toLowerCase();
-    final rows = await _dao.ticketsFor(
-      ownerPubkey: owner,
-      direction: DmPushTicketDirection.issued,
-    );
-    await _dao.absorbRevocations(
-      ownerPubkey: owner,
-      revokedAt: revokedAt,
-      revokedTickets: [
-        for (final row in rows)
-          if (revokedAt.containsKey(hashOf(row.ticket))) row.ticket,
-      ],
-    );
+    // Snapshot and remove issued rows in the same turn as issuance: a held
+    // self-copy must land before this snapshot or see its tombstone afterward.
+    await _inTurn(owner, () async {
+      final rows = await _dao.ticketsFor(
+        ownerPubkey: owner,
+        direction: DmPushTicketDirection.issued,
+      );
+      await _dao.absorbRevocations(
+        ownerPubkey: owner,
+        revokedAt: revokedAt,
+        revokedTickets: [
+          for (final row in rows)
+            if (revokedAt.containsKey(hashOf(row.ticket))) row.ticket,
+        ],
+      );
+    });
   }
 
   /// The state [ownerPubkey] registers, after revoking the tickets of hidden

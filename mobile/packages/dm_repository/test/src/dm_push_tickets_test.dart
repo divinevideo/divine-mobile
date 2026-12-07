@@ -727,6 +727,42 @@ void main() {
     });
 
     group('absorbRevoked', () {
+      test(
+        'remote revocation reaches a self-copy whose write is in flight',
+        () async {
+          final held = _HeldTicketStore(database);
+          final subject = DmPushTickets(
+            dao: held,
+            conversationsDao: database.conversationsDao,
+            outgoingDmsDao: database.outgoingDmsDao,
+            hiddenPeers: (_) => hidden,
+            mayIssue: (_) async => true,
+          );
+          final ingesting = subject.ingestRumor(
+            owner,
+            selfCopy(ticketA),
+            outgoing: true,
+          );
+          await held.entered.future;
+          final absorbing = subject.absorbRevoked(owner, {
+            DmPushTickets.hashOf(ticketA): 2000,
+          });
+          await pumpEventQueue();
+          held.release.complete();
+          await ingesting;
+          await absorbing;
+
+          expect(await issued(peer), isEmpty);
+          expect(
+            await dao.revokedHashes(owner),
+            contains(DmPushTickets.hashOf(ticketA)),
+          );
+          final next = await subject.ticketFor(owner, peer);
+          expect(DmPushTickets.isValidTicket(next), isTrue);
+          expect(next, isNot(ticketA));
+        },
+      );
+
       test('keeps the published revocation times, so absorbed tombstones '
           "sort with this device's own by when they were revoked", () async {
         final subject = tickets();

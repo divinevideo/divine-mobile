@@ -1163,24 +1163,36 @@ void main() {
         });
       });
 
-      for (final readable in [false, true]) {
-        test(
-          'an unpublished restricted device with issuance off does not '
-          'blind-clear when no registration is known (readable: $readable)',
-          () {
-            fakeAsync((async) {
-              registrationEnabled = false;
-              final local = device()..readable = readable;
-              service(local);
-              emit(local, restricted: true);
-              async.elapse(const Duration(minutes: 1));
+      test('a restricted device clears another device’s tickets even when '
+          'issuance is off and its registration read fails', () {
+        fakeAsync((async) {
+          relay.publish((active: {'h1'}, revoked: {'t1'}));
+          registrationEnabled = false;
+          final local = device()..readable = false;
+          service(local);
+          emit(local, restricted: true);
+          async.elapse(const Duration(minutes: 1));
 
-              expect(local.reads, greaterThan(0));
-              expect(relay.events, isEmpty);
-            });
-          },
-        );
-      }
+          expect(local.reads, greaterThan(0));
+          expect(relay.latest.active, isEmpty);
+          expect(relay.latest.revoked, ['t1']);
+          expect(relay.lastPublished!.revoked, isNull);
+        });
+      });
+
+      test('an unpublished restricted device with issuance off does not '
+          'publish when its read confirms no registration exists', () {
+        fakeAsync((async) {
+          registrationEnabled = false;
+          final local = device();
+          service(local);
+          emit(local, restricted: true);
+          async.elapse(const Duration(minutes: 1));
+
+          expect(local.reads, greaterThan(0));
+          expect(relay.events, isEmpty);
+        });
+      });
 
       test('turning the switch on registers at once, with no readiness '
           'drain', () {

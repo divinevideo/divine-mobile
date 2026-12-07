@@ -827,9 +827,9 @@ class NotificationPreferencesService {
     if (!isCurrent()) return _TicketOutcome.failed;
     final readable = read != null && (read.found || !everPublished);
     if (!readable) {
-      if (!registering && !everPublished) return _TicketOutcome.disabled;
-      // An explicit clear needs no read-back: it registers nothing, so it
-      // cannot revive a revoked ticket.
+      // An explicit restriction clear needs no read-back or local publish
+      // history: another device may have registered tickets. It registers
+      // nothing and leaves revocation hashes untouched.
       if (!tracked.restricted) return _TicketOutcome.failed;
       return _publishTicketClear(pubkey, isCurrent);
     }
