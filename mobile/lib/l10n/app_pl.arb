@@ -7062,5 +7062,6 @@
   "yearInReviewPost": "Opublikuj w Divine",
   "yearInReviewCommunity": "Rok Divine w filmach",
   "yearInReviewPosts": "Opublikowane Diviny",
-  "yearInReviewViewersSince": "Unikalni widzowie od {date}"
+  "yearInReviewViewersSince": "Unikalni widzowie od {date}",
+  "yearInReviewClipsUnavailable": "Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu."
 }

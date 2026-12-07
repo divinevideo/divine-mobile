@@ -16650,5 +16650,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "yearInReviewClipsUnavailable": "Some videos were unavailable and left out of this recap."
 }

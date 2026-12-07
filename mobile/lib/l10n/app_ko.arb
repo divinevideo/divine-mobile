@@ -6615,5 +6615,6 @@
   "yearInReviewPost": "Divine에 게시",
   "yearInReviewCommunity": "영상으로 돌아보는 Divine의 한 해",
   "yearInReviewPosts": "게시한 Divine",
-  "yearInReviewViewersSince": "{date} 이후 순 시청자"
+  "yearInReviewViewersSince": "{date} 이후 순 시청자",
+  "yearInReviewClipsUnavailable": "일부 동영상을 사용할 수 없어 결산에서 제외했어요."
 }

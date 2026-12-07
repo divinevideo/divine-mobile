@@ -31327,6 +31327,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unique viewers since {date}'**
   String yearInReviewViewersSince(String date);
+
+  /// No description provided for @yearInReviewClipsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some videos were unavailable and left out of this recap.'**
+  String get yearInReviewClipsUnavailable;
 }
 
 class _AppLocalizationsDelegate

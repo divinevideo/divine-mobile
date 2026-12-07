@@ -17876,4 +17876,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return '$date 이후 순 시청자';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable => '일부 동영상을 사용할 수 없어 결산에서 제외했어요.';
 }

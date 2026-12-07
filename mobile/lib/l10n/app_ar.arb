@@ -7062,5 +7062,6 @@
   "yearInReviewPost": "انشر على Divine",
   "yearInReviewCommunity": "عام Divine في فيديوهات",
   "yearInReviewPosts": "مقاطع Divine المنشورة",
-  "yearInReviewViewersSince": "مشاهدون فريدون منذ {date}"
+  "yearInReviewViewersSince": "مشاهدون فريدون منذ {date}",
+  "yearInReviewClipsUnavailable": "تعذّر الوصول إلى بعض الفيديوهات، فلم تُدرج في الملخّص."
 }

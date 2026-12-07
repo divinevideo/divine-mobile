@@ -18620,4 +18620,8 @@ class AppLocalizationsTr extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return '$date tarihinden beri benzersiz izleyiciler';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Bazı videolara ulaşılamadığı için özete eklenmedi.';
 }

@@ -8307,5 +8307,6 @@
   "yearInReviewPost": "Divine پر پوسٹ کریں",
   "yearInReviewCommunity": "ویڈیوز میں Divine کا سال",
   "yearInReviewPosts": "پوسٹ کیے گئے Divines",
-  "yearInReviewViewersSince": "{date} سے منفرد ناظرین"
+  "yearInReviewViewersSince": "{date} سے منفرد ناظرین",
+  "yearInReviewClipsUnavailable": "کچھ ویڈیوز دستیاب نہیں تھیں، اس لیے انہیں خلاصے میں شامل نہیں کیا گیا۔"
 }

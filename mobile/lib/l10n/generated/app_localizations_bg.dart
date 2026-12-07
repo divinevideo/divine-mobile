@@ -18870,4 +18870,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Уникални зрители от $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Някои видеа бяха недостъпни и не са включени в обобщението.';
 }

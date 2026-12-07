@@ -17861,4 +17861,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return '$date以降のユニーク視聴者';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable => '利用できない動画があったため、振り返りから除外しました。';
 }

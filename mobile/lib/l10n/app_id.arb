@@ -7062,5 +7062,6 @@
   "yearInReviewPost": "Posting di Divine",
   "yearInReviewCommunity": "Setahun Divine dalam video",
   "yearInReviewPosts": "Divine yang diposting",
-  "yearInReviewViewersSince": "Penonton unik sejak {date}"
+  "yearInReviewViewersSince": "Penonton unik sejak {date}",
+  "yearInReviewClipsUnavailable": "Beberapa video tidak tersedia dan tidak disertakan dalam rekap ini."
 }

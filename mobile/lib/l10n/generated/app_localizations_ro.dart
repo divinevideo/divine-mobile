@@ -19060,4 +19060,8 @@ class AppLocalizationsRo extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Spectatori unici din $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Unele videoclipuri nu erau disponibile și au fost omise din retrospectivă.';
 }

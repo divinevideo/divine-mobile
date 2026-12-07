@@ -18782,4 +18782,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'مشاهدون فريدون منذ $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'تعذّر الوصول إلى بعض الفيديوهات، فلم تُدرج في الملخّص.';
 }

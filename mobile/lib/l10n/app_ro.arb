@@ -7062,5 +7062,6 @@
   "yearInReviewPost": "Publică pe Divine",
   "yearInReviewCommunity": "Anul Divine în videoclipuri",
   "yearInReviewPosts": "Divine-uri publicate",
-  "yearInReviewViewersSince": "Spectatori unici din {date}"
+  "yearInReviewViewersSince": "Spectatori unici din {date}",
+  "yearInReviewClipsUnavailable": "Unele videoclipuri nu erau disponibile și au fost omise din retrospectivă."
 }

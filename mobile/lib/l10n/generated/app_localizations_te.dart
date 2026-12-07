@@ -19105,4 +19105,8 @@ class AppLocalizationsTe extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return '$date నుంచి ప్రత్యేక వీక్షకులు';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'కొన్ని వీడియోలు అందుబాటులో లేక ఈ సంగ్రహంలో చేర్చలేదు.';
 }
