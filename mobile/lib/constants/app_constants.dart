@@ -79,6 +79,8 @@ class AppConstants {
   ///
   /// Nothing in the feed plays longer than a Vine, including kind-34236 events
   /// published by other Nostr clients that point at arbitrarily long files.
+  /// The one exception is a Divine recap opened on its own permalink, which
+  /// plays its full cut.
   /// The cap is applied as a native clip end (`VideoClip.end`), so the loop
   /// point stays inside the platform player — a Dart-side seek-to-zero is what
   /// produced the audible loop seam in #5544.

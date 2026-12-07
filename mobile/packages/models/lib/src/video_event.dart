@@ -1593,7 +1593,7 @@ class VideoEvent {
   ///
   /// Null without a `d` tag, and for a regular kind (21, 22) even when the
   /// event carries one: those videos have no address. An unknown kind is read
-  /// as 34236, the only kind Divine publishes.
+  /// as 34236, Divine's short-video kind.
   String? get addressableId {
     final kind = _coordinateKind;
     if (!hasAddressableDTag || kind == null) return null;
@@ -1608,8 +1608,8 @@ class VideoEvent {
   };
 
   /// The kind other events name this video by in their `k` and `K` tags:
-  /// its own, or 34236, the only kind Divine publishes, for a row stored
-  /// before [eventKind] was kept.
+  /// its own, or 34236 for a row stored before [eventKind] was kept, when that
+  /// was the only kind Divine published.
   int get referenceKind => eventKind ?? NIP71VideoKinds.addressableShortVideo;
 
   /// The coordinate Divine-only formats name this video by: profile pins,
