@@ -16,10 +16,11 @@ import io.flutter.embedding.android.FlutterSurfaceView
  * the screen (#11765).
  *
  * Media3 declares the video's frame rate on the surface it renders into, but
- * for texture output that is an ImageReader, which is no display layer, so the
- * hint never reaches the compositor. The only layer on screen is Flutter's
- * SurfaceView, and the engine declares no rate for it, so an adaptive display
- * keeps it at its peak rate for as long as a frame changes.
+ * for texture output that is an ImageReader or a SurfaceTexture, neither of
+ * them a display layer, so the hint never reaches the compositor. The only
+ * layer on screen is Flutter's SurfaceView, and the engine declares no rate
+ * for it, so an adaptive display keeps it at its peak rate for as long as a
+ * frame changes.
  *
  * While a texture player plays, this declares [PASSIVE_PLAYBACK_FPS] on that
  * layer through [DisplayRateTarget]. A touch withdraws the declaration until
