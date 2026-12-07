@@ -12,7 +12,7 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 - Run package tests with `--no-pub --test-randomize-ordering-seed random`.
 - Run app tests under `mobile/` with `--no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random`.
 - Write a failing regression test before fixing a bug so the test fails on the parent commit and passes on the candidate commit.
-- Never weaken `flutter_test_config.dart`, `analysis_options.yaml`, `dart_test.yaml`, or `pubspec.yaml` to make checks pass.
+- Never weaken a check to make it pass. For that purpose, do not edit or add a `flutter_test_config.dart`, `dart_test.yaml`, `analysis_options.yaml`, `pubspec.yaml` or `pubspec_overrides.yaml`, and do not edit the helpers `mobile/test/flutter_test_config.dart` loads or the guard scripts under `mobile/scripts/`. A baseline under `mobile/scripts/baseline/` may only shrink.
 
 ## Architecture & State Management
 - Follow `docs/STATE_MANAGEMENT.md`: prefer BLoC (`flutter_bloc`) for new feature state and keep UI widgets decoupled from repositories/services.
