@@ -473,6 +473,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
       creatorIdentifier: creatorIdentifier,
       rankingLabel: l10n.yearInReviewTopVideos(recap.videos.length),
       periodLabel: l10n.yearInReviewThrough(_date(context, recap.lastDay)),
+      clipsUnavailableLabel: l10n.yearInReviewClipsUnavailable,
       textDirection: Directionality.of(context),
       stats: _includeStats ? stats : const [],
       onOmittedClips: (_) {
