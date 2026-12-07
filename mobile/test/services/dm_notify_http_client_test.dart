@@ -118,7 +118,10 @@ void main() {
 
         test('logs the type of a failure to reach the relay, never its '
             'body', () async {
-          await _send((_) async => throw http.ClientException('offline'));
+          // An error that quotes the request it could not send.
+          await _send(
+            (_) async => throw http.ClientException('could not send $_body'),
+          );
           await _send(
             (_) => Completer<http.Response>().future,
             timeout: Duration.zero,
