@@ -66,7 +66,7 @@ class VerifyConnectRouteData extends GoRouteData with $VerifyConnectRouteData {
       VerifyConnectPage(platformKey: platform, replacingIdentity: replacing);
 }
 
-/// The placeholder Divine Confirmation screen, open only while the
+/// The Divine Confirmation purchase screen, open only while the
 /// `confirmationSignIn` flag is on.
 class VerifyConfirmationRouteData extends GoRouteData
     with $VerifyConfirmationRouteData {

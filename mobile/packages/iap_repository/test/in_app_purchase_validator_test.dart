@@ -10,6 +10,8 @@ import 'package:iap_repository/iap_repository.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 
@@ -51,6 +53,77 @@ ProductDetails _product(String id, {String price = r'$4.99'}) {
     rawPrice: 4.99,
     currencyCode: 'USD',
   );
+}
+
+/// Stands in for the store's localized price string, which the app shows as
+/// given and never computes.
+const _storePrice = 'localized-store-price';
+
+/// A Divine Confirmation product as the store would describe it.
+ProductDetails _confirmationProduct() {
+  return ProductDetails(
+    id: confirmationProductIds.single,
+    title: 'Divine Confirmation',
+    description: 'Link accounts by signing in',
+    price: _storePrice,
+    rawPrice: 0,
+    currencyCode: 'XXX',
+  );
+}
+
+/// Confirmation as StoreKit 2 describes it, renewing every [value] [unit]s.
+ProductDetails _appStoreConfirmation(
+  int value,
+  SK2SubscriptionPeriodUnit unit,
+) {
+  return AppStoreProduct2Details.fromSK2Product(
+    SK2Product(
+      id: confirmationProductIds.single,
+      displayName: 'Divine Confirmation',
+      displayPrice: _storePrice,
+      description: 'Link accounts by signing in',
+      price: 0,
+      type: SK2ProductType.autoRenewable,
+      priceLocale: SK2PriceLocale(currencyCode: 'XXX', currencySymbol: ''),
+      subscription: SK2SubscriptionInfo(
+        subscriptionGroupID: 'confirmation',
+        promotionalOffers: const [],
+        subscriptionPeriod: SK2SubscriptionPeriod(value: value, unit: unit),
+      ),
+    ),
+  );
+}
+
+/// Confirmation as Google Play describes one offer, with a pricing phase per
+/// ISO 8601 period in [periods], in order.
+ProductDetails _playConfirmation(List<String> periods) {
+  return GooglePlayProductDetails.fromProductDetails(
+    ProductDetailsWrapper(
+      description: 'Link accounts by signing in',
+      name: 'Divine Confirmation',
+      productId: confirmationProductIds.single,
+      productType: ProductType.subs,
+      title: 'Divine Confirmation (Divine)',
+      subscriptionOfferDetails: [
+        SubscriptionOfferDetailsWrapper(
+          basePlanId: 'base',
+          offerTags: const [],
+          offerIdToken: 'offer-token',
+          pricingPhases: [
+            for (final period in periods)
+              PricingPhaseWrapper(
+                billingCycleCount: 0,
+                billingPeriod: period,
+                formattedPrice: _storePrice,
+                priceAmountMicros: 0,
+                priceCurrencyCode: 'XXX',
+                recurrenceMode: RecurrenceMode.infiniteRecurring,
+              ),
+          ],
+        ),
+      ],
+    ),
+  ).single;
 }
 
 void main() {
@@ -95,6 +168,13 @@ void main() {
           'divine.supporter.founding.annual',
         ]),
       );
+    });
+  });
+
+  group('confirmationProductIds', () {
+    test('are separate from the supporter plans', () {
+      expect(confirmationProductIds, isNotEmpty);
+      expect(confirmationProductIds.intersection(supporterProductIds), isEmpty);
     });
   });
 
@@ -219,6 +299,135 @@ void main() {
         );
         final tiers = await validator.fetchProducts();
         expect(tiers.single.billingPeriod, isNull);
+      });
+
+      test('never asks the store for Divine Confirmation', () async {
+        validator.dispose();
+        validator = InAppPurchaseValidator(store: store);
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async =>
+              ProductDetailsResponse(productDetails: const [], notFoundIDs: []),
+        );
+
+        await validator.fetchProducts();
+
+        final asked =
+            verify(
+                  () => store.queryProductDetails(captureAny()),
+                ).captured.single
+                as Set<String>;
+        expect(asked, equals(supporterProductIds));
+        expect(asked.intersection(confirmationProductIds), isEmpty);
+      });
+    });
+
+    group('fetchConfirmationProducts', () {
+      test('throws StoreUnavailableException when store unavailable', () async {
+        when(store.isAvailable).thenAnswer((_) async => false);
+        await expectLater(
+          validator.fetchConfirmationProducts(),
+          throwsA(isA<StoreUnavailableException>()),
+        );
+      });
+
+      test('asks the store for Confirmation only and keeps its localized '
+          'price', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [_confirmationProduct()],
+            notFoundIDs: [],
+          ),
+        );
+
+        final products = await validator.fetchConfirmationProducts();
+
+        final asked =
+            verify(
+                  () => store.queryProductDetails(captureAny()),
+                ).captured.single
+                as Set<String>;
+        expect(asked, equals(confirmationProductIds));
+        expect(products.single.productId, confirmationProductIds.single);
+        expect(products.single.title, 'Divine Confirmation');
+        expect(products.single.price, _storePrice);
+      });
+
+      Future<SupporterBillingPeriod?> periodOf(ProductDetails product) async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: [product],
+            notFoundIDs: [],
+          ),
+        );
+        final products = await validator.fetchConfirmationProducts();
+        return products.single.billingPeriod;
+      }
+
+      test('names no billing period the store does not report', () async {
+        expect(await periodOf(_confirmationProduct()), isNull);
+      });
+
+      test('reads a yearly App Store period', () async {
+        expect(
+          await periodOf(
+            _appStoreConfirmation(1, SK2SubscriptionPeriodUnit.year),
+          ),
+          SupporterBillingPeriod.annual,
+        );
+      });
+
+      test('reads a monthly App Store period', () async {
+        expect(
+          await periodOf(
+            _appStoreConfirmation(1, SK2SubscriptionPeriodUnit.month),
+          ),
+          SupporterBillingPeriod.monthly,
+        );
+      });
+
+      test(
+        'names no App Store period that is neither a month nor a year',
+        () async {
+          expect(
+            await periodOf(
+              _appStoreConfirmation(6, SK2SubscriptionPeriodUnit.month),
+            ),
+            isNull,
+          );
+        },
+      );
+
+      test('reads the Google Play base plan period', () async {
+        expect(
+          await periodOf(_playConfirmation(const ['P1Y'])),
+          SupporterBillingPeriod.annual,
+        );
+      });
+
+      test(
+        'names no Google Play period when an introductory phase leads',
+        () async {
+          // The price shown is the first phase's, so no single period fits it.
+          expect(
+            await periodOf(_playConfirmation(const ['P1M', 'P1Y'])),
+            isNull,
+          );
+        },
+      );
+
+      test('is empty while the store has no Confirmation product', () async {
+        when(store.isAvailable).thenAnswer((_) async => true);
+        when(() => store.queryProductDetails(any())).thenAnswer(
+          (_) async => ProductDetailsResponse(
+            productDetails: const [],
+            notFoundIDs: confirmationProductIds.toList(),
+          ),
+        );
+
+        expect(await validator.fetchConfirmationProducts(), isEmpty);
       });
     });
 

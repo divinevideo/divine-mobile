@@ -45,6 +45,9 @@ class _FakeValidator implements EntitlementValidator {
   Future<List<SupporterTier>> fetchProducts() async => products;
 
   @override
+  Future<List<SupporterTier>> fetchConfirmationProducts() async => const [];
+
+  @override
   Future<SupporterEntitlement> purchase(
     String productId, {
     String? capturedPubkey,

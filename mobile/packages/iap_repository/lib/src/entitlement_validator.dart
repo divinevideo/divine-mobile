@@ -86,6 +86,14 @@ abstract class EntitlementValidator {
   /// products are configured yet.
   Future<List<SupporterTier>> fetchProducts();
 
+  /// Fetch Divine Confirmation from the store, apart from the supporter
+  /// tiers.
+  ///
+  /// Returns an empty list when the store is available but has no
+  /// Confirmation product. Throws StoreUnavailableException as
+  /// [fetchProducts] does.
+  Future<List<SupporterTier>> fetchConfirmationProducts();
+
   /// Begin a purchase for [productId]. Resolves when the store returns a
   /// terminal result. A successful result is still inactive until the
   /// canonical Worker verifies the emitted proof.

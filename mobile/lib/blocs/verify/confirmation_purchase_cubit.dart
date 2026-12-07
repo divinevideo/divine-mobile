@@ -1,0 +1,334 @@
+// ABOUTME: Drives buying Divine Confirmation through the store and the
+// ABOUTME: divine-supporters claim, and re-reads access from the verifier.
+
+import 'dart:async';
+
+import 'package:bloc/bloc.dart';
+import 'package:equatable/equatable.dart';
+import 'package:iap_repository/iap_repository.dart';
+import 'package:models/models.dart';
+import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/blocs/verify/confirmation_purchase_reportable_sites.dart';
+import 'package:openvine/blocs/verify/confirmation_requirement.dart';
+import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/services/supporter_api_client.dart';
+import 'package:openvine/services/supporter_repository.dart';
+import 'package:profile_repository/profile_repository.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+part 'confirmation_purchase_state.dart';
+
+/// Buys Divine Confirmation.
+///
+/// The store sells it and divine-supporters accepts the purchase, through the
+/// same [SupporterRepository] claim path as a Supporter membership. Whether
+/// the user holds Confirmation is only ever the verifier's answer, read
+/// through a [ConfirmationAccessReader]: a checkout succeeds once the
+/// verifier confirms it, and that fresh read also updates the answer the
+/// screen behind this one, holding a sign-in to approve, goes on to use.
+class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
+    with CloseGuardedEmit<ConfirmationPurchaseState> {
+  /// Creates a [ConfirmationPurchaseCubit].
+  ConfirmationPurchaseCubit({
+    required SupporterRepository repository,
+    required ConfirmationAccessReader readConfirmationAccess,
+  }) : _repository = repository,
+       _readConfirmationAccess = readConfirmationAccess,
+       super(const ConfirmationPurchaseState());
+
+  final SupporterRepository _repository;
+  final ConfirmationAccessReader _readConfirmationAccess;
+
+  StreamSubscription<SupporterEntitlement>? _changesSub;
+  StreamSubscription<EntitlementLifecycle>? _lifecycleSub;
+  StreamSubscription<SupporterEntitlement>? _settledSub;
+
+  /// Listens for checkout and claim updates, reads whether the user holds
+  /// Confirmation, and with [loadStore] asks the store for the product.
+  /// Without it, as on a build no store can bill, there is nothing to buy.
+  void start({required bool loadStore}) {
+    _changesSub ??= _repository.changes.listen(
+      _handleAccountChange,
+      onError: _handleUpdateError,
+    );
+    _lifecycleSub ??= _repository.validator.lifecycleChanges.listen(
+      _handleLifecycle,
+    );
+    _settledSub ??= _repository.settledPurchases.listen(
+      _handleSettled,
+      onError: _handleUpdateError,
+    );
+    // Both handle their own failures.
+    unawaited(_readAccess(refresh: false));
+    if (loadStore) {
+      unawaited(_loadProduct());
+    } else {
+      emit(state.copyWith(status: ConfirmationPurchaseStatus.unavailable));
+    }
+  }
+
+  /// Opens the store's checkout for the loaded product.
+  Future<void> buy() async {
+    final product = state.product;
+    if (product == null || !state.canBuy) return;
+    emit(
+      state.copyWith(
+        status: ConfirmationPurchaseStatus.purchasing,
+        clearFailure: true,
+      ),
+    );
+    try {
+      final entitlement = await _repository.purchase(product.productId);
+      // Divine may have settled the claim before the store's future returned.
+      if (isClosed || !state.inCheckout) return;
+      if (entitlement.isSupporter) {
+        // TODO(#8278): assumes a Supporter membership includes Confirmation;
+        // revisit with the packaging decision. SupporterRepository.purchase
+        // returns before opening the store for a Supporter, so nothing was
+        // charged; whether they hold it is still the verifier's call.
+        final access = await _readAccess(refresh: true);
+        if (isClosed || !state.inCheckout) return;
+        emit(
+          state.copyWith(
+            status: access == ConfirmationAccess.has
+                ? _restingStatus
+                : ConfirmationPurchaseStatus.includedNotActive,
+          ),
+        );
+        return;
+      }
+      emit(state.copyWith(status: ConfirmationPurchaseStatus.confirming));
+    } on EntitlementException catch (error) {
+      _endCheckout(_storeFailure(error));
+    } on SupporterApiException catch (error) {
+      // Thrown before the store opens: Divine couldn't be asked first.
+      _endCheckout(
+        error.kind == SupporterApiFailureKind.ownershipConflict
+            ? ConfirmationPurchaseFailure.ownershipConflict
+            : ConfirmationPurchaseFailure.serviceUnavailable,
+      );
+    } on Object catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(
+        Reportable(error, context: ConfirmationPurchaseReportableSites.buy),
+        stackTrace,
+      );
+      _endCheckout(ConfirmationPurchaseFailure.unknown);
+    }
+  }
+
+  /// Asks the store to restore earlier purchases, which are claimed the way a
+  /// checkout's is, then asks the verifier again.
+  ///
+  /// A claim that lands after the store returns asks again through
+  /// [_handleAccountChange].
+  Future<void> restore() async {
+    if (!state.canBuy) return;
+    emit(
+      state.copyWith(
+        status: ConfirmationPurchaseStatus.restoring,
+        clearFailure: true,
+      ),
+    );
+    try {
+      await _repository.restorePurchases();
+      if (!emitIfOpen(state.copyWith(status: _restingStatus))) return;
+      await _readAccess(refresh: true);
+    } on EntitlementException catch (error) {
+      emitIfOpen(
+        state.copyWith(status: _restingStatus, failure: _storeFailure(error)),
+      );
+    } on Object catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(
+        Reportable(error, context: ConfirmationPurchaseReportableSites.restore),
+        stackTrace,
+      );
+      emit(
+        state.copyWith(
+          status: _restingStatus,
+          failure: ConfirmationPurchaseFailure.unknown,
+        ),
+      );
+    }
+  }
+
+  /// Dismisses the failure banner.
+  void dismissError() => emit(state.copyWith(clearFailure: true));
+
+  Future<void> _loadProduct() async {
+    try {
+      final products = await _repository.validator.fetchConfirmationProducts();
+      emitIfOpen(
+        state.copyWith(
+          status: products.isEmpty
+              ? ConfirmationPurchaseStatus.unavailable
+              : ConfirmationPurchaseStatus.ready,
+          product: products.firstOrNull,
+        ),
+      );
+    } on EntitlementException catch (error) {
+      Log.info(
+        'Divine Confirmation is unavailable from the store '
+        '(failure=${error.kind})',
+        name: 'ConfirmationPurchaseCubit',
+        category: LogCategory.system,
+      );
+      emitIfOpen(
+        state.copyWith(status: ConfirmationPurchaseStatus.unavailable),
+      );
+    } on Object catch (error, stackTrace) {
+      if (isClosed) return;
+      addError(
+        Reportable(
+          error,
+          context: ConfirmationPurchaseReportableSites.loadProduct,
+        ),
+        stackTrace,
+      );
+      emit(state.copyWith(status: ConfirmationPurchaseStatus.unavailable));
+    }
+  }
+
+  /// Reads access and takes the answer, returning it, or null when the read
+  /// failed, which keeps the last answer rather than turning a known "has"
+  /// back into an offer to buy.
+  ///
+  /// A "has" answer also ends a "not active yet" status: a received purchase
+  /// becomes [ConfirmationPurchaseStatus.success], and a Supporter's
+  /// included Confirmation shows as held.
+  Future<ConfirmationAccess?> _readAccess({required bool refresh}) async {
+    final ConfirmationAccess access;
+    try {
+      access = await _readConfirmationAccess(refresh: refresh);
+    } on Object catch (error) {
+      // Only the type: a signer's message can name the account.
+      Log.warning(
+        'Confirmation access read failed: ${error.runtimeType}',
+        name: 'ConfirmationPurchaseCubit',
+        category: LogCategory.system,
+      );
+      return null;
+    }
+    final status = access == ConfirmationAccess.has
+        ? switch (state.status) {
+            ConfirmationPurchaseStatus.receivedNotActive =>
+              ConfirmationPurchaseStatus.success,
+            ConfirmationPurchaseStatus.includedNotActive => _restingStatus,
+            _ => null,
+          }
+        : null;
+    emitIfOpen(state.copyWith(access: access, status: status));
+    return access;
+  }
+
+  /// A claim landed (a restore's or a renewal's) or the account was
+  /// refreshed, either of which may change Confirmation. A checkout refreshes
+  /// the account as it starts, and ends through [_handleSettled], so it
+  /// doesn't ask here.
+  void _handleAccountChange(SupporterEntitlement _) {
+    if (isClosed ||
+        state.inCheckout ||
+        state.status == ConfirmationPurchaseStatus.success) {
+      return;
+    }
+    unawaited(_readAccess(refresh: true));
+  }
+
+  /// Only this screen's checkout: a restore reports each restored purchase
+  /// as confirming too.
+  void _handleLifecycle(EntitlementLifecycle lifecycle) {
+    if (!state.inCheckout) return;
+    emitIfOpen(
+      state.copyWith(
+        status: lifecycle == EntitlementLifecycle.pending
+            ? ConfirmationPurchaseStatus.pending
+            : ConfirmationPurchaseStatus.confirming,
+      ),
+    );
+  }
+
+  /// divine-supporters accepted the checkout's claim. The value is the
+  /// Supporter entitlement, which says nothing about Confirmation, so the
+  /// checkout stays confirming until the verifier answers.
+  Future<void> _handleSettled(SupporterEntitlement _) async {
+    if (!state.inCheckout) return;
+    emitIfOpen(
+      state.copyWith(
+        status: ConfirmationPurchaseStatus.confirming,
+        clearFailure: true,
+      ),
+    );
+    final access = await _readAccess(refresh: true);
+    if (isClosed || state.status != ConfirmationPurchaseStatus.confirming) {
+      return;
+    }
+    emit(
+      state.copyWith(
+        status: access == ConfirmationAccess.has
+            ? ConfirmationPurchaseStatus.success
+            : ConfirmationPurchaseStatus.receivedNotActive,
+      ),
+    );
+  }
+
+  /// A claim divine-supporters refused, or a store failure, from a checkout
+  /// or a restore.
+  void _handleUpdateError(Object error, StackTrace stackTrace) {
+    if (isClosed) return;
+    final failure = switch (error) {
+      SupporterApiException(kind: SupporterApiFailureKind.ownershipConflict) =>
+        ConfirmationPurchaseFailure.ownershipConflict,
+      SupporterApiException(statusCode: 400) =>
+        ConfirmationPurchaseFailure.refused,
+      SupporterApiException() => ConfirmationPurchaseFailure.notConfirmed,
+      EntitlementException() => _storeFailure(error),
+      _ => null,
+    };
+    if (failure == null) {
+      addError(
+        Reportable(
+          error,
+          context: ConfirmationPurchaseReportableSites.purchaseUpdate,
+        ),
+        stackTrace,
+      );
+    }
+    emit(
+      state.copyWith(
+        status: state.inCheckout ? _restingStatus : null,
+        failure: failure ?? ConfirmationPurchaseFailure.unknown,
+      ),
+    );
+  }
+
+  void _endCheckout(ConfirmationPurchaseFailure failure) {
+    emitIfOpen(state.copyWith(status: _restingStatus, failure: failure));
+  }
+
+  ConfirmationPurchaseStatus get _restingStatus => state.product == null
+      ? ConfirmationPurchaseStatus.unavailable
+      : ConfirmationPurchaseStatus.ready;
+
+  static ConfirmationPurchaseFailure _storeFailure(
+    EntitlementException error,
+  ) => switch (error) {
+    PurchaseFailedException(responseCode: 'cancelled') =>
+      ConfirmationPurchaseFailure.cancelled,
+    PurchaseFailedException() => ConfirmationPurchaseFailure.purchaseFailed,
+    StoreUnavailableException() => ConfirmationPurchaseFailure.storeUnavailable,
+    PurchasePendingException() => ConfirmationPurchaseFailure.purchasePending,
+    RestoreFailedException() => ConfirmationPurchaseFailure.restoreFailed,
+  };
+
+  @override
+  Future<void> close() async {
+    final cancels = [
+      _changesSub?.cancel(),
+      _lifecycleSub?.cancel(),
+      _settledSub?.cancel(),
+    ];
+    await super.close();
+    await Future.wait(cancels.nonNulls);
+  }
+}

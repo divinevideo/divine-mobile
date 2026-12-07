@@ -26824,35 +26824,71 @@ abstract class AppLocalizations {
   /// **'Link accounts by signing in'**
   String get verifyConfirmationIncludedSignIn;
 
-  /// Label of the disabled buy button on the Divine Confirmation screen, shown because it cannot be bought yet. Placeholder until #8278.
+  /// Shown on the Divine Confirmation screen in place of the buy button when the store has no Divine Confirmation product to sell on this device or storefront.
   ///
   /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get verifyConfirmationComingSoon;
+  /// **'Divine Confirmation isn\'t available to buy here yet.'**
+  String get verifyConfirmationUnavailable;
 
-  /// Small print at the bottom of the Divine Confirmation screen. Placeholder until #8278.
+  /// Status note on the Divine Confirmation screen after the store finishes a purchase, while Divine confirms it.
   ///
   /// In en, this message translates to:
-  /// **'Details will appear here when Divine Confirmation is ready.'**
-  String get verifyConfirmationSmallPrint;
+  /// **'Confirming your purchase…'**
+  String get verifyConfirmationPurchaseConfirming;
+
+  /// Shown on the Divine Confirmation screen in place of the buy button when the person already has Divine Confirmation. A Back button follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'You already have Divine Confirmation.'**
+  String get verifyConfirmationAlreadyHave;
+
+  /// Message shown briefly after Divine confirms a Divine Confirmation purchase, as the app returns to the screen the person came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase complete. Thanks for getting Divine Confirmation!'**
+  String get verifyConfirmationPurchased;
+
+  /// Error on the Divine Confirmation screen when the store completed a purchase but Divine could not be reached to accept it (a server error or a dropped connection). The person may have been charged, so it points them to the Restore purchases button rather than buying again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your purchase went through, but Divine couldn\'t confirm it yet. Try Restore purchases in a little while.'**
+  String get verifyConfirmationErrorNotConfirmed;
+
+  /// Error on the Divine Confirmation screen when Divine could not be reached before the store's checkout opened, so nothing was bought.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine can\'t take this purchase right now. You weren\'t charged. Try again in a bit.'**
+  String get verifyConfirmationErrorServiceUnavailable;
+
+  /// Error on the Divine Confirmation screen when the App Store or Google Play fails a request to restore earlier purchases.
+  ///
+  /// In en, this message translates to:
+  /// **'The store couldn\'t restore your purchases. Try again in a bit.'**
+  String get verifyConfirmationErrorRestoreFailed;
+
+  /// Error on the Divine Confirmation screen when the store completed a purchase but Divine refused it, for example a product it does not sell yet. Trying again gives the same answer, so it points the person to support.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine couldn\'t accept this purchase. Please contact support so we can sort it out.'**
+  String get verifyConfirmationErrorRefused;
+
+  /// Shown on the Divine Confirmation screen after Divine accepted a purchase but the account does not show Divine Confirmation yet. A Back button follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Try again in a little while, or contact support if it doesn\'t switch on.'**
+  String get verifyConfirmationReceivedNotActive;
+
+  /// Shown on the Divine Confirmation screen when a Supporter tries to buy Divine Confirmation, which their membership includes, but the account does not show it yet. Nothing is charged. A Back button follows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Supporter membership includes Divine Confirmation, but it isn\'t active yet. Try again in a little while, or contact support if it doesn\'t switch on.'**
+  String get verifyConfirmationIncludedNotActive;
 
   /// Shown in place of a button that would buy Divine Confirmation when this build cannot be billed by a store: on the Divine Confirmation screen, on the link-an-account screen, in the sheet shown when a sign-in link is refused for Divine Confirmation, and under a linked account on the verify dashboard in place of the Renew Confirmation button. Placeholder until #8278.
   ///
   /// In en, this message translates to:
   /// **'Divine Confirmation is available in the App Store and Google Play versions of Divine.'**
   String get verifyConfirmationStoreOnly;
-
-  /// Screen reader label for the disabled buy button on the Divine Confirmation screen. Placeholder until #8278.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine Confirmation, coming soon, unavailable'**
-  String get verifyConfirmationBuySemantic;
-
-  /// Screen reader label for the disabled restore link on the Divine Confirmation screen. Placeholder until #8278.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore purchases, unavailable'**
-  String get verifyConfirmationRestoreSemantic;
 
   /// Title of the card on the link-an-account screen that takes the place of the sign-in button when linking by signing in needs Divine Confirmation and the person doesn't have it. Placeholder until #8278.
   ///

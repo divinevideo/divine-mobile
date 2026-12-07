@@ -11,6 +11,8 @@ import 'package:iap_repository/src/entitlement_validator.dart';
 import 'package:iap_repository/src/exceptions.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:in_app_purchase_storekit/in_app_purchase_storekit.dart';
+import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:models/models.dart';
 
 /// The store product IDs Divine treats as supporter tiers, each with the
@@ -35,6 +37,21 @@ const Map<String, SupporterBillingPeriod> supporterProducts =
 /// The product ids in [supporterProducts], in display order.
 @visibleForTesting
 Set<String> get supporterProductIds => supporterProducts.keys.toSet();
+
+// TODO(confirmation): provisional id (#8278). Neither store has a Divine
+// Confirmation product yet, and its id and packaging are still open
+// (divinevideo/divine-supporters#22), so the store reports it as not found
+// and the purchase screen shows it as unavailable until one exists.
+/// The store product IDs Divine sells Divine Confirmation under.
+///
+/// Kept apart from [supporterProducts] so the Supporter screen never lists
+/// it as a plan; [InAppPurchaseValidator.fetchConfirmationProducts] asks for
+/// these alone. Unlike the supporter plans, the billing period comes from
+/// the store's own product details.
+@visibleForTesting
+const Set<String> confirmationProductIds = <String>{
+  'divine.confirmation.annual',
+};
 
 /// The error StoreKit raises, instead of opening checkout, while the same
 /// product still has an unfinished transaction.
@@ -211,13 +228,19 @@ class InAppPurchaseValidator implements EntitlementValidator {
   Future<bool> get isAvailable => _store.isAvailable();
 
   @override
-  Future<List<SupporterTier>> fetchProducts() async {
+  Future<List<SupporterTier>> fetchProducts() => _fetchTiers(_productIds);
+
+  @override
+  Future<List<SupporterTier>> fetchConfirmationProducts() =>
+      _fetchTiers(confirmationProductIds);
+
+  Future<List<SupporterTier>> _fetchTiers(Set<String> productIds) async {
     if (!await _store.isAvailable()) {
       throw const StoreUnavailableException();
     }
-    if (_productIds.isEmpty) return const <SupporterTier>[];
-    final response = await _store.queryProductDetails(_productIds);
-    final displayOrder = _productIds.toList();
+    if (productIds.isEmpty) return const <SupporterTier>[];
+    final response = await _store.queryProductDetails(productIds);
+    final displayOrder = productIds.toList();
     return response.productDetails.map(_tierFromProduct).toList()..sort(
       (a, b) => displayOrder
           .indexOf(a.productId)
@@ -231,8 +254,52 @@ class InAppPurchaseValidator implements EntitlementValidator {
     price: product.price,
     currencyCode: product.currencyCode,
     description: product.description,
-    billingPeriod: supporterProducts[product.id],
+    billingPeriod:
+        supporterProducts[product.id] ??
+        (confirmationProductIds.contains(product.id)
+            ? _storeBillingPeriod(product)
+            : null),
   );
+
+  /// The renewal period the store reports for [product], or null when it
+  /// reports none Divine can name, so the label shows no period rather than
+  /// a guess. StoreKit 1 product details carry none here: the app never
+  /// re-enables StoreKit 1 over the plugin's StoreKit 2 default.
+  SupporterBillingPeriod? _storeBillingPeriod(ProductDetails product) {
+    return switch (product) {
+      AppStoreProduct2Details(:final sk2Product) => switch (sk2Product
+          .subscription
+          ?.subscriptionPeriod) {
+        SK2SubscriptionPeriod(
+          value: 1,
+          unit: SK2SubscriptionPeriodUnit.month,
+        ) =>
+          SupporterBillingPeriod.monthly,
+        SK2SubscriptionPeriod(value: 1, unit: SK2SubscriptionPeriodUnit.year) =>
+          SupporterBillingPeriod.annual,
+        _ => null,
+      },
+      GooglePlayProductDetails() => _playBillingPeriod(product),
+      _ => null,
+    };
+  }
+
+  /// Play lists one product details per offer and prices it from the offer's
+  /// first pricing phase, so a period is named only when that phase is the
+  /// whole offer. Behind an introductory phase, no one period fits the price
+  /// shown.
+  SupporterBillingPeriod? _playBillingPeriod(GooglePlayProductDetails product) {
+    final index = product.subscriptionIndex;
+    final offers = product.productDetails.subscriptionOfferDetails;
+    if (index == null || offers == null || index >= offers.length) return null;
+    final phases = offers[index].pricingPhases;
+    if (phases.length != 1) return null;
+    return switch (phases.single.billingPeriod) {
+      'P1M' => SupporterBillingPeriod.monthly,
+      'P1Y' => SupporterBillingPeriod.annual,
+      _ => null,
+    };
+  }
 
   /// Google Play appends the app name to a product's title ("Divine Supporter
   /// (Divine)"); its `name` is the plan alone. StoreKit titles carry no suffix.

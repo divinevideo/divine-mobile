@@ -1,0 +1,142 @@
+// ABOUTME: State for the Divine Confirmation purchase screen: the store
+// ABOUTME: product, where checkout or restore stands, and the access answer.
+
+part of 'confirmation_purchase_cubit.dart';
+
+/// Where the Divine Confirmation purchase screen stands.
+enum ConfirmationPurchaseStatus {
+  /// Asking the store for the Confirmation product.
+  loading,
+
+  /// Nothing to buy: no store can bill this build, or the store has no
+  /// Confirmation product.
+  unavailable,
+
+  /// The product is loaded and can be bought.
+  ready,
+
+  /// Opening the store's checkout, or waiting on it.
+  purchasing,
+
+  /// The store is waiting for approval or for payment to settle.
+  pending,
+
+  /// The store finished; Divine is confirming the purchase.
+  confirming,
+
+  /// Restoring earlier purchases.
+  restoring,
+
+  /// Divine accepted the purchase and the verifier confirms Confirmation.
+  success,
+
+  /// Divine accepted the purchase, but the verifier doesn't confirm
+  /// Confirmation yet. A later "has" answer turns this into [success].
+  receivedNotActive,
+
+  /// Checkout ended without opening the store because the account is a
+  /// Supporter, taken to include Confirmation (see the TODO in
+  /// [ConfirmationPurchaseCubit.buy]), but the verifier doesn't confirm it
+  /// yet. Nothing is offered to buy; a later "has" answer clears it.
+  includedNotActive,
+}
+
+/// Why a checkout or restore ended without Confirmation.
+enum ConfirmationPurchaseFailure {
+  /// The user closed the store's checkout.
+  cancelled,
+
+  /// The store failed the purchase.
+  purchaseFailed,
+
+  /// The store became unavailable.
+  storeUnavailable,
+
+  /// The store still holds an unfinished purchase of the product.
+  purchasePending,
+
+  /// The store purchase belongs to another Divine account.
+  ownershipConflict,
+
+  /// Divine couldn't be reached before the store opened, so nothing was
+  /// charged.
+  serviceUnavailable,
+
+  /// The store took the purchase, but Divine couldn't be reached to accept
+  /// it (a 5xx or a dropped connection). Restoring later can still claim it.
+  notConfirmed,
+
+  /// The store took the purchase, but Divine refused it (a 400, such as a
+  /// product it doesn't accept). The store's redelivery replays the same
+  /// refusal, so it points to support.
+  refused,
+
+  /// The store failed the restore.
+  restoreFailed,
+
+  /// A failure outside the store and Divine contracts.
+  unknown,
+}
+
+/// State of [ConfirmationPurchaseCubit].
+class ConfirmationPurchaseState extends Equatable {
+  /// Creates a [ConfirmationPurchaseState].
+  const ConfirmationPurchaseState({
+    this.status = ConfirmationPurchaseStatus.loading,
+    this.product,
+    this.access = ConfirmationAccess.unknown,
+    this.failure,
+  });
+
+  /// Where the screen stands.
+  final ConfirmationPurchaseStatus status;
+
+  /// The store's Confirmation product, with its localized price, or null
+  /// when there is none to buy.
+  final SupporterTier? product;
+
+  /// The verifier's latest answer on whether the user holds Confirmation.
+  final ConfirmationAccess access;
+
+  /// Why the last checkout or restore failed, until dismissed.
+  final ConfirmationPurchaseFailure? failure;
+
+  /// Whether a checkout is open, from tapping buy until Divine settles it
+  /// and the verifier answers.
+  bool get inCheckout =>
+      status == ConfirmationPurchaseStatus.purchasing ||
+      status == ConfirmationPurchaseStatus.pending ||
+      status == ConfirmationPurchaseStatus.confirming;
+
+  /// Whether the verifier says the user holds Confirmation.
+  ///
+  /// [ConfirmationAccess.unknown] is not holding it: unlike the upsell, which
+  /// stays hidden on a guess, this screen was opened to buy.
+  bool get hasConfirmation => access == ConfirmationAccess.has;
+
+  /// Whether the buy and restore controls work.
+  bool get canBuy =>
+      product != null &&
+      status == ConfirmationPurchaseStatus.ready &&
+      !hasConfirmation;
+
+  /// Returns a copy with the given fields replaced. [clearFailure] drops
+  /// [failure].
+  ConfirmationPurchaseState copyWith({
+    ConfirmationPurchaseStatus? status,
+    SupporterTier? product,
+    ConfirmationAccess? access,
+    ConfirmationPurchaseFailure? failure,
+    bool clearFailure = false,
+  }) {
+    return ConfirmationPurchaseState(
+      status: status ?? this.status,
+      product: product ?? this.product,
+      access: access ?? this.access,
+      failure: clearFailure ? null : failure ?? this.failure,
+    );
+  }
+
+  @override
+  List<Object?> get props => [status, product, access, failure];
+}
