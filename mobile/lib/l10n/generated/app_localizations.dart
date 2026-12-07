@@ -31268,7 +31268,7 @@ abstract class AppLocalizations {
   /// **'Your recap is unavailable.'**
   String get yearInReviewUnavailable;
 
-  /// No description provided for @yearInReviewThrough.
+  /// Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.
   ///
   /// In en, this message translates to:
   /// **'Through {date}'**
@@ -31280,7 +31280,7 @@ abstract class AppLocalizations {
   /// **'Include stats'**
   String get yearInReviewIncludeStats;
 
-  /// Heading for the creator’s highest-liked recap videos.
+  /// Heading above the creator’s videos ranked by likes, also drawn on the cover of the exported video. {count} is how many ranked videos follow (1 to 10).
   ///
   /// In en, this message translates to:
   /// **'{count, plural, one{Top {count} by likes} other{Top {count} by likes}}'**
@@ -31328,7 +31328,7 @@ abstract class AppLocalizations {
   /// **'Divines posted'**
   String get yearInReviewPosts;
 
-  /// No description provided for @yearInReviewViewersSince.
+  /// Label under the unique-viewer count on a stat card of the exported video, used when viewer tracking began after January 1. {date} is a localized medium date.
   ///
   /// In en, this message translates to:
   /// **'Unique viewers since {date}'**
