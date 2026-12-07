@@ -26,6 +26,7 @@ import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/providers/startup_performance_provider.dart';
+import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
@@ -110,6 +111,11 @@ class VideoFeedPage extends ConsumerWidget {
     final authService = ref.watch(authServiceProvider);
     final viewerPubkey = authService.currentPublicKeyHex;
     final sharedPreferences = ref.watch(sharedPreferencesProvider);
+    final tutorials = createOnboardingTutorialFeed(
+      videosRepository: () => ref.read(videosRepositoryProvider),
+      preferences: sharedPreferences,
+      viewerPubkey: viewerPubkey,
+    );
     final showDivineHostedOnly = ref
         .read(divineHostFilterServiceProvider)
         .showDivineHostedOnly;
@@ -149,6 +155,7 @@ class VideoFeedPage extends ConsumerWidget {
             create: (context) =>
                 VideoFeedBloc(
                   videosRepository: videosRepository,
+                  decorateClassicPage: tutorials.decorate,
                   removedIdsStream: videosRepository.removedVideoIds,
                   replacedVideosStream: videosRepository.replacedVideos,
                   removalRepositoryStream: ref.read(
@@ -163,6 +170,7 @@ class VideoFeedPage extends ConsumerWidget {
                           ref,
                           viewerPubkey,
                           isUnavailable: unavailabilityGate.isVideoBroken,
+                          decoratePage: tutorials.decorate,
                         )
                       : null,
                   createClassicSession: adaptiveClassicsEnabled
@@ -171,6 +179,7 @@ class VideoFeedPage extends ConsumerWidget {
                                 ref,
                                 viewerPubkey,
                                 isUnavailable: unavailabilityGate.isVideoBroken,
+                                decoratePage: tutorials.decorate,
                               )
                             : null
                       : null,
@@ -953,11 +962,13 @@ ClassicFeedSession _homeClassicSession(
   WidgetRef ref,
   String? viewerPubkey, {
   required bool Function(String videoId) isUnavailable,
+  required ClassicFeedPageDecorator decoratePage,
 }) {
   var analytics = ref.read(analyticsServiceProvider);
   bool isAdaptiveAllowed() =>
       ref.context.mounted && ref.read(adaptiveClassicsEnabledProvider);
   return ClassicFeedSession(
+    decoratePage: decoratePage,
     loadPage: (request) {
       final requestAnalytics = analytics;
       final contextId = requestAnalytics.privacyGeneration;

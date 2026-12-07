@@ -11,6 +11,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/src/home_feed_result.dart';
 import 'package:videos_repository/src/recommendation_session_seed.dart';
+import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 import 'package:videos_repository/src/video_merge_helpers.dart';
 
 /// Most recent outcomes a request carries as context.
@@ -71,6 +72,7 @@ class ClassicFeedSession {
   /// Creates an independent feed, optionally anchored on a selected classic.
   ClassicFeedSession({
     required ClassicRecommendationsLoader loadPage,
+    ClassicFeedPageDecorator? decoratePage,
     List<VideoEvent> initialVideos = const [],
     bool Function()? canPersonalize,
     Stream<ClassicFeedFeedback>? feedback,
@@ -81,6 +83,7 @@ class ClassicFeedSession {
     List<String> preferredLanguages = const [],
     String? viewerCountry,
   }) : _loadPage = loadPage,
+       _decoratePage = decoratePage,
        _canPersonalize = canPersonalize ?? _allowed,
        _filter = filter,
        _isUnavailable = isUnavailable,
@@ -108,6 +111,7 @@ class ClassicFeedSession {
   static bool _allowed() => true;
 
   final ClassicRecommendationsLoader _loadPage;
+  final ClassicFeedPageDecorator? _decoratePage;
   final bool Function() _canPersonalize;
   final List<VideoEvent> Function(List<VideoEvent>)? _filter;
   final bool Function(String videoId)? _isUnavailable;
@@ -425,19 +429,38 @@ class ClassicFeedSession {
     required bool replaceAll,
   }) async {
     try {
-      final result = await _loadPage(request);
+      var result = await _loadPage(request);
       if (_disposed || !_active || generation != _generation) {
         return _result(const []);
       }
       _adaptiveAvailable = !_revoked && result.recommendationPageCount > 0;
-      reapplyFilters();
-      final existing = state.videos;
-      final protectedCount = replaceAll
-          ? 0
-          : replaceTail && result.videos.isNotEmpty
-          ? min(existing.length, _furthestIndex + 1 + _stableVideosAhead)
-          : existing.length;
-      final preserved = existing.take(protectedCount);
+      final sourcePage = result;
+      late List<VideoEvent> existing;
+      late List<VideoEvent> preserved;
+      final decorate = _decoratePage;
+      while (true) {
+        reapplyFilters();
+        existing = state.videos;
+        final currentIndex = state.currentIndex;
+        final furthestIndex = _furthestIndex;
+        final protectedCount = replaceAll
+            ? 0
+            : replaceTail && sourcePage.videos.isNotEmpty
+            ? min(existing.length, furthestIndex + 1 + _stableVideosAhead)
+            : existing.length;
+        preserved = existing.take(protectedCount).toList();
+        if (decorate == null) break;
+        result = await decorate(sourcePage, preserved);
+        if (_disposed || !_active || generation != _generation) {
+          return _result(const []);
+        }
+        // Playback and policy remain live while tutorials are read.
+        if (identical(existing, state.videos) &&
+            currentIndex == state.currentIndex &&
+            furthestIndex == _furthestIndex) {
+          break;
+        }
+      }
       final keys = <String>{};
       final merged = <VideoEvent>[
         for (final video in [...preserved, ...result.videos])

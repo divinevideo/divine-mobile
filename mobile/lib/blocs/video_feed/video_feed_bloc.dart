@@ -59,6 +59,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     required FollowRepository followRepository,
     required CuratedListRepository curatedListRepository,
     ClassicFeedSession? classicSession,
+    ClassicFeedPageDecorator? decorateClassicPage,
     ClassicFeedSession? Function()? createClassicSession,
     Stream<bool>? adaptiveClassicsEnabledStream,
     bool Function()? isAdaptiveClassicsAllowed,
@@ -91,6 +92,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   }) : _videosRepository = videosRepository,
        _removalRepository = videosRepository,
        _createClassicSession = createClassicSession,
+       _decorateClassicPage = decorateClassicPage,
        _isAdaptiveClassicsAllowedCallback = isAdaptiveClassicsAllowed,
        _adaptiveClassicsEnabled = classicSession != null,
        _followRepository = followRepository,
@@ -235,6 +237,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   int _removalGeneration = 0;
   final _pendingRemovalCancellations = <Future<void>>{};
   ClassicFeedSession? _classicSession;
+  final ClassicFeedPageDecorator? _decorateClassicPage;
   final ClassicFeedSession? Function()? _createClassicSession;
   final bool Function()? _isAdaptiveClassicsAllowedCallback;
   StreamSubscription<ClassicFeedSessionState>? _classicSessionSubscription;
@@ -2270,10 +2273,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         fetchedClassicSession = _classicSession;
         result = fetchedClassicSession != null
             ? await fetchedClassicSession.loadInitial(refresh: skipCache)
-            : await _videosRepository.getClassicVideos(
-                skipCache: skipCache,
-                archiveOnly: true,
-              );
+            : await _fetchClassicPage(skipCache: skipCache);
         if (!canEmit()) return;
       }
 
@@ -2651,12 +2651,31 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     // `revalidate` does not either: the adaptive session keeps its own queue,
     // and the archive-only path's 15-minute first-page cache exists so
     // re-entry resumes the same opening.
-    VideoFeedSourceType.classic => _videosRepository.getClassicVideos(
+    VideoFeedSourceType.classic => _fetchClassicPage(
       cursor: paginationCursor,
       skipCache: skipCache,
-      archiveOnly: true,
     ),
   };
+
+  Future<HomeFeedResult> _fetchClassicPage({
+    String? cursor,
+    bool skipCache = false,
+  }) async {
+    final page = await _videosRepository.getClassicVideos(
+      cursor: cursor,
+      skipCache: skipCache,
+      archiveOnly: true,
+    );
+    final decorate = _decorateClassicPage;
+    if (decorate == null) return page;
+    final decorated = await decorate(
+      page,
+      cursor == null ? const [] : state.videos,
+    );
+    return decorated.withVideos(
+      _removalRepository.applyContentPreferences(decorated.videos),
+    );
+  }
 
   Future<HomeFeedResult> _fetchHashtagVideos(
     String hashtag, {

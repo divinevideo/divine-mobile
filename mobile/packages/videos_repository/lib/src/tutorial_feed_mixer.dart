@@ -1,0 +1,89 @@
+// ABOUTME: Adds filtered tutorials to a new viewer's Classics feed pages.
+
+import 'package:models/models.dart';
+import 'package:unified_logger/unified_logger.dart';
+import 'package:videos_repository/src/home_feed_result.dart';
+
+/// Decorates a Classics page with knowledge of the retained playback prefix.
+typedef ClassicFeedPageDecorator =
+    Future<HomeFeedResult> Function(
+      HomeFeedResult page,
+      List<VideoEvent> precedingVideos,
+    );
+
+/// Mixes tutorials without changing the Classics source or its pagination.
+///
+/// The owner supplies current enrollment and filtered, unwatched tutorials.
+/// Retained videos are used for spacing and logical deduplication, including
+/// when an adaptive session replaces only its unplayed tail.
+class TutorialFeedMixer {
+  /// Creates a Home-scoped mixer using the current account's policy.
+  const TutorialFeedMixer({
+    required bool Function() isEnabled,
+    required bool Function(VideoEvent) isTutorial,
+    required Future<List<VideoEvent>> Function() loadTutorials,
+    List<VideoEvent> Function(List<VideoEvent>)? filterVideos,
+  }) : _isEnabled = isEnabled,
+       _isTutorial = isTutorial,
+       _loadTutorials = loadTutorials,
+       _filterVideos = filterVideos ?? _identity;
+
+  static List<VideoEvent> _identity(List<VideoEvent> videos) => videos;
+
+  static const _classicsPerTutorial = 5;
+  final List<VideoEvent> Function(List<VideoEvent>) _filterVideos;
+  final bool Function() _isEnabled;
+  final bool Function(VideoEvent) _isTutorial;
+  final Future<List<VideoEvent>> Function() _loadTutorials;
+
+  /// Inserts one tutorial after every five classics, preserving page metadata.
+  Future<HomeFeedResult> decorate(
+    HomeFeedResult page, [
+    List<VideoEvent> precedingVideos = const [],
+  ]) async {
+    if (!_isEnabled() || page.videos.isEmpty) return page;
+    var classics =
+        precedingVideos.reversed
+            .takeWhile(
+              (video) => !_isTutorial(video),
+            )
+            .length %
+        _classicsPerTutorial;
+    if (classics + page.videos.length < _classicsPerTutorial) return page;
+
+    final List<VideoEvent> tutorials;
+    try {
+      tutorials = await _loadTutorials();
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        'Could not load starter tutorials; keeping Classics',
+        name: 'TutorialFeedMixer',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return page;
+    }
+    if (!_isEnabled()) return page;
+    final keys = {for (final video in precedingVideos) video.feedDedupKey};
+    final fresh = _filterVideos(
+      page.videos,
+    ).where((video) => keys.add(video.feedDedupKey)).toList();
+    final candidates = tutorials
+        .where(
+          (video) => video.videoUrl != null && keys.add(video.feedDedupKey),
+        )
+        .iterator;
+    final mixed = <VideoEvent>[];
+    for (final video in fresh) {
+      mixed.add(video);
+      if (_isTutorial(video)) {
+        classics = 0;
+      } else if (++classics == _classicsPerTutorial) {
+        classics = 0;
+        if (candidates.moveNext()) mixed.add(candidates.current);
+      }
+    }
+    return page.withVideos(mixed);
+  }
+}

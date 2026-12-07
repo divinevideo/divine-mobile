@@ -125,6 +125,7 @@ void main() {
 
       VideoFeedBloc buildBloc({
         Duration autoRefreshMinInterval = Duration.zero,
+        ClassicFeedPageDecorator? decorateClassicPage,
       }) => VideoFeedBloc(
         videosRepository: videosRepository,
         followRepository: followRepository,
@@ -132,7 +133,75 @@ void main() {
         feedTuningRepository: feedTuningRepository,
         homeFeedCache: homeFeedCache,
         autoRefreshMinInterval: autoRefreshMinInterval,
+        decorateClassicPage: decorateClassicPage,
       );
+
+      test('mixes tutorials through archive Home pagination only', () async {
+        final tutorial = _video('a' * 64);
+        final nextTutorial = _video('b' * 64);
+        final first = List.generate(5, (index) => _video('classic-$index'));
+        final next = List.generate(5, (index) => _video('next-$index'));
+        when(
+          () => videosRepository.getClassicVideos(
+            cursor: any(named: 'cursor'),
+            skipCache: any(named: 'skipCache'),
+            archiveOnly: true,
+          ),
+        ).thenAnswer(
+          (call) async => HomeFeedResult(
+            videos: call.namedArguments[#cursor] == null ? first : next,
+            paginationCursor: call.namedArguments[#cursor] == null
+                ? 'next'
+                : null,
+            hasMore: call.namedArguments[#cursor] == null,
+          ),
+        );
+        final mixer = TutorialFeedMixer(
+          isEnabled: () => true,
+          isTutorial: (video) =>
+              [tutorial.id, nextTutorial.id].contains(video.id),
+          loadTutorials: () async => [tutorial, nextTutorial],
+        );
+        final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+        addTearDown(bloc.close);
+        bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+        await pumpEventQueue();
+        expect(bloc.state.videos, [...first, tutorial]);
+        bloc.add(const VideoFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(bloc.state.videos, [...first, tutorial, ...next, nextTutorial]);
+        expect(bloc.state.hasMore, isFalse);
+        bloc.add(const VideoFeedModeChanged(FeedMode.latest));
+        await pumpEventQueue();
+        expect(bloc.state.videos, [_video('fresh')]);
+      });
+
+      test('rechecks block policy after waiting for tutorials', () async {
+        final entered = Completer<void>();
+        final ready = Completer<void>();
+        var blocked = false;
+        when(() => videosRepository.applyContentPreferences(any())).thenAnswer(
+          (call) => blocked
+              ? <VideoEvent>[]
+              : call.positionalArguments.single as List<VideoEvent>,
+        );
+        final bloc = buildBloc(
+          decorateClassicPage: (page, preceding) async {
+            entered.complete();
+            await ready.future;
+            return page;
+          },
+        );
+        addTearDown(bloc.close);
+        bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+        await entered.future;
+        blocked = true;
+        bloc.add(VideoFeedBlocklistChanged(blockedPubkey: _video('c').pubkey));
+        await pumpEventQueue();
+        ready.complete();
+        await pumpEventQueue();
+        expect(bloc.state.videos, isEmpty);
+      });
 
       test('Home tab return reopens New even after a recent load', () async {
         final watched = _video('a' * 64).copyWith(createdAt: 2000);

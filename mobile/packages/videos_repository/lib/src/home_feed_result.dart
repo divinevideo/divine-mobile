@@ -67,6 +67,19 @@ class HomeFeedResult extends Equatable {
   /// Following-feed pages fetched across REST or relay fallback.
   final int followingPageCount;
 
+  /// Replaces the visible videos while retaining upstream pagination metadata.
+  HomeFeedResult withVideos(List<VideoEvent> videos) => HomeFeedResult(
+    videos: videos,
+    videoListSources: videoListSources,
+    listOnlyVideoIds: listOnlyVideoIds,
+    consumedItemCount: consumedItemCount,
+    nextCursor: nextCursor,
+    paginationCursor: paginationCursor,
+    hasMore: hasMore,
+    recommendationPageCount: recommendationPageCount,
+    followingPageCount: followingPageCount,
+  );
+
   @override
   List<Object?> get props => [
     videos,
