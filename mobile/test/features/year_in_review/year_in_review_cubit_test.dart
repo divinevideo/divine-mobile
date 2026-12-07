@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:bloc/bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show soundCreditPrefix;
+import 'package:models/models.dart'
+    show AudioEvent, VineSound, soundCreditLine, soundCreditPrefix;
 import 'package:nostr_sdk/nostr_sdk.dart' show Nip19;
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/features/year_in_review/year_in_review_cubit.dart';
@@ -36,6 +37,21 @@ const _request = YearInReviewRenderRequest(
   clips: [],
 );
 
+Future<Map<String, VineSound>> _noManifest() =>
+    throw StateError('unexpected manifest read');
+
+final _yay = VineSound.fromJson(const {
+  'id': 'freesound_yay',
+  'title': 'YAY!',
+  'assetPath': 'assets/sounds/yay.mp3',
+  'durationMs': 4762,
+  'artist': 'IFartInUrGeneralDirection',
+  'license': 'CC BY 4.0',
+  'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/',
+  'sourceUrl':
+      'https://freesound.org/people/IFartInUrGeneralDirection/sounds/61691/',
+});
+
 void main() {
   group(YearInReviewCubit, () {
     test(
@@ -55,6 +71,7 @@ void main() {
           repository: repository,
           render: (_) async => YearInReviewRender(file: file),
           cancelRender: () async {},
+          loadManifestSounds: _noManifest,
           publish: (output, title, caption, stats) async {
             expect(output, file);
             expect(stats, recap);
@@ -102,6 +119,7 @@ void main() {
             soundCredits: [kept, reference],
           ),
           cancelRender: () async {},
+          loadManifestSounds: _noManifest,
           publish: (_, _, caption, _) async {
             captions.add(caption);
             return Uri.parse('https://divine.video/video/recap');
@@ -158,6 +176,7 @@ void main() {
         repository: repository,
         render: (_) async => YearInReviewRender(file: file),
         cancelRender: () async {},
+        loadManifestSounds: _noManifest,
         publish: (_, _, _, _) async => throw failure,
       );
       addTearDown(cubit.close);
@@ -188,6 +207,7 @@ void main() {
         repository: repository,
         render: (_) => pending.future,
         cancelRender: () async => cancelled = true,
+        loadManifestSounds: _noManifest,
         publish: (_, _, _, _) async =>
             throw StateError('unexpected publication'),
       );
@@ -218,6 +238,7 @@ void main() {
           repository: repository,
           render: (_) async => throw StateError('unexpected render'),
           cancelRender: () async {},
+          loadManifestSounds: _noManifest,
           publish: (_, _, _, _) async =>
               throw StateError('unexpected publication'),
         );
@@ -249,6 +270,7 @@ void main() {
             YearInReviewRenderFailure.source,
           ),
           cancelRender: () async {},
+          loadManifestSounds: _noManifest,
           publish: (_, _, _, _) async =>
               throw StateError('unexpected publication'),
         );
@@ -261,6 +283,131 @@ void main() {
         expect(cubit.state.failure, YearInReviewFailure.render);
         expect(cubit.state.file, isNull);
         expect(cubit.state.isBusy, isFalse);
+      });
+
+      group('bundled sound credits', () {
+        YearInReviewRenderClip clip(
+          String url, {
+          bool includeAudio = true,
+          String? bundledSoundId,
+          List<String> soundCredits = const [],
+        }) => YearInReviewRenderClip(
+          url: Uri.parse(url),
+          title: url,
+          includeAudio: includeAudio,
+          bundledSoundId: bundledSoundId,
+          soundCredits: soundCredits,
+        );
+
+        Future<YearInReviewCubit> loaded({
+          required Future<Map<String, VineSound>> Function() manifest,
+          required List<YearInReviewRenderRequest> renders,
+        }) async {
+          final repository = _Repository();
+          when(
+            () => repository.load(owner: _owner, year: 2026),
+          ).thenAnswer((_) async => _recap());
+          final cubit = YearInReviewCubit(
+            owner: _owner,
+            repository: repository,
+            render: (request) async {
+              renders.add(request);
+              return YearInReviewRender(
+                file: File('${Directory.systemTemp.path}/never_created.mp4'),
+              );
+            },
+            cancelRender: () async {},
+            loadManifestSounds: manifest,
+            publish: (_, _, _, _) async =>
+                throw StateError('unexpected publication'),
+          );
+          addTearDown(cubit.close);
+          await cubit.load();
+          return cubit;
+        }
+
+        test('adds the manifest credit to audible clips only', () async {
+          final renders = <YearInReviewRenderRequest>[];
+          final cubit = await loaded(
+            manifest: () async => {_yay.id: _yay},
+            renders: renders,
+          );
+          final yayLine = soundCreditLine(AudioEvent.fromBundledSound(_yay))!;
+
+          await cubit.render(
+            _request.withClips([
+              clip('https://a', bundledSoundId: _yay.id),
+              clip(
+                'https://b',
+                bundledSoundId: _yay.id,
+                soundCredits: [yayLine],
+              ),
+              clip('https://c', bundledSoundId: _yay.id, includeAudio: false),
+              clip('https://d', bundledSoundId: 'not_in_manifest'),
+            ]),
+          );
+
+          expect(
+            [for (final clip in renders.single.clips) clip.soundCredits],
+            [
+              [yayLine],
+              [yayLine],
+              isEmpty,
+              isEmpty,
+            ],
+          );
+          expect(renders.single.title, _request.title);
+        });
+
+        test('fails the render when the manifest cannot be read', () async {
+          final renders = <YearInReviewRenderRequest>[];
+          final cubit = await loaded(
+            manifest: () async => throw const FormatException('broken'),
+            renders: renders,
+          );
+
+          await cubit.render(
+            _request.withClips([clip('https://a', bundledSoundId: _yay.id)]),
+          );
+
+          expect(renders, isEmpty);
+          expect(cubit.state.failure, YearInReviewFailure.render);
+          expect(cubit.state.isBusy, isFalse);
+        });
+
+        test('is busy before reading the manifest', () async {
+          final manifest = Completer<Map<String, VineSound>>();
+          final renders = <YearInReviewRenderRequest>[];
+          final cubit = await loaded(
+            manifest: () => manifest.future,
+            renders: renders,
+          );
+
+          final first = cubit.render(
+            _request.withClips([clip('https://a', bundledSoundId: _yay.id)]),
+          );
+          expect(cubit.state.operation, YearInReviewOperation.rendering);
+          await cubit.render(_request);
+          manifest.complete({_yay.id: _yay});
+          await first;
+
+          expect(renders, hasLength(1));
+        });
+
+        test('does not read the manifest without a bundled sound', () async {
+          final renders = <YearInReviewRenderRequest>[];
+          final cubit = await loaded(manifest: _noManifest, renders: renders);
+
+          await cubit.render(
+            _request.withClips([
+              clip('https://a'),
+              clip('https://b', bundledSoundId: _yay.id, includeAudio: false),
+            ]),
+          );
+
+          expect(cubit.state.failure, isNull);
+          expect(renders, hasLength(1));
+        });
       });
     });
 
@@ -279,6 +426,7 @@ void main() {
           repository: repository,
           render: (_) async => YearInReviewRender(file: file),
           cancelRender: () async {},
+          loadManifestSounds: _noManifest,
           publish: (_, _, _, _) => pending.future,
         );
         await cubit.load();
@@ -325,6 +473,7 @@ void main() {
             repository: repository,
             render: (_) async => YearInReviewRender(file: file),
             cancelRender: () async {},
+            loadManifestSounds: _noManifest,
             publish: (_, _, _, _) => pending.future,
           );
           await cubit.load();
@@ -355,6 +504,7 @@ void main() {
           repository: repository,
           render: (_) async => throw StateError('unexpected render'),
           cancelRender: () async {},
+          loadManifestSounds: _noManifest,
           publish: (_, _, _, _) async =>
               throw StateError('unexpected publication'),
         );
@@ -380,6 +530,7 @@ void main() {
             repository: repository,
             render: (_) async => throw StateError('unexpected render'),
             cancelRender: () async {},
+            loadManifestSounds: _noManifest,
             publish: (_, _, _, _) async =>
                 throw StateError('unexpected publication'),
           );
