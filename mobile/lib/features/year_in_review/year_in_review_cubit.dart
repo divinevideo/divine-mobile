@@ -22,12 +22,16 @@ class YearInReviewState {
     this.recap,
     this.file,
     this.published,
+    this.soundCredits = const [],
     this.operation = YearInReviewOperation.idle,
     this.failure,
   });
 
   final YearInReviewRecap? recap;
   final File? file;
+
+  /// Sound credits of the clips [file] actually contains.
+  final List<String> soundCredits;
   final Uri? published;
   final YearInReviewOperation operation;
   final YearInReviewFailure? failure;
@@ -40,7 +44,8 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   YearInReviewCubit({
     required this.owner,
     required YearInReviewRepository repository,
-    required Future<File> Function(YearInReviewRenderRequest) render,
+    required Future<YearInReviewRender> Function(YearInReviewRenderRequest)
+    render,
     required Future<void> Function() cancelRender,
     required Future<Uri> Function(File, String, String, YearInReviewRecap)
     publish,
@@ -54,11 +59,10 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
 
   final String owner;
   final YearInReviewRepository _repository;
-  final Future<File> Function(YearInReviewRenderRequest) _render;
+  final Future<YearInReviewRender> Function(YearInReviewRenderRequest) _render;
   final Future<void> Function() _cancelRender;
   final Future<Uri> Function(File, String, String, YearInReviewRecap) _publish;
   bool _closing = false;
-  List<String> _soundCredits = const [];
 
   Future<void> load() async {
     if (_closing || state.isBusy) return;
@@ -83,16 +87,18 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ),
     );
     try {
-      final file = await _render(request);
-      _soundCredits = {
-        for (final clip in request.clips)
-          if (clip.includeAudio) ...clip.soundCredits,
-      }.toList();
+      final rendered = await _render(request);
       if (_closing) {
-        await _remove(file);
+        await _remove(rendered.file);
         return;
       }
-      emitIfOpen(YearInReviewState(recap: recap, file: file));
+      emitIfOpen(
+        YearInReviewState(
+          recap: recap,
+          file: rendered.file,
+          soundCredits: rendered.soundCredits,
+        ),
+      );
     } catch (error, stackTrace) {
       if (_closing) return;
       _logFailure('render', error, stackTrace);
@@ -105,6 +111,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   Future<void> publish({required String title, required String caption}) async {
     final recap = state.recap;
     final file = state.file;
+    final soundCredits = state.soundCredits;
     if (_closing ||
         recap == null ||
         file == null ||
@@ -116,6 +123,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       YearInReviewState(
         recap: recap,
         file: file,
+        soundCredits: soundCredits,
         operation: YearInReviewOperation.publishing,
       ),
     );
@@ -128,15 +136,20 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
         withSoundCreditLines(
           withSoundCreditLines(
             caption,
-            _soundCredits.where((line) => !line.startsWith(soundCreditPrefix)),
+            soundCredits.where((line) => !line.startsWith(soundCreditPrefix)),
           ),
-          _soundCredits.where((line) => line.startsWith(soundCreditPrefix)),
+          soundCredits.where((line) => line.startsWith(soundCreditPrefix)),
         ),
         recap,
       );
       if (_closing) return;
       emitIfOpen(
-        YearInReviewState(recap: recap, file: file, published: published),
+        YearInReviewState(
+          recap: recap,
+          file: file,
+          soundCredits: soundCredits,
+          published: published,
+        ),
       );
     } catch (error, stackTrace) {
       // A publish keeps running after the page closes, so its failure is
@@ -151,6 +164,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
         YearInReviewState(
           recap: recap,
           file: file,
+          soundCredits: soundCredits,
           failure: YearInReviewFailure.publish,
         ),
       );
