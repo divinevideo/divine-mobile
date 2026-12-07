@@ -477,7 +477,7 @@ void main() {
         await cleanup(tester);
       }
     });
-    testWidgets('compact warning retains visible text and requests no media', (
+    testWidgets('compact warning retains visible text and reveals on tap', (
       tester,
     ) async {
       try {
@@ -493,14 +493,16 @@ void main() {
               theme: VineTheme.theme,
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
-              home: Center(
-                child: SizedBox(
-                  width: 200,
-                  height: 72,
-                  child: FindPeopleCreatorPreview(
-                    suggestion: cubit.state.suggestions.first,
-                    name: 'Creator',
-                    onProfile: () {},
+              home: Material(
+                child: Center(
+                  child: SizedBox(
+                    width: 200,
+                    height: 72,
+                    child: FindPeopleCreatorPreview(
+                      suggestion: cubit.state.suggestions.first,
+                      name: 'Creator',
+                      onProfile: () {},
+                    ),
                   ),
                 ),
               ),
@@ -511,6 +513,11 @@ void main() {
         expect(find.text('Sensitive Content'), findsOneWidget);
         expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
         expect(find.byType(BlurhashDisplay), findsNothing);
+        expect(find.bySemanticsLabel(RegExp('View Anyway')), findsOneWidget);
+
+        await tester.tap(find.text('Sensitive Content'));
+        await tester.pumpAndSettle();
+        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
         expect(tester.takeException(), isNull);
       } finally {
         await cleanup(tester);

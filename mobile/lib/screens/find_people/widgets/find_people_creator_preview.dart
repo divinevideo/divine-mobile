@@ -147,14 +147,23 @@ class _PreviewWarning extends StatelessWidget {
     child: LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxHeight < 80) {
-          return Center(
-            child: Text(
-              context.l10n.contentWarningSensitiveContent,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: VineTheme.bodySmallFont(
-                color: context.vineColors.primaryText,
+          // Too short for a button, so the whole cover is the reveal control.
+          return Semantics(
+            button: true,
+            label: context.l10n.contentWarningViewAnyway,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onReveal,
+              child: Center(
+                child: Text(
+                  context.l10n.contentWarningSensitiveContent,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: VineTheme.bodySmallFont(
+                    color: context.vineColors.primaryText,
+                  ),
+                ),
               ),
             ),
           );
