@@ -3515,4 +3515,175 @@ void main() {
       });
     });
   });
+  group('shape mask', () {
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+
+    const mask = LayerShapeMask(
+      shape: LayerShapeMaskShape.ellipse,
+      center: Offset(0.25, 0.5),
+      keyframes: [
+        LayerShapeMaskKeyframe(
+          time: Duration(seconds: 1),
+          center: Offset(0.75, 0.5),
+        ),
+      ],
+    );
+
+    final builtIn = const EditorVideoEffect(
+      id: 'pixelate',
+      effect: VideoEffect.pixelate(
+        intensity: 0.5,
+        startTime: Duration(seconds: 1),
+        endTime: Duration(seconds: 4),
+      ),
+    ).withShapeMask(mask);
+    final custom = const EditorVideoEffect.custom(
+      id: 'swirl',
+      custom: CustomVideoEffect(
+        id: swirlVideoEffectId,
+        params: {EditorVideoEffect.intensityParam: 0.7},
+        startTime: Duration(seconds: 1),
+        endTime: Duration(seconds: 4),
+      ),
+    ).withShapeMask(mask);
+
+    test('is kept by a built-in and a custom effect, and read back', () {
+      for (final entry in [builtIn, custom]) {
+        expect(entry.shapeMask, mask);
+        expect(
+          EditorVideoEffect.fromMap(entry.toMap(), fallbackId: 'other'),
+          entry,
+        );
+        expect(entry.withShapeMask(null).shapeMask, isNull);
+      }
+    });
+
+    test('moves along with a moved effect', () {
+      for (final entry in [builtIn, custom]) {
+        final moved = entry.retimed(
+          startTime: const Duration(seconds: 2),
+          endTime: const Duration(seconds: 5),
+        );
+
+        expect(moved.shapeMask, mask);
+      }
+    });
+
+    test('stays on its frames when the start is trimmed', () {
+      for (final entry in [builtIn, custom]) {
+        final trimmed = entry.retimed(
+          startTime: ms(1500),
+          endTime: const Duration(seconds: 4),
+          keepsMaskOnFrames: true,
+        );
+
+        // The keyframe at 2 s on the timeline is half a second from the new
+        // start.
+        expect(trimmed.shapeMask!.keyframes.single.time, ms(500));
+      }
+    });
+
+    test('is kept through fades', () {
+      for (final entry in [builtIn, custom]) {
+        expect(
+          entry.withFades(fadeIn: ms(500), fadeOut: ms(500)).shapeMask,
+          mask,
+        );
+      }
+    });
+
+    test('is kept on the second part of a cut, on its frames', () {
+      final echo = const EditorVideoEffect.custom(
+        id: 'echo',
+        custom: CustomVideoEffect(
+          id: echoVideoEffectId,
+          params: {EditorVideoEffect.intensityParam: 0.5},
+          startTime: Duration(seconds: 1),
+          endTime: Duration(seconds: 5),
+        ),
+      ).withShapeMask(mask);
+      const longExposure = EditorVideoEffect.custom(
+        id: 'kept',
+        custom: CustomVideoEffect(
+          id: longExposureVideoEffectId,
+          params: {EditorVideoEffect.intensityParam: 0.5},
+          startTime: Duration(seconds: 2),
+          endTime: Duration(seconds: 3),
+        ),
+      );
+
+      final separated = withoutExclusiveOverlaps(
+        [echo, longExposure],
+        keepId: 'kept',
+        createId: () => 'echo_2',
+      )!;
+
+      final head = separated.firstWhere((e) => e.id == 'echo');
+      final tail = separated.firstWhere((e) => e.id == 'echo_2');
+      expect(head.shapeMask, mask);
+      // Its keyframe at 2 s on the timeline lies a second before the tail.
+      expect(
+        tail.shapeMask!.keyframes.single.time,
+        const Duration(seconds: -1),
+      );
+    });
+
+    group('on the exported video', () {
+      DivineVideoClip clip(String id, {ClipTransition? transition}) =>
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            transition: transition,
+          );
+
+      // Two 3 s clips joined by a 400 ms dissolve: 5.6 s of exported video.
+      final compressed = TransitionTimelineMap.fromClips([
+        clip(
+          'a',
+          transition: const ClipTransition(
+            type: ClipTransitionType.dissolve,
+            duration: Duration(milliseconds: 400),
+          ),
+        ),
+        clip('b'),
+      ]);
+      // A keyframe 3 s after a start at 1 s, at 4 s on the editor timeline,
+      // past the dissolve.
+      final late = mask.copyWith(
+        keyframes: [
+          mask.keyframes.single.copyWith(time: const Duration(seconds: 3)),
+        ],
+      );
+
+      test("counts a built-in effect's keyframes on the exported video", () {
+        final onOutput = videoEffectsOnOutput([
+          builtIn.withShapeMask(late),
+        ], compressed).single;
+
+        expect(onOutput.shapeMask!.keyframes.single.time, ms(2600));
+        expect(onOutput.shapeMask!.center, mask.center);
+      });
+
+      test("counts a custom effect's keyframes on the exported video", () {
+        final onOutput = customVideoEffectsOnOutput([
+          custom.withShapeMask(late).custom!,
+        ], compressed).single;
+
+        expect(onOutput.shapeMask!.keyframes.single.time, ms(2600));
+      });
+
+      test('leaves an effect without a mask without one', () {
+        expect(
+          videoEffectsOnOutput([
+            builtIn.withShapeMask(null),
+          ], compressed).single.shapeMask,
+          isNull,
+        );
+      });
+    });
+  });
 }

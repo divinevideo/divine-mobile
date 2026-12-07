@@ -21,6 +21,9 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show
         EditorVideo,
+        LayerShapeMask,
+        LayerShapeMaskKeyframe,
+        LayerShapeMaskShape,
         VideoEffect,
         VideoEffectType,
         VideoSpeedRamp,
@@ -313,6 +316,41 @@ void main() {
             equals(const Duration(seconds: 3)),
           );
         },
+      );
+
+      blocTest<TimelineOverlayBloc, TimelineOverlayState>(
+        "carries the keyframe times of a video effect's shape mask",
+        build: TimelineOverlayBloc.new,
+        act: (bloc) => bloc.add(
+          TimelineOverlayItemsUpdate(
+            layers: const [],
+            filters: const <FilterState>[],
+            audioTracks: const [],
+            totalVideoDuration: const Duration(seconds: 6),
+            effects: [
+              const EditorVideoEffect(
+                id: 'pixelate',
+                effect: VideoEffect.pixelate(startTime: Duration(seconds: 1)),
+              ).withShapeMask(
+                const LayerShapeMask(
+                  shape: LayerShapeMaskShape.ellipse,
+                  keyframes: [
+                    LayerShapeMaskKeyframe(time: Duration(seconds: 2)),
+                    LayerShapeMaskKeyframe(time: Duration(milliseconds: 500)),
+                  ],
+                ),
+              ),
+              const EditorVideoEffect(id: 'vhs', effect: VideoEffect.vhs()),
+            ],
+          ),
+        ),
+        verify: (bloc) => expect(
+          bloc.state.items.map((i) => i.maskKeyframeTimes),
+          [
+            [const Duration(milliseconds: 500), const Duration(seconds: 2)],
+            isEmpty,
+          ],
+        ),
       );
 
       blocTest<TimelineOverlayBloc, TimelineOverlayState>(

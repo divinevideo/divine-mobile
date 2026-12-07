@@ -23,6 +23,21 @@ private final class DimEffect: VideoFrameEffect {
   { image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: -1]) }
 }
 
+/// Shows the effect's input wherever the effect lies left of the middle and
+/// the effect elsewhere, and records the keyframe times it was asked for.
+private final class LeftHalfHiddenMask: VideoFrameEffectMask {
+  var keyframeTimesUs: [Int64] = []
+
+  func blend(_ effected: CIImage, over image: CIImage, atKeyframeUs keyframeTimeUs: Int64)
+    -> CIImage
+  {
+    keyframeTimesUs.append(keyframeTimeUs)
+    let extent = image.extent
+    let left = CGRect(x: extent.minX, y: extent.minY, width: extent.width / 2, height: extent.height)
+    return image.cropped(to: left).composited(over: effected)
+  }
+}
+
 /// Asks for the frame 100 ms back at `scale` and records what it got, so a
 /// test can check how sharp each effect's earlier frames are.
 private final class RecordingEffect: VideoFrameEffect {
@@ -55,6 +70,8 @@ enum VideoFrameEffectsTests {
     heldFramesAreRedrawnOnlyOnceHeldAndDue()
     redrawsOverAHeldFrameKeepASteadyThirtyFramesASecond()
     eachEffectGetsEarlierFramesAtTheSizeItAsksFor()
+    aMaskedEffectShowsWhereItsMaskLetsItThrough()
+    aMaskPieceHoldsUntilTheNextOne()
     print("VideoFrameEffectsTests passed")
   }
 
@@ -280,6 +297,57 @@ enum VideoFrameEffectsTests {
       soft[10...50].allSatisfy { abs(Int($0) - 128) <= 40 },
       "the half-size effect did not get its smaller copy: \(soft[10...50])")
     processor.dispose()
+  }
+
+  /// An effect with `shapeMasks` is drawn through the mask the app
+  /// registered, timed from the effect's start; without one it covers the
+  /// whole frame.
+  private static func aMaskedEffectShowsWhereItsMaskLetsItThrough() {
+    VideoFrameEffects.register("test.dim") { _ in DimEffect() }
+    let masked: [[String: Any]] = [
+      [
+        "id": "test.dim", "startUs": 100_000,
+        "shapeMasks": [["fromUs": 100_000, "shapeMask": ["shape": "ellipse"]]],
+      ]
+    ]
+    let frame = makeFrame { _, _ in 200 }
+
+    let unregistered = VideoFrameEffectProcessor()
+    unregistered.setEffects(masked)
+    let whole = unregistered.process(frame, timeUs: 150_000)
+    precondition(shade(of: whole, x: 10, y: 32) < 150, "without a mask the effect was not drawn")
+    unregistered.dispose()
+
+    let mask = LeftHalfHiddenMask()
+    VideoFrameEffects.registerMasks { _ in mask }
+    let processor = VideoFrameEffectProcessor()
+    processor.setEffects(masked)
+    let output = processor.process(frame, timeUs: 150_000)
+    precondition(shade(of: output, x: 10, y: 32) == 200, "the mask did not hide the effect")
+    precondition(shade(of: output, x: 54, y: 32) < 150, "the mask hid the effect everywhere")
+    precondition(mask.keyframeTimesUs == [50_000], "keyframes at \(mask.keyframeTimesUs)")
+    processor.dispose()
+  }
+
+  /// Each piece of an effect's mask holds from its `fromUs` until the next
+  /// one, and the first one also before it starts.
+  private static func aMaskPieceHoldsUntilTheNextOne() {
+    let pieces: [Int64?] = [nil, 1_000_000, 2_500_000]
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 0) == 0)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 999_999) == 0)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 1_000_000) == 1)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 2_499_999) == 1)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 9_000_000) == 2)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: [1_000_000], atUs: 900_000) == 0)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: [], atUs: 900_000) == nil)
+  }
+
+  /// The blue channel of the pixel at `x`, `y` of a BGRA `buffer`.
+  private static func shade(of buffer: CVPixelBuffer, x: Int, y: Int) -> UInt8 {
+    CVPixelBufferLockBaseAddress(buffer, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+    let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+    return base[y * CVPixelBufferGetBytesPerRow(buffer) + x * 4]
   }
 
   /// A 64×64 frame whose blue, green and red are `shade(x, y)`, first row at

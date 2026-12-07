@@ -1000,6 +1000,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
           id: item.id,
           startTime: startTime,
           endTime: endTime,
+          trimmedStart: isStart,
           skipUpdateHistory: true,
         );
         _syncEffectsPreview(editor);

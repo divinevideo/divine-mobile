@@ -32,6 +32,7 @@ import 'package:openvine/services/video_editor/clip_normalization_models.dart';
 import 'package:openvine/services/video_editor/clip_normalization_render.dart';
 import 'package:openvine/services/video_editor/detached_clip_composite.dart';
 import 'package:openvine/services/video_editor/detached_clip_render_pass.dart';
+import 'package:openvine/services/video_editor/effect_mask_render.dart';
 import 'package:openvine/services/video_editor/image_layer_sequence.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/native_render_task_registry.dart';
@@ -958,10 +959,34 @@ class VideoEditorRenderService {
     final videoSize =
         renderResolution ??
         VideoEditorConstants.quality.resolutionForAspectRatio(aspectRatio);
-    final effects = buildVideoEffects(
+    final timedEffects = buildVideoEffects(
       effects: effectEntries,
       timelineMap: timelineMap,
       beats: beats,
+    );
+    // The effects that read earlier frames first, the looks after the effects
+    // editor's other effects, and Adjust after all of them, as in the preview;
+    // see customVideoEffectsInRenderOrder and adjustVideoEffectsOf for why.
+    // Lightning and the blasts keep clear of the flashes of the built-in
+    // effects. A shape an effect is limited to moves into the frame the
+    // renderer draws effects on.
+    final (:effects, :customEffects) = await withEffectMasksInRenderFrame(
+      effects: timedEffects,
+      customEffects: customVideoEffectsOnOutput(
+        [
+          ...customVideoEffectsInRenderOrder(
+            parameters?.customVideoEffectsFromCompleteMeta ?? const [],
+          ),
+          ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
+        ],
+        timelineMap,
+        beats: beats,
+        flashingEffects: timedEffects,
+      ),
+      segments: volumeSegments,
+      frameSize: renderResolution,
+      fallbackSize: videoSize,
+      targetAspectRatio: aspectRatio.value,
     );
 
     final task = VideoRenderData(
@@ -989,22 +1014,7 @@ class VideoEditorRenderService {
         timelineMap: timelineMap,
       ),
       effects: effects,
-      // The effects that read earlier frames first, the looks after the
-      // effects editor's other effects, and Adjust after all of them, as in
-      // the preview; see customVideoEffectsInRenderOrder and
-      // adjustVideoEffectsOf for why. Lightning and the blasts keep clear of
-      // the flashes of the built-in effects.
-      customEffects: customVideoEffectsOnOutput(
-        [
-          ...customVideoEffectsInRenderOrder(
-            parameters?.customVideoEffectsFromCompleteMeta ?? const [],
-          ),
-          ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
-        ],
-        timelineMap,
-        beats: beats,
-        flashingEffects: effects,
-      ),
+      customEffects: customEffects,
       imageBytesWithCropping: true,
       // Every frame on the editor's grid, where drawings, layers and effects
       // are timed: Android cameras record at a variable frame rate, so a

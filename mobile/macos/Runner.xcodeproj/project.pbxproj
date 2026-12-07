@@ -69,6 +69,7 @@
 		E3B01AFB61D0B49DF35E1DA7 /* IntroOutroVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02A7268985479BEE7954FDF1 /* IntroOutroVideoEffect.swift */; };
 		71D5B9672C414D4DF83CCC58 /* EightBitVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5251575E4EB17C9E3B50C7F3 /* EightBitVideoEffect.swift */; };
 		E648F7BDCA3BBAC723D4FF76 /* AnaglyphVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44A65A51122E2800D0638386 /* AnaglyphVideoEffect.swift */; };
+		E652D38D596B732A93AD1C93 /* EffectShapeMasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = B687F7CDEA0605F898DA5493 /* EffectShapeMasks.swift */; };
 		55F60F2B80C16ACBD69BF04F /* CamcorderVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9F4F3807DD4344E57DCDF8E /* CamcorderVideoEffect.swift */; };
 		4B2727638D72AA5D8BF4E120 /* HandheldVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB333F2AC4DDA08708D78930 /* HandheldVideoEffect.swift */; };
 		BE5457F6518C15FBD7D67F84 /* RisoVideoEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF08006D5B45BEC1469CADDF /* RisoVideoEffect.swift */; };
@@ -182,6 +183,7 @@
 		02A7268985479BEE7954FDF1 /* IntroOutroVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = IntroOutroVideoEffect.swift; path = ../ios/Runner/IntroOutroVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		5251575E4EB17C9E3B50C7F3 /* EightBitVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EightBitVideoEffect.swift; path = ../ios/Runner/EightBitVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		44A65A51122E2800D0638386 /* AnaglyphVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AnaglyphVideoEffect.swift; path = ../ios/Runner/AnaglyphVideoEffect.swift; sourceTree = SOURCE_ROOT; };
+		B687F7CDEA0605F898DA5493 /* EffectShapeMasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = EffectShapeMasks.swift; path = ../ios/Runner/EffectShapeMasks.swift; sourceTree = SOURCE_ROOT; };
 		F9F4F3807DD4344E57DCDF8E /* CamcorderVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CamcorderVideoEffect.swift; path = ../ios/Runner/CamcorderVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		BB333F2AC4DDA08708D78930 /* HandheldVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HandheldVideoEffect.swift; path = ../ios/Runner/HandheldVideoEffect.swift; sourceTree = SOURCE_ROOT; };
 		DF08006D5B45BEC1469CADDF /* RisoVideoEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RisoVideoEffect.swift; path = ../ios/Runner/RisoVideoEffect.swift; sourceTree = SOURCE_ROOT; };
@@ -343,6 +345,7 @@
 				02A7268985479BEE7954FDF1 /* IntroOutroVideoEffect.swift */,
 				5251575E4EB17C9E3B50C7F3 /* EightBitVideoEffect.swift */,
 				44A65A51122E2800D0638386 /* AnaglyphVideoEffect.swift */,
+				B687F7CDEA0605F898DA5493 /* EffectShapeMasks.swift */,
 				F9F4F3807DD4344E57DCDF8E /* CamcorderVideoEffect.swift */,
 				BB333F2AC4DDA08708D78930 /* HandheldVideoEffect.swift */,
 				DF08006D5B45BEC1469CADDF /* RisoVideoEffect.swift */,
@@ -688,6 +691,7 @@
 				E3B01AFB61D0B49DF35E1DA7 /* IntroOutroVideoEffect.swift in Sources */,
 				71D5B9672C414D4DF83CCC58 /* EightBitVideoEffect.swift in Sources */,
 				E648F7BDCA3BBAC723D4FF76 /* AnaglyphVideoEffect.swift in Sources */,
+				E652D38D596B732A93AD1C93 /* EffectShapeMasks.swift in Sources */,
 				55F60F2B80C16ACBD69BF04F /* CamcorderVideoEffect.swift in Sources */,
 				4B2727638D72AA5D8BF4E120 /* HandheldVideoEffect.swift in Sources */,
 				BE5457F6518C15FBD7D67F84 /* RisoVideoEffect.swift in Sources */,

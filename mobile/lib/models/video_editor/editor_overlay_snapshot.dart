@@ -3,6 +3,7 @@
 
 import 'dart:ui';
 
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/extensions/layer_mask_keyframes.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -121,12 +122,18 @@ class EditorOverlaySnapshot {
             tune.copyWith(startTime: w.start, endTime: w.end),
       ],
       // A saved clip is a video of its own, so an effect's animation starts
-      // over with it.
+      // over with it; the motion of its shape mask stays on its frames.
       effects: [
         for (final effect in effects)
           if (_windowFor(effect.startTime, effect.endTime, start, end)
               case final w?)
-            effect.copyWith(startTime: w.start, endTime: w.end),
+            effect.copyWith(
+              startTime: w.start,
+              endTime: w.end,
+              shapeMask: effect.shapeMask?.shiftedBy(
+                (effect.startTime ?? Duration.zero) - start - w.start,
+              ),
+            ),
       ],
       customEffects: [
         for (final effect in customEffects)
@@ -137,6 +144,9 @@ class EditorOverlaySnapshot {
               params: effect.params,
               startTime: w.start,
               endTime: w.end,
+              shapeMask: effect.shapeMask?.shiftedBy(
+                (effect.startTime ?? Duration.zero) - start - w.start,
+              ),
             ),
       ],
       blur: blur,
