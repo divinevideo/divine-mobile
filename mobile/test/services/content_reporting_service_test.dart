@@ -1621,7 +1621,7 @@ void main() {
 
       expect(
         capturedTags,
-        contains(['l', 'NS-impersonation', 'social.nos.ontology']),
+        contains(equals(['l', 'NS-impersonation', 'social.nos.ontology'])),
       );
 
       expect(service.reportHistory.single.eventId, 'user_$reportedPubkey');

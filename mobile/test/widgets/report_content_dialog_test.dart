@@ -2050,10 +2050,10 @@ void main() {
       ).captured;
       expect(find.text(l10n.reportReceivedTitle), findsOneWidget);
       expect(captured[0], ContentFilterReason.impersonation);
-      expect(captured[1], contains(['report_type', 'impersonation']));
+      expect(captured[1], contains(equals(['report_type', 'impersonation'])));
       expect(
         captured[1],
-        contains(['l', 'NS-impersonation', 'social.nos.ontology']),
+        contains(equals(['l', 'NS-impersonation', 'social.nos.ontology'])),
       );
     });
 
