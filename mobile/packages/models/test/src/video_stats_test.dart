@@ -1677,6 +1677,32 @@ void main() {
     });
 
     group('toVideoEvent', () {
+      test('preserves third-party audio references without text credit', () {
+        final audioId = '3' * 64;
+        const relay = 'wss://audio.example';
+        final event = Event(
+          '2' * 64,
+          34236,
+          [
+            ['d', 'clip-with-sound'],
+            ['e', '4' * 64, '', 'mention'],
+            ['e', audioId, relay, 'audio'],
+            ['url', 'https://example.com/video.mp4'],
+          ],
+          'A clip with no textual sound credit',
+          createdAt: 1700000100,
+        );
+
+        final video = VideoStats.fromJson({
+          'event': event.toJson(),
+        }).toVideoEvent();
+
+        expect(video.soundCredits, isEmpty);
+        expect(video.hasAudioReference, isTrue);
+        expect(video.audioEventId, audioId);
+        expect(video.audioEventRelay, relay);
+      });
+
       test('preserves the first relay r-tag through REST conversion', () {
         final stats = VideoStats.fromJson({
           'event': {
