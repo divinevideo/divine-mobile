@@ -3609,7 +3609,8 @@ class FollowRepository {
         source: source,
         pending: _pendingLocalChange(),
       );
-      if (conclusive) _confirmContactList(newest);
+      // Only the cache-free read proves a relay still holds this event.
+      if (conclusive && forOwnFollowing) _confirmContactList(newest);
       if (adopted && forOwnFollowing) {
         // A later relay subscription may replay this same event and skip it.
         await _saveToLocalStorage(expectedOwner: pubkey);

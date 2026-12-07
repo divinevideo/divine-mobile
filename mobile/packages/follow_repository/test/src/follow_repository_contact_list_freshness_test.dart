@@ -124,6 +124,30 @@ void main() {
       when(() => mockNostrClient.unsubscribe(any())).thenAnswer((_) async {});
     });
 
+    test('a cache-enabled feed refresh never confirms membership', () async {
+      final remote = contactList(createdAt: 1000, follows: [alice, bob]);
+      final repository = buildRepository();
+      addTearDown(repository.dispose);
+      await repository.initialize();
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: [remote], timedOut: false, noRelays: false),
+      );
+
+      expect(await repository.refreshFollowingForFeed(), isTrue);
+      expect(repository.followingPubkeys, [alice, bob]);
+      expect(repository.confirmedFollowingSnapshot, isNull);
+
+      liveContactLists.add(remote);
+      await pumpEventQueue();
+      expect(repository.confirmedFollowingSnapshot?.eventId, remote.id);
+    });
+
     test(
       'confirmation emits for unchanged cached membership and excludes optimistic edits',
       () async {
