@@ -4,7 +4,7 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 
 ## Formatting, Analysis & Headers
 - Run `dart format` on all touched Dart files (`mobile/lib`, `mobile/test`, `mobile/packages/...`).
-- Run `flutter analyze --no-pub` with zero infos, warnings, or errors (`--fatal-infos --fatal-warnings` in `mobile/packages/divine_ui`).
+- Leave `flutter analyze` with zero errors, warnings and infos; it fails on all three by default. From `mobile/` run `flutter analyze --no-pub lib test integration_test tools`; in a package, `flutter analyze --no-pub`. In `lib/` the analyzer skips `l10n/` and `generated/` directories and generated file names such as `*.g.dart`, so keep new hand-written code out of those paths, and analyze a file you change under `lib/l10n/` by path.
 - Hand-written Dart files in `mobile/lib` and `mobile/test` usually open with two `// ABOUTME:` lines saying what the file is for; follow the files beside yours (most of `divine_ui` does without). It is a convention, not a check. Never add them to generated files, and in a shell script put them after the shebang, which stays on line 1.
 
 ## Testing & Coverage Gates
@@ -38,4 +38,4 @@ The box runs format, analyze and a few test slices. CI also runs the checks belo
 - Keep partner, customer, brand and campaign names out of PR titles, descriptions and commit messages.
 
 ## Pull Requests
-- Use Conventional Commit PR titles (`fix(divine_ui): ...`, `feat(apps): ...`, `chore(ci): ...`) and link the target issue (`Closes #<N>` or `Refs #<N>`).
+- Use Conventional Commit PR titles (`fix(divine_ui): ...`, `feat(apps): ...`, `chore(ci): ...`). Put `Closes #<N>` in the body for the issue the PR resolves, and `Refs #<N>` only for related issues.

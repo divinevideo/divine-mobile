@@ -101,17 +101,17 @@
   "rules": [
     {
       "path": ".coding-box/rules.md",
-      "description": "Core coding-box formatting, analysis, coverage, and PR rules"
+      "description": "Repo-wide rules: what the box tests, test flags and coverage, state management, rules only CI enforces, scope and PRs"
     },
     {
       "path": "docs/STATE_MANAGEMENT.md",
       "paths": ["mobile/lib/**", "mobile/test/**"],
-      "description": "BLoC vs Riverpod architecture and state management rules"
+      "description": "BLoC/Cubit vs Riverpod ownership and the Page/View bridge; the full allowed/disallowed table is in docs/BLOC_UI_MIGRATION_PRD.md"
     },
     {
       "path": "mobile/packages/divine_ui/README.md",
       "paths": ["mobile/packages/divine_ui/**", "mobile/assets/icon/**"],
-      "description": "Divine UI design system package conventions"
+      "description": "divine_ui purpose, its local test command, and regenerating icon .vec files after an SVG change"
     }
   ],
   "protectedTestPaths": [
