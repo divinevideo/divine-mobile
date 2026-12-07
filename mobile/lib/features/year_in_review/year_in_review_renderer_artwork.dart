@@ -3,7 +3,7 @@
 part of 'year_in_review_renderer.dart';
 
 final class _RecapArtwork {
-  const _RecapArtwork(this.textDirection);
+  const _RecapArtwork(this.request, this.wordmark);
 
   static const rankSize = Size(624, 112);
   static const List<Color> _statColors = [
@@ -13,21 +13,57 @@ final class _RecapArtwork {
     VineTheme.vineGreenLight,
   ];
 
-  final TextDirection textDirection;
+  final YearInReviewRenderRequest request;
+  final Image wordmark;
 
-  Future<EditorLayerImage> title(String title, {String? footer}) => _paint(
+  Future<EditorLayerImage> cover(
+    String title, {
+    String? ranking,
+    String? footer,
+  }) => _paint(
     _canvasSize,
     (canvas) {
       canvas.drawColor(VineTheme.primaryDarkGreen, BlendMode.src);
+      _wordmark(canvas, center: const Offset(360, 245), width: 264);
       _text(
         canvas,
         title,
-        VineTheme.displayLargeFont(color: VineTheme.accentLime)
-            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 88),
+        VineTheme.displayLargeFont(color: VineTheme.vineGreenLight)
+            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 63),
         width: _canvasSize.width - 128,
-        center: const Offset(360, 620),
-        maxLines: 4,
+        center: const Offset(360, 441),
+        maxLines: 3,
       );
+      _text(
+        canvas,
+        request.creatorName,
+        VineTheme.displayLargeFont(color: VineTheme.accentLime)
+            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 74),
+        width: _canvasSize.width - 110,
+        center: const Offset(360, 681),
+        maxLines: 2,
+      );
+      _text(
+        canvas,
+        request.creatorIdentifier,
+        VineTheme.bodyLargeFont(color: VineTheme.vineGreenLight)
+            .copyWith(fontFamily: VineTheme.fontFamilyInter, fontSize: 23),
+        width: _canvasSize.width - 92,
+        center: const Offset(360, 825),
+        maxLines: 2,
+      );
+      if (ranking != null) {
+        _text(
+          canvas,
+          ranking,
+          VineTheme.headlineLargeFont(
+            color: VineTheme.accentLime,
+          ).copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 42),
+          width: _canvasSize.width - 128,
+          center: const Offset(360, 951),
+          maxLines: 2,
+        );
+      }
       if (footer != null) {
         _text(
           canvas,
@@ -35,7 +71,7 @@ final class _RecapArtwork {
           VineTheme.bodyLargeFont(color: VineTheme.vineGreenLight)
               .copyWith(fontFamily: VineTheme.fontFamilyInter, fontSize: 32),
           width: _canvasSize.width - 144,
-          center: const Offset(360, 1060),
+          center: const Offset(360, 1080),
           maxLines: 2,
         );
       }
@@ -50,6 +86,12 @@ final class _RecapArtwork {
     (canvas) {
       canvas.drawColor(_statColors[index], BlendMode.src);
       const ink = VineTheme.primaryDarkGreen;
+      _wordmark(
+        canvas,
+        center: const Offset(360, 270),
+        width: 180,
+        color: ink,
+      );
       _text(
         canvas,
         stat.value,
@@ -68,6 +110,15 @@ final class _RecapArtwork {
         center: const Offset(360, 690),
         maxLines: 2,
       );
+      _text(
+        canvas,
+        request.creatorName,
+        VineTheme.titleMediumFont(color: ink)
+            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 36),
+        width: _canvasSize.width - 144,
+        center: const Offset(360, 978),
+        maxLines: 2,
+      );
     },
   );
 
@@ -81,17 +132,51 @@ final class _RecapArtwork {
         ),
         Paint()..color = VineTheme.primaryDarkGreen,
       );
+      _wordmark(canvas, center: const Offset(86, 56), width: 113);
+      _text(
+        canvas,
+        request.creatorName,
+        VineTheme.titleMediumFont(color: VineTheme.vineGreenLight)
+            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 31),
+        width: 299,
+        center: const Offset(313, 56),
+        maxLines: 2,
+      );
       _text(
         canvas,
         label,
-        VineTheme.titleMediumFont(color: VineTheme.vineGreenLight)
-            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 32),
-        width: rankSize.width - 40,
-        center: rankSize.center(Offset.zero),
-        maxLines: 2,
+        VineTheme.titleMediumFont(color: VineTheme.accentLime)
+            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 39),
+        width: 118,
+        center: const Offset(542, 56),
+        maxLines: 1,
       );
     },
   );
+
+  void _wordmark(
+    Canvas canvas, {
+    required Offset center,
+    required double width,
+    Color? color,
+  }) {
+    final imageWidth = wordmark.width.toDouble();
+    final imageHeight = wordmark.height.toDouble();
+    final paint = Paint();
+    if (color != null) {
+      paint.colorFilter = ui.ColorFilter.mode(color, BlendMode.srcIn);
+    }
+    canvas.drawImageRect(
+      wordmark,
+      Rect.fromLTWH(0, 0, imageWidth, imageHeight),
+      Rect.fromCenter(
+        center: center,
+        width: width,
+        height: width * imageHeight / imageWidth,
+      ),
+      paint,
+    );
+  }
 
   void _text(
     Canvas canvas,
@@ -103,7 +188,7 @@ final class _RecapArtwork {
   }) {
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
-      textDirection: textDirection,
+      textDirection: request.textDirection,
       textAlign: TextAlign.center,
       maxLines: maxLines,
       ellipsis: '…',

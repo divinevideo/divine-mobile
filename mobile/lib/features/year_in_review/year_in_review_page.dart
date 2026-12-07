@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:models/models.dart' show VideoEvent;
+import 'package:models/models.dart' show UserProfile, VideoEvent;
 import 'package:openvine/config/official_accounts.dart' show kHqPubkeyHex;
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -21,16 +21,19 @@ import 'package:openvine/features/year_in_review/year_in_review_repository.dart'
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/permissions_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
+import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart' show HttpMethod;
 import 'package:openvine/services/nip98_http_client.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
@@ -208,6 +211,26 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<YearInReviewCubit>();
+    final owner = cubit.owner;
+    final profile = ref.watch(userProfileReactiveProvider(owner)).value;
+    final claim = profile?.nip05;
+    final verified =
+        claim != null &&
+        ref
+                .watch(
+                  nip05ClaimVerificationProvider(
+                    Nip05Claim(pubkey: owner, nip05: claim),
+                  ),
+                )
+                .asData
+                ?.value ==
+            Nip05VerificationStatus.verified;
+    final creatorName =
+        profile?.bestDisplayName ?? UserProfile.defaultDisplayNameFor(owner);
+    final creatorIdentifier =
+        (verified ? profile?.displayNip05 : null) ??
+        NostrKeyUtils.encodePubKey(owner);
+
     return BlocBuilder<YearInReviewCubit, YearInReviewState>(
       builder: (context, state) {
         final recap = state.recap;
@@ -248,7 +271,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
                   if (recap.videos.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     Text(
-                      l10n.yearInReviewTopVideos,
+                      l10n.yearInReviewTopVideos(recap.videos.length),
                       style: VineTheme.headlineSmallFont(
                         color: context.vineColors.primaryText,
                       ),
@@ -265,7 +288,15 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
                         state.isBusy || (!_includeStats && recap.videos.isEmpty)
                         ? null
                         : () => _runRecapAction(
-                            cubit.render(_request(context, recap, stats)),
+                            cubit.render(
+                              _request(
+                                context,
+                                recap,
+                                stats,
+                                creatorName: creatorName,
+                                creatorIdentifier: creatorIdentifier,
+                              ),
+                            ),
                             'render year in review',
                           ),
                   ),
@@ -429,13 +460,18 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
   YearInReviewRenderRequest _request(
     BuildContext context,
     YearInReviewRecap recap,
-    List<YearInReviewRenderStat> stats,
-  ) {
+    List<YearInReviewRenderStat> stats, {
+    required String creatorName,
+    required String creatorIdentifier,
+  }) {
     final l10n = context.l10n;
     final ranked = recap.videos.indexed.toList().reversed;
     return YearInReviewRenderRequest(
       title: l10n.yearInReviewTitle,
-      endTitle: l10n.yearInReviewTitle,
+      endTitle: l10n.yearInReviewTagline,
+      creatorName: creatorName,
+      creatorIdentifier: creatorIdentifier,
+      rankingLabel: l10n.yearInReviewTopVideos(recap.videos.length),
       periodLabel: l10n.yearInReviewThrough(_date(context, recap.lastDay)),
       textDirection: Directionality.of(context),
       stats: _includeStats ? stats : const [],

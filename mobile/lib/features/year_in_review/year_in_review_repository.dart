@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:models/models.dart';
 
+const yearInReviewHighlightLimit = 10;
+
 class YearInReviewRecap {
   const YearInReviewRecap({
     required this.lastDay,
@@ -90,7 +92,7 @@ class YearInReviewRepository {
         end.isAfter(DateTime.utc(year + 1)) ||
         posts == null ||
         ids is! List<Object?> ||
-        ids.length > 9 ||
+        ids.length > yearInReviewHighlightLimit ||
         ids.any((id) => id is! String || !_eventId.hasMatch(id))) {
       throw const FormatException('Invalid recap period, count, or video IDs');
     }
