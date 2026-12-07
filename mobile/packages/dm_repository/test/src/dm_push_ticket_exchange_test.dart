@@ -38,8 +38,20 @@ class _StoreFailure implements Exception {
   const _StoreFailure();
 }
 
+/// An operational failure whose text quotes [ticket], as a database error
+/// quotes the values it bound.
+class _StoreFailureQuoting implements Exception {
+  const _StoreFailureQuoting(this.ticket);
+
+  final String ticket;
+
+  @override
+  String toString() => 'constraint failed on $ticket';
+}
+
 /// A real ticket store whose next call named [failOn] throws, by default a
-/// [_StoreFailure].
+/// [_StoreFailure]. A read is named with its direction, as in
+/// `newestTicketForService.issued`.
 class _FlakyTicketsDao extends DmPushTicketsDao {
   _FlakyTicketsDao(super.attachedDatabase);
 
@@ -50,6 +62,42 @@ class _FlakyTicketsDao extends DmPushTicketsDao {
     if (call != failOn) return;
     failOn = null;
     fail();
+  }
+
+  @override
+  Future<String?> newestTicketForService({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String? notifyUrl,
+  }) {
+    _failIfArmed('newestTicketForService.${direction.name}');
+    return super.newestTicketForService(
+      ownerPubkey: ownerPubkey,
+      peerPubkey: peerPubkey,
+      direction: direction,
+      notifyUrl: notifyUrl,
+    );
+  }
+
+  @override
+  Future<List<DmPushTicketHandoffRow>> handoffsFor(String ownerPubkey) {
+    _failIfArmed('handoffsFor');
+    return super.handoffsFor(ownerPubkey);
+  }
+
+  @override
+  Future<void> deferRevocationCheck({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required int since,
+  }) {
+    _failIfArmed('deferRevocationCheck');
+    return super.deferRevocationCheck(
+      ownerPubkey: ownerPubkey,
+      peerPubkey: peerPubkey,
+      since: since,
+    );
   }
 
   @override
@@ -182,6 +230,15 @@ void main() {
   late DmPushTickets tickets;
   late bool alertsOn;
   late Set<String> followed;
+  late List<({Object error, String site})> reported;
+
+  void report(Object error, StackTrace stackTrace, {required String site}) =>
+      reported.add((error: error, site: site));
+
+  /// The captured log entry whose message starts with [prefix].
+  LogEntry loggedFailure(String prefix) => LogCaptureService()
+      .getRecentLogs()
+      .singleWhere((entry) => entry.message.startsWith(prefix));
 
   setUpAll(() {
     registerFallbackValue(Duration.zero);
@@ -194,6 +251,7 @@ void main() {
     ticketsDao = _FlakyTicketsDao(db);
     alertsOn = true;
     followed = {};
+    reported = [];
     tickets = DmPushTickets(
       notifyUrl: Uri.parse('https://relay.example.com/notify'),
       dao: ticketsDao,
@@ -252,6 +310,7 @@ void main() {
           userPubkey: _owner,
           signer: LocalNostrSigner(_ownerSecret),
           pushTickets: tickets,
+          errorReporter: report,
         );
       });
 
@@ -359,13 +418,81 @@ void main() {
           isEmpty,
         );
       });
+
+      group('when the ticket cannot be read', () {
+        setUp(() async {
+          await db.dmPushTicketsDao.store(
+            ownerPubkey: _owner,
+            peerPubkey: _peer,
+            direction: DmPushTicketDirection.issued,
+            notifyUrl: 'https://relay.example.com/notify',
+            ticket: _ticket,
+            updatedAt: _now(),
+          );
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          ticketsDao.failOn = 'newestTicketForService.issued';
+        });
+
+        Future<List<String>> queuedTagNames() async {
+          final result = await repository.enqueueSend(
+            recipientPubkey: _peer,
+            content: 'hi',
+          );
+          final row = await OutgoingDmsDao(db).getById(result.queuedRumorId!);
+          return Event.fromJson(
+            jsonDecode(row!.rumorEventJson) as Map<String, dynamic>,
+          ).tags.map((tag) => tag.first).toList();
+        }
+
+        test('the message is queued without a ticket, and a programming '
+            'error is reported as a bare type', () async {
+          ticketsDao.fail = () => throw StateError('corrupt row $_ticket');
+
+          final tagNames = await queuedTagNames();
+
+          expect(tagNames, contains('p'));
+          expect(tagNames, isNot(contains('dm_push_ticket')));
+          expect(reported, hasLength(1));
+          expect(
+            reported.single.site,
+            equals(
+              DmRepositoryReportableSites.pushTicketIssueUnexpectedFailure,
+            ),
+          );
+          expect(reported.single.error, isA<StateError>());
+          expect(
+            reported.single.error.toString(),
+            allOf(contains('StateError'), isNot(contains(_ticket))),
+          );
+        });
+
+        test('an ordinary failure is logged with its stack trace, never its '
+            'text, and is not reported', () async {
+          ticketsDao.fail = () => throw _StoreFailureQuoting(_ticket);
+
+          final tagNames = await queuedTagNames();
+
+          expect(tagNames, isNot(contains('dm_push_ticket')));
+          expect(reported, isEmpty);
+          final entry = loggedFailure('Could not issue a DM push ticket');
+          expect(entry.message, contains('_StoreFailureQuoting'));
+          expect(entry.stackTrace, isNotNull);
+          expect(
+            (await LogCaptureService().getAllLogsAsText()).join('\n'),
+            isNot(contains(_ticket)),
+          );
+        });
+      });
     });
 
     group('ticket issuance', () {
       late _MockMessageService messageService;
       late DmRepository repository;
+      late bool handoffsOn;
 
       setUp(() {
+        handoffsOn = false;
         final client = _MockNostrClient();
         when(() => client.connectedRelayCount).thenReturn(1);
         when(() => client.configuredRelayCount).thenReturn(1);
@@ -402,6 +529,8 @@ void main() {
           userPubkey: _owner,
           signer: LocalNostrSigner(_ownerSecret),
           pushTickets: tickets,
+          errorReporter: report,
+          ticketHandoffsEnabled: () => handoffsOn,
         );
       });
 
@@ -547,6 +676,68 @@ void main() {
             );
           });
         }
+
+        test('a programming error is reported as a bare type, and the '
+            'removal stands', () async {
+          await queuedTags(_peer);
+          await confirmedConversationWith(_peer);
+          final ticket = (await issued()).single.ticket;
+          ticketsDao
+            ..failOn = 'revoke'
+            ..fail = () => throw StateError('constraint failed on $ticket');
+
+          final outcome = await repository.removeConversation(
+            DmRepository.computeConversationId([_owner, _peer]),
+          );
+
+          expect(outcome, equals(ConversationRemovalOutcome.removed));
+          expect(await db.select(db.conversations).get(), isEmpty);
+          expect(reported, hasLength(1));
+          expect(
+            reported.single.site,
+            equals(
+              DmRepositoryReportableSites.pushTicketRevocationUnexpectedFailure,
+            ),
+          );
+          expect(reported.single.error.toString(), isNot(contains(ticket)));
+        });
+      });
+
+      test('a check the removal cannot record costs the record, never the '
+          'removal', () async {
+        await queuedTags(_peer);
+        await confirmedConversationWith(_peer);
+        ticketsDao.failOn = 'deferRevocationCheck';
+
+        final outcome = await repository.removeConversation(
+          DmRepository.computeConversationId([_owner, _peer]),
+        );
+
+        expect(outcome, equals(ConversationRemovalOutcome.removed));
+        expect(await db.select(db.conversations).get(), isEmpty);
+        // The check made after the removal still revokes.
+        expect(await issued(), isEmpty);
+        expect(await db.dmPushTicketsDao.revokedHashes(_owner), hasLength(1));
+      });
+
+      test('a programming error in a handoff run is reported as a bare '
+          'type', () async {
+        await confirmedConversationWith(_peer);
+        handoffsOn = true;
+        ticketsDao
+          ..failOn = 'handoffsFor'
+          ..fail = () => throw StateError('handoff rows unreadable');
+
+        expect(await repository.handOffTickets(_owner), isZero);
+
+        expect(reported, hasLength(1));
+        expect(
+          reported.single.site,
+          equals(
+            DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
+          ),
+        );
+        expect(reported.single.error, isA<StateError>());
       });
     });
 
@@ -650,6 +841,7 @@ void main() {
           userPubkey: _owner,
           signer: LocalNostrSigner(_ownerSecret),
           pushTickets: tickets,
+          errorReporter: report,
         );
         addTearDown(repository.stopListening);
         await repository.startListening();
@@ -793,6 +985,32 @@ void main() {
         expect(await tickets.receivedFrom(_owner, _peer), equals(_ticket));
         expect(await db.processedGiftWrapsDao.count(), equals(1));
         expect(await db.select(db.pendingGiftWraps).get(), isEmpty);
+      });
+
+      test('a message whose ticket fails to store is still stored, and a '
+          'programming error is reported as a bare type', () async {
+        final wrap = await _wrap(
+          sealSecret: _peerSecret,
+          kind: EventKind.privateDirectMessage,
+          tags: [
+            ['p', _owner],
+            ['dm_push_ticket', _ticket],
+          ],
+        );
+        ticketsDao
+          ..failOn = 'store'
+          ..fail = () => throw StateError('constraint failed on $_ticket');
+
+        await receive([wrap]);
+
+        expect(await db.select(db.directMessages).get(), hasLength(1));
+        expect(await tickets.receivedFrom(_owner, _peer), isNull);
+        expect(reported, hasLength(1));
+        expect(
+          reported.single.site,
+          equals(DmRepositoryReportableSites.pushTicketIngestUnexpectedFailure),
+        );
+        expect(reported.single.error.toString(), isNot(contains(_ticket)));
       });
     });
 

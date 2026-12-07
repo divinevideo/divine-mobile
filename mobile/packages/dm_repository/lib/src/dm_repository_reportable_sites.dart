@@ -145,4 +145,33 @@ abstract class DmRepositoryReportableSites {
   /// type: the request carries a push ticket and a signed proof.
   static const String recipientAlertUnexpectedFailure =
       'recipientAlert.unexpectedFailure';
+
+  /// `_pushTicketFor`: reading or minting the push ticket a 1:1 send carries
+  /// threw a programming error. The message goes out without a ticket.
+  /// Reported as a bare type, as are the ticket sites below: a database error
+  /// can quote the ticket it bound.
+  static const String pushTicketIssueUnexpectedFailure =
+      'pushTicketIssue.unexpectedFailure';
+
+  /// `_recipientNotifySpec`: reading the ticket the recipient gave this
+  /// account threw a programming error. The message goes out without an
+  /// alert.
+  static const String pushTicketReadUnexpectedFailure =
+      'pushTicketRead.unexpectedFailure';
+
+  /// `_ingestPushTicket`: storing the ticket a decrypted rumor carries threw a
+  /// programming error. A message is kept without it; a handoff is retried.
+  static const String pushTicketIngestUnexpectedFailure =
+      'pushTicketIngest.unexpectedFailure';
+
+  /// `_owePushTicketChecks` or `_revokeTicketsOfRemoved`: recording or making
+  /// the revocation check a removed conversation's peer owes threw a
+  /// programming error. The removal stands.
+  static const String pushTicketRevocationUnexpectedFailure =
+      'pushTicketRevocation.unexpectedFailure';
+
+  /// A ticket handoff trigger, planning run or delivery threw a programming
+  /// error. The handoff is planned again on the next trigger or retry.
+  static const String pushTicketHandoffUnexpectedFailure =
+      'pushTicketHandoff.unexpectedFailure';
 }

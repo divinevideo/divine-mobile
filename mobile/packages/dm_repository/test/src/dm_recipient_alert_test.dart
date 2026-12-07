@@ -82,6 +82,49 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
   }
 }
 
+/// A ticket store whose reads of received tickets throw what [fail] throws.
+class _FailingReceivedTicketsDao extends DmPushTicketsDao {
+  _FailingReceivedTicketsDao(super.attachedDatabase, this.fail);
+
+  final Never Function() fail;
+
+  @override
+  Future<String?> newestTicketForService({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String? notifyUrl,
+  }) {
+    if (direction == DmPushTicketDirection.received) fail();
+    return super.newestTicketForService(
+      ownerPubkey: ownerPubkey,
+      peerPubkey: peerPubkey,
+      direction: direction,
+      notifyUrl: notifyUrl,
+    );
+  }
+}
+
+/// An alert store that cannot keep a request: [keep] throws what [fail]
+/// throws.
+class _FailingKeepNotifyRequestsDao extends DmNotifyRequestsDao {
+  _FailingKeepNotifyRequestsDao(super.attachedDatabase, this.fail);
+
+  final Never Function() fail;
+
+  @override
+  Future<void> keep({
+    required String ownerPubkey,
+    required String wrapId,
+    required String? outgoingId,
+    required String requestBody,
+    required String proofJson,
+    required int expiresAt,
+    bool acked = false,
+    int? ackWatchUntil,
+  }) async => fail();
+}
+
 /// An outgoing-DM store whose finalizing writes fail on demand, rolling back
 /// the transaction that records a delivery.
 class _FailingFinalizeDao extends OutgoingDmsDao {
@@ -1430,6 +1473,65 @@ void main() {
 
         expect(result.success, isTrue);
         expect(reported, isEmpty);
+      });
+
+      test("a recipient's ticket that cannot be read costs the alert, never "
+          'the message, and is reported as a bare type', () async {
+        await receiveTicket(peer, peerTicket);
+        tickets = DmPushTickets(
+          notifyUrl: _notifyUrl,
+          dao: _FailingReceivedTicketsDao(
+            db,
+            () => throw StateError('corrupt row $peerTicket'),
+          ),
+          conversationsDao: db.conversationsDao,
+          outgoingDmsDao: db.outgoingDmsDao,
+          hiddenPeers: (_) => const {},
+          mayIssue: (_) async => true,
+        );
+        repository = buildRepository();
+
+        final result = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await settle();
+
+        expect(result.success, isTrue);
+        expect(wrapsTo(peer), hasLength(1));
+        expect(notifyClient.requests, isEmpty);
+        expect(reported, hasLength(1));
+        expect(
+          reported.single.site,
+          equals(DmRepositoryReportableSites.pushTicketReadUnexpectedFailure),
+        );
+        expect(reported.single.error.toString(), isNot(contains(peerTicket)));
+      });
+
+      test('an alert the store cannot keep costs the alert, never the '
+          'message', () async {
+        await receiveTicket(peer, peerTicket);
+        requests = _FailingKeepNotifyRequestsDao(
+          db,
+          () => throw StateError('constraint failed on $peerTicket'),
+        );
+        repository = buildRepository();
+
+        final result = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await settle();
+
+        expect(result.success, isTrue);
+        expect(wrapsTo(peer), hasLength(1));
+        expect(notifyClient.requests, isEmpty);
+        expect(reported, hasLength(1));
+        expect(
+          reported.single.site,
+          equals(DmRepositoryReportableSites.recipientAlertUnexpectedFailure),
+        );
+        expect(reported.single.error.toString(), isNot(contains(peerTicket)));
       });
     });
 

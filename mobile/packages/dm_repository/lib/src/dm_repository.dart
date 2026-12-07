@@ -14285,6 +14285,30 @@ class DmRepository {
     return false;
   }
 
+  /// Logs a failure of push-ticket work by [message], its type and its stack
+  /// trace, never its text: a database error quotes the values it bound, a
+  /// ticket among them. A programming error is also reported at [site] as a
+  /// stand-in naming only that site and its type.
+  void _logTicketFailure(
+    String message,
+    Object error,
+    StackTrace stackTrace, {
+    required String site,
+  }) {
+    Log.warning(
+      '$message: ${error.runtimeType}',
+      category: LogCategory.system,
+      stackTrace: stackTrace,
+    );
+    if (error is StateError || error is TypeError || error is RangeError) {
+      _errorReporter?.call(
+        StateError('DM push ticket work failed at $site: ${error.runtimeType}'),
+        stackTrace,
+        site: site,
+      );
+    }
+  }
+
   /// The push ticket [owner] gives [recipient], or `null` without a ticket
   /// store. A failure costs the ticket, never the message.
   Future<String?> _pushTicketFor(
@@ -14298,14 +14322,13 @@ class DmRepository {
       final ticket = await tickets.ticketFor(owner, recipient);
       if (ticket == null || _sendSessionEnded(owner, generation)) return null;
       return await tickets.mayIssueTo(owner, recipient) ? ticket : null;
-    } on Object catch (e) {
-      // Only the type, and no crash report: a database error quotes the
-      // statement's parameters, the new ticket among them.
-      Log.warning(
+    } on Object catch (e, stackTrace) {
+      _logTicketFailure(
         'Could not issue a DM push ticket for '
-        '${pubkeyForLogs(recipient)}; sending without one: '
-        '${e.runtimeType}',
-        category: LogCategory.system,
+        '${pubkeyForLogs(recipient)}; sending without one',
+        e,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketIssueUnexpectedFailure,
       );
       return null;
     }
@@ -14347,13 +14370,12 @@ class DmRepository {
         recipientPubkey: recipient,
         ticket: ticket,
       );
-    } on Object catch (e) {
-      // Only the type, and no crash report: a database error can quote the
-      // ticket it read.
-      Log.warning(
-        'Could not read a DM push ticket; no alert for this message: '
-        '${e.runtimeType}',
-        category: LogCategory.system,
+    } on Object catch (e, stackTrace) {
+      _logTicketFailure(
+        'Could not read a DM push ticket; no alert for this message',
+        e,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketReadUnexpectedFailure,
       );
       return null;
     }
@@ -14754,12 +14776,12 @@ class DmRepository {
         outgoing: pubkeysEqual(rumor.pubkey, owner),
       );
       return true;
-    } on Object catch (e) {
-      // Only the type: a database error can quote the ticket it rejected.
-      Log.warning(
-        'Could not store the DM push ticket of rumor ${rumor.id}: '
-        '${e.runtimeType}',
-        category: LogCategory.system,
+    } on Object catch (e, stackTrace) {
+      _logTicketFailure(
+        'Could not store the DM push ticket of rumor ${rumor.id}',
+        e,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketIngestUnexpectedFailure,
       );
       return false;
     }
@@ -14827,9 +14849,11 @@ class DmRepository {
     final key = owner.toLowerCase();
     if (_userPubkey.isEmpty || key != _userPubkey.toLowerCase()) return;
     _stopTicketHandoffs();
-    void onError(Object error) => Log.warning(
-      'DM push ticket handoff trigger failed: ${error.runtimeType}',
-      category: LogCategory.system,
+    void onError(Object error, StackTrace stackTrace) => _logTicketFailure(
+      'DM push ticket handoff trigger failed',
+      error,
+      stackTrace,
+      site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
     );
     // The conversation list is watched only while the switch is on: off,
     // every change to it would run a query that can lead to nothing. A gate
@@ -15021,12 +15045,13 @@ class DmRepository {
         );
       }
       return queued;
-    } on Object catch (error) {
-      // Only the type: a database error can quote the rumor, which carries
-      // the ticket.
-      Log.warning(
-        'DM push ticket handoff run failed: ${error.runtimeType}',
-        category: LogCategory.system,
+    } on Object catch (error, stackTrace) {
+      // A database error can quote the rumor, which carries the ticket.
+      _logTicketFailure(
+        'DM push ticket handoff run failed',
+        error,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
       );
       return 0;
     }
@@ -15112,22 +15137,13 @@ class DmRepository {
         );
       } on Object catch (error, stackTrace) {
         // Caught here, so the tail stays usable and the next delivery runs;
-        // the row stays queued. Only the type: a database error can quote
-        // the rumor, which carries the ticket.
-        Log.error(
-          'DM push ticket handoff delivery failed: ${error.runtimeType}',
-          category: LogCategory.system,
-          stackTrace: stackTrace,
+        // the row stays queued.
+        _logTicketFailure(
+          'DM push ticket handoff delivery failed',
+          error,
+          stackTrace,
+          site: DmRepositoryReportableSites.backgroundDeliveryUnexpectedThrow,
         );
-        if (error is StateError || error is TypeError || error is RangeError) {
-          _errorReporter?.call(
-            StateError(
-              'DM push ticket handoff delivery failed: ${error.runtimeType}',
-            ),
-            stackTrace,
-            site: DmRepositoryReportableSites.backgroundDeliveryUnexpectedThrow,
-          );
-        }
       }
     }();
     _backgroundDeliveryTail = delivery;
@@ -15154,10 +15170,12 @@ class DmRepository {
         return const NIP17SendResult.failure('ticket handoff not queued');
       }
       return await _deliverHandoffRow(dao: dao, row: row);
-    } on Object catch (error) {
-      Log.warning(
-        'DM push ticket handoff delivery failed: ${error.runtimeType}',
-        category: LogCategory.system,
+    } on Object catch (error, stackTrace) {
+      _logTicketFailure(
+        'DM push ticket handoff delivery failed',
+        error,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
       );
       return NIP17SendResult.failure(
         'ticket handoff failed: ${error.runtimeType}',
@@ -15297,11 +15315,13 @@ class DmRepository {
         category: LogCategory.system,
       );
       return result;
-    } on Object catch (error) {
-      // Only the type: a database error can quote the rumor and its ticket.
-      Log.warning(
-        'DM push ticket handoff delivery failed: ${error.runtimeType}',
-        category: LogCategory.system,
+    } on Object catch (error, stackTrace) {
+      // A database error can quote the rumor and its ticket.
+      _logTicketFailure(
+        'DM push ticket handoff delivery failed',
+        error,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
       );
       return NIP17SendResult.failure(
         'ticket handoff failed: ${error.runtimeType}',
@@ -15645,13 +15665,14 @@ class DmRepository {
     for (final peer in peers) {
       try {
         await tickets.deferRevocationCheck(owner, peer, since: since);
-      } on Object catch (e) {
-        // Only the type, as for every ticket store failure.
-        Log.warning(
+      } on Object catch (e, stackTrace) {
+        _logTicketFailure(
           'Could not record the DM push ticket check owed by '
-          '${pubkeyForLogs(peer)} after removing their conversation: '
-          '${e.runtimeType}',
-          category: LogCategory.system,
+          '${pubkeyForLogs(peer)} after removing their conversation',
+          e,
+          stackTrace,
+          site:
+              DmRepositoryReportableSites.pushTicketRevocationUnexpectedFailure,
         );
       }
     }
@@ -15671,12 +15692,14 @@ class DmRepository {
     for (final peer in peers) {
       try {
         await tickets.revokeUnlessQualified(owner, peer);
-      } on Object catch (e) {
-        // Only the type: a database error can quote a ticket.
-        Log.warning(
+      } on Object catch (e, stackTrace) {
+        _logTicketFailure(
           'Could not revoke the DM push ticket of ${pubkeyForLogs(peer)} '
-          'after removing their conversation: ${e.runtimeType}',
-          category: LogCategory.system,
+          'after removing their conversation',
+          e,
+          stackTrace,
+          site:
+              DmRepositoryReportableSites.pushTicketRevocationUnexpectedFailure,
         );
       }
     }
