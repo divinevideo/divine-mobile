@@ -1003,6 +1003,39 @@ void main() {
         expect(received.map((row) => row.ticket), equals([ticket(3)]));
         expect(received.single.peerPubkey, equals(secondPeer));
       });
+
+      test('a repeat backfill keeps a revoked issued ticket out', () async {
+        await conversation(
+          'room',
+          ownerPubkey: owner,
+          participants: [owner, peer],
+        );
+        await message(
+          'issued',
+          conversationId: 'room',
+          sender: owner,
+          ownerPubkey: owner,
+          tags: [
+            ['dm_push_ticket', ticket(1)],
+          ],
+          createdAt: 100,
+        );
+        await dao.backfillFromDirectMessages();
+        const hash = '7EkW3Sj8TBDXjih8pdnMUQ';
+        await dao.revoke(
+          ownerPubkey: owner,
+          tickets: {ticket(1): hash},
+          revokedAt: 200,
+        );
+
+        await dao.backfillFromDirectMessages();
+
+        expect(
+          await dao.issuedTo(ownerPubkey: owner, peerPubkey: peer),
+          isEmpty,
+        );
+        expect(await dao.revokedHashes(owner), {hash});
+      });
     });
   });
 }

@@ -553,6 +553,31 @@ WHERE peer IS NOT NULL
   AND ticket NOT GLOB '*[^0-9a-f]*'
 GROUP BY owner, peer, direction, ticket
 ''');
+    final revokedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    // An older build can lower the schema version and cause this migration
+    // to run again. Remove revoked rows before applying the per-peer cap.
+    final ownersWithRevocations = await customSelect(
+      'SELECT DISTINCT owner_pubkey FROM dm_push_ticket_revocations',
+    ).map((row) => row.read<String>('owner_pubkey')).get();
+    for (final owner in ownersWithRevocations) {
+      final revoked = await revokedHashes(owner);
+      final issued = await ticketsFor(
+        ownerPubkey: owner,
+        direction: DmPushTicketDirection.issued,
+      );
+      final restored = <String, String>{};
+      for (final row in issued) {
+        final hash = dmPushTicketHash(row.ticket);
+        if (revoked.contains(hash)) restored[row.ticket] = hash;
+      }
+      if (restored.isNotEmpty) {
+        await revoke(
+          ownerPubkey: owner,
+          tickets: restored,
+          revokedAt: revokedAt,
+        );
+      }
+    }
     // Keep revocation authority before dropping historical issued tickets.
     // Received tickets belong to the peer and need no local tombstone.
     final pruned = await customSelect('''
@@ -570,7 +595,6 @@ ORDER BY updated_at DESC, ticket DESC
           .putIfAbsent(row.read<String>('owner_pubkey'), () => [])
           .add(dmPushTicketHash(row.read<String>('ticket')));
     }
-    final revokedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     for (final entry in hashesByOwner.entries) {
       await _insertRevocations(entry.key, entry.value, revokedAt);
     }
