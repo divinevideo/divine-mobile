@@ -92,7 +92,6 @@ final class YearInReviewRenderRequest {
 
 enum YearInReviewRenderFailure { invalidRequest, unsupported, source, encode }
 
-/// A source, device, or rendering failure that can be shown in the export UI.
 /// A finished recap and the sound credits of the clips it actually contains.
 final class YearInReviewRender {
   const YearInReviewRender({required this.file, this.soundCredits = const []});
@@ -104,6 +103,7 @@ final class YearInReviewRender {
   final List<String> soundCredits;
 }
 
+/// A source, device, or rendering failure that can be shown in the export UI.
 final class YearInReviewRenderException implements Exception {
   const YearInReviewRenderException(this.reason);
 
@@ -220,10 +220,10 @@ final class YearInReviewRenderer {
       if (omitted > 0) request.onOmittedClips?.call(omitted);
       return YearInReviewRender(
         file: completed,
-        soundCredits: {
+        soundCredits: List.unmodifiable({
           for (final source in sources)
             if (source.clip.includeAudio) ...source.clip.soundCredits,
-        }.toList(),
+        }),
       );
     } on Object catch (error, stackTrace) {
       if (completed != null) await _deleteTemporary(completed);
