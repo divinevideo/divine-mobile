@@ -18228,4 +18228,163 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema karanlık mod aydınlık mod renkler';
+
+  @override
+  String get libraryBackupTitle => 'Kitaplık yedeği';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Kliplerini ve taslaklarını başka bir cihaza taşı. İçerik kimlik bilgileri de onlarla gelir.';
+
+  @override
+  String get settingsStorageBackupButton => 'Yedekle veya geri yükle';
+
+  @override
+  String get libraryBackupIntro =>
+      'Kliplerini ve taslaklarını tek bir dosyaya kaydet, sonra başka bir cihazda geri yükle. İçerik kimlik bilgileri kliplerinde kalır.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Dosya şifrelidir. Onu yalnızca senin hesabın açabilir.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Kitaplığı yedekle';
+
+  @override
+  String get libraryBackupRestoreButton => 'Yedekten geri yükle';
+
+  @override
+  String get libraryBackupPreparing => 'Kitaplığın hazırlanıyor…';
+
+  @override
+  String get libraryBackupWriting => 'Yedek kaydediliyor…';
+
+  @override
+  String get libraryBackupReading => 'Yedek açılıyor…';
+
+  @override
+  String get libraryBackupRestoring => 'Kitaplık geri yükleniyor…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Bitene kadar Divine\'ı açık tut.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Yedek kaydedildi';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Kitaplık geri yüklendi';
+
+  @override
+  String get libraryBackupSizeLabel => 'Boyut';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Bazı klipler dışarıda kalıyor';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Bir yedek yalnızca içerik kimlik bilgileri olan klipleri ve tüm kliplerinde bu bilgiler olan taslakları içerir; böylece geri yüklenen her şey Divine ile çekildiğini kanıtlamaya devam eder. Bunlar yedeğe giremez:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Dışarıda kalan klipler';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Kalanını yedekle';
+
+  @override
+  String get libraryBackupNothingLeft => 'Henüz hiçbir şey yedeğe giremiyor.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Video dosyası artık bu cihazda değil.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'İçerik kimlik bilgileri şu an eklenemedi, belki çevrimdışı olduğun için. Eklemek için daha sonra tekrar yedekle.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Divine\'ın bu sürümü içerik kimlik bilgisi ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stop motion klipler fotoğraflardan oluşur ve fotoğraflar içerik kimlik bilgisi taşıyamaz.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'İçerik kimlik bilgileri yok ve Divine bunları sonradan ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'İçerik kimlik bilgileri, Divine ile çekildiğini doğrulamıyor.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Dışarıda kalan taslaklar';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Kliplerinden biri artık bu cihazda değil.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Kliplerinden birine içerik kimlik bilgileri şu an eklenemedi, belki çevrimdışı olduğun için. Eklemek için daha sonra tekrar yedekle.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Kliplerinden birinin içerik kimlik bilgileri yok ve Divine bunları sonradan ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Kliplerinden birinin içerik kimlik bilgileri, Divine ile çekildiğini doğrulamıyor.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Bu cihazda zaten var';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Atlandı, okunamadı';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Atlandı, geçerli içerik kimlik bilgileri yok';
+
+  @override
+  String get libraryBackupDoneButton => 'Tamam';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Hesabın henüz hazır değil. Birazdan tekrar dene.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Henüz yedeklenecek bir şey yok.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Hesabının anahtarına ulaşılamadı. Bağlantını kontrol et ve tekrar dene.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'İçerik kimlik bilgileri kontrol edilemedi. İnternete bağlan ve tekrar dene.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Bu yedek başka bir hesaba ait. Geri yüklemek için o hesapla giriş yap.';
+
+  @override
+  String get libraryBackupNotABackup => 'Bu dosya bir Divine yedeği değil.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Bu yedek, Divine\'ın daha yeni bir sürümünden. Uygulamayı güncelle ve tekrar dene.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Bu yedek bozuk. Hiçbir şey geri yüklenmedi.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene.';
 }

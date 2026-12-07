@@ -5,13 +5,19 @@ import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show CustomVideoEffect, VideoEffect, VideoEffectParams, VideoEffectType;
+    show
+        CustomVideoEffect,
+        LayerShapeMask,
+        VideoEffect,
+        VideoEffectParams,
+        VideoEffectType;
 
 /// The id Divine's echo trail is registered under with pro_video_editor, by
 /// the native `EchoVideoEffect` on Android, iOS and macOS (#9708).
@@ -1527,10 +1533,19 @@ class EditorVideoEffect extends Equatable {
   Duration? get endTime => effect != null ? effect!.endTime : custom!.endTime;
 
   /// Returns a copy placed at [startTime] until [endTime].
+  ///
+  /// The motion of its [shapeMask] moves along, as a moved layer's does,
+  /// unless [keepsMaskOnFrames]: then it stays on the frames it was set on,
+  /// as it does on a clip whose start is trimmed or on the second part of a
+  /// split.
   EditorVideoEffect retimed({
     required Duration startTime,
     required Duration? endTime,
+    bool keepsMaskOnFrames = false,
   }) {
+    final mask = keepsMaskOnFrames
+        ? shapeMask?.shiftedBy((this.startTime ?? Duration.zero) - startTime)
+        : shapeMask;
     if (effect case final builtIn?) {
       return EditorVideoEffect(
         id: id,
@@ -1541,6 +1556,7 @@ class EditorVideoEffect extends Equatable {
           endTime: endTime,
           triggers: builtIn.triggers,
           params: builtIn.params,
+          shapeMask: mask,
         ),
         onBeat: _onBeat,
       );
@@ -1553,6 +1569,50 @@ class EditorVideoEffect extends Equatable {
         params: custom.params,
         startTime: startTime,
         endTime: endTime,
+        shapeMask: mask,
+      ),
+    );
+  }
+
+  /// The shape the effect is limited to, or `null` when it covers the whole
+  /// frame; see [withShapeMask].
+  LayerShapeMask? get shapeMask =>
+      effect != null ? effect!.shapeMask : custom!.shapeMask;
+
+  /// Returns a copy limited to [mask], or covering the whole frame when it is
+  /// `null`, in the same place.
+  ///
+  /// The mask is measured in fractions of the frame the canvas shows, the
+  /// part of the video the export keeps, as a timeline clip's mask is, and
+  /// its keyframes count from the effect's start on the editor timeline (see
+  /// `EffectShapeMask`).
+  EditorVideoEffect withShapeMask(LayerShapeMask? mask) {
+    if (effect case final builtIn?) {
+      return EditorVideoEffect(
+        id: id,
+        effect: VideoEffect(
+          type: builtIn.type,
+          intensity: builtIn.intensity,
+          startTime: builtIn.startTime,
+          endTime: builtIn.endTime,
+          triggers: builtIn.triggers,
+          params: builtIn.params,
+          fadeIn: builtIn.fadeIn,
+          fadeOut: builtIn.fadeOut,
+          shapeMask: mask,
+        ),
+        onBeat: _onBeat,
+      );
+    }
+    final custom = this.custom!;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: custom.params,
+        startTime: custom.startTime,
+        endTime: custom.endTime,
+        shapeMask: mask,
       ),
     );
   }
@@ -1616,6 +1676,7 @@ class EditorVideoEffect extends Equatable {
         },
         startTime: custom.startTime,
         endTime: custom.endTime,
+        shapeMask: custom.shapeMask,
       ),
     );
   }
@@ -1761,6 +1822,12 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
           params: params,
           startTime: timelineMap.editorToOutputOrNull(effect.startTime),
           endTime: timelineMap.editorToOutputOrNull(effect.endTime),
+          shapeMask: effectShapeMaskOnOutput(
+            effect.shapeMask,
+            editorStart: effect.startTime,
+            outputStart: timelineMap.editorToOutputOrNull(effect.startTime),
+            toOutput: timelineMap.editorToOutput,
+          ),
         ),
   ];
 }
@@ -2556,6 +2623,12 @@ List<VideoEffect> videoEffectsOnOutput(
           },
           fadeIn: fadeIn,
           fadeOut: fadeOut,
+          shapeMask: effectShapeMaskOnOutput(
+            effect.shapeMask,
+            editorStart: effect.startTime,
+            outputStart: start,
+            toOutput: timelineMap.editorToOutput,
+          ),
         ),
       );
       continue;
@@ -2574,6 +2647,12 @@ List<VideoEffect> videoEffectsOnOutput(
         params: _paramsWithoutFades(effect.params),
         fadeIn: fadeIn,
         fadeOut: fadeOut,
+        shapeMask: effectShapeMaskOnOutput(
+          effect.shapeMask,
+          editorStart: effect.startTime,
+          outputStart: start,
+          toOutput: timelineMap.editorToOutput,
+        ),
       ),
     );
   }
@@ -2589,6 +2668,24 @@ List<VideoEffect> videoEffectsOnOutput(
     transitionFlashes: timelineMap.flashes,
   );
 }
+
+/// [mask], the shape mask of an effect starting at [editorStart] on the
+/// editor timeline, with its keyframes counted from [outputStart], where the
+/// effect starts on the exported video; `null` when there is none.
+///
+/// Its geometry stays in the frame the canvas shows: the live preview draws
+/// the effects over exactly that frame, and the export moves the mask into
+/// the frame it draws them on itself (see `effectMaskInFrame`).
+LayerShapeMask? effectShapeMaskOnOutput(
+  LayerShapeMask? mask, {
+  required Duration? editorStart,
+  required Duration? outputStart,
+  required Duration Function(Duration editorTime) toOutput,
+}) => mask?.retimedOnto(
+  editorStart: editorStart ?? Duration.zero,
+  renderedStart: outputStart ?? Duration.zero,
+  toRendered: toOutput,
+);
 
 /// [effects] with every flashing effect that flashes on its own clock ended
 /// on the last [flashingEffectStartGrid] step before [loopPoint], if the
@@ -3076,7 +3173,7 @@ List<EditorVideoEffect>? withoutExclusiveOverlaps(
         (end == null || end - keptEnd >= minimumVideoEffectPiece)) {
       result.add(
         entry
-            .retimed(startTime: keptEnd, endTime: end)
+            .retimed(startTime: keptEnd, endTime: end, keepsMaskOnFrames: true)
             .withFades(fadeIn: Duration.zero, fadeOut: entry.fadeOut)
             .withId(createId()),
       );

@@ -60,6 +60,7 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
+import 'package:openvine/screens/settings/storage/library_backup_page.dart';
 import 'package:openvine/screens/settings/storage/storage_fix_problems_page.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/screens/settings/storage/video_cache_settings_page.dart';
@@ -228,6 +229,7 @@ void main() {
             '/general-settings',
             '/appearance-settings',
             '/storage-management',
+            '/library-backup',
             '/settings/monetization-links',
             '/settings/supporter',
             '/app-language',
@@ -278,6 +280,7 @@ void main() {
             'general-settings',
             'appearance-settings',
             'storage-management',
+            'library-backup',
             'monetization-links-settings',
             'supporter',
             'app-language',
@@ -373,6 +376,7 @@ void main() {
         (const ChangePasswordRouteData(), '/general-settings/change-password'),
         (const AppearanceSettingsRouteData(), '/appearance-settings'),
         (const StorageManagementRouteData(), '/storage-management'),
+        (const LibraryBackupRouteData(), '/library-backup'),
         (
           const StorageVideoCacheRouteData(),
           '/storage-management/video-cache',
@@ -556,6 +560,7 @@ void main() {
         '/storage-management': isA<StorageManagementPage>(),
         '/storage-management/video-cache': isA<VideoCacheSettingsPage>(),
         '/storage-management/fix-problems': isA<StorageFixProblemsPage>(),
+        '/library-backup': isA<LibraryBackupPage>(),
         '/settings/monetization-links': isA<MonetizationLinksSettingsScreen>(),
         '/settings/supporter': isA<SupporterScreen>(),
         '/app-language': isA<AppLanguageScreen>(),

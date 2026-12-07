@@ -18307,4 +18307,166 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema mod gelap mod cerah warna';
+
+  @override
+  String get libraryBackupTitle => 'Sandaran pustaka';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Pindahkan klip dan draf anda ke peranti lain. Kelayakan kandungannya turut dibawa.';
+
+  @override
+  String get settingsStorageBackupButton => 'Sandarkan atau pulihkan';
+
+  @override
+  String get libraryBackupIntro =>
+      'Simpan klip dan draf anda dalam satu fail, kemudian pulihkannya pada peranti lain. Kelayakan kandungan kekal bersama klip anda.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Fail ini disulitkan. Hanya akaun anda yang boleh membukanya.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Sandarkan pustaka';
+
+  @override
+  String get libraryBackupRestoreButton => 'Pulihkan daripada sandaran';
+
+  @override
+  String get libraryBackupPreparing => 'Menyediakan pustaka anda…';
+
+  @override
+  String get libraryBackupWriting => 'Menyimpan sandaran…';
+
+  @override
+  String get libraryBackupReading => 'Membuka sandaran…';
+
+  @override
+  String get libraryBackupRestoring => 'Memulihkan pustaka…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done daripada $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Biarkan Divine terbuka sehingga selesai.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Sandaran disimpan';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Pustaka dipulihkan';
+
+  @override
+  String get libraryBackupSizeLabel => 'Saiz';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Sesetengah klip tidak disertakan';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Sandaran hanya menyimpan klip yang mempunyai kelayakan kandungan dan draf yang semua klipnya mempunyainya, supaya semua yang dipulihkan masih terbukti dirakam dengan Divine. Ini tidak boleh dimasukkan:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Klip yang ditinggalkan';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Sandarkan selebihnya';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Belum ada apa-apa yang boleh dimasukkan ke dalam sandaran.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Fail videonya sudah tiada pada peranti ini.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Kelayakan kandungannya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Versi Divine ini tidak dapat menambah kelayakan kandungan.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Klip stop-motion dibuat daripada foto, dan foto tidak boleh membawa kelayakan kandungan.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Klip ini tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Kelayakan kandungannya tidak mengesahkan bahawa klip ini dirakam dengan Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Draf yang ditinggalkan';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Salah satu klipnya sudah tiada pada peranti ini.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Kelayakan kandungan untuk salah satu klipnya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Salah satu klipnya tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Kelayakan kandungan salah satu klipnya tidak mengesahkan bahawa klip itu dirakam dengan Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Sudah ada pada peranti ini';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Dilangkau, tidak dapat dibaca';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Dilangkau, tiada kelayakan kandungan yang sah';
+
+  @override
+  String get libraryBackupDoneButton => 'Selesai';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Akaun anda belum sedia. Cuba lagi sebentar nanti.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'Belum ada apa-apa untuk disandarkan.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Kunci akaun anda tidak dapat dicapai. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Kelayakan kandungan tidak dapat disemak. Sambung ke internet dan cuba lagi.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Sandaran ini milik akaun lain. Log masuk dengan akaun itu untuk memulihkannya.';
+
+  @override
+  String get libraryBackupNotABackup => 'Fail ini bukan sandaran Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Sandaran ini rosak. Tiada apa-apa dipulihkan.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.';
 }

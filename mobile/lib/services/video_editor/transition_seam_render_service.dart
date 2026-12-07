@@ -979,6 +979,22 @@ class SeamTimeline {
         timeline < segment.editorEnd,
   );
 
+  /// Where on the editor timeline rendered transitions play, in order; the
+  /// lead-in, blend and lead-out of one transition make one window.
+  List<({Duration start, Duration end})> get seamWindows {
+    final windows = <({Duration start, Duration end})>[];
+    for (final segment in _segments) {
+      if (!segment.isSeam) continue;
+      if (windows.isNotEmpty && windows.last.end == segment.editorStart) {
+        final last = windows.removeLast();
+        windows.add((start: last.start, end: segment.editorEnd));
+      } else {
+        windows.add((start: segment.editorStart, end: segment.editorEnd));
+      }
+    }
+    return windows;
+  }
+
   Duration _map(Duration value, {required bool fromComposite}) {
     if (_segments.isEmpty) return value;
     final clamped = value < Duration.zero ? Duration.zero : value;

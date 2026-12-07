@@ -666,6 +666,94 @@ void main() {
         expect(pending, {clip.id});
       });
     });
+
+    group('signEditSteps', () {
+      const sources = [C2paEditSource(path: '/clips/signed.mp4')];
+      late File step;
+
+      setUp(() async {
+        step = File('${directory.path}/reversed.mp4');
+        await step.writeAsBytes(const [7, 8, 9]);
+      });
+
+      test('signs a step as an edit of its sources', () async {
+        final recorded = <String>[];
+        NativeProofModeService.lateProofRecorder = (path, _) async =>
+            recorded.add(path);
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, equals([sources]));
+        expect(c2paService.signVideoInPlaceCallCount, 0);
+        expect(pending, isEmpty);
+        expect(recorded, equals([step.path]));
+      });
+
+      test('signs a file two steps name once', () async {
+        await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, hasLength(1));
+      });
+
+      test('leaves a step that is already signed alone', () async {
+        c2paService.sourcesWithManifest.add(step.path);
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, isEmpty);
+        expect(pending, isEmpty);
+      });
+
+      test('leaves footage named among its own sources alone', () async {
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: [C2paEditSource(path: step.path)]),
+          (path: step.path, sources: const []),
+        ]);
+
+        expect(c2paService.editSources, isEmpty);
+        expect(c2paService.signVideoInPlaceCallCount, 0);
+        expect(pending, isEmpty);
+      });
+
+      test('keeps a step pending while its signing cannot run', () async {
+        c2paService.editFailure = C2paSigningFailureReason.network;
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(pending, {step.path});
+      });
+
+      test('does not keep a step of unproven footage pending', () async {
+        c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, hasLength(1));
+        expect(pending, isEmpty);
+      });
+
+      test('skips a step whose file is gone', () async {
+        await step.delete();
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, isEmpty);
+        expect(pending, isEmpty);
+      });
+    });
   });
 
   group('proofFile creator binding', () {

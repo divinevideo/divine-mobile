@@ -65,6 +65,7 @@ final _locations = <String, List<String>>{
   'keyImport': [RoutePaths.keyImport],
   'keyManagement': [RoutePaths.keyManagement],
   'legal': [RoutePaths.legal],
+  'libraryBackup': [RoutePaths.libraryBackup],
   'libraryClips': [RoutePaths.libraryClips],
   'libraryClipsOnly': [RoutePaths.libraryClipsOnly],
   'libraryDrafts': [RoutePaths.libraryDrafts],

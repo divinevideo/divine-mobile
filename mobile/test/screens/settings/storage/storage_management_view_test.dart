@@ -19,6 +19,8 @@ import 'package:openvine/services/storage_management_service.dart';
 import 'package:openvine/utils/byte_size_format.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' as editor;
 
+import '../../../helpers/scroll.dart';
+
 class _MockService extends Mock implements StorageManagementService {}
 
 DivineVideoClip _clip(String id) => DivineVideoClip(
@@ -467,6 +469,59 @@ void main() {
         find.text(l10n.settingsStorageFreeUpButton('2.0 MB')),
         findsOneWidget,
       );
+    });
+  });
+
+  group('library backup', () {
+    Widget routed(StorageCubit cubit, {required bool showLibraryBackup}) {
+      final router = GoRouter(
+        initialLocation: StorageManagementPage.path,
+        routes: [
+          GoRoute(
+            path: StorageManagementPage.path,
+            builder: (_, _) => BlocProvider.value(
+              value: cubit,
+              child: StorageManagementView(
+                showLibraryBackup: showLibraryBackup,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: RoutePaths.libraryBackup,
+            builder: (_, _) => const Scaffold(body: Text('Library backup')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      return MaterialApp.router(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+      );
+    }
+
+    testWidgets('is hidden while the feature is off', (tester) async {
+      final cubit = StorageCubit(service: service);
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(routed(cubit, showLibraryBackup: false));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsStorageBackupButton), findsNothing);
+    });
+
+    testWidgets('opens the backup screen', (tester) async {
+      final cubit = StorageCubit(service: service);
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(routed(cubit, showLibraryBackup: true));
+      await tester.pumpAndSettle();
+      final button = find.text(l10n.settingsStorageBackupButton);
+      await scrollUntilTappable(tester, button, 200);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Library backup'), findsOneWidget);
     });
   });
 }

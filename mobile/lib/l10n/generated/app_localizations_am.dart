@@ -17890,4 +17890,161 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => 'ገጽታ ጨለማ ሁነታ ብርሃን ሁነታ ቀለሞች';
+
+  @override
+  String get libraryBackupTitle => 'የቤተ-መጻሕፍት ምትኬ';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'ክሊፖችዎን እና ረቂቆችዎን ወደ ሌላ መሣሪያ ያዛውሩ። የይዘት መታወቂያዎቻቸው አብረዋቸው ይሄዳሉ።';
+
+  @override
+  String get settingsStorageBackupButton => 'ምትኬ ማስቀመጥ ወይም መመለስ';
+
+  @override
+  String get libraryBackupIntro =>
+      'ክሊፖችዎን እና ረቂቆችዎን በአንድ ፋይል ያስቀምጡ፣ ከዚያ በሌላ መሣሪያ ላይ ይመልሱት። የይዘት መታወቂያዎች ከክሊፖችዎ ጋር ይቆያሉ።';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'ፋይሉ የተመሰጠረ ነው። ሊከፍተው የሚችለው የእርስዎ መለያ ብቻ ነው።';
+
+  @override
+  String get libraryBackupBackUpButton => 'የቤተ-መጻሕፍት ምትኬ ማስቀመጥ';
+
+  @override
+  String get libraryBackupRestoreButton => 'ከምትኬ መመለስ';
+
+  @override
+  String get libraryBackupPreparing => 'ቤተ-መጻሕፍትዎ እየተዘጋጀ ነው…';
+
+  @override
+  String get libraryBackupWriting => 'ምትኬው እየተቀመጠ ነው…';
+
+  @override
+  String get libraryBackupReading => 'ምትኬው እየተከፈተ ነው…';
+
+  @override
+  String get libraryBackupRestoring => 'ቤተ-መጻሕፍቱ እየተመለሰ ነው…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done ከ$total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'እስኪጠናቀቅ ድረስ Divineን ክፍት ያድርጉ።';
+
+  @override
+  String get libraryBackupSavedTitle => 'ምትኬው ተቀምጧል';
+
+  @override
+  String get libraryBackupRestoredTitle => 'ቤተ-መጻሕፍቱ ተመልሷል';
+
+  @override
+  String get libraryBackupSizeLabel => 'መጠን';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'አንዳንድ ክሊፖች በምትኬው ውስጥ አይካተቱም';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'ምትኬ የሚይዘው የይዘት መታወቂያ ያላቸውን ክሊፖች እና ሁሉም ክሊፖቻቸው መታወቂያ ያላቸውን ረቂቆች ብቻ ነው፤ ይህም የሚመለሰው ሁሉ በDivine መቀረጹን ማረጋገጡን እንዲቀጥል ነው። እነዚህ ሊካተቱ አይችሉም፦';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'የተተዉ ክሊፖች';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'የቀሩትን ምትኬ ማስቀመጥ';
+
+  @override
+  String get libraryBackupNothingLeft => 'እስካሁን ምትኬ ውስጥ ሊገባ የሚችል ነገር የለም።';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'የቪዲዮ ፋይሉ ከእንግዲህ በዚህ መሣሪያ ላይ የለም።';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'የይዘት መታወቂያዎቹ አሁን ሊታከሉ አልቻሉም፣ ምናልባት ከመስመር ውጭ ስለሆኑ ሊሆን ይችላል። ለማካተት ቆይተው እንደገና ምትኬ ያስቀምጡ።';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'ይህ የDivine ስሪት የይዘት መታወቂያዎችን ማከል አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'የስቶፕ ሞሽን ክሊፖች ከፎቶዎች የተሠሩ ናቸው፣ ፎቶዎች ደግሞ የይዘት መታወቂያ መያዝ አይችሉም።';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'የይዘት መታወቂያ የለውም፣ Divineም በኋላ ሊያክለው አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'የይዘት መታወቂያዎቹ በDivine መቀረጹን አያረጋግጡም።';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'የተተዉ ረቂቆች';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'ከክሊፖቹ አንዱ ከእንግዲህ በዚህ መሣሪያ ላይ የለም።';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'ለአንዱ ክሊፑ የይዘት መታወቂያዎች አሁን ሊታከሉ አልቻሉም፣ ምናልባት ከመስመር ውጭ ስለሆኑ ሊሆን ይችላል። ለማካተት ቆይተው እንደገና ምትኬ ያስቀምጡ።';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'ከክሊፖቹ አንዱ የይዘት መታወቂያ የለውም፣ Divineም በኋላ ሊያክለው አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'የአንዱ ክሊፑ የይዘት መታወቂያዎች በDivine መቀረጹን አያረጋግጡም።';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'በዚህ መሣሪያ ላይ አስቀድሞ አለ';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'ተዘሏል፣ ሊነበብ አልቻለም';
+
+  @override
+  String get libraryBackupUnprovenLabel => 'ተዘሏል፣ ትክክለኛ የይዘት መታወቂያ የለውም';
+
+  @override
+  String get libraryBackupDoneButton => 'ተጠናቋል';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'መለያዎ ገና ዝግጁ አይደለም። ከትንሽ ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'እስካሁን ምትኬ የሚቀመጥለት ነገር የለም።';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'የመለያዎን ቁልፍ ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'የይዘት መታወቂያዎችን ማረጋገጥ አልተቻለም። ከበይነመረብ ጋር ይገናኙና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'ይህ ምትኬ የሌላ መለያ ነው። ለመመለስ በዚያ መለያ ይግቡ።';
+
+  @override
+  String get libraryBackupNotABackup => 'ይህ ፋይል የDivine ምትኬ አይደለም።';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'ይህ ምትኬ ከአዲስ የDivine ስሪት የመጣ ነው። መተግበሪያውን ያዘምኑና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupDamaged => 'ይህ ምትኬ ተበላሽቷል። ምንም ነገር አልተመለሰም።';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።';
 }

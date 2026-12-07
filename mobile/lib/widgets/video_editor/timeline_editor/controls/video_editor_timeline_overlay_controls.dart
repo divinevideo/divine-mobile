@@ -678,6 +678,14 @@ class _EffectOverlayControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Read from the history, as a layer's own is: the controls rebuild with
+    // the timeline items whenever it changes.
+    final hasShapeMask =
+        VideoEditorScope.of(context).editor?.stateManager.videoEffectEntries
+            .where((e) => e.id == item.id)
+            .firstOrNull
+            ?.shapeMask !=
+        null;
     return VideoEditorTimelineControls(
       onDelete: () => _removeEffect(context: context),
       onEdit: () => openEffectsEditor(
@@ -696,6 +704,8 @@ class _EffectOverlayControls extends StatelessWidget {
       onSplit: item.effectType?.isIntroOutro ?? false
           ? null
           : () => _splitEffect(context: context),
+      onShapeMask: () => editEffectMask(context, item.id, item: item),
+      hasShapeMask: hasShapeMask,
       onDone: () => TimelineOverlayControls._deselect(context),
     );
   }
@@ -786,7 +796,11 @@ class _EffectOverlayControls extends StatelessWidget {
     // itself is a new edge, which starts and ends at full strength.
     final second = effect
         .withId(_copyId(item.id))
-        .retimed(startTime: splitAt, endTime: item.endTime)
+        .retimed(
+          startTime: splitAt,
+          endTime: item.endTime,
+          keepsMaskOnFrames: true,
+        )
         .withFades(fadeIn: Duration.zero, fadeOut: effect.fadeOut);
 
     effects[index] = effect

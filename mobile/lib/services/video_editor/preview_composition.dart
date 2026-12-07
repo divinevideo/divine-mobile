@@ -409,6 +409,10 @@ class PreviewComposition {
   bool isSeamAt(Duration timelinePosition) =>
       _seamTimeline.isSeamAt(timelinePosition);
 
+  /// Where on the editor timeline the player shows rendered transitions.
+  List<({Duration start, Duration end})> get seamWindows =>
+      _seamTimeline.seamWindows;
+
   /// Drops both render caches and stops reporting renders that land later.
   void dispose() {
     _disposed = true;

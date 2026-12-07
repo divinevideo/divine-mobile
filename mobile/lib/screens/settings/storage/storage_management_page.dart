@@ -12,6 +12,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/storage_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -43,6 +45,9 @@ class StorageManagementPage extends ConsumerWidget {
     final service = ref.watch(storageManagementServiceProvider);
     final recoverAllCaches = ref.watch(recoverAllCachesProvider);
     final readDeviceStorage = ref.watch(readDeviceStorageProvider);
+    final showLibraryBackup = ref.watch(
+      isFeatureEnabledProvider(FeatureFlag.libraryBackup),
+    );
     return BlocProvider(
       key: ValueKey((service, recoverAllCaches, readDeviceStorage)),
       create: (_) {
@@ -54,7 +59,7 @@ class StorageManagementPage extends ConsumerWidget {
         unawaited(cubit.loadAll());
         return cubit;
       },
-      child: const StorageManagementView(),
+      child: StorageManagementView(showLibraryBackup: showLibraryBackup),
     );
   }
 }
@@ -64,7 +69,10 @@ class StorageManagementPage extends ConsumerWidget {
 class StorageManagementView extends StatelessWidget {
   /// Creates the view.
   @visibleForTesting
-  const StorageManagementView({super.key});
+  const StorageManagementView({super.key, this.showLibraryBackup = false});
+
+  /// Whether the row that opens the library backup is shown.
+  final bool showLibraryBackup;
 
   @override
   Widget build(BuildContext context) {
@@ -96,11 +104,12 @@ class StorageManagementView extends StatelessWidget {
               padding: EdgeInsets.only(
                 bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
               ),
-              children: const [
-                _UsageOverview(),
-                _BrokenClipsTile(),
-                _VideoCacheTile(),
-                _FixProblemsTile(),
+              children: [
+                const _UsageOverview(),
+                const _BrokenClipsTile(),
+                const _VideoCacheTile(),
+                if (showLibraryBackup) const _LibraryBackupTile(),
+                const _FixProblemsTile(),
               ],
             ),
           ),
@@ -560,7 +569,26 @@ class _VideoCacheTile extends StatelessWidget {
   }
 }
 
-/// Opens the troubleshooting tools: the library check and the app reset.
+/// Opens the screen that backs up the clips and drafts to one file and
+/// restores them. The figures refresh on return, since a restore adds clips.
+class _LibraryBackupTile extends StatelessWidget {
+  const _LibraryBackupTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return DivineListTile(
+      icon: DivineIconName.save,
+      title: l10n.settingsStorageBackupButton,
+      subtitle: l10n.settingsStorageBackupDescription,
+      onTap: () =>
+          _openAndRefresh(context, const LibraryBackupRouteData().location),
+    );
+  }
+}
+
+/// Opens the troubleshooting tools: the library check, leftover camera
+/// recordings and the app reset.
 class _FixProblemsTile extends StatelessWidget {
   const _FixProblemsTile();
 

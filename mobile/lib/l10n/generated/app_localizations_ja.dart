@@ -17481,4 +17481,159 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => 'テーマ ダークモード ライトモード 色';
+
+  @override
+  String get libraryBackupTitle => 'ライブラリのバックアップ';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'クリップと下書きを別のデバイスに移せます。コンテンツ認証情報も一緒に移ります。';
+
+  @override
+  String get settingsStorageBackupButton => 'バックアップまたは復元';
+
+  @override
+  String get libraryBackupIntro =>
+      'クリップと下書きを1つのファイルに保存し、別のデバイスで復元できます。コンテンツ認証情報はクリップに残ります。';
+
+  @override
+  String get libraryBackupEncryptionNote => 'ファイルは暗号化されます。開けるのはあなたのアカウントだけです。';
+
+  @override
+  String get libraryBackupBackUpButton => 'ライブラリをバックアップ';
+
+  @override
+  String get libraryBackupRestoreButton => 'バックアップから復元';
+
+  @override
+  String get libraryBackupPreparing => 'ライブラリを準備しています…';
+
+  @override
+  String get libraryBackupWriting => 'バックアップを保存しています…';
+
+  @override
+  String get libraryBackupReading => 'バックアップを開いています…';
+
+  @override
+  String get libraryBackupRestoring => 'ライブラリを復元しています…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => '完了するまでDivineを開いたままにしてください。';
+
+  @override
+  String get libraryBackupSavedTitle => 'バックアップを保存しました';
+
+  @override
+  String get libraryBackupRestoredTitle => 'ライブラリを復元しました';
+
+  @override
+  String get libraryBackupSizeLabel => 'サイズ';
+
+  @override
+  String get libraryBackupLeftOutTitle => '一部のクリップは含まれません';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'バックアップに入るのは、コンテンツ認証情報があるクリップと、すべてのクリップに認証情報がある下書きだけです。復元したものがDivineで撮影されたことを証明し続けられるようにするためです。次のものは含められません：';
+
+  @override
+  String get libraryBackupLeftOutLabel => '除外されたクリップ';
+
+  @override
+  String get libraryBackupBackUpRestButton => '残りをバックアップ';
+
+  @override
+  String get libraryBackupNothingLeft => 'まだバックアップに入れられるものがありません。';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage => '動画ファイルがこのデバイスにもうありません。';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      '今はコンテンツ認証情報を追加できませんでした。オフラインの可能性があります。後でもう一度バックアップすると含められます。';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'このバージョンのDivineではコンテンツ認証情報を追加できません。';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'ストップモーションのクリップは写真から作られていて、写真にはコンテンツ認証情報を付けられません。';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'コンテンツ認証情報がなく、Divineで後から追加することもできません。';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'コンテンツ認証情報から、Divineで撮影されたことを確認できません。';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => '除外された下書き';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'クリップの1つがこのデバイスにもうありません。';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'クリップの1つに今はコンテンツ認証情報を追加できませんでした。オフラインの可能性があります。後でもう一度バックアップすると含められます。';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'クリップの1つにコンテンツ認証情報がなく、Divineで後から追加することもできません。';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'クリップの1つのコンテンツ認証情報から、Divineで撮影されたことを確認できません。';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'このデバイスにすでにあります';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'スキップ（読み取れません）';
+
+  @override
+  String get libraryBackupUnprovenLabel => 'スキップ（有効なコンテンツ認証情報がありません）';
+
+  @override
+  String get libraryBackupDoneButton => '完了';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'アカウントの準備がまだできていません。少し待ってからもう一度お試しください。';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'まだバックアップするものがありません。';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'アカウントのキーにアクセスできませんでした。接続を確認して、もう一度お試しください。';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'コンテンツ認証情報を確認できませんでした。インターネットに接続して、もう一度お試しください。';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'このバックアップは別のアカウントのものです。復元するには、そのアカウントでサインインしてください。';
+
+  @override
+  String get libraryBackupNotABackup => 'このファイルはDivineのバックアップではありません。';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'このバックアップは新しいバージョンのDivineで作成されました。アプリをアップデートして、もう一度お試しください。';
+
+  @override
+  String get libraryBackupDamaged => 'このバックアップは破損しています。何も復元されていません。';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。';
 }

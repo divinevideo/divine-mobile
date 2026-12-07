@@ -18345,4 +18345,167 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema mörkt läge ljust läge färger';
+
+  @override
+  String get libraryBackupTitle => 'Säkerhetskopia av biblioteket';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Flytta dina klipp och utkast till en annan enhet. Deras innehållsuppgifter följer med.';
+
+  @override
+  String get settingsStorageBackupButton => 'Säkerhetskopiera eller återställ';
+
+  @override
+  String get libraryBackupIntro =>
+      'Spara dina klipp och utkast i en fil och återställ den på en annan enhet. Innehållsuppgifterna stannar kvar hos dina klipp.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Filen är krypterad. Bara ditt konto kan öppna den.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Säkerhetskopiera biblioteket';
+
+  @override
+  String get libraryBackupRestoreButton => 'Återställ från säkerhetskopia';
+
+  @override
+  String get libraryBackupPreparing => 'Förbereder ditt bibliotek…';
+
+  @override
+  String get libraryBackupWriting => 'Sparar säkerhetskopian…';
+
+  @override
+  String get libraryBackupReading => 'Öppnar säkerhetskopian…';
+
+  @override
+  String get libraryBackupRestoring => 'Återställer biblioteket…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done av $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Håll Divine öppen tills det är klart.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Säkerhetskopian sparades';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Biblioteket återställdes';
+
+  @override
+  String get libraryBackupSizeLabel => 'Storlek';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Några klipp lämnas utanför';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'En säkerhetskopia innehåller bara klipp med innehållsuppgifter och utkast där alla klipp har dem, så att allt den återställer fortfarande visar att det spelats in med Divine. De här kan inte komma med:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Utelämnade klipp';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Säkerhetskopiera resten';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Inget kan komma med i en säkerhetskopia än.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Dess videofil finns inte längre på den här enheten.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Dess innehållsuppgifter kunde inte läggas till just nu, kanske för att du är offline. Säkerhetskopiera igen senare för att ta med det.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Den här versionen av Divine kan inte lägga till innehållsuppgifter.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stop motion-klipp består av foton, och de kan inte bära innehållsuppgifter.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Det saknar innehållsuppgifter, och Divine kan inte lägga till dem i efterhand.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Dess innehållsuppgifter bekräftar inte att det spelats in med Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Utelämnade utkast';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Ett av dess klipp finns inte längre på den här enheten.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Innehållsuppgifter kunde inte läggas till i ett av dess klipp just nu, kanske för att du är offline. Säkerhetskopiera igen senare för att ta med det.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Ett av dess klipp saknar innehållsuppgifter, och Divine kan inte lägga till dem i efterhand.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Innehållsuppgifterna i ett av dess klipp bekräftar inte att det spelats in med Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Finns redan på den här enheten';
+
+  @override
+  String get libraryBackupUnreadableLabel =>
+      'Hoppades över, gick inte att läsa';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Hoppades över, saknar giltiga innehållsuppgifter';
+
+  @override
+  String get libraryBackupDoneButton => 'Klar';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Ditt konto är inte redo än. Försök igen om en stund.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'Det finns inget att säkerhetskopiera än.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Det gick inte att nå ditt kontos nyckel. Kontrollera anslutningen och försök igen.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Det gick inte att kontrollera innehållsuppgifterna. Anslut till internet och försök igen.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Den här säkerhetskopian hör till ett annat konto. Logga in med det kontot för att återställa den.';
+
+  @override
+  String get libraryBackupNotABackup =>
+      'Den här filen är ingen säkerhetskopia från Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Den här säkerhetskopian kommer från en nyare version av Divine. Uppdatera appen och försök igen.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Den här säkerhetskopian är skadad. Inget återställdes.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen.';
 }

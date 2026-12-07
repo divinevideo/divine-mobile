@@ -37,6 +37,29 @@ void main() {
       expect(config.numChannels, equals(1));
     });
 
+    // The package defaults put Bluetooth headphones into hands-free mode,
+    // which plays a call tone and records through the headset microphone.
+    test('start keeps Bluetooth headphones out of hands-free mode', () async {
+      when(
+        () => recorder.start(any(), path: any(named: 'path')),
+      ).thenAnswer((_) async {});
+
+      await service.start('/tmp/take.m4a');
+
+      final captured = verify(
+        () => recorder.start(captureAny(), path: '/tmp/take.m4a'),
+      ).captured;
+      final config = captured.single as RecordConfig;
+      expect(
+        config.iosConfig.categoryOptions,
+        unorderedEquals(const [
+          IosAudioCategoryOption.defaultToSpeaker,
+          IosAudioCategoryOption.allowBluetoothA2DP,
+        ]),
+      );
+      expect(config.androidConfig.manageBluetooth, isFalse);
+    });
+
     test('stop returns the recorder-written path', () async {
       when(() => recorder.stop()).thenAnswer((_) async => '/tmp/take.m4a');
 

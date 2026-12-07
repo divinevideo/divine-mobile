@@ -84,7 +84,23 @@ class RecordVoiceOverRecorderService implements VoiceOverRecorderService {
   /// Mono AAC (the package default encoder) in an MP4 container — broadly
   /// supported on iOS and Android and renderable through the editor's
   /// [EditorAudio.file] path.
-  static const _config = RecordConfig(numChannels: 1);
+  ///
+  /// Bluetooth headphones stay in media (A2DP) mode and the phone's own
+  /// microphone records, as in the camera
+  /// (`AudioSessionService.configureForRecording`). The package defaults
+  /// would switch them to hands-free (HFP/SCO): a call tone plays, the take
+  /// is recorded through the headset's narrow-band microphone, and the
+  /// headset's media audio pauses until the recording stops.
+  static const _config = RecordConfig(
+    numChannels: 1,
+    iosConfig: IosRecordConfig(
+      categoryOptions: [
+        IosAudioCategoryOption.defaultToSpeaker,
+        IosAudioCategoryOption.allowBluetoothA2DP,
+      ],
+    ),
+    androidConfig: AndroidRecordConfig(manageBluetooth: false),
+  );
 
   /// Floor of the dBFS range we map onto the `0.0`–`1.0` waveform. Levels
   /// quieter than this are treated as silence.

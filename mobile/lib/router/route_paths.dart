@@ -66,6 +66,7 @@ abstract final class RoutePaths {
   static const keyImport = '/import-key';
   static const keyManagement = '/key-management';
   static const legal = '/legal';
+  static const libraryBackup = '/library-backup';
   static const libraryClips = '/clips';
   static const libraryClipsOnly = '/clips-only';
   static const libraryDrafts = '/drafts';

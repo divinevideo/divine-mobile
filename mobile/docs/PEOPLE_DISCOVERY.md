@@ -6,10 +6,9 @@ setup can offer it as an optional step; Skip and Continue require no follows.
 Existing search and profile pages remain the way to look up a particular person.
 The permanent page uses a responsive one-to-four column creator grid (bounded
 to a 1040 px content width), collapsing to one column on narrow screens or with
-larger text. Shared cards lead with one eligible video thumbnail, followed by
-the creator identity, archive distinction, Follow and Dismiss. Tapping a
-thumbnail opens the existing video detail route with its full video id and
-creator public key; tapping the identity opens the profile.
+larger text. The initial safe policy uses avatar cards with creator identity, Follow and
+Dismiss. Tapping the identity or avatar opens the profile. The client retains
+optional preview rendering for future responses with complete safety metadata.
 
 ## Release switches
 
@@ -35,41 +34,53 @@ the matching vendored artifact as-is or regenerate and re-vendor against the
 squash commit, and verify that the server accepts the event. These are rollout
 prerequisites, not permission to deploy or enable this client change.
 
-### Trust-and-safety gates before enabling either switch
+### Safety contract and deployment
 
-These are unresolved. Each needs an owner decision and its implementation
-before either switch is turned on:
+The client accepts only a response with `policy_version: 1`. Missing or unknown
+versions, and a successful response whose body is not a JSON object, are a
+policy refusal, equivalent to HTTP 503: every subscribed surface clears its
+suggestions until a fresh supported response succeeds.
+This prevents a flag-enabled client from rendering an older server's results.
+The client checks only the version marker. The presentation rules below are
+backend obligations: a version 1 response that still carried a preview or an
+archive flag would render them, so verify the backend's output before enabling.
+Both feature defaults remain off. Deploy and verify the policy-capable backend
+before enabling both switches; the Home card also requires `FF_FIND_PEOPLE`.
 
-1. **Archive label provenance.** `is_classic` can be claimed by tagging a video
-   `platform=vine`, so a new account can appear as a classic Viner. Options: the
-   backend sets `is_classic` only from the verified-archive signal; the client
-   hides the label until a verified signal exists; or the label is reworded so
-   it claims no provenance.
-2. **Preview thumbnails and the viewer's content filters.** The client always
-   requests `content_safety=default` and the response carries no content
-   labels, so a card cannot apply the viewer's `ContentFilterPreference`.
-   Categories the viewer set to warn (blurred in feeds) or hide still show
-   unblurred on a card. Options: return the preview's labels and apply the
-   viewer's preferences on the card (hide falls back to the avatar, warn
-   blurs); omit `video_preview` when the video has any label; or send the
-   viewer's preferences so the server filters.
-3. **Approved-minor candidates.** Neither the client nor the backend excludes
-   accounts approved as minors (or with parental-consent status) from
-   suggestions, so they can be suggested to strangers. Options: the backend
-   drops them from its candidate pools; or the backend does so and the client
-   also drops them where it already knows the status, as a backstop.
+Policy version 1 requires:
+
+1. **Account eligibility.** Funnelcake checks the internal Relay Manager
+   discovery-exclusions endpoint on every page, including continuations. The
+   bounded check covers current registry bindings and Keycast classifications.
+   Historical approval/onboarding cases and ambiguous historical cleared
+   13–15 reviews conservatively exclude accounts without retained registry history;
+   those ambiguous accounts are not newly classified as minors. Recorded
+   registry lifecycles take precedence over historical cases. A missing policy,
+   unavailable lookup or malformed service response returns 503.
+2. **Preview safety.** The narrow recommendation reader cannot establish
+   complete creator warnings. Version 1 therefore omits `video_preview`,
+   including its thumbnail and blurhash, and uses the existing neutral avatar
+   fallback for every viewer preference. No preview image is painted before
+   its safety can be established.
+3. **Archive presentation.** Ranking-pool membership and publisher platform
+   tags are not archive proof. Version 1 returns `is_classic: false`, preserving
+   classic ranking reasons without showing an unverified archive distinction.
+
+The internal service returns only submitted exclusion keys, without case
+metadata or subject references. It admits at most 24 keys, bounds Keycast
+concurrency to four, and has a seven-second deadline; Funnelcake's client has
+an eight-second deadline inside the existing twelve-second handler budget.
+There is no cached negative eligibility across pages. Verify the deployed
+service route and its existing service credentials before enabling discovery.
+The analytics rollout prerequisites above still apply.
 
 ## Shared recommendations
 
 `GET /api/users/{pubkey}/follow-suggestions` provides a cursor-paginated blend of
 follow-graph, personalized, classic and cold-start candidates. Gorse contributes
 creators from its video candidates; this is independent of video-feed watched
-filtering and pagination. The classic label is shown when the response sets
-`is_classic`, which the backend derives from classic-pool membership or a video
-whose `platform` is `vine`. That `platform` value comes from the event's own
-`platform` tag, which any publisher can write, so the label is not verified
-archive provenance: it does not prove the content was restored from Vine, nor
-that a creator has returned to Divine. See the [trust-and-safety gates](#trust-and-safety-gates-before-enabling-either-switch).
+filtering and pagination. Classic-pool membership affects ranking only. It does not prove restored
+archive provenance; no archive distinction is rendered under policy version 1.
 Generic explanations are used when a specific recommendation reason cannot be
 shown with evidence.
 
@@ -80,12 +91,10 @@ signed-in account, and are capped at the 200 most recent entries per account
 exclusions still apply. Account changes retire in-flight requests and replace
 the visible discovery state.
 
-The optional `video_preview` response field carries `id`, `thumbnail_url` and an
-optional `blurhash` from the same eligible candidate. The mobile model ignores
-malformed optional previews while preserving a usable creator. Missing preview
-metadata shows a neutral profile fallback. Rendering uses the existing passive
-image-auth and blurhash widgets: no per-creator video fetch, fabricated video
-event, decoder or autoplay is started by a discovery card.
+The model retains the optional `video_preview` response field (`id`,
+`thumbnail_url` and optional `blurhash`) for future policy-compatible preview
+support. Version 1 deliberately omits it. Cards use the existing neutral avatar
+fallback and rendering starts no per-creator video lookup, decoder or autoplay.
 
 ## Feed card
 

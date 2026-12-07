@@ -18475,4 +18475,164 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema madilim na mode maliwanag na mode mga kulay';
+
+  @override
+  String get libraryBackupTitle => 'Backup ng library';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Ilipat ang mga clip at draft mo sa ibang device. Kasama nilang lilipat ang content credentials nila.';
+
+  @override
+  String get settingsStorageBackupButton => 'Mag-back up o mag-restore';
+
+  @override
+  String get libraryBackupIntro =>
+      'I-save ang mga clip at draft mo sa iisang file, tapos i-restore ito sa ibang device. Mananatili ang content credentials sa mga clip mo.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Naka-encrypt ang file. Ang account mo lang ang makakapagbukas nito.';
+
+  @override
+  String get libraryBackupBackUpButton => 'I-back up ang library';
+
+  @override
+  String get libraryBackupRestoreButton => 'I-restore mula sa backup';
+
+  @override
+  String get libraryBackupPreparing => 'Inihahanda ang library mo…';
+
+  @override
+  String get libraryBackupWriting => 'Sine-save ang backup…';
+
+  @override
+  String get libraryBackupReading => 'Binubuksan ang backup…';
+
+  @override
+  String get libraryBackupRestoring => 'Nire-restore ang library…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done sa $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Panatilihing bukas ang Divine hanggang matapos.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Na-save ang backup';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Na-restore ang library';
+
+  @override
+  String get libraryBackupSizeLabel => 'Laki';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'May mga clip na hindi isasama';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Mga clip lang na may content credentials at mga draft na may content credentials ang lahat ng clip ang laman ng backup, para patunay pa rin ang lahat ng na-restore na kinunan ito gamit ang Divine. Hindi maisasama ang mga ito:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Mga clip na hindi isinama';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'I-back up ang natitira';
+
+  @override
+  String get libraryBackupNothingLeft => 'Wala pang puwedeng isama sa backup.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Wala na sa device na ito ang video file nito.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Hindi pa maidagdag ngayon ang content credentials nito, baka dahil offline ka. Mag-back up ulit mamaya para maisama ito.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Hindi makakapagdagdag ng content credentials ang bersyong ito ng Divine.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Gawa sa mga litrato ang mga stop-motion clip, at hindi puwedeng magdala ng content credentials ang mga iyon.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Wala itong content credentials, at hindi na ito madadagdagan ng Divine.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Hindi kinukumpirma ng content credentials nito na kinunan ito gamit ang Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Mga draft na hindi isinama';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Wala na sa device na ito ang isa sa mga clip nito.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Hindi pa maidagdag ngayon ang content credentials sa isa sa mga clip nito, baka dahil offline ka. Mag-back up ulit mamaya para maisama ito.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Walang content credentials ang isa sa mga clip nito, at hindi na ito madadagdagan ng Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Hindi kinukumpirma ng content credentials ng isa sa mga clip nito na kinunan ito gamit ang Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Nasa device na ito na';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Nilaktawan, hindi mabasa';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Nilaktawan, walang valid na content credentials';
+
+  @override
+  String get libraryBackupDoneButton => 'Tapos na';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Hindi pa handa ang account mo. Subukan ulit maya-maya.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Wala pang maba-back up.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Hindi maabot ang key ng account mo. Tingnan ang koneksyon mo at subukan ulit.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Hindi masuri ang content credentials. Kumonekta sa internet at subukan ulit.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Para sa ibang account ang backup na ito. Mag-sign in gamit ang account na iyon para i-restore ito.';
+
+  @override
+  String get libraryBackupNotABackup => 'Hindi Divine backup ang file na ito.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Galing ang backup na ito sa mas bagong bersyon ng Divine. I-update ang app at subukan ulit.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Sira ang backup na ito. Walang na-restore.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit.';
 }
