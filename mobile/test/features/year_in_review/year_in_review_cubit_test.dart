@@ -136,6 +136,99 @@ void main() {
       expect(file.existsSync(), isFalse);
     });
 
+    group('load', () {
+      test('recovers on the next load after a failed one', () async {
+        final recap = _recap();
+        final repository = _Repository();
+        var attempts = 0;
+        when(() => repository.load(owner: _owner, year: 2026)).thenAnswer((
+          _,
+        ) async {
+          attempts++;
+          if (attempts == 1) throw const YearInReviewLoadException(503);
+          return recap;
+        });
+        final cubit = YearInReviewCubit(
+          owner: _owner,
+          repository: repository,
+          render: (_) async => throw StateError('unexpected render'),
+          cancelRender: () async {},
+          publish: (_, _, _, _) async =>
+              throw StateError('unexpected publication'),
+        );
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        expect(cubit.state.failure, YearInReviewFailure.load);
+        expect(cubit.state.recap, isNull);
+
+        await cubit.load();
+
+        expect(attempts, 2);
+        expect(cubit.state.recap, same(recap));
+        expect(cubit.state.failure, isNull);
+      });
+    });
+
+    group('render', () {
+      test('keeps the recap when the export fails', () async {
+        final recap = _recap();
+        final repository = _Repository();
+        when(
+          () => repository.load(owner: _owner, year: 2026),
+        ).thenAnswer((_) async => recap);
+        final cubit = YearInReviewCubit(
+          owner: _owner,
+          repository: repository,
+          render: (_) async => throw const YearInReviewRenderException(
+            YearInReviewRenderFailure.source,
+          ),
+          cancelRender: () async {},
+          publish: (_, _, _, _) async =>
+              throw StateError('unexpected publication'),
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        await cubit.render(_request);
+
+        expect(cubit.state.recap, same(recap));
+        expect(cubit.state.failure, YearInReviewFailure.render);
+        expect(cubit.state.file, isNull);
+        expect(cubit.state.isBusy, isFalse);
+      });
+    });
+
+    group('close', () {
+      test('keeps the recap file until a running publish settles', () async {
+        final folder = await Directory.systemTemp.createTemp();
+        addTearDown(() => folder.delete(recursive: true));
+        final file = await File('${folder.path}/recap.mp4').writeAsBytes([0]);
+        final repository = _Repository();
+        when(
+          () => repository.load(owner: _owner, year: 2026),
+        ).thenAnswer((_) async => _recap());
+        final pending = Completer<Uri>();
+        final cubit = YearInReviewCubit(
+          owner: _owner,
+          repository: repository,
+          render: (_) async => file,
+          cancelRender: () async {},
+          publish: (_, _, _, _) => pending.future,
+        );
+        await cubit.load();
+        await cubit.render(_request);
+        final publishing = cubit.publish(title: '2026 in Loops', caption: '');
+
+        await cubit.close();
+        expect(file.existsSync(), isTrue);
+
+        pending.complete(Uri.parse('https://divine.video/video/recap'));
+        await publishing;
+        expect(file.existsSync(), isFalse);
+      });
+    });
+
     group('failure logging', () {
       late LogCaptureService logs;
 
