@@ -289,7 +289,7 @@ FollowRepository followRepository(Ref ref) {
     // The tear-off takes the signing pubkey and answers for that account
     // only, so a session cannot publish its follow list filtered against a
     // previous account's blocklist.
-    blockedPubkeys: blocklistRepository.blockedPubkeysForAccount,
+    blockedPubkeys: blocklistRepository.publishableBlockedPubkeysForAccount,
     isCacheInitialized: () => personalEventCache.isInitialized,
     getCachedEventsByKind: personalEventCache.getEventsByKind,
     cacheUserEvent: personalEventCache.cacheUserEvent,

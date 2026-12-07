@@ -116,6 +116,7 @@ void main() {
       when(
         () => mockClient.queryEventsDetailed(
           any(),
+          useCache: any(named: 'useCache'),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
       ).thenAnswer(
@@ -438,6 +439,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer((_) async {
@@ -560,6 +562,56 @@ void main() {
       },
     );
 
+    test('a settled empty read keeps cached blocks local', () async {
+      final prefs = await createPrefs({
+        'blocklist_active_pubkey': ourPubkey,
+        'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+      });
+      final sent = <Event>[];
+      stubSigningAndPublishing(
+        onPublish: (event) async {
+          sent.add(event);
+          return PublishSuccess(event: event);
+        },
+      );
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      await repo.syncBlockListsInBackground(mockClient, mockSigner, ourPubkey);
+
+      expect(await repo.refreshOwnMuteList(), isTrue);
+      expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
+      expect(await repo.blockUser(targetB), isTrue);
+
+      expect(
+        sent.single.tags,
+        equals([
+          ['p', targetB],
+        ]),
+      );
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), {targetB});
+    });
+
+    test('a partial read cannot remove a cached block', () async {
+      final prefs = await createPrefs({
+        'blocklist_active_pubkey': ourPubkey,
+        'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+      });
+      final earlyEvent = buildOwnMuteList();
+      stubMuteRead(events: [earlyEvent], timedOut: true);
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+
+      expect(await repo.refreshOwnMuteList(), isFalse);
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(repo.hasReconciledOwnListForAccount(ourPubkey), isFalse);
+
+      stubMuteRead(events: [earlyEvent]);
+      expect(await repo.refreshOwnMuteList(), isTrue);
+      expect(repo.isBlocked(targetA), isFalse);
+    });
+
     test(
       'refreshOwnMuteList returns false when relay query throws',
       () async {
@@ -569,6 +621,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenThrow(StateError('relay offline'));

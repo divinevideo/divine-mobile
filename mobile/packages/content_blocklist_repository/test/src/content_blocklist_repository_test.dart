@@ -22,6 +22,7 @@ class _MockNostrClient extends Mock implements NostrClient {
     when(
       () => queryEventsDetailed(
         any(),
+        useCache: any(named: 'useCache'),
         requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
       ),
     ).thenAnswer((invocation) async {
@@ -1208,6 +1209,7 @@ void main() {
         when(
           () => mockNostrService.queryEventsDetailed(
             any(),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -3685,6 +3687,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -3829,6 +3832,7 @@ void main() {
         verify(
           () => mockClient.queryEventsDetailed(
             any(),
+            useCache: false,
             requireAllRelaysSettled: true,
           ),
         ).called(greaterThanOrEqualTo(1));
@@ -4049,6 +4053,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -4064,6 +4069,7 @@ void main() {
         when(
           () => mockClient.queryEventsDetailed(
             any(),
+            useCache: any(named: 'useCache'),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         ).thenAnswer(
@@ -4626,6 +4632,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -4687,6 +4694,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
               ),
             ).thenAnswer(
@@ -4745,6 +4753,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -4803,6 +4812,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -4860,6 +4870,7 @@ void main() {
             when(
               () => mockClient.queryEventsDetailed(
                 any(),
+                useCache: any(named: 'useCache'),
                 requireAllRelaysSettled: any(
                   named: 'requireAllRelaysSettled',
                 ),
@@ -4918,6 +4929,7 @@ void main() {
           when(
             () => mockClient.queryEventsDetailed(
               any(),
+              useCache: any(named: 'useCache'),
               requireAllRelaysSettled: any(
                 named: 'requireAllRelaysSettled',
               ),
@@ -5969,6 +5981,7 @@ void main() {
       when(
         () => mockClient.queryEventsDetailed(
           any(),
+          useCache: any(named: 'useCache'),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
       ).thenAnswer(
@@ -5998,6 +6011,7 @@ void main() {
       verify(
         () => mockClient.queryEventsDetailed(
           any(),
+          useCache: false,
           requireAllRelaysSettled: true,
         ),
       ).called(greaterThanOrEqualTo(1));

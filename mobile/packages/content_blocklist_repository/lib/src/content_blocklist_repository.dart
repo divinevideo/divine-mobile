@@ -856,10 +856,8 @@ class ContentBlocklistRepository {
   /// and the Divine backend, all of which key off kind 10000 (#4037).
   ///
   /// Kind 10000 is replaceable, so the event must carry the *entire* list.
-  /// We publish the union of our blocks ([_runtimeBlocklist]) and the mutes
-  /// authored from other clients ([_mutedPubkeys]) while carrying forward
-  /// other public NIP-51 mute tags and encrypted private list content from
-  /// the latest own kind 10000 event.
+  /// We apply pending local edits to the latest own kind 10000 event,
+  /// preserving its other public NIP-51 tags and encrypted private content.
   ///
   /// Returns `true` when the event was accepted by at least one relay.
   Future<bool> _publishMuteListToNostr() async {
@@ -1074,10 +1072,16 @@ class ContentBlocklistRepository {
   }) async {
     final ourPubkey = ownerPubkey;
 
-    final result = await nostrClient.queryEventsDetailed([
-      Filter(authors: [ourPubkey], kinds: const [10000]),
-    ], requireAllRelaysSettled: true);
-    if (!_isStillActiveAccount(ourPubkey) ||
+    final result = await nostrClient.queryEventsDetailed(
+      [
+        Filter(authors: [ourPubkey], kinds: const [10000]),
+      ],
+      useCache: false,
+      requireAllRelaysSettled: true,
+    );
+    if (result.timedOut ||
+        result.noRelays ||
+        !_isStillActiveAccount(ourPubkey) ||
         !identical(_nostrClient, nostrClient)) {
       return false;
     }
@@ -1094,12 +1098,7 @@ class ContentBlocklistRepository {
       _applyOwnMuteListEvent(newest);
     }
 
-    final settled = !result.timedOut && !result.noRelays;
-    if (settled && !_ownMuteListReconciled) {
-      _ownMuteListReconciled = true;
-      _notifyChanged(listsChanged: false);
-    }
-    return settled;
+    return true;
   }
 
   /// Refreshes this account's own kind-10000 mute list from relays, applies
@@ -1170,15 +1169,6 @@ class ContentBlocklistRepository {
     final source = _latestOwnMuteListEvent;
     final tags = <List<String>>[];
     final includedPubkeys = <String>{};
-    // A NIP-51 `p` tag can carry a third element -- a relay hint -- that is
-    // ours to preserve, not to invent. Keyed by pubkey so an entry we re-emit
-    // below keeps whatever the source published. Without this, a pubkey that
-    // is both muted on the relay and blocked in-app loses its hint on every
-    // republish: `_applyOwnMuteListEvent` keeps our own blocks out of
-    // `_mutedPubkeys`, so the preservation loop skips it and the
-    // `_runtimeBlocklist` loop rewrites it as a bare ['p', pubkey].
-    final sourcePubkeyTags = <String, List<String>>{};
-
     if (source != null) {
       for (final tag in source.tags) {
         if (tag.isEmpty || tag[0] != 'p') {
@@ -1188,21 +1178,30 @@ class ContentBlocklistRepository {
 
         if (tag.length < 2) continue;
         final pubkey = tag[1];
-        sourcePubkeyTags.putIfAbsent(pubkey, () => List<String>.of(tag));
-        if (_mutedPubkeys.contains(pubkey) && includedPubkeys.add(pubkey)) {
+        if (pubkey != _ourPubkey &&
+            !_pendingUnblocks.containsKey(pubkey) &&
+            includedPubkeys.add(pubkey)) {
           tags.add(List<String>.of(tag));
         }
       }
     }
 
-    void addPubkey(String pubkey) {
-      if (!includedPubkeys.add(pubkey)) return;
-      final sourceTag = sourcePubkeyTags[pubkey];
-      tags.add(sourceTag == null ? ['p', pubkey] : List<String>.of(sourceTag));
+    // Preserve externally authored mutes from the hydration cache if the
+    // relay has no source event. Cached Divine blocks need local intent.
+    if (source == null) {
+      for (final pubkey in _mutedPubkeys) {
+        if (!_pendingUnblocks.containsKey(pubkey) &&
+            includedPubkeys.add(pubkey)) {
+          tags.add(['p', pubkey]);
+        }
+      }
     }
-
-    _mutedPubkeys.forEach(addPubkey);
-    _runtimeBlocklist.forEach(addPubkey);
+    for (final pubkey in _pendingBlocks.keys) {
+      if (!_pendingUnblocks.containsKey(pubkey) &&
+          includedPubkeys.add(pubkey)) {
+        tags.add(['p', pubkey]);
+      }
+    }
 
     return _MuteListPublishShape(tags: tags, content: source?.content ?? '');
   }
@@ -1734,19 +1733,21 @@ class ContentBlocklistRepository {
   /// Before the account's own kind-10000 list has been reconciled with relays
   /// this session, only explicit pending blocks authored locally are returned
   /// so stale cached blocks that were unblocked on another device cannot be
-  /// published onto kind-3 or NIP-78 lists at startup (#10812). Once
-  /// reconciled, returns all [blockedPubkeysForAccount].
+  /// published onto kind-3 or NIP-78 lists at startup (#10812). Cached
+  /// blocks qualify only when the account's latest mute list carries them.
   Set<String> publishableBlockedPubkeysForAccount(String accountPubkey) {
     if (accountPubkey.isEmpty || _activeAccountPubkey != accountPubkey) {
       return const <String>{};
     }
-    if (_ownMuteListReconciled && _ourPubkey == accountPubkey) {
-      return blockedPubkeys;
-    }
+    final latest = _latestOwnMuteListEvent;
+    final confirmed = latest == null
+        ? const <String>{}
+        : _extractPubkeyTags(latest, accountPubkey);
     return Set.unmodifiable({
       ..._internalBlocklist,
-      for (final pubkey in _pendingBlocks.keys)
-        if (_runtimeBlocklist.contains(pubkey)) pubkey,
+      for (final pubkey in _runtimeBlocklist)
+        if (_pendingBlocks.containsKey(pubkey) || confirmed.contains(pubkey))
+          pubkey,
     });
   }
 
@@ -2080,9 +2081,13 @@ class ContentBlocklistRepository {
       //    list we could not see -- step 4 republishes the whole event, and
       //    the completion flag below stays unset so the next launch retries
       //    (#6750).
-      final muteRead = await nostrClient.queryEventsDetailed([
-        Filter(authors: [ourPubkey], kinds: const [10000]),
-      ], requireAllRelaysSettled: true);
+      final muteRead = await nostrClient.queryEventsDetailed(
+        [
+          Filter(authors: [ourPubkey], kinds: const [10000]),
+        ],
+        useCache: false,
+        requireAllRelaysSettled: true,
+      );
       if (muteRead.timedOut || muteRead.noRelays) {
         Log.warning(
           'Deferring legacy block-list migration - could not confirm the '
