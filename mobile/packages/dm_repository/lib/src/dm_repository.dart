@@ -5171,7 +5171,18 @@ class DmRepository {
             // A hidden ticket handoff, the account's own self-copy included:
             // store the ticket and nothing else, no message and no
             // conversation, then record it so it is not opened again.
-            await _ingestPushTicket(ownerPubkey, rumor);
+            if (!await _ingestPushTicket(ownerPubkey, rumor)) {
+              // It holds the only copy of its ticket: back on the retry
+              // queue, unrecorded, like a message that failed to persist.
+              persistFailed = true;
+              await _pendingGiftWrapsDao?.recordFailedDecrypt(
+                giftWrapId: giftWrapEvent.id,
+                ownerPubkey: ownerPubkey,
+                rawJson: jsonEncode(giftWrapEvent.toJson()),
+                createdAt: giftWrapEvent.createdAt,
+              );
+              return;
+            }
             await _recordProcessedWrap(
               giftWrapEvent.id,
               ownerPubkey: ownerPubkey,
@@ -14730,17 +14741,19 @@ class DmRepository {
     _missedAckWraps.clear();
   }
 
-  /// Stores the push ticket a decrypted 1:1 [rumor] carries. Best-effort: a
-  /// failure must never cost the message.
-  Future<void> _ingestPushTicket(String owner, Event rumor) async {
+  /// Stores the push ticket a decrypted 1:1 [rumor] carries, and returns
+  /// `false` only when the store failed. Best-effort: a failure must never
+  /// cost the message.
+  Future<bool> _ingestPushTicket(String owner, Event rumor) async {
     final tickets = _pushTickets;
-    if (tickets == null) return;
+    if (tickets == null) return true;
     try {
       await tickets.ingestRumor(
         owner,
         rumor,
         outgoing: pubkeysEqual(rumor.pubkey, owner),
       );
+      return true;
     } on Object catch (e) {
       // Only the type: a database error can quote the ticket it rejected.
       Log.warning(
@@ -14748,6 +14761,7 @@ class DmRepository {
         '${e.runtimeType}',
         category: LogCategory.system,
       );
+      return false;
     }
   }
 

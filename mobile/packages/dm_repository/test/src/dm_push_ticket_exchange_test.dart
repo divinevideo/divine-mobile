@@ -53,6 +53,28 @@ class _FlakyTicketsDao extends DmPushTicketsDao {
   }
 
   @override
+  Future<bool> store({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String ticket,
+    required int updatedAt,
+    String? notifyUrl,
+    String Function(String ticket)? hashPruned,
+  }) {
+    _failIfArmed('store');
+    return super.store(
+      ownerPubkey: ownerPubkey,
+      peerPubkey: peerPubkey,
+      direction: direction,
+      ticket: ticket,
+      updatedAt: updatedAt,
+      notifyUrl: notifyUrl,
+      hashPruned: hashPruned,
+    );
+  }
+
+  @override
   Future<void> revoke({
     required String ownerPubkey,
     required Map<String, String> tickets,
@@ -98,6 +120,14 @@ const _settleTimeout = Duration(seconds: 20);
 const _storedSql = '''
 SELECT EXISTS (SELECT 1 FROM direct_messages WHERE gift_wrap_id = ?1)
   OR EXISTS (SELECT 1 FROM processed_gift_wraps WHERE gift_wrap_id = ?1)
+  AS stored
+''';
+
+/// [_storedSql], or back on the retry queue.
+const _storedOrQueuedSql = '''
+SELECT EXISTS (SELECT 1 FROM direct_messages WHERE gift_wrap_id = ?1)
+  OR EXISTS (SELECT 1 FROM processed_gift_wraps WHERE gift_wrap_id = ?1)
+  OR EXISTS (SELECT 1 FROM pending_gift_wraps WHERE gift_wrap_id = ?1)
   AS stored
 ''';
 
@@ -579,11 +609,15 @@ void main() {
         return client;
       }
 
-      Future<void> handled(Event wrap) => db
+      Future<void> handled(Event wrap, {bool orQueued = false}) => db
           .customSelect(
-            _storedSql,
+            orQueued ? _storedOrQueuedSql : _storedSql,
             variables: [Variable.withString(wrap.id)],
-            readsFrom: {db.directMessages, db.processedGiftWraps},
+            readsFrom: {
+              db.directMessages,
+              db.processedGiftWraps,
+              db.pendingGiftWraps,
+            },
           )
           .watchSingle()
           .firstWhere((row) => row.read<bool>('stored'))
@@ -593,8 +627,8 @@ void main() {
           );
 
       /// Delivers [wraps] to a fresh repository and waits until each one is
-      /// handled.
-      Future<void> receive(List<Event> wraps) async {
+      /// handled, or with [orQueued] back on the retry queue.
+      Future<void> receive(List<Event> wraps, {bool orQueued = false}) async {
         final relay = _Relay(wraps);
         final messagesDao = DirectMessagesDao(db);
         final conversationsDao = ConversationsDao(db);
@@ -603,6 +637,7 @@ void main() {
           directMessagesDao: messagesDao,
           conversationsDao: conversationsDao,
           processedGiftWrapsDao: ProcessedGiftWrapsDao(db),
+          pendingGiftWrapsDao: PendingGiftWrapsDao(db),
           removedConversationsDao: RemovedConversationsDao(db),
           outgoingDmsDao: OutgoingDmsDao(db),
           reactionsRepository: DmReactionsRepository(
@@ -620,7 +655,7 @@ void main() {
         await repository.startListening();
         relay.deliverStored();
         for (final wrap in wraps) {
-          await handled(wrap);
+          await handled(wrap, orQueued: orQueued);
         }
         await repository.stopListening();
       }
@@ -726,6 +761,38 @@ void main() {
         expect(await db.select(db.directMessages).get(), isEmpty);
         expect(await db.select(db.conversations).get(), isEmpty);
         expect(await db.processedGiftWrapsDao.count(), equals(1));
+      });
+
+      test('a handoff whose ticket failed to store is kept for a retry, and '
+          'stores it when delivered again', () async {
+        final wrap = await _wrap(
+          sealSecret: _peerSecret,
+          kind: EventKind.appSpecificData,
+          content: '',
+          tags: [
+            ['d', DmPushTickets.handoffDTag],
+            ['p', _owner],
+            ['dm_push_ticket', _ticket],
+          ],
+        );
+        ticketsDao.failOn = 'store';
+
+        await receive([wrap], orQueued: true);
+
+        expect(await tickets.receivedFrom(_owner, _peer), isNull);
+        expect(await db.processedGiftWrapsDao.count(), isZero);
+        expect(
+          (await db.select(db.pendingGiftWraps).get()).map(
+            (row) => row.giftWrapId,
+          ),
+          equals([wrap.id]),
+        );
+
+        await receive([wrap]);
+
+        expect(await tickets.receivedFrom(_owner, _peer), equals(_ticket));
+        expect(await db.processedGiftWrapsDao.count(), equals(1));
+        expect(await db.select(db.pendingGiftWraps).get(), isEmpty);
       });
     });
 
