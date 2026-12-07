@@ -116,6 +116,7 @@ class ContentFilterService extends ChangeNotifier {
 
   final Map<ContentLabel, ContentFilterPreference> _preferences = {};
   bool _initialized = false;
+  bool _preferencesLoaded = false;
   Future<void>? _initializeFuture;
 
   /// Categories considered "adult content" — locked to hide unless 18+ verified.
@@ -170,13 +171,16 @@ class ContentFilterService extends ChangeNotifier {
   /// Whether the service has been initialized.
   bool get isInitialized => _initialized;
 
+  /// Defaults after a failed read are not proof of the viewer's saved policy.
+  bool get hasLoadedPreferences => _initialized && _preferencesLoaded;
+
   /// Completes when persisted content-filter preferences have loaded.
   Future<void> get initialized => _initializeFuture ??= _initialize();
 
   /// Load preferences from SharedPreferences.
   Future<void> initialize() => initialized;
 
-  /// Reloads the stored preferences, notifying only when they changed.
+  /// Reloads stored preferences, publishing loss and recovery of readiness.
   ///
   /// The account-boundary sweep clears the stored preferences and calls this,
   /// so every holder of this instance sees the incoming account's filters.
@@ -187,13 +191,21 @@ class ContentFilterService extends ChangeNotifier {
     // observed effective snapshot until the reloaded values are reconciled.
     _preferences.clear();
     _initialized = false;
+    _preferencesLoaded = false;
+    notifyListeners();
     _initializeFuture = _initialize(captureEffectivePreferences: false);
     await initialized;
+    final preferencesChanged = !mapEquals(
+      allPreferences,
+      _lastEffectivePreferences,
+    );
     await _refreshEffectivePreferences();
+    if (!preferencesChanged) notifyListeners();
   }
 
   Future<void> _initialize({bool captureEffectivePreferences = true}) async {
     if (_initialized) return;
+    _preferencesLoaded = false;
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -208,6 +220,9 @@ class ContentFilterService extends ChangeNotifier {
         for (final entry in map.entries) {
           final label = ContentLabel.fromValue(entry.key);
           final pref = _preferenceFromString(entry.value as String);
+          if (label != null && pref == null) {
+            throw const FormatException('Invalid saved content preference');
+          }
           if (label != null && pref != null) {
             _preferences[label] = pref;
           }
@@ -224,6 +239,7 @@ class ContentFilterService extends ChangeNotifier {
       }
 
       _initialized = true;
+      _preferencesLoaded = true;
 
       Log.debug(
         'Content filter preferences loaded: ${_preferences.length} categories',

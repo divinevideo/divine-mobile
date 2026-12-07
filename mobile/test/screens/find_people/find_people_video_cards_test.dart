@@ -1,6 +1,7 @@
 // ABOUTME: Verifies video-led creator discovery without starting video players.
 // ABOUTME: Covers responsive layout, intentional navigation and real exposure.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -14,21 +15,46 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/find_people/find_people_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
+import 'package:openvine/screens/find_people/widgets/find_people_creator_preview.dart';
 import 'package:openvine/screens/find_people/widgets/find_people_recommendations.dart';
+import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
+import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
 class _Follows extends Mock implements FollowRepository {}
+
+class _TestNostrSession extends NostrSession {
+  _TestNostrSession(this.owner, this.client);
+  final String owner;
+  final NostrClient client;
+  @override
+  NostrSessionReadiness build() =>
+      NostrSessionReadiness.nostrReady(pubkey: owner, client: client);
+  void retire() => state = NostrSessionReadiness.tearingDown(pubkey: owner);
+}
+
+class _TestAuthState extends CurrentAuthState {
+  @override
+  AuthState build() => AuthState.authenticated;
+  void update(AuthState value) => state = value;
+}
 
 class _ContentVersion extends ContentFilterVersion {
   @override
@@ -55,10 +81,61 @@ void main() {
   late ProviderContainer container;
   late List<String> actions;
   var requests = 0;
+  late ContentFilterService filters;
+  late AgeVerificationService age;
+  var labelsReady = true;
+  var protectedMinor = false;
+  var containerReady = false;
+  var repositoryReady = false;
+  var cubitReady = false;
+  late StreamController<int> labelChanges;
 
-  Future<void> prepare({int creatorCount = 3}) async {
+  Future<void> prepare({
+    int creatorCount = 3,
+    List<String> warnings = const [],
+  }) async {
+    containerReady = repositoryReady = cubitReady = false;
+    SharedPreferences.setMockInitialValues({});
+    labelsReady = true;
+    protectedMinor = false;
+    age = AgeVerificationService(
+      preferences: await SharedPreferences.getInstance(),
+      currentPubkeyHex: () => owner,
+      isProtectedMinor: () => protectedMinor,
+    );
+    await age.initialize();
+    await age.setAdultContentVerified(true);
+    filters = ContentFilterService(ageVerificationService: age);
+    await filters.initialize();
+    addTearDown(filters.dispose);
+    labelChanges = StreamController<int>.broadcast(sync: true);
+    addTearDown(labelChanges.close);
+    final labels = createMockModerationLabelService();
+    final auth = createMockAuthService();
+    when(() => auth.currentPublicKeyHex).thenReturn(owner);
+    when(labels.ensureLoaded).thenAnswer((_) async {});
+    when(() => labels.previewChanges).thenAnswer((_) => labelChanges.stream);
+    when(
+      () => labels.previewLabelsReady(
+        confirmedFollowedPubkeys: any(named: 'confirmedFollowedPubkeys'),
+      ),
+    ).thenAnswer((_) => labelsReady);
+
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     follows = _Follows();
+    when(() => follows.confirmedFollowingSnapshot).thenAnswer(
+      (_) => ConfirmedFollowingSnapshot(
+        ownerPubkey: owner,
+        eventId: previewId,
+        createdAt: 1,
+        pubkeys: [],
+      ),
+    );
+    when(() => follows.confirmedFollowingStream)
+        .thenAnswer((_) => const Stream<ConfirmedFollowingSnapshot?>.empty());
+    when(() => follows.followingPubkeys).thenReturn([]);
+    when(() => follows.followingStream)
+        .thenAnswer((_) => const Stream<List<String>>.empty());
     actions = [];
     requests = 0;
     repository = FindPeopleRepository(
@@ -68,7 +145,7 @@ void main() {
           requests++;
           return http.Response(
             jsonEncode({
-              'policy_version': 1,
+              'policy_version': 2,
               'suggestions': [
                 for (var i = 0; i < creatorCount; i++)
                   {
@@ -85,6 +162,12 @@ void main() {
                     'is_classic': i == 1,
                     if (i != 2)
                       'video_preview': {
+                        'labels_complete': true,
+                        'sha256': previewId,
+                        'kind': 34236,
+                        'd_tag': 'preview',
+                        'content_warning_labels': warnings,
+                        'moderation_labels': <String>[],
                         'id': previewId,
                         'thumbnail_url':
                             'https://media.divine.video/$previewId.jpg',
@@ -102,15 +185,39 @@ void main() {
       readDismissed: () => [],
       writeDismissed: (_) async {},
     );
+    repositoryReady = true;
     cubit = FindPeopleCubit(repository: repository, followRepository: follows);
+    cubitReady = true;
     await cubit.load();
+    final nostr = createMockNostrService();
+    when(() => nostr.hasKeys).thenReturn(true);
+    when(() => nostr.publicKey).thenReturn(owner);
     container = ProviderContainer(
       overrides: [
-        ...getStandardTestOverrides(),
-        currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+        ...getStandardTestOverrides(
+          mockModerationLabelService: labels,
+          mockAuthService: auth,
+          mockFollowRepository: follows,
+          mockNostrService: nostr,
+        ),
+        contentFilterServiceProvider.overrideWithValue(filters),
+        isProtectedMinorProvider.overrideWith((ref) => protectedMinor),
+        nostrSessionProvider.overrideWith(
+          () => _TestNostrSession(owner, nostr),
+        ),
+        currentAuthStateProvider.overrideWith(_TestAuthState.new),
         contentFilterVersionProvider.overrideWith(_ContentVersion.new),
       ],
     );
+    containerReady = true;
+  }
+
+  Future<void> cleanup(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    if (containerReady) container.dispose();
+    if (cubitReady) await tester.runAsync(cubit.close);
+    if (repositoryReady) await tester.runAsync(repository.dispose);
+    containerReady = repositoryReady = cubitReady = false;
   }
 
   tearDown(() {
@@ -191,12 +298,249 @@ void main() {
           }
           expect(tester.takeException(), isNull);
         } finally {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.runAsync(cubit.close);
-          await repository.dispose();
-          container.dispose();
+          await cleanup(tester);
         }
       });
+    }
+
+    for (final preference in ContentFilterPreference.values) {
+      testWidgets('preview applies ${preference.name} before painting media', (
+        tester,
+      ) async {
+        try {
+          await prepare(warnings: ['flashing-lights']);
+          await filters.setPreference(ContentLabel.flashingLights, preference);
+          await tester.pumpWidget(subject());
+          await tester.pumpAndSettle();
+          final card = find.byKey(const ValueKey('creator-card:$firstKey'));
+          final image = find.descendant(
+            of: card,
+            matching: find.byType(PassiveAuthThumbnailImage),
+          );
+          if (preference == ContentFilterPreference.show) {
+            expect(image, findsOneWidget);
+          } else {
+            expect(image, findsNothing);
+            expect(
+              find.descendant(of: card, matching: find.byType(BlurhashDisplay)),
+              findsNothing,
+            );
+          }
+          if (preference == ContentFilterPreference.warn) {
+            final reveal = find.descendant(
+              of: card,
+              matching: find.text('View Anyway'),
+            );
+            expect(reveal, findsOneWidget);
+            await tester.tap(reveal);
+            await tester.pumpAndSettle();
+            expect(image, findsOneWidget);
+            labelChanges.add(1);
+            await tester.pumpAndSettle();
+            expect(image, findsNothing);
+            await tester.tap(reveal);
+            await tester.pumpAndSettle();
+            await filters.setPreference(
+              ContentLabel.flashingLights,
+              ContentFilterPreference.hide,
+            );
+            await tester.pumpAndSettle();
+            expect(image, findsNothing);
+          }
+          expect(tester.takeException(), isNull);
+        } finally {
+          await cleanup(tester);
+        }
+      });
+    }
+
+    testWidgets(
+      'waits for label readiness and retires a reveal on age revocation',
+      (tester) async {
+        try {
+          await prepare(warnings: ['nudity']);
+          await filters.setPreference(
+            ContentLabel.nudity,
+            ContentFilterPreference.warn,
+          );
+          labelsReady = false;
+          await tester.pumpWidget(subject());
+          await tester.pumpAndSettle();
+          final card = find.byKey(const ValueKey('creator-card:$firstKey'));
+          final image = find.descendant(
+            of: card,
+            matching: find.byType(PassiveAuthThumbnailImage),
+          );
+          expect(image, findsNothing);
+          labelsReady = true;
+          labelChanges.add(1);
+          await tester.pumpAndSettle();
+          final reveal = find.descendant(
+            of: card,
+            matching: find.text('View Anyway'),
+          );
+          expect(reveal, findsOneWidget);
+          await tester.tap(reveal);
+          await tester.pumpAndSettle();
+          expect(image, findsOneWidget);
+          await age.setAdultContentVerified(false);
+          container
+              .read(adultContentVerificationVersionProvider.notifier)
+              .increment();
+          await tester.pumpAndSettle();
+          expect(image, findsNothing);
+          expect(
+            find.descendant(of: card, matching: find.byType(BlurhashDisplay)),
+            findsNothing,
+          );
+          await age.setAdultContentVerified(true);
+          container
+              .read(adultContentVerificationVersionProvider.notifier)
+              .increment();
+          await tester.pumpAndSettle();
+          await tester.tap(reveal);
+          await tester.pumpAndSettle();
+          expect(image, findsOneWidget);
+          protectedMinor = true;
+          container.invalidate(isProtectedMinorProvider);
+          await tester.pumpAndSettle();
+          expect(image, findsNothing);
+          expect(tester.takeException(), isNull);
+        } finally {
+          await cleanup(tester);
+        }
+      },
+    );
+
+    testWidgets('retires a revealed preview before an account transition', (
+      tester,
+    ) async {
+      try {
+        await prepare(warnings: ['flashing-lights']);
+        await filters.setPreference(
+          ContentLabel.flashingLights,
+          ContentFilterPreference.warn,
+        );
+        await tester.pumpWidget(subject());
+        await tester.pumpAndSettle();
+        final card = find.byKey(const ValueKey('creator-card:$firstKey'));
+        final image = find.descendant(
+          of: card,
+          matching: find.byType(PassiveAuthThumbnailImage),
+        );
+        final reveal = find.descendant(
+          of: card,
+          matching: find.text('View Anyway'),
+        );
+        await tester.tap(reveal);
+        await tester.pumpAndSettle();
+        expect(image, findsOneWidget);
+        (container.read(currentAuthStateProvider.notifier) as _TestAuthState)
+            .update(AuthState.unauthenticated);
+        await tester.pumpAndSettle();
+        expect(image, findsNothing);
+        expect(
+          find.descendant(of: card, matching: find.byType(BlurhashDisplay)),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        await cleanup(tester);
+      }
+    });
+
+    testWidgets('session teardown retires a revealed preview', (tester) async {
+      try {
+        await prepare(warnings: ['flashing-lights']);
+        await filters.setPreference(
+          ContentLabel.flashingLights,
+          ContentFilterPreference.warn,
+        );
+        await tester.pumpWidget(subject());
+        await tester.pumpAndSettle();
+        final card = find.byKey(const ValueKey('creator-card:$firstKey'));
+        final image = find.descendant(
+          of: card,
+          matching: find.byType(PassiveAuthThumbnailImage),
+        );
+        await tester.tap(
+          find.descendant(of: card, matching: find.text('View Anyway')),
+        );
+        await tester.pumpAndSettle();
+        expect(image, findsOneWidget);
+        (container.read(nostrSessionProvider.notifier) as _TestNostrSession)
+            .retire();
+        await tester.pumpAndSettle();
+        expect(image, findsNothing);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await cleanup(tester);
+      }
+    });
+    testWidgets('compact warning retains visible text and requests no media', (
+      tester,
+    ) async {
+      try {
+        await prepare(warnings: ['flashing-lights']);
+        await filters.setPreference(
+          ContentLabel.flashingLights,
+          ContentFilterPreference.warn,
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: VineTheme.theme,
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Center(
+                child: SizedBox(
+                  width: 200,
+                  height: 72,
+                  child: FindPeopleCreatorPreview(
+                    suggestion: cubit.state.suggestions.first,
+                    name: 'Creator',
+                    onProfile: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sensitive Content'), findsOneWidget);
+        expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
+        expect(find.byType(BlurhashDisplay), findsNothing);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await cleanup(tester);
+      }
+    });
+
+    for (final dark in [false, true]) {
+      testWidgets(
+        'warning actions fit large text in ${dark ? 'dark' : 'light'} mode',
+        (tester) async {
+          try {
+            await prepare(warnings: ['flashing-lights']);
+            await filters.setPreference(
+              ContentLabel.flashingLights,
+              ContentFilterPreference.warn,
+            );
+            tester.view.physicalSize = const Size(320, 700);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            await tester.pumpWidget(subject(dark: dark, scale: 2));
+            await tester.pumpAndSettle();
+            expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
+            expect(find.text('View Anyway'), findsWidgets);
+            expect(tester.takeException(), isNull);
+          } finally {
+            await cleanup(tester);
+          }
+        },
+      );
     }
 
     for (final dark in [false, true]) {
@@ -230,10 +574,7 @@ void main() {
             expect(tester.takeException(), isNull);
             await tester.pumpWidget(const SizedBox.shrink());
           } finally {
-            await tester.pumpWidget(const SizedBox.shrink());
-            await tester.runAsync(cubit.close);
-            await repository.dispose();
-            container.dispose();
+            await cleanup(tester);
           }
         },
       );
@@ -277,10 +618,7 @@ void main() {
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox.shrink());
         } finally {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.runAsync(cubit.close);
-          await repository.dispose();
-          container.dispose();
+          await cleanup(tester);
         }
       },
     );
@@ -313,10 +651,7 @@ void main() {
           );
           await tester.pumpWidget(const SizedBox.shrink());
         } finally {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.runAsync(cubit.close);
-          await repository.dispose();
-          container.dispose();
+          await cleanup(tester);
         }
       },
     );
@@ -373,10 +708,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.runAsync(cubit.close);
-        await repository.dispose();
-        container.dispose();
+        await cleanup(tester);
       }
     });
 
@@ -439,13 +771,10 @@ void main() {
             expect(requests, 1);
             await tester.pumpWidget(const SizedBox.shrink());
           } finally {
-            router.dispose();
+            await cleanup(tester);
           }
         } finally {
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.runAsync(cubit.close);
-          await repository.dispose();
-          container.dispose();
+          await cleanup(tester);
         }
       },
     );

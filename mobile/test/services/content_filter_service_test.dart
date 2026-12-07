@@ -178,14 +178,14 @@ void main() {
 
     group('reloadFromStorage', () {
       test('restores defaults once the stored preferences are cleared, '
-          'notifying once', () async {
+          'publishing unavailable then loaded policy', () async {
         await service.initialize();
         await service.setPreference(
           ContentLabel.spoiler,
           ContentFilterPreference.hide,
         );
-        var notificationCount = 0;
-        service.addListener(() => notificationCount++);
+        final readiness = <bool>[];
+        service.addListener(() => readiness.add(service.hasLoadedPreferences));
 
         await preferences.remove(ContentFilterService.filterPrefsStorageKey);
         await service.reloadFromStorage();
@@ -194,22 +194,26 @@ void main() {
           service.getPreference(ContentLabel.spoiler),
           equals(ContentFilterPreference.warn),
         );
-        expect(notificationCount, equals(1));
+        expect(readiness, [false, true]);
       });
 
-      test('stays silent when nothing stored has changed, even before its '
-          'first load completes', () async {
-        var notificationCount = 0;
-        service.addListener(() => notificationCount++);
+      test(
+        'publishes readiness even when stored preferences are unchanged',
+        () async {
+          final readiness = <bool>[];
+          service.addListener(
+            () => readiness.add(service.hasLoadedPreferences),
+          );
 
-        await service.reloadFromStorage();
+          await service.reloadFromStorage();
 
-        expect(
-          service.getPreference(ContentLabel.spoiler),
-          equals(ContentFilterPreference.warn),
-        );
-        expect(notificationCount, equals(0));
-      });
+          expect(
+            service.getPreference(ContentLabel.spoiler),
+            equals(ContentFilterPreference.warn),
+          );
+          expect(readiness, [false, true]);
+        },
+      );
     });
 
     group('age gate enforcement', () {

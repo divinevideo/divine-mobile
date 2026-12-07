@@ -1,6 +1,8 @@
 // ABOUTME: Blended active and classic creator recommendations from Funnelcake.
 // ABOUTME: Keeps archive provenance separate from recommendation reasons.
 
+import 'dart:convert';
+
 import 'package:models/src/user_profile_data.dart';
 
 /// A single eligible video supplied alongside its creator recommendation.
@@ -9,17 +11,60 @@ class FollowSuggestionVideoPreview {
   const FollowSuggestionVideoPreview({
     required this.id,
     required this.thumbnailUrl,
+    required this.sha256,
+    required this.kind,
+    required this.dTag,
+    required this.contentWarningLabels,
+    required this.moderationLabels,
     this.blurhash,
   });
 
   /// Ignores malformed optional metadata while preserving the creator row.
   static FollowSuggestionVideoPreview? tryParse(Object? value) {
     if (value is! Map<String, dynamic>) return null;
+    if (value['labels_complete'] != true) return null;
+    var rawLabelBytes = 0;
+    List<String>? labels(Object? raw) {
+      if (raw is! List || raw.length > 128) return null;
+      final result = <String>[];
+      for (final label in raw) {
+        if (label is! String ||
+            label.trim().isEmpty ||
+            utf8.encode(label).length > 256) {
+          return null;
+        }
+        rawLabelBytes += utf8.encode(label).length;
+        if (rawLabelBytes > 8192) return null;
+        final normalized = label.trim().toLowerCase();
+        if (utf8.encode(normalized).length > 256) return null;
+        result.add(normalized);
+      }
+      return List.unmodifiable(result);
+    }
+
+    final creator = labels(value['content_warning_labels']);
+    final moderation = labels(value['moderation_labels']);
+    final sha256 = value['sha256'];
+    final kind = value['kind'];
+    final dTag = value['d_tag'];
+    if (creator == null ||
+        moderation == null ||
+        creator.length + moderation.length > 128 ||
+        utf8.encode([...creator, ...moderation].join()).length > 8192 ||
+        sha256 is! String ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(sha256) ||
+        kind is! int ||
+        (kind != 34235 && kind != 34236) ||
+        dTag is! String ||
+        utf8.encode(dTag).length > 256) {
+      return null;
+    }
     final id = value['id'];
     final url = value['thumbnail_url'];
     if (id is! String ||
         !RegExp(r'^[0-9a-f]{64}$').hasMatch(id) ||
         url is! String ||
+        url.length > 2048 ||
         url != url.trim() ||
         RegExp(r'\s').hasMatch(url)) {
       return null;
@@ -32,9 +77,15 @@ class FollowSuggestionVideoPreview {
       return null;
     }
     final blurhash = value['blurhash'];
+    if (blurhash is String && blurhash.length > 256) return null;
     return FollowSuggestionVideoPreview(
       id: id,
       thumbnailUrl: url,
+      sha256: sha256,
+      kind: kind,
+      dTag: dTag,
+      contentWarningLabels: creator,
+      moderationLabels: moderation,
       blurhash: blurhash is String && blurhash.trim().isNotEmpty
           ? blurhash
           : null,
@@ -44,6 +95,13 @@ class FollowSuggestionVideoPreview {
   final String id;
   final String thumbnailUrl;
   final String? blurhash;
+  final String sha256;
+  final int kind;
+  final String dTag;
+  final List<String> contentWarningLabels;
+  final List<String> moderationLabels;
+
+  String addressableId(String authorPubkey) => '$kind:$authorPubkey:$dTag';
 }
 
 /// A ranked person. A classic archive does not imply current activity.
