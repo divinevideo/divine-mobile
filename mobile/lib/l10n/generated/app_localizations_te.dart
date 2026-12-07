@@ -17981,13 +17981,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, ప్రైవేట్, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, ప్రైవేట్, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -20080,4 +20077,45 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'తొలగించి నిధులను కోల్పోండి';
+
+  @override
+  String get yearInReviewTitle => 'లూప్‌లలో 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'మీ వార్షిక సంగ్రహం అందుబాటులో లేదు.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date వరకు';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'గణాంకాలను చేర్చండి';
+
+  @override
+  String get yearInReviewTopVideos => 'అగ్ర వీడియోలు';
+
+  @override
+  String get yearInReviewPreview => 'నా సంగ్రహాన్ని రూపొందించండి';
+
+  @override
+  String get yearInReviewSharePost => 'పోస్ట్‌ను షేర్ చేయండి';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'ఎవరైనా ఈ పోస్ట్‌ను చూడవచ్చు, షేర్ చేయవచ్చు.';
+
+  @override
+  String get yearInReviewPost => 'Divineలో పోస్ట్ చేయండి';
+
+  @override
+  String get yearInReviewCommunity => 'వీడియోల్లో Divine సంవత్సరం';
+
+  @override
+  String get yearInReviewPosts => 'పోస్ట్ చేసిన Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date నుంచి ప్రత్యేక వీక్షకులు';
+  }
 }

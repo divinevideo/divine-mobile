@@ -16580,13 +16580,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name，私密，$count',
-        'other': '$name，$count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name，私密，$count',
+      'other': '$name，$count',
+    });
     return '$_temp0';
   }
 
@@ -18521,4 +18518,44 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => '确认删除并放弃资金';
+
+  @override
+  String get yearInReviewTitle => '用循环视频回顾 2026';
+
+  @override
+  String get yearInReviewUnavailable => '你的年度回顾暂不可用。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '截至 $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '包含统计数据';
+
+  @override
+  String get yearInReviewTopVideos => '热门视频';
+
+  @override
+  String get yearInReviewPreview => '制作我的回顾';
+
+  @override
+  String get yearInReviewSharePost => '分享帖子';
+
+  @override
+  String get yearInReviewPublicPost => '任何人都可以观看和分享此帖子。';
+
+  @override
+  String get yearInReviewPost => '发布到 Divine';
+
+  @override
+  String get yearInReviewCommunity => '用视频回顾 Divine 的这一年';
+
+  @override
+  String get yearInReviewPosts => '已发布的 Divine 视频';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '自 $date 以来的独立观众';
+  }
 }

@@ -5886,7 +5886,12 @@
   "videoMetadataAnimatedStickersMissingBody": "We couldn't download the animation for {names}. Try again, or continue with the still version.",
   "@videoMetadataAnimatedStickersMissingBody": {
     "description": "Body of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle. {names} lists the names of the stickers, separated by commas. Its buttons are commonRetry and videoMetadataAnimatedStickersMissingUseStill.",
-    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Heart, Fire"
+      }
+    }
   },
   "videoMetadataAnimatedStickersMissingUseStill": "Use still version",
   "@videoMetadataAnimatedStickersMissingUseStill": {
@@ -11474,7 +11479,12 @@
   "videoEditorAnimatedStickerDownloadFailed": "We couldn't download the animation for {names}.",
   "@videoEditorAnimatedStickerDownloadFailed": {
     "description": "Snackbar in the video editor, with a Retry action, when the moving version of one or more animated stickers on the video could not be downloaded. {names} lists their names, separated by commas.",
-    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Heart, Fire"
+      }
+    }
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {
@@ -18059,5 +18069,31 @@
   "walletDeleteAccountConfirmForfeitAction": "Delete and lose funds",
   "@walletDeleteAccountConfirmForfeitAction": {
     "description": "Final destructive button confirming the user accepts permanently losing remaining wallet funds"
+  },
+  "yearInReviewTitle": "2026 in Loops",
+  "yearInReviewUnavailable": "Your recap is unavailable.",
+  "yearInReviewThrough": "Through {date}",
+  "yearInReviewIncludeStats": "Include stats",
+  "yearInReviewTopVideos": "Top videos",
+  "yearInReviewPreview": "Make my recap",
+  "yearInReviewSharePost": "Share post",
+  "yearInReviewPublicPost": "Anyone can watch and share this post.",
+  "yearInReviewPost": "Post on Divine",
+  "yearInReviewCommunity": "Divine’s year in videos",
+  "yearInReviewPosts": "Divines posted",
+  "yearInReviewViewersSince": "Unique viewers since {date}",
+  "@yearInReviewThrough": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@yearInReviewViewersSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

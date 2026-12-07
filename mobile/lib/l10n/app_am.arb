@@ -7359,5 +7359,17 @@
   "walletDeleteAccountForfeitTitle": "የዋሌት ገንዘብን በቋሚነት ይጣሉ?",
   "walletDeleteAccountForfeitWarning": "ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ማንኛውም ቀሪ የecash ሂሳብ ወይም በመጠባበቅ ላይ ያለ ክፍያ ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው {count} sat ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።} other{ይህን መለያ መሰረዝ የፊርማ ቁልፎቹን በቋሚነት ይሰርዛል። ቀሪው {count} sats ለዘላለም ይጠፋል እና በDivine ሊመለስ አይችልም።}}",
-  "walletDeleteAccountConfirmForfeitAction": "ሰርዝ እና ገንዘቡን ጣል"
+  "walletDeleteAccountConfirmForfeitAction": "ሰርዝ እና ገንዘቡን ጣል",
+  "yearInReviewTitle": "2026 በሉፖች",
+  "yearInReviewUnavailable": "የዓመቱ ማጠቃለያዎ አይገኝም።",
+  "yearInReviewThrough": "እስከ {date}",
+  "yearInReviewIncludeStats": "ስታቲስቲክስ አካትት",
+  "yearInReviewTopVideos": "ምርጥ ቪዲዮዎች",
+  "yearInReviewPreview": "ማጠቃለያዬን ፍጠር",
+  "yearInReviewSharePost": "ልጥፉን አጋራ",
+  "yearInReviewPublicPost": "ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።",
+  "yearInReviewPost": "በDivine ላይ ለጥፍ",
+  "yearInReviewCommunity": "የDivine ዓመት በቪዲዮ",
+  "yearInReviewPosts": "የተለጠፉ Divines",
+  "yearInReviewViewersSince": "ከ{date} ጀምሮ ልዩ ተመልካቾች"
 }

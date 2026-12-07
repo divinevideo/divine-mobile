@@ -17196,13 +17196,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name፣ የግል፣ $count',
-        'other': '$name፣ $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name፣ የግል፣ $count',
+      'other': '$name፣ $count',
+    });
     return '$_temp0';
   }
 
@@ -19226,4 +19223,44 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => 'ሰርዝ እና ገንዘቡን ጣል';
+
+  @override
+  String get yearInReviewTitle => '2026 በሉፖች';
+
+  @override
+  String get yearInReviewUnavailable => 'የዓመቱ ማጠቃለያዎ አይገኝም።';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'እስከ $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'ስታቲስቲክስ አካትት';
+
+  @override
+  String get yearInReviewTopVideos => 'ምርጥ ቪዲዮዎች';
+
+  @override
+  String get yearInReviewPreview => 'ማጠቃለያዬን ፍጠር';
+
+  @override
+  String get yearInReviewSharePost => 'ልጥፉን አጋራ';
+
+  @override
+  String get yearInReviewPublicPost => 'ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።';
+
+  @override
+  String get yearInReviewPost => 'በDivine ላይ ለጥፍ';
+
+  @override
+  String get yearInReviewCommunity => 'የDivine ዓመት በቪዲዮ';
+
+  @override
+  String get yearInReviewPosts => 'የተለጠፉ Divines';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'ከ$date ጀምሮ ልዩ ተመልካቾች';
+  }
 }

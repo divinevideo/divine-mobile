@@ -7423,5 +7423,17 @@
   "walletDeleteAccountForfeitTitle": "Да загубите ли средствата в портфейла завинаги?",
   "walletDeleteAccountForfeitWarning": "Изтриването на този акаунт премахва завинаги ключовете му за подписване. Всеки останал ecash баланс или чакащо плащане ще бъде загубен завинаги и Divine не може да го възстанови.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{Изтриването на този акаунт премахва завинаги ключовете му за подписване. Оставащият ви {count} sat ще бъде загубен завинаги и Divine не може да го възстанови.} other{Изтриването на този акаунт премахва завинаги ключовете му за подписване. Оставащите ви {count} sats ще бъдат загубени завинаги и Divine не може да ги възстанови.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Изтрий и загуби средствата"
+  "walletDeleteAccountConfirmForfeitAction": "Изтрий и загуби средствата",
+  "yearInReviewTitle": "2026 в цикъл",
+  "yearInReviewUnavailable": "Обобщението ти не е налично.",
+  "yearInReviewThrough": "До {date}",
+  "yearInReviewIncludeStats": "Включи статистиката",
+  "yearInReviewTopVideos": "Топ видеа",
+  "yearInReviewPreview": "Създай обобщението ми",
+  "yearInReviewSharePost": "Сподели публикацията",
+  "yearInReviewPublicPost": "Всеки може да гледа и споделя тази публикация.",
+  "yearInReviewPost": "Публикувай в Divine",
+  "yearInReviewCommunity": "Годината на Divine във видеа",
+  "yearInReviewPosts": "Публикувани Divines",
+  "yearInReviewViewersSince": "Уникални зрители от {date}"
 }

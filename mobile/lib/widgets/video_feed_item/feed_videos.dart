@@ -171,6 +171,7 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.playbackBudget,
     this.confirmUnavailableMedia = true,
     this.replaceInPlaceOnAdvance = false,
+    this.maxPlaybackDuration = AppConstants.maxFeedPlaybackDuration,
     super.key,
   });
 
@@ -271,6 +272,10 @@ class FeedVideos extends ConsumerStatefulWidget {
   /// skipping a broken video, and on platforms that keep neighbouring players
   /// alive, keeps the first video warm while the last one plays.
   final bool replaceInPlaceOnAdvance;
+
+  /// Native clip end that bounds feed loops. Null is used for a full-length
+  /// recap opened on its single-video permalink.
+  final Duration? maxPlaybackDuration;
 
   @override
   ConsumerState<FeedVideos> createState() => FeedVideosState();
@@ -860,11 +865,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
             }
             widget.onActiveVideoChanged?.call(video, index);
           },
-          // Nothing in the feed plays longer than a Vine, not even a 60s file a
-          // foreign Nostr client points at. The cap is a native clip end, so the
-          // loop point stays in the platform player and the join stays seamless
-          // (#5544, #6421).
-          maxPlaybackDuration: AppConstants.maxFeedPlaybackDuration,
+          // A native clip end keeps the feed's loop seam in the platform
+          // player (#5544, #6421), including for longer third-party files.
+          maxPlaybackDuration: widget.maxPlaybackDuration,
           onVideoLoopCompleted: _handleVideoLoopCompleted,
           shouldPortraitExpand: fillsViewport,
           letterboxAlignment: feedLetterboxAlignment,

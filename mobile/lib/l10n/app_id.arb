@@ -7309,5 +7309,17 @@
   "walletDeleteAccountForfeitTitle": "Kehilangan dana dompet secara permanen?",
   "walletDeleteAccountForfeitWarning": "Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa saldo ecash atau pembayaran tertunda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{Menghapus akun ini akan menghapus kunci penandatanganannya secara permanen. Sisa {count} sats Anda akan hilang selamanya dan tidak dapat dipulihkan oleh Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Hapus dan lepaskan dana"
+  "walletDeleteAccountConfirmForfeitAction": "Hapus dan lepaskan dana",
+  "yearInReviewTitle": "2026 dalam Loop",
+  "yearInReviewUnavailable": "Rekapmu tidak tersedia.",
+  "yearInReviewThrough": "Hingga {date}",
+  "yearInReviewIncludeStats": "Sertakan statistik",
+  "yearInReviewTopVideos": "Video teratas",
+  "yearInReviewPreview": "Buat rekapku",
+  "yearInReviewSharePost": "Bagikan postingan",
+  "yearInReviewPublicPost": "Siapa pun dapat menonton dan membagikan postingan ini.",
+  "yearInReviewPost": "Posting di Divine",
+  "yearInReviewCommunity": "Setahun Divine dalam video",
+  "yearInReviewPosts": "Divine yang diposting",
+  "yearInReviewViewersSince": "Penonton unik sejak {date}"
 }

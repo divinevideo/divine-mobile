@@ -6862,5 +6862,17 @@
   "walletDeleteAccountForfeitTitle": "지갑 자금을 영구적으로 포기할까요?",
   "walletDeleteAccountForfeitWarning": "이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 ecash 잔액이나 대기 중인 결제는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{이 계정을 삭제하면 서명 키가 영구적으로 삭제됩니다. 남은 {count} sats는 영구적으로 손실되며 Divine에서 복구할 수 없습니다.}}",
-  "walletDeleteAccountConfirmForfeitAction": "자금 포기 후 삭제"
+  "walletDeleteAccountConfirmForfeitAction": "자금 포기 후 삭제",
+  "yearInReviewTitle": "루프로 돌아보는 2026년",
+  "yearInReviewUnavailable": "연말 결산을 볼 수 없어요.",
+  "yearInReviewThrough": "{date}까지",
+  "yearInReviewIncludeStats": "통계 포함",
+  "yearInReviewTopVideos": "인기 동영상",
+  "yearInReviewPreview": "내 결산 만들기",
+  "yearInReviewSharePost": "게시물 공유",
+  "yearInReviewPublicPost": "누구나 이 게시물을 보고 공유할 수 있어요.",
+  "yearInReviewPost": "Divine에 게시",
+  "yearInReviewCommunity": "영상으로 돌아보는 Divine의 한 해",
+  "yearInReviewPosts": "게시한 Divine",
+  "yearInReviewViewersSince": "{date} 이후 순 시청자"
 }

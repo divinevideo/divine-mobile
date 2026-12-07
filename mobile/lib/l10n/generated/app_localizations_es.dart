@@ -17808,13 +17808,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String listCardSemanticLabel(String name, String visibility, String count) {
-    String _temp0 = intl.Intl.selectLogic(
-      visibility,
-      {
-        'private': '$name, Privada, $count',
-        'other': '$name, $count',
-      },
-    );
+    String _temp0 = intl.Intl.selectLogic(visibility, {
+      'private': '$name, Privada, $count',
+      'other': '$name, $count',
+    });
     return '$_temp0';
   }
 
@@ -19920,4 +19917,45 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Eliminar y perder fondos';
+
+  @override
+  String get yearInReviewTitle => '2026 en bucle';
+
+  @override
+  String get yearInReviewUnavailable => 'Tu resumen no está disponible.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Hasta el $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Incluir estadísticas';
+
+  @override
+  String get yearInReviewTopVideos => 'Videos destacados';
+
+  @override
+  String get yearInReviewPreview => 'Crear mi resumen';
+
+  @override
+  String get yearInReviewSharePost => 'Compartir publicación';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Cualquiera puede ver y compartir esta publicación.';
+
+  @override
+  String get yearInReviewPost => 'Publicar en Divine';
+
+  @override
+  String get yearInReviewCommunity => 'El año de Divine en videos';
+
+  @override
+  String get yearInReviewPosts => 'Divines publicados';
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Espectadores únicos desde el $date';
+  }
 }
