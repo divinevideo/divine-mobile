@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:dm_repository/src/dm_send_budget.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 
@@ -13,11 +14,11 @@ const dmNotifyPath = '/api/dm/notify';
 /// How long the Divine notify relay's `OK` for a recipient wrap is watched,
 /// from just before the wrap is published.
 ///
-/// The same as `DmSendBudget.recipientOkConfirm`, the wait a send gives the
-/// recipient's relays, but on its own clock: the send settles about a second
-/// after the first relay answers, so a faster relay can end it before the
-/// Divine relay's `OK` arrives. Without that `OK` no alert is asked for.
-const Duration dmNotifyAckWindow = Duration(seconds: 10);
+/// [DmSendBudget.recipientOkConfirm], the wait a send gives the recipient's
+/// relays, but on its own clock: the send settles about a second after the
+/// first relay answers, so a faster relay can end it before the Divine
+/// relay's `OK` arrives. Without that `OK` no alert is asked for.
+const Duration dmNotifyAckWindow = DmSendBudget.recipientOkConfirm;
 
 /// The oldest notify proof the relay accepts, counted from its `created_at`.
 const Duration dmNotifyProofMaxAge = Duration(days: 7);

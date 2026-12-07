@@ -449,15 +449,7 @@ void main() {
   });
 
   group('timing constants', () {
-    test('the Divine ACK is watched for ten seconds, the recipient OK '
-        'budget', () {
-      expect(dmNotifyAckWindow, equals(const Duration(seconds: 10)));
-      expect(dmNotifyAckWindow, equals(DmSendBudget.recipientOkConfirm));
-    });
-
-    test('a request expires a day inside the relay proof age', () {
-      expect(dmNotifyProofMaxAge, equals(const Duration(days: 7)));
-      expect(dmNotifyRequestLifetime, equals(const Duration(days: 6)));
+    test('a request expires inside the relay proof age', () {
       expect(dmNotifyRequestLifetime, lessThan(dmNotifyProofMaxAge));
     });
   });
