@@ -1,20 +1,24 @@
 // ABOUTME: Generates a private, shareable MP4 from a year-in-review story.
 
 import 'dart:io';
-import 'dart:ui' show ImageByteFormat, PictureRecorder;
+import 'dart:ui' show Image, ImageByteFormat, PictureRecorder;
+import 'dart:ui' as ui show ColorFilter;
 
 import 'package:divine_camera/divine_camera.dart' show DivineVideoQuality;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/painting.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart' show PlatformException, rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:media_cache/media_cache.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/features/year_in_review/year_in_review_repository.dart'
+    show yearInReviewHighlightLimit;
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/native_render_task_registry.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/watermark_image_generator.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -50,8 +54,11 @@ final class YearInReviewRenderRequest {
   const YearInReviewRenderRequest({
     required this.title,
     required this.endTitle,
+    required this.creatorName,
+    required this.creatorIdentifier,
     required this.stats,
     required this.clips,
+    this.rankingLabel,
     this.periodLabel,
     this.onOmittedClips,
     this.textDirection = TextDirection.ltr,
@@ -59,6 +66,9 @@ final class YearInReviewRenderRequest {
 
   final String title;
   final String endTitle;
+  final String creatorName;
+  final String creatorIdentifier;
+  final String? rankingLabel;
   final List<YearInReviewRenderStat> stats;
   final List<YearInReviewRenderClip> clips;
   final String? periodLabel;
@@ -106,7 +116,10 @@ final class YearInReviewRenderer {
   static const titleDuration = Duration(seconds: 3);
   static const statDuration = Duration(seconds: 3);
   static const endDuration = Duration(seconds: 4);
-  static const maxClips = 9;
+  static const int maxClips = yearInReviewHighlightLimit;
+
+  // Dance Future by mika55, CC0. The bundled sound manifest carries its source.
+  static const _soundtrackAsset = 'assets/sounds/dance-future.mp3';
   static const _maxStats = 4;
   static const int _maxDownloadBytes = 64 * 1024 * 1024;
   static const _downloadTimeout = Duration(minutes: 1);
@@ -146,14 +159,21 @@ final class YearInReviewRenderer {
       if (sources.isEmpty && stats.isEmpty) {
         throw const YearInReviewRenderException(.source);
       }
-      final composition = await _buildStory(
-        task: task,
-        working: working,
-        stem: stem,
-        request: request,
-        stats: stats,
-        sources: sources,
-      );
+      final wordmark = await WatermarkImageGenerator.loadWordmarkImage();
+      final VideoRenderData composition;
+      try {
+        composition = await _buildStory(
+          task: task,
+          working: working,
+          stem: stem,
+          request: request,
+          stats: stats,
+          sources: sources,
+          artwork: _RecapArtwork(request, wordmark),
+        );
+      } finally {
+        wordmark.dispose();
+      }
       final output = File(p.join(working.path, 'recap.mp4'));
       await task.runNative(composition.id, () async {
         await VideoEditorRenderService.renderWithEncoderFallback(
@@ -288,16 +308,20 @@ final class YearInReviewRenderer {
     required YearInReviewRenderRequest request,
     required List<YearInReviewRenderStat> stats,
     required List<_RecapClip> sources,
+    required _RecapArtwork artwork,
   }) async {
     task.throwIfCancelled();
-    final artwork = _RecapArtwork(request.textDirection);
     final intro = await _encodeCards(
       task,
       id: '$stem-intro',
       output: File(p.join(working.path, 'intro.mp4')),
       frames: [
         StopMotionFrame(
-          image: await artwork.title(request.title),
+          image: await artwork.cover(
+            request.title,
+            ranking: sources.isEmpty ? null : request.rankingLabel,
+            footer: request.periodLabel,
+          ),
           duration: titleDuration,
         ),
         for (final (index, stat) in stats.indexed)
@@ -313,10 +337,7 @@ final class YearInReviewRenderer {
       output: File(p.join(working.path, 'outro.mp4')),
       frames: [
         StopMotionFrame(
-          image: await artwork.title(
-            request.endTitle,
-            footer: request.periodLabel,
-          ),
+          image: await artwork.cover(request.endTitle),
           duration: endDuration,
         ),
       ],
@@ -357,6 +378,17 @@ final class YearInReviewRenderer {
       ),
     );
 
+    final soundtrack = await rootBundle.load(_soundtrackAsset);
+    final music = await File(p.join(working.path, 'soundtrack.mp3'))
+        .writeAsBytes(
+          soundtrack.buffer.asUint8List(
+            soundtrack.offsetInBytes,
+            soundtrack.lengthInBytes,
+          ),
+        );
+    task.throwIfCancelled();
+    final endTime = position + outro.duration;
+
     return VideoRenderData(
       id: '$stem-video',
       composition: VideoComposition(
@@ -380,9 +412,19 @@ final class YearInReviewRenderer {
         resolution: _canvasSize,
       ),
       constantFrameRate: VideoEditorConstants.editorFps,
-      endTime: position + outro.duration,
+      endTime: endTime,
       shouldOptimizeForNetworkUse: true,
-      enableAudio: sources.any((source) => source.clip.includeAudio),
+      audioTracks: [
+        VideoAudioTrack(
+          path: music.path,
+          startTime: Duration.zero,
+          endTime: endTime,
+          loop: true,
+          volume: 0.28,
+          fadeInDuration: const Duration(milliseconds: 250),
+          fadeOutDuration: const Duration(milliseconds: 750),
+        ),
+      ],
     );
   }
 

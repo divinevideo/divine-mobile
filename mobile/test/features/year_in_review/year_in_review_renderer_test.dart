@@ -31,7 +31,10 @@ void main() {
     }) {
       return YearInReviewRenderRequest(
         title: 'Your 2026 in Loops',
-        endTitle: 'Make yours',
+        endTitle: '2016 called. The loops are back.',
+        creatorName: 'Jamie Rivers',
+        creatorIdentifier: '@jamierivers',
+        rankingLabel: 'Top 10 by likes',
         stats: includeStats
             ? const [
                 YearInReviewRenderStat(value: '24', label: 'Divines posted'),
@@ -78,11 +81,11 @@ void main() {
     });
 
     test(
-      'exports the story and nine full clips in the supplied order',
+      'exports the story and ten full clips in the supplied order',
       () async {
         final result = await renderer.render(
           request([
-            for (var rank = 9; rank >= 1; rank--)
+            for (var rank = 10; rank >= 1; rank--)
               clip(rank, includeAudio: rank == 1),
           ]),
         );
@@ -104,21 +107,21 @@ void main() {
         expect(canvas.canvasSize, const Size(720, 1280));
         final layer = canvas.layers.single;
         expect(layer.transform!.fit, SegmentFit.contain);
-        expect(layer.clips, hasLength(11));
-        final highlights = layer.clips.skip(1).take(9).toList();
+        expect(layer.clips, hasLength(12));
+        final highlights = layer.clips.skip(1).take(10).toList();
         expect(highlights.first.timelineStart, const Duration(seconds: 15));
-        expect(highlights.last.timelineStart, const Duration(seconds: 63));
+        expect(highlights.last.timelineStart, const Duration(seconds: 69));
         expect(
           highlights.map((v) => v.endTime),
           everyElement(const Duration(seconds: 6)),
         );
-        expect(highlights.map((v) => v.volume), [...List.filled(8, 0.0), 1.0]);
+        expect(highlights.map((v) => v.volume), [...List.filled(9, 0.0), 1.0]);
         expect(editor.sourceContents, [
-          for (var rank = 9; rank >= 1; rank--) '/$rank.mp4',
+          for (var rank = 10; rank >= 1; rank--) '/$rank.mp4',
         ]);
-        expect(task.endTime, const Duration(seconds: 73));
-        expect(task.imageLayers, hasLength(9));
-        expect(task.imageLayers!.last.startTime, const Duration(seconds: 63));
+        expect(task.endTime, const Duration(seconds: 79));
+        expect(task.imageLayers, hasLength(10));
+        expect(task.imageLayers!.last.startTime, const Duration(seconds: 69));
         expect(
           await temporary
               .list(recursive: true)
@@ -128,6 +131,20 @@ void main() {
         );
       },
     );
+
+    test('mixes a fading soundtrack into the entire export', () async {
+      await renderer.render(request([clip(1)]));
+
+      final export = editor.tasks.single;
+      expect(export.enableAudio, isTrue);
+      final music = export.audioTracks.single;
+      expect(music.loop, isTrue);
+      expect(music.volume, inInclusiveRange(0.1, 0.4));
+      expect(music.startTime, Duration.zero);
+      expect(music.endTime, export.endTime);
+      expect(music.fadeOutDuration, greaterThan(Duration.zero));
+      expect(editor.soundtrackBytes, greaterThan(0));
+    });
 
     test('cancels the native export and removes partial files', () async {
       editor.holdRender = true;
@@ -252,6 +269,7 @@ class _RecordingEditor extends ProVideoEditor {
   final started = Completer<void>();
   final cancelled = Completer<void>();
   bool holdRender = false;
+  int soundtrackBytes = 0;
   ({String file, String code})? metadataFailure;
 
   @override
@@ -299,6 +317,9 @@ class _RecordingEditor extends ProVideoEditor {
     NativeLogLevel? nativeLogLevel,
   }) async {
     tasks.add(renderData);
+    if (renderData.audioTracks case [final track]) {
+      soundtrackBytes = await File(track.path).length();
+    }
     final segments = renderData.composition!.layers.single.clips;
     for (final segment in segments.skip(1).take(segments.length - 2)) {
       sourceContents.add(await File(segment.video.file!.path).readAsString());
