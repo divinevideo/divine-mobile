@@ -5,6 +5,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show NIP71VideoKinds;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/nip19_tlv.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/upload_manager.dart';
@@ -217,7 +218,7 @@ void main() {
             title: 'Your recap',
             caption: '',
           ),
-          throwsStateError,
+          throwsA(isA<VideoPublishIdentityException>()),
         );
 
         expect(probes, 0);

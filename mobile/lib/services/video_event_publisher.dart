@@ -219,6 +219,7 @@ class VideoEventPublisher {
   /// publish surface reports that the account is suspended or banned.
   /// Throws [AsyncCancelledException] when [dispose] runs while the publish
   /// waits to retry — see [publishDirectUpload].
+  /// Throws [VideoPublishIdentityException] for a full-length identity mismatch.
   Future<bool> publishVideoEvent({
     required PendingUpload upload,
     required bool allowVideoReuse,
@@ -338,6 +339,7 @@ class VideoEventPublisher {
   /// * [AsyncCancelledException] if [dispose] runs while the publish waits to
   ///   retry. That is teardown rather than a failed publish, so it is not
   ///   counted as one.
+  /// * [VideoPublishIdentityException] for a full-length identity mismatch.
   Future<bool> publishDirectUpload(
     PendingUpload upload, {
     required bool allowVideoReuse,
@@ -377,7 +379,7 @@ class VideoEventPublisher {
     if (!isNormalVideo && videoKind != NIP71VideoKinds.addressableShortVideo) {
       throw ArgumentError.value(videoKind, 'videoKind');
     }
-    if (isNormalVideo && !_isUploadOwnerActive(upload)) return false;
+    if (isNormalVideo) _requireActiveUploadOwner(upload);
 
     final videoId = upload.videoId;
     if (videoId == null || upload.cdnUrl == null) {
@@ -655,6 +657,7 @@ class VideoEventPublisher {
         inspiredByNpubs,
       );
 
+      if (isNormalVideo) _requireActiveUploadOwner(upload);
       final authService = _authService;
       if (authService == null) {
         Log.error(
@@ -717,7 +720,7 @@ class VideoEventPublisher {
           : scheduledAt.millisecondsSinceEpoch ~/ 1000;
       // Authorization and creator identity may change during media or proof
       // preparation. A recap stays bound to its rendered cut's owner.
-      if (isNormalVideo && !_isUploadOwnerActive(upload)) return false;
+      if (isNormalVideo) _requireActiveUploadOwner(upload);
       final Event? event;
       if (reusedEvent != null) {
         event = reusedEvent;
@@ -767,7 +770,7 @@ class VideoEventPublisher {
           (event.kind != videoKind ||
               event.pubkey != upload.nostrPubkey ||
               event.dTagValue != dTag)) {
-        return false;
+        throw const VideoPublishIdentityException.signedCoordinateMismatch();
       }
 
       // Signing is a remote Keycast round-trip (~0.3-1.4s measured), so the
@@ -826,7 +829,7 @@ class VideoEventPublisher {
         category: LogCategory.video,
       );
 
-      if (isNormalVideo && !_isUploadOwnerActive(upload)) return false;
+      if (isNormalVideo) _requireActiveUploadOwner(upload);
       final publishWatch = Stopwatch()..start();
       final publishResult = await publishSignedVideoEvent(
         upload: upload,
@@ -869,6 +872,8 @@ class VideoEventPublisher {
       // A protected-minor verdict that came in during the upload: the publish
       // layer names the sticker instead of calling it a network failure.
       _totalEventsFailed++;
+      rethrow;
+    } on VideoPublishIdentityException {
       rethrow;
     } on ScheduledSignatureTimestampException {
       // The signer answered with a different publish time; the caller turns
@@ -1102,11 +1107,13 @@ class VideoEventPublisher {
     return event.id;
   }
 
-  bool _isUploadOwnerActive(PendingUpload upload) {
+  void _requireActiveUploadOwner(PendingUpload upload) {
     final auth = _authService;
-    return auth != null &&
-        auth.isAuthenticated &&
-        auth.currentPublicKeyHex == upload.nostrPubkey;
+    if (auth == null ||
+        !auth.isAuthenticated ||
+        auth.currentPublicKeyHex != upload.nostrPubkey) {
+      throw const VideoPublishIdentityException.inactiveOwner();
+    }
   }
 
   Future<void> _persistRetryableSignedEvent(

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:models/models.dart' show NIP71VideoKinds, divineVideoShareUrl;
 import 'package:nostr_sdk/event.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/upload_manager.dart';
@@ -125,7 +126,7 @@ class YearInReviewPublisher {
     if (!_authService.isAuthenticated ||
         ownerPubkey.isEmpty ||
         _authService.currentPublicKeyHex != ownerPubkey) {
-      throw StateError('The recap owner is not signed in');
+      throw const VideoPublishIdentityException.inactiveOwner();
     }
   }
 
