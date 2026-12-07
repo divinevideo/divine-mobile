@@ -67,8 +67,13 @@
       "name": "mobile-l10n-test",
       "root": "mobile",
       "paths": [
-        "mobile/lib/l10n/**",
-        "mobile/test/l10n/**"
+        "mobile/lib/**",
+        "mobile/test/l10n/**",
+        "mobile/l10n.yaml",
+        "mobile/android/app/src/main/res/xml/locales_config.xml",
+        "mobile/ios/Runner/Info.plist",
+        "mobile/ios/Runner.xcodeproj/project.pbxproj",
+        "mobile/macos/Runner/Info.plist"
       ],
       "kind": "unit",
       "timeoutMs": 300000,
