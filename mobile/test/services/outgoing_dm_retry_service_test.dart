@@ -2122,10 +2122,11 @@ void main() {
               maxRetries: any(named: 'maxRetries'),
             ),
           ).thenAnswer((_) async => [row]);
-          // An error that quotes the rumor, as a database error can.
+          // A bare ticket, a shape the log sink does not redact: only the
+          // service's own handling keeps it out of the log.
           when(
             () => dmRepository.recoverSelfWrap(rumorId: any(named: 'rumorId')),
-          ).thenThrow(Exception('failed on ["dm_push_ticket","$ticket"]'));
+          ).thenThrow(Exception('failed on $ticket'));
 
           final service = buildService(crashReporting: crashReporting);
           await service.sweep();
