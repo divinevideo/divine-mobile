@@ -285,6 +285,7 @@ completed. Preserved artifacts remain subject to Codemagic retention.
 Dispatch `acknowledge` with the exact item from the run summary: an
 `ios-build:<store-id>` or `macos-build:<store-id>` beta rejection,
 `ios-version:<store-id>` store rejection, or a failed operation identity.
+Set `dry_run=false`: a dry run does not save the acknowledgement.
 Resolve the provider failure before acknowledging. A beta rejection files a
 `release-train-rejection` issue and clears itself once Apple passes a newer
 build of that platform, so acknowledge one only to clear it without that, for
