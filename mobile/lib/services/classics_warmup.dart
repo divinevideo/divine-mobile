@@ -1,5 +1,7 @@
 // ABOUTME: Stores a new account's device-local progress from Classics to For You.
 
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -13,6 +15,11 @@ final class ClassicsWarmup {
 
   final SharedPreferences _prefs;
   final String _viewer;
+  final _progress = StreamController<void>.broadcast();
+
+  /// Successful writes to this account's warmup history.
+  Stream<void> get progress => _progress.stream;
+
   Future<void> _writes = Future<void>.value();
   bool _closed = false;
 
@@ -27,10 +34,14 @@ final class ClassicsWarmup {
       pubkey != null && (prefs?.containsKey(storageKey(pubkey)) ?? false);
 
   /// Whether [pubkey] is enrolled and has not reached the completion marker.
-  static bool startsInClassics(SharedPreferences? prefs, String? pubkey) {
-    if (pubkey == null) return false;
+  static bool startsInClassics(SharedPreferences? prefs, String? pubkey) =>
+      activeViews(prefs, pubkey) != null;
+
+  /// The logical video keys watched during an active warmup.
+  static List<String>? activeViews(SharedPreferences? prefs, String? pubkey) {
+    if (pubkey == null) return null;
     final views = prefs?.getStringList(storageKey(pubkey));
-    return views != null && !views.contains(_completed);
+    return views != null && !views.contains(_completed) ? views : null;
   }
 
   static Future<void> enroll(SharedPreferences prefs, String pubkey) async {
@@ -51,12 +62,13 @@ final class ClassicsWarmup {
           views.contains(videoKey)) {
         return;
       }
-      await _save(
+      final saved = await _save(
         _prefs,
         _viewer,
         views.length + 1 >= _viewTarget ? [_completed] : [...views, videoKey],
         previous: views,
       );
+      if (saved) _progress.add(null);
     });
     _writes = write.then<void>(
       (_) {},
@@ -68,19 +80,20 @@ final class ClassicsWarmup {
   }
 
   /// Prevents new writes and waits for any native write before account cleanup.
-  Future<void> close() {
+  Future<void> close() async {
     _closed = true;
-    return _writes;
+    await _writes;
+    await _progress.close();
   }
 
-  static Future<void> _save(
+  static Future<bool> _save(
     SharedPreferences prefs,
     String pubkey,
     List<String> views, {
     List<String>? previous,
   }) async {
     final key = storageKey(pubkey);
-    if (await _write(prefs, key, views)) return;
+    if (await _write(prefs, key, views)) return true;
 
     // A refused write leaves the optimistic value in the preferences cache.
     // Restore the previous progress so a retry starts from the accepted value.
@@ -92,6 +105,7 @@ final class ClassicsWarmup {
       name: 'ClassicsWarmup',
       category: LogCategory.storage,
     );
+    return false;
   }
 
   static Future<bool> _write(

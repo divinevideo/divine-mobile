@@ -18,6 +18,7 @@ import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/home_feed_resume_manager.dart';
 import 'package:openvine/observability/reportable_error.dart';
+import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -36,6 +37,8 @@ part 'video_feed_state.dart';
 /// Default interval between auto-refreshes of the home feed.
 const _defaultAutoRefreshMinInterval = Duration(minutes: 10);
 const _maxForYouPagesPerLoad = 3;
+
+enum _ClassicPageMerge { replace, splice, append }
 
 /// Enriches REST-sourced videos with their full Nostr tag set.
 ///
@@ -59,6 +62,8 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     required FollowRepository followRepository,
     required CuratedListRepository curatedListRepository,
     ClassicFeedSession? classicSession,
+    ClassicFeedPageDecorator? decorateClassicPage,
+    Stream<void>? classicsWarmupProgress,
     ClassicFeedSession? Function()? createClassicSession,
     Stream<bool>? adaptiveClassicsEnabledStream,
     bool Function()? isAdaptiveClassicsAllowed,
@@ -91,6 +96,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   }) : _videosRepository = videosRepository,
        _removalRepository = videosRepository,
        _createClassicSession = createClassicSession,
+       _decorateClassicPage = decorateClassicPage,
        _isAdaptiveClassicsAllowedCallback = isAdaptiveClassicsAllowed,
        _adaptiveClassicsEnabled = classicSession != null,
        _followRepository = followRepository,
@@ -100,6 +106,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
        _profileRepository = profileRepository,
        _blocklistRepository = contentBlocklistRepository,
        _userPubkey = userPubkey,
+       _sharedPreferences = sharedPreferences,
        _serveCachedHomeFeed = serveCachedHomeFeed,
        _autoRefreshMinInterval = autoRefreshMinInterval,
        _feedTracker = feedTracker,
@@ -122,6 +129,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
        ),
        super(const VideoFeedBlocState()) {
     on<VideoFeedStarted>(_onStarted);
+    on<_VideoFeedClassicsWarmupProgressed>(_onClassicsWarmupProgressed);
+    _classicsWarmupSubscription = classicsWarmupProgress?.listen((_) {
+      addIfOpen(const _VideoFeedClassicsWarmupProgressed());
+    });
     on<_VideoFeedClassicsSessionChanged>(_onClassicsSessionChanged);
     on<_VideoFeedAdaptiveClassicsChanged>(
       _onAdaptiveClassicsChanged,
@@ -235,6 +246,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   int _removalGeneration = 0;
   final _pendingRemovalCancellations = <Future<void>>{};
   ClassicFeedSession? _classicSession;
+  final ClassicFeedPageDecorator? _decorateClassicPage;
   final ClassicFeedSession? Function()? _createClassicSession;
   final bool Function()? _isAdaptiveClassicsAllowedCallback;
   StreamSubscription<ClassicFeedSessionState>? _classicSessionSubscription;
@@ -351,6 +363,45 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     }
   }
 
+  void _onClassicsWarmupProgressed(
+    _VideoFeedClassicsWarmupProgressed event,
+    Emitter<VideoFeedBlocState> emit,
+  ) {
+    final views = ClassicsWarmup.activeViews(_sharedPreferences, _userPubkey);
+    bool keep(VideoEvent video) => keepsOnboardingVideo(video, views);
+
+    if (_classicSession case final session?) {
+      final snapshot = session.state;
+      final nextIndex = snapshot.currentIndex + 1;
+      if (snapshot.videos.skip(nextIndex).any((video) => !keep(video))) {
+        final reached = snapshot.videos
+            .take(nextIndex)
+            .map((video) => video.feedDedupKey)
+            .toSet();
+        session.reapplyFilters(
+          keep: (video) => reached.contains(video.feedDedupKey) || keep(video),
+        );
+      }
+    }
+
+    if (state.source.type != VideoFeedSourceType.classic) return;
+    final existing = state.videos;
+    final nextIndex = state.currentIndex + 1;
+    final tail = existing.skip(nextIndex).where(keep).toList();
+    final prefix = existing.take(nextIndex);
+    if (prefix.length + tail.length == existing.length) return;
+    final videos = [...prefix, ...tail];
+    emit(state.copyWith(videos: videos));
+    if (_usesHomeFeedCache(state.source)) {
+      _resumeManager.persistNow(
+        pubkey: _userPubkey,
+        mode: state.source.mode.name,
+        videos: videos,
+        activeIndex: state.currentIndex,
+      );
+    }
+  }
+
   void _onClassicsSessionChanged(
     _VideoFeedClassicsSessionChanged event,
     Emitter<VideoFeedBlocState> emit,
@@ -400,6 +451,8 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   final _pendingCreatorProfilePubkeys = <String>{};
   final ContentBlocklistRepository? _blocklistRepository;
   final String? _userPubkey;
+  final SharedPreferences? _sharedPreferences;
+  late final StreamSubscription<void>? _classicsWarmupSubscription;
   final bool _serveCachedHomeFeed;
   final Duration _autoRefreshMinInterval;
   final FeedPerformanceTracker? _feedTracker;
@@ -1056,6 +1109,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       _unavailableIdsSubscription?.cancel(),
       ..._pendingRemovalCancellations,
       _adaptiveClassicsSubscription?.cancel(),
+      _classicsWarmupSubscription?.cancel(),
       _classicSessionSubscription?.cancel(),
       _classicSession?.dispose(),
       _hashtagsSubscription?.cancel(),
@@ -1300,6 +1354,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
                   : null,
               paginationCursor: usesCursor ? state.paginationCursor : null,
               paginationGeneration: paginationGeneration,
+              classicMerge: _ClassicPageMerge.append,
             );
       if (!_canEmitForSource(source, emit) ||
           paginationGeneration != _paginationGeneration) {
@@ -2256,6 +2311,9 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
               source,
               skipCache: skipCache,
               revalidate: revalidate,
+              classicMerge: servedCache || preserveCurrentVideo
+                  ? _ClassicPageMerge.splice
+                  : _ClassicPageMerge.replace,
             );
       if (!canEmit()) return;
 
@@ -2270,9 +2328,11 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         fetchedClassicSession = _classicSession;
         result = fetchedClassicSession != null
             ? await fetchedClassicSession.loadInitial(refresh: skipCache)
-            : await _videosRepository.getClassicVideos(
+            : await _fetchClassicPage(
                 skipCache: skipCache,
-                archiveOnly: true,
+                merge: servedCache || preserveCurrentVideo
+                    ? _ClassicPageMerge.splice
+                    : _ClassicPageMerge.replace,
               );
         if (!canEmit()) return;
       }
@@ -2483,7 +2543,15 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     if (emit.isDone) return false;
     if (requireCurrentSource && state.source != source) return false;
 
-    final survivingVideos = _withoutRemovedVideos(cachedValid);
+    final survivingVideos = _withoutRemovedVideos(
+      source.type == VideoFeedSourceType.classic
+          ? filterCachedOnboardingTutorials(
+              cachedValid,
+              preferences: _sharedPreferences,
+              viewerPubkey: _userPubkey,
+            )
+          : cachedValid,
+    );
     if (survivingVideos.isEmpty) return false;
     final mode = source.mode.name;
     // The cached window already starts at the resume position (already-watched
@@ -2598,6 +2666,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     bool skipCache = false,
     bool revalidate = false,
     int? paginationGeneration,
+    _ClassicPageMerge classicMerge = _ClassicPageMerge.replace,
   }) => switch (source.type) {
     VideoFeedSourceType.forYou =>
       paginationCursor == null
@@ -2651,12 +2720,50 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     // `revalidate` does not either: the adaptive session keeps its own queue,
     // and the archive-only path's 15-minute first-page cache exists so
     // re-entry resumes the same opening.
-    VideoFeedSourceType.classic => _videosRepository.getClassicVideos(
+    VideoFeedSourceType.classic => _fetchClassicPage(
       cursor: paginationCursor,
       skipCache: skipCache,
-      archiveOnly: true,
+      merge: classicMerge,
     ),
   };
+
+  Future<HomeFeedResult> _fetchClassicPage({
+    String? cursor,
+    bool skipCache = false,
+    _ClassicPageMerge merge = _ClassicPageMerge.replace,
+  }) async {
+    final loadGeneration = _loadGeneration;
+    final paginationGeneration = _paginationGeneration;
+    bool isCurrent() =>
+        !_isClosing &&
+        state.source.type == VideoFeedSourceType.classic &&
+        loadGeneration == _loadGeneration &&
+        (merge != _ClassicPageMerge.append ||
+            paginationGeneration == _paginationGeneration);
+
+    final page = await _videosRepository.getClassicVideos(
+      cursor: cursor,
+      skipCache: skipCache,
+      archiveOnly: true,
+    );
+    final decorate = _decorateClassicPage;
+    if (decorate == null || !isCurrent()) return page;
+
+    List<VideoEvent> prefix() => switch (merge) {
+      _ClassicPageMerge.replace => const <VideoEvent>[],
+      _ClassicPageMerge.splice => _resumeManager.prefixForSplice(
+        existing: state.videos,
+        currentIndex: state.currentIndex,
+      ),
+      _ClassicPageMerge.append => state.videos,
+    };
+    final mix = await decorate(page, prefix());
+    if (!isCurrent()) return page;
+    final decorated = mix(prefix());
+    return decorated.withVideos(
+      _removalRepository.applyContentPreferences(decorated.videos),
+    );
+  }
 
   Future<HomeFeedResult> _fetchHashtagVideos(
     String hashtag, {
