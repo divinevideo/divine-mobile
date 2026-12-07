@@ -10435,6 +10435,31 @@ class AppLocalizationsSv extends AppLocalizations {
       'Lägg till musik eller slå på ljudet i ett klipp';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Följ ljudet';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Av';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Allt';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Mellanregister';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Diskant';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Lyssnar på ljudet…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Ljudet gick inte att läsa, så effekten ligger kvar som den är';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Effektinställningar';
 
   @override

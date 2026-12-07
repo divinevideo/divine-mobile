@@ -248,6 +248,61 @@ void main() {
     });
   });
 
+  group('audioLoudnessLevels', () {
+    /// Rows of band energies, each with [energies]' energy in [band] alone.
+    Float32List rows(List<double> energies, {int band = 0}) {
+      final list = Float32List(energies.length * audioBandCount);
+      for (final (row, energy) in energies.indexed) {
+        list[row * audioBandCount + band] = energy;
+      }
+      return list;
+    }
+
+    /// [energy] for [count] rows.
+    List<double> held(double energy, int count) => List.filled(count, energy);
+
+    test('measures each row in decibels against the loudest row', () {
+      // 12 dB below the loudest row is half way down a 24 dB range.
+      final levels = audioLoudnessLevels(
+        rows([...held(1, 30), ...held(math.pow(10, -1.2).toDouble(), 60)]),
+      );
+
+      expect(levels.length, 90);
+      expect(levels[29], 1);
+      expect(levels[89], closeTo(0.5, 1e-5));
+    });
+
+    test('climbs within a tenth of a second and sinks over 0.4 s', () {
+      final levels = audioLoudnessLevels(
+        rows([...held(0, 10), ...held(1, 30), ...held(0, 40)]),
+      );
+
+      expect(levels[9], 0);
+      expect(levels[10], closeTo(1 / 6, 1e-6));
+      expect(levels[15], closeTo(1, 1e-6));
+      expect(levels[40], closeTo(1 - 2.5 / audioBandFrameRate, 1e-6));
+      expect(levels[51], closeTo(0.5, 1e-5));
+      expect(levels[64], closeTo(0, 1e-5));
+    });
+
+    test('follows only the bands it is given', () {
+      final energies = rows(held(1, 5), band: 40);
+
+      expect(
+        audioLoudnessLevels(energies, toBand: 15).every((l) => l == 0),
+        isTrue,
+      );
+      expect(audioLoudnessLevels(energies, fromBand: 37), everyElement(1));
+    });
+
+    test('is silent throughout for silence', () {
+      final levels = audioLoudnessLevels(Float32List(10 * audioBandCount));
+
+      expect(levels.length, 10);
+      expect(levels.every((level) => level == 0), isTrue);
+    });
+  });
+
   group('audioBandFrequency', () {
     test('names the middle of the band bandEnergies puts that tone in', () {
       // The lowest bands are narrower than an FFT bin, so a tone there

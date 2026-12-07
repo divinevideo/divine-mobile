@@ -2269,6 +2269,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             : null,
       ),
     ];
+    final soundLevels = context
+        .read<VideoEditorAudioVisualizerCubit>()
+        .state
+        .effectSoundLevels;
     final strikes = flashStrikesOnOutput(
       effects,
       timelineMap,
@@ -2291,7 +2295,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     timelineMap,
                     state.beats,
                     toPlayer: _composition.timelineToPlayer,
+                    fromPlayer: _composition.playerToTimeline,
                     strikes: strikes[effect],
+                    soundLevels: soundLevels,
                   )
                   case final params?)
                 {
@@ -3345,6 +3351,29 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     (effect) => isFlashingCustomVideoEffect(effect.id),
                   ) &&
                   !listEquals(previous.previewEffects, current.previewEffects)),
+          listener: (context, state) => _syncFrameEffects(),
+        ),
+        // An effect that follows the sound needs it read.
+        BlocListener<VideoEditorEffectsCubit, VideoEditorEffectsState>(
+          listenWhen: (previous, current) =>
+              previous.needsSoundLevels != current.needsSoundLevels,
+          listener: (context, state) => context
+              .read<VideoEditorAudioVisualizerCubit>()
+              .setNeededByEffects(isNeeded: state.needsSoundLevels),
+        ),
+        // The Divine effects that follow the sound grow and shrink with it on
+        // the native player.
+        BlocListener<
+          VideoEditorAudioVisualizerCubit,
+          VideoEditorAudioVisualizerState
+        >(
+          listenWhen: (previous, current) =>
+              previous.effectSoundLevels != current.effectSoundLevels &&
+              context
+                  .read<VideoEditorEffectsCubit>()
+                  .state
+                  .previewCustomEffects
+                  .any((effect) => customVideoEffectSoundBand(effect) != null),
           listener: (context, state) => _syncFrameEffects(),
         ),
         // The Adjust editor previews its highlights, shadows, vibrance and

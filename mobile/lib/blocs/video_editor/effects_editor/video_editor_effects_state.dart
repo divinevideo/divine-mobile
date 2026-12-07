@@ -48,6 +48,7 @@ class VideoEditorEffectsState extends Equatable {
     this.leftIntensities = const {},
     this.settingValues = const {},
     this.onBeat = false,
+    this.soundBand,
     this.isSettingsOpen = false,
     this.isPickingFromPicture = false,
     this.startedPlayback = false,
@@ -91,6 +92,11 @@ class VideoEditorEffectsState extends Equatable {
   /// [selectedType] [EditorEffectType.supportsOnBeat].
   final bool onBeat;
 
+  /// The part of the video's sound the picked effect follows, or `null` for
+  /// none; only applies when [selectedType]
+  /// [EditorEffectType.canFollowSound].
+  final EffectSoundBand? soundBand;
+
   /// Whether the settings of the picked effect show in place of the effects
   /// picker.
   final bool isSettingsOpen;
@@ -122,6 +128,10 @@ class VideoEditorEffectsState extends Equatable {
   bool get selectionOnBeat =>
       onBeat && selectedType != null && selectedType!.supportsOnBeat;
 
+  /// The part of the video's sound the picked effect follows, or `null`.
+  EffectSoundBand? get selectionSoundBand =>
+      selectedType?.canFollowSound ?? false ? soundBand : null;
+
   /// Every setting of the picked effect, the user's or its default; empty
   /// when nothing is picked.
   EffectSettingValues get selectedSettings {
@@ -130,11 +140,13 @@ class VideoEditorEffectsState extends Equatable {
   }
 
   /// Whether the picked effect has settings beyond its intensity: it can fire
-  /// on the beat, or [effectSettingsOf] lists some.
+  /// on the beat or follow the sound, or [effectSettingsOf] lists some.
   bool get hasSettings {
     final type = selectedType;
     return type != null &&
-        (type.supportsOnBeat || effectSettingsOf(type).isNotEmpty);
+        (type.supportsOnBeat ||
+            type.canFollowSound ||
+            effectSettingsOf(type).isNotEmpty);
   }
 
   /// Whether the settings of the picked effect show; see [isSettingsOpen].
@@ -158,6 +170,7 @@ class VideoEditorEffectsState extends Equatable {
       startTime: window.startTime,
       endTime: window.endTime,
       onBeat: selectionOnBeat,
+      soundBand: selectionSoundBand,
       settings: settingsFor(type),
     );
   }
@@ -232,6 +245,12 @@ class VideoEditorEffectsState extends Equatable {
   /// are needed.
   bool get needsBeats =>
       applied.any((entry) => entry.onBeat) || (isEditing && selectionOnBeat);
+
+  /// Whether any effect, committed or picked, follows the sound, so how loud
+  /// the video is needs reading.
+  bool get needsSoundLevels =>
+      applied.any((entry) => entry.soundBand != null) ||
+      (isEditing && selectionSoundBand != null);
 
   /// What the preview shows, on the editor timeline.
   ///
@@ -310,6 +329,8 @@ class VideoEditorEffectsState extends Equatable {
     Map<IntroOutroLook?, double>? leftIntensities,
     EffectSettingValues? settingValues,
     bool? onBeat,
+    EffectSoundBand? soundBand,
+    bool clearSoundBand = false,
     bool? isSettingsOpen,
     bool? isPickingFromPicture,
     bool? startedPlayback,
@@ -331,6 +352,7 @@ class VideoEditorEffectsState extends Equatable {
       leftIntensities: leftIntensities ?? this.leftIntensities,
       settingValues: settingValues ?? this.settingValues,
       onBeat: onBeat ?? this.onBeat,
+      soundBand: clearSoundBand ? null : (soundBand ?? this.soundBand),
       isSettingsOpen: isSettingsOpen ?? this.isSettingsOpen,
       isPickingFromPicture: isPickingFromPicture ?? this.isPickingFromPicture,
       startedPlayback: startedPlayback ?? this.startedPlayback,
@@ -353,6 +375,7 @@ class VideoEditorEffectsState extends Equatable {
     leftIntensities,
     settingValues,
     onBeat,
+    soundBand,
     isSettingsOpen,
     isPickingFromPicture,
     startedPlayback,

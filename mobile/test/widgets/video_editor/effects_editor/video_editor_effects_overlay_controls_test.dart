@@ -359,7 +359,7 @@ void main() {
       final settingsLabel = l10n.videoEditorEffectSettingsOpen;
 
       testWidgets('shows only for an effect with settings', (tester) async {
-        cubit.selectType(EditorEffectType.tealOrange);
+        cubit.selectType(EditorEffectType.introFade);
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
         expect(find.bySemanticsLabel(settingsLabel), findsNothing);
@@ -369,6 +369,8 @@ void main() {
           EditorEffectType.shockwave,
           EditorEffectType.plasma,
           EditorEffectType.drops,
+          // Every effect that can fade can follow the sound.
+          EditorEffectType.tealOrange,
         ]) {
           cubit.selectType(type);
           await tester.pumpAndSettle();

@@ -17553,11 +17553,59 @@ abstract class AppLocalizations {
   /// **'No steady beat in this sound'**
   String get videoEditorEffectsOnBeatNoBeat;
 
-  /// Shown under the 'On the beat' switch when nothing in the video makes a sound: no music was added and every clip is muted.
+  /// Shown under the 'On the beat' switch, and under the 'Follow the sound' choices, when nothing in the video makes a sound: no music was added and every clip is muted.
   ///
   /// In en, this message translates to:
   /// **'Add music or turn a clip\'s sound on'**
   String get videoEditorEffectsOnBeatNoSound;
+
+  /// Label over the choices in the video effects editor's settings that make the picked effect grow and shrink with how loud the video's sound is: off, all of it, or only its bass, mids or highs. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the sound'**
+  String get videoEditorEffectsFollowSound;
+
+  /// Choice under 'Follow the sound': the effect keeps its strength and ignores the sound. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get videoEditorEffectsFollowSoundOff;
+
+  /// Choice under 'Follow the sound': the effect follows how loud everything in the video's sound is. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get videoEditorEffectsFollowSoundWhole;
+
+  /// Choice under 'Follow the sound': the effect follows only the low sounds, kick drums and bass lines. One short word, as audio equalizers name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass'**
+  String get videoEditorEffectsFollowSoundBass;
+
+  /// Choice under 'Follow the sound': the effect follows only the middle sounds, voices, guitars and snares. One short word, as audio equalizers name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Mids'**
+  String get videoEditorEffectsFollowSoundMids;
+
+  /// Choice under 'Follow the sound': the effect follows only the high sounds, hi-hats and cymbals. One short word, as audio equalizers name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Highs'**
+  String get videoEditorEffectsFollowSoundHighs;
+
+  /// Shown under the 'Follow the sound' choices while the app reads how loud the video's sound is.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening to the sound…'**
+  String get videoEditorEffectsFollowSoundListening;
+
+  /// Shown under the 'Follow the sound' choices when the video's sound could not be read: the effect then shows at its full strength all the time.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the sound, so the effect stays steady'**
+  String get videoEditorEffectsFollowSoundFailed;
 
   /// Label and tooltip of the button under the intensity slider of the video effects editor that shows the picked effect's settings in place of the effects picker.
   ///

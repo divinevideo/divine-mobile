@@ -8627,4 +8627,34 @@ final class EffectFadeTests: XCTestCase {
     XCTAssertEqual(fades.at(500_000), 0.5, accuracy: 1e-9)
     XCTAssertEqual(fades.at(60_000_000), 1)
   }
+
+  func testFollowsTheSoundLevelsBetweenTheirStepsAndHoldsTheLastOne() {
+    let sound = EffectFade.read([
+      "soundLevels": [0.0, 1.0, 0.5], "soundLevelStepUs": 100_000,
+    ])
+
+    XCTAssertFalse(sound.isNone)
+    XCTAssertEqual(sound.at(0), 0)
+    XCTAssertEqual(sound.at(25_000), 0.25, accuracy: 1e-9)
+    XCTAssertEqual(sound.at(100_000), 1, accuracy: 1e-9)
+    XCTAssertEqual(sound.at(150_000), 0.75, accuracy: 1e-9)
+    XCTAssertEqual(sound.at(5_000_000), 0.5, accuracy: 1e-9)
+  }
+
+  func testScalesItsFadesByTheSoundLevels() {
+    let both = EffectFade.read([
+      "fadeInUs": 1_000_000, "durationUs": 3_000_000,
+      "soundLevels": [0.5], "soundLevelStepUs": 16_666,
+    ])
+
+    XCTAssertEqual(both.at(500_000), 0.25, accuracy: 1e-9)
+    XCTAssertEqual(both.at(2_000_000), 0.5, accuracy: 1e-9)
+  }
+
+  func testIgnoresSoundLevelsWithoutAStep() {
+    let sound = EffectFade.read(["soundLevels": [0.0, 0.0]])
+
+    XCTAssertTrue(sound.isNone)
+    XCTAssertEqual(sound.at(0), 1)
+  }
 }

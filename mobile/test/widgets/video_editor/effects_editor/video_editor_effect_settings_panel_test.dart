@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -16,6 +17,7 @@ import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
@@ -31,12 +33,17 @@ void main() {
 
   group(VideoEditorEffectSettingsPanel, () {
     late VideoEditorEffectsCubit cubit;
+    late VideoEditorAudioVisualizerCubit visualizer;
 
     setUp(() {
       cubit = VideoEditorEffectsCubit(createSeed: () => 42)..startEditing();
+      visualizer = VideoEditorAudioVisualizerCubit();
     });
 
-    tearDown(() => cubit.close());
+    tearDown(() async {
+      await cubit.close();
+      await visualizer.close();
+    });
 
     Widget buildWidget({double height = 320, Locale? locale}) {
       return MaterialApp(
@@ -44,8 +51,13 @@ void main() {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: BlocProvider<VideoEditorEffectsCubit>.value(
-            value: cubit,
+          body: MultiBlocProvider(
+            providers: [
+              BlocProvider<VideoEditorEffectsCubit>.value(value: cubit),
+              BlocProvider<VideoEditorAudioVisualizerCubit>.value(
+                value: visualizer,
+              ),
+            ],
             child: Align(
               alignment: .bottomCenter,
               child: SizedBox(
@@ -84,6 +96,67 @@ void main() {
         await tester.pump();
 
         expect(cubit.state.isSettingsOpen, isFalse);
+      });
+    });
+
+    group('follow the sound', () {
+      testWidgets('shows for an effect that can follow the sound, and makes '
+          'it follow the bass', (tester) async {
+        await pumpPanel(tester, EditorEffectType.introFade);
+        expect(find.text(l10n.videoEditorEffectsFollowSound), findsNothing);
+
+        cubit.selectType(EditorEffectType.tealOrange);
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.videoEditorEffectsFollowSound), findsOneWidget);
+        await tester.tap(
+          find.bySemanticsLabel(
+            '${l10n.videoEditorEffectsFollowSound}: '
+            '${l10n.videoEditorEffectsFollowSoundBass}',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selection?.soundBand, EffectSoundBand.bass);
+      });
+
+      testWidgets('turns it off again', (tester) async {
+        cubit
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.highs);
+        await pumpPanel(tester, EditorEffectType.tealOrange);
+        await tester.tap(
+          find.bySemanticsLabel(
+            '${l10n.videoEditorEffectsFollowSound}: '
+            '${l10n.videoEditorEffectsFollowSoundOff}',
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selection?.soundBand, isNull);
+      });
+
+      testWidgets('says when nothing in the video makes a sound', (
+        tester,
+      ) async {
+        visualizer
+          ..syncSources(sounds: const [], clips: const [])
+          ..setNeededByEffects(isNeeded: true);
+        cubit
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.whole);
+        await pumpPanel(tester, EditorEffectType.tealOrange);
+
+        expect(find.text(l10n.videoEditorEffectsOnBeatNoSound), findsOneWidget);
+      });
+
+      testWidgets('says nothing about the sound while the effect keeps its '
+          'intensity', (tester) async {
+        visualizer
+          ..syncSources(sounds: const [], clips: const [])
+          ..setNeededByEffects(isNeeded: true);
+        await pumpPanel(tester, EditorEffectType.tealOrange);
+
+        expect(find.text(l10n.videoEditorEffectsOnBeatNoSound), findsNothing);
       });
     });
 
@@ -223,7 +296,9 @@ void main() {
       ) async {
         await pumpPanel(tester, EditorEffectType.subwoofer);
 
-        await tester.tap(find.text(l10n.videoEditorEffectHitRepeat));
+        final repeat = find.text(l10n.videoEditorEffectHitRepeat);
+        await scrollUntilTappable(tester, repeat, 50);
+        await tester.tap(repeat);
         await tester.pumpAndSettle();
 
         expect(

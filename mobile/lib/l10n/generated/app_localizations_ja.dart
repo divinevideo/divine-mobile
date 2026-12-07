@@ -9953,6 +9953,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectsOnBeatNoSound => '音楽を追加するか、クリップの音をオンにしてください';
 
   @override
+  String get videoEditorEffectsFollowSound => 'サウンドに反応';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'オフ';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'すべて';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => '低音';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => '中音';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => '高音';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'サウンドを解析中…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'サウンドを読み取れなかったため、エフェクトは一定のままです';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'エフェクト設定';
 
   @override

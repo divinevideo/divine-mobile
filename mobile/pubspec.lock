@@ -1929,10 +1929,10 @@ packages:
     dependency: "direct main"
     description:
       name: pro_video_editor
-      sha256: a786bec0fac258c3c96486797910b0c95d655feadcab4d829077554645f62721
+      sha256: "0e0fbafb04b896e857d5c7f46d35f3c2d62a40b07da2a26e6bd0e02b4df959ae"
       url: "https://pub.dev"
     source: hosted
-    version: "2.57.0"
+    version: "2.58.0"
   process:
     dependency: transitive
     description:

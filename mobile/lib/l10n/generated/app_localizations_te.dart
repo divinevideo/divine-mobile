@@ -10700,6 +10700,31 @@ class AppLocalizationsTe extends AppLocalizations {
       'సంగీతాన్ని జోడించండి లేదా ఒక క్లిప్ ధ్వనిని ఆన్ చేయండి';
 
   @override
+  String get videoEditorEffectsFollowSound => 'ధ్వనిని అనుసరించండి';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'ఆఫ్';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'అన్నీ';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'బాస్';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'మధ్యస్థం';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'హై';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'ధ్వనిని వింటోంది…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'ధ్వనిని చదవలేకపోయాం, కాబట్టి ఎఫెక్ట్ స్థిరంగా ఉంటుంది';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'ఎఫెక్ట్ సెట్టింగ్‌లు';
 
   @override

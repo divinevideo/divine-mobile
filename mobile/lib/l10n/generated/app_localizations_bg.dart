@@ -10526,6 +10526,31 @@ class AppLocalizationsBg extends AppLocalizations {
       'Добави музика или включи звука на клип';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Следвай звука';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Изкл.';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Всичко';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Баси';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Средни';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Високи';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Слушане на звука…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Звукът не можа да бъде прочетен, затова ефектът остава същият';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Настройки на ефекта';
 
   @override

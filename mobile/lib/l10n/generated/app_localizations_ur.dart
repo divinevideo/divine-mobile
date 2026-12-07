@@ -10437,6 +10437,31 @@ class AppLocalizationsUr extends AppLocalizations {
       'موسیقی شامل کریں یا کسی کلپ کی آواز آن کریں';
 
   @override
+  String get videoEditorEffectsFollowSound => 'آواز کے ساتھ چلیں';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'بند';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'سب';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'بیس';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'درمیانی';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'اونچی';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'آواز سنی جا رہی ہے…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'آواز پڑھی نہیں جا سکی، اس لیے ایفیکٹ یکساں رہے گا';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'ایفیکٹ کی ترتیبات';
 
   @override

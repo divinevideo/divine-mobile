@@ -12,6 +12,7 @@ import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -142,6 +143,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         leftIntensities: const {},
         settingValues: current == null ? const {} : _storedSettingsOf(current),
         onBeat: current?.onBeat ?? false,
+        soundBand: current?.soundBand,
+        clearSoundBand: current?.soundBand == null,
         isSettingsOpen: false,
         isPickingFromPicture: false,
         startedPlayback: startedPlayback,
@@ -165,7 +168,10 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// beat switched off: what the user set for one effect rarely suits the
   /// next. Picking the same effect again keeps them, and so does switching
   /// between the intro and the outro of the same look, which share their
-  /// settings as they share their structure (the circle's shape, say).
+  /// settings as they share their structure (the circle's shape, say). The
+  /// part of the sound the effect follows stays, as it says what the video
+  /// does rather than how one effect looks; one that cannot follow the sound
+  /// ignores it.
   void selectType(EditorEffectType type) {
     final previous = state.selectedType;
     final look = type.introOutroLook;
@@ -208,6 +214,14 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   void setOnBeat({required bool onBeat}) {
     emit(state.copyWith(onBeat: onBeat));
     unawaited(_refreshBeats());
+  }
+
+  /// Makes the picked effect grow and shrink with how loud [band] of the
+  /// video's sound is, or, for `null`, keep its intensity.
+  ///
+  /// It only applies to an effect that [EditorEffectType.canFollowSound].
+  void setSoundBand(EffectSoundBand? band) {
+    emit(state.copyWith(soundBand: band, clearSoundBand: band == null));
   }
 
   /// Sets the intensity of the picked effect, clamped to 0..1.
@@ -386,6 +400,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       if (entry.type == picked.type &&
           entry.intensity == picked.intensity &&
           entry.onBeat == picked.onBeat &&
+          entry.soundBand == picked.soundBand &&
           const DeepCollectionEquality().equals(
             settings,
             effectSettingValuesOf(entry.type, _paramsOf(entry)),
@@ -403,6 +418,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           startTime: keepsWindow ? entry.startTime : picked.startTime,
           endTime: keepsWindow ? entry.endTime : picked.endTime,
           onBeat: picked.onBeat,
+          soundBand: picked.soundBand,
           settings: settings,
         ).withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut),
       );

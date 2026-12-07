@@ -10387,6 +10387,31 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thêm nhạc hoặc bật âm thanh của một clip';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Theo âm thanh';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Tắt';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Tất cả';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Trầm';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Trung';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Cao';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Đang nghe âm thanh…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Không đọc được âm thanh nên hiệu ứng giữ nguyên';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Cài đặt hiệu ứng';
 
   @override

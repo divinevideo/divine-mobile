@@ -8316,7 +8316,39 @@
   },
   "videoEditorEffectsOnBeatNoSound": "Add music or turn a clip's sound on",
   "@videoEditorEffectsOnBeatNoSound": {
-    "description": "Shown under the 'On the beat' switch when nothing in the video makes a sound: no music was added and every clip is muted."
+    "description": "Shown under the 'On the beat' switch, and under the 'Follow the sound' choices, when nothing in the video makes a sound: no music was added and every clip is muted."
+  },
+  "videoEditorEffectsFollowSound": "Follow the sound",
+  "@videoEditorEffectsFollowSound": {
+    "description": "Label over the choices in the video effects editor's settings that make the picked effect grow and shrink with how loud the video's sound is: off, all of it, or only its bass, mids or highs. Keep it short."
+  },
+  "videoEditorEffectsFollowSoundOff": "Off",
+  "@videoEditorEffectsFollowSoundOff": {
+    "description": "Choice under 'Follow the sound': the effect keeps its strength and ignores the sound. One short word."
+  },
+  "videoEditorEffectsFollowSoundWhole": "All",
+  "@videoEditorEffectsFollowSoundWhole": {
+    "description": "Choice under 'Follow the sound': the effect follows how loud everything in the video's sound is. One short word."
+  },
+  "videoEditorEffectsFollowSoundBass": "Bass",
+  "@videoEditorEffectsFollowSoundBass": {
+    "description": "Choice under 'Follow the sound': the effect follows only the low sounds, kick drums and bass lines. One short word, as audio equalizers name it."
+  },
+  "videoEditorEffectsFollowSoundMids": "Mids",
+  "@videoEditorEffectsFollowSoundMids": {
+    "description": "Choice under 'Follow the sound': the effect follows only the middle sounds, voices, guitars and snares. One short word, as audio equalizers name it."
+  },
+  "videoEditorEffectsFollowSoundHighs": "Highs",
+  "@videoEditorEffectsFollowSoundHighs": {
+    "description": "Choice under 'Follow the sound': the effect follows only the high sounds, hi-hats and cymbals. One short word, as audio equalizers name it."
+  },
+  "videoEditorEffectsFollowSoundListening": "Listening to the sound…",
+  "@videoEditorEffectsFollowSoundListening": {
+    "description": "Shown under the 'Follow the sound' choices while the app reads how loud the video's sound is."
+  },
+  "videoEditorEffectsFollowSoundFailed": "Couldn't read the sound, so the effect stays steady",
+  "@videoEditorEffectsFollowSoundFailed": {
+    "description": "Shown under the 'Follow the sound' choices when the video's sound could not be read: the effect then shows at its full strength all the time."
   },
   "videoEditorEffectSettingsOpen": "Effect settings",
   "@videoEditorEffectSettingsOpen": {

@@ -178,6 +178,69 @@ Float32List audioVisualizerLevels(
   return levels;
 }
 
+/// How far below the loudest moment of the video, in decibels, a sound counts
+/// as silent in [audioLoudnessLevels]: narrow, so an effect that follows it
+/// swings clearly between the quiet and the loud parts.
+const double _loudnessRange = 24;
+
+/// How far a level may rise and fall in a second in [audioLoudnessLevels]: it
+/// climbs from nothing to the top in a tenth of a second and sinks back in
+/// 0.4 s. A full swing so takes half a second at least, and an effect that
+/// follows the sound pulses at most twice a second, within the three flashes
+/// a second WCAG 2.3.1 allows.
+const double _loudnessRisePerSecond = 10;
+const double _loudnessFallPerSecond = 2.5;
+
+/// How loud the bands [fromBand] up to [toBand] (not included) of
+/// [energies], band energies from [bandEnergies] (or several of them added
+/// up), are row after row: one level a row, from 0 (silent) to 1 (the
+/// loudest row).
+///
+/// A level follows the summed energy of the bands in decibels, measured
+/// against the loudest row of those bands, so a quiet bass line swings as far
+/// as a loud one. It rises and falls no faster than an effect may pulse; see
+/// [_loudnessRisePerSecond]. A sound silent throughout is 0 everywhere.
+Float32List audioLoudnessLevels(
+  Float32List energies, {
+  int fromBand = 0,
+  int toBand = audioBandCount,
+}) {
+  final rows = energies.length ~/ audioBandCount;
+  final levels = Float32List(rows);
+  final from = fromBand.clamp(0, audioBandCount);
+  final to = toBand.clamp(from, audioBandCount);
+  if (rows == 0 || from == to) return levels;
+
+  final decibels = Float64List(rows);
+  var loudest = double.negativeInfinity;
+  for (var row = 0; row < rows; row++) {
+    var sum = 0.0;
+    for (var band = from; band < to; band++) {
+      sum += energies[row * audioBandCount + band];
+    }
+    final value = sum > 0
+        ? 10 * math.log(sum) / math.ln10
+        : double.negativeInfinity;
+    decibels[row] = value;
+    if (value > loudest) loudest = value;
+  }
+  if (loudest == double.negativeInfinity) return levels;
+
+  const rise = _loudnessRisePerSecond / audioBandFrameRate;
+  const fall = _loudnessFallPerSecond / audioBandFrameRate;
+  double levelOf(int row) =>
+      ((decibels[row] - loudest + _loudnessRange) / _loudnessRange).clamp(
+        0.0,
+        1.0,
+      );
+  var previous = levelOf(0);
+  for (var row = 0; row < rows; row++) {
+    previous = levelOf(row).clamp(previous - fall, previous + rise);
+    levels[row] = previous;
+  }
+  return levels;
+}
+
 /// The middle of [band] of the [audioBandCount] bands [bandEnergies]
 /// measures, in hertz: halfway in pitch between its edges.
 double audioBandFrequency(int band) => _bandEdge(band + 0.5);
