@@ -394,6 +394,25 @@ void main() {
           expect(renders, hasLength(1));
         });
 
+        test('does not start the render when closed while loading', () async {
+          final manifest = Completer<Map<String, VineSound>>();
+          final renders = <YearInReviewRenderRequest>[];
+          final cubit = await loaded(
+            manifest: () => manifest.future,
+            renders: renders,
+          );
+
+          final pending = cubit.render(
+            _request.withClips([clip('https://a', bundledSoundId: _yay.id)]),
+          );
+          final closing = cubit.close();
+          manifest.complete({_yay.id: _yay});
+          await pending;
+          await closing;
+
+          expect(renders, isEmpty);
+        });
+
         test('does not read the manifest without a bundled sound', () async {
           final renders = <YearInReviewRenderRequest>[];
           final cubit = await loaded(manifest: _noManifest, renders: renders);
