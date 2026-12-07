@@ -1555,24 +1555,25 @@ class ContentBlocklistRepository {
       );
     }
 
-    // Persist the explicit pending-block intent alongside the block before
-    // announcing the change or dropping a contradictory pending unblock.
-    if (recordedPendingBlock) await _savePendingBlocks();
-    if (owner != null && !_isStillActiveAccount(owner)) return false;
-    if (newlyBlocked.isNotEmpty) {
-      await _saveBlockedUsers();
-      if (owner != null && !_isStillActiveAccount(owner)) return false;
-      for (final pubkey in newlyBlocked) {
-        _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.blocked));
-      }
-      _notifyChanged();
-    }
-    // Dropped only once the block that contradicts it is durable. A kill in
-    // the other order persists "no pending unblock" against a block that
-    // never landed, so the relay's surviving `p` tag comes back as a foreign
-    // mute rather than a block -- a weaker state, and one no unblock
-    // affordance in the app can reach.
-    if (retiredPendingUnblock) await _savePendingUnblocks();
+    // Queue every account-scoped write before a relay event can retire
+    // the new intent or an account switch can change the storage key.
+    if (recordedPendingBlock) unawaited(_savePendingBlocks());
+    final announceBlocks = newlyBlocked.isEmpty
+        ? null
+        : _saveBlockedUsers().then((_) {
+            if (owner != null && !_isStillActiveAccount(owner)) return;
+            for (final pubkey in newlyBlocked) {
+              _emitChange(
+                BlocklistChange(pubkey: pubkey, op: BlocklistOp.blocked),
+              );
+            }
+            _notifyChanged();
+          });
+    // Keep the opposite intent on disk until the new intent and cache
+    // are durable. Hydration can then recover either side of an app kill.
+    final saveUnblocks = retiredPendingUnblock ? _savePendingUnblocks() : null;
+    await announceBlocks;
+    await saveUnblocks;
     if (owner != null && !_isStillActiveAccount(owner)) return false;
     if (newlyBlocked.isNotEmpty || retiredPendingUnblock) {
       published = await _publishMuteListToNostr();
@@ -1662,21 +1663,22 @@ class ContentBlocklistRepository {
     final recordedAt = _pendingUnblocks[pubkey] ?? now;
     _pendingUnblocks[pubkey] = math.max(recordedAt, (blockedAt ?? now - 1) + 1);
     _pendingUnblockRevisions[pubkey] = ++_intentRevision;
-    await _savePendingUnblocks();
+    // Queue the whole edit before yielding, including the cache and any
+    // superseded block. Live confirmation must retire it only after both.
+    final saveUnblocks = _savePendingUnblocks();
+    final saveBlocks = blockedAt != null ? _savePendingBlocks() : null;
+    final saveBlockCache = removedBlock ? _saveBlockedUsers() : null;
+    final saveMuteCache = removedMute ? _saveMutedUsers() : null;
+    await saveUnblocks;
+    await saveBlocks;
+    await saveBlockCache;
+    await saveMuteCache;
     if (owner != null && !_isStillActiveAccount(owner)) return false;
 
-    if (blockedAt != null) {
-      await _savePendingBlocks();
-      if (owner != null && !_isStillActiveAccount(owner)) return false;
-    }
     if (removedBlock) {
-      await _saveBlockedUsers();
-      if (owner != null && !_isStillActiveAccount(owner)) return false;
       _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.unblocked));
     }
     if (removedMute) {
-      await _saveMutedUsers();
-      if (owner != null && !_isStillActiveAccount(owner)) return false;
       _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.unmutedByUs));
     }
     if (removedBlock || removedMute) {

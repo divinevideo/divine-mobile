@@ -38,6 +38,8 @@ class _MockBlockListSigner extends Mock implements BlockListSigner {}
 
 class _FakeEvent extends Fake implements Event {}
 
+class _MockPrefs extends Mock implements SharedPreferences {}
+
 void main() {
   const ourPubkey =
       '0000000000000000000000000000000000000000000000000000000000000001';
@@ -739,6 +741,62 @@ void main() {
         expect(await repo.refreshOwnMuteList(), isTrue);
         expect(repo.isBlocked(targetA), isFalse);
         verifyNever(() => mockClient.publishEventAwaitOk(any()));
+      },
+    );
+
+    test(
+      'relay confirmation during a toggle cannot leave the old intent',
+      () async {
+        final storage = <String, String>{
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'pending_blocks.$ourPubkey': jsonEncode({targetA: 1000}),
+        };
+        final prefs = _MockPrefs();
+        final writeStarted = Completer<void>();
+        final completeWrite = Completer<void>();
+        when(() => prefs.getString(any())).thenAnswer(
+          (call) => storage[call.positionalArguments.single],
+        );
+        when(() => prefs.getBool(any())).thenReturn(true);
+        when(() => prefs.setString(any(), any())).thenAnswer((call) async {
+          final key = call.positionalArguments[0] as String;
+          final value = call.positionalArguments[1] as String;
+          if (key == 'pending_unblocks.$ourPubkey' &&
+              !writeStarted.isCompleted) {
+            writeStarted.complete();
+            await completeWrite.future;
+          }
+          storage[key] = value;
+          return true;
+        });
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        final unblocking = repo.unblockUser(targetA);
+        await writeStarted.future;
+
+        ownListStream.add(buildOwnMuteList());
+        await pumpEventQueue();
+        await repo.syncMuteListsInBackground(mockClient, otherAccount);
+        completeWrite.complete();
+        expect(await unblocking, isFalse);
+        await pumpEventQueue();
+
+        storage['blocklist_active_pubkey'] = ourPubkey;
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        expect(restarted.isBlocked(targetA), isFalse);
+        expect(
+          restarted.publishableBlockedPubkeysForAccount(ourPubkey),
+          isEmpty,
+        );
       },
     );
 
