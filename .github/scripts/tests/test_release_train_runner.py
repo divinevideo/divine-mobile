@@ -1,7 +1,13 @@
 import copy
 import http.client
+import io
 import json
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, patch
+from urllib.parse import parse_qs, urlparse
 
 import release_train_fakes  # adds repository scripts to sys.path
 from release_train.providers import ProviderError
@@ -944,18 +950,30 @@ class AppleLocalePreflightJournalTest(unittest.TestCase):
 
 
 class _IssueGitHub:
-    def __init__(self, issues=(), fail=False, fail_create=False):
+    """Lists issues the way GitHub filters them, and can drop labels on create."""
+
+    def __init__(self, issues=(), fail=False, fail_create=False, drop_labels=False):
         self.issues = list(issues)
         self.fail = fail
         self.fail_create = fail_create
+        self.drop_labels = drop_labels
         self.created = []
+        self.listings = []
 
     def pages(self, path, field=None):
         if self.fail:
             raise self.fail
         if not path.startswith("/issues?"):
             raise AssertionError(path)
-        return self.issues
+        self.listings.append(path)
+        query = parse_qs(urlparse(path).query)
+        state = query.get("state", ["open"])[0]
+        labels = set(query["labels"][0].split(",")) if "labels" in query else set()
+        return [
+            issue for issue in self.issues
+            if labels <= set(issue.get("labels", []))
+            and state in ("all", issue.get("state", "open"))
+        ]
 
     def call(self, method, path, body=None):
         if (method, path) != ("POST", "/issues"):
@@ -964,8 +982,15 @@ class _IssueGitHub:
             raise self.fail_create
         number = 100 + len(self.created)
         self.created.append(body)
-        self.issues.append({"number": number, "body": body["body"]})
+        self.issues.append(_train_issue(
+            number, body["body"], labels=[] if self.drop_labels else body["labels"]))
         return {"number": number}
+
+
+def _train_issue(number, body, **fields):
+    return {"number": number, "body": body, "state": "open",
+            "labels": [runner.REJECTION_ISSUE_LABEL],
+            "user": {"login": runner.REJECTION_ISSUE_AUTHOR}} | fields
 
 
 def _rejection_snapshot(*builds):
@@ -991,25 +1016,104 @@ class RejectionIssueTest(unittest.TestCase):
         runtime = self.runtime(gh)
         state = {}
         snap = _rejection_snapshot(_mac_build(911, "BETA_REJECTED"))
-        runtime.audit_observations(snap, state)
-        runtime.audit_observations(snap, state)
+        notes = [runtime.audit_observations(snap, state) for _ in range(2)]
         self.assertEqual(len(gh.created), 1)
+        self.assertEqual(
+            notes, [["macos: macos-build:mb911 is tracked in issue #100"]] * 2)
         issue = gh.created[0]
-        self.assertTrue(issue["title"].startswith("fix(macos): "))
-        self.assertIn("1.0.37 (911)", issue["title"])
+        self.assertEqual(issue["title"], "fix(macos): Apple rejected macOS TestFlight build 1.0.37 (911)")
         self.assertIn("<!-- release-train:macos-build:mb911 -->", issue["body"])
+        self.assertIn("rejected Divine 1.0.37 (911) for macOS from `" + "a" * 40 + "`.",
+                      issue["body"])
+        self.assertIn("While `RELEASE_TRAIN_MACOS` is `testflight` or `app-store`", issue["body"])
+        self.assertIn("Once Apple passes any macOS build newer than 911,", issue["body"])
+        self.assertIn("Rebuilds of `" + "a" * 40 + "` stay out of beta and App Store review "
+                      "until someone acknowledges `macos-build:mb911` and any other beta "
+                      "rejection of that commit. When the train sees a rebuild, the run summary "
+                      "lists the outstanding acknowledgements.",
+                      issue["body"])
+        self.assertIn(
+            "`acknowledge` set to `macos-build:mb911` and `dry_run` off", issue["body"]
+        )
         self.assertEqual(issue["labels"], [runner.REJECTION_ISSUE_LABEL])
         self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 100})
         self.assertIn(("macos-testflight-public", 911, "failure", "rejected"), runtime.deployed)
 
+    def test_ios_issue_names_the_platform_in_its_hold_sentence(self):
+        title, body = runner.rejection_issue(
+            "ios",
+            {"id": "ib965", "number": 965, "version": "1.0.39", "sha": "a" * 40},
+            "<!-- release-train:ios-build:ib965 -->",
+        )
+        self.assertEqual(title, "fix(ios): Apple rejected iOS TestFlight build 1.0.39 (965)")
+        self.assertIn("While `RELEASE_TRAIN_IOS` is `testflight` or `app-store`", body)
+        self.assertIn("Once Apple passes any iOS build newer than 965,", body)
+
+    def test_rejection_with_no_known_source_still_files_an_issue(self):
+        gh = _IssueGitHub()
+        state = {}
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED", sha=None)), state)
+        self.assertEqual(len(gh.created), 1)
+        self.assertIn("rejected Divine 1.0.37 (911) for macOS.", gh.created[0]["body"])
+        self.assertNotIn("Rebuilds of", gh.created[0]["body"])
+
     def test_issue_survives_lost_state_without_a_duplicate(self):
         marker = "<!-- release-train:macos-build:mb911 -->"
-        gh = _IssueGitHub(issues=[{"number": 7, "body": marker + "\nbody"}])
+        gh = _IssueGitHub(issues=[_train_issue(7, marker + "\nbody")])
         state = {}
         self.runtime(gh).audit_observations(
             _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
         self.assertEqual(gh.created, [])
         self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 7})
+
+    def test_closed_issue_is_found_after_lost_state(self):
+        marker = "<!-- release-train:macos-build:mb911 -->"
+        gh = _IssueGitHub(issues=[_train_issue(7, marker, state="closed")])
+        state = {}
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(gh.created, [])
+        self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 7})
+
+    def test_issue_someone_else_wrote_is_not_taken_as_the_train_issue(self):
+        marker = "<!-- release-train:macos-build:mb911 -->"
+        for item in [
+            _train_issue(7, marker, user={"login": "someone-else"}),
+            _train_issue(8, marker, pull_request={"url": "pr"}),
+        ]:
+            with self.subTest(number=item["number"]):
+                gh = _IssueGitHub(issues=[item])
+                state = {}
+                self.runtime(gh).audit_observations(
+                    _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+                self.assertEqual(len(gh.created), 1)
+                self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 100})
+
+    def test_state_alone_prevents_a_duplicate_when_the_label_is_dropped(self):
+        gh = _IssueGitHub(drop_labels=True)
+        runtime = self.runtime(gh)
+        state = {}
+        snap = _rejection_snapshot(_mac_build(911, "BETA_REJECTED"))
+        runtime.audit_observations(snap, state)
+        runtime.audit_observations(snap, state)
+        self.assertEqual(len(gh.created), 1)
+        self.assertEqual(len(gh.listings), 1)
+
+    def test_listing_asks_only_for_labelled_issues_in_any_state(self):
+        gh = _IssueGitHub()
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), {})
+        query = parse_qs(urlparse(gh.listings[0]).query)
+        self.assertEqual(query.get("labels"), [runner.REJECTION_ISSUE_LABEL])
+        self.assertEqual(query.get("state"), ["all"])
+
+    def test_labelled_issue_with_no_body_does_not_block_filing(self):
+        gh = _IssueGitHub(issues=[_train_issue(3, None)])
+        state = {}
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(len(gh.created), 1)
 
     def test_superseded_rejection_is_inactive_and_files_nothing(self):
         gh = _IssueGitHub()
@@ -1025,20 +1129,86 @@ class RejectionIssueTest(unittest.TestCase):
         runtime = self.runtime(
             _IssueGitHub(fail_create=http.client.IncompleteRead(b"{", 10)))
         state = {}
-        runtime.audit_observations(
-            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
+            notes = runtime.audit_observations(
+                _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(len(notes), 1)
+        self.assertIn("could not file the GitHub issue for macos-build:mb911", notes[0])
+        self.assertIn("::warning::" + notes[0], output.getvalue())
         self.assertEqual(state.get("rejection_issues"), {})
         self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
                       runtime.deployed)
 
     def test_github_failure_does_not_stop_the_tick(self):
-        for error in [runner.ProviderError("GitHub unavailable"), TimeoutError("timed out"),
-                      KeyError("number"), http.client.IncompleteRead(b"{", 10)]:
-            with self.subTest(error=type(error).__name__):
-                runtime = self.runtime(_IssueGitHub(fail=error))
+        runtime = self.runtime(_IssueGitHub(fail=runner.ProviderError("GitHub unavailable")))
+        state = {}
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+            notes = runtime.audit_observations(
+                _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(notes, [
+            "macos: could not file the GitHub issue for macos-build:mb911 "
+            "(GitHub unavailable); the next tick tries again"])
+        self.assertEqual(errors.getvalue(), "")
+        self.assertEqual(state.get("rejection_issues"), {})
+        self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
+                      runtime.deployed)
+
+    def test_unexpected_error_is_reported_with_its_type_and_does_not_stop_the_tick(self):
+        class _OddListing(_IssueGitHub):
+            def pages(self, path, field=None):
+                return ["not an issue"]
+
+        for name, gh in [
+            ("KeyError", _IssueGitHub(fail=KeyError("number"))),
+            ("IncompleteRead", _IssueGitHub(fail=http.client.IncompleteRead(b"{", 10))),
+            ("AttributeError", _OddListing()),
+        ]:
+            with self.subTest(error=name):
+                runtime = self.runtime(gh)
                 state = {}
-                runtime.audit_observations(
-                    _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+                    notes = runtime.audit_observations(
+                        _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+                self.assertEqual(len(notes), 1)
+                self.assertIn(f"(unexpected {name}: ", notes[0])
+                self.assertIn("Traceback", errors.getvalue())
                 self.assertEqual(state.get("rejection_issues"), {})
                 self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
                               runtime.deployed)
+
+
+class RejectionSummaryTest(unittest.TestCase):
+    def test_tick_summary_reports_the_rejection_issue_outcome(self):
+        note = "macos: could not file the GitHub issue for macos-build:mb911 (x)"
+        source = {
+            "now": 100, "candidate": None, "ci_passed": False, "changes": {},
+            "cm": [], "ios": {}, "android": {},
+            "macos": {"builds": [], "versions": [], "submissions": [],
+                      "group_valid": True, "review_submissions": []},
+        }
+        runtime = Mock()
+        runtime.snapshot.return_value = source
+        runtime.store.load.return_value = {}
+        runtime.ledger.paths.return_value = []
+        runtime.audit_observations.return_value = [note]
+        with tempfile.TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary"
+            env = {
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule",
+                "GITHUB_REPOSITORY": "synthetic/repository",
+                "GITHUB_WORKFLOW_REF": "synthetic/repository/.github/workflows/release_train.yml@refs/heads/main",
+                "GITHUB_SHA": "a" * 40,
+                "GITHUB_WORKFLOW_SHA": "a" * 40,
+                "GITHUB_STEP_SUMMARY": str(summary),
+                "RELEASE_TRAIN_MACOS": "testflight",
+            }
+            with (
+                patch.object(runner, "Runtime", return_value=runtime),
+                patch.object(runner.subprocess, "check_output", return_value="a" * 40),
+                patch.object(runner, "reconcile"),
+                patch.object(runner, "publish_release_drafts", return_value=[]),
+                redirect_stdout(io.StringIO()),
+            ):
+                runner.main(env)
+            self.assertIn(note, summary.read_text().split("\n\n"))

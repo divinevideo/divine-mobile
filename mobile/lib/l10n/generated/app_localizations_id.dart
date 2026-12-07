@@ -18196,4 +18196,165 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema mode gelap mode terang warna';
+
+  @override
+  String get libraryBackupTitle => 'Cadangan pustaka';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Pindahkan klip dan drafmu ke perangkat lain. Kredensial kontennya ikut terbawa.';
+
+  @override
+  String get settingsStorageBackupButton => 'Cadangkan atau pulihkan';
+
+  @override
+  String get libraryBackupIntro =>
+      'Simpan klip dan drafmu ke satu file, lalu pulihkan di perangkat lain. Kredensial konten tetap menempel pada klipmu.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'File ini terenkripsi. Hanya akunmu yang bisa membukanya.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Cadangkan pustaka';
+
+  @override
+  String get libraryBackupRestoreButton => 'Pulihkan dari cadangan';
+
+  @override
+  String get libraryBackupPreparing => 'Menyiapkan pustakamu…';
+
+  @override
+  String get libraryBackupWriting => 'Menyimpan cadangan…';
+
+  @override
+  String get libraryBackupReading => 'Membuka cadangan…';
+
+  @override
+  String get libraryBackupRestoring => 'Memulihkan pustaka…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done dari $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Biarkan Divine tetap terbuka sampai selesai.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Cadangan tersimpan';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Pustaka dipulihkan';
+
+  @override
+  String get libraryBackupSizeLabel => 'Ukuran';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Beberapa klip tidak ikut';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Cadangan hanya berisi klip dengan kredensial konten dan draf yang semua klipnya punya kredensial itu, jadi semua yang dipulihkan tetap terbukti direkam dengan Divine. Ini tidak bisa ikut:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Klip yang tidak disertakan';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Cadangkan sisanya';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Belum ada yang bisa masuk ke cadangan.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'File videonya sudah tidak ada di perangkat ini.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Kredensial kontennya belum bisa ditambahkan sekarang, mungkin karena kamu sedang offline. Cadangkan lagi nanti untuk menyertakannya.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Versi Divine ini tidak bisa menambahkan kredensial konten.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Klip stop-motion dibuat dari foto, dan foto tidak bisa membawa kredensial konten.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Klip ini tidak punya kredensial konten, dan Divine tidak bisa menambahkannya belakangan.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Kredensial kontennya tidak memastikan bahwa klip ini direkam dengan Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Draf yang tidak disertakan';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Salah satu klipnya sudah tidak ada di perangkat ini.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Kredensial konten untuk salah satu klipnya belum bisa ditambahkan sekarang, mungkin karena kamu sedang offline. Cadangkan lagi nanti untuk menyertakannya.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Salah satu klipnya tidak punya kredensial konten, dan Divine tidak bisa menambahkannya belakangan.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Kredensial konten salah satu klipnya tidak memastikan bahwa klip itu direkam dengan Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Sudah ada di perangkat ini';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Dilewati, tidak bisa dibaca';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Dilewati, tanpa kredensial konten yang valid';
+
+  @override
+  String get libraryBackupDoneButton => 'Selesai';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Akunmu belum siap. Coba lagi sebentar lagi.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Belum ada yang bisa dicadangkan.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Kunci akunmu tidak bisa dijangkau. Periksa koneksimu dan coba lagi.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Kredensial konten tidak bisa diperiksa. Sambungkan ke internet dan coba lagi.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Cadangan ini milik akun lain. Masuk dengan akun itu untuk memulihkannya.';
+
+  @override
+  String get libraryBackupNotABackup => 'File ini bukan cadangan Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Cadangan ini dari versi Divine yang lebih baru. Perbarui aplikasinya dan coba lagi.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Cadangan ini rusak. Tidak ada yang dipulihkan.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'File tidak bisa dibaca atau ditulis. Pastikan ruang penyimpanan cukup dan coba lagi.';
 }

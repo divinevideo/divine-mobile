@@ -1,14 +1,17 @@
-// ABOUTME: Opens the shape mask editor for a layer or a timeline clip and
-// ABOUTME: writes the mask it settles on, and a clip's background color, as
-// ABOUTME: one undo step.
+// ABOUTME: Opens the shape mask editor for a layer, a timeline clip or a video
+// ABOUTME: effect and writes the mask it settles on, and a clip's background
+// ABOUTME: color, as one undo step.
 
 import 'package:collection/collection.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
@@ -137,6 +140,66 @@ Future<void> editClipMask(BuildContext context, String clipId) async {
   final newClips = List.of(currentClips)..[currentIndex] = updated;
   clipBloc.add(ClipEditorClipUpdated(clipId: clipId, clip: updated));
   editor.setClipState(newClips);
+}
+
+/// Opens the mask editor for the video effect [effectId], selected in the
+/// timeline as [item], which limits the effect to the shape drawn.
+///
+/// A playhead outside the effect is moved onto its start first, so the effect
+/// shows while its shape is drawn. The shape is drawn over the frame the
+/// canvas shows, as a clip's is, and its keyframes count from the effect's
+/// start. Every change shows in the preview without a history step of its
+/// own, and the mask confirmed is written as one, so cancelling leaves the
+/// effect as it was.
+Future<void> editEffectMask(
+  BuildContext context,
+  String effectId, {
+  required TimelineOverlayItem item,
+}) async {
+  final scope = VideoEditorScope.of(context);
+  final editor = scope.editor;
+  if (editor == null) return;
+  final mainBloc = context.read<VideoEditorMainBloc>();
+  final effectsCubit = context.read<VideoEditorEffectsCubit>();
+
+  final effects = editor.stateManager.videoEffectEntries;
+  final effect = effects.firstWhereOrNull((e) => e.id == effectId);
+  if (effect == null) return;
+  final effectStart = effect.startTime ?? Duration.zero;
+
+  var time = scope.playTimeNotifier.value;
+  if (!item.showsAt(time)) {
+    time = item.startTime;
+    mainBloc.add(VideoEditorSeekRequested(time));
+  }
+
+  final result = await _runMaskEditor(
+    context,
+    initialMask: effect.shapeMask?.toLayerMask(),
+    keyframeTime: time - effectStart,
+    resolveGeometry: () => _boxGeometry(scope.clipFrameTracker?.box),
+    onChanged: (result) {
+      if (effectsCubit.isClosed) return;
+      final mask = result.mask?.toEffectShapeMask();
+      effectsCubit.syncApplied([
+        for (final entry in effects)
+          if (entry.id == effectId) entry.withShapeMask(mask) else entry,
+      ]);
+    },
+  );
+  if (!editor.mounted || effectsCubit.isClosed) return;
+
+  // Re-read after the editor closed: an undo may have changed the effects
+  // meanwhile. The preview goes back to them before the mask is written.
+  final current = editor.stateManager.videoEffectEntries;
+  effectsCubit.syncApplied(current);
+  if (result == null) return;
+  final index = current.indexWhere((e) => e.id == effectId);
+  if (index < 0) return;
+  final mask = result.mask?.toEffectShapeMask();
+  if (mask == current[index].shapeMask) return;
+  current[index] = current[index].withShapeMask(mask);
+  editor.setVideoEffectEntries(current);
 }
 
 /// Hands the screen to the mask editor and returns what it closed with, or

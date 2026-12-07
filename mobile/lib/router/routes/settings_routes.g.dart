@@ -31,6 +31,7 @@ List<RouteBase> get $appRoutes => [
   $generalSettingsRouteData,
   $appearanceSettingsRouteData,
   $storageManagementRouteData,
+  $libraryBackupRouteData,
   $monetizationLinksSettingsRouteData,
   $supporterRouteData,
   $appLanguageRouteData,
@@ -871,6 +872,34 @@ mixin $StorageManagementRouteData on GoRouteData {
     '/storage-management',
     queryParams: {if (_self.setting != null) 'setting': _self.setting},
   );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+RouteBase get $libraryBackupRouteData => GoRouteData.$route(
+  path: '/library-backup',
+  name: 'library-backup',
+  hasOverriddenOnExit: false,
+  factory: $LibraryBackupRouteData._fromState,
+);
+
+mixin $LibraryBackupRouteData on GoRouteData {
+  static LibraryBackupRouteData _fromState(GoRouterState state) =>
+      const LibraryBackupRouteData();
+
+  @override
+  String get location => GoRouteData.$location('/library-backup');
 
   @override
   void go(BuildContext context) => context.go(location);

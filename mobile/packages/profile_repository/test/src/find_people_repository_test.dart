@@ -34,6 +34,7 @@ void main() {
           httpClient: MockClient(
             (request) async => http.Response(
               jsonEncode({
+                'policy_version': 1,
                 'suggestions': [
                   suggestion(owner),
                   suggestion(candidate),
@@ -73,6 +74,7 @@ void main() {
               requests.add(request);
               return http.Response(
                 jsonEncode({
+                  'policy_version': 1,
                   'suggestions': [suggestion(candidate)],
                 }),
                 200,
@@ -104,6 +106,7 @@ void main() {
               requests.add(request);
               return http.Response(
                 jsonEncode({
+                  'policy_version': 1,
                   'suggestions': [suggestion(candidate)],
                 }),
                 200,
@@ -145,6 +148,7 @@ void main() {
               }
               return http.Response(
                 jsonEncode({
+                  'policy_version': 1,
                   'suggestions': [suggestion(candidate)],
                 }),
                 200,
@@ -224,7 +228,10 @@ void main() {
             baseUrl: 'https://example.test',
             httpClient: MockClient((_) async {
               requests++;
-              return http.Response('{"suggestions": []}', 200);
+              return http.Response(
+                '{"policy_version": 1, "suggestions": []}',
+                200,
+              );
             }),
           ),
           accountPubkey: owner,
@@ -292,6 +299,7 @@ void main() {
           httpClient: MockClient(
             (_) async => http.Response(
               jsonEncode({
+                'policy_version': 1,
                 'suggestions': [suggestion(candidate)],
               }),
               200,
@@ -333,6 +341,7 @@ void main() {
       response.complete(
         http.Response(
           jsonEncode({
+            'policy_version': 1,
             'suggestions': [suggestion(candidate)],
           }),
           200,
@@ -349,6 +358,7 @@ void main() {
           httpClient: MockClient(
             (_) async => http.Response(
               jsonEncode({
+                'policy_version': 1,
                 'suggestions': [suggestion(owner)],
                 'next_cursor': 'next',
               }),
@@ -408,6 +418,7 @@ void main() {
                   ? http.Response('{}', 503)
                   : http.Response(
                       jsonEncode({
+                        'policy_version': 1,
                         'suggestions': [suggestion(candidate)],
                       }),
                       200,
@@ -433,6 +444,7 @@ void main() {
         final olderResponse = Completer<http.Response>();
         final olderRequested = Completer<void>();
         String payload() => jsonEncode({
+          'policy_version': 1,
           'suggestions': [suggestion(candidate)],
         });
         final repo = FindPeopleRepository(
@@ -503,6 +515,7 @@ void main() {
             firstPage = false;
             return http.Response(
               jsonEncode({
+                'policy_version': 1,
                 'suggestions': [suggestion(key)],
                 'next_cursor': next,
               }),
@@ -538,6 +551,7 @@ void main() {
             httpClient: MockClient(
               (_) async => http.Response(
                 jsonEncode({
+                  'policy_version': 1,
                   'suggestions': [
                     suggestion(candidate),
                     suggestion(otherCandidate),

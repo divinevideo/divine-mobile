@@ -9362,11 +9362,11 @@
   },
   "videoEditorShapeMaskLabel": "Shape mask",
   "@videoEditorShapeMaskLabel": {
-    "description": "Caption of the button in the timeline controls of a clip, or of a layer (text, sticker, drawing or a clip detached onto the canvas), and title of the screen it opens, where the item is shown only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside \"Color mask\" (videoEditorChromaKeyLabel), which hides a color instead: translate \"mask\" the same way that key does. Keep it short — it sits under a 52dp icon."
+    "description": "Caption of the button in the timeline controls of a clip, of a layer (text, sticker, drawing or a clip detached onto the canvas) or of a video effect, and title of the screen it opens, where the item is shown, or the effect applied, only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside \"Color mask\" (videoEditorChromaKeyLabel), which hides a color instead: translate \"mask\" the same way that key does. Keep it short — it sits under a 52dp icon."
   },
   "videoEditorShapeMaskSemanticLabel": "Show the selected item inside a shape",
   "@videoEditorShapeMaskSemanticLabel": {
-    "description": "Accessibility label for the Shape mask button in the timeline controls of a clip or a layer."
+    "description": "Accessibility label for the Shape mask button in the timeline controls of a clip, a layer or a video effect."
   },
   "videoEditorShapeMaskHint": "Drag to move the shape. Pinch to resize or turn it, or drag a handle to stretch it.",
   "@videoEditorShapeMaskHint": {
@@ -16176,5 +16176,195 @@
   "settingsSearchAppearanceKeywords": "theme dark mode light mode colors",
   "@settingsSearchAppearanceKeywords": {
     "description": "Search-only synonyms for Appearance. Translate likely words people type for themes and dark/light modes; never display this list as a sentence."
+  },
+  "libraryBackupTitle": "Library backup",
+  "@libraryBackupTitle": {
+    "description": "Title of the library backup screen, and of its section on the Storage settings screen. The backup holds every clip and draft in one encrypted file."
+  },
+  "settingsStorageBackupDescription": "Move your clips and drafts to another device. Their content credentials go with them.",
+  "@settingsStorageBackupDescription": {
+    "description": "Explains the library backup section on the Storage settings screen. 'Content credentials' is the C2PA provenance record of a clip; use the same term as videoMetadataC2paMissingTitle."
+  },
+  "settingsStorageBackupButton": "Back up or restore",
+  "@settingsStorageBackupButton": {
+    "description": "Button on the Storage settings screen that opens the library backup screen."
+  },
+  "libraryBackupIntro": "Save your clips and drafts to one file, then restore it on another device. Content credentials stay with your clips.",
+  "@libraryBackupIntro": {
+    "description": "Intro on the library backup screen. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle."
+  },
+  "libraryBackupEncryptionNote": "The file is encrypted. Only your account can open it.",
+  "@libraryBackupEncryptionNote": {
+    "description": "Shown under the intro: the backup file is encrypted to the signed-in account."
+  },
+  "libraryBackupBackUpButton": "Back up library",
+  "@libraryBackupBackUpButton": {
+    "description": "Starts writing a backup of every clip and draft to a file the user picks."
+  },
+  "libraryBackupRestoreButton": "Restore from backup",
+  "@libraryBackupRestoreButton": {
+    "description": "Starts restoring clips and drafts from a backup file the user picks."
+  },
+  "libraryBackupPreparing": "Getting your library ready…",
+  "@libraryBackupPreparing": {
+    "description": "Status while the app gathers what goes into the backup."
+  },
+  "libraryBackupWriting": "Saving backup…",
+  "@libraryBackupWriting": {
+    "description": "Status while the backup file is written."
+  },
+  "libraryBackupReading": "Opening backup…",
+  "@libraryBackupReading": {
+    "description": "Status while the picked backup file is opened and its key unlocked."
+  },
+  "libraryBackupRestoring": "Restoring library…",
+  "@libraryBackupRestoring": {
+    "description": "Status while clips and drafts are read from the backup."
+  },
+  "libraryBackupProgress": "{done} of {total}",
+  "@libraryBackupProgress": {
+    "description": "Progress under the status, for example '120 MB of 1.4 GB'.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "example": "120 MB"
+      },
+      "total": {
+        "type": "String",
+        "example": "1.4 GB"
+      }
+    }
+  },
+  "libraryBackupKeepOpen": "Keep Divine open until it's done.",
+  "@libraryBackupKeepOpen": {
+    "description": "Shown while a backup or restore runs: leaving the app can pause it."
+  },
+  "libraryBackupSavedTitle": "Backup saved",
+  "@libraryBackupSavedTitle": {
+    "description": "Shown when the backup file was saved."
+  },
+  "libraryBackupRestoredTitle": "Library restored",
+  "@libraryBackupRestoredTitle": {
+    "description": "Shown when a restore finished."
+  },
+  "libraryBackupSizeLabel": "Size",
+  "@libraryBackupSizeLabel": {
+    "description": "Label beside the size of the saved backup file."
+  },
+  "libraryBackupLeftOutTitle": "Some clips stay out",
+  "@libraryBackupLeftOutTitle": {
+    "description": "Title above the clips a library backup leaves out because they lack content credentials (C2PA) or their footage."
+  },
+  "libraryBackupLeftOutIntro": "A backup only holds clips with content credentials, and drafts whose clips all have them, so everything it brings back is still proven to be shot with Divine. These can't go in:",
+  "@libraryBackupLeftOutIntro": {
+    "description": "Explains why clips are left out of a library backup; the list of those clips follows. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle."
+  },
+  "libraryBackupLeftOutLabel": "Clips left out",
+  "@libraryBackupLeftOutLabel": {
+    "description": "Label beside the number of clips a library backup left out."
+  },
+  "libraryBackupBackUpRestButton": "Back up the rest",
+  "@libraryBackupBackUpRestButton": {
+    "description": "Continues the library backup without the clips listed as left out."
+  },
+  "libraryBackupNothingLeft": "Nothing can go into a backup yet.",
+  "@libraryBackupNothingLeft": {
+    "description": "Shown instead of the continue button when no clip and no draft can go into a library backup."
+  },
+  "libraryBackupLeftOutMissingFootage": "Its video file is no longer on this device.",
+  "@libraryBackupLeftOutMissingFootage": {
+    "description": "Why one clip is left out of a library backup: its video file is gone from the device."
+  },
+  "libraryBackupLeftOutSigningUnavailable": "Its content credentials couldn't be added just now, maybe because you're offline. Back up again later to include it.",
+  "@libraryBackupLeftOutSigningUnavailable": {
+    "description": "Why one clip is left out of a library backup: adding its content credentials failed for now, for example offline."
+  },
+  "libraryBackupLeftOutSigningUnsupported": "This version of Divine can't add content credentials.",
+  "@libraryBackupLeftOutSigningUnsupported": {
+    "description": "Why one clip is left out of a library backup: this build of the app cannot sign clips."
+  },
+  "libraryBackupLeftOutStopMotion": "Stop-motion clips are made from photos, which can't carry content credentials.",
+  "@libraryBackupLeftOutStopMotion": {
+    "description": "Why one clip is left out of a library backup: stop-motion clips are made from photos without content credentials."
+  },
+  "libraryBackupLeftOutNoProof": "It has no content credentials, and Divine can't add them afterwards.",
+  "@libraryBackupLeftOutNoProof": {
+    "description": "Why one clip is left out of a library backup: it has no content credentials and none can be added, for example footage the app did not record."
+  },
+  "libraryBackupLeftOutNotVerified": "Its content credentials don't confirm it was shot with Divine.",
+  "@libraryBackupLeftOutNotVerified": {
+    "description": "Why one clip is left out of a library backup: its credentials do not prove it was shot with Divine, for example because the file changed."
+  },
+  "libraryBackupLeftOutDraftsLabel": "Drafts left out",
+  "@libraryBackupLeftOutDraftsLabel": {
+    "description": "Label beside the number of drafts a library backup left out because one of their clips cannot go in."
+  },
+  "libraryBackupLeftOutDraftMissingFootage": "One of its clips is no longer on this device.",
+  "@libraryBackupLeftOutDraftMissingFootage": {
+    "description": "Why one draft is left out of a library backup: the video file of one of its clips is gone from the device."
+  },
+  "libraryBackupLeftOutDraftSigningUnavailable": "Content credentials couldn't be added to one of its clips just now, maybe because you're offline. Back up again later to include it.",
+  "@libraryBackupLeftOutDraftSigningUnavailable": {
+    "description": "Why one draft is left out of a library backup: adding content credentials to one of its clips failed for now, for example offline."
+  },
+  "libraryBackupLeftOutDraftNoProof": "One of its clips has no content credentials, and Divine can't add them afterwards.",
+  "@libraryBackupLeftOutDraftNoProof": {
+    "description": "Why one draft is left out of a library backup: one of its clips has no content credentials and none can be added."
+  },
+  "libraryBackupLeftOutDraftNotVerified": "The content credentials of one of its clips don't confirm it was shot with Divine.",
+  "@libraryBackupLeftOutDraftNotVerified": {
+    "description": "Why one draft is left out of a library backup: the credentials of one of its clips do not prove it was shot with Divine."
+  },
+  "libraryBackupAlreadyHereLabel": "Already on this device",
+  "@libraryBackupAlreadyHereLabel": {
+    "description": "Label beside the number of clips and drafts a restore left out because this device already has them."
+  },
+  "libraryBackupUnreadableLabel": "Skipped, couldn't be read",
+  "@libraryBackupUnreadableLabel": {
+    "description": "Label beside the number of clips and drafts a restore left out because their record in the backup could not be read."
+  },
+  "libraryBackupUnprovenLabel": "Skipped, no valid content credentials",
+  "@libraryBackupUnprovenLabel": {
+    "description": "Label beside the number of clips and drafts a restore left out because their videos carry no valid content credentials, so the backup could have been changed after it was made."
+  },
+  "libraryBackupDoneButton": "Done",
+  "@libraryBackupDoneButton": {
+    "description": "Closes the result of a backup or restore and returns to the start of the screen."
+  },
+  "libraryBackupUnavailable": "Your account isn't ready yet. Try again in a moment.",
+  "@libraryBackupUnavailable": {
+    "description": "Shown on the library backup screen while the signed-in account cannot yet lock or unlock a backup."
+  },
+  "libraryBackupNothingToBackUp": "There's nothing to back up yet.",
+  "@libraryBackupNothingToBackUp": {
+    "description": "Shown when the user starts a backup but has no clips or drafts."
+  },
+  "libraryBackupSignerFailed": "Couldn't reach your account's key. Check your connection and try again.",
+  "@libraryBackupSignerFailed": {
+    "description": "Shown when the account's signer could not lock or unlock the backup key, for example a remote signer that is offline."
+  },
+  "libraryBackupCheckUnavailable": "Couldn't check the content credentials. Connect to the internet and try again.",
+  "@libraryBackupCheckUnavailable": {
+    "description": "Shown when a restore stopped because the app could not check the content credentials of the backup's videos, usually because it is offline. Nothing unchecked was restored; online, the same file can be restored again."
+  },
+  "libraryBackupWrongAccount": "This backup belongs to another account. Sign in with that account to restore it.",
+  "@libraryBackupWrongAccount": {
+    "description": "Shown when the picked backup was made by another account."
+  },
+  "libraryBackupNotABackup": "This file isn't a Divine backup.",
+  "@libraryBackupNotABackup": {
+    "description": "Shown when the picked file is not a Divine backup."
+  },
+  "libraryBackupNewerVersion": "This backup is from a newer version of Divine. Update the app and try again.",
+  "@libraryBackupNewerVersion": {
+    "description": "Shown when the backup was written by a newer app version with a format this version cannot read."
+  },
+  "libraryBackupDamaged": "This backup is damaged. Nothing was restored.",
+  "@libraryBackupDamaged": {
+    "description": "Shown when the backup file is damaged or was changed. Nothing is added to the library in that case."
+  },
+  "libraryBackupStorageFailed": "Couldn't read or write the file. Check there's enough space and try again.",
+  "@libraryBackupStorageFailed": {
+    "description": "Shown when reading or writing the backup file failed, for example because the device is full."
   }
 }

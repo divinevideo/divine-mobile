@@ -163,6 +163,12 @@ class VideoEditorEffectsState extends Equatable {
     final type = selectedType;
     if (type == null) return null;
     final window = _selectionWindow(type);
+    // An edited effect keeps the shape it is limited to, its motion on the
+    // frames it was set on wherever the preview places the selection.
+    final edited = applied.where((e) => e.id == editingId).firstOrNull;
+    final mask = edited?.shapeMask?.shiftedBy(
+      (edited.startTime ?? Duration.zero) - (window.startTime ?? Duration.zero),
+    );
     return EditorVideoEffect.of(
       id: editingId ?? _pickedId,
       type: type,
@@ -172,7 +178,7 @@ class VideoEditorEffectsState extends Equatable {
       onBeat: selectionOnBeat,
       soundBand: selectionSoundBand,
       settings: settingsFor(type),
-    );
+    ).withShapeMask(mask);
   }
 
   ({Duration? startTime, Duration? endTime}) _selectionWindow(

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
@@ -412,15 +413,19 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       final keepsWindow = state.keepsWindowOf(entry, picked.type);
       effects.add(
         EditorVideoEffect.of(
-          id: entry.id,
-          type: picked.type,
-          intensity: picked.intensity,
-          startTime: keepsWindow ? entry.startTime : picked.startTime,
-          endTime: keepsWindow ? entry.endTime : picked.endTime,
-          onBeat: picked.onBeat,
-          soundBand: picked.soundBand,
-          settings: settings,
-        ).withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut),
+              id: entry.id,
+              type: picked.type,
+              intensity: picked.intensity,
+              startTime: keepsWindow ? entry.startTime : picked.startTime,
+              endTime: keepsWindow ? entry.endTime : picked.endTime,
+              onBeat: picked.onBeat,
+              soundBand: picked.soundBand,
+              settings: settings,
+            )
+            .withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut)
+            // A new window takes the mask as the selection previewed it,
+            // its motion still on the frames it was set on.
+            .withShapeMask(keepsWindow ? entry.shapeMask : picked.shapeMask),
       );
     }
     if (committedId == null && picked != null) {

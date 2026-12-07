@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import io
 import json
 import tempfile
@@ -14,6 +15,7 @@ from release_train.providers import (
     DeferredReview,
     Play,
     ProviderError,
+    request_json,
     verify_bundle,
 )
 
@@ -118,6 +120,39 @@ class ProviderTest(unittest.TestCase):
             any("/betaGroups/group" in c[1] and c[0] == "PATCH" for c in http.calls)
         )
         self.assertTrue(any("/betaAppReviewSubmissions" in c[1] for c in http.calls))
+
+
+class _TruncatedBody(io.RawIOBase):
+    def read(self, *args):
+        raise http.client.IncompleteRead(b"{", 10)
+
+
+class RequestJsonTruncationTest(unittest.TestCase):
+    def open_returning(self, outcome):
+        class Transport:
+            def open(self, request, timeout):
+                if isinstance(outcome, Exception):
+                    raise outcome
+                return outcome
+
+        return patch("release_train.providers.urllib.request.build_opener",
+                     return_value=Transport())
+
+    def test_truncated_response_is_a_provider_error(self):
+        with (
+            self.open_returning(_TruncatedBody()),
+            self.assertRaisesRegex(ProviderError, "Provider response unavailable"),
+        ):
+            request_json("GET", "https://api.example/x")
+
+    def test_truncated_error_body_keeps_the_http_status(self):
+        error = urllib.error.HTTPError(
+            "https://api.example/x", 502, "Bad Gateway", {}, _TruncatedBody())
+        with (
+            self.open_returning(error),
+            self.assertRaisesRegex(ProviderError, "HTTP 502"),
+        ):
+            request_json("GET", "https://api.example/x")
 
 
 class ArtifactRedirectTest(unittest.TestCase):

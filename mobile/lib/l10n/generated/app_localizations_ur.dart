@@ -18308,4 +18308,165 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => 'تھیم تاریک موڈ روشن موڈ رنگ';
+
+  @override
+  String get libraryBackupTitle => 'لائبریری کا بیک اپ';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'اپنے کلپس اور مسودے کسی دوسرے آلے پر منتقل کریں۔ ان کی مواد اسناد بھی ساتھ جائیں گی۔';
+
+  @override
+  String get settingsStorageBackupButton => 'بیک اپ یا بحال کریں';
+
+  @override
+  String get libraryBackupIntro =>
+      'اپنی کلپس اور مسودے ایک فائل میں محفوظ کریں، پھر اسے کسی دوسرے آلے پر بحال کریں۔ مواد اسناد آپ کی کلپس کے ساتھ رہتی ہیں۔';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'فائل خفیہ کاری شدہ ہے۔ اسے صرف آپ کا اکاؤنٹ کھول سکتا ہے۔';
+
+  @override
+  String get libraryBackupBackUpButton => 'لائبریری کا بیک اپ لیں';
+
+  @override
+  String get libraryBackupRestoreButton => 'بیک اپ سے بحال کریں';
+
+  @override
+  String get libraryBackupPreparing => 'آپ کی لائبریری تیار کی جا رہی ہے…';
+
+  @override
+  String get libraryBackupWriting => 'بیک اپ محفوظ ہو رہا ہے…';
+
+  @override
+  String get libraryBackupReading => 'بیک اپ کھل رہا ہے…';
+
+  @override
+  String get libraryBackupRestoring => 'لائبریری بحال ہو رہی ہے…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$total میں سے $done';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'مکمل ہونے تک Divine کو کھلا رکھیں۔';
+
+  @override
+  String get libraryBackupSavedTitle => 'بیک اپ محفوظ ہو گیا';
+
+  @override
+  String get libraryBackupRestoredTitle => 'لائبریری بحال ہو گئی';
+
+  @override
+  String get libraryBackupSizeLabel => 'سائز';
+
+  @override
+  String get libraryBackupLeftOutTitle =>
+      'کچھ کلپس بیک اپ میں شامل نہیں ہوں گی';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'بیک اپ میں صرف وہ کلپس شامل ہوتی ہیں جن کے پاس مواد اسناد ہوں، اور وہ مسودے جن کی سب کلپس کے پاس یہ اسناد ہوں، تاکہ ہر بحال شدہ چیز یہ ثابت کرتی رہے کہ وہ Divine سے بنائی گئی۔ یہ شامل نہیں ہو سکتیں:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'چھوڑی گئی کلپس';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'باقی کا بیک اپ لیں';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'ابھی کچھ بھی بیک اپ میں شامل نہیں ہو سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'اس کی ویڈیو فائل اب اس آلے پر موجود نہیں۔';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'اس کی مواد اسناد ابھی شامل نہیں ہو سکیں، شاید آپ آف لائن ہیں۔ اسے شامل کرنے کے لیے بعد میں دوبارہ بیک اپ لیں۔';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Divine کا یہ ورژن مواد اسناد شامل نہیں کر سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'اسٹاپ موشن کلپس تصاویر سے بنتی ہیں، اور تصاویر مواد اسناد نہیں رکھ سکتیں۔';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'اس کے پاس مواد اسناد نہیں ہیں، اور Divine انہیں بعد میں شامل نہیں کر سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'اس کی مواد اسناد اس بات کی تصدیق نہیں کرتیں کہ یہ Divine سے بنائی گئی۔';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'چھوڑے گئے مسودے';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'اس کی ایک کلپ اب اس آلے پر موجود نہیں۔';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'اس کی ایک کلپ میں مواد اسناد ابھی شامل نہیں ہو سکیں، شاید آپ آف لائن ہیں۔ اسے شامل کرنے کے لیے بعد میں دوبارہ بیک اپ لیں۔';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'اس کی ایک کلپ کے پاس مواد اسناد نہیں ہیں، اور Divine انہیں بعد میں شامل نہیں کر سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'اس کی ایک کلپ کی مواد اسناد اس بات کی تصدیق نہیں کرتیں کہ وہ Divine سے بنائی گئی۔';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'اس آلے پر پہلے سے موجود';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'چھوڑ دیا گیا، پڑھا نہیں جا سکا';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'چھوڑ دیا گیا، درست مواد اسناد نہیں ہیں';
+
+  @override
+  String get libraryBackupDoneButton => 'ہو گیا';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'آپ کا اکاؤنٹ ابھی تیار نہیں ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'ابھی بیک اپ کے لیے کچھ نہیں ہے۔';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'آپ کے اکاؤنٹ کی کلید تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'مواد کی اسناد کی جانچ نہیں ہو سکی۔ انٹرنیٹ سے جڑیں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'یہ بیک اپ کسی دوسرے اکاؤنٹ کا ہے۔ اسے بحال کرنے کے لیے اسی اکاؤنٹ سے سائن ان کریں۔';
+
+  @override
+  String get libraryBackupNotABackup => 'یہ فائل Divine کا بیک اپ نہیں ہے۔';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'یہ بیک اپ Divine کے نئے ورژن کا ہے۔ ایپ اپ ڈیٹ کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupDamaged =>
+      'یہ بیک اپ خراب ہے۔ کچھ بھی بحال نہیں ہوا۔';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔';
 }

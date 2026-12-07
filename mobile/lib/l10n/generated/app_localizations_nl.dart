@@ -18407,4 +18407,164 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'thema donkere modus lichte modus kleuren';
+
+  @override
+  String get libraryBackupTitle => 'Back-up van bibliotheek';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Zet je clips en concepten over naar een ander apparaat. Hun content credentials gaan mee.';
+
+  @override
+  String get settingsStorageBackupButton => 'Back-up maken of terugzetten';
+
+  @override
+  String get libraryBackupIntro =>
+      'Bewaar je clips en concepten in één bestand en zet het terug op een ander apparaat. De content credentials blijven bij je clips.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Het bestand is versleuteld. Alleen jouw account kan het openen.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Back-up van bibliotheek maken';
+
+  @override
+  String get libraryBackupRestoreButton => 'Terugzetten uit back-up';
+
+  @override
+  String get libraryBackupPreparing => 'Je bibliotheek wordt klaargezet…';
+
+  @override
+  String get libraryBackupWriting => 'Back-up opslaan…';
+
+  @override
+  String get libraryBackupReading => 'Back-up openen…';
+
+  @override
+  String get libraryBackupRestoring => 'Bibliotheek terugzetten…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done van $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Houd Divine open tot het klaar is.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Back-up opgeslagen';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Bibliotheek teruggezet';
+
+  @override
+  String get libraryBackupSizeLabel => 'Grootte';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Sommige clips blijven buiten';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Een back-up bevat alleen clips met content credentials en concepten waarvan alle clips ze hebben, zodat alles wat teruggezet wordt nog steeds bewijst dat het met Divine is gefilmd. Deze kunnen er niet in:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Weggelaten clips';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Back-up van de rest maken';
+
+  @override
+  String get libraryBackupNothingLeft => 'Nog niets kan in een back-up.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Het videobestand staat niet meer op dit apparaat.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'De content credentials konden nu niet worden toegevoegd, misschien omdat je offline bent. Maak later opnieuw een back-up om hem mee te nemen.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Deze versie van Divine kan geen content credentials toevoegen.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stopmotionclips bestaan uit foto\'s, en die kunnen geen content credentials dragen.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Hij heeft geen content credentials, en Divine kan ze achteraf niet toevoegen.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'De content credentials bevestigen niet dat hij met Divine is gefilmd.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Weggelaten concepten';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Een van de clips staat niet meer op dit apparaat.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'De content credentials van een van de clips konden nu niet worden toegevoegd, misschien omdat je offline bent. Maak later opnieuw een back-up om het concept mee te nemen.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Een van de clips heeft geen content credentials, en Divine kan ze achteraf niet toevoegen.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'De content credentials van een van de clips bevestigen niet dat hij met Divine is gefilmd.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Al op dit apparaat';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Overgeslagen, niet leesbaar';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Overgeslagen, geen geldige content credentials';
+
+  @override
+  String get libraryBackupDoneButton => 'Klaar';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Je account is nog niet klaar. Probeer het zo opnieuw.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'Er is nog niets om te back-uppen.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'De sleutel van je account is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'De content credentials konden niet worden gecontroleerd. Maak verbinding met internet en probeer het opnieuw.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Deze back-up hoort bij een ander account. Log in met dat account om hem terug te zetten.';
+
+  @override
+  String get libraryBackupNotABackup => 'Dit bestand is geen Divine-back-up.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Deze back-up komt uit een nieuwere versie van Divine. Werk de app bij en probeer het opnieuw.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Deze back-up is beschadigd. Er is niets teruggezet.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Het bestand kon niet worden gelezen of geschreven. Controleer of er genoeg ruimte is en probeer het opnieuw.';
 }

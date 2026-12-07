@@ -18424,4 +18424,163 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'theme dark mode light mode colors';
+
+  @override
+  String get libraryBackupTitle => 'Library backup';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Move your clips and drafts to another device. Their content credentials go with them.';
+
+  @override
+  String get settingsStorageBackupButton => 'Back up or restore';
+
+  @override
+  String get libraryBackupIntro =>
+      'Save your clips and drafts to one file, then restore it on another device. Content credentials stay with your clips.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'The file is encrypted. Only your account can open it.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Back up library';
+
+  @override
+  String get libraryBackupRestoreButton => 'Restore from backup';
+
+  @override
+  String get libraryBackupPreparing => 'Getting your library ready…';
+
+  @override
+  String get libraryBackupWriting => 'Saving backup…';
+
+  @override
+  String get libraryBackupReading => 'Opening backup…';
+
+  @override
+  String get libraryBackupRestoring => 'Restoring library…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done of $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Keep Divine open until it\'s done.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Backup saved';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Library restored';
+
+  @override
+  String get libraryBackupSizeLabel => 'Size';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Some clips stay out';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'A backup only holds clips with content credentials, and drafts whose clips all have them, so everything it brings back is still proven to be shot with Divine. These can\'t go in:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Clips left out';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Back up the rest';
+
+  @override
+  String get libraryBackupNothingLeft => 'Nothing can go into a backup yet.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Its video file is no longer on this device.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Its content credentials couldn\'t be added just now, maybe because you\'re offline. Back up again later to include it.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'This version of Divine can\'t add content credentials.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stop-motion clips are made from photos, which can\'t carry content credentials.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'It has no content credentials, and Divine can\'t add them afterwards.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Its content credentials don\'t confirm it was shot with Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Drafts left out';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'One of its clips is no longer on this device.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Content credentials couldn\'t be added to one of its clips just now, maybe because you\'re offline. Back up again later to include it.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'One of its clips has no content credentials, and Divine can\'t add them afterwards.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'The content credentials of one of its clips don\'t confirm it was shot with Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Already on this device';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Skipped, couldn\'t be read';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Skipped, no valid content credentials';
+
+  @override
+  String get libraryBackupDoneButton => 'Done';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Your account isn\'t ready yet. Try again in a moment.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'There\'s nothing to back up yet.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Couldn\'t reach your account\'s key. Check your connection and try again.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Couldn\'t check the content credentials. Connect to the internet and try again.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'This backup belongs to another account. Sign in with that account to restore it.';
+
+  @override
+  String get libraryBackupNotABackup => 'This file isn\'t a Divine backup.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'This backup is from a newer version of Divine. Update the app and try again.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'This backup is damaged. Nothing was restored.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Couldn\'t read or write the file. Check there\'s enough space and try again.';
 }

@@ -115,6 +115,9 @@ class BuildConfiguration {
       case FeatureFlag.videoSeries:
         // Default OFF until posting into a series is ready to ship (#11402).
         return const bool.fromEnvironment('FF_VIDEO_SERIES');
+      case FeatureFlag.libraryBackup:
+        // Default OFF until backups were tested on devices (#11841).
+        return const bool.fromEnvironment('FF_LIBRARY_BACKUP');
     }
   }
 
@@ -177,6 +180,8 @@ class BuildConfiguration {
         return 'FF_LARGE_SCREEN_LAYOUT';
       case FeatureFlag.videoSeries:
         return 'FF_VIDEO_SERIES';
+      case FeatureFlag.libraryBackup:
+        return 'FF_LIBRARY_BACKUP';
     }
   }
 }

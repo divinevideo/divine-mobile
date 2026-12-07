@@ -503,6 +503,35 @@ void main() {
         expect(edited.fadeOut, const Duration(seconds: 1));
       });
 
+      test('keeps the shape an edited effect is limited to, and previews it '
+          'there', () {
+        const mask = LayerShapeMask(
+          shape: LayerShapeMaskShape.heart,
+          keyframes: [
+            LayerShapeMaskKeyframe(
+              time: Duration(seconds: 1),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+        final cubit = buildCubit()
+          ..syncApplied([vhs.withShapeMask(mask), vignette])
+          ..startEditing(effectId: 'vhs')
+          ..selectType(EditorEffectType.swirl)
+          ..setIntensity(0.9);
+        addTearDown(cubit.close);
+
+        // The pick previews over the whole video, so the mask's keyframe,
+        // a second after the effect's start at 1 s, is 2 s from there.
+        expect(
+          cubit.state.selection!.shapeMask!.keyframes.single.time,
+          const Duration(seconds: 2),
+        );
+        final edited = cubit.confirm().effects.first;
+        expect(edited.type, EditorEffectType.swirl);
+        expect(edited.shapeMask, mask);
+      });
+
       test('removes an edited effect dialed down to no intensity', () {
         final cubit = buildCubit()
           ..syncApplied(const [vhs, vignette])
@@ -1634,6 +1663,36 @@ void main() {
             startTime: const Duration(seconds: 5),
           ),
         ]);
+      });
+
+      test('keeps the shape of an outro turned into an effect over the whole '
+          'video on the frames it was set on, as it previews it', () {
+        const mask = LayerShapeMask(
+          shape: LayerShapeMaskShape.heart,
+          keyframes: [
+            LayerShapeMaskKeyframe(
+              time: Duration(milliseconds: 500),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+        final outro = introOutro(
+          'outro',
+          EditorEffectType.outroFade,
+          startTime: const Duration(seconds: 5),
+        ).withShapeMask(mask);
+        final cubit = editing(applied: [outro], effectId: 'outro')
+          ..selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
+
+        // Half a second into the outro at 5 s is 5.5 s into the whole video.
+        const onFrames = Duration(milliseconds: 5500);
+        expect(
+          cubit.state.selection!.shapeMask!.keyframes.single.time,
+          onFrames,
+        );
+        final edited = cubit.confirm().effects.single;
+        expect(edited.startTime, isNull);
+        expect(edited.shapeMask!.keyframes.single.time, onFrames);
       });
 
       test('keeps the trimmed window of an intro switched to another '

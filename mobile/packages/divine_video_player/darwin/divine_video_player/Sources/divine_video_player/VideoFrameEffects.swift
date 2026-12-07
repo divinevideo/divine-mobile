@@ -25,13 +25,42 @@ public protocol VideoFrameEffect: AnyObject {
     -> CIImage
 }
 
+/// Limits a frame effect to a shape, as pro_video_editor's export limits an
+/// effect with a `shapeMask`, registered with
+/// ``VideoFrameEffects/registerMasks(_:)``.
+public protocol VideoFrameEffectMask: AnyObject {
+  /// `effected` where the mask, as it is `keyframeTimeUs` into its
+  /// keyframes, lets it through, and `image`, the effect's input, elsewhere.
+  func blend(_ effected: CIImage, over image: CIImage, atKeyframeUs keyframeTimeUs: Int64)
+    -> CIImage
+}
+
 /// The frame effects an app registered, by id.
 public enum VideoFrameEffects {
   /// Creates an effect from the params Dart sends with it.
   public typealias Factory = (_ params: [String: Any]) -> VideoFrameEffect
 
+  /// Creates the mask of an effect from the `shapeMask` Dart sends with it.
+  public typealias MaskFactory = (_ shapeMask: [String: Any]) -> VideoFrameEffectMask?
+
   private static let lock = NSLock()
   private static var factories: [String: Factory] = [:]
+  private static var maskFactory: MaskFactory?
+
+  /// Registers what limits an effect with a `shapeMask` to its shape; without
+  /// it, a masked effect covers the whole frame.
+  public static func registerMasks(_ factory: @escaping MaskFactory) {
+    lock.lock()
+    defer { lock.unlock() }
+    maskFactory = factory
+  }
+
+  static func mask(for shapeMask: [String: Any]) -> VideoFrameEffectMask? {
+    lock.lock()
+    let factory = maskFactory
+    lock.unlock()
+    return factory?(shapeMask)
+  }
 
   /// Registers `factory` under `id`, replacing whatever was registered there.
   public static func register(_ id: String, factory: @escaping Factory) {
@@ -58,6 +87,10 @@ final class VideoFrameEffectProcessor {
     let offsetsUs: [Int64]
     let startUs: Int64?
     let endUs: Int64?
+    /// The shape the effect is limited to, in pieces that each hold from
+    /// `fromUs` until the next one, their keyframes timed from `startUs`;
+    /// none for the whole frame.
+    let masks: [(fromUs: Int64?, mask: VideoFrameEffectMask?)]
     /// Where in ``histories`` its earlier frames are kept; `nil` for an
     /// effect that asks for none.
     var history: Int?
@@ -65,6 +98,20 @@ final class VideoFrameEffectProcessor {
     func isActive(atUs timeUs: Int64) -> Bool {
       (startUs.map { timeUs >= $0 } ?? true) && (endUs.map { timeUs < $0 } ?? true)
     }
+
+    /// The mask that holds at `timeUs`, `nil` for the whole frame.
+    func mask(atUs timeUs: Int64) -> VideoFrameEffectMask? {
+      VideoFrameEffectProcessor.maskPiece(in: masks.map(\.fromUs), atUs: timeUs)
+        .flatMap { masks[$0].mask }
+    }
+  }
+
+  /// The index of the piece starting at `pieces` that holds at `timeUs`: the
+  /// last one that starts there or before, or the first one when none does;
+  /// `nil` without pieces.
+  static func maskPiece(in pieces: [Int64?], atUs timeUs: Int64) -> Int? {
+    guard !pieces.isEmpty else { return nil }
+    return pieces.lastIndex { $0.map { $0 <= timeUs } ?? true } ?? 0
   }
 
   private struct Kept {
@@ -173,8 +220,9 @@ final class VideoFrameEffectProcessor {
   var isActive: Bool { !stages.isEmpty }
 
   /// Replaces the effects with those in `configs`, each a map of `id`,
-  /// `params`, `startUs` and `endUs` on the player's timeline. Ids nothing
-  /// is registered under are skipped, with a warning. Returns whether
+  /// `params`, `startUs` and `endUs` on the player's timeline, and optional
+  /// `shapeMasks`, pieces of a `fromUs` and a `shapeMask`. Ids nothing is
+  /// registered under are skipped, with a warning. Returns whether
   /// anything changed: an unchanged list keeps the effects and their earlier
   /// frames as they are.
   @discardableResult
@@ -190,11 +238,23 @@ final class VideoFrameEffectProcessor {
         return nil
       }
       let effect = factory(config["params"] as? [String: Any] ?? [:])
+      let pieces = config["shapeMasks"] as? [[String: Any]] ?? []
+      let masks: [(fromUs: Int64?, mask: VideoFrameEffectMask?)] = pieces.compactMap { piece in
+        guard let shapeMask = piece["shapeMask"] as? [String: Any] else { return nil }
+        let mask = VideoFrameEffects.mask(for: shapeMask)
+        if mask == nil {
+          DivineVideoPlayerLog.shared.warning(
+            "No mask is registered for the shape of \(id); it covers the whole frame",
+            name: "DivineVideoPlayer.Effects")
+        }
+        return ((piece["fromUs"] as? NSNumber)?.int64Value, mask)
+      }
       return Stage(
         effect: effect,
         offsetsUs: effect.historyOffsetsUs,
         startUs: (config["startUs"] as? NSNumber)?.int64Value,
-        endUs: (config["endUs"] as? NSNumber)?.int64Value)
+        endUs: (config["endUs"] as? NSNumber)?.int64Value,
+        masks: masks)
     }
     maxOffsetUs = stages.flatMap { $0.offsetsUs }.max() ?? 0
     // A store already kept at a size keeps its frames: they are keyed by
@@ -299,10 +359,13 @@ final class VideoFrameEffectProcessor {
           ?? nearestDecoded(forUs: wantedUs, clip: clip)?.buffer
         return buffer.map { upscaled(CIImage(cvPixelBuffer: $0), to: extent) }
       }
-      output = stage.effect.render(
-        output, history: earlier, timeUs: timeUs,
-        effectTimeUs: timeUs - (stage.startUs ?? 0)
+      let effectTimeUs = timeUs - (stage.startUs ?? 0)
+      let rendered = stage.effect.render(
+        output, history: earlier, timeUs: timeUs, effectTimeUs: effectTimeUs
       ).cropped(to: extent)
+      output =
+        stage.mask(atUs: timeUs)?.blend(rendered, over: output, atKeyframeUs: effectTimeUs)
+        .cropped(to: extent) ?? rendered
       drew = true
     }
 

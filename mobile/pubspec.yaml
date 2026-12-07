@@ -66,6 +66,7 @@ workspace:
   - packages/funnelcake_api_client
   - packages/hashtag_repository
   - packages/image_metadata_stripper
+  - packages/library_backup
   - packages/iap_repository
   - packages/keycast_flutter
   - packages/likes_repository
@@ -274,6 +275,9 @@ dependencies:
   # Creator Sync - cross-device sync for saved sounds, clips, and drafts
   creator_sync:
 
+  # Library Backup - encrypted archive to back up and restore the clip library
+  library_backup:
+
   # Curated List Repository - NIP-51 kind 30005 curated video lists
   curated_list_repository:
 
@@ -435,7 +439,7 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  pro_video_editor: ^2.58.0
+  pro_video_editor: ^2.59.0
   # 14.32.0: strokes drawn for a time range and an onion skin (#11762).
   pro_image_editor: ^14.32.0
   stream_transform: ^2.1.1

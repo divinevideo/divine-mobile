@@ -126,3 +126,7 @@ class C2paEditSource {
   @override
   String toString() => 'C2paEditSource(${kind.name}: $path)';
 }
+
+/// A file the editor rendered on the way to a clip and keeps without signing
+/// it, such as a reversed copy, and the [sources] it is an edit of.
+typedef C2paEditStep = ({String path, List<C2paEditSource> sources});

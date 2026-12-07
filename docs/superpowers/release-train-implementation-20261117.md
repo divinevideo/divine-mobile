@@ -116,8 +116,8 @@ GitHub rejects a tag creation ruleset bypass for its built-in Actions integratio
 The provider-supported adjustment is a dedicated mobile-scoped App token for
 candidate tag creation. Configure a creation restriction allowing that App only,
 and a separate no-bypass update/deletion ruleset for `release-candidate/*`.
-The normal workflow token has contents read, actions read, checks read, and
-deployments write. Third-party Actions are pinned to commit SHAs.
+The normal workflow token has contents read, actions read, checks read,
+deployments write, and issues write for the beta-rejection issues. Third-party Actions are pinned to commit SHAs.
 
 ## Production store review preflight
 
@@ -283,8 +283,15 @@ token renewal nor a successful controller run proves that an earlier release
 completed. Preserved artifacts remain subject to Codemagic retention.
 
 Dispatch `acknowledge` with the exact item from the run summary: an
-`ios-build:<store-id>` beta rejection, `ios-version:<store-id>` store rejection,
-or a failed operation identity. Resolve the provider failure before acknowledging.
+`ios-build:<store-id>` or `macos-build:<store-id>` beta rejection,
+`ios-version:<store-id>` store rejection, or a failed operation identity.
+Set `dry_run=false`: a dry run does not save the acknowledgement.
+Resolve the provider failure before acknowledging. A beta rejection files a
+`release-train-rejection` issue and clears itself once Apple passes a newer
+build of that platform, so acknowledge one only to clear it without that, for
+example after Apple reverses its decision, or to let rebuilds of the rejected
+source back into review. Rebuilds of a source stay out until every beta
+rejection of it is acknowledged. When the train sees a rebuild, the run summary lists the outstanding acknowledgements.
 For an App Store rejection, use the [App Review reply template](../../mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection)
 to address each finding and tell the reviewer how to verify the fix. Reply in
 App Store Connect before acknowledging a rejection that requires resubmission.

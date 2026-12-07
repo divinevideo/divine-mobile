@@ -17499,4 +17499,158 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => '테마 다크 모드 라이트 모드 색상';
+
+  @override
+  String get libraryBackupTitle => '라이브러리 백업';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      '클립과 임시 저장 항목을 다른 기기로 옮길 수 있어요. 콘텐츠 자격 증명도 함께 옮겨져요.';
+
+  @override
+  String get settingsStorageBackupButton => '백업 또는 복원';
+
+  @override
+  String get libraryBackupIntro =>
+      '클립과 임시 저장 항목을 하나의 파일로 저장한 뒤 다른 기기에서 복원하세요. 콘텐츠 자격 증명은 클립에 그대로 남아요.';
+
+  @override
+  String get libraryBackupEncryptionNote => '파일은 암호화돼요. 내 계정만 열 수 있어요.';
+
+  @override
+  String get libraryBackupBackUpButton => '라이브러리 백업';
+
+  @override
+  String get libraryBackupRestoreButton => '백업에서 복원';
+
+  @override
+  String get libraryBackupPreparing => '라이브러리를 준비하는 중…';
+
+  @override
+  String get libraryBackupWriting => '백업을 저장하는 중…';
+
+  @override
+  String get libraryBackupReading => '백업을 여는 중…';
+
+  @override
+  String get libraryBackupRestoring => '라이브러리를 복원하는 중…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => '끝날 때까지 Divine을 열어 두세요.';
+
+  @override
+  String get libraryBackupSavedTitle => '백업을 저장했어요';
+
+  @override
+  String get libraryBackupRestoredTitle => '라이브러리를 복원했어요';
+
+  @override
+  String get libraryBackupSizeLabel => '크기';
+
+  @override
+  String get libraryBackupLeftOutTitle => '일부 클립은 백업에서 빠져요';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      '백업에는 콘텐츠 자격 증명이 있는 클립과, 모든 클립에 자격 증명이 있는 임시 저장만 들어가요. 그래야 복원한 것도 Divine으로 촬영했다는 게 계속 증명돼요. 다음 항목은 넣을 수 없어요:';
+
+  @override
+  String get libraryBackupLeftOutLabel => '제외된 클립';
+
+  @override
+  String get libraryBackupBackUpRestButton => '나머지 백업';
+
+  @override
+  String get libraryBackupNothingLeft => '아직 백업에 넣을 수 있는 항목이 없어요.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage => '영상 파일이 더 이상 이 기기에 없어요.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      '지금은 콘텐츠 자격 증명을 추가할 수 없었어요. 오프라인 상태일 수 있어요. 나중에 다시 백업하면 포함할 수 있어요.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      '이 버전의 Divine은 콘텐츠 자격 증명을 추가할 수 없어요.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      '스톱모션 클립은 사진으로 만들어져서 콘텐츠 자격 증명을 담을 수 없어요.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      '콘텐츠 자격 증명이 없고, Divine이 나중에 추가할 수도 없어요.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      '콘텐츠 자격 증명으로 Divine에서 촬영했다는 걸 확인할 수 없어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => '제외된 임시 저장';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      '클립 중 하나가 더 이상 이 기기에 없어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      '지금은 클립 중 하나에 콘텐츠 자격 증명을 추가할 수 없었어요. 오프라인 상태일 수 있어요. 나중에 다시 백업하면 포함할 수 있어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      '클립 중 하나에 콘텐츠 자격 증명이 없고, Divine이 나중에 추가할 수도 없어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      '클립 중 하나의 콘텐츠 자격 증명으로 Divine에서 촬영했다는 걸 확인할 수 없어요.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => '이미 이 기기에 있음';
+
+  @override
+  String get libraryBackupUnreadableLabel => '건너뜀(읽을 수 없음)';
+
+  @override
+  String get libraryBackupUnprovenLabel => '건너뜀(유효한 콘텐츠 자격 증명 없음)';
+
+  @override
+  String get libraryBackupDoneButton => '완료';
+
+  @override
+  String get libraryBackupUnavailable => '계정이 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupNothingToBackUp => '아직 백업할 항목이 없어요.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      '계정 키에 접근할 수 없어요. 연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      '콘텐츠 자격 증명을 확인할 수 없어요. 인터넷에 연결하고 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      '이 백업은 다른 계정의 것이에요. 복원하려면 그 계정으로 로그인하세요.';
+
+  @override
+  String get libraryBackupNotABackup => '이 파일은 Divine 백업이 아니에요.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      '이 백업은 더 새로운 버전의 Divine에서 만들어졌어요. 앱을 업데이트하고 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupDamaged => '이 백업은 손상됐어요. 아무것도 복원되지 않았어요.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      '파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요.';
 }

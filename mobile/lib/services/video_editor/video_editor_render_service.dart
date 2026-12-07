@@ -33,6 +33,7 @@ import 'package:openvine/services/video_editor/clip_normalization_models.dart';
 import 'package:openvine/services/video_editor/clip_normalization_render.dart';
 import 'package:openvine/services/video_editor/detached_clip_composite.dart';
 import 'package:openvine/services/video_editor/detached_clip_render_pass.dart';
+import 'package:openvine/services/video_editor/effect_mask_render.dart';
 import 'package:openvine/services/video_editor/image_layer_sequence.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/native_render_task_registry.dart';
@@ -961,11 +962,36 @@ class VideoEditorRenderService {
         renderResolution ??
         VideoEditorConstants.quality.resolutionForAspectRatio(aspectRatio);
     final soundLevels = EffectSoundLevels.maybeOf(audioEnergies);
-    final effects = buildVideoEffects(
-      effects: effectEntries,
-      timelineMap: timelineMap,
+    final timedEffects = videoEffectsOnOutput(
+      effectEntries,
+      timelineMap,
       beats: beats,
       soundLevels: soundLevels,
+    );
+    // The effects that read earlier frames first, the looks after the effects
+    // editor's other effects, and Adjust after all of them, as in the preview;
+    // see customVideoEffectsInRenderOrder and adjustVideoEffectsOf for why.
+    // Lightning and the blasts keep clear of the flashes of the built-in
+    // effects. A shape an effect is limited to moves into the frame the
+    // renderer draws effects on.
+    final (:effects, :customEffects) = await withEffectMasksInRenderFrame(
+      effects: timedEffects,
+      customEffects: customVideoEffectsOnOutput(
+        [
+          ...customVideoEffectsInRenderOrder(
+            parameters?.customVideoEffectsFromCompleteMeta ?? const [],
+          ),
+          ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
+        ],
+        timelineMap,
+        beats: beats,
+        flashingEffects: timedEffects,
+        soundLevels: soundLevels,
+      ),
+      segments: volumeSegments,
+      frameSize: renderResolution,
+      fallbackSize: videoSize,
+      targetAspectRatio: aspectRatio.value,
     );
 
     final task = VideoRenderData(
@@ -993,23 +1019,7 @@ class VideoEditorRenderService {
         timelineMap: timelineMap,
       ),
       effects: effects,
-      // The effects that read earlier frames first, the looks after the
-      // effects editor's other effects, and Adjust after all of them, as in
-      // the preview; see customVideoEffectsInRenderOrder and
-      // adjustVideoEffectsOf for why. Lightning and the blasts keep clear of
-      // the flashes of the built-in effects.
-      customEffects: customVideoEffectsOnOutput(
-        [
-          ...customVideoEffectsInRenderOrder(
-            parameters?.customVideoEffectsFromCompleteMeta ?? const [],
-          ),
-          ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
-        ],
-        timelineMap,
-        beats: beats,
-        flashingEffects: effects,
-        soundLevels: soundLevels,
-      ),
+      customEffects: customEffects,
       imageBytesWithCropping: true,
       // Every frame on the editor's grid, where drawings, layers and effects
       // are timed: Android cameras record at a variable frame rate, so a
@@ -1339,24 +1349,6 @@ class VideoEditorRenderService {
           ),
     ];
   }
-
-  /// Maps each video effect's editor-timeline window onto the output axis,
-  /// like [buildColorFilters]. A `null` start/end stays open, so a
-  /// whole-video effect runs from the first output frame, which is also where
-  /// the preview starts its animation. An effect on the beat fires on
-  /// [beats], on the output axis, and one that follows the sound [soundLevels].
-  @visibleForTesting
-  static List<VideoEffect> buildVideoEffects({
-    required List<EditorVideoEffect> effects,
-    required TransitionTimelineMap timelineMap,
-    List<Duration> beats = const [],
-    EffectSoundLevels? soundLevels,
-  }) => videoEffectsOnOutput(
-    effects,
-    timelineMap,
-    beats: beats,
-    soundLevels: soundLevels,
-  );
 
   // ─────────────────────────────────────────────────────────────────────────
   // Cleanup

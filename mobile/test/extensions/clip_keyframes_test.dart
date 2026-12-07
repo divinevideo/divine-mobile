@@ -260,6 +260,30 @@ void main() {
     });
   });
 
+  group('clipStartsOnTimeline', () {
+    test('starts each clip where the one before it ends', () {
+      final clips = [
+        _clip(),
+        _clip(duration: const Duration(seconds: 2)),
+        _clip(playbackSpeed: 2),
+      ];
+
+      expect(clipStartsOnTimeline(clips), const [
+        Duration.zero,
+        Duration(seconds: 4),
+        Duration(seconds: 6),
+      ]);
+      expect(
+        clipFrameAtTimelinePosition(clips, const Duration(seconds: 4))?.clip,
+        same(clips[1]),
+      );
+    });
+
+    test('is empty without clips', () {
+      expect(clipStartsOnTimeline(const []), isEmpty);
+    });
+  });
+
   group('clipFrameAtTimelinePosition', () {
     test('finds the clip and the frame shown at a timeline position', () {
       final first = _clip(duration: const Duration(seconds: 2));

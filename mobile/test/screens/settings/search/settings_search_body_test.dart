@@ -1,11 +1,13 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/settings_search/settings_search_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
 import 'package:openvine/features/appearance/models/appearance_mode.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -38,7 +40,7 @@ void main() {
                 builder: (_, _) => Scaffold(
                   body: SettingsSearchView(
                     entries: [item.entry(l10n)],
-                    child: Text(l10n.settingsConnectionsTitle),
+                    children: [Text(l10n.settingsConnectionsTitle)],
                   ),
                 ),
               ),
@@ -121,7 +123,7 @@ void main() {
                   entries: [
                     SettingsSearchItem.appearanceSettingsTitle.entry(l10n),
                   ],
-                  child: Text(l10n.settingsTitle),
+                  children: [Text(l10n.settingsTitle)],
                 ),
               ),
             );
@@ -157,7 +159,7 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SettingsSearchBody(
-                child: Text(l10n.settingsConnectionsTitle),
+                children: [Text(l10n.settingsConnectionsTitle)],
               ),
             ),
           ),
@@ -190,7 +192,7 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: SettingsSearchBody(
-                child: Text(l10n.settingsConnectionsTitle),
+                children: [Text(l10n.settingsConnectionsTitle)],
               ),
             ),
           ),
@@ -214,6 +216,137 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(l10n.settingsConnectionsTitle), findsOneWidget);
       }
+    });
+
+    group('floating search bar', () {
+      final rows = [
+        for (var i = 0; i < 40; i++)
+          // Opaque to hit tests, unlike a bare SizedBox.
+          ColoredBox(
+            key: ValueKey('row$i'),
+            color: Colors.transparent,
+            child: const SizedBox(height: 80),
+          ),
+      ];
+
+      Future<void> pumpView(
+        WidgetTester tester, {
+        List<SettingsSearchEntry> entries = const [],
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SettingsSearchView(entries: entries, children: rows),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> scroll(WidgetTester tester, double dy) async {
+        await tester.drag(find.byType(CustomScrollView), Offset(0, dy));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets(
+        'scrolls away with the rows and floats back in on scroll up',
+        (
+          tester,
+        ) async {
+          await pumpView(tester);
+          final bar = find.byType(DivineSearchBar).hitTestable();
+          expect(bar, findsOneWidget);
+
+          await scroll(tester, -400);
+          expect(bar, findsNothing);
+
+          await scroll(tester, 100);
+          expect(bar, findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('row0')).hitTestable(),
+            findsNothing,
+          );
+        },
+      );
+
+      testWidgets('clearing a scrolled search returns to the first row', (
+        tester,
+      ) async {
+        await pumpView(
+          tester,
+          entries: [
+            for (var i = 0; i < 30; i++)
+              SettingsSearchEntry(
+                id: 'entry$i',
+                title: 'Entry $i',
+                breadcrumb: 'Settings',
+              ),
+          ],
+        );
+        await tester.enterText(find.byType(TextField), 'entry');
+        await tester.pumpAndSettle();
+        await scroll(tester, -600);
+        await scroll(tester, 100);
+        expect(
+          find.byKey(const ValueKey('entry0')).hitTestable(),
+          findsNothing,
+        );
+
+        await tester.tap(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIconButton &&
+                widget.semanticLabel ==
+                    lookupAppLocalizations(
+                      const Locale('en'),
+                    ).userPickerClearSearchSemantics,
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('row0')).hitTestable(),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('an iOS status-bar tap scrolls the rows back to the top', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme.copyWith(platform: TargetPlatform.iOS),
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            // The Scaffold only handles a tap on a status bar with a height.
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(padding: const EdgeInsets.only(top: 20)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SettingsSearchView(entries: const [], children: rows),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await scroll(tester, -600);
+        final firstRow = find.byKey(const ValueKey('row0')).hitTestable();
+        expect(firstRow, findsNothing);
+
+        await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          SystemChannels.statusBar.name,
+          SystemChannels.statusBar.codec.encodeMethodCall(
+            const MethodCall('handleScrollToTop'),
+          ),
+          (_) {},
+        );
+        await tester.pumpAndSettle();
+        expect(firstRow, findsOneWidget);
+      });
     });
   });
 }

@@ -6,6 +6,7 @@ import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model;
@@ -13,6 +14,7 @@ import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
 import 'package:openvine/services/storage_management_service.dart';
 import 'package:openvine/utils/byte_size_format.dart';
@@ -714,6 +716,59 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.settingsStorageRepairFailure), findsOneWidget);
+    });
+  });
+
+  group('library backup', () {
+    Widget routed(StorageCubit cubit, {required bool showLibraryBackup}) {
+      final router = GoRouter(
+        initialLocation: StorageManagementPage.path,
+        routes: [
+          GoRoute(
+            path: StorageManagementPage.path,
+            builder: (_, _) => BlocProvider.value(
+              value: cubit,
+              child: StorageManagementView(
+                showLibraryBackup: showLibraryBackup,
+              ),
+            ),
+          ),
+          GoRoute(
+            path: RoutePaths.libraryBackup,
+            builder: (_, _) => const Scaffold(body: Text('Library backup')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      return MaterialApp.router(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+      );
+    }
+
+    testWidgets('is hidden while the feature is off', (tester) async {
+      final cubit = StorageCubit(service: service);
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(routed(cubit, showLibraryBackup: false));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsStorageBackupButton), findsNothing);
+    });
+
+    testWidgets('opens the backup screen', (tester) async {
+      final cubit = StorageCubit(service: service);
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(routed(cubit, showLibraryBackup: true));
+      await tester.pumpAndSettle();
+      final button = find.text(l10n.settingsStorageBackupButton);
+      await scrollUntilTappable(tester, button, 200);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Library backup'), findsOneWidget);
     });
   });
 }
