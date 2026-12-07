@@ -71,6 +71,7 @@ enum VideoFrameEffectsTests {
     redrawsOverAHeldFrameKeepASteadyThirtyFramesASecond()
     eachEffectGetsEarlierFramesAtTheSizeItAsksFor()
     aMaskedEffectShowsWhereItsMaskLetsItThrough()
+    aMaskPieceHoldsUntilTheNextOne()
     print("VideoFrameEffectsTests passed")
   }
 
@@ -298,15 +299,16 @@ enum VideoFrameEffectsTests {
     processor.dispose()
   }
 
-  /// A 64×64 frame whose blue, green and red are `shade(x, y)`, first row at
-  /// the top.
-  /// An effect with a `shapeMask` is drawn through the mask the app
+  /// An effect with `shapeMasks` is drawn through the mask the app
   /// registered, timed from the effect's start; without one it covers the
   /// whole frame.
   private static func aMaskedEffectShowsWhereItsMaskLetsItThrough() {
     VideoFrameEffects.register("test.dim") { _ in DimEffect() }
     let masked: [[String: Any]] = [
-      ["id": "test.dim", "startUs": 100_000, "shapeMask": ["shape": "ellipse"]]
+      [
+        "id": "test.dim", "startUs": 100_000,
+        "shapeMasks": [["fromUs": 100_000, "shapeMask": ["shape": "ellipse"]]],
+      ]
     ]
     let frame = makeFrame { _, _ in 200 }
 
@@ -327,6 +329,19 @@ enum VideoFrameEffectsTests {
     processor.dispose()
   }
 
+  /// Each piece of an effect's mask holds from its `fromUs` until the next
+  /// one, and the first one also before it starts.
+  private static func aMaskPieceHoldsUntilTheNextOne() {
+    let pieces: [Int64?] = [nil, 1_000_000, 2_500_000]
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 0) == 0)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 999_999) == 0)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 1_000_000) == 1)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 2_499_999) == 1)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: pieces, atUs: 9_000_000) == 2)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: [1_000_000], atUs: 900_000) == 0)
+    precondition(VideoFrameEffectProcessor.maskPiece(in: [], atUs: 900_000) == nil)
+  }
+
   /// The blue channel of the pixel at `x`, `y` of a BGRA `buffer`.
   private static func shade(of buffer: CVPixelBuffer, x: Int, y: Int) -> UInt8 {
     CVPixelBufferLockBaseAddress(buffer, .readOnly)
@@ -335,6 +350,8 @@ enum VideoFrameEffectsTests {
     return base[y * CVPixelBufferGetBytesPerRow(buffer) + x * 4]
   }
 
+  /// A 64×64 frame whose blue, green and red are `shade(x, y)`, first row at
+  /// the top.
   private static func makeFrame(_ shade: (Int, Int) -> UInt8) -> CVPixelBuffer {
     let buffer = makeFrame()
     CVPixelBufferLockBaseAddress(buffer, [])

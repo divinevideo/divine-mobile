@@ -125,16 +125,22 @@ object VideoFrameEffects {
 internal class FrameEffectsState {
     /**
      * An effect and its window on the player's timeline, either end open,
-     * and the shape it is limited to, whose keyframes are timed from
-     * [startUs].
+     * and the shape it is limited to, in pieces whose keyframes are timed
+     * from [startUs]; none for the whole frame.
      */
     data class Config(
         val id: String,
         val params: Map<String, Any?>,
         val startUs: Long?,
         val endUs: Long?,
-        val shapeMask: Map<String, Any?>? = null,
+        val shapeMasks: List<MaskPiece> = emptyList(),
     )
+
+    /**
+     * The shape an effect is limited to from [fromUs] on the player's
+     * timeline until the next piece; the first piece also holds before it.
+     */
+    data class MaskPiece(val fromUs: Long?, val shapeMask: Map<String, Any?>)
 
     /** A seek to [sourceUs] of clip [clipIndex]'s file. */
     class Seek(val generation: Int, val clipIndex: Int, val sourceUs: Long)
@@ -315,8 +321,8 @@ internal class FrameEffectsGlEffect(private val state: FrameEffectsState) : GlEf
 
         private val copy = GlProgram(VERTEX_SHADER, COPY_SHADER)
         private var effects: List<VideoFrameEffect?> = emptyList()
-        /** The mask of each effect, or null for one over the whole frame. */
-        private var masks: List<VideoFrameEffectMask?> = emptyList()
+        /** The mask pieces of each effect, none for one over the whole frame. */
+        private var masks: List<List<VideoFrameEffectMask?>> = emptyList()
         /** The configs [effects] were built from, one per effect. */
         private var configs: List<FrameEffectsState.Config> = emptyList()
         private var version = -1
@@ -387,7 +393,9 @@ internal class FrameEffectsGlEffect(private val state: FrameEffectsState) : GlEf
                         }
                         // A masked effect draws into the mask's picture,
                         // which is then laid over its input into the target.
-                        val mask = masks.getOrNull(i)
+                        val mask = configs.getOrNull(i)
+                            ?.let { maskPieceAt(it.shapeMasks, timeUs) }
+                            ?.let { masks.getOrNull(i)?.getOrNull(it) }
                         mask?.beginPicture(width, height)
                         val store = storeOfEffect.getOrNull(i)?.let { stores.getOrNull(it) }
                         val earlier = effect.historyOffsetsUs.map { offset ->
@@ -498,9 +506,9 @@ internal class FrameEffectsGlEffect(private val state: FrameEffectsState) : GlEf
             if (current == version) return
             version = current
             effects.forEach { it?.release() }
-            masks.forEach { it?.release() }
+            masks.forEach { pieces -> pieces.forEach { it?.release() } }
             configs = state.configs
-            masks = configs.map { config -> config.shapeMask?.let(::maskOf) }
+            masks = configs.map { config -> config.shapeMasks.map { maskOf(it.shapeMask) } }
             effects = configs.map { config ->
                 val effect = VideoFrameEffects.factory(config.id)?.invoke(config.params)
                 if (effect == null) {
@@ -665,7 +673,7 @@ internal class FrameEffectsGlEffect(private val state: FrameEffectsState) : GlEf
             super.release()
             try {
                 effects.forEach { it?.release() }
-                masks.forEach { it?.release() }
+                masks.forEach { pieces -> pieces.forEach { it?.release() } }
                 deleteTextures()
                 copy.delete()
             } catch (e: Exception) {
@@ -809,6 +817,17 @@ internal fun isNearPlayhead(timelineUs: Long, playheadUs: Long, timeline: FrameE
 
 /** How far a frame may lie from the playhead the main thread last saw. */
 internal const val MAX_PLAYHEAD_DISTANCE_US = 600_000L
+
+/**
+ * The index of the piece of [pieces] that holds at [timelineUs]: the last one
+ * that starts there or before, or the first one when none does; null without
+ * pieces.
+ */
+internal fun maskPieceAt(pieces: List<FrameEffectsState.MaskPiece>, timelineUs: Long): Int? {
+    if (pieces.isEmpty()) return null
+    val index = pieces.indexOfLast { it.fromUs == null || it.fromUs <= timelineUs }
+    return if (index < 0) 0 else index
+}
 
 /** Per config, whether [timelineUs] lies in its window. */
 internal fun effectWindowsAt(configs: List<FrameEffectsState.Config>, timelineUs: Long): BooleanArray =

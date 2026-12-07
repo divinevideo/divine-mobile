@@ -1832,8 +1832,8 @@ internal class DivineVideoPlayerInstance(
 
     /**
      * Switches the frame effects to the list Dart sent, each with an `id`,
-     * `params`, a `startUs` / `endUs` window on the player's timeline and an
-     * optional `shapeMask`.
+     * `params`, a `startUs` / `endUs` window on the player's timeline and
+     * optional `shapeMasks`, pieces of a `fromUs` and a `shapeMask`.
      *
      * The first non-empty list routes the player's frames through the effect
      * stage. Media3 only builds that pipeline at `prepare()`, so the player
@@ -1849,7 +1849,14 @@ internal class DivineVideoPlayerInstance(
                 params = (map["params"] as? Map<String, Any?>) ?: emptyMap(),
                 startUs = (map["startUs"] as? Number)?.toLong(),
                 endUs = (map["endUs"] as? Number)?.toLong(),
-                shapeMask = map["shapeMask"] as? Map<String, Any?>,
+                shapeMasks = (map["shapeMasks"] as? List<*>).orEmpty().mapNotNull { entry ->
+                    val piece = entry as? Map<*, *> ?: return@mapNotNull null
+                    val shapeMask = piece["shapeMask"] as? Map<String, Any?> ?: return@mapNotNull null
+                    FrameEffectsState.MaskPiece(
+                        fromUs = (piece["fromUs"] as? Number)?.toLong(),
+                        shapeMask = shapeMask,
+                    )
+                },
             )
         }
         val existing = frameEffectsState

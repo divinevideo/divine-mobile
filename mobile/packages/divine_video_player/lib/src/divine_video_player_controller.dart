@@ -710,10 +710,13 @@ class DivineVideoPlayerController {
   ///
   /// Each entry is a map of `id`, `params`, and `startUs` / `endUs` on the
   /// player's timeline (null for open). An empty list switches them off. An
-  /// entry's optional `shapeMask`, a mask as pro_video_editor's
-  /// `LayerShapeMask.toMap` writes it, limits the effect to that shape over
-  /// the player's frame, its keyframes timed from `startUs`, once the app
-  /// registered masks natively with `VideoFrameEffects.registerMasks`.
+  /// entry's optional `shapeMasks` limit the effect to a shape over the
+  /// player's frame, once the app registered masks natively with
+  /// `VideoFrameEffects.registerMasks`: pieces of a `fromUs` on the player's
+  /// timeline and a `shapeMask`, a mask as pro_video_editor's
+  /// `LayerShapeMask.toMap` writes it, its keyframes timed from `startUs`.
+  /// Each piece holds from its `fromUs` until the next one, the first one also
+  /// before it starts, so a mask can sit differently on each clip.
   /// Effects that look at earlier frames get them from what the player shows
   /// while playing, and after a seek from frames decoded for them.
   ///

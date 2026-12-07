@@ -29,8 +29,6 @@ import 'package:openvine/collab_room/view/widgets/collab_room_cell_guide.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/audio_volume_curve_mapping.dart';
-import 'package:openvine/extensions/clip_keyframes.dart'
-    show clipFrameAtTimelinePosition;
 import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/extensions/equalizer_settings_mapping.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
@@ -152,6 +150,23 @@ class VideoEditorCanvas extends StatelessWidget {
           current.lastReverseResult is ClipReverseSuccess) ||
       (!identical(previous.lastStabilizeResult, current.lastStabilizeResult) &&
           current.lastStabilizeResult is ClipStabilizeSuccess);
+
+  /// Whether a clip of [current] moves differently from the same clip in
+  /// [previous], or the clips changed.
+  @visibleForTesting
+  static bool clipMotionChanged(
+    List<DivineVideoClip> previous,
+    List<DivineVideoClip> current,
+  ) {
+    if (previous.length != current.length) return true;
+    for (var i = 0; i < current.length; i++) {
+      if (previous[i].id != current[i].id ||
+          !listEquals(previous[i].keyframes, current[i].keyframes)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   @visibleForTesting
   static bool shouldSyncPlayerForClipStateChange({
@@ -2303,8 +2318,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   'params': params,
                   'startUs': onPlayer(effect.startTime),
                   'endUs': onPlayer(effect.endTime),
-                  if (_frameEffectMask(effect, clips) case final mask?)
-                    'shapeMask': mask.toMap(),
+                  if (_frameEffectMaskPieces(effect, clips) case final pieces?)
+                    'shapeMasks': [
+                      for (final piece in pieces)
+                        {
+                          'fromUs': piece.from.inMicroseconds,
+                          'shapeMask': piece.mask.toMap(),
+                        },
+                    ],
                 },
           ])
           .catchError(
@@ -2317,34 +2338,33 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     );
   }
 
-  /// The shape [effect] is limited to as the native player draws it, or `null`
+  /// The shape [effect] is limited to as the native player draws it, in
+  /// pieces that each hold from `from` on the player's timeline, or `null`
   /// when it covers the whole frame.
   ///
   /// The player draws effects on the file under the playhead, before the
-  /// canvas crops it to the composition's shape, so the mask moves from the
-  /// frame the canvas shows into the frame of the clip the effect starts in;
-  /// its keyframes count from where the effect starts on the player's
-  /// timeline.
-  LayerShapeMask? _frameEffectMask(
+  /// canvas crops it to the composition's shape and moves it by the clip's
+  /// keyframes, so each clip gets the mask moved into its own frame and back
+  /// by its motion (see [previewEffectMaskPieces]); its keyframes count from
+  /// where the effect starts on the player's timeline.
+  List<({Duration from, LayerShapeMask mask})>? _frameEffectMaskPieces(
     CustomVideoEffect effect,
     List<DivineVideoClip> clips,
   ) {
     final mask = effect.shapeMask;
     if (mask == null || clips.isEmpty) return null;
     final start = effect.startTime ?? Duration.zero;
-    final clip = clipFrameAtTimelinePosition(clips, start)?.clip ?? clips.first;
-    return mask
-        .retimedOnto(
-          editorStart: start,
-          renderedStart: effect.startTime == null
-              ? Duration.zero
-              : _composition.timelineToPlayer(start),
-          toRendered: _composition.timelineToPlayer,
-        )
-        .placedInVideoFrame(
-          videoAspectRatio: clip.videoAspectRatio,
-          targetAspectRatio: clips.first.targetAspectRatio.value,
-        );
+    return previewEffectMaskPieces(
+      mask,
+      start: start,
+      end: effect.endTime,
+      playerStart: effect.startTime == null
+          ? Duration.zero
+          : _composition.timelineToPlayer(start),
+      clips: clips,
+      seams: _composition.seamWindows,
+      toPlayer: _composition.timelineToPlayer,
+    );
   }
 
   /// The dips of every sound in [overlay] that ducks under the voice-over,
@@ -3381,6 +3401,23 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     (effect) => isFlashingCustomVideoEffect(effect.id),
                   ) &&
                   !listEquals(previous.previewEffects, current.previewEffects)),
+          listener: (context, state) => _syncFrameEffects(),
+        ),
+        // A shape mask is drawn on the clip under the playhead before its
+        // keyframes move it, so it is moved back by them (see
+        // _frameEffectMaskPieces); motion without a transition does not
+        // reload the player, which would hand the effects over again.
+        BlocListener<ClipEditorBloc, ClipEditorState>(
+          listenWhen: (previous, current) =>
+              VideoEditorCanvas.clipMotionChanged(
+                previous.clips,
+                current.clips,
+              ) &&
+              context
+                  .read<VideoEditorEffectsCubit>()
+                  .state
+                  .previewCustomEffects
+                  .any((effect) => effect.shapeMask != null),
           listener: (context, state) => _syncFrameEffects(),
         ),
         // The Adjust editor previews its highlights, shadows, vibrance and

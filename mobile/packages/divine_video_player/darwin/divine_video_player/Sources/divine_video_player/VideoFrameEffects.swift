@@ -87,9 +87,10 @@ final class VideoFrameEffectProcessor {
     let offsetsUs: [Int64]
     let startUs: Int64?
     let endUs: Int64?
-    /// The shape the effect is limited to, its keyframes timed from
-    /// `startUs`; `nil` for the whole frame.
-    let mask: VideoFrameEffectMask?
+    /// The shape the effect is limited to, in pieces that each hold from
+    /// `fromUs` until the next one, their keyframes timed from `startUs`;
+    /// none for the whole frame.
+    let masks: [(fromUs: Int64?, mask: VideoFrameEffectMask?)]
     /// Where in ``histories`` its earlier frames are kept; `nil` for an
     /// effect that asks for none.
     var history: Int?
@@ -97,6 +98,20 @@ final class VideoFrameEffectProcessor {
     func isActive(atUs timeUs: Int64) -> Bool {
       (startUs.map { timeUs >= $0 } ?? true) && (endUs.map { timeUs < $0 } ?? true)
     }
+
+    /// The mask that holds at `timeUs`, `nil` for the whole frame.
+    func mask(atUs timeUs: Int64) -> VideoFrameEffectMask? {
+      VideoFrameEffectProcessor.maskPiece(in: masks.map(\.fromUs), atUs: timeUs)
+        .flatMap { masks[$0].mask }
+    }
+  }
+
+  /// The index of the piece starting at `pieces` that holds at `timeUs`: the
+  /// last one that starts there or before, or the first one when none does;
+  /// `nil` without pieces.
+  static func maskPiece(in pieces: [Int64?], atUs timeUs: Int64) -> Int? {
+    guard !pieces.isEmpty else { return nil }
+    return pieces.lastIndex { $0.map { $0 <= timeUs } ?? true } ?? 0
   }
 
   private struct Kept {
@@ -205,9 +220,9 @@ final class VideoFrameEffectProcessor {
   var isActive: Bool { !stages.isEmpty }
 
   /// Replaces the effects with those in `configs`, each a map of `id`,
-  /// `params`, `startUs` and `endUs` on the player's timeline, and an
-  /// optional `shapeMask`. Ids nothing
-  /// is registered under are skipped, with a warning. Returns whether
+  /// `params`, `startUs` and `endUs` on the player's timeline, and optional
+  /// `shapeMasks`, pieces of a `fromUs` and a `shapeMask`. Ids nothing is
+  /// registered under are skipped, with a warning. Returns whether
   /// anything changed: an unchanged list keeps the effects and their earlier
   /// frames as they are.
   @discardableResult
@@ -223,21 +238,23 @@ final class VideoFrameEffectProcessor {
         return nil
       }
       let effect = factory(config["params"] as? [String: Any] ?? [:])
-      var mask: VideoFrameEffectMask?
-      if let shapeMask = config["shapeMask"] as? [String: Any] {
-        mask = VideoFrameEffects.mask(for: shapeMask)
+      let pieces = config["shapeMasks"] as? [[String: Any]] ?? []
+      let masks: [(fromUs: Int64?, mask: VideoFrameEffectMask?)] = pieces.compactMap { piece in
+        guard let shapeMask = piece["shapeMask"] as? [String: Any] else { return nil }
+        let mask = VideoFrameEffects.mask(for: shapeMask)
         if mask == nil {
           DivineVideoPlayerLog.shared.warning(
             "No mask is registered for the shape of \(id); it covers the whole frame",
             name: "DivineVideoPlayer.Effects")
         }
+        return ((piece["fromUs"] as? NSNumber)?.int64Value, mask)
       }
       return Stage(
         effect: effect,
         offsetsUs: effect.historyOffsetsUs,
         startUs: (config["startUs"] as? NSNumber)?.int64Value,
         endUs: (config["endUs"] as? NSNumber)?.int64Value,
-        mask: mask)
+        masks: masks)
     }
     maxOffsetUs = stages.flatMap { $0.offsetsUs }.max() ?? 0
     // A store already kept at a size keeps its frames: they are keyed by
@@ -347,7 +364,7 @@ final class VideoFrameEffectProcessor {
         output, history: earlier, timeUs: timeUs, effectTimeUs: effectTimeUs
       ).cropped(to: extent)
       output =
-        stage.mask?.blend(rendered, over: output, atKeyframeUs: effectTimeUs)
+        stage.mask(atUs: timeUs)?.blend(rendered, over: output, atKeyframeUs: effectTimeUs)
         .cropped(to: extent) ?? rendered
       drew = true
     }

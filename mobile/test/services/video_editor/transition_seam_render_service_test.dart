@@ -1170,6 +1170,32 @@ void main() {
         timeline.compositeToTimeline(const Duration(milliseconds: 2500)),
         equals(const Duration(milliseconds: 2500)),
       );
+      expect(timeline.seamWindows, isEmpty);
+    });
+
+    test('lists where each rendered transition plays on the editor axis', () {
+      final clipA = clip('a', transition: dissolve);
+      final clipB = clip('b');
+      final service = TransitionSeamRenderService()
+        ..cacheSeamForTest(
+          clipA,
+          clipB,
+          dissolve,
+          const TransitionSeam(
+            path: '/tmp/seam.mp4',
+            duration: Duration(milliseconds: 500),
+            tailConsumed: Duration(milliseconds: 500),
+            headConsumed: Duration(milliseconds: 500),
+          ),
+        );
+
+      final timeline = SeamTimeline([clipA, clipB], service);
+
+      final window = timeline.seamWindows.single;
+      expect(window.start, lessThan(const Duration(seconds: 3)));
+      expect(window.end, greaterThan(const Duration(seconds: 3)));
+      expect(timeline.isSeamAt(window.start), isTrue);
+      expect(timeline.isSeamAt(window.end), isFalse);
     });
 
     test('maps a spliced speed body by its real rendered duration, not '

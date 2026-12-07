@@ -59,6 +59,25 @@ typedef LiveClipKeyframes = ({String clipId, List<SegmentKeyframe> keyframes});
   return null;
 }
 
+/// Where on the editor timeline each of [clips] starts to be the clip
+/// [clipFrameAtTimelinePosition] finds there: the first at zero, each later
+/// one where the one before it ends on the loop-wrapped display axis.
+List<Duration> clipStartsOnTimeline(List<DivineVideoClip> clips) {
+  final wrap = LoopWrapDisplay.fromClips(clips);
+  var start = Duration.zero;
+  return [
+    for (var i = 0; i < clips.length; i++)
+      if (i == 0)
+        start
+      else
+        start += wrap.displayDuration(
+          clips[i - 1],
+          isFirst: i == 1,
+          isLast: false,
+        ),
+  ];
+}
+
 /// The motion [keyframes] give the frame with source timestamp [time], or
 /// `null` when there are none.
 ///
