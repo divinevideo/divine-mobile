@@ -13,6 +13,7 @@ import 'package:media_cache/media_cache.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -181,6 +182,9 @@ void main() {
         editor.metadataFailure = (file: 'source_2.mp4', code: 'METADATA_ERROR');
         final rankedClips = [clip(4), clip(2), clip(3), clip(1)];
         final omissions = <int>[];
+        final logs = LogCaptureService();
+        await logs.clearAllLogs();
+        addTearDown(logs.clearAllLogs);
         final file = await renderer.render(
           request(
             rankedClips,
@@ -193,6 +197,16 @@ void main() {
         expect(editor.cards.first.frames, hasLength(5));
         expect(editor.tasks.single.imageLayers, hasLength(2));
         expect(omissions, [2]);
+        expect(
+          [
+            for (final entry in logs.getRecentLogs())
+              if (entry.message.startsWith('Recap highlight')) entry.message,
+          ],
+          [
+            'Recap highlight No. 2 was left out: its download returned HTTP 404',
+            'Recap highlight No. 3 was left out: its video could not be read',
+          ],
+        );
 
         final partialCover = editor.cards.first.frames.first.image.byteArray!;
         final secondEditor = _RecordingEditor()
