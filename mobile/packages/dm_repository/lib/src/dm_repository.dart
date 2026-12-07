@@ -15793,15 +15793,7 @@ class DmRepository {
   static Map<String, OutgoingDm> _newestUnsentSends(List<OutgoingDm> queued) {
     final newest = <String, OutgoingDm>{};
     for (final send in queued) {
-      if (send.messageKind != EventKind.privateDirectMessage) continue;
-      final onItsWay = switch (send.recipientWrapStatus) {
-        OutgoingWrapStatus.pending => true,
-        OutgoingWrapStatus.failed ||
-        OutgoingWrapStatus.sent ||
-        OutgoingWrapStatus.blocked ||
-        OutgoingWrapStatus.cancelled => false,
-      };
-      if (!onItsWay) continue;
+      if (!DmPushTickets.isPendingTextSend(send)) continue;
       final current = newest[send.conversationId];
       // Rows arrive in queue order, and `queued_at` keeps whole seconds, so of
       // two sends in the same second the later row wins.

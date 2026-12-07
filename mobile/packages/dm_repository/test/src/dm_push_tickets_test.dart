@@ -512,7 +512,9 @@ void main() {
       });
 
       test('a peer with a send still in the queue qualifies', () async {
-        followed = null;
+        followed = {};
+        final subject = tickets();
+        await subject.ticketFor(owner, peer);
         await database.outgoingDmsDao.enqueue(
           OutgoingDm(
             id: 'queued',
@@ -528,7 +530,17 @@ void main() {
           ),
         );
 
-        expect(await tickets().qualifies(owner, peer), isTrue);
+        expect(await subject.qualifies(owner, peer), isTrue);
+        await subject.revokeUnlessQualified(owner, peer);
+        expect(await issued(peer), hasLength(1));
+
+        await database.outgoingDmsDao.markRecipientWrapStatus(
+          id: 'queued',
+          status: OutgoingWrapStatus.failed,
+        );
+        await subject.recheckDeferredRevocations(owner);
+
+        expect(await issued(peer), isEmpty);
       });
 
       test('a peer the account follows qualifies without a conversation, '

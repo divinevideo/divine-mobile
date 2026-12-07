@@ -47,8 +47,8 @@ typedef DmTicketHandoffPlan = ({
 /// **Who may hold a ticket** ([qualifies]): a contact the account has sent a
 /// 1:1 message to, whose 1:1 conversation it accepted, or whom it follows. In
 /// this app an accepted conversation is one the account has sent in or whose
-/// peer it follows, so those collapse into "has sent in the 1:1 conversation, a
-/// send to them is still queued, or follows". The account itself, a blocked or
+/// peer it follows. A pending text send provisionally accepts a request, and
+/// revocation waits for that send to finish. The account itself, a blocked or
 /// muted peer and a stranger never qualify. A 1:1 send qualifies its own
 /// recipient, so [ticketFor] issues to any 1:1 recipient that is not hidden:
 /// that is what lets the first reply to a stranger alert them.
@@ -147,6 +147,11 @@ class DmPushTickets {
   static bool isHandoffQueueRow(OutgoingDm row) =>
       row.messageKind == EventKind.appSpecificData &&
       row.conversationId == handoffQueueConversationId(row.recipientPubkey);
+
+  /// Whether the inbox treats this in-progress send as an accepted request.
+  static bool isPendingTextSend(OutgoingDm row) =>
+      row.messageKind == EventKind.privateDirectMessage &&
+      row.recipientWrapStatus == OutgoingWrapStatus.pending;
 
   /// The tags of a handoff rumor, after the `p` tag naming its recipient.
   static List<List<String>> handoffTags(String ticket) => [
@@ -387,15 +392,18 @@ class DmPushTickets {
       ownerPubkey: owner,
     );
     if (conversation != null && conversation.currentUserHasSent) return true;
-    // A send still in the queue counts, as it does for the inbox: the
-    // conversation is marked sent only once a relay confirms it.
+    final isFollowed =
+        followed ??
+        (forRevocation ? _settledFollows(owner, peer) : _follows(owner, peer));
+    if (isFollowed == true) return true;
+    // A pending text send counts for the inbox while it is in progress.
+    // Defer an irreversible revocation until it either lands or ends.
     final queued = await _outgoingDmsDao.getForConversation(
       conversationId: conversationId,
       ownerPubkey: owner,
     );
-    if (queued.isNotEmpty) return true;
-    return followed ??
-        (forRevocation ? _settledFollows(owner, peer) : _follows(owner, peer));
+    if (queued.any(isPendingTextSend)) return forRevocation ? null : true;
+    return isFollowed;
   }
 
   /// The handoffs [ownerPubkey] should queue now, in order, leaving out the

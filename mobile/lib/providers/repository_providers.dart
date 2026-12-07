@@ -1739,6 +1739,7 @@ void _watchPushTickets(
   StreamSubscription<List<String>>? followList;
   StreamSubscription<void>? followSettled;
   StreamSubscription<String>? followRollbacks;
+  StreamSubscription<List<String>>? pendingTextSends;
   var disposed = false;
   // A new session never completes a count an earlier one started.
   tickets.resetUnfollowSweeps();
@@ -1804,6 +1805,18 @@ void _watchPushTickets(
   void watchUnfollows() {
     if (followRepository != null || disposed) return;
     watchGates();
+    pendingTextSends = ref
+        .read(databaseProvider)
+        .outgoingDmsDao
+        .watchAllForOwner(owner)
+        .map(
+          (rows) => rows
+              .where(DmPushTickets.isPendingTextSend)
+              .map((row) => row.id)
+              .toList(),
+        )
+        .distinct(listEquals)
+        .listen((_) => recheckDeferred(), onError: onError);
     followRepository = ref.listen<FollowRepository>(followRepositoryProvider, (
       _,
       follows,
@@ -1911,6 +1924,7 @@ void _watchPushTickets(
     unawaited(followList?.cancel());
     unawaited(followSettled?.cancel());
     unawaited(followRollbacks?.cancel());
+    unawaited(pendingTextSends?.cancel());
     restriction?.close();
     flagSource?.close();
     flags?.removeListener(openGate);
