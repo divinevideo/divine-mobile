@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:drift/drift.dart' show BooleanExpressionOperators, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -171,6 +172,20 @@ class _KeycastStyleSigner extends LocalNostrSigner
   }
 }
 
+class _GatedSigner extends _KeycastStyleSigner {
+  _GatedSigner(super._privateKey);
+
+  final readingKey = Completer<void>();
+  final releaseKey = Completer<void>();
+
+  @override
+  Future<String?> getPublicKey() async {
+    if (!readingKey.isCompleted) readingKey.complete();
+    await releaseKey.future;
+    return super.getPublicKey();
+  }
+}
+
 typedef _Request = ({Uri url, String body, String authorization});
 
 class _FakeNotifyClient implements DmNotifyClient {
@@ -297,6 +312,7 @@ void main() {
       _FakeNotifyClient? client,
       NIP17MessageService? messageService,
       Uri? notifyUrl,
+      List<Duration> retryDelays = const [Duration.zero, Duration.zero],
     }) => DmRepository(
       nostrClient: nostrClient,
       messageService: messageService ?? messageServiceFor(_ownerKey),
@@ -317,7 +333,7 @@ void main() {
               status: () => alertStatus ?? (alertsOn ? on : off),
             )
           : null,
-      alertRetryDelays: const [Duration.zero, Duration.zero],
+      alertRetryDelays: retryDelays,
     );
 
     Future<void> receiveTicket(
@@ -330,6 +346,7 @@ void main() {
       direction: DmPushTicketDirection.received,
       ticket: ticket,
       updatedAt: updatedAt,
+      notifyUrl: _notifyUrl.toString(),
     );
 
     /// Lets detached alert work that was going to run, run.
@@ -355,6 +372,7 @@ void main() {
       holdRecipientPublish = null;
       recipientPublishStarted = Completer<void>();
       tickets = DmPushTickets(
+        notifyUrl: _notifyUrl,
         dao: db.dmPushTicketsDao,
         conversationsDao: db.conversationsDao,
         outgoingDmsDao: db.outgoingDmsDao,
@@ -740,12 +758,15 @@ void main() {
         );
         await recipientPublishStarted.future;
         final rowId = (await outgoingDao.getAllForOwner(owner)).single.id;
-        await outgoingDao.deleteById(rowId);
+        expect(await repository.cancelOutgoingSend(rumorId: rowId), isTrue);
         holdRecipientPublish!.complete();
         await sending;
         await settle();
 
         expect(notifyClient.requests, isEmpty);
+        expect(await outgoingDao.getById(rowId), isNull);
+        final kept = await requests.find(owner, wrapsTo(peer).single.id);
+        expect(kept?.wrapId, isNull);
       });
     });
 
@@ -758,6 +779,51 @@ void main() {
             sendPolicy: (_) async => DmSendPolicyDecision.allowed,
             isOffline: () async => false,
           );
+
+      for (final binding in [null, 'https://other.example/notify']) {
+        test('a ${binding == null ? 'legacy' : 'different endpoint'} ticket '
+            'never reaches the proof signer', () async {
+          await db.dmPushTicketsDao.store(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            direction: DmPushTicketDirection.received,
+            ticket: peerTicket,
+            updatedAt: 1700000000,
+            notifyUrl: binding,
+          );
+          final signer = _KeycastStyleSigner(_ownerKey);
+          repository = buildRepository(messageService: keycastService(signer));
+          final sent = await repository.sendMessage(
+            recipientPubkey: peer,
+            content: 'hello',
+          );
+
+          expect(sent.success, isTrue);
+          expect(signer.proofs.length, 0);
+          expect(notifyClient.requests.length, 0);
+        });
+      }
+
+      test('an account switch during signer lookup builds no proof', () async {
+        await receiveTicket(peer, peerTicket);
+        final signer = _GatedSigner(_ownerKey);
+        repository = buildRepository(messageService: keycastService(signer));
+        final sending = repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        await signer.readingKey.future;
+        repository.setCredentials(
+          userPubkey: getPublicKey(_otherOwnerKey),
+          signer: _IsolateSigner(_otherOwnerKey),
+          messageService: messageServiceFor(_otherOwnerKey),
+        );
+        signer.releaseKey.complete();
+        await sending;
+
+        expect(signer.proofs.length, 0);
+        expect(published, isEmpty);
+      });
 
       test('the proof the backend signed is asked with, exactly as a '
           'locally signed one', () async {
@@ -1056,18 +1122,12 @@ void main() {
         expect(sent.success, isTrue);
         await settle();
         final wrap = wrapsTo(peer).single;
-        final stored = (await requests.find(owner, wrap.id))!;
         // The ACK lands in the last moment of the watch, when its stored
         // deadline has already passed.
-        await requests.keep(
-          ownerPubkey: owner,
-          wrapId: wrap.id,
-          outgoingId: stored.outgoingId,
-          requestBody: stored.requestBody,
-          proofJson: stored.proofJson,
-          expiresAt: stored.expiresAt,
-          ackWatchUntil: 1,
-        );
+        await (db.update(db.dmNotifyRequests)..where(
+              (t) => t.ownerPubkey.equals(owner) & t.wrapId.equals(wrap.id),
+            ))
+            .write(const DmNotifyRequestsCompanion(ackWatchUntil: Value(1)));
 
         // A settle reads the request as not ACKed and holds that read while
         // the ACK lands and is recorded.
@@ -1201,6 +1261,61 @@ void main() {
     });
 
     group('after a restart', () {
+      test(
+        'a restart cannot post after the final attempt was reserved',
+        () async {
+          await receiveTicket(peer, peerTicket);
+          notifyClient.hold = Completer<DmNotifyOutcome>();
+          repository = buildRepository(retryDelays: const []);
+          final sent = await repository.sendMessage(
+            recipientPubkey: peer,
+            content: 'hello',
+          );
+          expect(sent.success, isTrue);
+          await notifyClient.untilRequests(1);
+
+          final restarted = _FakeNotifyClient();
+          await buildRepository(
+            client: restarted,
+            retryDelays: const [],
+          ).resumeRecipientAlerts();
+
+          expect(restarted.requests.length, 0);
+          expect(await requests.find(owner, wrapsTo(peer).single.id), isNull);
+        },
+      );
+
+      test('concurrent resumes can claim the last attempt only once', () async {
+        await receiveTicket(peer, peerTicket);
+        notifyClient.hold = Completer<DmNotifyOutcome>();
+        const delays = [Duration.zero];
+        repository = buildRepository(retryDelays: delays);
+        final sent = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(sent.success, isTrue);
+        await notifyClient.untilRequests(1);
+
+        final winner = _FakeNotifyClient()..hold = Completer<DmNotifyOutcome>();
+        final last = buildRepository(
+          client: winner,
+          retryDelays: delays,
+        ).resumeRecipientAlerts();
+        await winner.untilRequests(1);
+        final competing = _FakeNotifyClient();
+        await buildRepository(
+          client: competing,
+          retryDelays: delays,
+        ).resumeRecipientAlerts();
+        winner.hold!.complete(DmNotifyOutcome.retryable);
+        await last;
+
+        expect(winner.requests.length, 1);
+        expect(competing.requests.length, 0);
+        expect(await requests.find(owner, wrapsTo(peer).single.id), isNull);
+      });
+
       test('a request finalized and ACKed before the process died is sent '
           'with its stored bytes', () async {
         await receiveTicket(peer, peerTicket);
@@ -1270,15 +1385,10 @@ void main() {
         final stored = (await requests.find(owner, wrap.id))!;
         expect(stored.delivered, isTrue);
         // The process died long enough ago for every watch to have ended.
-        await requests.keep(
-          ownerPubkey: owner,
-          wrapId: wrap.id,
-          outgoingId: stored.outgoingId,
-          requestBody: stored.requestBody,
-          proofJson: stored.proofJson,
-          expiresAt: stored.expiresAt,
-          ackWatchUntil: 1,
-        );
+        await (db.update(db.dmNotifyRequests)..where(
+              (t) => t.ownerPubkey.equals(owner) & t.wrapId.equals(wrap.id),
+            ))
+            .write(const DmNotifyRequestsCompanion(ackWatchUntil: Value(1)));
 
         final restartedClient = _FakeNotifyClient();
         final restarted = buildRepository(client: restartedClient);

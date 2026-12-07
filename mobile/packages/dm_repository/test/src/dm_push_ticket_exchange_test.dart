@@ -127,6 +127,7 @@ void main() {
     alertsOn = true;
     followed = {};
     tickets = DmPushTickets(
+      notifyUrl: Uri.parse('https://relay.example.com/notify'),
       dao: db.dmPushTicketsDao,
       conversationsDao: db.conversationsDao,
       outgoingDmsDao: db.outgoingDmsDao,
@@ -199,7 +200,13 @@ void main() {
         expect(issued, isNotNull);
         expect(
           rumor.tags,
-          contains(equals(['dm_push_ticket', issued])),
+          contains(
+            equals([
+              'dm_push_ticket',
+              issued,
+              'https://relay.example.com/notify',
+            ]),
+          ),
         );
       });
 
@@ -220,6 +227,7 @@ void main() {
           ownerPubkey: _owner,
           peerPubkey: _peer,
           direction: DmPushTicketDirection.issued,
+          notifyUrl: 'https://relay.example.com/notify',
           ticket: _ticket,
           updatedAt: _now(),
         );
@@ -361,7 +369,16 @@ void main() {
         final tags = await queuedTags(_peer);
 
         final ticket = (await issued()).single.ticket;
-        expect(tags, contains(equals(['dm_push_ticket', ticket])));
+        expect(
+          tags,
+          contains(
+            equals([
+              'dm_push_ticket',
+              ticket,
+              'https://relay.example.com/notify',
+            ]),
+          ),
+        );
         expect(await tickets.qualifies(_owner, _peer), isTrue);
         await tickets.revokeUnlessQualified(_owner, _peer);
         expect(await db.dmPushTicketsDao.revokedHashes(_owner), isEmpty);
@@ -550,7 +567,7 @@ void main() {
             kind: EventKind.privateDirectMessage,
             tags: [
               ['p', _peer],
-              ['dm_push_ticket', _ticket],
+              ['dm_push_ticket', _ticket, 'https://relay.example.com/notify'],
             ],
           );
 
@@ -744,7 +761,13 @@ void main() {
         expect(rumor['kind'], equals(EventKind.fileMessage));
         expect(
           rumor['tags'],
-          contains(equals(['dm_push_ticket', issued])),
+          contains(
+            equals([
+              'dm_push_ticket',
+              issued,
+              'https://relay.example.com/notify',
+            ]),
+          ),
         );
       });
     });

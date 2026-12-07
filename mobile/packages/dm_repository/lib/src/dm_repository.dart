@@ -7626,12 +7626,12 @@ class DmRepository {
     // without a ticket store, so no await is added.
     final ticket = _pushTickets == null || idempotencyKey != null
         ? null
-        : await _pushTicketFor(owner, recipientPubkey);
+        : await _pushTicketFor(owner, recipientPubkey, generation);
     if (_ingestSessionEnded(owner, generation)) return abandoned;
     final rumorTags = <List<String>>[
       ...additionalTags,
       if (replyToId != null) ['e', replyToId],
-      if (ticket != null) [DmPushTickets.tag, ticket],
+      if (ticket != null) _pushTickets!.ticketTag(ticket),
     ];
     final participants = [owner, recipient]..sort();
     final conversationId = computeConversationId(participants);
@@ -8036,6 +8036,7 @@ class DmRepository {
       return _queuedForDelivery(rumor.id);
     }
     final publishResult = await _sendRumorWithTimeout(
+      generation: generation,
       rumor: rumor,
       recipientPubkey: recipientPubkey,
       notifyOutgoingId: outgoingDao == null ? null : rumor.id,
@@ -9124,6 +9125,7 @@ class DmRepository {
     } else {
       Event? prebuiltOwnCopy;
       final publishResult = await _sendRumorWithTimeout(
+        generation: generation,
         rumor: rumor,
         recipientPubkey: row.recipientPubkey,
         targetRelays: inbox.relays,
@@ -10758,6 +10760,7 @@ class DmRepository {
   /// whose members share one copy (#10016). [withholdSelfWrap] wins when both
   /// are set.
   Future<NIP17SendResult> _sendRumorWithTimeout({
+    required int generation,
     required Event rumor,
     required String recipientPubkey,
     List<String>? targetRelays,
@@ -10771,17 +10774,31 @@ class DmRepository {
     FutureOr<NIP17SendResult?> Function()? publishRefusal,
   }) async {
     final owner = rumor.pubkey;
+    NIP17SendResult? sessionRefusal() {
+      if (!_sendSessionEnded(owner, generation)) return null;
+      return notifyOutgoingId == null
+          ? const NIP17SendResult.failure('Account changed during send')
+          : _queuedForDelivery(notifyOutgoingId);
+    }
+
+    final beforeLookup = sessionRefusal();
+    if (beforeLookup != null) return beforeLookup;
+    final service = _messageService!;
     // No ticket read unless an alert can follow, so a send with alerts off
     // runs exactly as it did before they existed.
     final alerts = _alertsApply(rumor.kind, owner, recipientPubkey);
     final spec = alerts
         ? await _recipientNotifySpec(owner, recipientPubkey)
         : null;
+    final afterLookup = sessionRefusal();
+    if (afterLookup != null) return afterLookup;
     DmNotifyRequest? armed;
     int? ackWatchUntil;
     NIP17SendResult? finished;
     try {
       final result = await _sendRumorBounded(
+        service: service,
+        sessionRefusal: sessionRefusal,
         rumor: rumor,
         recipientPubkey: recipientPubkey,
         targetRelays: targetRelays,
@@ -10801,8 +10818,7 @@ class DmRepository {
               }
             : null,
       );
-      finished = result;
-      return result;
+      finished = sessionRefusal() ?? result;
     } finally {
       final request = armed;
       if (request != null) {
@@ -10818,9 +10834,12 @@ class DmRepository {
         );
       }
     }
+    return sessionRefusal() ?? finished;
   }
 
   Future<NIP17SendResult> _sendRumorBounded({
+    required NIP17MessageService service,
+    required NIP17SendResult? Function() sessionRefusal,
     required Event rumor,
     required String recipientPubkey,
     required List<String>? targetRelays,
@@ -10836,8 +10855,9 @@ class DmRepository {
     required void Function(DmNotifyRequest request, Future<bool> divineAck)?
     onRecipientNotify,
   }) {
-    return _messageService!
+    return service
         .sendRumor(
+          sessionRefusal: sessionRefusal,
           rumorEvent: rumor,
           recipientPubkey: recipientPubkey,
           targetRelays: targetRelays,
@@ -11382,6 +11402,7 @@ class DmRepository {
         final held =
             outgoingDao != null && inbox?.state == DmInboxResolution.unreadable;
         final published = await _sendRumorWithTimeout(
+          generation: generation,
           rumor: groupRumor,
           recipientPubkey: pubkey,
           targetRelays: inbox?.relays,
@@ -12750,10 +12771,6 @@ class DmRepository {
       additionalTags
         ..clear()
         ..addAll(rumor.tags.skip(1).map(List<String>.of));
-    } else if (_pushTickets != null) {
-      final ticket = await _pushTicketFor(owner, recipientPubkey);
-      if (ended()) return accountChanged;
-      if (ticket != null) additionalTags.add([DmPushTickets.tag, ticket]);
     }
 
     // Routed like a text message: to the recipient's kind-10050 inbox, the
@@ -12782,6 +12799,11 @@ class DmRepository {
         ? await _recipientNotifySpec(owner, recipientPubkey)
         : null;
     if (ended()) return accountChanged;
+    if (rumor == null && _pushTickets != null) {
+      final ticket = await _pushTicketFor(owner, recipientPubkey, generation);
+      if (ended()) return accountChanged;
+      if (ticket != null) additionalTags.add(_pushTickets.ticketTag(ticket));
+    }
     final originalRumor = Event(
       owner,
       EventKind.fileMessage,
@@ -14235,11 +14257,17 @@ class DmRepository {
 
   /// The push ticket [owner] gives [recipient], or `null` without a ticket
   /// store. A failure costs the ticket, never the message.
-  Future<String?> _pushTicketFor(String owner, String recipient) async {
+  Future<String?> _pushTicketFor(
+    String owner,
+    String recipient,
+    int generation,
+  ) async {
     final tickets = _pushTickets;
     if (tickets == null) return null;
     try {
-      return await tickets.ticketFor(owner, recipient);
+      final ticket = await tickets.ticketFor(owner, recipient);
+      if (ticket == null || _sendSessionEnded(owner, generation)) return null;
+      return await tickets.mayIssueTo(owner, recipient) ? ticket : null;
     } on Object catch (e) {
       // Only the type, and no crash report: a database error quotes the
       // statement's parameters, the new ticket among them.
@@ -14275,21 +14303,20 @@ class DmRepository {
     String recipient,
   ) async {
     final notify = _notify;
-    final ticket = await _receivedTicketFrom(owner, recipient);
-    if (notify == null || ticket == null) return null;
-    return DmNotifySpec(
-      url: notify.url.toString(),
-      recipientPubkey: recipient,
-      ticket: ticket,
-    );
-  }
-
-  /// The newest ticket [recipient] gave [owner], or `null`.
-  Future<String?> _receivedTicketFrom(String owner, String recipient) async {
     final tickets = _pushTickets;
-    if (tickets == null) return null;
+    if (notify == null || tickets == null) return null;
     try {
-      return await tickets.receivedFrom(owner, recipient);
+      final ticket = await tickets.receivedForNotify(
+        owner,
+        recipient,
+        notify.url,
+      );
+      if (ticket == null) return null;
+      return DmNotifySpec(
+        url: notify.url.toString(),
+        recipientPubkey: recipient,
+        ticket: ticket,
+      );
     } on Object catch (e) {
       // Only the type, and no crash report: a database error can quote the
       // ticket it read.
@@ -14553,7 +14580,12 @@ class DmRepository {
       // The same account can open this database in another environment.
       // Keep the request for its signed endpoint without posting its ticket.
       if (!request.authorizesUrl(notify.url)) return;
-      final attempt = await dao.recordAttempt(owner, wrapId);
+      final attempts = _alertRetryDelays.length + 1;
+      final attempt = await dao.reserveAttempt(
+        owner,
+        wrapId,
+        maxAttempts: attempts,
+      );
       if (attempt == null || !_notifySessionLive(owner)) return;
       switch (notify.status()) {
         case DmNotifyStatus.disabled:
@@ -14564,7 +14596,6 @@ class DmRepository {
         case DmNotifyStatus.enabled:
           break;
       }
-      final attempts = _alertRetryDelays.length + 1;
       final outcome = await notify.client.send(
         url: notify.url,
         body: request.body,
@@ -14698,7 +14729,7 @@ class DmRepository {
   /// Hands [owner]'s DM push ticket over to the contacts
   /// [DmPushTickets.planHandoffs] names, each in a hidden gift-wrapped
   /// kind-30078 rumor with an empty content and the tags
-  /// [DmPushTickets.handoffTags], and returns how many were queued.
+  /// [DmPushTickets.ticketTag], and returns how many were queued.
   ///
   /// Each handoff is a durable row in the outgoing queue, with a recipient
   /// wrap and a self-wrap, no NIP-04 fallback and no idempotency key. It is
@@ -14850,7 +14881,7 @@ class DmRepository {
   /// changed, or listening stopped, both of which bump the generation. Not
   /// tied to [stopListening]'s flag, which an account switch also sets until
   /// the next account starts listening: its handoffs need not wait for that.
-  bool _handoffSessionEnded(String account, int generation) =>
+  bool _sendSessionEnded(String account, int generation) =>
       _userPubkey != account || _resetGeneration != generation;
 
   Future<int> _runTicketHandoffs(String owner, int generation) async {
@@ -14867,7 +14898,7 @@ class DmRepository {
       return 0;
     }
     final account = _userPubkey;
-    bool ended() => _handoffSessionEnded(account, generation);
+    bool ended() => _sendSessionEnded(account, generation);
     try {
       final inFlight = <String>{};
       for (final row in await dao.getAllForOwner(account)) {
@@ -14903,13 +14934,18 @@ class DmRepository {
       var queued = 0;
       for (final target in plan.targets) {
         if (ended() || _ticketHandoffsEnabled() != true) break;
-        final ticket = await _pushTicketFor(account, target.peer);
-        if (ticket == null || ended()) continue;
+        final ticket = await _pushTicketFor(account, target.peer, generation);
+        if (ticket == null || ended() || _ticketHandoffsEnabled() != true) {
+          continue;
+        }
         final rumor = service.buildRumor(
           recipientPubkey: target.peer,
           content: '',
           eventKind: EventKind.appSpecificData,
-          additionalTags: DmPushTickets.handoffTags(ticket),
+          additionalTags: [
+            ['d', DmPushTickets.handoffDTag],
+            tickets.ticketTag(ticket),
+          ],
         );
         final row = OutgoingDm(
           id: rumor.id,
@@ -14961,9 +14997,9 @@ class DmRepository {
   /// can move an anchor later. Plan the timer from that recorded state.
   Future<void> _replanHandoffRerun(String owner, int generation) async {
     final tickets = _pushTickets;
-    if (tickets == null || _handoffSessionEnded(owner, generation)) return;
+    if (tickets == null || _sendSessionEnded(owner, generation)) return;
     final plan = await tickets.planHandoffs(owner);
-    if (_handoffSessionEnded(owner, generation)) return;
+    if (_sendSessionEnded(owner, generation)) return;
     _scheduleHandoffRerun(owner, plan.nextDueAt, complete: plan.complete);
   }
 
@@ -15084,7 +15120,7 @@ class DmRepository {
   }) async {
     final account = row.ownerPubkey;
     final generation = _resetGeneration;
-    bool ended() => _handoffSessionEnded(account, generation);
+    bool ended() => _sendSessionEnded(account, generation);
     try {
       final tickets = _pushTickets;
       Event? rumor;
@@ -15140,6 +15176,7 @@ class DmRepository {
         );
       }
       final result = await _sendRumorWithTimeout(
+        generation: generation,
         rumor: rumor,
         recipientPubkey: peer,
         targetRelays: inbox.relays,

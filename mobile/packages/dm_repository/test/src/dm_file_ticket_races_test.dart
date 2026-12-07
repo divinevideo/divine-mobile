@@ -57,15 +57,16 @@ class _Tickets extends DmPushTickets {
     required super.outgoingDmsDao,
     required super.hiddenPeers,
     required super.mayIssue,
+    required super.notifyUrl,
     required this.beforeReceived,
   });
 
   final Future<void> Function() beforeReceived;
 
   @override
-  Future<String?> receivedFrom(String owner, String peer) async {
+  Future<String?> receivedForNotify(String owner, String peer, Uri url) async {
     await beforeReceived();
-    return super.receivedFrom(owner, peer);
+    return super.receivedForNotify(owner, peer, url);
   }
 }
 
@@ -195,6 +196,7 @@ void main() {
           PublishSuccess(event: invocation.positionalArguments.first as Event),
     );
     tickets = _Tickets(
+      notifyUrl: Uri.parse('https://relay.example.com/notify'),
       dao: db.dmPushTicketsDao,
       conversationsDao: db.conversationsDao,
       outgoingDmsDao: db.outgoingDmsDao,
@@ -235,6 +237,34 @@ void main() {
     signer: LocalNostrSigner(_otherSecret),
     messageService: serviceFor(_otherSecret),
   );
+
+  group('account switch during recipient ticket lookup', () {
+    for (final group in [false, true]) {
+      test(
+        'refuses a ${group ? 'group' : 'text'} send before wrapping',
+        () async {
+          notifyGate = Completer<void>();
+          final sending = group
+              ? repository.sendGroupMessage(
+                  recipientPubkeys: [_peer, _other],
+                  content: 'hello',
+                )
+              : repository
+                    .sendMessage(
+                      recipientPubkey: _peer,
+                      content: 'hello',
+                    )
+                    .then((result) => [result]);
+          await notifyEntered.future;
+          switchAccount();
+          notifyGate!.complete();
+          await sending;
+
+          expect(published, isEmpty);
+        },
+      );
+    }
+  });
 
   group('sendFileMessage account and ticket identity', () {
     test(
@@ -387,6 +417,27 @@ void main() {
       }
       expect(published, hasLength(1));
     });
+
+    test(
+      'a new file omits its ticket if consent ends during inbox lookup',
+      () async {
+        inboxGate = Completer<void>();
+        final sending = repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+        );
+        await inboxEntered.future;
+        alertsOn = false;
+        inboxGate!.complete();
+
+        expect((await sending).success, isTrue);
+        expect(
+          DmPushTickets.ticketIn(await _open(published.single)) == null,
+          isTrue,
+        );
+      },
+    );
 
     test('a retry keeps the rumor when ticket consent changes', () async {
       final reported = <int>[];

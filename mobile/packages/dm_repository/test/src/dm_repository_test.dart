@@ -1185,6 +1185,7 @@ void main() {
     ) {
       when(
         () => mockMessageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -1480,6 +1481,7 @@ void main() {
         expect(result.success, isTrue);
         verify(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             recipientPubkey: _validPubkeyA,
             targetRelays: any(named: 'targetRelays'),
@@ -1524,6 +1526,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: _validPubkeyB,
                     targetRelays: any(named: 'targetRelays'),
@@ -1565,6 +1568,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: _validPubkeyB,
                     targetRelays: any(named: 'targetRelays'),
@@ -1616,6 +1620,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: _validPubkeyB,
                     targetRelays: any(named: 'targetRelays'),
@@ -1668,6 +1673,7 @@ void main() {
 
         final rumors = verify(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: captureAny(named: 'rumorEvent'),
             recipientPubkey: _validPubkeyB,
             targetRelays: any(named: 'targetRelays'),
@@ -2243,6 +2249,7 @@ void main() {
         expect(results.first.error, contains('refused'));
         verifyNever(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             recipientPubkey: any(named: 'recipientPubkey'),
             targetRelays: any(named: 'targetRelays'),
@@ -2319,6 +2326,7 @@ void main() {
           // Nothing delivered — not even to the approved participant.
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -18362,6 +18370,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: moderationPubkey,
               targetRelays: any(named: 'targetRelays'),
@@ -18604,6 +18613,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: externalUserPubkey,
               targetRelays: any(named: 'targetRelays'),
@@ -20468,6 +20478,7 @@ void main() {
           // Verify both NIP-17 and NIP-04 were called
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -20543,6 +20554,7 @@ void main() {
           // The gift wrap still goes out.
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -20635,6 +20647,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27099,6 +27112,7 @@ void main() {
         final rumorEvent =
             verify(
                   () => mockMessageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: any(named: 'recipientPubkey'),
                     targetRelays: any(named: 'targetRelays'),
@@ -27205,6 +27219,7 @@ void main() {
           // Verify sent to each recipient
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27364,6 +27379,7 @@ void main() {
           // other recipient's p-tag).
           final sentRumors = verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: captureAny(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27546,6 +27562,7 @@ void main() {
 
           final sentRumors = verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: captureAny(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -27606,6 +27623,7 @@ void main() {
 
           final sentRumors = verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: captureAny(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -28601,6 +28619,7 @@ void main() {
           verifyNever(() => mockOutgoingDmsDao.enqueue(any()));
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -30044,6 +30063,7 @@ void main() {
           for (final recipient in [_validPubkeyB, _validPubkeyC]) {
             verify(
               () => mockMessageService.sendRumor(
+                sessionRefusal: any(named: 'sessionRefusal'),
                 rumorEvent: any(named: 'rumorEvent'),
                 recipientPubkey: recipient,
                 targetRelays: ['wss://inbox.example'],
@@ -30073,6 +30093,7 @@ void main() {
         final handedOver = <String, bool>{};
         when(
           () => mockMessageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             recipientPubkey: any(named: 'recipientPubkey'),
             targetRelays: any(named: 'targetRelays'),
@@ -30507,6 +30528,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -30618,6 +30640,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -32018,6 +32041,7 @@ void main() {
           // primitives are never called.
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -32802,6 +32826,7 @@ void main() {
           // Only the gated first attempt ever reached the publish primitive.
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -32820,6 +32845,7 @@ void main() {
           final _ = await repository.recoverFullSend(rumorId: _rumorEventId);
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -33602,6 +33628,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: _validPubkeyB,
               targetRelays: ['wss://inbox.example'],
@@ -33639,6 +33666,7 @@ void main() {
 
           verify(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: _validPubkeyB,
               targetRelays: any(named: 'targetRelays', that: isNull),
@@ -33916,6 +33944,7 @@ void main() {
           // Critical invariant: no recipient publish on this branch.
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -33978,6 +34007,7 @@ void main() {
           );
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -34055,6 +34085,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),

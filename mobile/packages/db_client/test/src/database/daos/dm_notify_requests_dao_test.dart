@@ -24,6 +24,22 @@ void main() {
 
   tearDown(() => database.close());
 
+  Future<void> enqueue(String id, String account) =>
+      database.outgoingDmsDao.enqueue(
+        OutgoingDm(
+          id: id,
+          conversationId: 'conversation',
+          recipientPubkey: 'e' * 64,
+          content: 'hi',
+          createdAt: 1,
+          rumorEventJson: '{}',
+          recipientWrapStatus: OutgoingWrapStatus.pending,
+          selfWrapStatus: OutgoingWrapStatus.pending,
+          queuedAt: DateTime.utc(2026),
+          ownerPubkey: account,
+        ),
+      );
+
   Future<void> keep({
     String ownerPubkey = '',
     String? wrapId,
@@ -31,15 +47,22 @@ void main() {
     String? outgoing = outgoingId,
     int expiresAt = 1000,
     bool acked = false,
-  }) => dao.keep(
-    ownerPubkey: ownerPubkey.isEmpty ? owner : ownerPubkey,
-    wrapId: wrapId ?? wrap,
-    outgoingId: outgoing,
-    requestBody: requestBody,
-    proofJson: proof,
-    expiresAt: expiresAt,
-    acked: acked,
-  );
+  }) async {
+    final account = ownerPubkey.isEmpty ? owner : ownerPubkey;
+    final parent = outgoing == null || account == owner
+        ? outgoing
+        : '$outgoing-$account';
+    if (parent != null) await enqueue(parent, account);
+    await dao.keep(
+      ownerPubkey: account,
+      wrapId: wrapId ?? wrap,
+      outgoingId: parent,
+      requestBody: requestBody,
+      proofJson: proof,
+      expiresAt: expiresAt,
+      acked: acked,
+    );
+  }
 
   Future<void> delivered({
     String ownerPubkey = '',
@@ -169,16 +192,22 @@ void main() {
       });
     });
 
-    group('recordAttempt', () {
+    group('reserveAttempt', () {
       test('counts each attempt', () async {
         await delivered(acked: true);
 
-        expect(await dao.recordAttempt(owner, wrap), equals(1));
-        expect(await dao.recordAttempt(owner, wrap), equals(2));
+        expect(
+          await dao.reserveAttempt(owner, wrap, maxAttempts: 2),
+          equals(1),
+        );
+        expect(
+          await dao.reserveAttempt(owner, wrap, maxAttempts: 2),
+          equals(2),
+        );
       });
 
       test('counts nothing for a request that is gone', () async {
-        expect(await dao.recordAttempt(owner, wrap), isNull);
+        expect(await dao.reserveAttempt(owner, wrap, maxAttempts: 2), isNull);
       });
     });
 
@@ -223,6 +252,7 @@ void main() {
 
     group('ack watch deadline', () {
       test('is stored with the request and moved by a later watch', () async {
+        await enqueue(outgoingId, owner);
         await dao.keep(
           ownerPubkey: owner,
           wrapId: wrap,
@@ -255,10 +285,47 @@ void main() {
     });
 
     group('queued DM deletes', () {
+      test('a retained cancelled parent drops its credentials and refuses '
+          'credentials from a late publish', () async {
+        await keep();
+        expect(await dao.find(owner, wrap) != null, isTrue);
+        expect(
+          await database.outgoingDmsDao.markRecipientCancelled(outgoingId),
+          isTrue,
+        );
+        expect(await dao.find(owner, wrap) == null, isTrue);
+
+        await dao.keep(
+          ownerPubkey: owner,
+          wrapId: secondWrap,
+          outgoingId: outgoingId,
+          requestBody: body,
+          proofJson: proof,
+          expiresAt: 1000,
+        );
+        expect(await dao.find(owner, secondWrap) == null, isTrue);
+      });
+
+      test(
+        'requires the queued parent to belong to the sending account',
+        () async {
+          await enqueue(outgoingId, otherOwner);
+          await dao.keep(
+            ownerPubkey: owner,
+            wrapId: wrap,
+            outgoingId: outgoingId,
+            requestBody: body,
+            proofJson: proof,
+            expiresAt: 1000,
+          );
+          expect(await dao.find(owner, wrap) == null, isTrue);
+        },
+      );
+
       test('deleting a queued DM drops its undelivered request, whichever '
           'account owns it', () async {
         await keep(ownerPubkey: otherOwner);
-        await database.outgoingDmsDao.deleteById(outgoingId);
+        await database.outgoingDmsDao.deleteById('$outgoingId-$otherOwner');
 
         expect(await dao.find(otherOwner, wrap), isNull);
       });
@@ -272,20 +339,6 @@ void main() {
 
       test('deleting a conversation, or every row of an account, drops its '
           'queued requests', () async {
-        await database.outgoingDmsDao.enqueue(
-          OutgoingDm(
-            id: outgoingId,
-            conversationId: 'conversation',
-            recipientPubkey: 'e' * 64,
-            content: 'hi',
-            createdAt: 1,
-            rumorEventJson: '{}',
-            recipientWrapStatus: OutgoingWrapStatus.pending,
-            selfWrapStatus: OutgoingWrapStatus.pending,
-            queuedAt: DateTime.utc(2026),
-            ownerPubkey: owner,
-          ),
-        );
         await keep();
         await database.outgoingDmsDao.deleteForConversation(
           conversationId: 'conversation',

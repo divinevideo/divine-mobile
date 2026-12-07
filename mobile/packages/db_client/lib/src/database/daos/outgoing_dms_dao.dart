@@ -434,6 +434,20 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
       t.id.equals(id) &
       t.recipientWrapStatus.equals(OutgoingWrapStatus.cancelled.name).not();
 
+  /// Whether this account still owns an unstopped delivery for [id].
+  Future<bool> hasLiveParent({
+    required String id,
+    required String ownerPubkey,
+  }) async {
+    final query = selectOnly(outgoingDms)
+      ..addColumns([outgoingDms.id])
+      ..where(
+        _unstopped(outgoingDms, id) &
+            outgoingDms.ownerPubkey.equals(ownerPubkey),
+      );
+    return await query.getSingleOrNull() != null;
+  }
+
   /// Update the recipient gift-wrap status for [id]. Pass [eventId] when
   /// transitioning to [OutgoingWrapStatus.sent] so the published id is
   /// recorded for downstream debugging, or with the row's current status to
@@ -497,7 +511,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
   /// Only a delivery still in progress can be stopped: the write applies while
   /// the recipient wrap is `pending` or `failed`, and returns `false` for a
   /// member the wrap already reached and for a policy refusal.
-  Future<bool> markRecipientCancelled(String id) async {
+  Future<bool> markRecipientCancelled(String id) => transaction(() async {
     final rows =
         await (update(outgoingDms)..where(
               (t) =>
@@ -513,8 +527,10 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
                 selfWrapStatus: Value(OutgoingWrapStatus.cancelled.name),
               ),
             );
-    return rows > 0;
-  }
+    if (rows == 0) return false;
+    await attachedDatabase.dmNotifyRequestsDao.discardKept(id);
+    return true;
+  });
 
   /// Update the self-addressed gift-wrap status for [id]. Same per-wrap
   /// error semantics as [markRecipientWrapStatus] — [lastError] writes to

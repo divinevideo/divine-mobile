@@ -924,6 +924,7 @@ void main() {
       holdPublish = null;
       onRecipientWrapBuild = null;
       tickets = DmPushTickets(
+        notifyUrl: Uri.parse('https://relay.example.com/notify'),
         dao: db.dmPushTicketsDao,
         conversationsDao: db.conversationsDao,
         outgoingDmsDao: db.outgoingDmsDao,
@@ -1064,7 +1065,10 @@ void main() {
         recipientPubkey: _peer,
         content: '',
         eventKind: EventKind.appSpecificData,
-        additionalTags: DmPushTickets.handoffTags(ticket),
+        additionalTags: [
+          ['d', DmPushTickets.handoffDTag],
+          tickets.ticketTag(ticket),
+        ],
       );
       final dao = db.outgoingDmsDao;
       await dao.enqueue(
@@ -1120,6 +1124,7 @@ void main() {
       });
       when(
         () => service.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -1197,7 +1202,7 @@ void main() {
           equals([
             ['p', _peer],
             ['d', DmPushTickets.handoffDTag],
-            ['dm_push_ticket', issued],
+            ['dm_push_ticket', issued, 'https://relay.example.com/notify'],
           ]),
         );
         final selfCopy = await _open(wrapsTo(_owner).single, _ownerSecret);
@@ -1218,6 +1223,7 @@ void main() {
           ownerPubkey: _owner,
           peerPubkey: _peer,
           direction: DmPushTicketDirection.received,
+          notifyUrl: 'https://relay.example.com/notify',
           ticket: _ticket,
           updatedAt: _realNow(),
         );

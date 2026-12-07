@@ -51,6 +51,7 @@ class _WireRecordingMessageService extends NIP17MessageService {
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
     FutureOr<NIP17SendResult?> Function()? publishRefusal,
+    NIP17SendResult? Function()? sessionRefusal,
     DmNotifySpec? recipientNotify,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyRelayUrl,

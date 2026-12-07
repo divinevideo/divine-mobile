@@ -96,6 +96,7 @@ void main() {
       when(() => messageService.canSendTo(any())).thenAnswer((_) async => true);
       when(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -183,6 +184,7 @@ void main() {
         final captured =
             verify(
                   () => messageService.sendRumor(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     rumorEvent: captureAny(named: 'rumorEvent'),
                     recipientPubkey: any(named: 'recipientPubkey'),
                     targetRelays: any(named: 'targetRelays'),

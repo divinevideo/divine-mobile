@@ -409,6 +409,7 @@ class NIP17MessageService {
     required Event rumorEvent,
     required String recipientPubkey,
     DmNotifySpec? notify,
+    NIP17SendResult? Function()? sessionRefusal,
   }) async {
     final signer = _signer;
     if (signer is IsolateDecryptSigner && signer.canDecryptInIsolate) {
@@ -494,6 +495,7 @@ class NIP17MessageService {
     // build only the recipient wrap. The self-wrap is built lazily by
     // _publishSelfWrap after the recipient publish confirms delivery — avoids
     // an extra signing round-trip for remote signers when the publish fails.
+    if (sessionRefusal?.call() != null) return (null, null, null);
     final (wrap, request) = await _buildWrapWithProof(
       nostr: nostr,
       rumorEvent: rumorEvent,
@@ -878,6 +880,9 @@ class NIP17MessageService {
   /// sent again. Only a message or file rumor to someone other than the
   /// sender gets one.
   ///
+  /// [sessionRefusal] checks the originating account after asynchronous
+  /// preflight and wrap building, before signing or publishing can proceed.
+  ///
   /// When the recipient wrap has a request, [onRecipientNotify] receives it
   /// just before the wrap is published, with whether [notifyRelayUrl]
   /// answers `OK true` for it within [dmNotifyAckWindow]. That watch runs on
@@ -896,6 +901,7 @@ class NIP17MessageService {
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
     FutureOr<NIP17SendResult?> Function()? publishRefusal,
+    NIP17SendResult? Function()? sessionRefusal,
     DmNotifySpec? recipientNotify,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyRelayUrl,
@@ -912,6 +918,7 @@ class NIP17MessageService {
     try {
       // Send gate (#176) and offline fail-fast: see [preSendRefusal].
       final refusal = await preSendRefusal(recipientPubkey);
+      if (sessionRefusal?.call() case final ended?) return ended;
       if (refusal != null) return refusal;
 
       Log.info(
@@ -951,6 +958,7 @@ class NIP17MessageService {
         );
       }
 
+      if (sessionRefusal?.call() case final ended?) return ended;
       Log.debug(
         'Wrapping kind ${rumorEvent.kind} rumor event',
         category: LogCategory.system,
@@ -972,6 +980,7 @@ class NIP17MessageService {
       var recipientWrapBuildTimedOut = false;
       Future<(Event?, Event?, DmNotifyRequest?)> buildWraps() {
         final build = _buildBothWraps(
+          sessionRefusal: sessionRefusal,
           nostr: nostr,
           rumorEvent: rumorEvent,
           recipientPubkey: recipientPubkey,
@@ -1010,6 +1019,7 @@ class NIP17MessageService {
                   : null,
             )
           : await buildWraps();
+      if (sessionRefusal?.call() case final ended?) return ended;
       final (giftWrapEvent, prebuiltSelfWrap, notifyRequest) = wraps;
 
       if (giftWrapEvent == null) {
@@ -1035,6 +1045,7 @@ class NIP17MessageService {
       final refused = policyCheck is Future<NIP17SendResult?>
           ? await policyCheck
           : policyCheck;
+      if (sessionRefusal?.call() case final ended?) return ended;
       if (refused != null) return refused;
 
       if (notifyRequest != null && onRecipientNotify != null) {
@@ -1068,6 +1079,7 @@ class NIP17MessageService {
                 timeout: _recipientOkConfirmTimeout,
               );
 
+        if (sessionRefusal?.call() case final ended?) return ended;
         // Classify the outcome BEFORE deciding on the self-wrap. Only an OK on
         // the intended route is delivery: a filtered explicit target falls
         // back to the client's pool. Otherwise:
@@ -1216,6 +1228,7 @@ class NIP17MessageService {
             )
           : await _nostrService.publishEvent(giftWrapEvent);
 
+      if (sessionRefusal?.call() case final ended?) return ended;
       if (sentEvent is! PublishSuccess) {
         const errorMsg = 'Message publish failed to relays';
         Log.error(

@@ -210,6 +210,7 @@ Future<_Harness> _harness({
   );
   when(
     () => messageService.sendRumor(
+      sessionRefusal: any(named: 'sessionRefusal'),
       rumorEvent: any(named: 'rumorEvent'),
       recipientPubkey: any(named: 'recipientPubkey'),
       targetRelays: any(named: 'targetRelays'),

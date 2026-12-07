@@ -35,6 +35,14 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
     int? ackWatchUntil,
   }) => transaction(() async {
     if (outgoingId != null) {
+      // The queue key identifies the rumor (and the recipient for groups).
+      // Serialize this read and insert with the parent's cancellation.
+      if (!await attachedDatabase.outgoingDmsDao.hasLiveParent(
+        id: outgoingId,
+        ownerPubkey: ownerPubkey,
+      )) {
+        return;
+      }
       await (delete(dmNotifyRequests)..where(
             (t) =>
                 t.ownerPubkey.equals(ownerPubkey) &
@@ -105,19 +113,26 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
           ))
           .get();
 
-  /// Counts one more post of [wrapId]'s request and returns the new count,
-  /// or `null` when the request is gone.
-  Future<int?> recordAttempt(String ownerPubkey, String wrapId) =>
-      transaction(() async {
-        final row = await find(ownerPubkey, wrapId);
-        if (row == null) return null;
-        final attempts = row.attempts + 1;
-        await _whereWrap(
-          ownerPubkey,
-          wrapId,
-        ).write(DmNotifyRequestsCompanion(attempts: Value(attempts)));
-        return attempts;
-      });
+  /// Reserves one of [maxAttempts] HTTP attempts before the caller posts.
+  /// A process that dies after reserving still consumes that attempt.
+  Future<int?> reserveAttempt(
+    String ownerPubkey,
+    String wrapId, {
+    required int maxAttempts,
+  }) => transaction(() async {
+    final row = await find(ownerPubkey, wrapId);
+    if (row == null || !row.delivered || !row.divineAcked) return null;
+    if (row.attempts >= maxAttempts) {
+      await remove(ownerPubkey, wrapId);
+      return null;
+    }
+    final attempts = row.attempts + 1;
+    await _whereWrap(
+      ownerPubkey,
+      wrapId,
+    ).write(DmNotifyRequestsCompanion(attempts: Value(attempts)));
+    return attempts;
+  });
 
   /// Deletes [wrapId]'s request.
   Future<void> remove(String ownerPubkey, String wrapId) =>
