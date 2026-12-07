@@ -303,6 +303,20 @@ void main() {
           equals([(title: _l10n.yearInReviewTitle, caption: 'Best year yet')]),
         );
       });
+
+      testWidgets('gives the caption a multiline keyboard with a return key', (
+        tester,
+      ) async {
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([_video(1)])));
+        await _makeRecap(tester);
+
+        await _tapButton(tester, _l10n.yearInReviewPost);
+
+        final caption = tester.widget<TextField>(find.byType(TextField));
+        expect(caption.keyboardType, equals(TextInputType.multiline));
+        expect(caption.textInputAction, equals(TextInputAction.newline));
+      });
     });
 
     group('omitted clips', () {
