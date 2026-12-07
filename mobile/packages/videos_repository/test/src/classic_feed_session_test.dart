@@ -81,13 +81,15 @@ void main() {
                 : 2,
           ),
         );
-        if (change == 'removal')
+        if (change == 'removal') {
           expect(
             session.state.videos.map((v) => v.id),
             isNot(contains(_id(1))),
           );
-        if (change == 'revision')
+        }
+        if (change == 'revision') {
           expect(session.state.videos, contains(edited));
+        }
       });
     }
 

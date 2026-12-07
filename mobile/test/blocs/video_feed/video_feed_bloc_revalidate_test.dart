@@ -38,6 +38,8 @@ class _MockFeedTuningRepository extends Mock implements FeedTuningRepository {}
 
 class _MockHomeFeedCache extends Mock implements HomeFeedCache {}
 
+String _id(int value) => value.toRadixString(16).padLeft(64, '0');
+
 VideoEvent _video(String id) => VideoEvent(
   id: id,
   pubkey: '0000000000000000000000000000000000000000000000000000000000000000',
@@ -139,8 +141,8 @@ void main() {
       test('mixes tutorials through archive Home pagination only', () async {
         final tutorial = _video('a' * 64);
         final nextTutorial = _video('b' * 64);
-        final first = List.generate(5, (index) => _video('classic-$index'));
-        final next = List.generate(5, (index) => _video('next-$index'));
+        final first = List.generate(5, (index) => _video(_id(index + 1)));
+        final next = List.generate(5, (index) => _video(_id(index + 11)));
         when(
           () => videosRepository.getClassicVideos(
             cursor: any(named: 'cursor'),
@@ -196,12 +198,141 @@ void main() {
         bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
         await entered.future;
         blocked = true;
-        bloc.add(VideoFeedBlocklistChanged(blockedPubkey: _video('c').pubkey));
+        bloc.add(VideoFeedBlocklistChanged(blockedPubkey: _id(0)));
         await pumpEventQueue();
         ready.complete();
         await pumpEventQueue();
         expect(bloc.state.videos, isEmpty);
       });
+
+      test(
+        'spaces tutorials after the retained archive cache prefix',
+        () async {
+          final cached = [_video(_id(1)), _video(_id(2))];
+          final fresh = List.generate(5, (i) => _video(_id(i + 10)));
+          final tutorial = _video('a' * 64);
+          when(
+            () => homeFeedCache.readVideos(
+              pubkey: any(named: 'pubkey'),
+              mode: any(named: 'mode'),
+            ),
+          ).thenAnswer((_) async => cached);
+          when(
+            () => videosRepository.getClassicVideos(
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              archiveOnly: true,
+            ),
+          ).thenAnswer((_) async => HomeFeedResult(videos: fresh));
+          final mixer = TutorialFeedMixer(
+            isEnabled: () => true,
+            isTutorial: (v) => v.id == tutorial.id,
+            loadTutorials: () async => [tutorial],
+          );
+          final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+          await pumpEventQueue();
+          expect(bloc.state.videos, [
+            ...cached,
+            ...fresh.take(3),
+            tutorial,
+            ...fresh.skip(3),
+          ]);
+        },
+      );
+
+      test(
+        'keeps playback and spacing when navigating during tutorial loading',
+        () async {
+          final cached = List.generate(4, (i) => _video(_id(i + 1)));
+          final fresh = List.generate(5, (i) => _video(_id(i + 10)));
+          final tutorial = _video('a' * 64);
+          final entered = Completer<void>();
+          final ready = Completer<List<VideoEvent>>();
+          when(
+            () => homeFeedCache.readVideos(
+              pubkey: any(named: 'pubkey'),
+              mode: any(named: 'mode'),
+            ),
+          ).thenAnswer((_) async => cached);
+          when(
+            () => videosRepository.getClassicVideos(
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              archiveOnly: true,
+            ),
+          ).thenAnswer((_) async => HomeFeedResult(videos: fresh));
+          final mixer = TutorialFeedMixer(
+            isEnabled: () => true,
+            isTutorial: (v) => v.id == tutorial.id,
+            loadTutorials: () {
+              if (!entered.isCompleted) entered.complete();
+              return ready.future;
+            },
+          );
+          final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+          await entered.future;
+          bloc.add(const VideoFeedActiveIndexChanged(2));
+          await pumpEventQueue();
+          ready.complete([tutorial]);
+          await pumpEventQueue();
+          expect(bloc.state.videos, [
+            ...cached,
+            fresh.first,
+            tutorial,
+            ...fresh.skip(1),
+          ]);
+          expect(bloc.state.videos[bloc.state.currentIndex], cached[2]);
+        },
+      );
+
+      test(
+        'spaces tutorials on cursorless append after a failed cache refresh',
+        () async {
+          final cached = [_video(_id(1)), _video(_id(2))];
+          final fresh = List.generate(5, (i) => _video(_id(i + 10)));
+          final tutorial = _video('a' * 64);
+          var reads = 0;
+          when(
+            () => homeFeedCache.readVideos(
+              pubkey: any(named: 'pubkey'),
+              mode: any(named: 'mode'),
+            ),
+          ).thenAnswer((_) async => cached);
+          when(
+            () => videosRepository.getClassicVideos(
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              archiveOnly: true,
+            ),
+          ).thenAnswer((_) async {
+            if (++reads == 1) throw StateError('fresh page unavailable');
+            return HomeFeedResult(videos: fresh, hasMore: false);
+          });
+          final mixer = TutorialFeedMixer(
+            isEnabled: () => true,
+            isTutorial: (v) => v.id == tutorial.id,
+            loadTutorials: () async => [tutorial],
+          );
+          final bloc = buildBloc(decorateClassicPage: mixer.decorate);
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+          await pumpEventQueue();
+          expect(bloc.state.videos, cached);
+          expect(bloc.state.paginationCursor, isNull);
+          bloc.add(const VideoFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(bloc.state.videos, [
+            ...cached,
+            ...fresh.take(3),
+            tutorial,
+            ...fresh.skip(3),
+          ]);
+        },
+      );
 
       test('Home tab return reopens New even after a recent load', () async {
         final watched = _video('a' * 64).copyWith(createdAt: 2000);

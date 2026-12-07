@@ -37,6 +37,8 @@ part 'video_feed_state.dart';
 const _defaultAutoRefreshMinInterval = Duration(minutes: 10);
 const _maxForYouPagesPerLoad = 3;
 
+enum _ClassicPageMerge { replace, splice, append }
+
 /// Enriches REST-sourced videos with their full Nostr tag set.
 ///
 /// Injected so [VideoFeedBloc] stays decoupled from relay clients while still
@@ -1303,6 +1305,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
                   : null,
               paginationCursor: usesCursor ? state.paginationCursor : null,
               paginationGeneration: paginationGeneration,
+              classicMerge: _ClassicPageMerge.append,
             );
       if (!_canEmitForSource(source, emit) ||
           paginationGeneration != _paginationGeneration) {
@@ -2259,6 +2262,9 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
               source,
               skipCache: skipCache,
               revalidate: revalidate,
+              classicMerge: servedCache || preserveCurrentVideo
+                  ? _ClassicPageMerge.splice
+                  : _ClassicPageMerge.replace,
             );
       if (!canEmit()) return;
 
@@ -2273,7 +2279,12 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
         fetchedClassicSession = _classicSession;
         result = fetchedClassicSession != null
             ? await fetchedClassicSession.loadInitial(refresh: skipCache)
-            : await _fetchClassicPage(skipCache: skipCache);
+            : await _fetchClassicPage(
+                skipCache: skipCache,
+                merge: servedCache || preserveCurrentVideo
+                    ? _ClassicPageMerge.splice
+                    : _ClassicPageMerge.replace,
+              );
         if (!canEmit()) return;
       }
 
@@ -2598,6 +2609,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     bool skipCache = false,
     bool revalidate = false,
     int? paginationGeneration,
+    _ClassicPageMerge classicMerge = _ClassicPageMerge.replace,
   }) => switch (source.type) {
     VideoFeedSourceType.forYou =>
       paginationCursor == null
@@ -2654,12 +2666,14 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     VideoFeedSourceType.classic => _fetchClassicPage(
       cursor: paginationCursor,
       skipCache: skipCache,
+      merge: classicMerge,
     ),
   };
 
   Future<HomeFeedResult> _fetchClassicPage({
     String? cursor,
     bool skipCache = false,
+    _ClassicPageMerge merge = _ClassicPageMerge.replace,
   }) async {
     final page = await _videosRepository.getClassicVideos(
       cursor: cursor,
@@ -2668,13 +2682,26 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     );
     final decorate = _decorateClassicPage;
     if (decorate == null) return page;
-    final decorated = await decorate(
-      page,
-      cursor == null ? const [] : state.videos,
-    );
-    return decorated.withVideos(
-      _removalRepository.applyContentPreferences(decorated.videos),
-    );
+    while (true) {
+      final existing = state.videos;
+      final currentIndex = state.currentIndex;
+      final prefix = switch (merge) {
+        _ClassicPageMerge.replace => const <VideoEvent>[],
+        _ClassicPageMerge.splice => _resumeManager.prefixForSplice(
+          existing: existing,
+          currentIndex: currentIndex,
+        ),
+        _ClassicPageMerge.append => existing,
+      };
+      final decorated = await decorate(page, prefix);
+      if (!identical(existing, state.videos) ||
+          currentIndex != state.currentIndex) {
+        continue;
+      }
+      return decorated.withVideos(
+        _removalRepository.applyContentPreferences(decorated.videos),
+      );
+    }
   }
 
   Future<HomeFeedResult> _fetchHashtagVideos(
