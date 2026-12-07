@@ -966,7 +966,7 @@ class NotificationPreferencesService {
         return false;
       }
       final latest = await loadPreferences();
-      if (!isCurrent()) return false;
+      if (!isCurrent() || !_isTicketRestricted(pubkey)) return false;
       return dmTickets.publish(pubkey, latest, (
         active: <String>{},
         revoked: null,
