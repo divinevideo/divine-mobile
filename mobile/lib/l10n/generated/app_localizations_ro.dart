@@ -18625,4 +18625,164 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'temă mod întunecat mod luminos culori';
+
+  @override
+  String get libraryBackupTitle => 'Copie de rezervă a bibliotecii';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Mută clipurile și ciornele pe alt dispozitiv. Acreditările de conținut merg cu ele.';
+
+  @override
+  String get settingsStorageBackupButton => 'Fă o copie sau restaurează';
+
+  @override
+  String get libraryBackupIntro =>
+      'Salvează clipurile și ciornele tale într-un singur fișier, apoi restaurează-l pe alt dispozitiv. Acreditările de conținut rămân cu clipurile tale.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Fișierul este criptat. Doar contul tău îl poate deschide.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Fă o copie a bibliotecii';
+
+  @override
+  String get libraryBackupRestoreButton => 'Restaurează dintr-o copie';
+
+  @override
+  String get libraryBackupPreparing => 'Îți pregătim biblioteca…';
+
+  @override
+  String get libraryBackupWriting => 'Se salvează copia…';
+
+  @override
+  String get libraryBackupReading => 'Se deschide copia…';
+
+  @override
+  String get libraryBackupRestoring => 'Se restaurează biblioteca…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done din $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Ține Divine deschis până se termină.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Copie salvată';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Bibliotecă restaurată';
+
+  @override
+  String get libraryBackupSizeLabel => 'Dimensiune';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Unele clipuri rămân pe dinafară';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'O copie de rezervă conține doar clipuri cu acreditări de conținut și ciorne ale căror clipuri le au toate, ca tot ce restaurează să dovedească în continuare că a fost filmat cu Divine. Acestea nu pot intra:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Clipuri lăsate deoparte';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Fă o copie a restului';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Încă nimic nu poate intra într-o copie.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Fișierul lui video nu mai este pe acest dispozitiv.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Acreditările lui de conținut nu au putut fi adăugate acum, poate pentru că ești offline. Fă din nou o copie mai târziu ca să-l incluzi.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Această versiune de Divine nu poate adăuga acreditări de conținut.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Clipurile stop-motion sunt făcute din fotografii, care nu pot purta acreditări de conținut.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Nu are acreditări de conținut, iar Divine nu le poate adăuga ulterior.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Acreditările lui de conținut nu confirmă că a fost filmat cu Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Ciorne lăsate deoparte';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Unul dintre clipurile ei nu mai este pe acest dispozitiv.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Acreditările de conținut ale unuia dintre clipurile ei nu au putut fi adăugate acum, poate pentru că ești offline. Fă din nou o copie mai târziu ca s-o incluzi.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Unul dintre clipurile ei nu are acreditări de conținut, iar Divine nu le poate adăuga ulterior.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Acreditările de conținut ale unuia dintre clipurile ei nu confirmă că a fost filmat cu Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Deja pe acest dispozitiv';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Sărite, nu au putut fi citite';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Sărite, fără acreditări de conținut valide';
+
+  @override
+  String get libraryBackupDoneButton => 'Gata';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Contul tău nu e încă pregătit. Încearcă din nou peste puțin timp.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Încă nu e nimic de salvat.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Cheia contului tău nu poate fi accesată. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Acreditările de conținut nu au putut fi verificate. Conectează-te la internet și încearcă din nou.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Această copie aparține altui cont. Conectează-te cu acel cont ca s-o restaurezi.';
+
+  @override
+  String get libraryBackupNotABackup => 'Acest fișier nu este o copie Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Această copie e dintr-o versiune mai nouă de Divine. Actualizează aplicația și încearcă din nou.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Această copie este deteriorată. Nu s-a restaurat nimic.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou.';
 }

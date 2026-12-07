@@ -19,6 +19,7 @@ import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:openvine/utils/editor_state_history_compaction.dart';
 import 'package:openvine/utils/json_tree_rewrite.dart';
+import 'package:openvine/utils/local_media_fields.dart';
 import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 import 'package:uuid/uuid.dart';
@@ -383,28 +384,6 @@ class DraftTransferService {
       if (json.containsKey(key)) key: json[key],
   };
 
-  static const _optionalMedia = {
-    'thumbnailPath',
-    'ghostFramePath',
-    'compositeThumbnailPath',
-    'thumbnail',
-    'customThumbnailPath',
-  };
-
-  static const Set<String> _clipMedia = {
-    'file',
-    'filePath',
-    'forwardVideoPath',
-    'reversedVideoPath',
-    'chromaKeySourcePath',
-    'rawSourcePath',
-    'sourcePath',
-    'boomerangSourcePath',
-    'backgroundImage',
-    'backgroundVideo',
-    ..._optionalMedia,
-  };
-
   static Map<String, dynamic> _rewriteMedia(
     Map<String, dynamic> project,
     String? Function(
@@ -453,44 +432,21 @@ class DraftTransferService {
             }
             // Every audio map whose paths load rebased onto the documents
             // directory, so none reaches a file the package did not carry.
-            final draftLocalAudio = isDraftLocalAudioJson(map);
-            final audioEvent =
-                draftLocalAudio ||
-                playsProcessedCopyJson(map) ||
-                (map['id'] is String &&
-                    map.containsKey('pubkey') &&
-                    map.containsKey('createdAt'));
-            for (final entry in map.entries) {
-              final key = entry.key;
-              final value = entry.value;
-              if (key == 'retainedSourcePaths' && value is List) {
-                result['retainedSourcePaths'] = [
-                  for (final item in value.cast<String>())
-                    replace(item, audio: false, optional: false),
-                ];
-                continue;
+            final retained = <String?>[];
+            for (final field in localMediaFieldsOf(map)) {
+              final replaced = replace(
+                field.value,
+                audio: field.audio,
+                optional: field.optional,
+              );
+              if (field.index == null) {
+                result[field.key] = replaced;
+              } else {
+                retained.add(replaced);
               }
-              if (key is! String || value is! String || value.isEmpty) continue;
-              final audio =
-                  audioEvent && (key == 'url' || key == 'originalUrl');
-              // A draft-local track only ever plays a file the draft carries.
-              if (audio && !draftLocalAudio && _isSoundAddress(value)) {
-                continue;
-              }
-              final localMedia =
-                  _clipMedia.contains(key) ||
-                  key == 'path' ||
-                  (key == 'image' && map['type'] == 'image') ||
-                  ((key == 'video' || key == 'source') &&
-                      map['video'] is String &&
-                      map['source'] is String);
-              if (audio || localMedia) {
-                result[key] = replace(
-                  value,
-                  audio: audio,
-                  optional: _optionalMedia.contains(key),
-                );
-              }
+            }
+            if (map['retainedSourcePaths'] is List) {
+              result['retainedSourcePaths'] = retained;
             }
             return result;
           })!
@@ -511,18 +467,6 @@ class DraftTransferService {
     'sourceAddressableId',
     'sourceRelayHint',
   ];
-
-  /// Whether [value] is a network or bundled sound's address, which names no
-  /// file on this device.
-  ///
-  /// Only the hierarchical form counts: `http:/voice_over_recordings/a.m4a`
-  /// parses with a scheme but loads as a local path.
-  static bool _isSoundAddress(String value) {
-    final uri = Uri.tryParse(value);
-    return uri != null &&
-        uri.hasAuthority &&
-        const {'http', 'https', 'asset'}.contains(uri.scheme);
-  }
 
   /// Every credit a clip map carries: its list, and the single credit of a
   /// clip saved before the list existed.

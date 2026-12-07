@@ -17247,4 +17247,147 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => '主题 深色模式 浅色模式 颜色';
+
+  @override
+  String get libraryBackupTitle => '素材库备份';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      '把你的片段和草稿转移到另一台设备，内容凭证也会一起带过去。';
+
+  @override
+  String get settingsStorageBackupButton => '备份或恢复';
+
+  @override
+  String get libraryBackupIntro =>
+      '把你的片段和草稿保存到一个文件里，然后在另一台设备上恢复。内容凭证会保留在你的片段上。';
+
+  @override
+  String get libraryBackupEncryptionNote => '文件已加密，只有你的账号能打开。';
+
+  @override
+  String get libraryBackupBackUpButton => '备份素材库';
+
+  @override
+  String get libraryBackupRestoreButton => '从备份恢复';
+
+  @override
+  String get libraryBackupPreparing => '正在准备你的素材库…';
+
+  @override
+  String get libraryBackupWriting => '正在保存备份…';
+
+  @override
+  String get libraryBackupReading => '正在打开备份…';
+
+  @override
+  String get libraryBackupRestoring => '正在恢复素材库…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => '完成前请保持 Divine 打开。';
+
+  @override
+  String get libraryBackupSavedTitle => '备份已保存';
+
+  @override
+  String get libraryBackupRestoredTitle => '素材库已恢复';
+
+  @override
+  String get libraryBackupSizeLabel => '大小';
+
+  @override
+  String get libraryBackupLeftOutTitle => '部分片段不会备份';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      '备份只包含带内容凭证的片段，以及所有片段都带凭证的草稿，这样恢复的一切仍能证明是用 Divine 拍摄的。以下内容无法加入：';
+
+  @override
+  String get libraryBackupLeftOutLabel => '未包含的片段';
+
+  @override
+  String get libraryBackupBackUpRestButton => '备份其余内容';
+
+  @override
+  String get libraryBackupNothingLeft => '目前还没有可以加入备份的内容。';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage => '它的视频文件已不在这台设备上。';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      '暂时无法添加内容凭证，可能是因为你处于离线状态。稍后再备份一次即可加入。';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported => '此版本的 Divine 无法添加内容凭证。';
+
+  @override
+  String get libraryBackupLeftOutStopMotion => '定格动画片段由照片组成，照片无法附带内容凭证。';
+
+  @override
+  String get libraryBackupLeftOutNoProof => '它没有内容凭证，Divine 也无法事后添加。';
+
+  @override
+  String get libraryBackupLeftOutNotVerified => '它的内容凭证无法确认是用 Divine 拍摄的。';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => '未包含的草稿';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage => '它的一个片段已不在这台设备上。';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      '暂时无法为它的一个片段添加内容凭证，可能是因为你处于离线状态。稍后再备份一次即可加入。';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof => '它的一个片段没有内容凭证，Divine 也无法事后添加。';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      '它的一个片段的内容凭证无法确认是用 Divine 拍摄的。';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => '已在这台设备上';
+
+  @override
+  String get libraryBackupUnreadableLabel => '已跳过（无法读取）';
+
+  @override
+  String get libraryBackupUnprovenLabel => '已跳过（没有有效的内容凭证）';
+
+  @override
+  String get libraryBackupDoneButton => '完成';
+
+  @override
+  String get libraryBackupUnavailable => '你的账号还没准备好，请稍后再试。';
+
+  @override
+  String get libraryBackupNothingToBackUp => '还没有可以备份的内容。';
+
+  @override
+  String get libraryBackupSignerFailed => '无法访问你账号的密钥。请检查网络连接后再试。';
+
+  @override
+  String get libraryBackupCheckUnavailable => '无法检查内容凭证。请连接网络后再试。';
+
+  @override
+  String get libraryBackupWrongAccount => '这个备份属于另一个账号。请用那个账号登录后再恢复。';
+
+  @override
+  String get libraryBackupNotABackup => '这个文件不是 Divine 备份。';
+
+  @override
+  String get libraryBackupNewerVersion => '这个备份来自更新版本的 Divine。请更新应用后再试。';
+
+  @override
+  String get libraryBackupDamaged => '这个备份已损坏，没有恢复任何内容。';
+
+  @override
+  String get libraryBackupStorageFailed => '无法读取或写入文件。请确认存储空间足够后再试。';
 }

@@ -1,6 +1,8 @@
 // ABOUTME: Metadata identifying a WidgetLayer as a clip detached from the
 // ABOUTME: timeline, so the canvas and the renderer can treat it as video
 
+import 'dart:convert';
+
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -675,6 +677,53 @@ class DetachedClipLayerData {
 
     visit(history);
     return paths;
+  }
+
+  /// Every distinct detached clip anywhere in serialized editor state, in
+  /// the order the history first names it.
+  ///
+  /// Walks the whole history like [ownedFilePathsInHistory]: an undone layer
+  /// is still durable draft state that putting it back would show. Only
+  /// identical clips are named once: two that play the same file can still
+  /// differ in what they show, such as a dual-camera take's second camera.
+  static List<DivineVideoClip> clipsInHistory(
+    Map<String, dynamic> history,
+    String documentsPath,
+  ) {
+    final clips = <Object, DivineVideoClip>{};
+
+    void visit(Object? value) {
+      if (value is Map) {
+        final map = Map<String, dynamic>.from(value);
+        if (isDetachedClipMeta(map)) {
+          try {
+            final clip = fromMeta(map, documentsPath)?.clip;
+            if (clip != null) {
+              clips.putIfAbsent(_distinctKeyOf(clip), () => clip);
+            }
+          } on Object {
+            // A corrupt history entry renders as nothing in the editor, so it
+            // names no clip here either.
+          }
+        }
+        map.values.forEach(visit);
+      } else if (value is Iterable) {
+        value.forEach(visit);
+      }
+    }
+
+    visit(history);
+    return clips.values.toList();
+  }
+
+  /// A key equal only for identical clips, or one no other clip shares when
+  /// [clip] cannot be serialized.
+  static Object _distinctKeyOf(DivineVideoClip clip) {
+    try {
+      return jsonEncode(clip.toJson());
+    } on Object {
+      return Object();
+    }
   }
 
   /// Key under which a layer's interaction policy is serialized.

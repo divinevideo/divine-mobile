@@ -66,6 +66,7 @@ workspace:
   - packages/funnelcake_api_client
   - packages/hashtag_repository
   - packages/image_metadata_stripper
+  - packages/library_backup
   - packages/iap_repository
   - packages/keycast_flutter
   - packages/likes_repository
@@ -273,6 +274,9 @@ dependencies:
 
   # Creator Sync - cross-device sync for saved sounds, clips, and drafts
   creator_sync:
+
+  # Library Backup - encrypted archive to back up and restore the clip library
+  library_backup:
 
   # Curated List Repository - NIP-51 kind 30005 curated video lists
   curated_list_repository:

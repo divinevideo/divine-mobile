@@ -1,0 +1,28 @@
+# ABOUTME: CI workflow for the library_backup package.
+# ABOUTME: Runs tests, formatting, and analysis only when library_backup changes.
+
+name: Library Backup CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/packages/library_backup/**"
+      - ".github/workflows/library_backup.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/packages/library_backup/**"
+      - ".github/workflows/library_backup.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
+    with:
+      run_bloc_lint: true
+      working_directory: "mobile/packages/library_backup"
+      flutter_version: "3.47.9"
