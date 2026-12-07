@@ -68,6 +68,7 @@ void main() {
           requests++;
           return http.Response(
             jsonEncode({
+              'policy_version': 1,
               'suggestions': [
                 for (var i = 0; i < creatorCount; i++)
                   {

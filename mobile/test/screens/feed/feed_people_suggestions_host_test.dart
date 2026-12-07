@@ -89,6 +89,7 @@ void main() {
           response.complete(
             http.Response(
               jsonEncode({
+                'policy_version': 1,
                 'suggestions': [
                   {
                     'pubkey': _creatorPubkey,
@@ -133,6 +134,7 @@ void main() {
                   ? http.Response('{}', 503)
                   : http.Response(
                       jsonEncode({
+                        'policy_version': 1,
                         'suggestions': [
                           {
                             'pubkey': _creatorPubkey,
@@ -220,6 +222,7 @@ void main() {
             httpClient: MockClient(
               (_) async => http.Response(
                 jsonEncode({
+                  'policy_version': 1,
                   'suggestions': [
                     {
                       'pubkey': _creatorPubkey,
@@ -301,6 +304,7 @@ void main() {
             httpClient: MockClient(
               (_) async => http.Response(
                 jsonEncode({
+                  'policy_version': 1,
                   'suggestions': [
                     {
                       'pubkey': _creatorPubkey,

@@ -17,6 +17,39 @@ const _previewVideoId =
 
 void main() {
   group('FunnelcakeApiClient.getFollowSuggestions', () {
+    test('rejects responses without the current discovery policy', () async {
+      for (final policy in [null, 0, 2, '1']) {
+        final client = FunnelcakeApiClient(
+          baseUrl: 'https://example.test',
+          httpClient: MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'policy_version': ?policy,
+                'suggestions': [
+                  {
+                    'pubkey': _creatorPubkey,
+                    'profile': {'name': 'Creator'},
+                  },
+                ],
+              }),
+              200,
+            ),
+          ),
+        );
+        await expectLater(
+          client.getFollowSuggestions(pubkey: _ownerPubkey),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (error) => error.statusCode,
+              'policy refusal status',
+              503,
+            ),
+          ),
+        );
+        client.dispose();
+      }
+    });
+
     test(
       'encodes opaque cursors and parses active and archived creators',
       () async {
@@ -27,6 +60,7 @@ void main() {
             requested = request.url;
             return http.Response(
               jsonEncode({
+                'policy_version': 1,
                 'suggestions': [
                   {
                     'pubkey': _creatorPubkey,
@@ -84,7 +118,10 @@ void main() {
             if (requests.length == 1) {
               throw http.ClientException('connection interrupted');
             }
-            return http.Response('{"suggestions": []}', 200);
+            return http.Response(
+              '{"policy_version": 1, "suggestions": []}',
+              200,
+            );
           }),
         );
         await client.getFollowSuggestions(
@@ -125,7 +162,10 @@ void main() {
             retryBaseDelay: Duration.zero,
             httpClient: MockClient((_) async {
               requests++;
-              return http.Response('{"suggestions": []}', 200);
+              return http.Response(
+                '{"policy_version": 1, "suggestions": []}',
+                200,
+              );
             }),
           );
           await expectLater(
@@ -163,7 +203,10 @@ void main() {
           retryBaseDelay: Duration.zero,
           httpClient: MockClient((_) async {
             requests++;
-            return http.Response('{"suggestions": []}', 200);
+            return http.Response(
+              '{"policy_version": 1, "suggestions": []}',
+              200,
+            );
           }),
         );
         await expectLater(
@@ -191,7 +234,7 @@ void main() {
         timeout: Duration.zero,
         httpClient: MockClient((_) async {
           requests++;
-          return http.Response('{"suggestions": []}', 200);
+          return http.Response('{"policy_version": 1, "suggestions": []}', 200);
         }),
       );
       await expectLater(
@@ -216,7 +259,7 @@ void main() {
           requests++;
           return requests == 1
               ? http.Response('{}', 503)
-              : http.Response('{"suggestions": []}', 200);
+              : http.Response('{"policy_version": 1, "suggestions": []}', 200);
         }),
       );
       await expectLater(
@@ -244,7 +287,10 @@ void main() {
             if (requests == 1) {
               throw http.ClientException('connection interrupted');
             }
-            return http.Response('{"suggestions": []}', 200);
+            return http.Response(
+              '{"policy_version": 1, "suggestions": []}',
+              200,
+            );
           }),
         );
         final page = await client.getFollowSuggestions(pubkey: _ownerPubkey);

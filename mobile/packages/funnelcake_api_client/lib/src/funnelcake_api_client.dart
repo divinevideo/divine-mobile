@@ -1370,9 +1370,15 @@ class FunnelcakeApiClient {
           url: uri.toString(),
         );
       }
-      return FollowSuggestionsPage.fromJson(
-        jsonDecode(response.body) as Map<String, dynamic>,
-      );
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      if (body['policy_version'] != 1) {
+        throw FunnelcakeApiException(
+          message: 'Required people discovery policy unavailable',
+          statusCode: 503,
+          url: uri.toString(),
+        );
+      }
+      return FollowSuggestionsPage.fromJson(body);
     } on TimeoutException {
       throw FunnelcakeTimeoutException(uri.toString());
     } on FunnelcakeException {
