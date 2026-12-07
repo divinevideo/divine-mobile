@@ -185,11 +185,19 @@ const double _loudnessRange = 24;
 
 /// How far a level may rise and fall in a second in [audioLoudnessLevels]: it
 /// climbs from nothing to the top in a tenth of a second and sinks back in
-/// 0.4 s. A full swing so takes half a second at least, and an effect that
-/// follows the sound pulses at most twice a second, within the three flashes
-/// a second WCAG 2.3.1 allows.
+/// 0.4 s, so a full swing takes half a second at least.
 const double _loudnessRisePerSecond = 10;
 const double _loudnessFallPerSecond = 2.5;
+
+/// How soon, in seconds, a level in [audioLoudnessLevels] may start to rise
+/// again after it last started to rise, and fall again after it last started
+/// to fall: as long as a full swing up and back down. A small swing can turn
+/// back sooner than a full one; without the wait, drumming makes the level
+/// wobble several times a second. With it, an effect that follows the sound
+/// pulses at most twice a second, however small the swing, within the three
+/// flashes a second WCAG 2.3.1 allows.
+const double _loudnessPulseSeconds =
+    1 / _loudnessRisePerSecond + 1 / _loudnessFallPerSecond;
 
 /// How loud the bands [fromBand] up to [toBand] (not included) of
 /// [energies], band energies from [bandEnergies] (or several of them added
@@ -198,8 +206,10 @@ const double _loudnessFallPerSecond = 2.5;
 ///
 /// A level follows the summed energy of the bands in decibels, measured
 /// against the loudest row of those bands, so a quiet bass line swings as far
-/// as a loud one. It rises and falls no faster than an effect may pulse; see
-/// [_loudnessRisePerSecond]. A sound silent throughout is 0 everywhere.
+/// as a loud one. It rises and falls no faster and turns back no more often
+/// than an effect may pulse, holding still at a peak or a dip until it may;
+/// see [_loudnessRisePerSecond] and [_loudnessPulseSeconds]. A sound silent
+/// throughout is 0 everywhere.
 Float32List audioLoudnessLevels(
   Float32List energies, {
   int fromBand = 0,
@@ -233,10 +243,28 @@ Float32List audioLoudnessLevels(
         0.0,
         1.0,
       );
+  final pulseRows = (_loudnessPulseSeconds * audioBandFrameRate).round();
   var previous = levelOf(0);
+  // Which way the level moves, and the rows its current move and the one
+  // before began on. Turning back starts a move the same way as the one
+  // before, so the level holds still until that one began a pulse ago.
+  var direction = 0.0;
+  var moveStart = -pulseRows;
+  var previousMoveStart = -pulseRows;
   for (var row = 0; row < rows; row++) {
-    previous = levelOf(row).clamp(previous - fall, previous + rise);
-    levels[row] = previous;
+    var level = levelOf(row).clamp(previous - fall, previous + rise);
+    final step = (level - previous).sign;
+    if (step != 0 && step != direction) {
+      if (row - previousMoveStart < pulseRows) {
+        level = previous;
+      } else {
+        direction = step;
+        previousMoveStart = moveStart;
+        moveStart = row;
+      }
+    }
+    previous = level;
+    levels[row] = level;
   }
   return levels;
 }

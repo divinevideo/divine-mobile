@@ -285,6 +285,75 @@ void main() {
       expect(levels[64], closeTo(0, 1e-5));
     });
 
+    /// [rate] hits a second for 10 s, each at the loudest and the rows
+    /// between them at [level]: 0 silent, 1 as loud as a hit.
+    Float32List drumming(double rate, double level) => rows([
+      for (var row = 0; row < 10 * audioBandFrameRate; row++)
+        if ((row * rate / audioBandFrameRate) % 1 < 0.5)
+          1
+        else
+          math.pow(10, (level - 1) * 2.4).toDouble(),
+    ]);
+
+    /// The rows [levels] start to move on, with 1 where they start to rise
+    /// and -1 where they start to fall.
+    List<(int, int)> movesOf(Float32List levels) {
+      final moves = <(int, int)>[];
+      var direction = 0;
+      for (var row = 1; row < levels.length; row++) {
+        final step = (levels[row] - levels[row - 1]).sign.toInt();
+        if (step != 0 && step != direction) {
+          moves.add((row, step));
+          direction = step;
+        }
+      }
+      return moves;
+    }
+
+    test('dips once every half second, not after every hit', () {
+      // Six hits a second, 60 % loud between them: the level may sink only
+      // a fifth in the rows between two hits, and turned back after every
+      // one before.
+      final moves = movesOf(audioLoudnessLevels(drumming(6, 0.6)));
+
+      expect(moves.take(6), [
+        (5, -1),
+        (10, 1),
+        (35, -1),
+        (40, 1),
+        (65, -1),
+        (70, 1),
+      ]);
+    });
+
+    test('starts to rise and to fall at most twice a second', () {
+      for (final (rate, level) in [(6.0, 0.6), (8.0, 0.7), (12.0, 0.9)]) {
+        final moves = movesOf(audioLoudnessLevels(drumming(rate, level)));
+
+        expect(
+          moves.where((move) => move.$2 == 1).length,
+          greaterThanOrEqualTo(19),
+          reason: 'still pulses with $rate hits a second at $level',
+        );
+        for (final (start, _) in moves) {
+          final second = [
+            for (final (row, step) in moves)
+              if (row >= start && row < start + audioBandFrameRate) step,
+          ];
+          expect(
+            second.where((step) => step == 1).length,
+            lessThanOrEqualTo(2),
+            reason: 'rises in the second from row $start, $rate hits a second',
+          );
+          expect(
+            second.where((step) => step == -1).length,
+            lessThanOrEqualTo(2),
+            reason: 'falls in the second from row $start, $rate hits a second',
+          );
+        }
+      }
+    });
+
     test('follows only the bands it is given', () {
       final energies = rows(held(1, 5), band: 40);
 
