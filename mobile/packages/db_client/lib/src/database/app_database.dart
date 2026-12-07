@@ -500,12 +500,7 @@ class AppDatabase extends _$AppDatabase {
         )) {
           await _repairDamagedSchema(details.versionNow);
         } else if (details.versionNow == 42) {
-          // Development v42 databases can predate the issuer's service tag.
-          await _addColumnIfMissing(
-            'dm_push_tickets',
-            'notify_url',
-            'TEXT NULL',
-          );
+          await _migrateDmNotifyBinding();
         }
       }
 
@@ -935,8 +930,7 @@ class AppDatabase extends _$AppDatabase {
     if (!await _tableExists('dm_push_tickets')) {
       await migrator.createTable(dmPushTicketEntries);
     } else {
-      // An earlier development build of v42 stored unbound bearer tickets.
-      await _addColumnIfMissing('dm_push_tickets', 'notify_url', 'TEXT NULL');
+      await _migrateDmNotifyBinding();
     }
     if (!await _tableExists('dm_push_ticket_revocations')) {
       await migrator.createTable(dmPushTicketRevocations);
@@ -948,6 +942,19 @@ class AppDatabase extends _$AppDatabase {
       await migrator.createTable(dmPushTicketHandoffs);
     }
   }
+
+  /// Old development v42 proofs record the URL the sender signed, but cannot
+  /// establish that the ticket issuer authorized it. The column marks the
+  /// cutover: commit it together with removal of those retry credentials.
+  Future<void> _migrateDmNotifyBinding() => transaction(() async {
+    if ((await _columnNames('dm_push_tickets')).contains('notify_url')) return;
+    if (await _tableExists('dm_notify_requests')) {
+      await customStatement('DELETE FROM dm_notify_requests');
+    }
+    await customStatement(
+      'ALTER TABLE dm_push_tickets ADD COLUMN notify_url TEXT NULL',
+    );
+  });
 
   Future<void> _ensureProcessedGiftWraps(Migrator migrator) async {
     if (!await _tableExists('processed_gift_wraps')) {

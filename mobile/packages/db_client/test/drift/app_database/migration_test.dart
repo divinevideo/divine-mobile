@@ -581,29 +581,87 @@ void main() {
       );
     });
 
-    test('opening a previous v42 ticket table preserves rows without '
-        'authorizing any endpoint', () async {
-      final schema = await verifier.schemaAt(42);
-      final owner = 'a' * 64;
-      final peer = 'b' * 64;
-      final ticket = '1' * 64;
-      schema.rawDatabase
-        ..execute('ALTER TABLE dm_push_tickets DROP COLUMN notify_url')
-        ..execute(
-          'INSERT INTO dm_push_tickets '
-          '(owner_pubkey, peer_pubkey, direction, ticket, updated_at) '
-          'VALUES (?, ?, ?, ?, ?)',
-          [owner, peer, 'received', ticket, 100],
+    for (final previousVersion in [41, 42]) {
+      test('v42 clears pre-binding notify proofs exactly once when opening '
+          'a v$previousVersion database', () async {
+        final schema = await verifier.schemaAt(42);
+        final owner = 'a' * 64;
+        final peer = 'b' * 64;
+        final ticket = '1' * 64;
+        final outgoingId = 'c' * 64;
+        final messageId = 'd' * 64;
+        const newBody = '{"request":"after binding"}';
+        const newProof = '{"proof":"after binding"}';
+        schema.rawDatabase
+          ..execute('ALTER TABLE dm_push_tickets DROP COLUMN notify_url')
+          // An older app can lower user_version with the v42 tables in place.
+          ..execute('PRAGMA user_version = $previousVersion')
+          ..execute(
+            'INSERT INTO dm_push_tickets '
+            '(owner_pubkey, peer_pubkey, direction, ticket, updated_at) '
+            'VALUES (?, ?, ?, ?, ?)',
+            [owner, peer, 'received', ticket, 100],
+          )
+          ..execute(
+            'INSERT INTO outgoing_dms (id, conversation_id, recipient_pubkey, '
+            'content, created_at, rumor_event_json, owner_pubkey, queued_at, '
+            'recipient_wrap_status, self_wrap_status, '
+            'unconfirmed_recipient_wrap_json) '
+            "VALUES (?, 'room', ?, 'queued', 100, '{}', ?, 100, "
+            "'pending', 'pending', 'saved-wrap')",
+            [outgoingId, peer, owner],
+          )
+          ..execute(
+            'INSERT INTO direct_messages (id, conversation_id, sender_pubkey, '
+            'content, created_at, gift_wrap_id, owner_pubkey) '
+            "VALUES (?, 'room', ?, 'received', 100, 'message-wrap', ?)",
+            [messageId, peer, owner],
+          )
+          ..execute(
+            'INSERT INTO dm_notify_requests (owner_pubkey, wrap_id, '
+            'outgoing_id, request_body, proof_json, expires_at, delivered) '
+            "VALUES (?, 'pending', ?, 'body', 'proof', 4102444800, 0), "
+            "(?, 'delivered', NULL, 'body', 'proof', 4102444800, 1)",
+            [owner, outgoingId, peer],
+          );
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+        final rows = await db.dmPushTicketsDao.ticketsFor(
+          ownerPubkey: owner,
+          direction: DmPushTicketDirection.received,
         );
-      final db = AppDatabase(schema.newConnection());
-      addTearDown(db.close);
-      final rows = await db.dmPushTicketsDao.ticketsFor(
-        ownerPubkey: owner,
-        direction: DmPushTicketDirection.received,
-      );
-      expect(rows.single.ticket == ticket, isTrue);
-      expect(rows.single.notifyUrl, isNull);
-    });
+        expect(rows.single.ticket == ticket, isTrue);
+        expect(rows.single.notifyUrl, isNull);
+        final requests = await db.select(db.dmNotifyRequests).get();
+        expect(requests.length, 0);
+        final outbox = await db.outgoingDmsDao.getById(outgoingId);
+        expect(outbox!.unconfirmedRecipientWrapJson, 'saved-wrap');
+        final message = await db.directMessagesDao.getMessageById(
+          messageId,
+          ownerPubkey: owner,
+        );
+        expect(message!.content, 'received');
+
+        await db.dmNotifyRequestsDao.keep(
+          ownerPubkey: owner,
+          wrapId: 'after-binding',
+          outgoingId: outgoingId,
+          requestBody: newBody,
+          proofJson: newProof,
+          expiresAt: 4102444800,
+        );
+        await db.close();
+        schema.rawDatabase.execute('PRAGMA user_version = $previousVersion');
+        final reopened = AppDatabase(schema.newConnection());
+        addTearDown(reopened.close);
+        final kept = await reopened.dmNotifyRequestsDao.find(
+          owner,
+          'after-binding',
+        );
+        expect(kept!.requestBody == newBody, isTrue);
+        expect(kept.proofJson == newProof, isTrue);
+      });
+    }
 
     test('v42 repairs a v41 database that has lost direct_messages during '
         'the upgrade', () async {
