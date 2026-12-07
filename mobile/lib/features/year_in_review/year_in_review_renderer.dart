@@ -251,17 +251,19 @@ final class YearInReviewRenderer {
     required YearInReviewRenderClip clip,
     required File target,
   }) async {
-    if (clip.url.scheme != 'https' || clip.url.host.isEmpty) return null;
+    if (clip.url.scheme != 'https' || clip.url.host.isEmpty) {
+      return _leaveOut(clip, 'it has no HTTPS source');
+    }
 
     final download = downloader.download(
       url: clip.url.toString(),
       targetFile: target,
     );
     task.download = download;
-    var unavailable = false;
+    String? cutOff;
     final progress = download.progressBytes.listen((bytes) {
       if (bytes > _maxDownloadBytes) {
-        unavailable = true;
+        cutOff = 'its download passed the size limit';
         download.cancel();
       }
     });
@@ -270,7 +272,7 @@ final class YearInReviewRenderer {
       result = await download.result.timeout(
         _downloadTimeout,
         onTimeout: () {
-          unavailable = true;
+          cutOff = 'its download timed out';
           download.cancel();
           return download.result;
         },
@@ -282,7 +284,10 @@ final class YearInReviewRenderer {
     task.throwIfCancelled();
     final file = result.file;
     final status = result.statusCode;
-    if (unavailable || (status != null && status != HttpStatus.ok)) return null;
+    if (cutOff case final reason?) return _leaveOut(clip, reason);
+    if (status != null && status != HttpStatus.ok) {
+      return _leaveOut(clip, 'its download returned HTTP $status');
+    }
     // The downloader also returns null when a local write or the transport
     // fails without a response. Keep those failures visible to the caller.
     if (file == null) throw const YearInReviewRenderException(.source);
@@ -294,7 +299,7 @@ final class YearInReviewRenderer {
         : await _readDuration(video);
     if (duration == null) {
       await _deleteTemporary(file);
-      return null;
+      return _leaveOut(clip, 'its video could not be read');
     }
     const limit = AppConstants.maxFeedPlaybackDuration;
     return (
@@ -468,6 +473,15 @@ final class YearInReviewRenderer {
     final duration = await _readDuration(video);
     if (duration == null) throw const YearInReviewRenderException(.encode);
     return (video: video, duration: duration);
+  }
+
+  static _RecapClip? _leaveOut(YearInReviewRenderClip clip, String reason) {
+    Log.warning(
+      'Recap highlight ${clip.title} was left out: $reason',
+      name: _logName,
+      category: .video,
+    );
+    return null;
   }
 
   static Future<Duration?> _readDuration(EditorVideo video) async {
