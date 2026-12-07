@@ -27,6 +27,12 @@ const Duration dmNotifyProofMaxAge = Duration(days: 7);
 /// for a retry: a day inside [dmNotifyProofMaxAge], for clock skew.
 const Duration dmNotifyRequestLifetime = Duration(days: 6);
 
+/// How far ahead of this device's clock a signer backend may date an alert
+/// proof. The request expires [dmNotifyRequestLifetime] after that date, so
+/// this bounds how long a future-dated proof can keep it; it also allows for
+/// a device clock that runs behind the backend's.
+const Duration dmNotifyProofMaxFutureSkew = Duration(minutes: 5);
+
 /// Whether a send of a rumor of [kind] may ask for an alert: messages and
 /// files only, never reactions, deletions or ticket handoffs.
 bool dmNotifyAppliesToKind(int kind) =>
@@ -155,8 +161,11 @@ class DmNotifyRequest {
   ///
   /// The proof is taken only when it is a valid, signed kind-27235 event by
   /// [wrap]'s key, naming [spec]'s URL and `POST`, over the SHA-256 of
-  /// [dmNotifyBody] for [wrap] and [spec]'s ticket. The request is then the
-  /// one [DmNotifyRequest.signed] makes for a locally signed proof, so it is
+  /// [dmNotifyBody] for [wrap] and [spec]'s ticket, and dated no more than
+  /// [dmNotifyProofMaxFutureSkew] ahead of this device's clock, since
+  /// [expiresAt] counts from that date, and less than
+  /// [dmNotifyRequestLifetime] ago. The request is then the one
+  /// [DmNotifyRequest.signed] makes for a locally signed proof, so it is
   /// stored and sent the same way. Never throws: anything else costs the
   /// alert, never the wrap.
   static DmNotifyRequest? fromBackendProof({
@@ -173,7 +182,12 @@ class DmNotifyRequest {
           event.pubkey == wrap.pubkey &&
           event.isValid &&
           event.isSigned;
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      final sendable =
+          event.createdAt <= now + dmNotifyProofMaxFutureSkew.inSeconds &&
+          event.createdAt + dmNotifyRequestLifetime.inSeconds > now;
       if (!authentic ||
+          !sendable ||
           _tagValue(event, 'u') != spec.url ||
           _tagValue(event, 'method') != 'POST' ||
           dmNotifyPayloadOf(event) != dmNotifyPayloadHash(body)) {

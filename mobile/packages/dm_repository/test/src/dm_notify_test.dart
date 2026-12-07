@@ -282,14 +282,23 @@ void main() {
       String? payload,
       String method = 'POST',
       int kind = EventKind.httpAuth,
+      int? createdAt,
     }) {
       final signer = key ?? ephemeralKey;
-      return (Event(getPublicKey(signer), kind, [
-        ['u', u ?? url],
-        ['method', method],
-        ['payload', payload ?? sha256.convert(utf8.encode(body)).toString()],
-      ], '')..sign(signer)).toJson();
+      return (Event(
+        getPublicKey(signer),
+        kind,
+        [
+          ['u', u ?? url],
+          ['method', method],
+          ['payload', payload ?? sha256.convert(utf8.encode(body)).toString()],
+        ],
+        '',
+        createdAt: createdAt,
+      )..sign(signer)).toJson();
     }
+
+    int nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
     test('takes a proof signed with the wrap key over the exact body', () {
       final proof = backendProof();
@@ -405,6 +414,60 @@ void main() {
           spec: spec,
         ),
         isNull,
+      );
+    });
+
+    test('refuses a proof dated further ahead than clock skew allows', () {
+      // Its request would expire a lifetime after that date, outliving one
+      // signed now.
+      final ahead = nowSeconds() + dmNotifyProofMaxFutureSkew.inSeconds;
+
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(createdAt: ahead + 60),
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('refuses a proof too old for its request to be sent', () {
+      final expired = nowSeconds() - dmNotifyRequestLifetime.inSeconds;
+
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(createdAt: expired - 60),
+          spec: spec,
+        ),
+        isNull,
+      );
+    });
+
+    test('takes a proof from a backend whose clock is two minutes ahead, and '
+        'one signed nearly a lifetime ago', () {
+      final now = nowSeconds();
+
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(
+            createdAt: now + const Duration(minutes: 2).inSeconds,
+          ),
+          spec: spec,
+        ),
+        isNotNull,
+      );
+      expect(
+        DmNotifyRequest.fromBackendProof(
+          wrap: wrap,
+          proof: backendProof(
+            createdAt: now - dmNotifyRequestLifetime.inSeconds + 60,
+          ),
+          spec: spec,
+        ),
+        isNotNull,
       );
     });
 
