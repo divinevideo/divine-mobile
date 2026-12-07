@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:bloc/bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' show soundCreditPrefix;
+import 'package:nostr_sdk/nostr_sdk.dart' show Nip19;
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/features/year_in_review/year_in_review_cubit.dart';
 import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
@@ -51,7 +53,7 @@ void main() {
         final cubit = YearInReviewCubit(
           owner: _owner,
           repository: repository,
-          render: (_) async => file,
+          render: (_) async => YearInReviewRender(file: file),
           cancelRender: () async {},
           publish: (output, title, caption, stats) async {
             expect(output, file);
@@ -76,6 +78,69 @@ void main() {
       },
     );
 
+    test(
+      'credits only the sounds of clips the finished recap contains',
+      () async {
+        final folder = await Directory.systemTemp.createTemp();
+        addTearDown(() => folder.delete(recursive: true));
+        final file = await File('${folder.path}/recap.mp4').writeAsBytes([0]);
+        const kept = '${soundCreditPrefix}Kept – Kept Creator, CC0';
+        const dropped = '${soundCreditPrefix}Dropped – Dropped Creator, CC0';
+        final reference = 'nostr:${Nip19.encodeNoteId('e' * 64)}';
+        final repository = _Repository();
+        when(
+          () => repository.load(owner: _owner, year: 2026),
+        ).thenAnswer((_) async => _recap());
+        final captions = <String>[];
+        final cubit = YearInReviewCubit(
+          owner: _owner,
+          repository: repository,
+          // The requested clip carrying `dropped` failed to download, so the
+          // renderer reports only the retained clip's credits.
+          render: (_) async => YearInReviewRender(
+            file: file,
+            soundCredits: [kept, reference],
+          ),
+          cancelRender: () async {},
+          publish: (_, _, caption, _) async {
+            captions.add(caption);
+            return Uri.parse('https://divine.video/video/recap');
+          },
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.render(
+          YearInReviewRenderRequest(
+            title: _request.title,
+            endTitle: _request.endTitle,
+            creatorName: _request.creatorName,
+            creatorIdentifier: _request.creatorIdentifier,
+            stats: _request.stats,
+            clips: [
+              YearInReviewRenderClip(
+                url: Uri.parse('https://media.divine.video/kept.mp4'),
+                title: '#1',
+                includeAudio: true,
+                soundCredits: [kept, reference],
+              ),
+              YearInReviewRenderClip(
+                url: Uri.parse('https://media.divine.video/dropped.mp4'),
+                title: '#2',
+                includeAudio: true,
+                soundCredits: [dropped],
+              ),
+            ],
+          ),
+        );
+        expect(cubit.state.soundCredits, [kept, reference]);
+
+        await cubit.publish(title: '2026 in Loops', caption: 'My year');
+
+        expect(captions, ['My year\n\n$reference\n\n$kept']);
+        expect(captions.single, isNot(contains(dropped)));
+      },
+    );
+
     test('passes only sanitized identity errors to the observer', () async {
       final previousObserver = Bloc.observer;
       final observer = _ErrorObserver();
@@ -91,7 +156,7 @@ void main() {
       final cubit = YearInReviewCubit(
         owner: _owner,
         repository: repository,
-        render: (_) async => file,
+        render: (_) async => YearInReviewRender(file: file),
         cancelRender: () async {},
         publish: (_, _, _, _) async => throw failure,
       );
@@ -113,7 +178,7 @@ void main() {
     test('discards a render finishing after the account page closes', () async {
       final directory = await Directory.systemTemp.createTemp();
       addTearDown(() => directory.delete(recursive: true));
-      final pending = Completer<File>();
+      final pending = Completer<YearInReviewRender>();
       final repository = _Repository();
       when(() => repository.load(owner: _owner, year: 2026))
           .thenAnswer((_) async => _recap());
@@ -130,7 +195,7 @@ void main() {
       final rendering = cubit.render(_request);
       await cubit.close();
       final file = await File('${directory.path}/recap.mp4').writeAsBytes([0]);
-      pending.complete(file);
+      pending.complete(YearInReviewRender(file: file));
       await rendering;
       expect(cancelled, isTrue);
       expect(file.existsSync(), isFalse);
@@ -212,7 +277,7 @@ void main() {
         final cubit = YearInReviewCubit(
           owner: _owner,
           repository: repository,
-          render: (_) async => file,
+          render: (_) async => YearInReviewRender(file: file),
           cancelRender: () async {},
           publish: (_, _, _, _) => pending.future,
         );
@@ -258,7 +323,7 @@ void main() {
           final cubit = YearInReviewCubit(
             owner: _owner,
             repository: repository,
-            render: (_) async => file,
+            render: (_) async => YearInReviewRender(file: file),
             cancelRender: () async {},
             publish: (_, _, _, _) => pending.future,
           );
