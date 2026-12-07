@@ -273,6 +273,22 @@ class CoordinatorTest(unittest.TestCase):
         ]
         result = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
         self.assertFalse(any(a["kind"] == "public-beta" for a in result["actions"]))
+        self.assertIn(
+            f"ios: builds from {SHA} stay out of beta and App Store review until "
+            "someone acknowledges ios-build:20",
+            result["reasons"],
+        )
+
+    def test_rejection_with_no_known_source_says_rebuilds_cannot_be_held(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED", "sha": None},
+        ]
+        result = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
+        self.assertTrue(any(
+            "ios-build:20; its source commit is unknown" in r for r in result["reasons"]))
 
     def test_app_store_skips_a_rebuild_of_rejected_source_after_the_rejection_clears(self):
         s = snapshot()
@@ -304,7 +320,16 @@ class CoordinatorTest(unittest.TestCase):
         ]
         result = plan_tick(s, {}, {"ios": "app-store", "android": "off"})
         self.assertFalse(any(a["kind"] == "app-store" for a in result["actions"]))
-        self.assertTrue(any("ios-build:20" in r for r in result["reasons"]))
+        self.assertIn(
+            "ios public: beta review rejected 1.0.31 (20). Builds up to it wait until "
+            "Apple passes a newer ios build or someone acknowledges ios-build:20",
+            result["reasons"],
+        )
+        self.assertIn(
+            "ios app-store: held by the beta rejection above until Apple passes a newer "
+            "ios build or someone acknowledges it",
+            result["reasons"],
+        )
 
     def test_open_rejection_holds_older_source_until_it_clears(self):
         s = snapshot()

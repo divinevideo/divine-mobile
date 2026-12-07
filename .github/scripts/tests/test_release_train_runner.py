@@ -1021,12 +1021,26 @@ class RejectionIssueTest(unittest.TestCase):
         self.assertEqual(
             notes, [["macos: macos-build:mb911 is tracked in issue #100"]] * 2)
         issue = gh.created[0]
-        self.assertTrue(issue["title"].startswith("fix(macos): "))
-        self.assertIn("1.0.37 (911)", issue["title"])
+        self.assertEqual(issue["title"], "fix(macos): Apple rejected macOS TestFlight build 1.0.37 (911)")
         self.assertIn("<!-- release-train:macos-build:mb911 -->", issue["body"])
+        self.assertIn("rejected Divine 1.0.37 (911) for macOS from `" + "a" * 40 + "`.",
+                      issue["body"])
+        self.assertIn("While `RELEASE_TRAIN_MACOS` is `testflight` or `app-store`", issue["body"])
+        self.assertIn("Rebuilds of `" + "a" * 40 + "` stay out of beta and App Store review "
+                      "until someone acknowledges `macos-build:mb911`.", issue["body"])
+        self.assertIn("`acknowledge` set to `macos-build:mb911`", issue["body"])
         self.assertEqual(issue["labels"], [runner.REJECTION_ISSUE_LABEL])
         self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 100})
         self.assertIn(("macos-testflight-public", 911, "failure", "rejected"), runtime.deployed)
+
+    def test_rejection_with_no_known_source_still_files_an_issue(self):
+        gh = _IssueGitHub()
+        state = {}
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED", sha=None)), state)
+        self.assertEqual(len(gh.created), 1)
+        self.assertIn("rejected Divine 1.0.37 (911) for macOS.", gh.created[0]["body"])
+        self.assertNotIn("Rebuilds of", gh.created[0]["body"])
 
     def test_issue_survives_lost_state_without_a_duplicate(self):
         marker = "<!-- release-train:macos-build:mb911 -->"

@@ -25,6 +25,7 @@ from release_train.campaign_drafts import publish_release_drafts
 from release_train.coordinator import (
     ACTIVE,
     APPLE_PLATFORMS,
+    TESTFLIGHT_DAILY_LIMIT,
     affects_app,
     consume_version_acknowledgements,
     current_acknowledgements,
@@ -399,17 +400,26 @@ REJECTION_ISSUE_AUTHOR = "github-actions[bot]"
 
 def rejection_issue(platform, build, marker):
     name = {"ios": "iOS", "macos": "macOS"}[platform]
-    label = f"{build.get('version', '?')} ({build.get('number', '?')})"
-    source = f" from `{build['sha']}`" if build.get("sha") else ""
+    number = build.get("number", "?")
+    label = f"{build.get('version', '?')} ({number})"
+    key = f"{platform}-build:{build['id']}"
+    sha = build.get("sha")
+    source = f" from `{sha}`" if sha else ""
+    rebuilds = (
+        f" Rebuilds of `{sha}` stay out of beta and App Store review until someone"
+        f" acknowledges `{key}`."
+        if sha
+        else ""
+    )
     title = f"fix({platform}): Apple rejected {name} TestFlight build {label}"
     body = f"""{marker}
-Apple's TestFlight beta review rejected Divine Video {label} for {name}{source}.
+Apple's TestFlight beta review rejected Divine {label} for {name}{source}.
 
 **Find the reason.** Open the build in [App Store Connect TestFlight](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight), or the App Review message linked from Apple's "was not approved for beta testing" email. Keep Apple's wording out of this public issue.
 
-**Fix it on `main`.** The release train sends the next build from new source to beta review, within the usual limit of two public TestFlight releases per rolling day. Once Apple passes a build newer than {build.get('number', '?')}, this rejection stops holding public TestFlight and App Store submission on its own. Nobody needs to acknowledge it.
+**Fix it on `main`.** While `RELEASE_TRAIN_{platform.upper()}` is `testflight` or `app-store`, the release train sends the next build from new source to beta review, at most {TESTFLIGHT_DAILY_LIMIT} public TestFlight releases per rolling day. Once Apple passes a {name} build newer than {number}, this rejection stops holding App Store submission on its own.{rebuilds}
 
-If Apple got it wrong, reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md).
+**If Apple got it wrong,** reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md), then run the Store release train workflow with `acknowledge` set to `{key}` to clear the hold without waiting for a newer build.
 
 Close this issue once the fix has shipped.
 """

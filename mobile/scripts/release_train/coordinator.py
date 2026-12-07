@@ -127,7 +127,8 @@ def open_beta_rejections(builds, ack, platform):
 
     A rejection stops holding once a person acknowledges it or Apple passes a
     newer build of the same platform for external testing: that approval is
-    the evidence the cause is gone, so no manual step is needed. Build numbers
+    the evidence the cause is gone. Its source stays out of review until
+    someone acknowledges it (`rejected_sources` in `plan_tick`). Build numbers
     increase monotonically per platform, as the public-beta checks assume.
     """
     passed = [b["number"] for b in builds if b.get("external") in BETA_PASSED]
@@ -379,9 +380,7 @@ def plan_tick(snapshot, state, levels):
                     and not b.get("public_complete", b.get("public"))
                     and b["id"] not in completed_attachment_ids
                     and (b.get("groups") or b["id"] in known_beta_ids)
-                    and b.get("external")
-                    in BETA_WAITING
-                    | {"BETA_APPROVED", "READY_FOR_BETA_TESTING", "IN_BETA_TESTING"}
+                    and b.get("external") in BETA_WAITING | BETA_PASSED
                 ):
                     # Completing an already-public build's missing audiences is
                     # resumable; its first public attachment consumes a release.
@@ -392,22 +391,35 @@ def plan_tick(snapshot, state, levels):
             open_rejections = open_beta_rejections(builds, ack, platform)
             for b in open_rejections:
                 reasons.append(
-                    f"{platform} public: beta review rejected {b.get('version', '?')} ({b['number']}), "
-                    f"{platform}-build:{b['id']}; the train files a GitHub issue for the fix, and "
-                    "Apple passing a newer build clears this"
+                    f"{platform} public: beta review rejected {b.get('version', '?')} ({b['number']}). "
+                    f"Builds up to it wait until Apple passes a newer {platform} build "
+                    f"or someone acknowledges {platform}-build:{b['id']}"
+                    + ("" if b.get("sha") else
+                       "; its source commit is unknown, so rebuilds of it cannot be held back")
                 )
             rejected = bool(open_rejections)
             # Only a build from new source can carry a fix, so an open rejection
             # still lets the next such build go to beta review. Source Apple has
             # rejected is not resubmitted, to beta or App Store review, even
             # after a newer build passes, unless a person acknowledged it.
-            rejected_shas = {
-                b["sha"]
-                for b in builds
-                if b.get("external") in BETA_REJECTED
-                and b.get("sha")
-                and platform + "-build:" + b["id"] not in ack
-            }
+            rejected_sources = {}
+            for b in builds:
+                if (
+                    b.get("external") in BETA_REJECTED
+                    and b.get("sha")
+                    and platform + "-build:" + b["id"] not in ack
+                ):
+                    rejected_sources.setdefault(b["sha"], b)
+            rejected_shas = set(rejected_sources)
+            for sha, rejected_build in rejected_sources.items():
+                if any(
+                    b.get("sha") == sha and b.get("external") not in BETA_REJECTED
+                    for b in builds
+                ):
+                    reasons.append(
+                        f"{platform}: builds from {sha} stay out of beta and App Store "
+                        f"review until someone acknowledges {platform}-build:{rejected_build['id']}"
+                    )
             newest_rejected = max((b["number"] for b in open_rejections), default=0)
             waiting = any(b.get("external") in BETA_WAITING for b in builds)
             newest_public = max(
@@ -482,7 +494,8 @@ def plan_tick(snapshot, state, levels):
                 )
                 if rejected:
                     reasons.append(
-                        f"{platform} app-store: held until Apple passes a build newer than the beta rejection above"
+                        f"{platform} app-store: held by the beta rejection above until Apple "
+                        f"passes a newer {platform} build or someone acknowledges it"
                     )
                 blocked = blocked or rejected
                 resumable = {
