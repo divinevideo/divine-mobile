@@ -152,6 +152,10 @@ class ContentBlocklistRepository {
   // preserves other clients' public t/word/e mutes and encrypted content.
   Event? _latestOwnMuteListEvent;
 
+  // Newer stored versions invalidate a write under construction while a
+  // settled read is queued to establish the authoritative version.
+  Event? _newestReplayedOwnMuteList;
+
   // A mute-list publish that was withheld because the read that precedes it
   // came back inconclusive. Flushed by [retryPendingMuteListPublish] and by
   // the next block or unblock, which republishes the whole list anyway.
@@ -342,6 +346,7 @@ class ContentBlocklistRepository {
       _mutualMuteBlocklist.clear();
       _blockedByOthers.clear();
       _latestOwnMuteListEvent = null;
+      _newestReplayedOwnMuteList = null;
       _muteListPublishPending = false;
       _pendingUnblocks.clear();
       _pendingBlocks.clear();
@@ -805,6 +810,11 @@ class ContentBlocklistRepository {
     return candidate.id.compareTo(current.id) < 0;
   }
 
+  bool _hasNewerReplayedOwnMuteListThan(Event? event) {
+    final replayed = _newestReplayedOwnMuteList;
+    return replayed != null && _isNewerReplaceableEvent(replayed, event);
+  }
+
   static Set<String> _extractPubkeyTags(Event event, String ownerPubkey) {
     final result = <String>{};
     for (final tag in event.tags) {
@@ -960,6 +970,7 @@ class ContentBlocklistRepository {
 
       if (event == null ||
           event.pubkey != owner ||
+          _hasNewerReplayedOwnMuteListThan(source) ||
           !identical(source, _latestOwnMuteListEvent) ||
           !_isStillActiveAccount(owner) ||
           !identical(_signer, signer) ||
@@ -1083,6 +1094,10 @@ class ContentBlocklistRepository {
         newest = event;
       }
     }
+
+    // A relay can finish this one-shot read, then deliver a newer version
+    // on its live subscription while another relay is still settling.
+    if (_hasNewerReplayedOwnMuteListThan(newest)) return false;
 
     if (newest != null && newest != _latestOwnMuteListEvent) {
       _applyOwnMuteListEvent(newest);
@@ -1963,6 +1978,9 @@ class ContentBlocklistRepository {
               event.kind == 10000) {
             if (_isNewerReplaceableEvent(event, newestStoredOwnList)) {
               newestStoredOwnList = event;
+              if (_isNewerReplaceableEvent(event, _newestReplayedOwnMuteList)) {
+                _newestReplayedOwnMuteList = event;
+              }
             }
           } else {
             _handleMuteListEvent(event);
@@ -2174,7 +2192,8 @@ class ContentBlocklistRepository {
       }
       await _savePendingBlocks();
       if (!_isStillActiveAccount(ourPubkey)) return;
-      if (newestMuteList != null) {
+      if (newestMuteList != null &&
+          !_hasNewerReplayedOwnMuteListThan(newestMuteList)) {
         _applyOwnMuteListEvent(newestMuteList);
       }
       await _saveBlockedUsers();
@@ -2312,7 +2331,10 @@ class ContentBlocklistRepository {
   /// Our own pubkey is excluded so a malformed self-referential mute list
   /// can never filter the user's own content (#2192).
   void _handleOwnMuteListEvent(Event event) {
-    if (!_isNewerReplaceableEvent(event, _latestOwnMuteListEvent)) return;
+    if (!_isNewerReplaceableEvent(event, _latestOwnMuteListEvent) ||
+        _hasNewerReplayedOwnMuteListThan(event)) {
+      return;
+    }
     _applyOwnMuteListEvent(event, reconcile: true);
   }
 

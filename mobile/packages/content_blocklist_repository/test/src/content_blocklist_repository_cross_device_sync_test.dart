@@ -25,13 +25,18 @@ class _MockNostrClient extends Mock implements NostrClient {
         onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
       ),
     ).thenAnswer((call) {
-      final end =
+      startStoredEvents =
+          call.namedArguments[#onStoredEventsStart] as void Function();
+      endStoredEvents =
           call.namedArguments[#onStoredEventsEnd]
               as void Function(StoredEventsEnd);
-      end(const StoredEventsEnd(deliveredEventCount: 0));
+      endStoredEvents(const StoredEventsEnd(deliveredEventCount: 0));
       return subscribe(call.positionalArguments.single as List<Filter>);
     });
   }
+
+  late void Function() startStoredEvents;
+  late void Function(StoredEventsEnd) endStoredEvents;
 }
 
 class _MockBlockListSigner extends Mock implements BlockListSigner {}
@@ -881,50 +886,118 @@ void main() {
       },
     );
 
-    test(
-      'a new own list that arrives during signing invalidates that write',
-      () async {
-        final prefs = await createPrefs();
-        final signerHeld = Completer<void>();
-        var signing = 0;
-        final sent = <Event>[];
-        stubSigningAndPublishing(
-          createdAt: () => 6000,
-          beforeSign: () async {
-            if (++signing == 1) await signerHeld.future;
-          },
-          onPublish: (event) async {
-            sent.add(event);
-            return accepted(event);
-          },
-        );
+    for (final delivery in ['live', 'replayed']) {
+      test(
+        'a newer $delivery list invalidates signing against the old list',
+        () async {
+          final prefs = await createPrefs();
+          final signerHeld = Completer<void>();
+          var signing = 0;
+          final sent = <Event>[];
+          stubSigningAndPublishing(
+            createdAt: () => 6000,
+            beforeSign: () async {
+              if (++signing == 1) await signerHeld.future;
+            },
+            onPublish: (event) async {
+              sent.add(event);
+              return accepted(event);
+            },
+          );
 
-        final repo = ContentBlocklistRepository(prefs: prefs);
-        addTearDown(repo.dispose);
-        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
-        await repo.syncBlockListsInBackground(
-          mockClient,
-          mockSigner,
-          ourPubkey,
-        );
-        final blocking = repo.blockUser(targetA);
-        await pumpEventQueue();
-        expect(signing, 1);
+          final repo = ContentBlocklistRepository(prefs: prefs);
+          addTearDown(repo.dispose);
+          await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+          await repo.syncBlockListsInBackground(
+            mockClient,
+            mockSigner,
+            ourPubkey,
+          );
+          final blocking = repo.blockUser(targetA);
+          await pumpEventQueue();
+          expect(signing, 1);
 
-        ownListStream.add(
-          buildOwnMuteList(createdAt: 5000, content: 'new-private-list'),
-        );
-        await pumpEventQueue();
-        signerHeld.complete();
-        expect(await blocking, isFalse);
-        await pumpEventQueue();
+          final newer = buildOwnMuteList(
+            createdAt: 5000,
+            content: 'new-private-list',
+          );
+          if (delivery == 'replayed') mockClient.startStoredEvents();
+          ownListStream.add(newer);
+          await pumpEventQueue();
+          signerHeld.complete();
+          expect(await blocking, isFalse);
+          if (delivery == 'replayed') {
+            expect(sent, isEmpty);
+            stubMuteRead(events: [newer]);
+            mockClient.endStoredEvents(
+              const StoredEventsEnd(deliveredEventCount: 1),
+            );
+          }
+          await pumpEventQueue();
 
-        expect(sent.single.content, 'new-private-list');
-        expect(sent.single.tags, [
-          ['p', targetA],
-        ]);
-      },
-    );
+          expect(sent.single.content, 'new-private-list');
+          expect(sent.single.tags, [
+            ['p', targetA],
+          ]);
+        },
+      );
+    }
+
+    test('a settled read cannot publish over newer replay evidence', () async {
+      final prefs = await createPrefs({
+        'blocklist_active_pubkey': ourPubkey,
+        'blocked_users_list.$ourPubkey': jsonEncode([targetB]),
+      });
+      final readStarted = Completer<void>();
+      final finishRead = Completer<void>();
+      final previous = buildOwnMuteList(pubkeys: [targetB], createdAt: 1000);
+      final newer = buildOwnMuteList(content: 'replayed');
+      when(
+        () => mockClient.queryEventsDetailed(
+          any(),
+          relayTypes: RelayType.network,
+          useCache: false,
+          requireAllRelaysSettled: true,
+        ),
+      ).thenAnswer((_) async {
+        if (!readStarted.isCompleted) {
+          readStarted.complete();
+          await finishRead.future;
+          return (events: [previous], timedOut: false, noRelays: false);
+        }
+        return (events: [newer], timedOut: false, noRelays: false);
+      });
+      final sent = <Event>[];
+      stubSigningAndPublishing(
+        onPublish: (event) async {
+          sent.add(event);
+          return accepted(event);
+        },
+      );
+
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+      await repo.syncBlockListsInBackground(mockClient, mockSigner, ourPubkey);
+      final blocking = repo.blockUser(targetA);
+      await readStarted.future;
+      mockClient.startStoredEvents();
+      ownListStream.add(newer);
+      await pumpEventQueue();
+      finishRead.complete();
+
+      expect(await blocking, isFalse);
+      expect(sent, isEmpty);
+      expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), {targetA});
+
+      mockClient.endStoredEvents(const StoredEventsEnd(deliveredEventCount: 1));
+      await pumpEventQueue();
+      expect(sent.single.content, 'replayed');
+      expect(sent.single.tags, [
+        ['p', targetA],
+      ]);
+      expect(repo.isBlocked(targetB), isFalse);
+    });
 
     test('a relay rejection leaves the local block pending', () async {
       final prefs = await createPrefs();
