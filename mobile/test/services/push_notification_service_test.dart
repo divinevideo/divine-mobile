@@ -1547,6 +1547,32 @@ void main() {
           expect(second.revokedAt, equals(first.revokedAt));
         });
 
+        test(
+          'keeps the latest revocations across an active-only clear',
+          () async {
+            answerQuery([
+              published('tickets', 200),
+              for (var i = 0; i < 12; i++) published('consent-$i', 300 + i),
+              published('clear', 400),
+            ]);
+            when(
+              () => mockNostrSigner.nip44Decrypt(any(), any()),
+            ).thenAnswer((_) async => '{"kinds":[1]}');
+            decrypts(
+              'tickets',
+              '{"dmTicketHashes":["h1"],"dmTicketRevokedHashes":["t1"]}',
+            );
+            decrypts('clear', '{"dmTicketHashes":[]}');
+
+            final state = await buildService().fetchPublishedTicketState();
+
+            expect(state!.found, isTrue);
+            expect(state.active, isEmpty);
+            expect(state.latestRevoked, equals({'t1'}));
+            expect(state.revokedAt, equals({'t1': 200}));
+          },
+        );
+
         test('reports nothing found when nothing was published', () async {
           answerQuery(const []);
 

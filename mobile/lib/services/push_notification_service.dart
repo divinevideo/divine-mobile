@@ -530,23 +530,23 @@ class PushNotificationService {
 
   /// The DM push-ticket state the account last published.
   ///
-  /// Pages back from the newest kind [pushPreferencesKind] event, with
-  /// `until`, to the newest one that carries ticket fields: an event without
-  /// them, an ordinary preference change, leaves the registration as it was,
-  /// however many of those were published since.
+  /// Pages back from the newest kind [pushPreferencesKind] event to find
+  /// the latest value of each ticket field. An ordinary preference change
+  /// omits both fields, and an active-only restriction clear omits the
+  /// revocations. The push service keeps each omitted field as it was.
   ///
-  /// * `active` and `latestRevoked` are that event's own lists, newest first.
+  /// * `active` and `latestRevoked` are the latest lists, newest first.
   /// * `revoked` is the union over every event read, newest first: that
-  ///   event and the newer ones without ticket fields. `revokedAt` gives each
-  ///   the `created_at` of the newest event that listed it. Nothing older is
-  ///   decrypted, and an event is decrypted once per run.
+  ///   includes the first event that supplies the last missing field.
+  ///   `revokedAt` gives each the `created_at` of the newest event that listed
+  ///   it. Nothing older is decrypted, and an event is decrypted once per run.
   /// * `found` is `false` when the relay ran out of events without one
   ///   carrying ticket fields. Whether that means "never published" is the
   ///   caller's call: a relay that dropped older events looks the same.
   ///
   /// `null` when the relay could not answer, an event could not be
-  /// decrypted, or [ticketReadMaxPages] pages held no ticket fields; a caller
-  /// must then not publish a state that would replace the real one.
+  /// decrypted, or a field is still unknown after [ticketReadMaxPages]
+  /// pages. In these cases the caller cannot safely replace the real state.
   Future<DmTicketRead?> fetchPublishedTicketState() async {
     if (kIsWeb) return null;
     final identity = _authService.currentIdentity;
@@ -555,7 +555,15 @@ class PushNotificationService {
     if (pushServicePubkey == null) return null;
     final seen = <String>{};
     final revokedAt = <String, int>{};
-    ({Set<String> active, Set<String> revoked})? newest;
+    Set<String>? newestActive;
+    Set<String>? newestRevoked;
+    DmTicketRead state() => (
+      active: newestActive ?? <String>{},
+      latestRevoked: newestRevoked ?? <String>{},
+      revoked: {...revokedAt.keys},
+      revokedAt: revokedAt,
+      found: newestActive != null || newestRevoked != null,
+    );
     int? until;
     for (var page = 0; page < ticketReadMaxPages; page++) {
       final ({List<Event> events, bool timedOut, bool noRelays}) result;
@@ -622,42 +630,22 @@ class PushNotificationService {
           final eventActive = _hashList(decoded['dmTicketHashes']);
           if (eventRevoked == null || eventActive == null) return null;
           fields = (
-            active: eventActive,
-            revoked: eventRevoked,
-            carriesTickets: decoded.containsKey('dmTicketHashes'),
+            active: decoded.containsKey('dmTicketHashes') ? eventActive : null,
+            revoked: decoded.containsKey('dmTicketRevokedHashes')
+                ? eventRevoked
+                : null,
           );
           _rememberTicketFields(event.id, fields);
         }
-        for (final hash in fields.revoked) {
+        newestActive ??= fields.active;
+        newestRevoked ??= fields.revoked;
+        for (final hash in fields.revoked ?? const <String>{}) {
           revokedAt.putIfAbsent(hash, () => event.createdAt);
         }
-        // The newest ticket-bearing event is the registration. Each older
-        // event costs the signer a decryption, and a ticket publish carries
-        // every revocation its device knew, so the read stops here.
-        if (fields.carriesTickets) {
-          newest = (active: fields.active, revoked: fields.revoked);
-          break;
-        }
-      }
-      if (newest != null) {
-        return (
-          active: newest.active,
-          latestRevoked: newest.revoked,
-          revoked: {...revokedAt.keys},
-          revokedAt: revokedAt,
-          found: true,
-        );
+        if (newestActive != null && newestRevoked != null) return state();
       }
       // A short page is the end of what the relay holds.
-      if (result.events.length < ticketReadLimit) {
-        return (
-          active: <String>{},
-          latestRevoked: <String>{},
-          revoked: {...revokedAt.keys},
-          revokedAt: revokedAt,
-          found: false,
-        );
-      }
+      if (result.events.length < ticketReadLimit) return state();
       // Inclusive, so events sharing the oldest second are not skipped; the
       // ones already read are ignored by id. A full page of those moves on.
       if (own.isEmpty) {
@@ -677,10 +665,7 @@ class PushNotificationService {
   /// decryption is a signer operation, a round trip for a remote signer.
   /// Hashes only, in memory only.
   final _ticketFieldsByEventId =
-      <
-        String,
-        ({Set<String> active, Set<String> revoked, bool carriesTickets})
-      >{};
+      <String, ({Set<String>? active, Set<String>? revoked})>{};
 
   /// How many events [_ticketFieldsByEventId] keeps.
   @visibleForTesting
@@ -688,7 +673,7 @@ class PushNotificationService {
 
   void _rememberTicketFields(
     String eventId,
-    ({Set<String> active, Set<String> revoked, bool carriesTickets}) fields,
+    ({Set<String>? active, Set<String>? revoked}) fields,
   ) {
     _ticketFieldsByEventId[eventId] = fields;
     while (_ticketFieldsByEventId.length > ticketFieldCacheSize) {

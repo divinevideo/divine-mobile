@@ -311,8 +311,8 @@ typedef DmTicketPublish = ({Set<String> active, Set<String>? revoked});
 
 /// The DM push-ticket state read back from the published preferences.
 ///
-/// `active` and `latestRevoked` are the lists of the newest event that
-/// carries ticket fields; `revoked` is the union over every event read, with
+/// `active` and `latestRevoked` are the most recently published values of
+/// each field. `revoked` is the union over every event read, with
 /// `revokedAt` giving each the time of the newest event that listed it, both
 /// newest first. `found` is `false` when the relay ran out of events without
 /// one carrying ticket fields.
@@ -879,8 +879,8 @@ class NotificationPreferencesService {
     final coveredState = registering
         ? _ticketStateFingerprint(covered)
         : _revocationsOnlyState;
-    // Compared with the newest ticket-bearing event alone: that is what the
-    // push service holds, and the union of older events can run past the cap.
+    // Compare each field with its latest published value. The push service
+    // keeps omitted fields, and the union of older events can run past the cap.
     final matchesPublished =
         published.found &&
         _sameSet(active, published.active) &&
