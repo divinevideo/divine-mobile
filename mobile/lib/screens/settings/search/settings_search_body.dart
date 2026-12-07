@@ -77,7 +77,6 @@ class SettingsSearchView extends StatefulWidget {
 
 class _SettingsSearchViewState extends State<SettingsSearchView> {
   final _controller = TextEditingController();
-  final _scrollController = ScrollController();
   late final _cubit = SettingsSearchCubit()..updateEntries(widget.entries);
 
   @override
@@ -89,7 +88,6 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
   @override
   void dispose() {
     _controller.dispose();
-    _scrollController.dispose();
     runDetached(
       _cubit.close(),
       'close settings search',
@@ -116,11 +114,15 @@ class _SettingsSearchViewState extends State<SettingsSearchView> {
         // Rows and results share one scroll view, so each opens at its top.
         listenWhen: (previous, current) =>
             previous.isSearching != current.isSearching,
-        listener: (_, _) {
-          if (_scrollController.hasClients) _scrollController.jumpTo(0);
+        listener: (context, _) {
+          final controller = PrimaryScrollController.maybeOf(context);
+          if (controller != null && controller.hasClients) {
+            controller.jumpTo(0);
+          }
         },
         builder: (context, state) => CustomScrollView(
-          controller: _scrollController,
+          // Primary, so a status-bar tap on iOS scrolls Settings to the top.
+          primary: true,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           slivers: [
             SliverFloatingHeader(
