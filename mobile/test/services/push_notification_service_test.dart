@@ -1362,6 +1362,24 @@ void main() {
           expect(payload['dmTicketRevokedHashes'], equals(['t2', 't1']));
         });
 
+        test('ticket maintenance omits ordinary consent even when this '
+            'device still has opt-in cached', () async {
+          final payload = await payloadOf(
+            (service) => service.updatePreferences(
+              const NotificationPreferences(
+                directMessagesEnabled: true,
+                campaignsEnabled: true,
+              ),
+              dmTickets: (active: {'h1'}, revoked: {'t1'}),
+            ),
+          );
+
+          expect(payload, isNot(contains('kinds')));
+          expect(payload, isNot(contains('campaignsEnabled')));
+          expect(payload['dmTicketHashes'], ['h1']);
+          expect(payload['dmTicketRevokedHashes'], ['t1']);
+        });
+
         test('a full list of 2400 hashes stays under the NIP-44 plaintext '
             'limit', () async {
           // Real hashes: 22 unpadded base64url characters.
@@ -1417,7 +1435,8 @@ void main() {
             ),
           );
 
-          expect(payload, contains('kinds'));
+          expect(payload['kinds'], contains(1059));
+          expect(payload, contains('campaignsEnabled'));
           expect(payload, isNot(contains('dmTicketHashes')));
           expect(payload, isNot(contains('dmTicketRevokedHashes')));
         });

@@ -717,3 +717,14 @@ p95, on the A1 baseline devices, on a healthy network. Confirm or replace each a
 ## Baseline
 
 _To be filled in by Task A1 Step 1._
+
+### Ticket-only preference maintenance
+
+Background ticket registration and restricted-account clears send encrypted
+kind-3083 payloads containing only `dmTicketHashes` and, when known,
+`dmTicketRevokedHashes`. They omit `kinds` and `campaignsEnabled` so a stale
+device cannot overwrite a newer notification opt-out. Ordinary preference
+updates still send the complete preference group. Deploy push-service support
+for ticket-only updates before enabling issuance: older services reject a
+payload without `kinds`, leaving existing consent unchanged. Ticket-only
+updates must not advance the ordinary preference version fence.
