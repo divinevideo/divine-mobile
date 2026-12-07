@@ -102,7 +102,7 @@
   "rules": [
     {
       "path": ".coding-box/rules.md",
-      "description": "Repo-wide rules: what the box tests, test flags and coverage, state management, rules only CI enforces, scope and PRs"
+      "description": "Repo-wide rules: what the box tests, test flags and coverage, state management, rules the box does not check, scope and PRs"
     },
     {
       "path": "docs/STATE_MANAGEMENT.md",
