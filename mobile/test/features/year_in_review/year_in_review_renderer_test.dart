@@ -11,6 +11,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -347,6 +348,16 @@ void main() {
       expect(task.composition!.layers.single.clips[1].endTime, highlight);
       expect(task.imageLayers!.single.endTime, intro + highlight);
       expect(task.endTime, intro + highlight + outro);
+    });
+
+    test('never runs past the recap permalink playback cap', () async {
+      editor.sourceDuration = const Duration(seconds: 30);
+
+      await renderer.render(
+        request([for (var rank = 1; rank <= 10; rank++) clip(rank)]),
+      );
+
+      expect(editor.tasks.single.endTime, yearInReviewMaxPlaybackDuration);
     });
 
     test('cancels a source download and removes partial files', () async {
