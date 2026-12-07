@@ -12,6 +12,8 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 class _Auth extends Mock implements AuthService {}
 
 class _UploadManager extends Mock implements UploadManager {}
@@ -21,8 +23,7 @@ class _VideoEventPublisher extends Mock implements VideoEventPublisher {}
 void main() {
   const owner =
       'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-  const other =
-      'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const other = syntheticOtherTestPubkey;
   final file = File('recap.mp4');
 
   group(YearInReviewPublisher, () {
