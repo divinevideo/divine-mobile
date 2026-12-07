@@ -10768,7 +10768,7 @@ class DmRepository {
     Event? recipientWrap,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyOutgoingId,
-    NIP17SendResult? Function()? publishRefusal,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
   }) async {
     final owner = rumor.pubkey;
     // No ticket read unless an alert can follow, so a send with alerts off
@@ -10829,7 +10829,7 @@ class DmRepository {
     required bool withholdSelfWrap,
     required void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     required Event? recipientWrap,
-    required NIP17SendResult? Function()? publishRefusal,
+    required FutureOr<NIP17SendResult?> Function()? publishRefusal,
     required DmNotifySpec? recipientNotify,
     required DmNotifyRequest? recipientWrapNotifyRequest,
     required String? notifyRelayUrl,
@@ -15101,15 +15101,13 @@ class DmRepository {
         await dao.deleteById(row.id);
         return const NIP17SendResult.failure('ticket handoff unreadable');
       }
-      final enabled = _ticketHandoffsEnabled();
-      final bool? due;
-      if (enabled == null) {
-        due = null;
-      } else if (!enabled) {
-        due = false;
-      } else {
-        due = await tickets.handoffStillDue(account, peer, ticket);
+      Future<bool?> stillDue() async {
+        final enabled = _ticketHandoffsEnabled();
+        if (enabled != true) return enabled;
+        return tickets.handoffStillDue(account, peer, ticket);
       }
+
+      final due = await stillDue();
       if (ended()) return _queuedForDelivery(row.id);
       // Not known yet: the switch's flag, the block list or the follow list
       // has not loaded. Keep the row for a later attempt.
@@ -15147,6 +15145,19 @@ class DmRepository {
         targetRelays: inbox.relays,
         selfWrapTargetRelays: selfWrapRelays,
         awaitRecipientOk: true,
+        publishRefusal: () async {
+          final due = await stillDue();
+          final enabled = _ticketHandoffsEnabled();
+          if (ended() || due == null || enabled == null) {
+            return _queuedForDelivery(row.id);
+          }
+          if (!due || !enabled) {
+            return const NIP17SendResult.blocked(
+              'ticket handoff no longer due',
+            );
+          }
+          return null;
+        },
       );
       if (ended()) return _queuedForDelivery(row.id);
       if (result is NIP17SendSuccess) {
@@ -15182,6 +15193,7 @@ class DmRepository {
         await dao.deleteById(row.id);
         return result;
       }
+      if (result.queuedRumorId == row.id) return result;
       await _markHandoffFailed(dao, row.id, charge: !result.reachedNoRelay);
       _notifyRetryableWork();
       Log.info(

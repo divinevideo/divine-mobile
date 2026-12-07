@@ -18,6 +18,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/nip44/nip44_v2.dart';
+import 'package:nostr_sdk/nip59/gift_wrap_util.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:nostr_sdk/subscription.dart';
@@ -906,6 +907,7 @@ void main() {
     late Completer<void>? holdPublish;
     late StreamController<void> hiddenChanges;
     late bool followsKnown;
+    late void Function()? onRecipientWrapBuild;
 
     setUp(() {
       hiddenChanges = StreamController<void>.broadcast();
@@ -920,6 +922,7 @@ void main() {
       fixedNow = null;
       issueGates = {};
       holdPublish = null;
+      onRecipientWrapBuild = null;
       tickets = DmPushTickets(
         dao: db.dmPushTicketsDao,
         conversationsDao: db.conversationsDao,
@@ -1014,6 +1017,10 @@ void main() {
           signer: LocalNostrSigner(_ownerSecret),
           senderPublicKey: _owner,
           nostrService: client,
+          giftWrapBuilder: (nostr, rumor, receiver) {
+            if (receiver == _peer) onRecipientWrapBuild?.call();
+            return GiftWrapUtil.getGiftWrapEvent(nostr, rumor, receiver);
+          },
         ),
         directMessagesDao: DirectMessagesDao(db),
         conversationsDao: ConversationsDao(db),
@@ -1391,6 +1398,21 @@ void main() {
         expect(published, isEmpty);
         expect(await db.outgoingDmsDao.getById(row.id), row);
       });
+
+      test(
+        'drops a handoff when the contact is blocked during signing',
+        () async {
+          followed = [(pubkey: _peer, mutual: false)];
+          final row = await queuedHandoff();
+          onRecipientWrapBuild = () => hidden = {_peer};
+
+          final result = await repository.recoverFullSend(rumorId: row.id);
+
+          expect(result.blocked, isTrue);
+          expect(published, isEmpty);
+          expect(await db.outgoingDmsDao.getById(row.id), isNull);
+        },
+      );
 
       test('a queued handoff is kept, unsent, while the switch or the block '
           'list is not known yet', () async {

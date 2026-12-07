@@ -895,7 +895,7 @@ class NIP17MessageService {
     Duration? selfWrapBuildTimeout = DmSendBudget.selfWrapBuild,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
-    NIP17SendResult? Function()? publishRefusal,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
     DmNotifySpec? recipientNotify,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyRelayUrl,
@@ -1031,7 +1031,10 @@ class NIP17MessageService {
       );
 
       // A local block or account change can arrive while the signer is busy.
-      final refused = publishRefusal?.call();
+      final policyCheck = publishRefusal?.call();
+      final refused = policyCheck is Future<NIP17SendResult?>
+          ? await policyCheck
+          : policyCheck;
       if (refused != null) return refused;
 
       if (notifyRequest != null && onRecipientNotify != null) {

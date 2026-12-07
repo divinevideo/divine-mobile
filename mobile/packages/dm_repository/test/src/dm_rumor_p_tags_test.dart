@@ -3,6 +3,7 @@
 // ABOUTME: for everyone, and that rumors queued in the earlier shape still go
 // ABOUTME: out unchanged.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
@@ -49,7 +50,7 @@ class _WireRecordingMessageService extends NIP17MessageService {
     Duration? selfWrapBuildTimeout,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
-    NIP17SendResult? Function()? publishRefusal,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
     DmNotifySpec? recipientNotify,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyRelayUrl,
