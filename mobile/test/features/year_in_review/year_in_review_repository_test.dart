@@ -186,6 +186,23 @@ void main() {
         expect(recap.videos.map((video) => video.id), [_two]);
       });
 
+      test('leaves out a video that moderation labelled', () async {
+        final repository = _repositoryReturning(
+          {
+            ..._validBody,
+            'video_ids': [_one, _two],
+          },
+          loadVideos: (_) async => [
+            _video(_one).copyWith(moderationLabels: ['nudity']),
+            _video(_two),
+          ],
+        );
+
+        final recap = await repository.load(owner: _owner, year: 2026);
+
+        expect(recap.videos.map((video) => video.id), [_two]);
+      });
+
       test('leaves out a video whose clips credit another creator', () async {
         final repository = _repositoryReturning(
           {
