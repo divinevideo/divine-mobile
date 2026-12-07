@@ -19,6 +19,9 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/library_backup_contents.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_editor/clip_boomerang.dart';
+import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_stabilization.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -44,6 +47,7 @@ class _Device {
     NostrSigner? signer,
     ClipProvenanceVerifier? verifier,
     LibraryBackupClipSigner? signOwnClips,
+    LibraryBackupEditStepSigner? signEditSteps,
     LibraryBackupCredentialCheck? hasCredentials,
     bool canSign = false,
   }) : documents = Directory.systemTemp.createTempSync(name) {
@@ -68,6 +72,7 @@ class _Device {
       documentsPath: documents.path,
       verifier: verifier,
       signOwnClips: signOwnClips,
+      signEditSteps: signEditSteps,
       hasCredentials: hasCredentials,
       canSign: canSign,
     );
@@ -94,6 +99,24 @@ class _Device {
 final String _owner = testPubkeyFromSeed(1);
 const _proof = '{"claim_generator":"divine","signature":"abc"}';
 final String _recordingHash = 'f' * 64;
+
+/// The clip `<id>-take`, reversed in the editor: it plays `<id>-reversed.mp4`
+/// and can swap the forward take back in.
+DivineVideoClip _reversedTake(_Device device, String id) {
+  final take = _clip(device, '$id-take');
+  final forward = take.video!.file!.path;
+  final reversed = device.write('$id-reversed.mp4', const [5, 6, 7]);
+  // A new id makes a new logical clip, which drops the reverse caches.
+  return take
+      .copyWith(id: id)
+      .copyWith(
+        video: EditorVideo.file(reversed.path),
+        reversed: true,
+        forwardVideoPath: forward,
+        reversedVideoPath: reversed.path,
+        derivedFrom: [C2paEditSource(path: forward)],
+      );
+}
 
 DivineVideoClip _clip(
   _Device device,
@@ -266,6 +289,7 @@ void main() {
       /// A device that checks every clip with [verifier].
       _Device checkedDevice({
         LibraryBackupClipSigner? sign,
+        LibraryBackupEditStepSigner? signSteps,
         LibraryBackupCredentialCheck? hasCredentials,
         bool canSign = true,
       }) {
@@ -273,6 +297,7 @@ void main() {
           'backup_checked_',
           verifier: verifier,
           signOwnClips: sign,
+          signEditSteps: signSteps,
           hasCredentials: hasCredentials,
           canSign: canSign,
         );
@@ -556,6 +581,167 @@ void main() {
           expect(
             collection.contents.files.map((file) => file.archivePath),
             containsAll(['render.mp4', 'render.jpg']),
+          );
+        });
+
+        test('leaves out a draft whose earlier timeline holds a clip that '
+            'does not verify', () async {
+          final device = checkedDevice(sign: (_) async => const {});
+          statuses['earlier'] = ClipProvenanceStatus.untrustedSigner;
+
+          final collection = await collectDraft(
+            device,
+            draft(device).copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'meta': {
+                      VideoEditorConstants.clipsStateHistoryKey: [
+                        _clip(device, 'earlier').toJson(),
+                      ],
+                    },
+                  },
+                ],
+              },
+            ),
+          );
+
+          expect(
+            [
+              for (final entry in collection.leftOutDrafts)
+                (entry.draft.id, entry.reason),
+            ],
+            equals([('draft-open', LibraryBackupLeftOutReason.notVerified)]),
+          );
+        });
+
+        test(
+          'signs the edit steps of its own clips before checking them',
+          () async {
+            final offered = <C2paEditStep>[];
+            final device = checkedDevice(
+              sign: (_) async => const {},
+              signSteps: (steps) async {
+                for (final step in steps) {
+                  offered.add(step);
+                  statuses.remove(p.basenameWithoutExtension(step.path));
+                }
+                return const {};
+              },
+            );
+            statuses['trip-reversed'] = ClipProvenanceStatus.noCredentials;
+            final take = _reversedTake(device, 'trip');
+
+            final collection = await collectDraft(
+              device,
+              draft(device).copyWith(clips: [take]),
+            );
+
+            // The forward take is the recording itself, not an edit of it.
+            expect(
+              offered.map((step) => step.path),
+              equals([take.video!.file!.path]),
+            );
+            expect(offered.single.sources, equals(take.derivedFrom));
+            expect(collection.contents.draftCount, equals(1));
+            expect(
+              collection.contents.files.map((file) => file.archivePath),
+              containsAll(['trip-reversed.mp4', 'trip-take.mp4']),
+            );
+          },
+        );
+      });
+
+      group('files the editor can swap in', () {
+        Map<String, dynamic> clipRecord(LibraryBackupCollection collection) =>
+            collection.contents.records.firstWhere(
+                  (record) =>
+                      record[LibraryBackupRecord.type] ==
+                      LibraryBackupRecord.clipType,
+                )[LibraryBackupRecord.clip]!
+                as Map<String, dynamic>;
+
+        test('carries one that verifies', () async {
+          final device = checkedDevice(sign: (_) async => const {});
+          await device.clips.saveClip(_reversedTake(device, 'trip'));
+
+          final collection = await device.backup.collect();
+
+          expect(clipRecord(collection)['forwardVideoPath'], 'trip-take.mp4');
+          expect(
+            collection.contents.files.map((file) => file.archivePath),
+            contains('trip-take.mp4'),
+          );
+        });
+
+        test('drops one that does not verify, with its field', () async {
+          final device = checkedDevice(sign: (_) async => const {});
+          statuses['trip-take'] = ClipProvenanceStatus.noCredentials;
+          await device.clips.saveClip(_reversedTake(device, 'trip'));
+
+          final collection = await device.backup.collect();
+
+          expect(collection.leftOut, isEmpty);
+          final json = clipRecord(collection);
+          expect(json, isNot(contains('forwardVideoPath')));
+          expect(json['reversedVideoPath'], equals('trip-reversed.mp4'));
+          expect(
+            collection.contents.files.map((file) => file.archivePath),
+            unorderedEquals(['trip-reversed.mp4', 'trip-take.jpg']),
+          );
+        });
+
+        test('drops one whose file is gone', () async {
+          final device = checkedDevice(sign: (_) async => const {});
+          final take = _clip(device, 'trip');
+          final reversed = device.write('trip-reversed.mp4', const [5, 6]);
+          await device.clips.saveClip(
+            take.copyWith(
+              reversedVideoPath: reversed.path,
+              derivedFrom: [C2paEditSource(path: take.video!.file!.path)],
+            ),
+          );
+          reversed.deleteSync();
+
+          final collection = await device.backup.collect();
+
+          expect(collection.leftOut, isEmpty);
+          expect(clipRecord(collection), isNot(contains('reversedVideoPath')));
+        });
+
+        test('signs no edit step of footage someone sent', () async {
+          final offered = <C2paEditStep>[];
+          final device = checkedDevice(
+            sign: (_) async => const {},
+            signSteps: (steps) async {
+              offered.addAll(steps);
+              return const {};
+            },
+          );
+          statuses['sent-reversed'] = ClipProvenanceStatus.noCredentials;
+          await device.clips.saveClip(
+            _reversedTake(device, 'sent').copyWith(importedSource: true),
+          );
+
+          expect(
+            await leftOut(device),
+            equals([('sent', LibraryBackupLeftOutReason.noProof)]),
+          );
+          expect(offered, isEmpty);
+        });
+
+        test('names a clip whose edit step signing could not reach '
+            'yet', () async {
+          final device = checkedDevice(
+            sign: (_) async => const {},
+            signSteps: (steps) async => {for (final step in steps) step.path},
+          );
+          statuses['trip-reversed'] = ClipProvenanceStatus.noCredentials;
+          await device.clips.saveClip(_reversedTake(device, 'trip'));
+
+          expect(
+            await leftOut(device),
+            equals([('trip', LibraryBackupLeftOutReason.signingUnavailable)]),
           );
         });
       });
@@ -864,6 +1050,141 @@ void main() {
             File(p.join(deviceB.documents.path, 'signed.mp4')).existsSync(),
             isTrue,
           );
+        });
+
+        test('drops a forward copy that does not verify and leaves it '
+            'out', () async {
+          await checkOnRestore();
+          statuses['other'] = ClipProvenanceStatus.noCredentials;
+          final genuine = _clip(deviceA, 'genuine');
+          final other = deviceA.write('other.mp4', const [6, 6, 6]);
+          // Tapping reverse would play the other video, signed as an edit of
+          // the genuine one.
+          await deviceA.clips.saveClip(
+            genuine.copyWith(
+              reversed: true,
+              forwardVideoPath: other.path,
+              derivedFrom: [C2paEditSource(path: genuine.video!.file!.path)],
+            ),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredClips, equals(1));
+          expect(result.unproven, isZero);
+          final restored = (await deviceB.clips.getClipById('genuine'))!;
+          expect(restored.forwardVideoPath, isNull);
+          expect(restored.reversed, isTrue);
+          expect(
+            File(p.join(deviceB.documents.path, 'other.mp4')).existsSync(),
+            isFalse,
+          );
+          expect(
+            File(p.join(deviceB.documents.path, 'genuine.mp4')).existsSync(),
+            isTrue,
+          );
+        });
+
+        test('keeps the undo files of a draft that verify and drops the '
+            'rest', () async {
+          await checkOnRestore();
+          statuses['raw'] = ClipProvenanceStatus.invalid;
+          statuses['keyed'] = ClipProvenanceStatus.noCredentials;
+          const key = ClipChromaKey(key: ChromaKey.greenScreen());
+          final take = _clip(deviceA, 'take');
+          final overlay = _clip(deviceA, 'overlay');
+          await deviceA.drafts.saveDraft(
+            draft([
+              take.copyWith(
+                stabilization: ClipStabilization(
+                  rawSourcePath: deviceA.write('raw.mp4', const [1]).path,
+                  windowStart: Duration.zero,
+                  sourceDuration: const Duration(seconds: 3),
+                ),
+                boomerang: ClipBoomerang(
+                  sourcePath: deviceA.write('bounce.mp4', const [2]).path,
+                  sourceDuration: const Duration(seconds: 3),
+                ),
+              ),
+            ]).copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'layers': [
+                      DetachedClipLayerData(
+                        clip: overlay,
+                        layerId: 'layer-1',
+                        chromaKey: key,
+                        bakedChromaKey: DetachedClipBakedChromaKey(
+                          videoPath: deviceA.write('keyed.mp4', const [3]).path,
+                          sourcePath: overlay.video!.file!.path,
+                          chromaKey: key,
+                        ),
+                      ).toMeta(),
+                    ],
+                  },
+                ],
+              },
+            ),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredDrafts, equals(1));
+          final restored = (await deviceB.drafts.getDraftById('draft-1'))!;
+          final clip = restored.clips.single;
+          expect(clip.stabilization, isNull);
+          expect(clip.boomerang?.sourcePath, endsWith('bounce.mp4'));
+          final layer = DetachedClipLayerData.fromMeta(
+            Map<String, dynamic>.from(
+              ((restored.editorStateHistory['history'] as List).single
+                          as Map)['layers']
+                      .single
+                  as Map,
+            ),
+            deviceB.documents.path,
+          )!;
+          expect(layer.clip.id, equals('overlay'));
+          expect(layer.bakedChromaKey, isNull);
+          for (final (name, present) in [
+            ('raw.mp4', false),
+            ('keyed.mp4', false),
+            ('bounce.mp4', true),
+            ('overlay.mp4', true),
+          ]) {
+            expect(
+              File(p.join(deviceB.documents.path, name)).existsSync(),
+              present,
+              reason: name,
+            );
+          }
+        });
+
+        test('leaves out a draft whose earlier timeline holds a clip that '
+            'does not verify', () async {
+          await checkOnRestore();
+          statuses['earlier'] = ClipProvenanceStatus.noCredentials;
+          await deviceA.drafts.saveDraft(
+            draft([_clip(deviceA, 'signed')]).copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'meta': {
+                      VideoEditorConstants.clipsStateHistoryKey: [
+                        _clip(deviceA, 'earlier').toJson(),
+                      ],
+                    },
+                  },
+                ],
+              },
+            ),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredDrafts, isZero);
+          expect(result.unproven, equals(1));
+          expect(await deviceB.drafts.getDraftById('draft-1'), isNull);
         });
       });
 

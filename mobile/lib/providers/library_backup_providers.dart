@@ -43,6 +43,7 @@ final FutureProvider<LibraryBackupService?> libraryBackupServiceProvider =
           documentsPath: await getDocumentsPath(),
           verifier: verifier,
           signOwnClips: NativeProofModeService.signOwnClips,
+          signEditSteps: NativeProofModeService.signEditSteps,
           hasCredentials: (path) async =>
               (await C2paSigningService().readManifest(path))?.activeManifest !=
               null,

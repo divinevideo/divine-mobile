@@ -466,6 +466,66 @@ class NativeProofModeService {
     return pending;
   }
 
+  /// Signs each of [steps], files the editor rendered on the way to a clip
+  /// and kept unsigned, as an edit of its sources, so they can leave the app
+  /// with their proof (#11841).
+  ///
+  /// The editor signs only what it exports: a reversed copy, the footage
+  /// before a stabilization, a boomerang or a green screen, and a keyed
+  /// file stay without a manifest. A backup carries only verified footage,
+  /// so it signs them first. Unlike [signOwnClips] no proof vouches for the
+  /// bytes, so callers pass only steps of the app's own clips, never of
+  /// footage received from someone else.
+  ///
+  /// A file that already carries a manifest is left as it is, and so is one
+  /// named among its own sources, which is footage rather than an edit. One
+  /// whose sources carry no valid credentials never gets any. Returns the
+  /// paths that are still unsigned although signing again later can
+  /// succeed, for example offline. The proof of each file it signs goes to
+  /// [lateProofRecorder]. A failure on one file is logged and does not stop
+  /// the others.
+  static Future<Set<String>> signEditSteps(Iterable<C2paEditStep> steps) async {
+    C2paSigningService? signingService;
+    final seen = <String>{};
+    final pending = <String>{};
+    for (final (:path, :sources) in steps) {
+      if (sources.isEmpty ||
+          sources.any((source) => source.path == path) ||
+          !seen.add(path)) {
+        continue;
+      }
+      try {
+        final file = File(path);
+        if (!file.existsSync()) continue;
+        signingService ??=
+            c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
+        final manifest = await signingService.readManifest(path);
+        if (manifest?.activeManifest != null) continue;
+        Log.info(
+          '🔐 Signing edit step "$path" that was left unsigned',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+        );
+        final proof = await proofFile(file, derivedFrom: sources);
+        if (proof != null && proof.c2paManifestId != null) {
+          await _recordLateProof(path, proof);
+        } else if (!(proof?.unattestedSources ?? false)) {
+          pending.add(path);
+        }
+      } on Exception catch (error, stackTrace) {
+        Log.warning(
+          'Could not sign edit step "$path": $error',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        pending.add(path);
+      }
+    }
+    return pending;
+  }
+
   /// Signs [clip] as an edit of its [DivineVideoClip.derivedFrom] sources
   /// when it is an edit the app rendered and left unsigned.
   ///

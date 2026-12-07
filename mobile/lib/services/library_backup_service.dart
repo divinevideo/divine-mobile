@@ -7,6 +7,7 @@ import 'package:library_backup/library_backup.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show NostrSigner;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/draft_local_audio_extensions.dart';
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/clip_category.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -15,6 +16,7 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/utils/clip_swap_files.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:openvine/utils/json_tree_rewrite.dart';
 import 'package:openvine/utils/local_media_fields.dart';
@@ -49,6 +51,13 @@ typedef LibraryBackupClipSigner = Future<Set<String>> Function(
   List<DivineVideoClip> clips,
 );
 
+/// Signs files the editor rendered on the way to the app's own clips and
+/// kept unsigned, each as an edit of its sources, and returns the paths of
+/// those that could be signed later but are still unsigned.
+typedef LibraryBackupEditStepSigner = Future<Set<String>> Function(
+  List<C2paEditStep> steps,
+);
+
 /// Whether the video at a path carries a C2PA manifest at all.
 typedef LibraryBackupCredentialCheck = Future<bool> Function(String path);
 
@@ -63,7 +72,9 @@ typedef LibraryBackupCredentialCheck = Future<bool> Function(String path);
 /// A backup holds only clips that carry valid credentials, and only drafts
 /// whose every clip does: the app's own clips left unsigned are signed first,
 /// and every clip is then checked the way a gallery import checks its copy
-/// (see [collect]).
+/// (see [collect]). So is every file the editor can swap in as a clip's
+/// video, such as the other direction of a reversed clip: one without valid
+/// credentials stays out, and only undoing that edit is lost.
 ///
 /// A backup's key is wrapped with NIP-44 to [ownerPubkey] itself, so only
 /// that account's signer opens it, on any device.
@@ -75,6 +86,7 @@ class LibraryBackupService {
   /// Without a [verifier] no clip is signed or checked: on a platform that
   /// cannot read C2PA, every clip with its footage is backed up.
   /// [signOwnClips] signs the app's own clips that were left unsigned,
+  /// [signEditSteps] the files the editor rendered on the way to them,
   /// [canSign] says whether this build can sign at all, and [hasCredentials]
   /// tells whether a file carries a manifest when the [verifier] cannot
   /// check it, for example offline before it ever loaded its trust anchors.
@@ -86,6 +98,7 @@ class LibraryBackupService {
     required this.documentsPath,
     ClipProvenanceVerifier? verifier,
     LibraryBackupClipSigner? signOwnClips,
+    LibraryBackupEditStepSigner? signEditSteps,
     LibraryBackupCredentialCheck? hasCredentials,
     bool canSign = false,
     DateTime Function() now = DateTime.now,
@@ -94,6 +107,7 @@ class LibraryBackupService {
        _signer = signer,
        _verifier = verifier,
        _signOwnClips = signOwnClips,
+       _signEditSteps = signEditSteps,
        _hasCredentials = hasCredentials,
        _canSign = canSign,
        _now = now;
@@ -131,6 +145,7 @@ class LibraryBackupService {
   final NostrSigner _signer;
   final ClipProvenanceVerifier? _verifier;
   final LibraryBackupClipSigner? _signOwnClips;
+  final LibraryBackupEditStepSigner? _signEditSteps;
   final LibraryBackupCredentialCheck? _hasCredentials;
   final bool _canSign;
   final DateTime Function() _now;
@@ -145,13 +160,17 @@ class LibraryBackupService {
   /// leaves out.
   ///
   /// The app's own clips that were left unsigned, for example offline, are
-  /// signed first, in the library and in the drafts. A clip then goes into
-  /// the backup only when it carries valid credentials; one whose footage is
-  /// gone or that has none is left out with its reason. A draft goes in only
-  /// when every clip on its track and every clip laid over it does, and
-  /// keeps whatever of its other files are still here, as the drafts list
-  /// would open it. A cached render whose credentials do not verify is
-  /// dropped from the draft, so it is rendered and signed again.
+  /// signed first, in the library and in the drafts, and so are the files
+  /// the editor rendered on the way to them, such as a reversed copy. A clip
+  /// then goes into the backup only when it carries valid credentials; one
+  /// whose footage is gone or that has none is left out with its reason. A
+  /// draft goes in only when every clip its timeline holds, in any step of
+  /// its editor history, and every clip laid over it does, and keeps
+  /// whatever of its other files are still here, as the drafts list would
+  /// open it. A cached render whose credentials do not verify is dropped
+  /// from the draft, so it is rendered and signed again, and so is a file
+  /// the editor could swap in as a clip's video: that edit can then no
+  /// longer be undone.
   ///
   /// Throws when the library or the drafts cannot be read.
   Future<LibraryBackupCollection> collect() async {
@@ -159,16 +178,26 @@ class LibraryBackupService {
     final unsignedDrafts = await _draftStorage.getDraftsByPublishStatuses(
       backedUpStatuses,
     );
-    final pending = await _signLate([
+    final footage = [
       for (final clip in library)
-        if (_filesOf(clip.toJson(), clip.ownedFilePaths, requireAll: true) !=
-            null)
-          clip,
-      for (final draft in unsignedDrafts) ...[
-        ..._clipsOf(draft),
-        ?draft.finalRenderedClip,
+        if (_hasVideoFile(clip)) clip,
+      for (final draft in unsignedDrafts) ..._clipsOf(draft),
+    ];
+    final pending = await _signLate(
+      [
+        ...footage,
+        for (final draft in unsignedDrafts) ?draft.finalRenderedClip,
       ],
-    ]);
+      steps: [
+        for (final clip in footage) ..._editStepsOf(clip),
+        for (final draft in unsignedDrafts)
+          for (final (:clip, :file) in bakedSwapFilesInHistory(
+            draft.editorStateHistory,
+            documentsPath,
+          ))
+            ...?_editStepOf(clip, file),
+      ],
+    );
     // Signing writes each new proof onto the library and draft entries.
     final clips = pending == null ? library : await _clipLibrary.getAllClips();
     final drafts = pending == null
@@ -185,20 +214,35 @@ class LibraryBackupService {
       verifier: _verifier,
       hasCredentials: _hasCredentials,
       canSign: _canSign,
-      pending: pending ?? const {},
+      pendingClips: pending?.clips ?? const {},
+      pendingFiles: pending?.files ?? const {},
     );
 
     for (final clip in clips) {
-      final json = clip.toJson();
-      final clipFiles = _filesOf(json, clip.ownedFilePaths, requireAll: true);
-      final reason = clipFiles == null
-          ? LibraryBackupLeftOutReason.missingFootage
-          : await check.problemOf(clip);
-      if (reason != null) {
-        leftOut.add(LibraryBackupLeftOutClip(clip, reason));
+      final problem = await check.problemOf(clip);
+      if (problem != null) {
+        leftOut.add(LibraryBackupLeftOutClip(clip, problem));
         continue;
       }
-      files.addAll(clipFiles!);
+      final (json, refused) = await _withoutUnprovenSwaps(
+        clip.toJson(),
+        check,
+      );
+      final kept = refused.isEmpty
+          ? clip
+          : DivineVideoClip.fromJson(json, documentsPath);
+      final clipFiles = _filesOf(json, kept.ownedFilePaths, requireAll: true);
+      if (clipFiles == null) {
+        leftOut.add(
+          LibraryBackupLeftOutClip(
+            clip,
+            LibraryBackupLeftOutReason.missingFootage,
+          ),
+        );
+        continue;
+      }
+      clipFiles.removeWhere((_, file) => refused.contains(file.localPath));
+      files.addAll(clipFiles);
       clipRecords.add({
         LibraryBackupRecord.type: LibraryBackupRecord.clipType,
         LibraryBackupRecord.clip: json,
@@ -216,18 +260,24 @@ class LibraryBackupService {
         continue;
       }
       final render = unchecked.finalRenderedClip;
-      final draft = render != null && await check.problemOf(render) != null
+      var draft = render != null && await check.problemOf(render) != null
           ? unchecked.copyWith(
               clearFinalRenderedClip: true,
               skipUpdateLastModified: true,
             )
           : unchecked;
-      final json = draft.toJson();
+      final (json, refused) = await _withoutUnprovenSwaps(
+        draft.toJson(),
+        check,
+      );
+      if (refused.isNotEmpty) {
+        draft = DivineVideoDraft.fromJson(json, documentsPath);
+      }
       final draftFiles = _filesOf(
         json,
         _draftOwnedPaths(draft),
         requireAll: false,
-      )!;
+      )!..removeWhere((_, file) => refused.contains(file.localPath));
       files.addAll(draftFiles);
       draftRecords.add({
         LibraryBackupRecord.type: LibraryBackupRecord.draftType,
@@ -272,15 +322,85 @@ class LibraryBackupService {
     );
   }
 
-  /// The clips [draft] is made of: those on its track and those laid over
-  /// it anywhere in its editor history.
+  /// The clips [draft] is made of: those on its track, those undo and redo
+  /// can put back on it, and those laid over it anywhere in its editor
+  /// history.
   List<DivineVideoClip> _clipsOf(DivineVideoDraft draft) => [
     ...draft.clips,
+    ...trackClipsInHistory(draft.editorStateHistory, documentsPath),
     ...DetachedClipLayerData.clipsInHistory(
       draft.editorStateHistory,
       documentsPath,
     ),
   ];
+
+  static bool _hasVideoFile(DivineVideoClip clip) {
+    final path = clip.video?.file?.path;
+    return path != null && File(path).existsSync();
+  }
+
+  /// The files the editor rendered on the way to [clip] that signing late
+  /// may sign: its video when it is an edit, and those the editor can swap
+  /// in.
+  ///
+  /// None for footage someone sent or published: nothing vouches that its
+  /// files are what an editor rendered from the sources it names, so
+  /// signing them would let any video pass as an edit of those sources.
+  static Iterable<C2paEditStep> _editStepsOf(DivineVideoClip clip) sync* {
+    if (clip.video?.file?.path case final path?) {
+      yield* _editStepOf(clip, ClipSwapFile(path, clip.derivedFrom)) ??
+          const [];
+    }
+    for (final file in clip.swapFiles) {
+      yield* _editStepOf(clip, file) ?? const [];
+    }
+  }
+
+  /// [file] of [clip] as an edit step signing late may sign, or null when it
+  /// is footage itself or [clip] is footage someone sent or published.
+  static List<C2paEditStep>? _editStepOf(
+    DivineVideoClip clip,
+    ClipSwapFile file,
+  ) {
+    final sources = file.sources;
+    if (sources == null ||
+        sources.isEmpty ||
+        sources.any((source) => source.path == file.path) ||
+        clip.importedSource ||
+        clip.isImportedClip) {
+      return null;
+    }
+    return [(path: file.path, sources: sources)];
+  }
+
+  /// [json] without the files the editor can swap in that carry no valid
+  /// credentials (see [withoutSwapFiles]), and those files' paths.
+  Future<(Map<String, dynamic>, Set<String>)> _withoutUnprovenSwaps(
+    Map<String, dynamic> json,
+    _CredentialCheck check,
+  ) async {
+    final refused = <String>{};
+    for (final name in swapFileNamesIn(json)) {
+      final path = _localPath(name);
+      if (!await check.accepts(path)) refused.add(path);
+    }
+    if (refused.isEmpty) return (json, refused);
+    Log.info(
+      'Leaving out ${refused.length} files the editor could swap in, which '
+      'carry no valid credentials',
+      name: 'LibraryBackupService',
+      category: LogCategory.storage,
+    );
+    final kept = withoutSwapFiles(
+      json,
+      (name) => !refused.contains(_localPath(name)),
+    );
+    return (kept! as Map<String, dynamic>, refused);
+  }
+
+  /// Where the file a record stores as [name] lives on this device.
+  String _localPath(String name) =>
+      p.normalize(p.join(documentsPath, p.basename(name)));
 
   /// Why the first of [clips] that cannot go into a backup stays out, or
   /// null when all of them can.
@@ -295,17 +415,43 @@ class LibraryBackupService {
     return null;
   }
 
-  /// Signs the app's own unsigned clips among [clips], and returns the ids of
-  /// those that signing again later can still fix, or null when nothing was
-  /// signed because this device or build cannot.
-  Future<Set<String>?> _signLate(List<DivineVideoClip> clips) async {
+  /// Signs the app's own unsigned clips among [clips], then the edit
+  /// [steps], whose sources those clips' recordings may be. Returns the ids
+  /// of the clips and the paths of the steps that signing again later can
+  /// still fix, or null when nothing was signed because this device or
+  /// build cannot.
+  Future<({Set<String> clips, Set<String> files})?> _signLate(
+    List<DivineVideoClip> clips, {
+    required List<C2paEditStep> steps,
+  }) async {
     final sign = _signOwnClips;
-    if (_verifier == null || sign == null || !_canSign || clips.isEmpty) {
-      return null;
-    }
+    if (_verifier == null || sign == null || !_canSign) return null;
+    if (clips.isEmpty && steps.isEmpty) return null;
+    Set<String> pendingClips;
     try {
-      return await sign(clips);
+      pendingClips = clips.isEmpty ? const {} : await sign(clips);
     } on Exception catch (error, stackTrace) {
+      _logSigningFailure(error, stackTrace);
+      // Nothing is known about what was signed, so a later backup may help.
+      pendingClips = {for (final clip in clips) clip.id};
+    }
+    var pendingFiles = const <String>{};
+    final signSteps = _signEditSteps;
+    if (signSteps != null && steps.isNotEmpty) {
+      try {
+        // A clip and its undo copies, and split halves, name a file twice.
+        pendingFiles = await signSteps([
+          ...{for (final step in steps) step.path: step}.values,
+        ]);
+      } on Exception catch (error, stackTrace) {
+        _logSigningFailure(error, stackTrace);
+        pendingFiles = {for (final step in steps) step.path};
+      }
+    }
+    return (clips: pendingClips, files: pendingFiles);
+  }
+
+  static void _logSigningFailure(Exception error, StackTrace stackTrace) =>
       Log.warning(
         'Signing clips for a library backup failed: ${error.runtimeType}',
         name: 'LibraryBackupService',
@@ -313,10 +459,6 @@ class LibraryBackupService {
         error: error,
         stackTrace: stackTrace,
       );
-      // Nothing is known about what was signed, so a later backup may help.
-      return {for (final clip in clips) clip.id};
-    }
-  }
 
   /// A fresh key for one backup, wrapped for [ownerPubkey].
   ///
@@ -379,9 +521,11 @@ class LibraryBackupService {
   /// one whose video carries no valid content credentials, by the same check
   /// as [collect]: an honest backup holds none, and late signing must never
   /// take a changed file for the app's own recording. All three are counted
-  /// in the result. A restored draft that was this device's recovery
-  /// draft on the other one becomes an ordinary draft when this device has
-  /// its own.
+  /// in the result. A file the editor could swap in as a clip's video stays
+  /// out the same way, with the field that names it, because exporting the
+  /// clip after the swap signs it as an edit of the clip's sources. A
+  /// restored draft that was this device's recovery draft on the other one
+  /// becomes an ordinary draft when this device has its own.
   ///
   /// Throws when the library cannot be written. What was restored before
   /// stays.
@@ -395,7 +539,8 @@ class LibraryBackupService {
         verifier: _verifier,
         hasCredentials: _hasCredentials,
         canSign: false,
-        pending: const {},
+        pendingClips: const {},
+        pendingFiles: const {},
         locate: (path) => _stagedLocation(path, staged, moved),
       );
       var clips = 0;
@@ -458,10 +603,9 @@ class LibraryBackupService {
     var missingRequired = false;
     rewriteJsonMaps(json, (map) {
       for (final field in localMediaFieldsOf(map)) {
-        final local = field.audio
-            ? resolveAudioPath(field.value, documentsPath)
-            : p.join(documentsPath, p.basename(field.value));
-        if (!_addFile(found, local) && !field.optional) missingRequired = true;
+        if (!_addFile(found, _localPathOf(field)) && !field.optional) {
+          missingRequired = true;
+        }
       }
       return null;
     });
@@ -470,6 +614,32 @@ class LibraryBackupService {
       if (path != null && path.isNotEmpty) _addFile(found, path);
     }
     return found;
+  }
+
+  /// Where the file [field] names lives on this device.
+  String _localPathOf(LocalMediaField field) => field.audio
+      ? resolveAudioPath(field.value, documentsPath)
+      : p.join(documentsPath, p.basename(field.value));
+
+  /// Those of a record's [files] that [json] or [owned] still name, apart
+  /// from the [refused] ones: a file only a part of the record that was
+  /// dropped named stays out of the documents directory.
+  List<String> _stillNamed(
+    List<String> files,
+    Map<String, dynamic> json,
+    Iterable<String?> owned,
+    Set<String> refused,
+  ) {
+    final named = <String?>[...owned];
+    rewriteJsonMaps(json, (map) {
+      named.addAll(localMediaFieldsOf(map).map(_localPathOf));
+      return null;
+    });
+    final keep = _archivePaths(named).difference(_archivePaths(refused));
+    return [
+      for (final file in files)
+        if (keep.contains(file)) file,
+    ];
   }
 
   /// Adds [localPath] to [found] when it is a file below [documentsPath].
@@ -550,9 +720,11 @@ class LibraryBackupService {
     if (json is! Map<String, dynamic> || files == null) {
       return _Outcome.unreadable;
     }
+    final Map<String, dynamic> restorable;
     final DivineVideoClip clip;
     try {
-      clip = DivineVideoClip.fromJson(_restorable(json), documentsPath);
+      restorable = _restorable(json);
+      clip = DivineVideoClip.fromJson(restorable, documentsPath);
     } catch (e) {
       Log.warning(
         'Skipping a backed-up clip that cannot be read: ${e.runtimeType}',
@@ -567,9 +739,19 @@ class LibraryBackupService {
     }
     if (_conflicts(files, staged)) return _Outcome.conflicting;
     if (await check.problemOf(clip) != null) return _Outcome.unproven;
+    final (kept, refused) = await _withoutUnprovenSwaps(restorable, check);
+    final restored = refused.isEmpty
+        ? clip
+        : DivineVideoClip.fromJson(kept, documentsPath);
 
-    await _moveIntoPlace(files, staged, moved);
-    await _clipLibrary.saveClip(clip);
+    await _moveIntoPlace(
+      refused.isEmpty
+          ? files
+          : _stillNamed(files, kept, restored.ownedFilePaths, refused),
+      staged,
+      moved,
+    );
+    await _clipLibrary.saveClip(restored);
     final categoryId = categoryIds[record[LibraryBackupRecord.categoryId]];
     if (categoryId != null) {
       await _clipLibrary.setClipCategory(
@@ -620,25 +802,29 @@ class LibraryBackupService {
     if (await _firstProblem(_clipsOf(draft), check) != null) {
       return _Outcome.unproven;
     }
-    var restoredFiles = files;
+    // As in [collect]: an unverified render is dropped, so it is rendered
+    // and signed again, and so is a file the editor could swap in. Files
+    // only they named stay out of the documents directory.
     final render = draft.finalRenderedClip;
-    if (render != null && await check.problemOf(render) != null) {
-      // As in [collect]: the render is dropped, so it is rendered and signed
-      // again, and its files stay out of the documents directory.
+    final dropRender = render != null && await check.problemOf(render) != null;
+    if (dropRender) {
       draft = draft.copyWith(
         clearFinalRenderedClip: true,
         skipUpdateLastModified: true,
       );
-      final renderOnly = _archivePaths(
-        render.ownedFilePaths,
-      ).difference(_archivePaths(_draftOwnedPaths(draft)));
-      restoredFiles = [
-        for (final file in files)
-          if (!renderOnly.contains(file)) file,
-      ];
+    }
+    final (kept, refused) = await _withoutUnprovenSwaps(draft.toJson(), check);
+    if (refused.isNotEmpty) {
+      draft = DivineVideoDraft.fromJson(kept, documentsPath);
     }
 
-    await _moveIntoPlace(restoredFiles, staged, moved);
+    await _moveIntoPlace(
+      dropRender || refused.isNotEmpty
+          ? _stillNamed(files, kept, _draftOwnedPaths(draft), refused)
+          : files,
+      staged,
+      moved,
+    );
     await _draftStorage.saveDraft(draft);
     return _Outcome.restored;
   }
@@ -734,12 +920,14 @@ class _CredentialCheck {
     required ClipProvenanceVerifier? verifier,
     required LibraryBackupCredentialCheck? hasCredentials,
     required bool canSign,
-    required Set<String> pending,
+    required Set<String> pendingClips,
+    required Set<String> pendingFiles,
     String Function(String path) locate = _inPlace,
   }) : _verifier = verifier,
        _hasCredentials = hasCredentials,
        _canSign = canSign,
-       _pending = pending,
+       _pendingClips = pendingClips,
+       _pendingFiles = pendingFiles,
        _locate = locate;
 
   final ClipProvenanceVerifier? _verifier;
@@ -747,7 +935,10 @@ class _CredentialCheck {
   final bool _canSign;
 
   /// Ids of the clips signing could not reach yet.
-  final Set<String> _pending;
+  final Set<String> _pendingClips;
+
+  /// Paths of the edit steps signing could not reach yet.
+  final Set<String> _pendingFiles;
 
   /// Where the video a clip names is read from.
   final String Function(String path) _locate;
@@ -769,9 +960,19 @@ class _CredentialCheck {
     }
     return switch (await (_byPath[path] ??= _accepts(verifier, path))) {
       true => null,
-      false => _missingCredentials(clip),
+      false => _missingCredentials(clip, named),
       null => LibraryBackupLeftOutReason.notVerified,
     };
+  }
+
+  /// Whether the video at [named], one a clip does not play now, carries
+  /// valid credentials or this platform cannot check them.
+  Future<bool> accepts(String named) async {
+    final verifier = _verifier;
+    if (verifier == null) return true;
+    final path = _locate(named);
+    if (!File(path).existsSync()) return false;
+    return await (_byPath[path] ??= _accepts(verifier, path)) ?? false;
   }
 
   /// Whether the file at [path] carries valid credentials (true), none
@@ -793,9 +994,12 @@ class _CredentialCheck {
 
   static String _inPlace(String path) => path;
 
-  LibraryBackupLeftOutReason _missingCredentials(DivineVideoClip clip) {
+  LibraryBackupLeftOutReason _missingCredentials(
+    DivineVideoClip clip,
+    String path,
+  ) {
     if (!_canSign) return LibraryBackupLeftOutReason.signingUnsupported;
-    if (_pending.contains(clip.id)) {
+    if (_pendingClips.contains(clip.id) || _pendingFiles.contains(path)) {
       return LibraryBackupLeftOutReason.signingUnavailable;
     }
     return LibraryBackupLeftOutReason.noProof;
