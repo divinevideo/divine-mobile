@@ -127,6 +127,48 @@ void main() {
 
       expect(redactDmPushTickets(text), same(text));
     });
+
+    test('removes the ticket from a DM alert request body and keeps its '
+        'wrap id', () {
+      final wrapId = 'ef' * 32;
+      final body = '{"wrapId":"$wrapId","ticket":"$ticket"}';
+
+      expect(
+        redactDmPushTickets(body),
+        '{"wrapId":"$wrapId","ticket":"[REDACTED]"}',
+      );
+    });
+
+    test("removes the ticket from a signing request's notify object, spaced "
+        'or escaped', () {
+      final plain = jsonEncode({
+        'notify': {
+          'url': 'https://relay.example/api/dm/notify',
+          'ticket': ticket,
+        },
+      });
+      final spaced = '{"notify": {"url": "x", "ticket" : "$ticket"}}';
+      final once = jsonEncode(plain);
+      final twice = jsonEncode(once);
+      expect(once, contains(r'\"ticket\":\"'));
+
+      for (final text in [plain, spaced, once, twice]) {
+        expect(text, contains(ticket));
+        expect(
+          redactDmPushTickets(text),
+          isNot(contains(ticket)),
+          reason: text,
+        );
+      }
+    });
+
+    test('leaves an event id under another key whole, even beside the word '
+        'ticket', () {
+      final eventId = '0f' * 32;
+      final text = '{"kind":"ticket","id":"$eventId"}';
+
+      expect(redactDmPushTickets(text), text);
+    });
   });
 
   group('redactLogSecrets', () {

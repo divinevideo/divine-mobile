@@ -36,21 +36,31 @@ String redactNostrPrivateKeys(String text) {
   return redacted;
 }
 
-/// A private DM push ticket beside the `dm_push_ticket` tag that carries it,
-/// in every shape a log line or an error takes: rumor JSON, the same JSON
-/// escaped inside a database error's statement parameters, or a Dart list's
-/// `toString`. Group 1 keeps the tag and separator, so only the value goes.
+/// A private DM push ticket beside the name that labels it:
+///
+/// * the `dm_push_ticket` tag that carries it in a rumor, as rumor JSON, the
+///   same JSON escaped inside a database error's statement parameters, or a
+///   Dart list's `toString`;
+/// * a JSON `"ticket"` key, as in a DM alert request body and the `notify`
+///   object of a remote signing request, with optional whitespace, plain or
+///   escaped.
+///
+/// Group 1 keeps the label and separator, so only the value goes.
 ///
 /// A ticket is 64 hex characters, like every public event id and pubkey, so
-/// it can only be recognised by the tag beside it.
+/// it can only be recognised by its label. An unlabelled one, such as a
+/// statement parameter a database error quotes on its own, is not.
 final List<RegExp> dmPushTicketPatterns = List.unmodifiable([
   RegExp(r'(dm_push_ticket\W{1,16})[0-9a-fA-F]{64}'),
+  RegExp(r'("ticket\\*"\s*:\s*\\*")[0-9a-fA-F]{64}'),
 ]);
 
 /// [text] with the value of every DM push ticket replaced by
 /// [redactedNostrPrivateKey].
 String redactDmPushTickets(String text) {
-  if (!text.contains('dm_push_ticket')) return text;
+  if (!text.contains('dm_push_ticket') && !text.contains('"ticket')) {
+    return text;
+  }
   var redacted = text;
   for (final pattern in dmPushTicketPatterns) {
     redacted = redacted.replaceAllMapped(
