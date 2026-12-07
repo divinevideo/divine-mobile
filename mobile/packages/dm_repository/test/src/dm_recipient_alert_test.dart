@@ -473,6 +473,40 @@ void main() {
     /// Lets detached alert work that was going to run, run.
     Future<void> settle() => pumpEventQueue(times: 200);
 
+    /// Stores the request an earlier session left for a wrap to [peer]:
+    /// delivered, ACKed by the notify relay, and never posted. [expiresAt]
+    /// replaces the expiry its proof gives it.
+    Future<Event> leftUnsentRequest({int? expiresAt}) async {
+      final wrapKey = generatePrivateKey();
+      final wrap = Event(getPublicKey(wrapKey), EventKind.giftWrap, [
+        ['p', peer],
+      ], 'ciphertext')..sign(wrapKey);
+      final proof = dmNotifyProofTemplate(
+        giftWrap: wrap,
+        spec: DmNotifySpec(
+          url: _notifyUrl.toString(),
+          recipientPubkey: peer,
+          ticket: peerTicket,
+        ),
+      )..sign(wrapKey);
+      final request = DmNotifyRequest.signed(
+        wrap: wrap,
+        proof: proof,
+        body: dmNotifyBody(wrapId: wrap.id, ticket: peerTicket),
+      );
+      await requests.keep(
+        ownerPubkey: owner,
+        wrapId: wrap.id,
+        outgoingId: null,
+        requestBody: request.body,
+        proofJson: request.proofJson,
+        expiresAt: expiresAt ?? request.expiresAt,
+        acked: true,
+      );
+      await requests.markDelivered(owner, wrap.id);
+      return wrap;
+    }
+
     setUp(() async {
       db = AppDatabase.test(NativeDatabase.memory());
       outgoingDao = _FailingFinalizeDao(db);
@@ -1856,23 +1890,13 @@ void main() {
       });
 
       test('an expired request is dropped unsent', () async {
-        final wrapId = 'e' * 64;
-        await requests.keep(
-          ownerPubkey: owner,
-          wrapId: wrapId,
-          outgoingId: null,
-          requestBody: dmNotifyBody(wrapId: wrapId, ticket: peerTicket),
-          proofJson: '{}',
-          expiresAt: 1,
-          acked: true,
-        );
-        await requests.markDelivered(owner, wrapId);
+        final wrap = await leftUnsentRequest(expiresAt: 1);
 
         await repository.resumeRecipientAlerts();
         await settle();
 
         expect(notifyClient.requests, isEmpty);
-        expect(await requests.find(owner, wrapId), isNull);
+        expect(await requests.find(owner, wrap.id), isNull);
       });
 
       test('a stored request is dropped unsent once alerts are off, as for '
@@ -1920,39 +1944,6 @@ void main() {
       });
 
       tearDown(() => repository.stopListening());
-
-      /// Stores the request an earlier session left for a wrap to [peer]:
-      /// delivered, ACKed by the notify relay, and never posted.
-      Future<Event> leftUnsentRequest() async {
-        final wrapKey = generatePrivateKey();
-        final wrap = Event(getPublicKey(wrapKey), EventKind.giftWrap, [
-          ['p', peer],
-        ], 'ciphertext')..sign(wrapKey);
-        final proof = dmNotifyProofTemplate(
-          giftWrap: wrap,
-          spec: DmNotifySpec(
-            url: _notifyUrl.toString(),
-            recipientPubkey: peer,
-            ticket: peerTicket,
-          ),
-        )..sign(wrapKey);
-        final request = DmNotifyRequest.signed(
-          wrap: wrap,
-          proof: proof,
-          body: dmNotifyBody(wrapId: wrap.id, ticket: peerTicket),
-        );
-        await requests.keep(
-          ownerPubkey: owner,
-          wrapId: wrap.id,
-          outgoingId: null,
-          requestBody: request.body,
-          proofJson: request.proofJson,
-          expiresAt: request.expiresAt,
-          acked: true,
-        );
-        await requests.markDelivered(owner, wrap.id);
-        return wrap;
-      }
 
       test('starting to listen sends the request an earlier session left, '
           'with no new message', () async {
