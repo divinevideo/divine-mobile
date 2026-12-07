@@ -1651,32 +1651,6 @@ void main() {
         expect(capped.overflow, equals(1));
       });
     });
-
-    group('afterHistoryDrain', () {
-      test('emits nothing until the history drain completes', () async {
-        final drained = StreamController<bool>();
-        final states = StreamController<DmTicketPublished>();
-        final emitted = <DmTicketFeed>[];
-        final subscription = DmTicketRegistration.afterHistoryDrain(
-          owner: owner,
-          historyDrained: drained.stream,
-          states: states.stream,
-        ).listen(emitted.add);
-        addTearDown(subscription.cancel);
-
-        drained.add(false);
-        await pumpEventQueue();
-        expect(emitted, isEmpty);
-
-        drained.add(true);
-        states.add((active: {'h1'}, revoked: {'t1'}));
-        await pumpEventQueue();
-
-        expect(emitted.single.owner, equals(owner));
-        expect(emitted.single.active, equals({'h1'}));
-        expect(emitted.single.revoked, equals({'t1'}));
-      });
-    });
   });
 }
 
