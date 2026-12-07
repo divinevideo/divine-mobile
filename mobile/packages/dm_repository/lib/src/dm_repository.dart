@@ -15088,13 +15088,33 @@ class DmRepository {
     _handoffPump = token;
     final previous = _backgroundDeliveryTail;
     final delivery = () async {
-      await previous;
-      final dao = _outgoingDmsDao;
-      if (dao == null || _resetGeneration != next.generation) return;
-      await _joinOrStartRecovery(
-        'full:${next.rowId}',
-        () => _deliverQueuedHandoff(dao: dao, rowId: next.rowId),
-      );
+      try {
+        await previous;
+        final dao = _outgoingDmsDao;
+        if (dao == null || _resetGeneration != next.generation) return;
+        await _joinOrStartRecovery(
+          'full:${next.rowId}',
+          () => _deliverQueuedHandoff(dao: dao, rowId: next.rowId),
+        );
+      } on Object catch (error, stackTrace) {
+        // Caught here, so the tail stays usable and the next delivery runs;
+        // the row stays queued. Only the type: a database error can quote
+        // the rumor, which carries the ticket.
+        Log.error(
+          'DM push ticket handoff delivery failed: ${error.runtimeType}',
+          category: LogCategory.system,
+          stackTrace: stackTrace,
+        );
+        if (error is StateError || error is TypeError || error is RangeError) {
+          _errorReporter?.call(
+            StateError(
+              'DM push ticket handoff delivery failed: ${error.runtimeType}',
+            ),
+            stackTrace,
+            site: DmRepositoryReportableSites.backgroundDeliveryUnexpectedThrow,
+          );
+        }
+      }
     }();
     _backgroundDeliveryTail = delivery;
     unawaited(

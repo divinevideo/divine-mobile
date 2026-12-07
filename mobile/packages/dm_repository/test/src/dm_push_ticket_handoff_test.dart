@@ -52,6 +52,26 @@ class _Relay {
   }
 }
 
+/// An outgoing queue whose next read of [failing] waits for [release], then
+/// throws: a database error, or [programmingError] when set.
+class _FailingReadOutgoingDao extends OutgoingDmsDao {
+  _FailingReadOutgoingDao(super.attachedDatabase);
+
+  String? failing;
+  final release = Completer<void>();
+  Error? programmingError;
+
+  @override
+  Future<OutgoingDm?> getById(String id) async {
+    if (id != failing) return super.getById(id);
+    failing = null;
+    await release.future;
+    final error = programmingError;
+    if (error != null) throw error;
+    throw Exception('database is locked');
+  }
+}
+
 // Throwaway test-only keys; they sign nothing outside this file.
 final String _ownerSecret = '1' * 64;
 final String _peerSecret = '3' * 64;
@@ -1456,6 +1476,79 @@ void main() {
           isEmpty,
         );
         expect(await repository.watchConversations().first, isEmpty);
+      });
+    });
+
+    group('delivery tail', () {
+      final other = getPublicKey('5' * 64);
+      late OutgoingDm left;
+      late _FailingReadOutgoingDao queue;
+      late List<({Object error, String site})> reported;
+      late DmRepository failing;
+
+      setUp(() async {
+        followed = [
+          (pubkey: _peer, mutual: false),
+          (pubkey: other, mutual: false),
+        ];
+        left = await queuedHandoff();
+        queue = _FailingReadOutgoingDao(db)..failing = left.id;
+        reported = [];
+        failing = DmRepository(
+          nostrClient: client,
+          messageService: serviceFor(_ownerSecret),
+          directMessagesDao: DirectMessagesDao(db),
+          conversationsDao: ConversationsDao(db),
+          outgoingDmsDao: queue,
+          userPubkey: _owner,
+          signer: LocalNostrSigner(_ownerSecret),
+          pushTickets: tickets,
+          ticketHandoffsEnabled: () => handoffsOn,
+          errorReporter: (error, stackTrace, {required site}) =>
+              reported.add((error: error, site: site)),
+        );
+      });
+
+      tearDown(() => failing.stopListening());
+
+      /// Hands tickets over while a retry is recovering the handoff an
+      /// earlier session left, so that handoff's delivery joins the recovery,
+      /// which then fails with [thrown].
+      Future<void> handOffBehindFailingRecovery(Matcher thrown) async {
+        final recovery = failing.recoverFullSend(rumorId: left.id);
+        expect(await failing.handOffTickets(_owner), equals(1));
+        queue.release.complete();
+        await expectLater(recovery, throwsA(thrown));
+        await failing.ticketHandoffsIdle;
+      }
+
+      test('a handoff whose delivery throws neither escapes nor holds up the '
+          'next handoff', () async {
+        await handOffBehindFailingRecovery(isA<Exception>());
+
+        expect(wrapsTo(other), hasLength(1));
+        expect(
+          reported,
+          isEmpty,
+          reason: 'a database error is expected, not a defect',
+        );
+      });
+
+      test('a programming error there is reported by its type alone', () async {
+        final ticket = (await tickets.ticketFor(_owner, _peer))!;
+        queue.programmingError = StateError('broke on $ticket');
+
+        await handOffBehindFailingRecovery(isA<StateError>());
+
+        expect(reported, hasLength(1));
+        expect(
+          reported.single.site,
+          equals(DmRepositoryReportableSites.backgroundDeliveryUnexpectedThrow),
+        );
+        expect(reported.single.error, isA<StateError>());
+        expect(reported.single.error.toString(), contains('StateError'));
+        expect(reported.single.error.toString(), isNot(contains(ticket)));
+        expect(wrapsTo(other), hasLength(1));
       });
     });
 
