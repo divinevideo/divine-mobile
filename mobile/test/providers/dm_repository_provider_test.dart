@@ -1308,8 +1308,11 @@ void main() {
         'revokes nothing, even when it slips past the pending gate', () async {
       await startWithHandedOverTickets();
 
-      // Each list is swept before the next arrives, so a revocation on the
-      // first absence would land here.
+      // The settled list is swept first, so the optimistic list is the
+      // second sweep: a revocation on the contact's first absence would land
+      // there. Each list is swept before the next arrives.
+      followListHarness.settle();
+      await settleFollowListSweeps();
       followListHarness.emit(const [handedOverStranger]);
       await settleFollowListSweeps();
       followListHarness.emit(const [handedOverStranger, contact]);
