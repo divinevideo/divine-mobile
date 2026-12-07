@@ -3,8 +3,10 @@
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -63,7 +65,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       if (!_closing) emitIfOpen(YearInReviewState(recap: recap));
     } catch (error, stackTrace) {
       if (_closing) return;
-      _logFailure(YearInReviewFailure.load, error, stackTrace);
+      _logFailure('load', error, stackTrace);
       emitIfOpen(const YearInReviewState(failure: YearInReviewFailure.load));
     }
   }
@@ -86,7 +88,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       emitIfOpen(YearInReviewState(recap: recap, file: file));
     } catch (error, stackTrace) {
       if (_closing) return;
-      _logFailure(YearInReviewFailure.render, error, stackTrace);
+      _logFailure('render', error, stackTrace);
       emitIfOpen(
         YearInReviewState(recap: recap, failure: YearInReviewFailure.render),
       );
@@ -117,12 +119,14 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
         YearInReviewState(recap: recap, file: file, published: published),
       );
     } catch (error, stackTrace) {
-      if (_closing) return;
+      // A publish keeps running after the page closes, so its failure is
+      // recorded even when no page is left to show it.
       if (error is VideoPublishIdentityException) {
         addError(error, stackTrace);
       } else {
-        _logFailure(YearInReviewFailure.publish, error, stackTrace);
+        _logFailure('publish', error, stackTrace);
       }
+      if (_closing) return;
       emitIfOpen(
         YearInReviewState(
           recap: recap,
@@ -142,7 +146,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     try {
       await _cancelRender();
     } catch (error, stackTrace) {
-      _logFailure(YearInReviewFailure.render, error, stackTrace);
+      _logFailure('render cancellation', error, stackTrace);
     }
     if (file != null && state.operation != YearInReviewOperation.publishing) {
       await _remove(file);
@@ -150,26 +154,28 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     await super.close();
   }
 
-  static Future<void> _remove(File file) async {
+  Future<void> _remove(File file) async {
     try {
       if (file.existsSync()) await file.delete();
     } on FileSystemException catch (error, stackTrace) {
-      _logFailure(YearInReviewFailure.render, error, stackTrace);
+      _logFailure('recap file cleanup', error, stackTrace);
     }
   }
 
-  static void _logFailure(
-    YearInReviewFailure failure,
-    Object error,
-    StackTrace stackTrace,
-  ) {
+  void _logFailure(String step, Object error, StackTrace stackTrace) {
     Log.warning(
-      'Year in review ${failure.name} failed',
+      'Year in review $step failed for ${pubkeyForLogs(owner)}',
       name: 'YearInReviewCubit',
       category: LogCategory.video,
       // Errors from rendering or signing can contain local file paths and
-      // transport URLs. Record the failure type without those values.
-      error: error.runtimeType,
+      // transport URLs. Only the recap's own constant-message failures keep
+      // their text; any other error records its type.
+      error: switch (error) {
+        YearInReviewLoadException() ||
+        YearInReviewRenderException() ||
+        YearInReviewPublishException() => error.toString(),
+        _ => error.runtimeType,
+      },
       stackTrace: stackTrace,
     );
   }
