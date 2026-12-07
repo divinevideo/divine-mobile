@@ -406,7 +406,10 @@ void main() {
     });
 
     test('refuses a proof whose id or signature does not check out', () {
-      final tampered = backendProof()..['created_at'] = 1;
+      // Re-dated by a second: still fresh, but no longer the event its id
+      // and signature cover.
+      final tampered = backendProof();
+      tampered['created_at'] = (tampered['created_at'] as int) - 1;
       final unsigned = backendProof()..['sig'] = '0' * 128;
 
       expect(

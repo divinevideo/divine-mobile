@@ -52,6 +52,10 @@ enum _ServerProof {
   /// Naming a URL other than the one asked for.
   wrongUrl,
 
+  /// Signed with the wrap's key, then re-dated, so its id and signature no
+  /// longer cover it.
+  tamperedId,
+
   /// Not an event at all.
   garbage,
 }
@@ -114,7 +118,11 @@ class _ServerBatchSigner extends LocalNostrSigner
       ['method', 'POST'],
       ['payload', sha256.convert(utf8.encode(body)).toString()],
     ], '')..sign(signer);
-    return GiftWrapSlot.success(wrap.toJson(), notifyProof: signed.toJson());
+    final json = signed.toJson();
+    if (proof == _ServerProof.tamperedId) {
+      json['created_at'] = signed.createdAt - 1;
+    }
+    return GiftWrapSlot.success(wrap.toJson(), notifyProof: json);
   }
 }
 
@@ -408,6 +416,7 @@ void main() {
         ('a proof signed by another key', _ServerProof.wrongSigner),
         ('a proof over another body', _ServerProof.wrongPayload),
         ('a proof naming another URL', _ServerProof.wrongUrl),
+        ('a proof re-dated after it was signed', _ServerProof.tamperedId),
         ('a proof that is not an event', _ServerProof.garbage),
       ]) {
         test('$name still delivers the wrap and arms nothing', () async {
