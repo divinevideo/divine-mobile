@@ -67,7 +67,8 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
   }
 
   void _onBookmarksChanged() {
-    // A toggle in flight reports the reconciled status itself when it ends.
+    // Avoid flashing the pre-publish status while the toggle reconciles.
+    // The toggle reads the repository again when it ends.
     if (state.isSaving) return;
     emitIfOpen(
       state.copyWith(status: _readStatus(_bookmarksRepository, _video)),
@@ -107,13 +108,9 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
       emitIfOpen(
         state.copyWith(
           isSaving: false,
-          // Only a succeeded toggle reconciled with the relays; on failure
-          // its `isBookmarked` is a guess, so keep what is shown.
-          status: result.succeeded
-              ? (result.isBookmarked
-                    ? VideoSaveStatus.saved
-                    : VideoSaveStatus.notSaved)
-              : state.status,
+          // Reconciliation can update the local list even if publishing
+          // fails. The repository still holds the best available status.
+          status: _readStatus(bookmarksRepository, _video),
           result: VideoContentSaveResult(
             succeeded: result.succeeded,
             removed: result.succeeded && result.wasBookmarked,
@@ -135,6 +132,7 @@ class VideoSaveCubit extends Cubit<VideoSaveState>
       emitIfOpen(
         state.copyWith(
           isSaving: false,
+          status: _readStatus(bookmarksRepository, _video),
           result: VideoContentSaveResult(
             succeeded: false,
             wasBookmarkedBeforeToggle: guessedWasSaved,

@@ -115,13 +115,14 @@ void main() {
               any(),
               addressableId: any(named: 'addressableId'),
             ),
-          ).thenAnswer(
-            (_) async => const BookmarkToggleResult(
+          ).thenAnswer((_) async {
+            stubBookmarked(true);
+            return const BookmarkToggleResult(
               succeeded: true,
               wasBookmarked: false,
               isBookmarked: true,
-            ),
-          );
+            );
+          });
         },
         build: buildCubit,
         act: (cubit) => cubit.toggleSaved(),
@@ -155,13 +156,14 @@ void main() {
               any(),
               addressableId: any(named: 'addressableId'),
             ),
-          ).thenAnswer(
-            (_) async => const BookmarkToggleResult(
+          ).thenAnswer((_) async {
+            stubBookmarked(false);
+            return const BookmarkToggleResult(
               succeeded: true,
               wasBookmarked: true,
               isBookmarked: false,
-            ),
-          );
+            );
+          });
         },
         build: buildCubit,
         act: (cubit) => cubit.toggleSaved(),
@@ -174,7 +176,7 @@ void main() {
       );
 
       blocTest<VideoSaveCubit, VideoSaveState>(
-        'keeps the shown status when the toggle fails',
+        'keeps the cached status when reconciliation times out',
         setUp: () {
           when(
             () => repository.toggleVideoInGlobalBookmarks(
@@ -185,7 +187,7 @@ void main() {
             (_) async => const BookmarkToggleResult(
               succeeded: false,
               wasBookmarked: false,
-              isBookmarked: true,
+              isBookmarked: false,
               failure: BookmarkToggleFailure.timedOut,
             ),
           );
@@ -201,6 +203,45 @@ void main() {
                 (s) => s.result?.failure,
                 'failure',
                 BookmarkToggleFailure.timedOut,
+              ),
+        ],
+      );
+
+      blocTest<VideoSaveCubit, VideoSaveState>(
+        'reflects the reconciled bookmark when publishing fails',
+        setUp: () {
+          when(
+            () => repository.toggleVideoInGlobalBookmarks(
+              any(),
+              addressableId: any(named: 'addressableId'),
+            ),
+          ).thenAnswer((_) async {
+            stubBookmarked(true);
+            bookmarksChanges.add([BookmarkItem(type: 'e', id: video.id)]);
+            await pumpEventQueue();
+            return const BookmarkToggleResult(
+              succeeded: false,
+              wasBookmarked: true,
+              isBookmarked: true,
+              failure: BookmarkToggleFailure.publishDidNotComplete,
+            );
+          });
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.toggleSaved(),
+        expect: () => [
+          const VideoSaveState(
+            status: VideoSaveStatus.notSaved,
+            isSaving: true,
+          ),
+          isA<VideoSaveState>()
+              .having((s) => s.status, 'status', VideoSaveStatus.saved)
+              .having((s) => s.isSaving, 'isSaving', isFalse)
+              .having((s) => s.result?.succeeded, 'succeeded', isFalse)
+              .having(
+                (s) => s.result?.failure,
+                'failure',
+                BookmarkToggleFailure.publishDidNotComplete,
               ),
         ],
       );
