@@ -93,6 +93,17 @@ final class YearInReviewRenderRequest {
 enum YearInReviewRenderFailure { invalidRequest, unsupported, source, encode }
 
 /// A source, device, or rendering failure that can be shown in the export UI.
+/// A finished recap and the sound credits of the clips it actually contains.
+final class YearInReviewRender {
+  const YearInReviewRender({required this.file, this.soundCredits = const []});
+
+  final File file;
+
+  /// Deduplicated credit lines of every retained clip that kept its audio.
+  /// A clip the renderer had to leave out contributes nothing.
+  final List<String> soundCredits;
+}
+
 final class YearInReviewRenderException implements Exception {
   const YearInReviewRenderException(this.reason);
 
@@ -131,7 +142,7 @@ final class YearInReviewRenderer {
 
   // The Way It Is by Zane Little Music (CC0).
   // https://opengameart.org/content/the-way-it-is
-  // The 92-second excerpt covers the cards and all ten full-length clips.
+  // The 92-second excerpt outlasts the longest cards-only recap.
   static const _soundtrackAsset = 'assets/recap/the-way-it-is.mp3';
   static const _maxStats = 4;
   static const int _maxDownloadBytes = 64 * 1024 * 1024;
@@ -144,11 +155,12 @@ final class YearInReviewRenderer {
   static CancellableDownloader _newDownloader() =>
       HttpCancellableDownloader(http.Client());
 
-  /// Builds the MP4 and returns a private cache file owned by the caller.
+  /// Builds the MP4 and returns it, as a private cache file owned by the
+  /// caller, with the sound credits of the clips it contains.
   ///
   /// Throws [YearInReviewRenderException] on a failed export and
   /// [RenderCanceledException] when [cancel] interrupts it.
-  Future<File> render(YearInReviewRenderRequest request) async {
+  Future<YearInReviewRender> render(YearInReviewRenderRequest request) async {
     if (!isSupported) {
       throw const YearInReviewRenderException(.unsupported);
     }
@@ -206,7 +218,13 @@ final class YearInReviewRenderer {
       task.throwIfCancelled();
       final omitted = clips.length - sources.length;
       if (omitted > 0) request.onOmittedClips?.call(omitted);
-      return completed;
+      return YearInReviewRender(
+        file: completed,
+        soundCredits: {
+          for (final source in sources)
+            if (source.clip.includeAudio) ...source.clip.soundCredits,
+        }.toList(),
+      );
     } on Object catch (error, stackTrace) {
       if (completed != null) await _deleteTemporary(completed);
       task.throwIfCancelled();
@@ -453,7 +471,8 @@ final class YearInReviewRenderer {
         VideoAudioTrack(
           path: music.path,
           startTime: Duration.zero,
-          // Keep the score off after the first clip, including the outro.
+          // The score ends as the first highlight starts and stays off
+          // through the outro; a cards-only recap keeps it to the end.
           endTime: sources.isEmpty ? endTime : intro.duration,
           fadeInDuration: const Duration(milliseconds: 250),
           fadeOutDuration: sources.isEmpty
