@@ -550,6 +550,7 @@ flutter:
     - assets/videos/
     - assets/sounds/
     - assets/sounds/sound-bot/
+    - assets/recap/the-way-it-is.mp3
     - assets/categories/
     - assets/top_1000_hashtags.json
     - assets/fonts/

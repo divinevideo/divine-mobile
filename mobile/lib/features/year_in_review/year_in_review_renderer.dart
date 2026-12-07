@@ -120,8 +120,10 @@ final class YearInReviewRenderer {
   static const endDuration = Duration(seconds: 4);
   static const int maxClips = yearInReviewHighlightLimit;
 
-  // Dance Future by mika55, CC0. The bundled sound manifest carries its source.
-  static const _soundtrackAsset = 'assets/sounds/dance-future.mp3';
+  // The Way It Is by Zane Little Music (CC0).
+  // https://opengameart.org/content/the-way-it-is
+  // The 92-second excerpt covers the cards and all ten full-length clips.
+  static const _soundtrackAsset = 'assets/recap/the-way-it-is.mp3';
   static const _maxStats = 4;
   static const int _maxDownloadBytes = 64 * 1024 * 1024;
   static const _downloadTimeout = Duration(minutes: 1);
@@ -431,10 +433,9 @@ final class YearInReviewRenderer {
           path: music.path,
           startTime: Duration.zero,
           endTime: endTime,
-          loop: true,
           volume: 0.28,
           fadeInDuration: const Duration(milliseconds: 250),
-          fadeOutDuration: const Duration(milliseconds: 750),
+          fadeOutDuration: const Duration(milliseconds: 1600),
         ),
       ],
     );
