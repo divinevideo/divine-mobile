@@ -110,6 +110,21 @@ void main() {
       await labelChanges.close();
       await followChanges.close();
     });
+    test(
+      'unchanged preference reload retires and restores preview readiness',
+      () async {
+        expect(cubit.state.ready, isTrue);
+        final readiness = <bool>[];
+        final subscription = cubit.stream.listen(
+          (state) => readiness.add(state.ready),
+        );
+        addTearDown(subscription.cancel);
+        await filters.reloadFromStorage();
+        await pumpEventQueue();
+        expect(readiness, [false, true]);
+        expect(cubit.state.ready, isTrue);
+      },
+    );
     test('default complete labels allow a preview', () {
       expect(cubit.state.ready, isTrue);
       expect(

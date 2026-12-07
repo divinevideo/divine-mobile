@@ -90,6 +90,7 @@ class ContentFilterService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_accountSubscription?.cancel());
+    unawaited(_preferenceReadiness.close());
     super.dispose();
   }
 
@@ -117,6 +118,9 @@ class ContentFilterService extends ChangeNotifier {
   final Map<ContentLabel, ContentFilterPreference> _preferences = {};
   bool _initialized = false;
   bool _preferencesLoaded = false;
+  bool _reloading = false;
+  bool _publishedReadiness = false;
+  final _preferenceReadiness = StreamController<bool>.broadcast(sync: true);
   Future<void>? _initializeFuture;
 
   /// Categories considered "adult content" — locked to hide unless 18+ verified.
@@ -172,7 +176,19 @@ class ContentFilterService extends ChangeNotifier {
   bool get isInitialized => _initialized;
 
   /// Defaults after a failed read are not proof of the viewer's saved policy.
-  bool get hasLoadedPreferences => _initialized && _preferencesLoaded;
+  bool get hasLoadedPreferences =>
+      !_disposed && !_reloading && _initialized && _preferencesLoaded;
+
+  /// Preview readiness is separate from effective-preference notifications.
+  Stream<bool> get preferenceReadinessChanges => _preferenceReadiness.stream;
+
+  void _publishPreferenceReadiness() {
+    if (_disposed) return;
+    final ready = hasLoadedPreferences;
+    if (ready == _publishedReadiness) return;
+    _publishedReadiness = ready;
+    _preferenceReadiness.add(ready);
+  }
 
   /// Completes when persisted content-filter preferences have loaded.
   Future<void> get initialized => _initializeFuture ??= _initialize();
@@ -189,18 +205,22 @@ class ContentFilterService extends ChangeNotifier {
 
     // Cleanup may already have removed the unbound projection. Keep the last
     // observed effective snapshot until the reloaded values are reconciled.
+    _reloading = true;
     _preferences.clear();
     _initialized = false;
     _preferencesLoaded = false;
-    notifyListeners();
-    _initializeFuture = _initialize(captureEffectivePreferences: false);
-    await initialized;
-    final preferencesChanged = !mapEquals(
-      allPreferences,
-      _lastEffectivePreferences,
-    );
-    await _refreshEffectivePreferences();
-    if (!preferencesChanged) notifyListeners();
+    _publishPreferenceReadiness();
+    try {
+      _initializeFuture = _initialize(captureEffectivePreferences: false);
+      await initialized;
+      await _refreshEffectivePreferences();
+    } catch (_) {
+      _preferencesLoaded = false;
+      rethrow;
+    } finally {
+      _reloading = false;
+      _publishPreferenceReadiness();
+    }
   }
 
   Future<void> _initialize({bool captureEffectivePreferences = true}) async {
@@ -261,6 +281,7 @@ class ContentFilterService extends ChangeNotifier {
       _initialized = true;
     }
     if (captureEffectivePreferences) _captureEffectivePreferences();
+    _publishPreferenceReadiness();
   }
 
   /// Get the preference for a specific content label.

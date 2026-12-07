@@ -36,6 +36,10 @@ class FindPeoplePreviewCubit extends Cubit<FindPeoplePreviewState>
        _viewerPubkey = viewerPubkey,
        super(const FindPeoplePreviewState()) {
     _filters.addListener(_refresh);
+    _filterReadiness = _filters.preferenceReadinessChanges.listen(
+      (_) => _refresh(),
+      onDone: _refresh,
+    );
     _labelChanges = _labels.previewChanges.listen((_) => _refresh());
     _followChanges = _follows.followingStream.listen((_) => _refresh());
     _confirmations = _follows.confirmedFollowingStream.listen(
@@ -53,6 +57,7 @@ class FindPeoplePreviewCubit extends Cubit<FindPeoplePreviewState>
   final FollowRepository _follows;
   final bool Function() _isCurrent;
   final String? _viewerPubkey;
+  late final StreamSubscription<bool> _filterReadiness;
   late final StreamSubscription<int> _labelChanges;
   late final StreamSubscription<List<String>> _followChanges;
   late final StreamSubscription<ConfirmedFollowingSnapshot?> _confirmations;
@@ -112,6 +117,7 @@ class FindPeoplePreviewCubit extends Cubit<FindPeoplePreviewState>
     _closing = true;
     _filters.removeListener(_refresh);
     await Future.wait([
+      _filterReadiness.cancel(),
       _labelChanges.cancel(),
       _followChanges.cancel(),
       _confirmations.cancel(),

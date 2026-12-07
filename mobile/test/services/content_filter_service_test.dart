@@ -185,7 +185,12 @@ void main() {
           ContentFilterPreference.hide,
         );
         final readiness = <bool>[];
-        service.addListener(() => readiness.add(service.hasLoadedPreferences));
+        final subscription = service.preferenceReadinessChanges.listen(
+          readiness.add,
+        );
+        addTearDown(subscription.cancel);
+        var notifications = 0;
+        service.addListener(() => notifications++);
 
         await preferences.remove(ContentFilterService.filterPrefsStorageKey);
         await service.reloadFromStorage();
@@ -195,15 +200,19 @@ void main() {
           equals(ContentFilterPreference.warn),
         );
         expect(readiness, [false, true]);
+        expect(notifications, 1);
       });
 
       test(
         'publishes readiness even when stored preferences are unchanged',
         () async {
           final readiness = <bool>[];
-          service.addListener(
-            () => readiness.add(service.hasLoadedPreferences),
+          final subscription = service.preferenceReadinessChanges.listen(
+            readiness.add,
           );
+          addTearDown(subscription.cancel);
+          var notifications = 0;
+          service.addListener(() => notifications++);
 
           await service.reloadFromStorage();
 
@@ -211,7 +220,8 @@ void main() {
             service.getPreference(ContentLabel.spoiler),
             equals(ContentFilterPreference.warn),
           );
-          expect(readiness, [false, true]);
+          expect(readiness, [true, false, true]);
+          expect(notifications, 0);
         },
       );
     });
