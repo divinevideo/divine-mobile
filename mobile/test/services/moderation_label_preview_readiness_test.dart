@@ -405,54 +405,6 @@ void main() {
       },
     );
 
-    test(
-      'a stored phase as large as a history page keeps previews closed',
-      () async {
-        final small = ModerationLabelService(
-          nostrClient: client,
-          authService: _Auth(),
-          sharedPreferences: await SharedPreferences.getInstance(),
-          pubkeyResolver: ModerationPubkeyResolver(
-            lookupPubkey: (_) async =>
-                ModerationLabelService.fallbackModerationPubkeyHex,
-          ),
-          labelerHistoryPageSize: 2,
-        );
-        addTearDown(small.dispose);
-        await small.initialize();
-        final stamp = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-        tails.last
-          ..add(_Label(eventId: '11' * 32, stamp: stamp))
-          ..add(_Label(eventId: '22' * 32, stamp: stamp));
-        await pumpEventQueue();
-        eoses.last();
-        ends.last(const StoredEventsEnd(deliveredEventCount: 2));
-        await pumpEventQueue();
-        expect(small.previewLabelsReady(), isFalse);
-
-        starts.last();
-        tails.last.add(_Label(eventId: '33' * 32, stamp: stamp));
-        await pumpEventQueue();
-        ends.last(const StoredEventsEnd(deliveredEventCount: 3));
-        await pumpEventQueue();
-        expect(small.previewLabelsReady(), isTrue);
-      },
-    );
-
-    test('a relay that refused the tail keeps previews closed', () async {
-      await service.initialize();
-      eoses.last();
-      ends.last(
-        const StoredEventsEnd(
-          deliveredEventCount: 0,
-          refusedRelays: {'wss://refusing.example'},
-        ),
-      );
-      await pumpEventQueue();
-
-      expect(service.previewLabelsReady(), isFalse);
-    });
-
     test('requires the full confirmed intended followed-labeler set', () async {
       await service.initialize();
       completeTail();

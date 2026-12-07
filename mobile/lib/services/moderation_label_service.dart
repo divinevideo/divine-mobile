@@ -75,9 +75,6 @@ class ModerationLabelService {
   int _tailAppliedCount = 0;
   int? _tailExpectedCount;
   bool _tailCompletePhase = false;
-  // Applied count when the current stored phase started, so a phase's size
-  // can be told from the subscription's running total.
-  int _tailPhaseBaseline = 0;
   // Per-labeler replay floors fixed when a stored batch starts, so a
   // newest-first replay cannot advance the floor past older warnings.
   final _tailReplayFloors = <String, int>{};
@@ -692,7 +689,6 @@ class ModerationLabelService {
     _tailCaughtUp = false;
     _tailActive = false;
     _tailAppliedCount = 0;
-    _tailPhaseBaseline = 0;
     _tailExpectedCount = null;
     _tailCompletePhase = false;
     _publishPreviewChange();
@@ -719,6 +715,7 @@ class ModerationLabelService {
           authors: authors.toList(),
           kinds: [NostrEventKinds.label],
           since: since,
+          limit: _labelerHistoryPageSize,
         ),
       ],
       subscriptionId: _tailSubscriptionId,
@@ -730,7 +727,6 @@ class ModerationLabelService {
       onStoredEventsStart: () {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
         _snapshotTailReplayFloors();
-        _tailPhaseBaseline = _tailAppliedCount;
         _tailCaughtUp = false;
         _tailExpectedCount = null;
         _tailCompletePhase = false;
@@ -739,14 +735,7 @@ class ModerationLabelService {
       onStoredEventsEnd: (end) {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
         _tailExpectedCount = end.deliveredEventCount;
-        // A relay that refused the REQ sent none of its labels. A phase as
-        // large as a history page is treated as capped for previews, as it
-        // was when the tail sent that limit, without capping the feed.
-        _tailCompletePhase =
-            end.possiblyCappedRelays.isEmpty &&
-            end.refusedRelays.isEmpty &&
-            end.deliveredEventCount - _tailPhaseBaseline <
-                _labelerHistoryPageSize;
+        _tailCompletePhase = end.possiblyCappedRelays.isEmpty;
         _maybeEndTailReplay();
         _updateTailCoverage(generation);
       },

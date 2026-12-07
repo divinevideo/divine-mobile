@@ -2540,8 +2540,6 @@ void main() {
             ModerationLabelService.defaultTailReplayTolerance.inSeconds;
         expect(filter.since, greaterThanOrEqualTo(beforeLoad - tolerance));
         expect(filter.since, lessThanOrEqualTo(afterLoad - tolerance));
-        // A client cap would drop older warnings from the shared feed mirror.
-        expect(filter.limit, isNull);
       },
     );
 
