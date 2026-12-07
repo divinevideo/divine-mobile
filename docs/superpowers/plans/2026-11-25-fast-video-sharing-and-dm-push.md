@@ -25,8 +25,11 @@
 | B3a | Merged in [divine-push-service#99](https://github.com/divinevideo/divine-push-service/pull/99). Confirm deployment before end-to-end staging. |
 | B0 | Decided 2026-11-28: push tickets |
 | B1 | Merged in [divine-funnelcake#1623](https://github.com/divinevideo/divine-funnelcake/pull/1623). Enable after its staging gate. |
-| B4a–B4c | In progress on `feat/dm-push-tickets` |
-| B2, B3b, K1, B5 | Not started |
+| B2 | In review in [divine-funnelcake#1702](https://github.com/divinevideo/divine-funnelcake/pull/1702). |
+| B3b | In review in [divine-push-service#102](https://github.com/divinevideo/divine-push-service/pull/102). |
+| B4a–B4c | In review in [#11842](https://github.com/divinevideo/divine-mobile/pull/11842). |
+| K1 | In review in [keycast#475](https://github.com/divinevideo/keycast/pull/475). |
+| B5 | Pending staging and pilot. |
 
 The A2–A7 and B3a checklists retain the original implementation steps for reference. Use the merged code for current behavior.
 
@@ -368,7 +371,7 @@ Tap behavior:
 | Guarantee | Enforced by |
 | --- | --- |
 | Registered ticket | The server checks possession of a registered ticket for the outer recipient. |
-| Blocks and mutes | The recipient's client can remove hashes it can map to the blocked or muted peer. Multi-device revocation is open. |
+| Blocks and mutes | The recipient's client revokes the hashes it can map to the blocked or muted peer. Other devices learn the revocations through the encrypted preferences. |
 | Wrap ownership and request integrity | The wrap-key proof binds the request to the key that signed the stored wrap and to the exact notify body. The service deduplicates an identical request. |
 | Supported message types | The official client requests alerts only for eligible kind 14 and 15 recipient wraps. The encrypted inner kind and whether a wrap is a self-copy are invisible to the server. |
 
@@ -377,7 +380,7 @@ Tap behavior:
 **Accepted limits.**
 - A ticket holder can request an alert for any wrap they create for that recipient. A transferred ticket confers the same permission. The wrap-key proof does not establish the encrypted sender's identity or relationship to the recipient.
 - Senders on other Nostr clients and DMs routed solely to third-party inbox relays produce no alerts in this rollout. Preserve the recipient's configured inbox routes.
-- The proposal has no scheduled rotation. Revocation and replacement are open.
+- Tickets have no scheduled rotation. A contact who qualifies again after a revocation receives a new ticket.
 
 #### Part B decisions (owner, 2026-12-06)
 
@@ -386,7 +389,7 @@ These replace the open decisions recorded on 2026-11-28. The owner set the rule 
 | Decision | Ruling |
 | --- | --- |
 | Who can alert you | **Per contact, not per conversation.** A person may alert you when you have sent them a 1:1 message, accepted their 1:1 conversation (it sits in **Messages**, not **Message requests**), or follow them (a one-way follow is enough). A group message alerts only when its sender holds your ticket. The group's other members do not matter, and no group-wide rule applies. Everyone else, including strangers and message requests, never alerts. |
-| What revokes a ticket | Blocking or muting always revokes. Unfollowing a contact, or removing your conversation with them, revokes unless they still qualify another way. A revoked ticket hash goes on a tombstone list, `dmTicketRevokedHashes`, that only grows, in the same encrypted 3083. Every device publishes the union of active hashes minus the union of tombstones, so a stale device cannot restore a revoked ticket. A contact who qualifies again gets a new ticket and never the revoked one. Turning DM alerts off and back on keeps the existing tickets. |
+| What revokes a ticket | Blocking or muting always revokes. Unfollowing a contact or removing their conversation revokes unless they still qualify another way. Devices retain the revocations they learn and subtract them from the union of local and published active hashes. The encrypted kind 3083 carries at most 2,400 active and revoked hashes combined, dropping the oldest revocations first. A device can apply a revocation once it has learned it. A contact who qualifies again receives a new ticket. Turning DM alerts off and back on keeps the existing tickets. |
 | Ticket delegation | Accepted. Possession of a ticket is the authorization. If a contact passes their ticket on, blocking or muting that contact revokes it. The settings copy says alerts come from "people you've messaged or follow". |
 | Protected minors | Off. A protected-minor account (`isDmRestrictedProvider`) issues no tickets, attaches none to messages, registers no hashes, sends no handoffs and sends no notify requests. When an account becomes restricted, it publishes an empty `dmTicketHashes`. |
 | Self-messages | Never. An account issues no ticket to itself and never requests an alert for a message to itself (self-messaging, #11769). |
