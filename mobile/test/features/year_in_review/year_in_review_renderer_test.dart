@@ -147,19 +147,25 @@ void main() {
       },
     );
 
-    test('mixes a fading soundtrack into the entire export', () async {
-      await renderer.render(request([clip(1)]));
+    test(
+      'plays a single fading soundtrack through the full countdown',
+      () async {
+        editor.sourceDuration = AppConstants.maxFeedPlaybackDuration;
+        await renderer.render(
+          request([for (var rank = 10; rank >= 1; rank--) clip(rank)]),
+        );
 
-      final export = editor.tasks.single;
-      expect(export.enableAudio, isTrue);
-      final music = export.audioTracks.single;
-      expect(music.loop, isTrue);
-      expect(music.volume, inInclusiveRange(0.1, 0.4));
-      expect(music.startTime, Duration.zero);
-      expect(music.endTime, export.endTime);
-      expect(music.fadeOutDuration, greaterThan(Duration.zero));
-      expect(editor.soundtrackBytes, greaterThan(0));
-    });
+        final export = editor.tasks.single;
+        expect(export.enableAudio, isTrue);
+        final music = export.audioTracks.single;
+        expect(music.loop, isFalse);
+        expect(music.volume, inInclusiveRange(0.1, 0.4));
+        expect(music.startTime, Duration.zero);
+        expect(music.endTime, yearInReviewMaxPlaybackDuration);
+        expect(music.fadeOutDuration, greaterThan(Duration.zero));
+        expect(editor.soundtrackBytes, greaterThan(0));
+      },
+    );
 
     test('cancels the native export and removes partial files', () async {
       editor.holdRender = true;
