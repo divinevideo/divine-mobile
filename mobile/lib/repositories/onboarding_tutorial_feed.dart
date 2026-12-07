@@ -19,14 +19,13 @@ List<VideoEvent> filterCachedOnboardingTutorials(
   required String? viewerPubkey,
 }) {
   final watched = ClassicsWarmup.activeViews(preferences, viewerPubkey);
-  return videos
-      .where(
-        (video) =>
-            !_isTutorial(video) ||
-            (watched != null && !watched.contains(video.feedDedupKey)),
-      )
-      .toList();
+  return videos.where((video) => keepsOnboardingVideo(video, watched)).toList();
 }
+
+/// Whether a video can appear in the upcoming Classics queue.
+bool keepsOnboardingVideo(VideoEvent video, List<String>? warmupViews) =>
+    !_isTutorial(video) ||
+    (warmupViews != null && !warmupViews.contains(video.feedDedupKey));
 
 /// Creates an account-scoped mixer without starting a network request.
 TutorialFeedMixer createOnboardingTutorialFeed({

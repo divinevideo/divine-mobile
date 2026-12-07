@@ -14,6 +14,7 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
+import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_mode_persistence_provider.dart';
@@ -157,6 +158,11 @@ class VideoFeedPage extends ConsumerWidget {
                 VideoFeedBloc(
                   videosRepository: videosRepository,
                   decorateClassicPage: tutorials.decorate,
+                  classicsWarmupProgress: viewerPubkey == null
+                      ? null
+                      : ref
+                            .read(classicsWarmupWriterProvider(viewerPubkey))
+                            .progress,
                   removedIdsStream: videosRepository.removedVideoIds,
                   replacedVideosStream: videosRepository.replacedVideos,
                   removalRepositoryStream: ref.read(

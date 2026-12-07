@@ -63,6 +63,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     required CuratedListRepository curatedListRepository,
     ClassicFeedSession? classicSession,
     ClassicFeedPageDecorator? decorateClassicPage,
+    Stream<void>? classicsWarmupProgress,
     ClassicFeedSession? Function()? createClassicSession,
     Stream<bool>? adaptiveClassicsEnabledStream,
     bool Function()? isAdaptiveClassicsAllowed,
@@ -128,6 +129,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
        ),
        super(const VideoFeedBlocState()) {
     on<VideoFeedStarted>(_onStarted);
+    on<_VideoFeedClassicsWarmupProgressed>(_onClassicsWarmupProgressed);
+    _classicsWarmupSubscription = classicsWarmupProgress?.listen((_) {
+      addIfOpen(const _VideoFeedClassicsWarmupProgressed());
+    });
     on<_VideoFeedClassicsSessionChanged>(_onClassicsSessionChanged);
     on<_VideoFeedAdaptiveClassicsChanged>(
       _onAdaptiveClassicsChanged,
@@ -358,6 +363,45 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     }
   }
 
+  void _onClassicsWarmupProgressed(
+    _VideoFeedClassicsWarmupProgressed event,
+    Emitter<VideoFeedBlocState> emit,
+  ) {
+    final views = ClassicsWarmup.activeViews(_sharedPreferences, _userPubkey);
+    bool keep(VideoEvent video) => keepsOnboardingVideo(video, views);
+
+    if (_classicSession case final session?) {
+      final snapshot = session.state;
+      final nextIndex = snapshot.currentIndex + 1;
+      if (snapshot.videos.skip(nextIndex).any((video) => !keep(video))) {
+        final reached = snapshot.videos
+            .take(nextIndex)
+            .map((video) => video.feedDedupKey)
+            .toSet();
+        session.reapplyFilters(
+          keep: (video) => reached.contains(video.feedDedupKey) || keep(video),
+        );
+      }
+    }
+
+    if (state.source.type != VideoFeedSourceType.classic) return;
+    final existing = state.videos;
+    final nextIndex = state.currentIndex + 1;
+    final tail = existing.skip(nextIndex).where(keep).toList();
+    final prefix = existing.take(nextIndex);
+    if (prefix.length + tail.length == existing.length) return;
+    final videos = [...prefix, ...tail];
+    emit(state.copyWith(videos: videos));
+    if (_usesHomeFeedCache(state.source)) {
+      _resumeManager.persistNow(
+        pubkey: _userPubkey,
+        mode: state.source.mode.name,
+        videos: videos,
+        activeIndex: state.currentIndex,
+      );
+    }
+  }
+
   void _onClassicsSessionChanged(
     _VideoFeedClassicsSessionChanged event,
     Emitter<VideoFeedBlocState> emit,
@@ -408,6 +452,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   final ContentBlocklistRepository? _blocklistRepository;
   final String? _userPubkey;
   final SharedPreferences? _sharedPreferences;
+  late final StreamSubscription<void>? _classicsWarmupSubscription;
   final bool _serveCachedHomeFeed;
   final Duration _autoRefreshMinInterval;
   final FeedPerformanceTracker? _feedTracker;
@@ -1064,6 +1109,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       _unavailableIdsSubscription?.cancel(),
       ..._pendingRemovalCancellations,
       _adaptiveClassicsSubscription?.cancel(),
+      _classicsWarmupSubscription?.cancel(),
       _classicSessionSubscription?.cancel(),
       _classicSession?.dispose(),
       _hashtagsSubscription?.cancel(),

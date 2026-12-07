@@ -130,6 +130,8 @@ void main() {
       VideoFeedBloc buildBloc({
         Duration autoRefreshMinInterval = Duration.zero,
         ClassicFeedPageDecorator? decorateClassicPage,
+        ClassicFeedSession? classicSession,
+        Stream<void>? warmupProgress,
         SharedPreferences? preferences,
         String? viewer,
       }) => VideoFeedBloc(
@@ -140,6 +142,8 @@ void main() {
         homeFeedCache: homeFeedCache,
         autoRefreshMinInterval: autoRefreshMinInterval,
         decorateClassicPage: decorateClassicPage,
+        classicSession: classicSession,
+        classicsWarmupProgress: warmupProgress,
         sharedPreferences: preferences,
         userPubkey: viewer,
       );
@@ -179,6 +183,61 @@ void main() {
           expect(restoredVideos, [unseen, classic]);
         },
       );
+
+      for (final adaptive in [false, true]) {
+        final path = adaptive ? 'adaptive' : 'archive';
+        test('drops queued $path tutorials when warmup completes', () async {
+          final viewer = _id(1000);
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.setStringList(
+            ClassicsWarmup.storageKey(viewer),
+            List.generate(99, (i) => _id(200 + i)),
+          );
+          final history = ClassicsWarmup(preferences, viewer);
+          addTearDown(history.close);
+          final classics = List.generate(6, (i) => _video(_id(i + 1)));
+          final tutorial = _video(_id(101)).copyWith(
+            pubkey: onboardingTutorialAuthor,
+          );
+          final page = HomeFeedResult(videos: classics, hasMore: false);
+          final mixer = TutorialFeedMixer(
+            isEnabled: () =>
+                ClassicsWarmup.startsInClassics(preferences, viewer),
+            isTutorial: (v) => v.pubkey == onboardingTutorialAuthor,
+            loadTutorials: () async => [tutorial],
+          );
+          when(() => videosRepository.getClassicVideos(archiveOnly: true))
+              .thenAnswer((_) async => page);
+          final session = adaptive
+              ? ClassicFeedSession(
+                  loadPage: (_) async => page,
+                  decoratePage: mixer.decorate,
+                )
+              : null;
+          final bloc = buildBloc(
+            decorateClassicPage: mixer.decorate,
+            classicSession: session,
+            warmupProgress: history.progress,
+            preferences: preferences,
+            viewer: viewer,
+          );
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+          await pumpEventQueue();
+          expect(bloc.state.videos, [
+            ...classics.take(5),
+            tutorial,
+            classics.last,
+          ]);
+
+          await history.recordView(classics.first.feedDedupKey);
+          await pumpEventQueue();
+
+          expect(bloc.state.videos, classics);
+          expect(bloc.state.videos[bloc.state.currentIndex], classics.first);
+          if (session != null) expect(session.state.videos, classics);
+        });
+      }
 
       test('mixes tutorials through archive Home pagination only', () async {
         final tutorial = _video('a' * 64);
