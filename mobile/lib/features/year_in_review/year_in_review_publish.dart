@@ -55,12 +55,18 @@ class YearInReviewPublisher {
         .toSet()
         .join(',');
     final existing = _uploadManager.findReusableUpload(file.path);
-    final PendingUpload upload;
+    final PendingUpload? upload;
     if (existing != null &&
         existing.nostrPubkey == ownerPubkey &&
-        existing.status == UploadStatus.readyToPublish &&
-        (existing.hashtags?.contains(yearInReviewVideoHashtag) ?? false)) {
-      upload = existing;
+        existing.hashtags?.contains(yearInReviewVideoHashtag) == true &&
+        (existing.status == UploadStatus.readyToPublish ||
+            (existing.canRetry && existing.resumableSession != null))) {
+      if (existing.status == UploadStatus.readyToPublish) {
+        upload = existing;
+      } else {
+        await _uploadManager.retryUpload(existing.id);
+        upload = _uploadManager.getUpload(existing.id);
+      }
     } else {
       final (:duration, :width, :height) = await _readMetadata(file);
       if (duration <= Duration.zero || width <= 0 || height <= 0) {
@@ -82,9 +88,11 @@ class YearInReviewPublisher {
     }
 
     _requireOwner(ownerPubkey);
-    final stableId = upload.videoId;
-    final thumbnail = Uri.tryParse(upload.thumbnailPath ?? '');
-    if (upload.nostrPubkey != ownerPubkey ||
+    final stableId = upload?.videoId;
+    final thumbnail = Uri.tryParse(upload?.thumbnailPath ?? '');
+    if (upload == null ||
+        upload.nostrPubkey != ownerPubkey ||
+        upload.hashtags?.contains(yearInReviewVideoHashtag) != true ||
         upload.status != UploadStatus.readyToPublish ||
         stableId == null ||
         stableId.isEmpty ||
