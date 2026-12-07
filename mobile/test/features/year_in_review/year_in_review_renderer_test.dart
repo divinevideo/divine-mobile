@@ -279,6 +279,7 @@ void main() {
         expect(result.file.existsSync(), isTrue);
         // No. 2 was left out and No. 1 kept no audio, so only No. 4 credits.
         expect(result.soundCredits, ['four']);
+        expect(() => result.soundCredits.add('x'), throwsUnsupportedError);
         expect(editor.sourceContents, ['/4.mp4', '/1.mp4']);
         expect(editor.cards.first.frames, hasLength(5));
         // Two rank badges, plus the credits panel of No. 4's kept audio.
@@ -353,6 +354,7 @@ void main() {
       final export = editor.tasks.single;
       final outroStart =
           export.composition!.layers.single.clips.last.timelineStart!;
+      expect(export.audioTracks.single.endTime, export.endTime);
       expect(
         export.audioTracks.single.volumeCurve?.volumeAt(outroStart) ?? 1,
         1,
