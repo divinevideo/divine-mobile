@@ -36,6 +36,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -1726,10 +1727,12 @@ void _watchPushTickets(
   required DmPushTickets tickets,
   required ContentBlocklistRepository blocklist,
 }) {
-  void onError(Object error) => Log.warning(
-    'DM push ticket upkeep failed: ${error.runtimeType}',
-    name: 'DmRepository',
-    category: LogCategory.system,
+  // A failing source is failed upkeep: the same guard decides what is
+  // logged and what is reported.
+  void onError(Object error, StackTrace stackTrace) => runProviderDetached(
+    guardPushTicketUpkeep(Future<void>.error(error, stackTrace)),
+    'watch DM push ticket sources',
+    logName: 'DmRepository',
   );
 
   // The v42 upgrade's ticket backfill is best-effort; say when it was
@@ -1944,21 +1947,30 @@ void _watchPushTickets(
   });
 }
 
-/// [upkeep] with any failure logged by its type alone and swallowed.
+/// [upkeep] with any failure named by its type alone.
 ///
 /// A ticket store failure is usually a database error, and a database error
 /// quotes the statement's parameters: bare ticket values the log redaction
 /// cannot recognise without their tag. So neither the error nor its message
-/// may reach a log or a crash report.
+/// may reach a log or a crash report. An operational failure is logged with
+/// its stack trace and ends here. A programming error, as
+/// [asReportableError] classifies it, is rethrown as a [StateError] naming
+/// only its type, for the detached run awaiting this to log and report.
 @visibleForTesting
 Future<void> guardPushTicketUpkeep(Future<void> upkeep) async {
   try {
     await upkeep;
-  } on Object catch (error) {
+  } on Object catch (error, stackTrace) {
+    final failure = 'DM push ticket upkeep failed: ${error.runtimeType}';
+    // Only the verdict is used: the wrapper it returns holds the error.
+    if (asReportableError(error, context: failure) != null) {
+      Error.throwWithStackTrace(StateError(failure), stackTrace);
+    }
     Log.warning(
-      'DM push ticket upkeep failed: ${error.runtimeType}',
+      failure,
       name: 'DmRepository',
       category: LogCategory.system,
+      stackTrace: stackTrace,
     );
   }
 }

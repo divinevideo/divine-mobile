@@ -26,6 +26,7 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
+import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -36,6 +37,7 @@ import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -1708,18 +1710,36 @@ void main() {
       );
     }
 
-    test('a database failure while revoking logs no ticket value, after a '
-        'block and after an unfollow', () async {
-      const hiddenPeer =
-          '7777777777777777777777777777777777777777777777777777777777777777';
-      const unfollowed =
-          '8888888888888888888888888888888888888888888888888888888888888888';
-      final hiddenTicket = '1' * 64;
-      final unfollowedTicket = '2' * 64;
+    const hiddenPeer =
+        '7777777777777777777777777777777777777777777777777777777777777777';
+    const unfollowed =
+        '8888888888888888888888888888888888888888888888888888888888888888';
+    final hiddenTicket = '1' * 64;
+    final unfollowedTicket = '2' * 64;
+
+    /// A crash reporter in place of the app's for one test, which also
+    /// starts with an empty log.
+    Future<_RecordingCrashReporter> recordCrashReports() async {
       await LogCaptureService().clearAllLogs();
       addTearDown(LogCaptureService().clearAllLogs);
+      final originalReporter = detachedFailureReporter;
+      final reporter = _RecordingCrashReporter();
+      detachedFailureReporter = reporter;
+      addTearDown(() => detachedFailureReporter = originalReporter);
+      return reporter;
+    }
+
+    /// Revokes after a block, and after [unfollow] (by default a committed
+    /// unfollow), against a store whose revocations fail with [failure] of
+    /// the tickets they revoke, and returns the log once [settled] says
+    /// both failures were handled.
+    Future<String> revokeAgainst(
+      Object Function(Iterable<String> tickets) failure, {
+      required bool Function(String logs) settled,
+      void Function(StreamController<String> unfollows)? unfollow,
+    }) async {
       await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
-      final dao = _RevokeFailingDao(database);
+      final dao = _RevokeFailingDao(database, failure);
       for (final (peer, ticket) in [
         (hiddenPeer, hiddenTicket),
         (unfollowed, unfollowedTicket),
@@ -1789,22 +1809,90 @@ void main() {
           .first
           .timeout(const Duration(seconds: 10));
 
-      confirmedUnfollows.add(unfollowed);
+      if (unfollow != null) {
+        unfollow(confirmedUnfollows);
+      } else {
+        confirmedUnfollows.add(unfollowed);
+      }
       var logs = '';
       for (var i = 0; i < 50; i++) {
         await pumpEventQueue();
         logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
-        if ('DM push ticket upkeep failed'.allMatches(logs).length >= 2) {
-          break;
-        }
+        if (settled(logs)) break;
       }
+      return logs;
+    }
+
+    test('a failing ticket store: a database error is logged by its type, '
+        'after a block and after an unfollow, and never reported', () async {
+      final reporter = await recordCrashReports();
+      final logs = await revokeAgainst(
+        (tickets) => SqliteException(
+          extendedResultCode: 19,
+          message: 'constraint failed',
+          causingStatement: 'UPDATE dm_push_tickets SET revoked_at = ?',
+          parametersToStatement: tickets.toList(),
+        ),
+        settled: (logs) =>
+            'upkeep failed: SqliteException'.allMatches(logs).length >= 2,
+      );
 
       expect(
-        'DM push ticket upkeep failed: StateError'.allMatches(logs),
+        'DM push ticket upkeep failed: SqliteException'.allMatches(logs),
         hasLength(2),
         reason: 'both the block and the unfollow revocation failed',
       );
       expect(logs, isNot(contains(hiddenTicket)));
+      expect(logs, isNot(contains(unfollowedTicket)));
+      expect(reporter.recordedErrors, isEmpty);
+    });
+
+    test('a failing ticket store: a programming error reaches crash '
+        'reporting as a stand-in that names only its type', () async {
+      final reporter = await recordCrashReports();
+      final logs = await revokeAgainst(
+        (tickets) => StateError(
+          'constraint failed, parameters: ${tickets.join(', ')}',
+        ),
+        settled: (_) => reporter.recordedErrors.length >= 2,
+      );
+
+      expect(
+        reporter.recordedErrors,
+        hasLength(2),
+        reason: 'both the block and the unfollow revocation failed',
+      );
+      for (final error in reporter.recordedErrors.map((error) => '$error')) {
+        expect(error, contains('upkeep failed: StateError'));
+        expect(error, isNot(contains(hiddenTicket)));
+        expect(error, isNot(contains(unfollowedTicket)));
+      }
+      expect(logs, isNot(contains(hiddenTicket)));
+      expect(logs, isNot(contains(unfollowedTicket)));
+    });
+
+    test('a failing ticket store: a watched source failing with a '
+        'programming error is reported the same way', () async {
+      final reporter = await recordCrashReports();
+      final logs = await revokeAgainst(
+        (tickets) => StateError(
+          'constraint failed, parameters: ${tickets.join(', ')}',
+        ),
+        unfollow: (unfollows) => unfollows.addError(
+          StateError('unfollow lost, parameters: $unfollowedTicket'),
+        ),
+        settled: (_) => reporter.recordedErrors.length >= 2,
+      );
+
+      expect(
+        reporter.recordedErrors,
+        hasLength(2),
+        reason: 'the block revocation and the unfollow source failed',
+      );
+      for (final error in reporter.recordedErrors.map((error) => '$error')) {
+        expect(error, contains('upkeep failed: StateError'));
+        expect(error, isNot(contains(unfollowedTicket)));
+      }
       expect(logs, isNot(contains(unfollowedTicket)));
     });
   });
@@ -1816,11 +1904,13 @@ final Matcher _readsGiftWraps = predicate<List<nostr_filter.Filter>>(
   'a filter list reading kind 1059',
 );
 
-/// A ticket store whose revocations fail the way a database error does:
-/// with the statement's parameters, bare ticket values among them, in the
-/// message.
+/// A ticket store whose revocations fail with [failure] of the tickets they
+/// revoke: a database error quotes them, bare, among its statement's
+/// parameters.
 class _RevokeFailingDao extends DmPushTicketsDao {
-  _RevokeFailingDao(super.attachedDatabase);
+  _RevokeFailingDao(super.attachedDatabase, this.failure);
+
+  final Object Function(Iterable<String> tickets) failure;
 
   @override
   Future<void> revoke({
@@ -1828,7 +1918,25 @@ class _RevokeFailingDao extends DmPushTicketsDao {
     required Map<String, String> tickets,
     required int revokedAt,
     Set<String> revokedHashes = const {},
-  }) => Future.error(
-    StateError('constraint failed, parameters: ${tickets.keys.join(', ')}'),
-  );
+  }) => Future.error(failure(tickets.keys));
+}
+
+/// A crash reporter that keeps every error it is asked to record.
+class _RecordingCrashReporter implements CrashReporter {
+  final recordedErrors = <Object>[];
+
+  @override
+  void log(String message) {}
+
+  @override
+  Future<void> setCustomKey(String key, Object value) async {}
+
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace? stackTrace, {
+    String? reason,
+  }) async {
+    recordedErrors.add(error);
+  }
 }

@@ -8,13 +8,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/models/notification_preferences.dart';
+import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import 'support/fake_account_state.dart';
 
 class _MockHiveBox extends Mock implements Box<dynamic> {}
+
+/// A crash reporter that keeps every error it is asked to record.
+class _RecordingCrashReporter implements CrashReporter {
+  final recordedErrors = <Object>[];
+
+  @override
+  void log(String message) {}
+
+  @override
+  Future<void> setCustomKey(String key, Object value) async {}
+
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace? stackTrace, {
+    String? reason,
+  }) async {
+    recordedErrors.add(error);
+  }
+}
 
 void main() {
   setUpAll(() {
@@ -1391,6 +1414,97 @@ void main() {
       });
     });
 
+    group('a failure in ticket work', () {
+      // Hashes identify contacts, so no log or report may quote one.
+      const contactHash = 'hash-of-a-contact';
+      late CrashReporter originalReporter;
+      late _RecordingCrashReporter reporter;
+
+      setUp(() async {
+        await LogCaptureService().clearAllLogs();
+        originalReporter = detachedFailureReporter;
+        reporter = _RecordingCrashReporter();
+        detachedFailureReporter = reporter;
+      });
+
+      tearDown(() async {
+        detachedFailureReporter = originalReporter;
+        await LogCaptureService().clearAllLogs();
+      });
+
+      List<LogEntry> serviceWarnings() => [
+        for (final entry in LogCaptureService().getRecentLogs(
+          minLevel: LogLevel.warning,
+        ))
+          if (entry.name == 'NotificationPreferencesService') entry,
+      ];
+
+      String logText() => [
+        for (final entry in LogCaptureService().getRecentLogs())
+          '${entry.message} ${entry.error} ${entry.stackTrace}',
+      ].join('\n');
+
+      test('a programming error while registering is reported as a '
+          'stand-in that names only its type', () {
+        fakeAsync((async) {
+          final local = device(active: {'h1'})
+            ..readFailure = StateError('read failed for $contactHash');
+          service(local);
+          emit(local);
+          async.elapse(const Duration(seconds: 6));
+
+          expect(reporter.recordedErrors.map((error) => '$error'), [
+            allOf(
+              contains('Push ticket registration failed: StateError'),
+              isNot(contains(contactHash)),
+            ),
+          ]);
+          final warning = serviceWarnings().single;
+          expect(
+            warning.message,
+            'Push ticket registration failed: StateError',
+          );
+          expect(warning.stackTrace, isNotNull);
+          expect(logText(), isNot(contains(contactHash)));
+        });
+      });
+
+      test('an operational failure while registering is logged and not '
+          'reported', () {
+        fakeAsync((async) {
+          final local = device(active: {'h1'})
+            ..readFailure = TimeoutException('read of $contactHash timed out');
+          service(local);
+          emit(local);
+          async.elapse(const Duration(seconds: 6));
+
+          expect(
+            serviceWarnings().single.message,
+            'Push ticket registration failed: TimeoutException',
+          );
+          expect(reporter.recordedErrors, isEmpty);
+          expect(logText(), isNot(contains(contactHash)));
+        });
+      });
+
+      test('a programming error in the ticket state feed is reported the '
+          'same way', () {
+        fakeAsync((async) {
+          service(device());
+          feed.addError(StateError('feed lost $contactHash'));
+          async.flushMicrotasks();
+
+          expect(reporter.recordedErrors.map((error) => '$error'), [
+            allOf(
+              contains('Push ticket state feed failed: StateError'),
+              isNot(contains(contactHash)),
+            ),
+          ]);
+          expect(logText(), isNot(contains(contactHash)));
+        });
+      });
+    });
+
     group('stored ticket delivery', () {
       test('round-trips when and what the last publish covered', () {
         final delivery = (at: DateTime(2026, 12, 7, 9, 30), state: 'ab:cd');
@@ -1647,11 +1761,15 @@ class _TicketDevice {
   /// Holds a read back until it completes.
   Future<void>? beforeReturningRead;
 
+  /// Thrown by every read instead of answering.
+  Object? readFailure;
+
   DmTicketPublished? get knownState =>
       known ? (active: {...active}, revoked: {...revoked}) : null;
 
   Future<DmTicketRead?> read(String owner) async {
     reads++;
+    if (readFailure case final failure?) throw failure;
     if (!readable) return null;
     final snapshot = staleRead ?? relay.read();
     final gate = beforeReturningRead;

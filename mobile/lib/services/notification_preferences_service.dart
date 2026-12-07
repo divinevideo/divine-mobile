@@ -10,8 +10,10 @@ import 'package:flutter/foundation.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/models/notification_preferences.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/hive_box_opener.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 typedef NotificationPreferencesDirtyRead = ({
@@ -594,10 +596,38 @@ class NotificationPreferencesService {
     });
     _ticketSubscription = dmTickets?.registeredHashes.listen(
       _ticketHashesChanged,
-      onError: (Object error) => Log.warning(
-        'Push ticket state feed failed: ${error.runtimeType}',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
+      onError: (Object error, StackTrace stackTrace) => _logTicketFailure(
+        'Push ticket state feed failed',
+        error,
+        stackTrace,
+      ),
+    );
+  }
+
+  /// Logs [failure] of DM push-ticket work by [error]'s type alone, with
+  /// [stackTrace]. A programming error, as [asReportableError] classifies
+  /// it, also goes to crash reporting as a stand-in naming only that type:
+  /// the error itself can quote ticket hashes.
+  static void _logTicketFailure(
+    String failure,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    final message = '$failure: ${error.runtimeType}';
+    Log.warning(
+      message,
+      name: 'NotificationPreferencesService',
+      category: LogCategory.system,
+      stackTrace: stackTrace,
+    );
+    final context = 'NotificationPreferencesService $failure';
+    // Only the verdict is used: the wrapper it returns holds the error.
+    if (asReportableError(error, context: context) == null) return;
+    unawaited(
+      detachedFailureReporter.recordError(
+        Reportable(StateError(message), context: context),
+        stackTrace,
+        reason: sanitizeForCrashReport(context),
       ),
     );
   }
@@ -748,12 +778,8 @@ class NotificationPreferencesService {
     try {
       if (!isCurrent()) return;
       outcome = await _deliverTickets(pubkey, isCurrent, force: force);
-    } on Object catch (error) {
-      Log.warning(
-        'Push ticket registration failed: ${error.runtimeType}',
-        name: 'NotificationPreferencesService',
-        category: LogCategory.system,
-      );
+    } on Object catch (error, stackTrace) {
+      _logTicketFailure('Push ticket registration failed', error, stackTrace);
     }
     if (!isCurrent()) return;
     switch (outcome) {
