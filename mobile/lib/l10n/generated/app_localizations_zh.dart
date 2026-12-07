@@ -17362,6 +17362,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryBackupUnreadableLabel => '已跳过（无法读取）';
 
   @override
+  String get libraryBackupUnprovenLabel => '已跳过（没有有效的内容凭证）';
+
+  @override
   String get libraryBackupDoneButton => '完成';
 
   @override

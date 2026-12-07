@@ -18643,6 +18643,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Saltati, illeggibili';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Saltati, senza credenziali di contenuto valide';
+
+  @override
   String get libraryBackupDoneButton => 'Fatto';
 
   @override

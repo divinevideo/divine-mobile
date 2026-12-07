@@ -7097,6 +7097,7 @@
   "libraryBackupAlreadyHereLabel": "Вече са на това устройство",
   "libraryBackupConflictLabel": "Пропуснати, друг файл пречи",
   "libraryBackupUnreadableLabel": "Пропуснати, не могат да се прочетат",
+  "libraryBackupUnprovenLabel": "Пропуснати, без валидни удостоверения за съдържанието",
   "libraryBackupDoneButton": "Готово",
   "libraryBackupUnavailable": "Профилът ти още не е готов. Опитай пак след малко.",
   "libraryBackupNothingToBackUp": "Още няма какво да се архивира.",

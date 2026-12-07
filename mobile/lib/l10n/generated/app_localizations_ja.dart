@@ -17579,6 +17579,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'スキップ（読み取れません）';
 
   @override
+  String get libraryBackupUnprovenLabel => 'スキップ（有効なコンテンツ認証情報がありません）';
+
+  @override
   String get libraryBackupDoneButton => '完了';
 
   @override

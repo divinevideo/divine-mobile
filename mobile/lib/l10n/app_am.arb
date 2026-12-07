@@ -7033,6 +7033,7 @@
   "libraryBackupAlreadyHereLabel": "በዚህ መሣሪያ ላይ አስቀድሞ አለ",
   "libraryBackupConflictLabel": "ተዘሏል፣ ሌላ ፋይል አግዶታል",
   "libraryBackupUnreadableLabel": "ተዘሏል፣ ሊነበብ አልቻለም",
+  "libraryBackupUnprovenLabel": "ተዘሏል፣ ትክክለኛ የይዘት መታወቂያ የለውም",
   "libraryBackupDoneButton": "ተጠናቋል",
   "libraryBackupUnavailable": "መለያዎ ገና ዝግጁ አይደለም። ከትንሽ ቆይታ በኋላ እንደገና ይሞክሩ።",
   "libraryBackupNothingToBackUp": "እስካሁን ምትኬ የሚቀመጥለት ነገር የለም።",

@@ -18409,6 +18409,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'چھوڑ دیا گیا، پڑھا نہیں جا سکا';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'چھوڑ دیا گیا، درست مواد اسناد نہیں ہیں';
+
+  @override
   String get libraryBackupDoneButton => 'ہو گیا';
 
   @override

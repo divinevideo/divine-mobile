@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Bu cihazda zaten var",
   "libraryBackupConflictLabel": "Atlandı, başka bir dosya engel oluyor",
   "libraryBackupUnreadableLabel": "Atlandı, okunamadı",
+  "libraryBackupUnprovenLabel": "Atlandı, geçerli içerik kimlik bilgileri yok",
   "libraryBackupDoneButton": "Tamam",
   "libraryBackupUnavailable": "Hesabın henüz hazır değil. Birazdan tekrar dene.",
   "libraryBackupNothingToBackUp": "Henüz yedeklenecek bir şey yok.",

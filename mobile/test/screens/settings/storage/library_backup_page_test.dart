@@ -370,6 +370,24 @@ void main() {
         expect(find.text(l10n.libraryBackupUnreadableLabel), findsNothing);
       });
 
+      testWidgets('counts what a restore left out without valid credentials', (
+        tester,
+      ) async {
+        await pumpView(
+          tester,
+          const LibraryBackupState(
+            status: LibraryBackupStatus.restored,
+            restoreResult: LibraryRestoreResult(
+              restoredClips: 2,
+              unproven: 3,
+            ),
+          ),
+        );
+
+        expect(find.text(l10n.libraryBackupUnprovenLabel), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
+      });
+
       final failures = {
         LibraryBackupFailure.nothingToBackUp: l10n.libraryBackupNothingToBackUp,
         LibraryBackupFailure.signer: l10n.libraryBackupSignerFailed,

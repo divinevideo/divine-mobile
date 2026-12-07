@@ -18561,6 +18561,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Nilaktawan, hindi mabasa';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Nilaktawan, walang valid na content credentials';
+
+  @override
   String get libraryBackupDoneButton => 'Tapos na';
 
   @override

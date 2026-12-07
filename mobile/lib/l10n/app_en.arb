@@ -16295,6 +16295,10 @@
   "@libraryBackupUnreadableLabel": {
     "description": "Label beside the number of clips and drafts a restore left out because their record in the backup could not be read."
   },
+  "libraryBackupUnprovenLabel": "Skipped, no valid content credentials",
+  "@libraryBackupUnprovenLabel": {
+    "description": "Label beside the number of clips and drafts a restore left out because their videos carry no valid content credentials, so the backup could have been changed after it was made."
+  },
   "libraryBackupDoneButton": "Done",
   "@libraryBackupDoneButton": {
     "description": "Closes the result of a backup or restore and returns to the start of the screen."

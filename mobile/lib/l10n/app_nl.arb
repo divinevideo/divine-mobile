@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Al op dit apparaat",
   "libraryBackupConflictLabel": "Overgeslagen, een ander bestand zit in de weg",
   "libraryBackupUnreadableLabel": "Overgeslagen, niet leesbaar",
+  "libraryBackupUnprovenLabel": "Overgeslagen, geen geldige content credentials",
   "libraryBackupDoneButton": "Klaar",
   "libraryBackupUnavailable": "Je account is nog niet klaar. Probeer het zo opnieuw.",
   "libraryBackupNothingToBackUp": "Er is nog niets om te back-uppen.",

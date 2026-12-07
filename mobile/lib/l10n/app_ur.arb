@@ -8273,6 +8273,7 @@
   "libraryBackupAlreadyHereLabel": "اس آلے پر پہلے سے موجود",
   "libraryBackupConflictLabel": "چھوڑ دیا گیا، کوئی دوسری فائل راستے میں ہے",
   "libraryBackupUnreadableLabel": "چھوڑ دیا گیا، پڑھا نہیں جا سکا",
+  "libraryBackupUnprovenLabel": "چھوڑ دیا گیا، درست مواد اسناد نہیں ہیں",
   "libraryBackupDoneButton": "ہو گیا",
   "libraryBackupUnavailable": "آپ کا اکاؤنٹ ابھی تیار نہیں ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔",
   "libraryBackupNothingToBackUp": "ابھی بیک اپ کے لیے کچھ نہیں ہے۔",

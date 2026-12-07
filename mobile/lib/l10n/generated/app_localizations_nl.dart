@@ -18506,6 +18506,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Overgeslagen, niet leesbaar';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Overgeslagen, geen geldige content credentials';
+
+  @override
   String get libraryBackupDoneButton => 'Klaar';
 
   @override

@@ -8273,6 +8273,7 @@
   "libraryBackupAlreadyHereLabel": "已在这台设备上",
   "libraryBackupConflictLabel": "已跳过（另一个文件占用了位置）",
   "libraryBackupUnreadableLabel": "已跳过（无法读取）",
+  "libraryBackupUnprovenLabel": "已跳过（没有有效的内容凭证）",
   "libraryBackupDoneButton": "完成",
   "libraryBackupUnavailable": "你的账号还没准备好，请稍后再试。",
   "libraryBackupNothingToBackUp": "还没有可以备份的内容。",

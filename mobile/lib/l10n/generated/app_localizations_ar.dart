@@ -18462,6 +18462,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'تم التخطي لتعذّر القراءة';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'تم التخطي لعدم وجود بيانات اعتماد محتوى صالحة';
+
+  @override
   String get libraryBackupDoneButton => 'تم';
 
   @override

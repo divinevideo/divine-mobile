@@ -238,6 +238,7 @@ class LibraryRestoreResult extends Equatable {
     this.alreadyPresent = 0,
     this.conflicting = 0,
     this.unreadable = 0,
+    this.unproven = 0,
   });
 
   /// Clips added to the library.
@@ -256,8 +257,13 @@ class LibraryRestoreResult extends Equatable {
   /// Clips and drafts left out because their record could not be read.
   final int unreadable;
 
+  /// Clips and drafts left out because a video they need carries no valid
+  /// content credentials. An honest backup holds none: they mean the file
+  /// was changed after it was written.
+  final int unproven;
+
   /// Clips and drafts left out for any reason.
-  int get skipped => alreadyPresent + conflicting + unreadable;
+  int get skipped => alreadyPresent + conflicting + unreadable + unproven;
 
   @override
   List<Object?> get props => [
@@ -266,5 +272,6 @@ class LibraryRestoreResult extends Equatable {
     alreadyPresent,
     conflicting,
     unreadable,
+    unproven,
   ];
 }

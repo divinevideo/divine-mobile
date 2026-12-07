@@ -17596,6 +17596,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get libraryBackupUnreadableLabel => '건너뜀(읽을 수 없음)';
 
   @override
+  String get libraryBackupUnprovenLabel => '건너뜀(유효한 콘텐츠 자격 증명 없음)';
+
+  @override
   String get libraryBackupDoneButton => '완료';
 
   @override

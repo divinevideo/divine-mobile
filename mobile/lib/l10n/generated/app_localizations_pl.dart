@@ -18773,6 +18773,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Pominięte, nie dało się odczytać';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Pominięte, brak ważnych poświadczeń treści';
+
+  @override
   String get libraryBackupDoneButton => 'Gotowe';
 
   @override

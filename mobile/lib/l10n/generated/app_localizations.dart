@@ -30830,6 +30830,12 @@ abstract class AppLocalizations {
   /// **'Skipped, couldn\'t be read'**
   String get libraryBackupUnreadableLabel;
 
+  /// Label beside the number of clips and drafts a restore left out because their videos carry no valid content credentials, so the backup could have been changed after it was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped, no valid content credentials'**
+  String get libraryBackupUnprovenLabel;
+
   /// Closes the result of a backup or restore and returns to the start of the screen.
   ///
   /// In en, this message translates to:

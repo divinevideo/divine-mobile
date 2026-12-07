@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Już na tym urządzeniu",
   "libraryBackupConflictLabel": "Pominięte, inny plik stoi na przeszkodzie",
   "libraryBackupUnreadableLabel": "Pominięte, nie dało się odczytać",
+  "libraryBackupUnprovenLabel": "Pominięte, brak ważnych poświadczeń treści",
   "libraryBackupDoneButton": "Gotowe",
   "libraryBackupUnavailable": "Twoje konto nie jest jeszcze gotowe. Spróbuj ponownie za chwilę.",
   "libraryBackupNothingToBackUp": "Nie ma jeszcze czego kopiować.",

@@ -17971,6 +17971,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'ተዘሏል፣ ሊነበብ አልቻለም';
 
   @override
+  String get libraryBackupUnprovenLabel => 'ተዘሏል፣ ትክክለኛ የይዘት መታወቂያ የለውም';
+
+  @override
   String get libraryBackupDoneButton => 'ተጠናቋል';
 
   @override

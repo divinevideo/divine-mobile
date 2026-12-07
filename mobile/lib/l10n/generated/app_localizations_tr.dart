@@ -18330,6 +18330,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Atlandı, okunamadı';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Atlandı, geçerli içerik kimlik bilgileri yok';
+
+  @override
   String get libraryBackupDoneButton => 'Tamam';
 
   @override

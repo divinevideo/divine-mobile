@@ -18347,6 +18347,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Bị bỏ qua, không đọc được';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Bị bỏ qua, không có chứng nhận nội dung hợp lệ';
+
+  @override
   String get libraryBackupDoneButton => 'Xong';
 
   @override

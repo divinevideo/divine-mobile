@@ -118,6 +118,14 @@ class LibraryBackupService {
     'assetRecoveryAttempts',
   ];
 
+  /// Fields a restore does not take from the file, because late signing
+  /// trusts them: a file without a manifest whose hash matches a
+  /// `recordingSha256` is signed as the app's own camera capture. Anyone who
+  /// holds the account's key can edit a backup, so a restored hash would let
+  /// any video be signed that way. A restore only brings back videos that
+  /// carry credentials, so none of them needs signing late.
+  static const List<String> _untrustedFields = ['recordingSha256'];
+
   final ClipLibraryService _clipLibrary;
   final DraftStorageService _draftStorage;
   final NostrSigner _signer;
@@ -367,8 +375,11 @@ class LibraryBackupService {
   /// staging directory.
   ///
   /// A clip or draft this device already has is kept as it is, and one that
-  /// needs a file which differs from one already here is left out. Both are
-  /// counted in the result. A restored draft that was this device's recovery
+  /// needs a file which differs from one already here is left out. So is
+  /// one whose video carries no valid content credentials, by the same check
+  /// as [collect]: an honest backup holds none, and late signing must never
+  /// take a changed file for the app's own recording. All three are counted
+  /// in the result. A restored draft that was this device's recovery
   /// draft on the other one becomes an ordinary draft when this device has
   /// its own.
   ///
@@ -378,11 +389,21 @@ class LibraryBackupService {
     try {
       final categoryIds = await _restoreCategories(staged.records);
       final moved = <String>{};
+      // The files are checked where they are now: still in staging, or
+      // already on this device when an identical copy was here.
+      final check = _CredentialCheck(
+        verifier: _verifier,
+        hasCredentials: _hasCredentials,
+        canSign: false,
+        pending: const {},
+        locate: (path) => _stagedLocation(path, staged),
+      );
       var clips = 0;
       var drafts = 0;
       var present = 0;
       var conflicting = 0;
       var unreadable = 0;
+      var unproven = 0;
       for (final record in staged.records) {
         final kind = record[LibraryBackupRecord.type];
         if (kind != LibraryBackupRecord.clipType &&
@@ -390,8 +411,8 @@ class LibraryBackupService {
           continue;
         }
         final outcome = kind == LibraryBackupRecord.clipType
-            ? await _restoreClip(record, staged, moved, categoryIds)
-            : await _restoreDraft(record, staged, moved);
+            ? await _restoreClip(record, staged, moved, categoryIds, check)
+            : await _restoreDraft(record, staged, moved, check);
         switch (outcome) {
           case _Outcome.restored:
             kind == LibraryBackupRecord.clipType ? clips++ : drafts++;
@@ -401,11 +422,14 @@ class LibraryBackupService {
             conflicting++;
           case _Outcome.unreadable:
             unreadable++;
+          case _Outcome.unproven:
+            unproven++;
         }
       }
       Log.info(
         'Restored $clips clips and $drafts drafts; skipped $present present, '
-        '$conflicting conflicting, $unreadable unreadable',
+        '$conflicting conflicting, $unreadable unreadable, '
+        '$unproven without valid credentials',
         name: 'LibraryBackupService',
         category: LogCategory.storage,
       );
@@ -415,6 +439,7 @@ class LibraryBackupService {
         alreadyPresent: present,
         conflicting: conflicting,
         unreadable: unreadable,
+        unproven: unproven,
       );
     } finally {
       await _deleteQuietly(Directory(staged.stagingPath));
@@ -518,6 +543,7 @@ class LibraryBackupService {
     StagedLibraryBackup staged,
     Set<String> moved,
     Map<String, String> categoryIds,
+    _CredentialCheck check,
   ) async {
     final json = record[LibraryBackupRecord.clip];
     final files = _stringList(record[LibraryBackupRecord.files]);
@@ -526,10 +552,7 @@ class LibraryBackupService {
     }
     final DivineVideoClip clip;
     try {
-      clip = DivineVideoClip.fromJson(
-        _withoutDeviceFields(json),
-        documentsPath,
-      );
+      clip = DivineVideoClip.fromJson(_restorable(json), documentsPath);
     } catch (e) {
       Log.warning(
         'Skipping a backed-up clip that cannot be read: ${e.runtimeType}',
@@ -543,6 +566,7 @@ class LibraryBackupService {
       return _Outcome.alreadyPresent;
     }
     if (_conflicts(files, staged)) return _Outcome.conflicting;
+    if (await check.problemOf(clip) != null) return _Outcome.unproven;
 
     await _moveIntoPlace(files, staged, moved);
     await _clipLibrary.saveClip(clip);
@@ -563,6 +587,7 @@ class LibraryBackupService {
     Map<String, dynamic> record,
     StagedLibraryBackup staged,
     Set<String> moved,
+    _CredentialCheck check,
   ) async {
     final json = record[LibraryBackupRecord.draft];
     final files = _stringList(record[LibraryBackupRecord.files]);
@@ -577,10 +602,10 @@ class LibraryBackupService {
       if (id != VideoEditorConstants.autoSaveId) return _Outcome.alreadyPresent;
       id = 'draft_${_now().microsecondsSinceEpoch}';
     }
-    final DivineVideoDraft draft;
+    DivineVideoDraft draft;
     try {
       draft = DivineVideoDraft.fromJson({
-        ..._withoutDeviceFields(json),
+        ..._restorable(json),
         'id': id,
       }, documentsPath);
     } catch (e) {
@@ -592,8 +617,28 @@ class LibraryBackupService {
       return _Outcome.unreadable;
     }
     if (_conflicts(files, staged)) return _Outcome.conflicting;
+    if (await _firstProblem(_clipsOf(draft), check) != null) {
+      return _Outcome.unproven;
+    }
+    var restoredFiles = files;
+    final render = draft.finalRenderedClip;
+    if (render != null && await check.problemOf(render) != null) {
+      // As in [collect]: the render is dropped, so it is rendered and signed
+      // again, and its files stay out of the documents directory.
+      draft = draft.copyWith(
+        clearFinalRenderedClip: true,
+        skipUpdateLastModified: true,
+      );
+      final renderOnly = _archivePaths(
+        render.ownedFilePaths,
+      ).difference(_archivePaths(_draftOwnedPaths(draft)));
+      restoredFiles = [
+        for (final file in files)
+          if (!renderOnly.contains(file)) file,
+      ];
+    }
 
-    await _moveIntoPlace(files, staged, moved);
+    await _moveIntoPlace(restoredFiles, staged, moved);
     await _draftStorage.saveDraft(draft);
     return _Outcome.restored;
   }
@@ -620,15 +665,39 @@ class LibraryBackupService {
     }
   }
 
-  /// [json] without [_deviceFields] at any depth.
-  static Map<String, dynamic> _withoutDeviceFields(Map<String, dynamic> json) =>
+  /// [json] without [_deviceFields] and [_untrustedFields] at any depth.
+  static Map<String, dynamic> _restorable(Map<String, dynamic> json) =>
       rewriteJsonMaps(json, (map) {
-            if (!_deviceFields.any(map.containsKey)) return null;
+            if (!_deviceFields.any(map.containsKey) &&
+                !_untrustedFields.any(map.containsKey)) {
+              return null;
+            }
             final copy = Map<String, dynamic>.from(map);
             _deviceFields.forEach(copy.remove);
+            _untrustedFields.forEach(copy.remove);
             return copy;
           })!
           as Map<String, dynamic>;
+
+  /// Where the file a restored record names at [path] is now: in the
+  /// staging directory until it is moved into place, otherwise at [path].
+  String _stagedLocation(String path, StagedLibraryBackup staged) {
+    final normalized = p.normalize(path);
+    if (!p.isWithin(documentsPath, normalized)) return normalized;
+    final archivePath = p.relative(normalized, from: documentsPath);
+    return staged.files[archivePath] == StagedFileState.added
+        ? p.join(staged.stagingPath, archivePath)
+        : normalized;
+  }
+
+  /// The archive paths of those of [paths] below the documents directory.
+  Set<String> _archivePaths(Iterable<String?> paths) => {
+    for (final path in paths)
+      if (path != null &&
+          path.isNotEmpty &&
+          p.isWithin(documentsPath, p.normalize(path)))
+        p.relative(p.normalize(path), from: documentsPath),
+  };
 
   static List<String>? _stringList(Object? value) =>
       value is List && value.every((item) => item is String)
@@ -650,7 +719,7 @@ class LibraryBackupService {
   }
 }
 
-enum _Outcome { restored, alreadyPresent, conflicting, unreadable }
+enum _Outcome { restored, alreadyPresent, conflicting, unreadable, unproven }
 
 /// Checks clips' content credentials for one backup, checking each video
 /// file once however many clips and drafts share it.
@@ -660,10 +729,12 @@ class _CredentialCheck {
     required LibraryBackupCredentialCheck? hasCredentials,
     required bool canSign,
     required Set<String> pending,
+    String Function(String path) locate = _inPlace,
   }) : _verifier = verifier,
        _hasCredentials = hasCredentials,
        _canSign = canSign,
-       _pending = pending;
+       _pending = pending,
+       _locate = locate;
 
   final ClipProvenanceVerifier? _verifier;
   final LibraryBackupCredentialCheck? _hasCredentials;
@@ -671,6 +742,9 @@ class _CredentialCheck {
 
   /// Ids of the clips signing could not reach yet.
   final Set<String> _pending;
+
+  /// Where the video a clip names is read from.
+  final String Function(String path) _locate;
 
   /// Whether each video file carries credentials a backup accepts, by path.
   final Map<String, Future<bool?>> _byPath = {};
@@ -681,8 +755,9 @@ class _CredentialCheck {
     final verifier = _verifier;
     if (verifier == null) return null;
     if (clip.isStopMotion) return LibraryBackupLeftOutReason.stopMotion;
-    final path = clip.video?.file?.path;
-    if (path == null) return LibraryBackupLeftOutReason.noProof;
+    final named = clip.video?.file?.path;
+    if (named == null) return LibraryBackupLeftOutReason.noProof;
+    final path = _locate(named);
     if (!File(path).existsSync()) {
       return LibraryBackupLeftOutReason.missingFootage;
     }
@@ -709,6 +784,8 @@ class _CredentialCheck {
       ClipProvenanceStatus.notCameraCapture => null,
     };
   }
+
+  static String _inPlace(String path) => path;
 
   LibraryBackupLeftOutReason _missingCredentials(DivineVideoClip clip) {
     if (!_canSign) return LibraryBackupLeftOutReason.signingUnsupported;

@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Finns redan på den här enheten",
   "libraryBackupConflictLabel": "Hoppades över, en annan fil är i vägen",
   "libraryBackupUnreadableLabel": "Hoppades över, gick inte att läsa",
+  "libraryBackupUnprovenLabel": "Hoppades över, saknar giltiga innehållsuppgifter",
   "libraryBackupDoneButton": "Klar",
   "libraryBackupUnavailable": "Ditt konto är inte redo än. Försök igen om en stund.",
   "libraryBackupNothingToBackUp": "Det finns inget att säkerhetskopiera än.",

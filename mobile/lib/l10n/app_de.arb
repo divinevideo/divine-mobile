@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Schon auf diesem Gerät",
   "libraryBackupConflictLabel": "Übersprungen, eine andere Datei ist im Weg",
   "libraryBackupUnreadableLabel": "Übersprungen, nicht lesbar",
+  "libraryBackupUnprovenLabel": "Übersprungen, keine gültigen Content Credentials",
   "libraryBackupDoneButton": "Fertig",
   "libraryBackupUnavailable": "Dein Konto ist noch nicht bereit. Versuch es gleich nochmal.",
   "libraryBackupNothingToBackUp": "Es gibt noch nichts zu sichern.",

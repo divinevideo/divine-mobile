@@ -6017,6 +6017,7 @@
   "libraryBackupAlreadyHereLabel": "Nasa device na ito na",
   "libraryBackupConflictLabel": "Nilaktawan, may ibang file na nakaharang",
   "libraryBackupUnreadableLabel": "Nilaktawan, hindi mabasa",
+  "libraryBackupUnprovenLabel": "Nilaktawan, walang valid na content credentials",
   "libraryBackupDoneButton": "Tapos na",
   "libraryBackupUnavailable": "Hindi pa handa ang account mo. Subukan ulit maya-maya.",
   "libraryBackupNothingToBackUp": "Wala pang maba-back up.",

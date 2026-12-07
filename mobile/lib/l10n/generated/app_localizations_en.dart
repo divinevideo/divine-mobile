@@ -18522,6 +18522,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Skipped, couldn\'t be read';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Skipped, no valid content credentials';
+
+  @override
   String get libraryBackupDoneButton => 'Done';
 
   @override

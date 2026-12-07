@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Deja pe acest dispozitiv",
   "libraryBackupConflictLabel": "Sărite, alt fișier stă în cale",
   "libraryBackupUnreadableLabel": "Sărite, nu au putut fi citite",
+  "libraryBackupUnprovenLabel": "Sărite, fără acreditări de conținut valide",
   "libraryBackupDoneButton": "Gata",
   "libraryBackupUnavailable": "Contul tău nu e încă pregătit. Încearcă din nou peste puțin timp.",
   "libraryBackupNothingToBackUp": "Încă nu e nimic de salvat.",

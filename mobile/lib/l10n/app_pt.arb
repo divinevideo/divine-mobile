@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Já estão neste dispositivo",
   "libraryBackupConflictLabel": "Ignorados, outro arquivo está no caminho",
   "libraryBackupUnreadableLabel": "Ignorados, não puderam ser lidos",
+  "libraryBackupUnprovenLabel": "Ignorados, sem credenciais de conteúdo válidas",
   "libraryBackupDoneButton": "Concluído",
   "libraryBackupUnavailable": "Sua conta ainda não está pronta. Tente de novo daqui a pouco.",
   "libraryBackupNothingToBackUp": "Ainda não há nada para fazer backup.",

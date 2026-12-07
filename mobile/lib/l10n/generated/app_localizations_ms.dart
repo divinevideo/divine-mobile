@@ -18409,6 +18409,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Dilangkau, tidak dapat dibaca';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Dilangkau, tiada kelayakan kandungan yang sah';
+
+  @override
   String get libraryBackupDoneButton => 'Selesai';
 
   @override

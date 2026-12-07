@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "موجودة بالفعل على هذا الجهاز",
   "libraryBackupConflictLabel": "تم التخطي لوجود ملف آخر في المكان نفسه",
   "libraryBackupUnreadableLabel": "تم التخطي لتعذّر القراءة",
+  "libraryBackupUnprovenLabel": "تم التخطي لعدم وجود بيانات اعتماد محتوى صالحة",
   "libraryBackupDoneButton": "تم",
   "libraryBackupUnavailable": "الحساب غير جاهز بعد. يُرجى المحاولة مرة أخرى بعد قليل.",
   "libraryBackupNothingToBackUp": "لا يوجد ما يمكن نسخه احتياطيًا بعد.",

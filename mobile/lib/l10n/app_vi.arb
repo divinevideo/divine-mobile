@@ -8273,6 +8273,7 @@
   "libraryBackupAlreadyHereLabel": "Đã có trên thiết bị này",
   "libraryBackupConflictLabel": "Bị bỏ qua, có tệp khác cản trở",
   "libraryBackupUnreadableLabel": "Bị bỏ qua, không đọc được",
+  "libraryBackupUnprovenLabel": "Bị bỏ qua, không có chứng nhận nội dung hợp lệ",
   "libraryBackupDoneButton": "Xong",
   "libraryBackupUnavailable": "Tài khoản của bạn chưa sẵn sàng. Hãy thử lại sau giây lát.",
   "libraryBackupNothingToBackUp": "Chưa có gì để sao lưu.",

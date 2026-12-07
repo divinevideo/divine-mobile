@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "Già su questo dispositivo",
   "libraryBackupConflictLabel": "Saltati, un altro file è d'intralcio",
   "libraryBackupUnreadableLabel": "Saltati, illeggibili",
+  "libraryBackupUnprovenLabel": "Saltati, senza credenziali di contenuto valide",
   "libraryBackupDoneButton": "Fatto",
   "libraryBackupUnavailable": "Il tuo account non è ancora pronto. Riprova tra un attimo.",
   "libraryBackupNothingToBackUp": "Non c'è ancora niente di cui fare il backup.",

@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:nostr_sdk/nostr_sdk.dart' show NostrSigner;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -603,7 +604,9 @@ void main() {
         expect(result.restoredClips, equals(1));
         final restored = (await deviceB.clips.getAllClips()).single;
         expect(restored.proofManifestJson, equals(_proof));
-        expect(restored.recordingSha256, equals(_recordingHash));
+        // Late signing would trust a hash from the file, which its owner
+        // can edit.
+        expect(restored.recordingSha256, isNull);
         expect(
           p.dirname(restored.video!.file!.path),
           equals(deviceB.documents.path),
@@ -650,6 +653,167 @@ void main() {
           (await deviceB.clips.getClipById('saved'))!.galleryBackup,
           isNull,
         );
+      });
+
+      test('takes no recording hash from the backup, at any depth', () async {
+        final source = deviceA.write('source.mp4', const [5, 5, 5]);
+        await deviceA.clips.saveClip(
+          _clip(deviceA, 'edit').copyWith(
+            derivedFrom: [
+              C2paEditSource(
+                path: source.path,
+                recordingSha256: _recordingHash,
+              ),
+            ],
+          ),
+        );
+
+        await transfer();
+
+        final restored = (await deviceB.clips.getClipById('edit'))!;
+        expect(restored.derivedFrom, hasLength(1));
+        expect(restored.derivedFrom!.single.recordingSha256, isNull);
+      });
+
+      group('credentials', () {
+        late _MockVerifier verifier;
+        late Map<String, ClipProvenanceStatus> statuses;
+        late List<String> checkedPaths;
+
+        /// Device B checks every restored video; device A checked nothing, as
+        /// a backup changed after it was written did not go through a check.
+        Future<void> checkOnRestore({
+          LibraryBackupCredentialCheck? hasCredentials,
+        }) async {
+          verifier = _MockVerifier();
+          statuses = {};
+          checkedPaths = [];
+          when(() => verifier.verify(any())).thenAnswer((invocation) async {
+            final path = invocation.positionalArguments.single as String;
+            checkedPaths.add(path);
+            return ClipProvenanceResult(
+              statuses[p.basenameWithoutExtension(path)] ??
+                  ClipProvenanceStatus.verified,
+            );
+          });
+          // The group's tearDown disposes the replacement.
+          await deviceB.dispose();
+          deviceB = _Device(
+            'backup_restore_checked_',
+            verifier: verifier,
+            hasCredentials: hasCredentials,
+          );
+        }
+
+        DivineVideoDraft draft(List<DivineVideoClip> clips) =>
+            DivineVideoDraft.create(
+              id: 'draft-1',
+              clips: clips,
+              title: 'Trip',
+              description: '',
+              hashtags: const {},
+              selectedApproach: 'native',
+            );
+
+        test('brings back a clip whose video verifies', () async {
+          await checkOnRestore();
+          await deviceA.clips.saveClip(_clip(deviceA, 'signed'));
+
+          final result = await transfer();
+
+          expect(result.restoredClips, equals(1));
+          expect(result.unproven, isZero);
+          // Checked before it is moved into the library.
+          expect(
+            checkedPaths.single,
+            startsWith(
+              p.join(
+                deviceB.documents.path,
+                LibraryBackupService.stagingDirectoryPrefix,
+              ),
+            ),
+          );
+        });
+
+        for (final status in [
+          ClipProvenanceStatus.noCredentials,
+          ClipProvenanceStatus.untrustedSigner,
+          ClipProvenanceStatus.invalid,
+          ClipProvenanceStatus.notCameraCapture,
+        ]) {
+          test('leaves out a clip whose check is ${status.name}', () async {
+            await checkOnRestore();
+            statuses['forged'] = status;
+            await deviceA.clips.saveClip(_clip(deviceA, 'forged'));
+
+            final result = await transfer();
+
+            expect(result.restoredClips, isZero);
+            expect(result.unproven, equals(1));
+            expect(await deviceB.clips.getClipById('forged'), isNull);
+            expect(
+              File(p.join(deviceB.documents.path, 'forged.mp4')).existsSync(),
+              isFalse,
+            );
+          });
+        }
+
+        test('leaves out a clip without a manifest when the check cannot '
+            'run', () async {
+          await checkOnRestore(hasCredentials: (_) async => false);
+          statuses['forged'] = ClipProvenanceStatus.unavailable;
+          await deviceA.clips.saveClip(_clip(deviceA, 'forged'));
+
+          final result = await transfer();
+
+          expect(result.unproven, equals(1));
+          expect(await deviceB.clips.getClipById('forged'), isNull);
+        });
+
+        test('leaves out a draft with a clip whose video does not '
+            'verify', () async {
+          await checkOnRestore();
+          statuses['forged'] = ClipProvenanceStatus.noCredentials;
+          await deviceA.drafts.saveDraft(
+            draft([_clip(deviceA, 'signed'), _clip(deviceA, 'forged')]),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredDrafts, isZero);
+          expect(result.unproven, equals(1));
+          expect(await deviceB.drafts.getDraftById('draft-1'), isNull);
+          expect(
+            File(p.join(deviceB.documents.path, 'signed.mp4')).existsSync(),
+            isFalse,
+          );
+        });
+
+        test('drops a cached render that does not verify and leaves its '
+            'files out', () async {
+          await checkOnRestore();
+          statuses['render'] = ClipProvenanceStatus.noCredentials;
+          await deviceA.drafts.saveDraft(
+            draft([
+              _clip(deviceA, 'signed'),
+            ]).copyWith(finalRenderedClip: _clip(deviceA, 'render')),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredDrafts, equals(1));
+          final restored = (await deviceB.drafts.getDraftById('draft-1'))!;
+          expect(restored.finalRenderedClip, isNull);
+          expect(restored.clips.single.id, equals('signed'));
+          expect(
+            File(p.join(deviceB.documents.path, 'render.mp4')).existsSync(),
+            isFalse,
+          );
+          expect(
+            File(p.join(deviceB.documents.path, 'signed.mp4')).existsSync(),
+            isTrue,
+          );
+        });
       });
 
       test('brings back a draft with its clips and local audio', () async {

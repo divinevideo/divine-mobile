@@ -6980,6 +6980,7 @@
   "libraryBackupAlreadyHereLabel": "このデバイスにすでにあります",
   "libraryBackupConflictLabel": "スキップ（別のファイルがあります）",
   "libraryBackupUnreadableLabel": "スキップ（読み取れません）",
+  "libraryBackupUnprovenLabel": "スキップ（有効なコンテンツ認証情報がありません）",
   "libraryBackupDoneButton": "完了",
   "libraryBackupUnavailable": "アカウントの準備がまだできていません。少し待ってからもう一度お試しください。",
   "libraryBackupNothingToBackUp": "まだバックアップするものがありません。",

@@ -18615,6 +18615,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Übersprungen, nicht lesbar';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Übersprungen, keine gültigen Content Credentials';
+
+  @override
   String get libraryBackupDoneButton => 'Fertig';
 
   @override

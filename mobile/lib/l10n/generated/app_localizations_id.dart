@@ -18297,6 +18297,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Dilewati, tidak bisa dibaca';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Dilewati, tanpa kredensial konten yang valid';
+
+  @override
   String get libraryBackupDoneButton => 'Selesai';
 
   @override

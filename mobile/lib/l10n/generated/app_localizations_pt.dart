@@ -18593,6 +18593,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Ignorados, não puderam ser lidos';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Ignorados, sem credenciais de conteúdo válidas';
+
+  @override
   String get libraryBackupDoneButton => 'Concluído';
 
   @override

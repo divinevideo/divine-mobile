@@ -9896,6 +9896,7 @@
   "libraryBackupAlreadyHereLabel": "ఇప్పటికే ఈ పరికరంలో ఉన్నాయి",
   "libraryBackupConflictLabel": "దాటవేయబడింది, మరో ఫైల్ అడ్డుగా ఉంది",
   "libraryBackupUnreadableLabel": "దాటవేయబడింది, చదవలేకపోయింది",
+  "libraryBackupUnprovenLabel": "దాటవేయబడింది, చెల్లుబాటు అయ్యే కంటెంట్ ఆధారాలు లేవు",
   "libraryBackupDoneButton": "పూర్తయింది",
   "libraryBackupUnavailable": "మీ ఖాతా ఇంకా సిద్ధంగా లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",
   "libraryBackupNothingToBackUp": "బ్యాకప్ చేయడానికి ఇంకా ఏమీ లేదు.",

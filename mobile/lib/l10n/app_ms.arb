@@ -8273,6 +8273,7 @@
   "libraryBackupAlreadyHereLabel": "Sudah ada pada peranti ini",
   "libraryBackupConflictLabel": "Dilangkau, fail lain menghalang",
   "libraryBackupUnreadableLabel": "Dilangkau, tidak dapat dibaca",
+  "libraryBackupUnprovenLabel": "Dilangkau, tiada kelayakan kandungan yang sah",
   "libraryBackupDoneButton": "Selesai",
   "libraryBackupUnavailable": "Akaun anda belum sedia. Cuba lagi sebentar nanti.",
   "libraryBackupNothingToBackUp": "Belum ada apa-apa untuk disandarkan.",

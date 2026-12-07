@@ -18621,6 +18621,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Omitidos, no se pudieron leer';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Omitidos, sin credenciales de contenido válidas';
+
+  @override
   String get libraryBackupDoneButton => 'Listo';
 
   @override

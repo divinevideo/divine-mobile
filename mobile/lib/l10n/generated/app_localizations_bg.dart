@@ -18565,6 +18565,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Пропуснати, не могат да се прочетат';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Пропуснати, без валидни удостоверения за съдържанието';
+
+  @override
   String get libraryBackupDoneButton => 'Готово';
 
   @override

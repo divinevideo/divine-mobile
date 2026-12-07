@@ -18749,6 +18749,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Sărite, nu au putut fi citite';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Sărite, fără acreditări de conținut valide';
+
+  @override
   String get libraryBackupDoneButton => 'Gata';
 
   @override

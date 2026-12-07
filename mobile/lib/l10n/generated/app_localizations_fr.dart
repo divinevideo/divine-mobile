@@ -18691,6 +18691,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'Ignorés, illisibles';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Ignorés, sans Content Credentials valides';
+
+  @override
   String get libraryBackupDoneButton => 'Terminé';
 
   @override

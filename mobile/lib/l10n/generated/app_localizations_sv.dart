@@ -18431,6 +18431,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Hoppades över, gick inte att läsa';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'Hoppades över, saknar giltiga innehållsuppgifter';
+
+  @override
   String get libraryBackupDoneButton => 'Klar';
 
   @override

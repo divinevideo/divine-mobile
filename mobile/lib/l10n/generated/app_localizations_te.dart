@@ -18798,6 +18798,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get libraryBackupUnreadableLabel => 'దాటవేయబడింది, చదవలేకపోయింది';
 
   @override
+  String get libraryBackupUnprovenLabel =>
+      'దాటవేయబడింది, చెల్లుబాటు అయ్యే కంటెంట్ ఆధారాలు లేవు';
+
+  @override
   String get libraryBackupDoneButton => 'పూర్తయింది';
 
   @override
