@@ -670,7 +670,7 @@ class _ReportContentViewState extends State<_ReportContentView> {
         ),
         // A failed submit's error rides the footer rather than the end of the
         // scroll content: with the submit action pinned, the user can submit
-        // from any scroll offset, and an error appended below eleven reason
+        // from any scroll offset, and an error appended below the reason
         // cards lands off-screen — the tap would look like it did nothing.
         // Other's missing note is the exception: its error sits in the note
         // box, which is scrolled into view instead (see

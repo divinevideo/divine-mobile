@@ -195,15 +195,9 @@ void main() {
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
-      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
-      expect(find.text(l10n.reportReasonHarassment), findsOneWidget);
-      expect(find.text(l10n.reportReasonViolence), findsOneWidget);
-      expect(find.text(l10n.reportReasonSexualContent), findsOneWidget);
-      expect(find.text(l10n.reportReasonCopyright), findsOneWidget);
-      expect(find.text(l10n.reportReasonFalseInfo), findsOneWidget);
-      expect(find.text(l10n.reportReasonCsam), findsOneWidget);
-      expect(find.text(l10n.reportReasonAiGenerated), findsOneWidget);
-      expect(find.text(l10n.reportReasonOther), findsOneWidget);
+      for (final reason in ContentFilterReason.values) {
+        expect(find.text(l10n.reportReasonTitle(reason)), findsOneWidget);
+      }
     });
 
     testWidgets('renders subtitle text for each reason', (tester) async {
@@ -231,6 +225,12 @@ void main() {
 
       const reasons = ContentFilterReason.values;
       for (final (index, reason) in reasons.indexed) {
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.reportReasonTitle(reason)),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.tap(find.text(l10n.reportReasonTitle(reason)));
         await tester.pumpAndSettle();
 
@@ -372,26 +372,6 @@ void main() {
         );
       },
     );
-
-    testWidgets('renders correct number of report reason options', (
-      tester,
-    ) async {
-      await setLargeSurface(tester);
-
-      await tester.pumpWidget(buildSubject());
-      await tester.pumpAndSettle();
-
-      // One card per ContentFilterReason value — each has a Semantics(button)
-      // wrapping it that we can count.
-      expect(
-        ContentFilterReason.values.length,
-        equals(11),
-        reason: 'Sanity-check: 11 report reasons defined',
-      );
-      // Verify all titles render by checking the last and first in the list.
-      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
-      expect(find.text(l10n.reportReasonOther), findsOneWidget);
-    });
   });
 
   group('$ReportContentDialog submission', () {
@@ -1091,6 +1071,12 @@ void main() {
     );
 
     Future<void> pick(WidgetTester tester, ContentFilterReason reason) async {
+      await scrollUntilTappable(
+        tester,
+        find.text(l10n.reportReasonTitle(reason)),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text(l10n.reportReasonTitle(reason)));
       await tester.pumpAndSettle();
     }
