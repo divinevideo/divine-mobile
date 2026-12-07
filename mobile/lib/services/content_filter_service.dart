@@ -256,7 +256,9 @@ class ContentFilterService extends ChangeNotifier {
         if (label == ContentLabel.other) continue;
         _preferences.putIfAbsent(label, () => _defaultFor(label));
       }
-      if (_enforceAlwaysFilteredCategories()) {
+      // Saving over an unreadable entry would let the next load read the
+      // filled-in defaults as the user's saved policy.
+      if (_enforceAlwaysFilteredCategories() && !sawInvalidPreference) {
         await _save();
       }
 

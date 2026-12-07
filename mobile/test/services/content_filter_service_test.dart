@@ -74,6 +74,35 @@ void main() {
         );
         expect(service.hasLoadedPreferences, isFalse);
       });
+
+      test('does not save over an unreadable entry, so the next load is '
+          'still not reported as loaded', () async {
+        await preferences.setBool(
+          ContentFilterService.filterMigratedStorageKey,
+          true,
+        );
+        final stored = jsonEncode({'spoiler': 'invalid', 'violence': 'show'});
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          stored,
+        );
+
+        await service.initialize();
+
+        expect(
+          service.getPreference(ContentLabel.violence),
+          equals(ContentFilterPreference.hide),
+        );
+        expect(
+          preferences.getString(ContentFilterService.filterPrefsStorageKey),
+          equals(stored),
+        );
+        final reloaded = ContentFilterService(
+          ageVerificationService: ageService,
+        );
+        await reloaded.initialize();
+        expect(reloaded.hasLoadedPreferences, isFalse);
+      });
     });
 
     group('default preferences', () {
