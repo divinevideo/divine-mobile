@@ -16629,7 +16629,7 @@
   "yearInReviewUnavailable": "Your recap is unavailable.",
   "yearInReviewThrough": "Through {date}",
   "yearInReviewIncludeStats": "Include stats",
-  "yearInReviewTopVideos": "Top {count} by likes",
+  "yearInReviewTopVideos": "{count, plural, one{Top {count} by likes} other{Top {count} by likes}}",
   "yearInReviewTagline": "2016 called. The loops are back.",
   "@yearInReviewTopVideos": {
     "description": "Heading for the creator’s highest-liked recap videos.",
