@@ -1,0 +1,405 @@
+// ABOUTME: Widget tests for the year-in-review recap view and its entry tile:
+// ABOUTME: render request, confirm-before-post, gallery save, omitted clips.
+
+import 'dart:io';
+
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/year_in_review/year_in_review_cubit.dart';
+import 'package:openvine/features/year_in_review/year_in_review_page.dart';
+import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
+import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/nip05_verification_provider.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/permissions_providers.dart';
+import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/services/gallery_save_service.dart';
+import 'package:permissions_service/permissions_service.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+
+import '../../helpers/test_provider_overrides.dart' show FixedNostrSession;
+import '../../helpers/test_pubkeys.dart';
+
+class _MockYearInReviewRepository extends Mock
+    implements YearInReviewRepository {}
+
+const String _owner = syntheticTestPubkey;
+const _verifiedClaim = 'jamie@example.com';
+final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
+
+/// A video eligible for the recap: the owner's, with a progressive HTTPS URL.
+VideoEvent _video(int seed, {String content = '', String? audioEventId}) =>
+    VideoEvent(
+      id: seed.toRadixString(16).padLeft(64, '0'),
+      pubkey: _owner,
+      createdAt: 1767225600 + seed,
+      content: content,
+      timestamp: DateTime.utc(2026, 3, seed),
+      videoUrl: 'https://media.example/video$seed.mp4',
+      audioEventId: audioEventId,
+    );
+
+YearInReviewRecap _recap(List<VideoEvent> videos) => YearInReviewRecap(
+  lastDay: DateTime.utc(2026, 11, 30),
+  posts: 12,
+  uniqueViewers: null,
+  comments: null,
+  likes: null,
+  videos: videos,
+);
+
+UserProfile _profile({String? nip05}) => UserProfile(
+  pubkey: _owner,
+  rawData: const {},
+  createdAt: DateTime.utc(2026),
+  eventId: 'f' * 64,
+  displayName: 'Jamie Rivers',
+  nip05: nip05,
+);
+
+/// Records what the view hands to the cubit's injected render and publish.
+class _Recorder {
+  _Recorder({this.omittedClips = 0});
+
+  final int omittedClips;
+  final renders = <YearInReviewRenderRequest>[];
+  final publishes = <({String title, String caption})>[];
+
+  YearInReviewCubit cubit(YearInReviewRecap recap) {
+    final repository = _MockYearInReviewRepository();
+    when(
+      () => repository.load(owner: _owner, year: YearInReviewCubit.year),
+    ).thenAnswer((_) async => recap);
+    return YearInReviewCubit(
+      owner: _owner,
+      repository: repository,
+      render: (request) async {
+        renders.add(request);
+        if (omittedClips > 0) request.onOmittedClips?.call(omittedClips);
+        // Never created on disk, so close() has nothing to delete.
+        return File(
+          '${Directory.systemTemp.path}/year_in_review_page_test_recap.mp4',
+        );
+      },
+      cancelRender: () async {},
+      publish: (file, title, caption, recap) async {
+        publishes.add((title: title, caption: caption));
+        return Uri.parse('https://divine.video/video/recap');
+      },
+    );
+  }
+}
+
+Future<void> _pumpView(
+  WidgetTester tester,
+  YearInReviewCubit cubit, {
+  UserProfile? profile,
+  Nip05VerificationStatus verification = Nip05VerificationStatus.pending,
+  GallerySaveService? gallerySaveService,
+  PermissionsService? permissionsService,
+}) async {
+  // Tall enough that every ListView child is built without scrolling.
+  tester.view.physicalSize = const Size(1080, 4000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  addTearDown(cubit.close);
+  // The preview's native player is unavailable here: fail its creation at
+  // once instead of leaving a platform call pending for the whole test.
+  const playerChannel = MethodChannel('divine_video_player');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        ..setMockMethodCallHandler(
+          playerChannel,
+          (_) async => throw PlatformException(code: 'unavailable'),
+        );
+  addTearDown(() => messenger.setMockMethodCallHandler(playerChannel, null));
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        userProfileReactiveProvider(
+          _owner,
+        ).overrideWith((ref) => Stream.value(profile)),
+        if (profile?.nip05 case final claim?)
+          nip05ClaimVerificationProvider(
+            Nip05Claim(pubkey: _owner, nip05: claim),
+          ).overrideWith((ref) async => verification),
+        if (gallerySaveService != null)
+          gallerySaveServiceProvider.overrideWithValue(gallerySaveService),
+        if (permissionsService != null)
+          permissionsServiceProvider.overrideWithValue(permissionsService),
+      ],
+      child: MaterialApp(
+        theme: VineTheme.theme,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: BlocProvider<YearInReviewCubit>.value(
+            value: cubit,
+            child: const YearInReviewView(),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
+Future<void> _makeRecap(WidgetTester tester) async {
+  await tester.tap(
+    find.widgetWithText(DivineButton, _l10n.yearInReviewPreview),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
+Future<void> _tapButton(WidgetTester tester, String label) async {
+  await tester.tap(find.widgetWithText(DivineButton, label));
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(EditorVideo.file('/fallback.mp4'));
+  });
+
+  group(YearInReviewView, () {
+    group('render request', () {
+      testWidgets('keeps original audio only on clips with no sound of their '
+          'own', (tester) async {
+        final plain = _video(1);
+        final referencesSound = _video(2, audioEventId: 'e' * 64);
+        const credit =
+            '${soundCreditPrefix}Dance Future – mika55, CC BY 4.0 '
+            '$soundCreditEditedMark';
+        final creditsSound = _video(
+          3,
+          content: withSoundCreditLines('Dancing', const [credit]),
+        );
+        expect(referencesSound.hasAudioReference, isTrue);
+        expect(creditsSound.soundCredits, hasLength(1));
+        final recorder = _Recorder();
+        await _pumpView(
+          tester,
+          recorder.cubit(_recap([plain, referencesSound, creditsSound])),
+        );
+
+        await _makeRecap(tester);
+
+        final clips = recorder.renders.single.clips;
+        expect(
+          {for (final clip in clips) clip.url.toString(): clip.includeAudio},
+          equals({
+            plain.videoUrl: true,
+            referencesSound.videoUrl: false,
+            creditsSound.videoUrl: false,
+          }),
+        );
+      });
+
+      testWidgets('orders clips as a countdown ending on #1', (tester) async {
+        final first = _video(1);
+        final second = _video(2);
+        final third = _video(3);
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([first, second, third])));
+
+        await _makeRecap(tester);
+
+        final clips = recorder.renders.single.clips;
+        expect(
+          [for (final clip in clips) (clip.title, clip.url.toString())],
+          equals([
+            ('#3', third.videoUrl),
+            ('#2', second.videoUrl),
+            ('#1', first.videoUrl),
+          ]),
+        );
+      });
+
+      for (final status in [
+        Nip05VerificationStatus.pending,
+        Nip05VerificationStatus.failed,
+      ]) {
+        testWidgets('identifies the creator by npub while the NIP-05 claim is '
+            '${status.name}', (tester) async {
+          final recorder = _Recorder();
+          await _pumpView(
+            tester,
+            recorder.cubit(_recap([_video(1)])),
+            profile: _profile(nip05: _verifiedClaim),
+            verification: status,
+          );
+
+          await _makeRecap(tester);
+
+          expect(
+            recorder.renders.single.creatorIdentifier,
+            equals(syntheticTestNpub),
+          );
+        });
+      }
+
+      testWidgets('identifies the creator by a verified NIP-05', (
+        tester,
+      ) async {
+        final recorder = _Recorder();
+        await _pumpView(
+          tester,
+          recorder.cubit(_recap([_video(1)])),
+          profile: _profile(nip05: _verifiedClaim),
+          verification: Nip05VerificationStatus.verified,
+        );
+
+        await _makeRecap(tester);
+
+        expect(
+          recorder.renders.single.creatorIdentifier,
+          equals(_verifiedClaim),
+        );
+      });
+    });
+
+    group('publish', () {
+      testWidgets('does not publish from the first Post button', (
+        tester,
+      ) async {
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([_video(1)])));
+        await _makeRecap(tester);
+
+        await _tapButton(tester, _l10n.yearInReviewPost);
+
+        expect(
+          find.widgetWithText(DivineButton, _l10n.videoMetadataPostButton),
+          findsOneWidget,
+        );
+        expect(recorder.publishes, isEmpty);
+      });
+
+      testWidgets('publishes the trimmed caption once confirmed', (
+        tester,
+      ) async {
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([_video(1)])));
+        await _makeRecap(tester);
+        await _tapButton(tester, _l10n.yearInReviewPost);
+
+        await tester.enterText(find.byType(TextField), '  Best year yet  ');
+        await _tapButton(tester, _l10n.videoMetadataPostButton);
+
+        expect(
+          recorder.publishes,
+          equals([(title: _l10n.yearInReviewTitle, caption: 'Best year yet')]),
+        );
+      });
+    });
+
+    group('omitted clips', () {
+      testWidgets('tells the creator when the export left videos out', (
+        tester,
+      ) async {
+        final recorder = _Recorder(omittedClips: 1);
+        await _pumpView(tester, recorder.cubit(_recap([_video(1), _video(2)])));
+
+        await _makeRecap(tester);
+
+        expect(find.text(_l10n.yearInReviewClipsUnavailable), findsOneWidget);
+      });
+
+      testWidgets('says nothing when every video made it into the export', (
+        tester,
+      ) async {
+        final recorder = _Recorder();
+        await _pumpView(tester, recorder.cubit(_recap([_video(1), _video(2)])));
+
+        await _makeRecap(tester);
+
+        expect(
+          find.widgetWithText(DivineButton, _l10n.yearInReviewPost),
+          findsOneWidget,
+        );
+        expect(find.text(_l10n.yearInReviewClipsUnavailable), findsNothing);
+      });
+    });
+  });
+
+  group(YearInReviewEntryTile, () {
+    Future<void> pumpTile(
+      WidgetTester tester, {
+      required bool enabled,
+      required String? signedInPubkey,
+    }) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isFeatureEnabledProvider(
+              FeatureFlag.yearInReview,
+            ).overrideWithValue(enabled),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                signedInPubkey == null
+                    ? const NostrSessionReadiness.signedOut()
+                    : NostrSessionReadiness.identityKnown(
+                        pubkey: signedInPubkey,
+                      ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            theme: VineTheme.theme,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: YearInReviewEntryTile()),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('links to the recap when enabled for a signed-in creator', (
+      tester,
+    ) async {
+      await pumpTile(tester, enabled: true, signedInPubkey: _owner);
+
+      expect(
+        find.widgetWithText(DivineListTile, _l10n.yearInReviewTitle),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('stays hidden while the feature flag is off', (tester) async {
+      await pumpTile(tester, enabled: false, signedInPubkey: _owner);
+
+      expect(find.byType(YearInReviewEntryTile), findsOneWidget);
+      expect(find.byType(DivineListTile), findsNothing);
+    });
+
+    testWidgets('stays hidden when nobody is signed in', (tester) async {
+      await pumpTile(tester, enabled: true, signedInPubkey: null);
+
+      expect(find.byType(YearInReviewEntryTile), findsOneWidget);
+      expect(find.byType(DivineListTile), findsNothing);
+    });
+
+    testWidgets(
+      'stays hidden where the recap cannot be rendered',
+      (tester) async {
+        await pumpTile(tester, enabled: true, signedInPubkey: _owner);
+
+        expect(find.byType(YearInReviewEntryTile), findsOneWidget);
+        expect(find.byType(DivineListTile), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.windows),
+    );
+  });
+}
