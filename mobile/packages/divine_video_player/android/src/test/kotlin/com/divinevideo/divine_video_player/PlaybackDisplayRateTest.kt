@@ -129,6 +129,20 @@ class PlaybackDisplayRateTest {
     }
 
     @Test
+    fun `a lifted finger whose touch went unseen still holds the full rate`() {
+        displayRate.setPlaying(1, true)
+        assertTrue(displayRate.isDeclared)
+
+        touch(MotionEvent.ACTION_UP)
+        assertFalse(displayRate.isDeclared)
+
+        holdEnd.captured.run()
+
+        assertTrue(displayRate.isDeclared)
+        assertEquals(listOf(true, false, true), target.declarations)
+    }
+
+    @Test
     fun `a cancelled gesture ends the touch like a lifted finger`() {
         displayRate.setPlaying(1, true)
         touch(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_CANCEL)

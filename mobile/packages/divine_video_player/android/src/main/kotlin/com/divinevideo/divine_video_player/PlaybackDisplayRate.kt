@@ -67,13 +67,12 @@ internal class PlaybackDisplayRate(private val handler: Handler) {
     }
 
     /**
-     * Any event but the end of a gesture counts as touching: the listener may
-     * be installed while a finger is already down, and then the first event it
-     * sees is a move.
+     * The listener may be installed while a finger is already down. Any event
+     * but the end of a gesture then counts as touching, and the end of a
+     * gesture whose start went unseen still starts the hold.
      */
     fun onTouch(action: Int) {
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            if (!touching) return
             touching = false
             holdingAfterTouch = true
             handler.removeCallbacks(endTouchHold)
