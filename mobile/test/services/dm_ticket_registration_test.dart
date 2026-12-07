@@ -10,7 +10,8 @@ void main() {
     group('afterHistoryDrain', () {
       test('emits nothing until the history drain completes', () async {
         final drained = StreamController<bool>();
-        final states = StreamController<DmTicketPublished>();
+        // Broadcast: a state reaches only a listener already subscribed.
+        final states = StreamController<DmTicketPublished>.broadcast();
         final emitted = <DmTicketFeed>[];
         final subscription = DmTicketRegistration.afterHistoryDrain(
           owner: owner,
@@ -21,9 +22,12 @@ void main() {
 
         drained.add(false);
         await pumpEventQueue();
+        states.add((active: {'h0'}, revoked: <String>{}));
+        await pumpEventQueue();
         expect(emitted, isEmpty);
 
         drained.add(true);
+        await pumpEventQueue();
         states.add((active: {'h1'}, revoked: {'t1'}));
         await pumpEventQueue();
 
