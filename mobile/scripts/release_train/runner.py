@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import http.client
 import json
 import math
 import os
@@ -12,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import traceback
 import urllib.parse
 import urllib.request
 from datetime import UTC, datetime
@@ -414,6 +414,16 @@ If Apple got it wrong, reply to App Review using [APPLE_REVIEW_RESPONSE.md](http
 Close this issue once the fix has shipped.
 """
     return title, body
+
+
+def rejection_issue_failure(platform, key, reason):
+    note = (
+        f"{platform}: could not file the GitHub issue for {key} ({reason}); "
+        "the next tick tries again"
+    )
+    # A workflow command, so the failure shows on the run page too.
+    print("::warning::" + note)
+    return note
 
 
 class GitHub:
@@ -1186,21 +1196,15 @@ class Runtime:
                         {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
                     )
                     issues[key] = created["number"]
-            except (
-                ProviderError,
-                KeyError,
-                TypeError,
-                ValueError,
-                OSError,
-                http.client.HTTPException,
-            ) as error:
-                note = (
-                    f"{platform}: could not file the GitHub issue for {key} ({error}); "
-                    "the next tick tries again"
+            except ProviderError as error:
+                return rejection_issue_failure(platform, key, str(error))
+            except Exception as error:
+                # Most likely a bug in this method or a response it did not
+                # expect: report it with a traceback, but keep the queues going.
+                traceback.print_exc()
+                return rejection_issue_failure(
+                    platform, key, f"unexpected {type(error).__name__}: {error}"
                 )
-                # A workflow command, so the failure shows on the run page too.
-                print("::warning::" + note)
-                return note
         return f"{platform}: {key} is tracked in issue #{issues[key]}"
 
     def audit_observations(self, snapshot, state):

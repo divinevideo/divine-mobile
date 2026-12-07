@@ -4,7 +4,7 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
@@ -1099,7 +1099,7 @@ class RejectionIssueTest(unittest.TestCase):
         runtime = self.runtime(
             _IssueGitHub(fail_create=http.client.IncompleteRead(b"{", 10)))
         state = {}
-        with redirect_stdout(io.StringIO()) as output:
+        with redirect_stdout(io.StringIO()) as output, redirect_stderr(io.StringIO()):
             notes = runtime.audit_observations(
                 _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
         self.assertEqual(len(notes), 1)
@@ -1110,13 +1110,38 @@ class RejectionIssueTest(unittest.TestCase):
                       runtime.deployed)
 
     def test_github_failure_does_not_stop_the_tick(self):
-        for error in [runner.ProviderError("GitHub unavailable"), TimeoutError("timed out"),
-                      KeyError("number"), http.client.IncompleteRead(b"{", 10)]:
-            with self.subTest(error=type(error).__name__):
-                runtime = self.runtime(_IssueGitHub(fail=error))
+        runtime = self.runtime(_IssueGitHub(fail=runner.ProviderError("GitHub unavailable")))
+        state = {}
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+            notes = runtime.audit_observations(
+                _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(notes, [
+            "macos: could not file the GitHub issue for macos-build:mb911 "
+            "(GitHub unavailable); the next tick tries again"])
+        self.assertEqual(errors.getvalue(), "")
+        self.assertEqual(state.get("rejection_issues"), {})
+        self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
+                      runtime.deployed)
+
+    def test_unexpected_error_is_reported_with_its_type_and_does_not_stop_the_tick(self):
+        class _OddListing(_IssueGitHub):
+            def pages(self, path, field=None):
+                return ["not an issue"]
+
+        for name, gh in [
+            ("KeyError", _IssueGitHub(fail=KeyError("number"))),
+            ("IncompleteRead", _IssueGitHub(fail=http.client.IncompleteRead(b"{", 10))),
+            ("AttributeError", _OddListing()),
+        ]:
+            with self.subTest(error=name):
+                runtime = self.runtime(gh)
                 state = {}
-                runtime.audit_observations(
-                    _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+                    notes = runtime.audit_observations(
+                        _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+                self.assertEqual(len(notes), 1)
+                self.assertIn(f"(unexpected {name}: ", notes[0])
+                self.assertIn("Traceback", errors.getvalue())
                 self.assertEqual(state.get("rejection_issues"), {})
                 self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
                               runtime.deployed)
