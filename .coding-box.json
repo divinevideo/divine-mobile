@@ -37,7 +37,7 @@
         "mobile/integration_test/**",
         "mobile/tools/**"
       ],
-      "command": "dart format --output=none --set-exit-if-changed lib test integration_test tools"
+      "command": "dart format --output=none --set-exit-if-changed lib test/ integration_test tools"
     },
     {
       "name": "mobile-analyze",
@@ -50,7 +50,7 @@
         "mobile/packages/divine_ui/lib/**"
       ],
       "timeoutMs": 600000,
-      "command": "flutter analyze --no-pub lib test integration_test tools"
+      "command": "flutter analyze --no-pub lib test/ integration_test tools"
     },
     {
       "name": "mobile-apps-test",
