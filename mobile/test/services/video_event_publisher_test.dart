@@ -135,7 +135,7 @@ void main() {
       );
     }
 
-    void stubSignAndPublish() {
+    void stubSignAndPublish({String signedAuthor = testPubkey}) {
       late Event publishedEvent;
 
       when(
@@ -147,7 +147,7 @@ void main() {
       ).thenAnswer((invocation) async {
         capturedTags = invocation.namedArguments[#tags] as List<List<String>>;
         return publishedEvent = Event(
-          testPubkey,
+          signedAuthor,
           invocation.namedArguments[#kind] as int,
           capturedTags,
           'test content',
@@ -188,6 +188,64 @@ void main() {
       expect(published?.kind, 34235);
       expect(published?.tags, contains(equals(['t', 'yearinreview'])));
       expect(published?.tags, contains(equals(['duration', '73'])));
+    });
+
+    group('normal video owner checks', () {
+      test(
+        'reports a typed failure before signing under another account',
+        () async {
+          when(() => authService.currentPublicKeyHex).thenReturn(mentionPubkey);
+
+          await expectLater(
+            publisher.publishVideoEvent(
+              allowVideoReuse: false,
+              upload: createUpload(),
+              videoKind: NIP71VideoKinds.addressableNormalVideo,
+            ),
+            throwsA(isA<VideoPublishIdentityException>()),
+          );
+        },
+      );
+
+      test(
+        'reports a typed failure when the owner signs out during preparation',
+        () async {
+          var authChecks = 0;
+          when(() => authService.isAuthenticated)
+              .thenAnswer((_) => authChecks++ == 0);
+
+          await expectLater(
+            publisher.publishVideoEvent(
+              allowVideoReuse: false,
+              upload: createUpload(),
+              videoKind: NIP71VideoKinds.addressableNormalVideo,
+            ),
+            throwsA(isA<VideoPublishIdentityException>()),
+          );
+        },
+      );
+
+      test(
+        'reports a typed failure when the signer changes the author',
+        () async {
+          stubSignAndPublish(signedAuthor: mentionPubkey);
+
+          await expectLater(
+            publisher.publishVideoEvent(
+              allowVideoReuse: false,
+              upload: createUpload(),
+              videoKind: NIP71VideoKinds.addressableNormalVideo,
+            ),
+            throwsA(isA<VideoPublishIdentityException>()),
+          );
+          verifyNever(
+            () => nostrClient.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
+            ),
+          );
+        },
+      );
     });
 
     test('publishVideoEvent passes generic mention p-tags through', () async {

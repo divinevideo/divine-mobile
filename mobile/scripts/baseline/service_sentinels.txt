@@ -5,4 +5,4 @@
 # Epic: #4336.
 lib/services/auth_service.dart	26
 lib/services/local_key_signer.dart	0
-lib/services/video_event_publisher.dart	18
+lib/services/video_event_publisher.dart	16

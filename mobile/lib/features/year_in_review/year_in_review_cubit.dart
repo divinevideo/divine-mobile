@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -117,7 +118,11 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       );
     } catch (error, stackTrace) {
       if (_closing) return;
-      _logFailure(YearInReviewFailure.publish, error, stackTrace);
+      if (error is VideoPublishIdentityException) {
+        addError(error, stackTrace);
+      } else {
+        _logFailure(YearInReviewFailure.publish, error, stackTrace);
+      }
       emitIfOpen(
         YearInReviewState(
           recap: recap,
