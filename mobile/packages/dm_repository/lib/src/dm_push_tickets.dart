@@ -53,16 +53,30 @@ typedef DmTicketHandoffPlan = ({
 /// recipient, so [ticketFor] issues to any 1:1 recipient that is not hidden:
 /// that is what lets the first reply to a stranger alert them.
 ///
-/// **Revocation.** Blocking or muting a peer always revokes their tickets
-/// ([revokeHidden]); unfollowing them or removing the conversation revokes only
-/// when they no longer qualify ([revokeUnlessQualified]), judged on a follow
-/// list a relay settled. Revoking deletes the
-/// issued row and keeps its hash as a tombstone, which the account publishes as
-/// `dmTicketRevokedHashes`. A tombstoned ticket is never issued, stored or
-/// registered again, so a contact who qualifies again gets a newly minted
-/// ticket. Revocation runs on those transitions only, never as a sweep over
-/// every issued ticket: a ticket is minted before its send marks the
-/// conversation as sent, so a sweep would revoke it mid-send.
+/// **Revocation.** Revoking deletes the issued row and keeps its hash as a
+/// tombstone, which the account publishes as `dmTicketRevokedHashes`. A
+/// tombstoned ticket is never issued, stored or registered again, so a
+/// contact who qualifies again gets a newly minted ticket. A ticket is
+/// revoked when:
+///
+/// * its peer is blocked or muted: [revokeHidden], which [state] also runs,
+///   and [ticketFor] or [ingestRumor] when they write a ticket for a peer who
+///   is hidden by then;
+/// * its peer no longer qualifies after an unfollow, a removed conversation
+///   or a follow that rolled back: [revokeUnlessQualified] and
+///   [revokeAfterFollowRollback], judged on a follow list a relay settled
+///   (a committed unfollow needs none), and [recheckDeferredRevocations]
+///   for a check that had to wait;
+/// * a contact it was handed over to is missing from two settled follow
+///   lists in a row and qualifies no other way: [sweepUnfollowedHandoffs];
+/// * another device published its revocation: [absorbRevoked];
+/// * newer tickets for its peer push it out of the
+///   [DmPushTicketsDao.maxTicketsPerPeer] kept, as the schema-42 backfill
+///   also does for the tickets it rebuilds from stored messages.
+///
+/// Qualification is judged only for the peers these name, never for every
+/// issued ticket at once: a ticket is minted before its send marks the
+/// conversation as sent, so such a sweep could revoke it mid-send.
 ///
 /// **Handoffs** ([planHandoffs]). A contact who writes first has no ticket
 /// from a message, so the account also hands its ticket over in a hidden
@@ -199,6 +213,10 @@ class DmPushTickets {
 
   /// The hash the push service registers for [ticket]: the unpadded base64url
   /// encoding of the first 16 bytes of SHA-256 over the ticket's 32 bytes.
+  ///
+  /// [ticket] must be valid ([isValidTicket]); this does not check it. A
+  /// shorter one throws a [RangeError] and most non-hex characters a
+  /// [FormatException], but some malformed tickets hash without an error.
   static String hashOf(String ticket) => dmPushTicketHash(ticket);
 
   /// The first well-formed ticket of [rumor], or `null`.
@@ -448,8 +466,10 @@ class DmPushTickets {
   /// contacts in [inFlight], whose handoff is still queued.
   ///
   /// Empty while DM alerts are off, for a protected minor, and while the block
-  /// list or the follow list is unknown. Mints nothing: [ticketFor] mints for
-  /// the targets that are actually queued.
+  /// list is unknown. While the follow list is unknown it leaves out every
+  /// follow, plans only the conversation peers the account has sent to, and
+  /// reports itself incomplete. Mints nothing: [ticketFor] mints for the
+  /// targets that are actually queued.
   ///
   /// A contact holds the current ticket, and needs no handoff, once a handoff
   /// of it reached them, or once a 1:1 message the account sent after it was
@@ -630,10 +650,12 @@ class DmPushTickets {
   );
 
   /// Whether a queued handoff of [ticket] to [peerPubkey] may still go out:
-  /// tickets may be issued, the contact still qualifies, and [ticket] is the
-  /// newest active one issued to them. A blocked, muted or unfollowed contact
-  /// or a revoked or replaced ticket says no. `null` while the block list or
-  /// the follow list is not known, when the handoff should wait.
+  /// tickets may be issued, the contact still qualifies ([qualifies]), and
+  /// [ticket] is the newest active one issued to them. A blocked or muted
+  /// contact, one who no longer qualifies (such as an unfollowed contact with
+  /// no 1:1 message sent or pending), and a revoked or replaced ticket say
+  /// no. `null` when the handoff should wait: while the block list is not
+  /// known, or the follow list is not known and nothing else qualifies them.
   Future<bool?> handoffStillDue(
     String ownerPubkey,
     String peerPubkey,

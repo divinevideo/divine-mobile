@@ -593,11 +593,14 @@ class FollowRepository {
   /// creators missing from the list must check this first.
   bool get isFollowingConfirmedByRelay => _followingConfirmedByRelay;
 
-  /// Whether a follow or unfollow of the user's own is still in flight: shown
-  /// in [followingPubkeys] and [followingStream] but not yet published, or
-  /// published and waiting to be broadcast again. Until it settles the list
-  /// may roll back, so an account missing from it is no evidence of an
-  /// unfollow.
+  /// Whether a follow or unfollow of the user's own, already shown in
+  /// [followingPubkeys] and [followingStream], is not settled on a relay yet:
+  /// its publish is still in flight, its broadcast was withheld because the
+  /// read before it was inconclusive and has not gone out since, or it is
+  /// queued for offline sync. Queued edits are tracked in memory only, so
+  /// after a restart this no longer counts them. Until it settles, an account
+  /// missing from the list is no evidence of an unfollow: a publish can still
+  /// fail and roll back, and a withheld or queued edit is on no relay yet.
   bool get hasPendingContactListChange =>
       _pendingFollowEdits.isNotEmpty ||
       _contactListBroadcastPending ||

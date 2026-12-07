@@ -481,8 +481,11 @@ class NIP17MessageService {
       // be a regression, not a speed-up. A failed recipient *slot* does not
       // reach here at all; it ends the send above (#8534).
       //
-      // The server signs the recipient wrap's notify proof when [notify]
-      // asks for one, before discarding that wrap's ephemeral key.
+      // When [notify] asks for an alert, a backend that takes alert targets
+      // signs the recipient wrap's notify proof before discarding that wrap's
+      // ephemeral key. An older one answers `invalid_recipient`: Keycast's
+      // signer asks again with the plain pubkey and sends no targets for the
+      // rest of the session, and the wrap goes out with no alert.
       final wraps = await _buildBothWrapsOnServer(
         wrapper: wrapper,
         rumorEvent: rumorEvent,

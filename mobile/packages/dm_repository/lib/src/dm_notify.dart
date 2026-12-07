@@ -94,6 +94,10 @@ class DmNotifySpec {
 ///
 /// [createdAt] defaults to now, never the wrap's backdated time, so the
 /// relay's maximum proof age is not spent before the request is sent.
+///
+/// Throws an [ArgumentError] when [giftWrap]'s id or [spec]'s ticket is not
+/// 64 lowercase hex characters, or [giftWrap]'s pubkey is not a 64-character
+/// hex key. No message quotes the ticket.
 Event dmNotifyProofTemplate({
   required Event giftWrap,
   required DmNotifySpec spec,
