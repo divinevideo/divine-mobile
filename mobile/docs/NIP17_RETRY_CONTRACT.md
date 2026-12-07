@@ -94,7 +94,9 @@ Two more paths build a rumor and are not retries of a stored one:
   back as `sendFileMessage(createdAt:)` the `created_at` the first attempt's
   rumor was built with, which `onRumorCreatedAt` reported before that attempt
   published or threw. The rumor id therefore does not change. The outbox keeps
-  that `created_at` in memory beside the upload, not in a stored row. A first
+  that complete initial rumor in memory beside the upload, not in a stored
+  row. Its original ticket tag is replayed even when ticket or consent state
+  changes, so a retry cannot become a second message. A first
   attempt that built no rumor, for example because the recipient's inbox could
   not be read, gives the retry nothing to keep, so the retry builds the first
   rumor. The `rumor created_at (#10436)` group in `dm_repository_test.dart`

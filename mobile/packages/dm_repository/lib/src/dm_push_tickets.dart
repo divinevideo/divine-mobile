@@ -4,13 +4,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/src/dm_repository.dart' show DmRepository;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
+import 'package:nostr_sdk/nip59/dm_push_ticket_hash.dart';
 import 'package:rxdart/rxdart.dart';
 
 /// The ticket state an account registers: the hashes of its active issued
@@ -190,14 +189,7 @@ class DmPushTickets {
 
   /// The hash the push service registers for [ticket]: the unpadded base64url
   /// encoding of the first 16 bytes of SHA-256 over the ticket's 32 bytes.
-  static String hashOf(String ticket) {
-    final bytes = Uint8List(32);
-    for (var i = 0; i < 32; i++) {
-      bytes[i] = int.parse(ticket.substring(i * 2, i * 2 + 2), radix: 16);
-    }
-    final digest = sha256.convert(bytes).bytes.sublist(0, 16);
-    return base64Url.encode(digest).replaceAll('=', '');
-  }
+  static String hashOf(String ticket) => dmPushTicketHash(ticket);
 
   /// The first well-formed ticket tag of [rumor], or `null`.
   static String? ticketIn(Event rumor) {
@@ -226,13 +218,21 @@ class DmPushTickets {
     final key = '$owner:$peer';
     final pending = _minting[key];
     if (pending != null) return pending;
-    final minted = () async {
+    final minted = _inTurn<String?>(owner, () async {
+      // Consent can yield while a block completes. Read the current hidden
+      // set inside the same turn as revocation, so no issued row can appear
+      // behind a completed block sweep.
+      final currentHidden = _hidden(owner);
+      if (currentHidden == null || currentHidden.contains(peer)) return null;
       final stored = await _dao.newestTicket(
         ownerPubkey: owner,
         peerPubkey: peer,
         direction: DmPushTicketDirection.issued,
       );
-      if (stored != null) return stored;
+      if (stored != null) {
+        final hiddenNow = _hidden(owner);
+        return hiddenNow == null || hiddenNow.contains(peer) ? null : stored;
+      }
       String ticket;
       do {
         ticket = _mint();
@@ -245,8 +245,13 @@ class DmPushTickets {
         updatedAt: _nowSeconds(),
         hashPruned: hashOf,
       );
+      final hiddenNow = _hidden(owner);
+      if (hiddenNow == null || hiddenNow.contains(peer)) {
+        if (hiddenNow?.contains(peer) ?? false) await revokePeer(owner, peer);
+        return null;
+      }
       return ticket;
-    }();
+    });
     _minting[key] = minted;
     try {
       return await minted;
@@ -290,7 +295,6 @@ class DmPushTickets {
       if (author != owner || recipients.length != 1) return false;
       peer = recipients.single;
       direction = DmPushTicketDirection.issued;
-      if (await _dao.isRevoked(owner, hashOf(ticket))) return false;
     } else {
       if (author == owner ||
           recipients.length != 1 ||
@@ -309,41 +313,52 @@ class DmPushTickets {
       );
     }
     if (peer == owner) return false;
-    final stored = await _dao.store(
-      ownerPubkey: owner,
-      peerPubkey: peer,
-      direction: direction,
-      ticket: ticket,
-      updatedAt: min(rumor.createdAt, _nowSeconds()),
-      // An issued ticket pruned for being old must stay revocable: tombstone
-      // it, or it would stay registered with no row left for a block to find.
-      hashPruned: direction == DmPushTicketDirection.issued ? hashOf : null,
-    );
-    if (outgoing &&
-        _isHandoff(rumor) &&
-        await _dao.newestTicket(
-              ownerPubkey: owner,
-              peerPubkey: peer,
-              direction: DmPushTicketDirection.issued,
-            ) ==
-            ticket) {
-      // The account's own handoff of its current ticket, sent by this device
-      // or another: record it, so no device hands the same ticket over again
-      // and every device counts the same resends. The self-copy is published
-      // only after the contact's relay accepted the handoff.
-      final at = min(rumor.createdAt, _nowSeconds());
-      await _dao.recordHandoffDelivered(
+    // Outgoing self-copies are issuance too: coordinate their write with a
+    // hidden-peer sweep and recheck the tombstone inside that turn.
+    Future<bool> storeTicket() async {
+      if (outgoing && await _dao.isRevoked(owner, hashOf(ticket))) return false;
+      final stored = await _dao.store(
         ownerPubkey: owner,
         peerPubkey: peer,
-        ticketHash: hashOf(ticket),
-        deliveredAt: at,
-        seenAt: at,
-        resendDelays: [
-          for (final delay in handoffResendDelays) delay.inSeconds,
-        ],
+        direction: direction,
+        ticket: ticket,
+        updatedAt: min(rumor.createdAt, _nowSeconds()),
+        // An issued ticket pruned for being old must stay revocable: tombstone
+        // it, or it would stay registered with no row left for a block to find.
+        hashPruned: direction == DmPushTicketDirection.issued ? hashOf : null,
       );
+      if (outgoing && (_hidden(owner)?.contains(peer) ?? false)) {
+        await revokePeer(owner, peer);
+        return false;
+      }
+      if (outgoing &&
+          _isHandoff(rumor) &&
+          await _dao.newestTicket(
+                ownerPubkey: owner,
+                peerPubkey: peer,
+                direction: DmPushTicketDirection.issued,
+              ) ==
+              ticket) {
+        // The account's own handoff of its current ticket, sent by this device
+        // or another: record it, so no device hands the same ticket over again
+        // and every device counts the same resends. The self-copy is published
+        // only after the contact's relay accepted the handoff.
+        final at = min(rumor.createdAt, _nowSeconds());
+        await _dao.recordHandoffDelivered(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticketHash: hashOf(ticket),
+          deliveredAt: at,
+          seenAt: at,
+          resendDelays: [
+            for (final delay in handoffResendDelays) delay.inSeconds,
+          ],
+        );
+      }
+      return stored;
     }
-    return stored;
+
+    return outgoing ? _inTurn(owner, storeTicket) : storeTicket();
   }
 
   /// Whether [peerPubkey] may hold a ticket of [ownerPubkey] now, or `null`
@@ -628,10 +643,10 @@ class DmPushTickets {
 
   /// Runs [upkeep] after whatever revocation upkeep [owner] already has
   /// running or waiting, whether or not that failed.
-  Future<void> _inTurn(String owner, Future<void> Function() upkeep) {
+  Future<T> _inTurn<T>(String owner, Future<T> Function() upkeep) {
     final previous = _revocationUpkeep[owner] ?? Future<void>.value();
     final next = previous.catchError((Object _) {}).then((_) => upkeep());
-    _revocationUpkeep[owner] = next;
+    _revocationUpkeep[owner] = next.then<void>((_) {}, onError: (Object _) {});
     return next;
   }
 
@@ -750,20 +765,22 @@ class DmPushTickets {
     final owner = ownerPubkey.toLowerCase();
     final hidden = _hidden(owner);
     if (hidden == null || hidden.isEmpty) return;
-    final rows = await _dao.ticketsFor(
-      ownerPubkey: owner,
-      direction: DmPushTicketDirection.issued,
-    );
-    final revoked = {
-      for (final row in rows)
-        if (hidden.contains(row.peerPubkey)) row.ticket: hashOf(row.ticket),
-    };
-    if (revoked.isEmpty) return;
-    await _dao.revoke(
-      ownerPubkey: owner,
-      tickets: revoked,
-      revokedAt: _nowSeconds(),
-    );
+    await _inTurn(owner, () async {
+      final rows = await _dao.ticketsFor(
+        ownerPubkey: owner,
+        direction: DmPushTicketDirection.issued,
+      );
+      final revoked = {
+        for (final row in rows)
+          if (hidden.contains(row.peerPubkey)) row.ticket: hashOf(row.ticket),
+      };
+      if (revoked.isEmpty) return;
+      await _dao.revoke(
+        ownerPubkey: owner,
+        tickets: revoked,
+        revokedAt: _nowSeconds(),
+      );
+    });
   }
 
   /// Records the revocations another device published, read from the

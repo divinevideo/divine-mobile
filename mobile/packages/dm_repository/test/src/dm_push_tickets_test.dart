@@ -13,6 +13,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 
+class _HeldTicketStore extends DmPushTicketsDao {
+  _HeldTicketStore(super.attachedDatabase);
+
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  String? pendingTicket;
+
+  @override
+  Future<bool> store({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String ticket,
+    required int updatedAt,
+    String Function(String ticket)? hashPruned,
+  }) async {
+    if (!entered.isCompleted) {
+      pendingTicket = ticket;
+      entered.complete();
+      await release.future;
+    }
+    return super.store(
+      ownerPubkey: ownerPubkey,
+      peerPubkey: peerPubkey,
+      direction: direction,
+      ticket: ticket,
+      updatedAt: updatedAt,
+      hashPruned: hashPruned,
+    );
+  }
+}
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final owner = 'a' * 64;
@@ -140,6 +172,99 @@ void main() {
         expect(other, isNot(equals(first)));
         expect(DmPushTickets.isValidTicket(other), isTrue);
       });
+
+      test(
+        'a block completed while consent is pending prevents issuance',
+        () async {
+          final entered = Completer<void>();
+          final release = Completer<bool>();
+          final subject = DmPushTickets(
+            dao: dao,
+            conversationsDao: database.conversationsDao,
+            outgoingDmsDao: database.outgoingDmsDao,
+            hiddenPeers: (_) => hidden,
+            mayIssue: (_) {
+              entered.complete();
+              return release.future;
+            },
+          );
+          final pending = subject.ticketFor(owner, peer);
+          await entered.future;
+          hidden = {peer};
+          await subject.revokeHidden(owner);
+          release.complete(true);
+
+          expect(await pending, isNull);
+          expect(await issued(peer), isEmpty);
+          hidden = {};
+          final state = await subject.state(owner);
+          expect(state!.active, isEmpty);
+          expect(state.revoked, isEmpty);
+        },
+      );
+
+      test('revocation waits for an in-flight issued-row write', () async {
+        final held = _HeldTicketStore(database);
+        final subject = DmPushTickets(
+          dao: held,
+          conversationsDao: database.conversationsDao,
+          outgoingDmsDao: database.outgoingDmsDao,
+          hiddenPeers: (_) => hidden,
+          mayIssue: (_) async => true,
+        );
+        final issuing = subject.ticketFor(owner, peer);
+        await held.entered.future;
+        hidden = {peer};
+        var revoked = false;
+        final revoking = subject
+            .revokeHidden(owner)
+            .then((_) => revoked = true);
+        await pumpEventQueue();
+        expect(revoked, isFalse);
+        held.release.complete();
+        expect(await issuing, isNull);
+        await revoking;
+        expect(await issued(peer), isEmpty);
+        expect(await dao.revokedHashes(owner), {
+          DmPushTickets.hashOf(held.pendingTicket!),
+        });
+
+        hidden = {};
+        final next = await subject.ticketFor(owner, peer);
+        expect(DmPushTickets.isValidTicket(next), isTrue);
+        expect(next, isNot(held.pendingTicket));
+      });
+
+      test(
+        'a self-copy held during a block cannot revive on unblock',
+        () async {
+          final held = _HeldTicketStore(database);
+          final subject = DmPushTickets(
+            dao: held,
+            conversationsDao: database.conversationsDao,
+            outgoingDmsDao: database.outgoingDmsDao,
+            hiddenPeers: (_) => hidden,
+            mayIssue: (_) async => true,
+          );
+          final ingesting = subject.ingestRumor(
+            owner,
+            selfCopy(ticketA),
+            outgoing: true,
+          );
+          await held.entered.future;
+          hidden = {peer};
+          final revoking = subject.revokeHidden(owner);
+          await pumpEventQueue();
+          held.release.complete();
+          await ingesting;
+          await revoking;
+          hidden = {};
+
+          final state = await subject.state(owner);
+          expect(state!.active, isEmpty);
+          expect(state.revoked, contains(DmPushTickets.hashOf(ticketA)));
+        },
+      );
 
       test('mints one ticket for concurrent sends to the same peer', () async {
         final subject = tickets();

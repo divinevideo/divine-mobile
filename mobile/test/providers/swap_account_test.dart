@@ -152,6 +152,8 @@ class _ControlledVideoSend extends Fake implements DmVideoSendService {
     List<List<String>> extraTags = const [],
     int? createdAt,
     void Function(int createdAt)? onRumorCreatedAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
     void Function(DmVideoSendPhase)? onPhase,
     DmVideoSendCancellation? cancellation,
   }) {

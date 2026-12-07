@@ -1802,9 +1802,10 @@ void main() {
               jsonEncode({
                 'result': [
                   for (final (i, entry) in sent.indexed)
-                    entry is String
-                        ? {'gift_wrap': wrap('${i + 1}${i + 1}')}
-                        : {'error': 'invalid_recipient'},
+                    if (entry is String)
+                      {'gift_wrap': wrap('${i + 1}${i + 1}')}
+                    else
+                      {'error': 'invalid_recipient'},
                 ],
               }),
               200,

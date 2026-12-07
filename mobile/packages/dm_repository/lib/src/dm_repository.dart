@@ -86,6 +86,10 @@ class ShareSessionEndedException implements Exception {
       'queued';
 }
 
+class _FileSendSessionEnded implements Exception {
+  const _FileSendSessionEnded();
+}
+
 /// The durable local outcome for one recipient of a video share.
 sealed class ShareEnqueueOutcome {
   const ShareEnqueueOutcome();
@@ -12652,9 +12656,15 @@ class DmRepository {
   /// [createdAt] is the rumor's `created_at`, the time now when omitted.
   /// [onRumorCreatedAt] receives the `created_at` the rumor is built with,
   /// before it is published, and is not called when no rumor is built. A
-  /// caller retrying the same file passes that value back as [createdAt], so
-  /// the retry keeps the first attempt's rumor id even when that attempt
-  /// threw (A′ in `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  /// caller retrying the same file passes that value back as [createdAt].
+  /// Preserve [rumor] too when ticket tags may change, so the retry keeps the
+  /// first attempt's rumor id even when that attempt threw (A′ in
+  /// `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  ///
+  /// [onRumorCreated] reports the complete initial rumor before publication.
+  /// Retain it beside the upload and pass it as [rumor] on a retry: its ticket
+  /// tags and timestamp stay identical even after consent or tickets change.
+  /// A retained rumor must match this account, recipient and file metadata.
   ///
   /// Throws [StateError] if the repository has not been initialized.
   /// Throws [ArgumentError] if [recipientPubkey] is invalid or required
@@ -12668,11 +12678,20 @@ class DmRepository {
     List<List<String>> extraTags = const [],
     int? createdAt,
     void Function(int createdAt)? onRumorCreatedAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
   }) async {
     _assertInitialized();
     validatePubkey(recipientPubkey);
+    final owner = _userPubkey;
+    final generation = _resetGeneration;
+    final service = _messageService!;
+    bool ended() => _ingestSessionEnded(owner, generation);
+    const accountChanged = NIP17SendResult.failure(
+      'The account changed before the file message was sent',
+    );
     // Keyed `[me, me]` like a text note to self (see [_prepareSend]).
-    final recipient = _isSelf(recipientPubkey) ? _userPubkey : recipientPubkey;
+    final recipient = _isSelf(recipientPubkey) ? owner : recipientPubkey;
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
     }
@@ -12701,17 +12720,41 @@ class DmRepository {
       if (replyToId != null) ['e', replyToId],
       ...extraTags,
     ];
-    if (_pushTickets != null) {
-      final ticketOwner = _userPubkey;
-      final ticketGeneration = _resetGeneration;
-      final ticket = await _pushTicketFor(ticketOwner, recipientPubkey);
-      // The account may have changed while the ticket was read; the ticket and
-      // the send must belong to the same one.
-      if (_ingestSessionEnded(ticketOwner, ticketGeneration)) {
-        return const NIP17SendResult.failure(
-          'The account changed before the file message was sent',
-        );
+    if (rumor != null) {
+      // Only the original ticket may differ from today's state. The caller's
+      // retained upload must still describe this account, recipient and file.
+      final expectedTags = [
+        ['p', recipient],
+        ...additionalTags,
+      ];
+      List<List<String>> withoutTickets(List<List<String>> tags) => [
+        for (final tag in tags)
+          if (tag.isEmpty || tag.first != DmPushTickets.tag) tag,
+      ];
+      final canonical = Event(
+        owner,
+        EventKind.fileMessage,
+        rumor.tags,
+        fileUrl,
+        createdAt: rumor.createdAt,
+      );
+      if (rumor.pubkey != owner ||
+          rumor.kind != EventKind.fileMessage ||
+          rumor.content != fileUrl ||
+          canonical.id != rumor.id ||
+          rumor.tags.isEmpty ||
+          jsonEncode(rumor.tags.first) != jsonEncode(['p', recipient]) ||
+          (createdAt != null && createdAt != rumor.createdAt) ||
+          jsonEncode(withoutTickets(rumor.tags)) !=
+              jsonEncode(withoutTickets(expectedTags))) {
+        throw ArgumentError('The retained rumor does not match this file send');
       }
+      additionalTags
+        ..clear()
+        ..addAll(rumor.tags.skip(1).map(List<String>.of));
+    } else if (_pushTickets != null) {
+      final ticket = await _pushTicketFor(owner, recipientPubkey);
+      if (ended()) return accountChanged;
       if (ticket != null) additionalTags.add([DmPushTickets.tag, ticket]);
     }
 
@@ -12727,22 +12770,37 @@ class DmRepository {
       resolveDmInboxRelaysDetailed(recipient),
       _selfWrapTargetRelays(),
     ).wait;
+    if (ended()) return accountChanged;
     if (inbox.state == DmInboxResolution.unreadable) {
       return const NIP17SendResult.failure(
         'Recipient DM inbox unreadable; file message not published',
       );
     }
 
-    final rumorCreatedAt = createdAt ?? DmClock.now().nowSeconds;
-    onRumorCreatedAt?.call(rumorCreatedAt);
-    final owner = _userPubkey;
+    final rumorCreatedAt =
+        rumor?.createdAt ?? createdAt ?? DmClock.now().nowSeconds;
     final alerts = _alertsApply(EventKind.fileMessage, owner, recipientPubkey);
     final recipientNotify = alerts
         ? await _recipientNotifySpec(owner, recipientPubkey)
         : null;
+    if (ended()) return accountChanged;
+    final originalRumor = Event(
+      owner,
+      EventKind.fileMessage,
+      [
+        ['p', recipient],
+        ...additionalTags.map(List<String>.of),
+      ],
+      fileUrl,
+      createdAt: rumorCreatedAt,
+    );
+    onRumorCreated?.call(originalRumor);
+    if (ended()) return accountChanged;
+    onRumorCreatedAt?.call(rumorCreatedAt);
+    if (ended()) return accountChanged;
     DmNotifyRequest? armed;
     int? ackWatchUntil;
-    final result = await _messageService!.sendPrivateMessage(
+    final result = await service.sendPrivateMessage(
       recipientPubkey: recipient,
       content: fileUrl,
       eventKind: EventKind.fileMessage,
@@ -12756,11 +12814,13 @@ class DmRepository {
       notifyRelayUrl: alerts ? _notify?.relayUrl : null,
       onRecipientNotify: alerts
           ? (request, divineAck) {
+              if (ended()) return;
               armed = request;
               ackWatchUntil = _armNotify(owner, request.wrapId, divineAck);
             }
           : null,
     );
+    if (ended()) return accountChanged;
     // A file send has no queue to retry it, so only a delivered wrap's
     // request is worth keeping.
     final request = armed;
@@ -12775,54 +12835,69 @@ class DmRepository {
       );
     }
 
+    if (ended()) return accountChanged;
     if (result.success) {
-      final participants = [_userPubkey, recipient]..sort();
+      final participants = [owner, recipient]..sort();
       final conversationId = computeConversationId(participants);
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-      // Persist message + conversation atomically.
-      await _conversationsDao.runInTransaction(() async {
-        await _directMessagesDao.insertMessage(
-          id: result.rumorEventId!,
-          conversationId: conversationId,
-          senderPubkey: _userPubkey,
-          content: fileUrl,
-          createdAt: now,
-          giftWrapId: result.messageEventId!,
-          messageKind: EventKind.fileMessage,
-          replyToId: replyToId,
-          fileType: fileMetadata.fileType,
-          encryptionAlgorithm: fileMetadata.encryptionAlgorithm,
-          decryptionKey: fileMetadata.decryptionKey,
-          decryptionNonce: fileMetadata.decryptionNonce,
-          fileHash: fileMetadata.fileHash,
-          originalFileHash: fileMetadata.originalFileHash,
-          fileSize: fileMetadata.fileSize,
-          dimensions: fileMetadata.dimensions,
-          blurhash: fileMetadata.blurhash,
-          thumbnailUrl: fileMetadata.thumbnailUrl,
-          tagsJson: jsonEncode(additionalTags),
-          ownerPubkey: _userPubkey,
-        );
+      // Roll back if the session ends while any persistence step is held.
+      void requireCurrentSession() {
+        if (ended()) throw const _FileSendSessionEnded();
+      }
 
-        final existingFile = await _conversationsDao.getConversation(
-          conversationId,
-          ownerPubkey: _userPubkey,
-        );
-        await _upsertSentConversationAndMarkRead(
-          id: conversationId,
-          participantPubkeys: jsonEncode(participants),
-          isGroup: false,
-          createdAt: existingFile?.createdAt ?? now,
-          lastMessageId: result.rumorEventId,
-          lastMessageContent: _filePreviewText(fileMetadata.fileType),
-          lastMessageTimestamp: now,
-          lastMessageSenderPubkey: _userPubkey,
-          ownerPubkey: _userPubkey,
-          dmProtocol: existingFile?.dmProtocol,
-        );
-        await _markNotifyDelivered(owner, result.messageEventId);
-      });
+      try {
+        await _conversationsDao.runInTransaction(() async {
+          requireCurrentSession();
+          await _directMessagesDao.insertMessage(
+            id: result.rumorEventId!,
+            conversationId: conversationId,
+            senderPubkey: owner,
+            content: fileUrl,
+            createdAt: now,
+            giftWrapId: result.messageEventId!,
+            messageKind: EventKind.fileMessage,
+            replyToId: replyToId,
+            fileType: fileMetadata.fileType,
+            encryptionAlgorithm: fileMetadata.encryptionAlgorithm,
+            decryptionKey: fileMetadata.decryptionKey,
+            decryptionNonce: fileMetadata.decryptionNonce,
+            fileHash: fileMetadata.fileHash,
+            originalFileHash: fileMetadata.originalFileHash,
+            fileSize: fileMetadata.fileSize,
+            dimensions: fileMetadata.dimensions,
+            blurhash: fileMetadata.blurhash,
+            thumbnailUrl: fileMetadata.thumbnailUrl,
+            tagsJson: jsonEncode(additionalTags),
+            ownerPubkey: owner,
+          );
+
+          requireCurrentSession();
+          final existingFile = await _conversationsDao.getConversation(
+            conversationId,
+            ownerPubkey: owner,
+          );
+          requireCurrentSession();
+          await _upsertSentConversationAndMarkRead(
+            id: conversationId,
+            participantPubkeys: jsonEncode(participants),
+            isGroup: false,
+            createdAt: existingFile?.createdAt ?? now,
+            lastMessageId: result.rumorEventId,
+            lastMessageContent: _filePreviewText(fileMetadata.fileType),
+            lastMessageTimestamp: now,
+            lastMessageSenderPubkey: owner,
+            ownerPubkey: owner,
+            dmProtocol: existingFile?.dmProtocol,
+          );
+          requireCurrentSession();
+          await _markNotifyDelivered(owner, result.messageEventId);
+          requireCurrentSession();
+        });
+      } on _FileSendSessionEnded {
+        return accountChanged;
+      }
+      if (ended()) return accountChanged;
       _settleNotifyDetached(owner, result.messageEventId);
     }
 
@@ -14833,6 +14908,9 @@ class DmRepository {
         _scheduleHandoffDelivery(row.id, generation);
         queued++;
       }
+      if (queued > 0 && !ended()) {
+        await _replanHandoffRerun(account, generation);
+      }
       if (queued > 0) {
         Log.info(
           'Queued $queued DM push ticket handoff(s)',
@@ -14849,6 +14927,16 @@ class DmRepository {
       );
       return 0;
     }
+  }
+
+  /// Queue writes establish the daily budget and resend anchors; delivery
+  /// can move an anchor later. Plan the timer from that recorded state.
+  Future<void> _replanHandoffRerun(String owner, int generation) async {
+    final tickets = _pushTickets;
+    if (tickets == null || _handoffSessionEnded(owner, generation)) return;
+    final plan = await tickets.planHandoffs(owner);
+    if (_handoffSessionEnded(owner, generation)) return;
+    _scheduleHandoffRerun(owner, plan.nextDueAt, complete: plan.complete);
   }
 
   /// Runs [handOffTickets] again at [dueAt], a Unix second on the ticket
@@ -15046,6 +15134,9 @@ class DmRepository {
             );
           }
         });
+        if (!ended() && _handoffDeliveries.isEmpty) {
+          await _replanHandoffRerun(account, generation);
+        }
         if (!result.selfWrapPublished) _notifyRetryableWork();
         Log.info(
           'Delivered a DM push ticket handoff',

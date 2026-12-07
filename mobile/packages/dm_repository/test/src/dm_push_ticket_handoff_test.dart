@@ -1624,6 +1624,53 @@ void main() {
         expect(wrapsTo(_peer), hasLength(1));
       });
 
+      test('a fresh first handoff schedules its seven-day resend', () {
+        fakeAsync((async) {
+          final sent = <Event>[];
+          final instant = instantTransport(sent);
+          followed = [(pubkey: _peer, mutual: false)];
+          final start = _realNow();
+          fixedNow = start;
+          instant.startTicketHandoffs(_owner);
+          async.elapse(const Duration(seconds: 1));
+          expect(sent, hasLength(1));
+          final firstId = sent.single.id;
+
+          fixedNow = start + 7 * _day;
+          async.elapse(const Duration(days: 7));
+          expect(sent, hasLength(2));
+          expect(sent.last.id, isNot(firstId));
+          expect(
+            DmPushTickets.ticketIn(sent.last),
+            DmPushTickets.ticketIn(sent.first),
+          );
+        });
+      });
+
+      test('a fresh full daily batch schedules the remaining peers', () {
+        fakeAsync((async) {
+          final sent = <Event>[];
+          final instant = instantTransport(sent);
+          followed = [
+            for (var i = 0; i < 130; i++)
+              (pubkey: _key(1000 + i), mutual: false),
+          ];
+          final start = _realNow();
+          fixedNow = start;
+          instant.startTicketHandoffs(_owner);
+          async.elapse(const Duration(seconds: 1));
+          expect(sent, hasLength(100));
+
+          fixedNow = start + _day;
+          async.elapse(const Duration(days: 1));
+          expect(sent, hasLength(130));
+          expect(
+            sent.map((rumor) => rumor.tags.first[1]).toSet(),
+            hasLength(130),
+          );
+        });
+      });
+
       test('runs again when a resend falls due', () {
         fakeAsync((async) {
           final sent = <Event>[];
