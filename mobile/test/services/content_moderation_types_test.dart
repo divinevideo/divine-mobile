@@ -161,6 +161,15 @@ void main() {
     });
   });
 
+  group('contentReportReasons', () {
+    test('offers every reason but impersonation, in enum order', () {
+      expect(contentReportReasons, [
+        for (final reason in ContentFilterReason.values)
+          if (reason != ContentFilterReason.impersonation) reason,
+      ]);
+    });
+  });
+
   group(reportReasonsForAccount, () {
     test('returns all reasons unchanged for non-classic accounts', () {
       expect(

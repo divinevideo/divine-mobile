@@ -19,6 +19,25 @@ enum ContentFilterReason {
   other,
 }
 
+/// The reasons a video, comment, or direct message can be reported for: every
+/// reason but [ContentFilterReason.impersonation], in display order.
+///
+/// Impersonation describes an account, so only the account's own report form
+/// offers it; NIP-56 treats it as a profile report type.
+const List<ContentFilterReason> contentReportReasons = [
+  ContentFilterReason.spam,
+  ContentFilterReason.harassment,
+  ContentFilterReason.violence,
+  ContentFilterReason.sexualContent,
+  ContentFilterReason.copyright,
+  ContentFilterReason.falseInformation,
+  ContentFilterReason.childSafety,
+  ContentFilterReason.csam,
+  ContentFilterReason.underageUser,
+  ContentFilterReason.aiGenerated,
+  ContentFilterReason.other,
+];
+
 /// The reasons a list can be reported for: 8 of the 12, in display order.
 ///
 /// Left out on purpose:
@@ -43,8 +62,8 @@ const List<ContentFilterReason> listReportReasons = [
 
 /// Reasons for reporting a badge definition, including its artwork.
 ///
-/// Impersonation and age reviews target an account, so they belong on its report
-/// form. Copyright and AI-generated content can apply to the badge artwork.
+/// Impersonation and age reviews target an account, so they belong on its
+/// report form. Copyright and AI-generated content can apply to the badge artwork.
 const List<ContentFilterReason> badgeReportReasons = [
   ContentFilterReason.spam,
   ContentFilterReason.harassment,

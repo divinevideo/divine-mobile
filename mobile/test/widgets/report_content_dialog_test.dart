@@ -195,9 +195,24 @@ void main() {
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
-      for (final reason in ContentFilterReason.values) {
+      for (final reason in contentReportReasons) {
         expect(find.text(l10n.reportReasonTitle(reason)), findsOneWidget);
       }
+    });
+
+    testWidgets('does not offer impersonation on a video report', (
+      tester,
+    ) async {
+      await setLargeSurface(tester);
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
+      expect(
+        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
+        findsNothing,
+      );
     });
 
     testWidgets('renders subtitle text for each reason', (tester) async {
@@ -223,7 +238,7 @@ void main() {
         reason: 'the note belongs to a reason, so none shows before one',
       );
 
-      const reasons = ContentFilterReason.values;
+      const reasons = contentReportReasons;
       for (final (index, reason) in reasons.indexed) {
         await scrollUntilTappable(
           tester,
@@ -1117,7 +1132,7 @@ void main() {
       ),
     );
 
-    for (final reason in ContentFilterReason.values.where(
+    for (final reason in contentReportReasons.where(
       (reason) => reason != ContentFilterReason.other,
     )) {
       testWidgets('$reason with no note submits an empty note, not the '
@@ -1864,6 +1879,22 @@ void main() {
       await tester.tap(find.widgetWithText(DivineButton, l10n.reportSubmit));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('does not offer impersonation for a single message', (
+      tester,
+    ) async {
+      await setLargeSurface(tester);
+      await tester.pumpWidget(buildMessageReportSubject());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Report'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
+      expect(
+        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
+        findsNothing,
+      );
+    });
 
     testWidgets(
       'moderation DM body uses DM Message Report header and Message ID label',

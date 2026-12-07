@@ -73,7 +73,7 @@ class ReportContentDialog extends ConsumerWidget {
     this.userPubkey,
     this.moderationKindLabel = 'Content Report',
     this.moderationEventLabel = 'Event',
-    this.reasons = ContentFilterReason.values,
+    List<ContentFilterReason>? reasons,
     this.additionalContext,
     this.addressableCoordinate,
     this.subject = ReportedSubject.content,
@@ -82,7 +82,11 @@ class ReportContentDialog extends ConsumerWidget {
     this.messageExcerpt,
     this.draggableController,
     this.scrollController,
-  }) {
+  }) : reasons =
+           reasons ??
+           (userPubkey != null
+               ? ContentFilterReason.values
+               : contentReportReasons) {
     final hasVideo = video != null;
     final hasContent = eventId != null && authorPubkey != null;
     final hasUser = userPubkey != null;
@@ -120,8 +124,9 @@ class ReportContentDialog extends ConsumerWidget {
   /// "Event", "Message ID"). Internal-only — not user-visible.
   final String moderationEventLabel;
 
-  /// The reasons offered, in display order. Every reason by default; a list
-  /// offers [listReportReasons] and a badge offers [badgeReportReasons].
+  /// The reasons offered, in display order. By default an account report
+  /// offers every reason and any other report offers [contentReportReasons];
+  /// a list offers [listReportReasons] and a badge [badgeReportReasons].
   final List<ContentFilterReason> reasons;
 
   /// Extra text for the report, such as a reported list's title.
