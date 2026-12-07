@@ -103,6 +103,19 @@ void main() {
   });
 
   group('applyHomeFeedPreferences', () {
+    test('excludes cached videos that have expired since ingest', () async {
+      final repository = VideosRepository(nostrClient: mockNostr);
+      final expired = _stats('1' * 64).toVideoEvent().copyWith(
+        expirationTimestamp: 1,
+      );
+      final current = _stats('2' * 64).toVideoEvent();
+
+      expect(
+        await repository.applyHomeFeedPreferences([expired, current]),
+        [current],
+      );
+    });
+
     for (final enabled in [false, true]) {
       test(
         'cached Home hydrates history and respects seen policy ($enabled)',
