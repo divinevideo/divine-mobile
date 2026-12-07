@@ -127,6 +127,7 @@
     "mobile/test/helpers/shared_hive_box_guard.dart",
     "mobile/test/helpers/test_helpers.dart",
     "mobile/test/mocks/mock_path_provider_platform.dart",
+    "mobile/test/l10n/arb_consistency_test.dart",
     "mobile/scripts/**",
     "mobile/mise.toml",
     "scripts/**",
