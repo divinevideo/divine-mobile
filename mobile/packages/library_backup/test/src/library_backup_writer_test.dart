@@ -44,11 +44,35 @@ void main() {
         );
         final key = base64Decode(fakeUnwrapKey(header));
 
-        expect(header.ownerPubkey, equals(testOwner));
+        expect(header.belongsTo(testOwner), isTrue);
         expect(header.appVersion, equals('1.2.3'));
         expect(key, hasLength(backupKeyLength));
         expect(archive, isNot(containsAllInOrder(key)));
         expect(second.takeBytes(), isNot(equals(archive)));
+      });
+
+      test('names the owner only by a hash with a fresh salt', () async {
+        final first = BytesBuilder();
+        final second = BytesBuilder();
+        await _start(out: first);
+        await _start(out: second);
+
+        LibraryBackupHeader parse(Uint8List archive) =>
+            LibraryBackupHeader.parse(
+              archive.sublist(0, backupPreambleLength),
+              archive.sublist(backupPreambleLength),
+            );
+        final firstArchive = first.takeBytes();
+        final firstHeader = parse(firstArchive);
+        final secondHeader = parse(second.takeBytes());
+
+        expect(
+          utf8.decode(firstArchive, allowMalformed: true),
+          isNot(contains(testOwner)),
+        );
+        expect(firstHeader.belongsTo(testOwner), isTrue);
+        expect(secondHeader.belongsTo(testOwner), isTrue);
+        expect(firstHeader.ownerHash, isNot(equals(secondHeader.ownerHash)));
       });
     });
 

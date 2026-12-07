@@ -12,6 +12,12 @@ import 'package:library_backup/src/backup_stream_cipher.dart';
 /// The owner every fixture archive is written for.
 final String testOwner = '3' * 64;
 
+/// The salt hand-built headers hash [testOwner] with.
+final List<int> testOwnerSalt = List<int>.generate(
+  backupOwnerSaltLength,
+  (i) => i,
+);
+
 /// The chunk size fixtures use, small enough that records span chunks.
 const int testChunkSize = 64;
 
@@ -100,6 +106,7 @@ Future<Uint8List> sealPlaintext(List<int> plaintext) async {
     createdAt: DateTime.utc(2026, 12, 7),
     appVersion: '1.2.3',
     ownerPubkey: testOwner,
+    ownerSalt: testOwnerSalt,
     wrappedKey: 'unused',
     chunkSize: testChunkSize,
     noncePrefix: List<int>.filled(backupNoncePrefixLength, 9),

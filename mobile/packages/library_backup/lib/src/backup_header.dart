@@ -1,5 +1,5 @@
 // ABOUTME: The cleartext header that opens every library backup file.
-// ABOUTME: Names the account and carries the wrapped key and cipher settings.
+// ABOUTME: Lets the owner recognise it and carries the wrapped key and cipher.
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -29,6 +29,9 @@ const int maxBackupChunkSize = 16 * 1024 * 1024;
 /// Bytes of the per-file random prefix of every chunk nonce.
 const int backupNoncePrefixLength = 7;
 
+/// Bytes of the random salt the owner's public key is hashed with.
+const int backupOwnerSaltLength = 16;
+
 /// Largest header JSON a reader accepts.
 const int maxBackupHeaderBytes = 64 * 1024;
 
@@ -37,34 +40,45 @@ const int backupPreambleLength = 10;
 
 /// The cleartext header of a backup.
 ///
-/// Everything here is readable without the key: it lets an import name the
-/// account a file belongs to before it asks a signer anything. Its exact bytes
-/// are bound to every encrypted chunk as associated data ([associatedData]),
-/// so a changed header fails authentication like a changed chunk.
+/// Everything here is readable without the key: it lets an import tell
+/// whether a file belongs to the signed-in account before it asks a signer
+/// anything. The account appears only as a salted hash ([ownerHash]), so a
+/// file found on a shared drive does not say whose it is. Its exact bytes are
+/// bound to every encrypted chunk as associated data ([associatedData]), so a
+/// changed header fails authentication like a changed chunk.
 @immutable
 class LibraryBackupHeader {
-  /// Creates a header.
+  /// Creates a header for the account with the hex public key [ownerPubkey],
+  /// which it stores only hashed with [ownerSalt].
+  ///
+  /// Throws [ArgumentError] when [ownerSalt] is not [backupOwnerSaltLength]
+  /// bytes.
   LibraryBackupHeader({
     required this.createdAt,
     required this.appVersion,
-    required this.ownerPubkey,
+    required String ownerPubkey,
+    required List<int> ownerSalt,
     required this.wrappedKey,
     required this.chunkSize,
     required List<int> noncePrefix,
     this.version = libraryBackupFormatVersion,
-  }) : noncePrefix = List.unmodifiable(noncePrefix),
+  }) : ownerSalt = List.unmodifiable(_checkedSalt(ownerSalt)),
+       ownerHash = ownerHashOf(ownerPubkey, ownerSalt),
+       noncePrefix = List.unmodifiable(noncePrefix),
        _storedBytes = null;
 
   LibraryBackupHeader._read({
     required this.createdAt,
     required this.appVersion,
-    required this.ownerPubkey,
+    required List<int> ownerSalt,
+    required this.ownerHash,
     required this.wrappedKey,
     required this.chunkSize,
     required List<int> noncePrefix,
     required this.version,
     required Uint8List storedBytes,
-  }) : noncePrefix = List.unmodifiable(noncePrefix),
+  }) : ownerSalt = List.unmodifiable(ownerSalt),
+       noncePrefix = List.unmodifiable(noncePrefix),
        _storedBytes = storedBytes;
 
   /// Parses the header [json] that followed [preamble].
@@ -113,9 +127,18 @@ class LibraryBackupHeader {
     if (noncePrefix.length != backupNoncePrefixLength) {
       throw const NotALibraryBackupException('nonce prefix length is wrong');
     }
-    final owner = field<String>('ownerPubkey');
-    if (!_hexPubkey.hasMatch(owner)) {
-      throw const NotALibraryBackupException('owner is not a hex pubkey');
+    final List<int> ownerSalt;
+    try {
+      ownerSalt = base64Decode(field<String>('ownerSalt'));
+    } on FormatException {
+      throw const NotALibraryBackupException('owner salt is not base64');
+    }
+    if (ownerSalt.length != backupOwnerSaltLength) {
+      throw const NotALibraryBackupException('owner salt length is wrong');
+    }
+    final ownerHash = field<String>('ownerHash');
+    if (!_hexSha256.hasMatch(ownerHash)) {
+      throw const NotALibraryBackupException('owner hash is not a SHA-256');
     }
     final wrappedKey = field<String>('wrappedKey');
     if (wrappedKey.isEmpty) {
@@ -124,7 +147,8 @@ class LibraryBackupHeader {
     return LibraryBackupHeader._read(
       createdAt: createdAt,
       appVersion: field<String>('appVersion'),
-      ownerPubkey: owner,
+      ownerSalt: ownerSalt,
+      ownerHash: ownerHash,
       wrappedKey: wrappedKey,
       chunkSize: chunkSize,
       noncePrefix: noncePrefix,
@@ -143,10 +167,16 @@ class LibraryBackupHeader {
   /// The app version that wrote it, for support.
   final String appVersion;
 
-  /// Hex public key of the account the backup belongs to.
-  final String ownerPubkey;
+  /// The random salt [ownerHash] was computed with, new for every backup so
+  /// that two backups of one account do not share a hash.
+  final List<int> ownerSalt;
 
-  /// The file key, encrypted to [ownerPubkey] by its own signer.
+  /// The SHA-256, as lower-case hex, of [ownerSalt] followed by the owner's
+  /// hex public key: only someone who already knows the key can tell whose
+  /// backup this is.
+  final String ownerHash;
+
+  /// The file key, encrypted to the owner by the owner's own signer.
   final String wrappedKey;
 
   /// Plaintext bytes per encrypted chunk.
@@ -161,13 +191,36 @@ class LibraryBackupHeader {
   /// The bytes this header was read from, when it was read from a file.
   final Uint8List? _storedBytes;
 
+  /// Whether the backup belongs to the account with the hex public key
+  /// [pubkey], in either case.
+  bool belongsTo(String pubkey) => ownerHashOf(pubkey, ownerSalt) == ownerHash;
+
+  /// The [ownerHash] of the account with the hex public key [pubkey] under
+  /// [salt].
+  static String ownerHashOf(String pubkey, List<int> salt) => sha256.convert([
+    ...salt,
+    ...utf8.encode(pubkey.toLowerCase()),
+  ]).toString();
+
+  static List<int> _checkedSalt(List<int> salt) {
+    if (salt.length != backupOwnerSaltLength) {
+      throw ArgumentError.value(
+        salt.length,
+        'ownerSalt',
+        'must be $backupOwnerSaltLength bytes',
+      );
+    }
+    return salt;
+  }
+
   /// The header as stored: magic, version, JSON length and JSON.
   Uint8List encode() {
     final json = utf8.encode(
       jsonEncode({
         'createdAt': createdAt.toUtc().toIso8601String(),
         'appVersion': appVersion,
-        'ownerPubkey': ownerPubkey,
+        'ownerSalt': base64Encode(ownerSalt),
+        'ownerHash': ownerHash,
         'wrappedKey': wrappedKey,
         'cipher': libraryBackupCipher,
         'chunkSize': chunkSize,
@@ -223,5 +276,5 @@ class LibraryBackupHeader {
     return length;
   }
 
-  static final RegExp _hexPubkey = RegExp(r'^[0-9a-f]{64}$');
+  static final RegExp _hexSha256 = RegExp(r'^[0-9a-f]{64}$');
 }

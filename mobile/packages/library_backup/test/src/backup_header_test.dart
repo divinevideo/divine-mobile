@@ -12,6 +12,7 @@ LibraryBackupHeader _header({int version = libraryBackupFormatVersion}) =>
       createdAt: DateTime.utc(2026, 12, 7, 10, 30),
       appVersion: '1.2.3+45',
       ownerPubkey: testOwner,
+      ownerSalt: testOwnerSalt,
       wrappedKey: 'wrapped-key',
       chunkSize: defaultBackupChunkSize,
       noncePrefix: const [1, 2, 3, 4, 5, 6, 7],
@@ -21,7 +22,8 @@ LibraryBackupHeader _header({int version = libraryBackupFormatVersion}) =>
 Map<String, Object?> _validJson() => {
   'createdAt': '2026-12-07T10:30:00.000Z',
   'appVersion': '1.2.3',
-  'ownerPubkey': testOwner,
+  'ownerSalt': base64Encode(testOwnerSalt),
+  'ownerHash': LibraryBackupHeader.ownerHashOf(testOwner, testOwnerSalt),
   'wrappedKey': 'wrapped-key',
   'cipher': libraryBackupCipher,
   'chunkSize': testChunkSize,
@@ -76,7 +78,8 @@ void main() {
 
         expect(parsed.createdAt, equals(DateTime.utc(2026, 12, 7, 10, 30)));
         expect(parsed.appVersion, equals('1.2.3+45'));
-        expect(parsed.ownerPubkey, equals(testOwner));
+        expect(parsed.ownerSalt, equals(testOwnerSalt));
+        expect(parsed.belongsTo(testOwner), isTrue);
         expect(parsed.wrappedKey, equals('wrapped-key'));
         expect(parsed.chunkSize, equals(defaultBackupChunkSize));
         expect(parsed.noncePrefix, equals(const [1, 2, 3, 4, 5, 6, 7]));
@@ -89,6 +92,7 @@ void main() {
           createdAt: DateTime.utc(2026, 12, 7, 10).toLocal(),
           appVersion: '1',
           ownerPubkey: testOwner,
+          ownerSalt: testOwnerSalt,
           wrappedKey: 'w',
           chunkSize: testChunkSize,
           noncePrefix: List<int>.filled(backupNoncePrefixLength, 0),
@@ -101,13 +105,54 @@ void main() {
       });
     });
 
+    group('owner', () {
+      test('recognises its owner in either case', () {
+        expect(_header().belongsTo(testOwner), isTrue);
+        expect(_header().belongsTo(testOwner.toUpperCase()), isTrue);
+      });
+
+      test('does not recognise another account', () {
+        expect(_header().belongsTo('4' * 64), isFalse);
+      });
+
+      test('stores the owner only as a hash', () {
+        final json = utf8.decode(
+          _header().encode().sublist(backupPreambleLength),
+        );
+
+        expect(json, isNot(contains(testOwner)));
+        expect(
+          json,
+          contains(LibraryBackupHeader.ownerHashOf(testOwner, testOwnerSalt)),
+        );
+      });
+
+      test('rejects a salt that is not 16 bytes', () {
+        expect(
+          () => LibraryBackupHeader(
+            createdAt: DateTime.utc(2026),
+            appVersion: '1',
+            ownerPubkey: testOwner,
+            ownerSalt: const [1, 2, 3],
+            wrappedKey: 'w',
+            chunkSize: testChunkSize,
+            noncePrefix: List<int>.filled(backupNoncePrefixLength, 0),
+          ),
+          throwsArgumentError,
+        );
+      });
+    });
+
     group('associatedData', () {
       test('hashes the header bytes exactly as they were stored', () {
         final json = utf8.encode(
           '{ "chunkSize": $testChunkSize, '
           '"cipher": "$libraryBackupCipher", '
           '"createdAt": "2026-12-07T10:30:00.000Z", "appVersion": "1", '
-          '"ownerPubkey": "$testOwner", "wrappedKey": "w", '
+          '"ownerSalt": "${base64Encode(testOwnerSalt)}", '
+          '"ownerHash": '
+          '"${LibraryBackupHeader.ownerHashOf(testOwner, testOwnerSalt)}", '
+          '"wrappedKey": "w", '
           '"noncePrefix": "${base64Encode(const [1, 2, 3, 4, 5, 6, 7])}" }',
         );
         final preamble = _preamble(length: json.length);
@@ -262,12 +307,29 @@ void main() {
         );
       });
 
-      test('rejects an owner that is not a lowercase hex pubkey', () {
-        for (final owner in ['npub1abc', 'A' * 64, '3' * 63]) {
+      test('rejects an owner salt that is not base64 or not 16 bytes', () {
+        expect(
+          () => _parse(_validJson()..['ownerSalt'] = '!!'),
+          throwsA(_notABackup('owner salt is not base64')),
+        );
+        expect(
+          () => _parse(
+            _validJson()..['ownerSalt'] = base64Encode(const [1, 2, 3]),
+          ),
+          throwsA(_notABackup('owner salt length')),
+        );
+      });
+
+      test('rejects an owner hash that is not a lowercase hex SHA-256', () {
+        for (final hash in [
+          'A' * 64,
+          '3' * 63,
+          testOwner.replaceRange(0, 1, 'g'),
+        ]) {
           expect(
-            () => _parse(_validJson()..['ownerPubkey'] = owner),
-            throwsA(_notABackup('owner')),
-            reason: owner,
+            () => _parse(_validJson()..['ownerHash'] = hash),
+            throwsA(_notABackup('owner hash')),
+            reason: hash,
           );
         }
       });

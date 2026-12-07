@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:library_backup/library_backup.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show NostrSigner, pubkeysEqual;
+import 'package:nostr_sdk/nostr_sdk.dart' show NostrSigner;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/draft_local_audio_extensions.dart';
 import 'package:openvine/models/clip_category.dart';
@@ -340,7 +340,7 @@ class LibraryBackupService {
   /// backup, and [LibraryBackupSignerException] when the signer does not
   /// unwrap the key.
   Future<String> unwrapKey(LibraryBackupHeader header) async {
-    if (!pubkeysEqual(header.ownerPubkey, ownerPubkey)) {
+    if (!header.belongsTo(ownerPubkey)) {
       throw const LibraryBackupWrongAccountException();
     }
     final String? key;

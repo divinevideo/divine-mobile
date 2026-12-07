@@ -37,7 +37,7 @@ void main() {
       test('reads every record in stored order', () async {
         final read = await readArchive(await _sampleArchive());
 
-        expect(read.header.ownerPubkey, equals(testOwner));
+        expect(read.header.belongsTo(testOwner), isTrue);
         expect(read.header.createdAt, equals(DateTime.utc(2026, 12, 7, 10)));
         expect(read.count, equals(3));
         expect(read.records, hasLength(3));
@@ -189,6 +189,7 @@ void main() {
           createdAt: DateTime.utc(2026),
           appVersion: '9.0.0',
           ownerPubkey: testOwner,
+          ownerSalt: testOwnerSalt,
           wrappedKey: 'w',
           chunkSize: testChunkSize,
           noncePrefix: List<int>.filled(backupNoncePrefixLength, 0),

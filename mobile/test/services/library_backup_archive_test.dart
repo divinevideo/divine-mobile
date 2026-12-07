@@ -112,7 +112,7 @@ void main() {
           File(archive).openRead(),
         );
 
-        expect(header.ownerPubkey, equals(_owner));
+        expect(header.belongsTo(_owner), isTrue);
         expect(header.wrappedKey, equals('wrapped'));
         expect(header.appVersion, equals('2.0.0'));
       });

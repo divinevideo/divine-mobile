@@ -47,16 +47,21 @@ class LibraryBackupWriter {
       );
     }
     final rng = random ?? Random.secure();
+    final noncePrefix = List<int>.generate(
+      backupNoncePrefixLength,
+      (_) => rng.nextInt(256),
+    );
     final header = LibraryBackupHeader(
       createdAt: now(),
       appVersion: appVersion,
       ownerPubkey: ownerPubkey,
-      wrappedKey: key.wrapped,
-      chunkSize: chunkSize,
-      noncePrefix: List<int>.generate(
-        backupNoncePrefixLength,
+      ownerSalt: List<int>.generate(
+        backupOwnerSaltLength,
         (_) => rng.nextInt(256),
       ),
+      wrappedKey: key.wrapped,
+      chunkSize: chunkSize,
+      noncePrefix: noncePrefix,
     );
     await sink(header.encode());
     return LibraryBackupWriter._(

@@ -979,6 +979,7 @@ void main() {
             createdAt: DateTime.utc(2026),
             appVersion: '1.0.0',
             ownerPubkey: owner,
+            ownerSalt: List<int>.filled(backupOwnerSaltLength, 1),
             wrappedKey: key.wrapped,
             chunkSize: defaultBackupChunkSize,
             noncePrefix: List<int>.filled(backupNoncePrefixLength, 0),
