@@ -80,6 +80,9 @@ class ModerationLabelService {
   final _tailReplayFloors = <String, int>{};
   bool _tailInReplay = false;
   DateTime? _tailReplayStartedAt;
+  // The subscription's `since`: until the tail catches up, anything at or
+  // above it is a matching stored event and is admitted.
+  int _tailRequestedSince = 0;
 
   void _watchPreviewRelays() {
     if (_disposed || _previewRelaySubscription != null) return;
@@ -706,6 +709,7 @@ class ModerationLabelService {
     final since = authors
         .map((pubkey) => _tailReplayFloor(_tailWatermark[pubkey]!))
         .reduce((oldest, value) => value < oldest ? value : oldest);
+    _tailRequestedSince = since;
     _tailInReplay = false;
     _snapshotTailReplayFloors();
     _tailActive = true;
@@ -758,7 +762,9 @@ class ModerationLabelService {
     final watermark = _tailWatermark[event.pubkey];
     if (watermark == null || !_tailAuthors.contains(event.pubkey)) return;
     _expireStaleTailReplay();
-    if (event.createdAt < _tailAdmissionFloor(event.pubkey, watermark)) {
+    final floor = _tailAdmissionFloor(event.pubkey, watermark);
+    if (event.createdAt < floor &&
+        (_tailCaughtUp || event.createdAt < _tailRequestedSince)) {
       return;
     }
     if (event.createdAt > watermark) {

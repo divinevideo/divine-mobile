@@ -405,6 +405,35 @@ void main() {
       },
     );
 
+    test('a same-stream replay keeps a warning at or above the requested '
+        'since', () async {
+      final testTime = DateTime.utc(2026, 12, 8);
+      await withClock(Clock(() => testTime), () async {
+        await service.initialize();
+        completeTail();
+        final opened = testTime.millisecondsSinceEpoch ~/ 1000;
+        tails.last.add(
+          _Label(eventId: '11' * 32, stamp: opened + 1200, value: 'spoiler'),
+        );
+        await pumpEventQueue();
+
+        starts.last();
+        tails.last.add(
+          _Label(eventId: '22' * 32, stamp: opened + 600, value: 'nudity'),
+        );
+        await pumpEventQueue();
+        ends.last(const StoredEventsEnd(deliveredEventCount: 2));
+        await pumpEventQueue();
+
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue),
+          containsAll(['spoiler', 'nudity']),
+        );
+      });
+    });
+
     test('requires the full confirmed intended followed-labeler set', () async {
       await service.initialize();
       completeTail();
