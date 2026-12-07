@@ -344,6 +344,57 @@ void main() {
       },
     );
 
+    test(
+      'a same-account stop during publish still reports the delivered file',
+      () async {
+        publishGate = Completer<void>();
+        final sending = repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+        );
+        await publishEntered.future;
+        // A provider rebuild stops this repository for the same account.
+        await repository.stopListening();
+        publishGate!.complete();
+        final result = await sending;
+
+        expect(published, hasLength(1));
+        expect(result.success, isTrue);
+        expect(result.rumorEventId, isNotNull);
+        // The stopped session still writes nothing; the self-copy brings the
+        // message back to the next session.
+        expect(await db.select(db.directMessages).get(), isEmpty);
+      },
+    );
+
+    test(
+      'a same-account stop without a published self-copy keeps the failure',
+      () async {
+        when(
+          () => client.publishEvent(
+            any(),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((_) async => const PublishFailed());
+        publishGate = Completer<void>();
+        final sending = repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+        );
+        await publishEntered.future;
+        await repository.stopListening();
+        publishGate!.complete();
+        final result = await sending;
+
+        // Nothing brings this message back, so the result invites the retry
+        // that stores it.
+        expect(published, hasLength(1));
+        expect(result.success, isFalse);
+      },
+    );
+
     test('rejects a retained rumor outside the original file scope', () async {
       Event? original;
       final result = await repository.sendFileMessage(

@@ -12685,6 +12685,12 @@ class DmRepository {
   /// tags and timestamp stay identical even after consent or tickets change.
   /// A retained rumor must match this account, recipient and file metadata.
   ///
+  /// If this repository stops or changes account before the file is
+  /// published, nothing is published and the result is a failure. If it stops
+  /// after the publish, nothing is stored locally and the result is the
+  /// publish's own, unless no self-copy was published to bring the message
+  /// back: then it is a failure, so a retry stores the file.
+  ///
   /// Throws [StateError] if the repository has not been initialized.
   /// Throws [ArgumentError] if [recipientPubkey] is invalid or required
   /// metadata is missing.
@@ -12840,7 +12846,18 @@ class DmRepository {
             }
           : null,
     );
-    if (ended()) return accountChanged;
+    // The file is on the relays now. A stop of this repository for the same
+    // account still skips the local copy, which a published self-copy brings
+    // back, so the delivery is reported rather than a failure its sender would
+    // resend. Without a self-copy the failure stays: its retry stores the file.
+    NIP17SendResult endedAfterPublish() {
+      if (_userPubkey != owner) return accountChanged;
+      return result.success && result.selfWrapPublished != true
+          ? accountChanged
+          : result;
+    }
+
+    if (ended()) return endedAfterPublish();
     // A file send has no queue to retry it, so only a delivered wrap's
     // request is worth keeping.
     final request = armed;
@@ -12855,7 +12872,7 @@ class DmRepository {
       );
     }
 
-    if (ended()) return accountChanged;
+    if (ended()) return endedAfterPublish();
     if (result.success) {
       final participants = [owner, recipient]..sort();
       final conversationId = computeConversationId(participants);
@@ -12915,9 +12932,9 @@ class DmRepository {
           requireCurrentSession();
         });
       } on _FileSendSessionEnded {
-        return accountChanged;
+        return endedAfterPublish();
       }
-      if (ended()) return accountChanged;
+      if (ended()) return endedAfterPublish();
       _settleNotifyDetached(owner, result.messageEventId);
     }
 
