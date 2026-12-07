@@ -65,6 +65,7 @@ import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/services/view_event_retry_service.dart';
 import 'package:openvine/utils/local_content_owner.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
+import 'package:openvine/utils/recap_share_cache.dart';
 import 'package:openvine/utils/relay_connected_transitions.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -1274,6 +1275,11 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
   runProviderDetached(
     ref.read(gallerySaveServiceProvider).deleteLeftoverCopies(),
     'remove copies a gallery save the app did not finish left behind',
+    logName: 'UserDataCleanup',
+  );
+  runProviderDetached(
+    pruneRecapShareCache(),
+    'remove expired recap share exports',
     logName: 'UserDataCleanup',
   );
 

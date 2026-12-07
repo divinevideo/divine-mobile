@@ -1,0 +1,61 @@
+# Deliver a creator recap
+
+The delivery tool takes a finished **2026 in Loops** MP4. It encrypts a copy
+for the recipient, uploads the ciphertext to `media.divine.video`, and sends
+a NIP-17 video attachment from Divine HQ. Once an inbox relay acknowledges
+the message, the tool requests the standard private DM push. Tapping that
+push takes the creator to the message in Divine. The native DM player plays
+the full file and lets the creator share the decrypted MP4.
+
+The approved generation job supplies a delivery manifest. Bind the MP4's hash
+to its creator at render time. Fill the relay lists from verified NIP-17 inbox
+resolution for the creator and Divine HQ. Set `dmEligible` to true only after
+the creator passes Divine's DM eligibility rules, including protected-minor
+restrictions. The tool requires all of these fields and checks the hash before
+it can send. An unreadable inbox holds the delivery.
+
+```json
+{
+  "edition": 2026,
+  "recipient": "<creator npub or full hex public key>",
+  "videoSha256": "<SHA-256 of the finished MP4>",
+  "dmEligible": true,
+  "recipientInbox": ["wss://creator-inbox.example/"],
+  "senderInbox": ["wss://sender-inbox.example/"]
+}
+```
+
+From `mobile/`, using Node 22 or later and `ffprobe`:
+
+```sh
+npm ci --ignore-scripts
+node --test tools/recap_delivery/delivery.test.mjs
+node tools/recap_delivery/send.mjs \
+  --file "$RECAP_OUTPUT_MP4" \
+  --manifest "$RECAP_DELIVERY_MANIFEST" \
+  --job "$RECAP_PRIVATE_JOB_DIR"
+```
+
+This validates the MP4 locally. Use an H.264 MP4 with AAC audio, up to 89
+seconds and 100 MiB. The live send adds `--deliver` and needs the approved
+Divine HQ signer and the private push hook in the job's secret environment.
+
+- `RECAP_SIGNER_BUNKER` authorizes Divine HQ NIP-46 signing of seals and
+  Blossom authorization events, and NIP-44 encryption.
+- `RECAP_SIGNER_CLIENT_KEY_HEX` is that connection’s authorized client key.
+- `RECAP_PUSH_ORIGIN` is the approved internal push service origin.
+- `RECAP_PUSH_TOKEN` is the bearer token for the internal DM hook.
+
+The push service must support the `creator_recap` message class and the
+recipient needs a compatible app with DM alerts enabled. A successful push
+request means the service processed it. Device delivery depends on the
+account's settings and the normal push limits. The DM is available in the
+inbox independently of the push.
+
+Give each recipient and recap edition one job directory in private persistent
+storage. Retry with the same recipient, MP4, and directory. Refresh verified
+inbox destinations for unfinished relay publishes if the recipient changes
+relays. The directory keeps the
+ciphertext, signed gift wraps, and progress markers so retries use the same
+blob and message IDs. The push service deduplicates by recipient wrap ID.
+Keep job directories and rendered MP4s outside the source tree.

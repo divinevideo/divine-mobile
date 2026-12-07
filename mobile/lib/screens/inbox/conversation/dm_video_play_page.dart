@@ -17,6 +17,10 @@ import 'package:openvine/providers/permissions_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_clip_save_scope.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/recap_share_cache.dart';
+import 'package:openvine/utils/share_position_origin.dart';
+import 'package:openvine/utils/share_sheet.dart';
+import 'package:path/path.dart' as path;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Plays a received encrypted video DM.
@@ -98,6 +102,7 @@ class DmVideoPlayView extends StatelessWidget {
     final status = context.select(
       (DmVideoPlaybackCubit cubit) => cubit.state.status,
     );
+    final isCreatorRecap = context.read<DmVideoPlaybackCubit>().isCreatorRecap;
     return BlocListener<DmVideoPlaybackCubit, DmVideoPlaybackState>(
       listenWhen: (previous, current) =>
           previous.saveStatus != current.saveStatus,
@@ -108,6 +113,8 @@ class DmVideoPlayView extends StatelessWidget {
           backgroundColor: VineTheme.transparent,
           foregroundColor: VineTheme.whiteText,
           actions: [
+            if (status == DmVideoPlaybackStatus.ready && isCreatorRecap)
+              const _ShareRecapButton(),
             if (status == DmVideoPlaybackStatus.ready)
               _SaveButton(canAddToClips: canAddToClips),
           ],
@@ -144,6 +151,72 @@ class DmVideoPlayView extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(DivineSnackbarContainer.snackBar(message, error: isError));
+  }
+}
+
+class _ShareRecapButton extends StatefulWidget {
+  const _ShareRecapButton();
+
+  @override
+  State<_ShareRecapButton> createState() => _ShareRecapButtonState();
+}
+
+class _ShareRecapButtonState extends State<_ShareRecapButton> {
+  bool _sharing = false;
+
+  @override
+  Widget build(BuildContext context) => DivineIconButton(
+    icon: DivineIconName.shareFat,
+    type: DivineIconButtonType.ghostOverMedia,
+    size: DivineIconButtonSize.small,
+    onPressed: _sharing ? null : () => unawaited(_share()),
+    semanticLabel: context.l10n.shareVideoLabel,
+  );
+
+  Future<void> _share() async {
+    final playback = context.read<DmVideoPlaybackCubit>();
+    final anchor = shareAnchorForContext(context);
+    setState(() => _sharing = true);
+    try {
+      await playback.withRecapFile((video) async {
+        final directory = await createRecapShareDirectory();
+        var handedOff = false;
+        try {
+          // Share targets may receive a copy addressed by its basename.
+          // Use the temp directory's nonce, never the original message ID.
+          final filename = 'Divine-recap-${path.basename(directory.path)}.mp4';
+          final file = await video.copy(path.join(directory.path, filename));
+          if (!mounted || playback.isClosed) return;
+
+          // A platform can return when the destination is chosen, before it
+          // reads the file. Leave the export in the cache for that handoff.
+          handedOff = true;
+          final result = await showShareSheetAtOrigin(
+            ShareParams(files: [XFile(file.path, mimeType: 'video/mp4')]),
+            sharePositionOrigin: anchor,
+          );
+          handedOff = result.status != ShareResultStatus.dismissed;
+        } finally {
+          if (!handedOff) await directory.delete(recursive: true);
+        }
+      });
+    } on Object catch (error) {
+      Log.warning(
+        'Recap share failed',
+        name: 'DmVideoPlayPage',
+        category: LogCategory.video,
+        error: error.runtimeType,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.shareActionFailed,
+          error: true,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
   }
 }
 
