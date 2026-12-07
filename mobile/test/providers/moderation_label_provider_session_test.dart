@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -90,7 +91,7 @@ void main() {
       await pumpEventQueue();
 
       verifyNever(
-        () => nostrClient.queryEventsDetailed(
+        () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
@@ -108,18 +109,24 @@ void main() {
       when(() => nostrClient.hasKeys).thenReturn(true);
       when(() => nostrClient.publicKey).thenReturn(testPubkey);
       when(
-        () => nostrClient.queryEventsDetailed(
+        () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
       ).thenAnswer(
-        (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        (_) async => const QueryResult(
+          events: [],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
       );
       when(
         () => nostrClient.subscribe(
           any(),
           subscriptionId: any(named: 'subscriptionId'),
           onEose: any(named: 'onEose'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
         ),
       ).thenAnswer((_) => labelTail.stream);
       when(() => followRepository.followingPubkeys).thenReturn(const []);
@@ -141,7 +148,7 @@ void main() {
       await pumpEventQueue();
 
       verify(
-        () => nostrClient.queryEventsDetailed(
+        () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
         ),
@@ -170,13 +177,13 @@ void main() {
         await pumpEventQueue();
 
         verifyNever(
-          () => activeClient.queryEventsDetailed(
+          () => activeClient.readEvents(
             any(),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),
         );
         verifyNever(
-          () => staleReadyClient.queryEventsDetailed(
+          () => staleReadyClient.readEvents(
             any(),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
           ),

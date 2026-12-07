@@ -1,12 +1,8 @@
 // ABOUTME: Resolves discovery preview warnings without changing feed policy.
 // ABOUTME: Server and personal trusted labels both honor Show/Warn/Hide.
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/find_people_preview_decision.dart';
 import 'package:openvine/services/content_filter_service.dart';
-
-typedef FindPeoplePreviewDecision = ({
-  ContentFilterPreference preference,
-  List<String> warnLabels,
-});
 
 FindPeoplePreviewDecision evaluateFindPeoplePreviewLabels({
   required Iterable<String> creatorLabels,

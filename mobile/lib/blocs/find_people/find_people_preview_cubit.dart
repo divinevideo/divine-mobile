@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/models/find_people_preview_decision.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/find_people_preview_policy.dart';
 import 'package:openvine/services/moderation_label_service.dart';
