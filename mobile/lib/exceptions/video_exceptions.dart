@@ -81,6 +81,20 @@ class PollPublishException implements Exception {
   String toString() => 'PollPublishException: $message';
 }
 
+/// A full-length video no longer matches its authorized upload.
+class VideoPublishIdentityException implements Exception {
+  const VideoPublishIdentityException.inactiveOwner()
+    : reason = 'The upload owner is no longer the active account.';
+
+  const VideoPublishIdentityException.signedCoordinateMismatch()
+    : reason = 'The signed event does not match the requested video.';
+
+  final String reason;
+
+  @override
+  String toString() => 'VideoPublishIdentityException: $reason';
+}
+
 /// The authoritative Divine publish surface rejected the signed-in account.
 class AccountRestrictedPublishException implements Exception {
   const AccountRestrictedPublishException({
