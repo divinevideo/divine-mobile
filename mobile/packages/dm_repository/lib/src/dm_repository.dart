@@ -838,6 +838,12 @@ class DmRepository {
   /// What a failed handoff row records. Never the error itself: it could
   /// quote the rumor, and the rumor carries the ticket.
   static const String _handoffFailedError = 'ticket handoff not delivered';
+
+  /// The soonest a planned handoff rerun fires. Handoffs fall due hours or
+  /// days apart, so the wait costs nothing, while it gathers contacts due
+  /// seconds apart into one run and stops the rerun timer starting the
+  /// planner more than once a minute, whatever the ticket store's clock does.
+  static const Duration _minHandoffRerunDelay = Duration(minutes: 1);
   final ConversationsDao _conversationsDao;
 
   /// Optional DAO for the durable outgoing-DM queue. When provided,
@@ -15068,7 +15074,8 @@ class DmRepository {
   }
 
   /// Runs [handOffTickets] again at [dueAt], a Unix second on the ticket
-  /// store's clock, while triggers are running.
+  /// store's clock, but no sooner than [_minHandoffRerunDelay] from now,
+  /// while triggers are running.
   ///
   /// A plan that is not [complete] left part of the answer unknown, so it
   /// cannot say a rerun planned earlier is no longer needed: that one is
@@ -15090,7 +15097,12 @@ class DmRepository {
     _handoffTimer = null;
     _handoffTimerDueAt = null;
     if (dueAt == null || tickets == null || _handoffTriggers == null) return;
-    final delay = Duration(seconds: max(60, dueAt - tickets.nowSeconds()));
+    final delay = Duration(
+      seconds: max(
+        _minHandoffRerunDelay.inSeconds,
+        dueAt - tickets.nowSeconds(),
+      ),
+    );
     _handoffTimerDueAt = dueAt;
     _handoffTimer = Timer(delay, () {
       _handoffTimer = null;
