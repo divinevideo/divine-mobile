@@ -655,8 +655,8 @@ class PushNotificationService {
           final eventActive = _hashList(decoded['dmTicketHashes']);
           if (eventRevoked == null || eventActive == null) return null;
           fields = (
-            active: decoded.containsKey('dmTicketHashes') ? eventActive : null,
-            revoked: decoded.containsKey('dmTicketRevokedHashes')
+            active: decoded['dmTicketHashes'] != null ? eventActive : null,
+            revoked: decoded['dmTicketRevokedHashes'] != null
                 ? eventRevoked
                 : null,
           );

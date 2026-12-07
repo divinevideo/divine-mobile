@@ -1713,6 +1713,42 @@ void main() {
           },
         );
 
+        for (final nullField in ['dmTicketHashes', 'dmTicketRevokedHashes']) {
+          test('treats JSON null in $nullField as an omitted field', () async {
+            answerQuery([
+              published('older-tickets', 200),
+              published('newer', 300),
+            ]);
+            decrypts(
+              'older-tickets',
+              '{"dmTicketHashes":["h-old"],"dmTicketRevokedHashes":["t-old"]}',
+            );
+            decrypts(
+              'newer',
+              jsonEncode({
+                'dmTicketHashes': ['h-new'],
+                'dmTicketRevokedHashes': ['t-new'],
+                nullField: null,
+              }),
+            );
+            final service = buildService();
+
+            for (var read = 0; read < 2; read++) {
+              final state = await service.fetchPublishedTicketState();
+
+              expect(state, isNotNull);
+              expect(
+                state!.active,
+                nullField == 'dmTicketHashes' ? {'h-old'} : {'h-new'},
+              );
+              expect(
+                state.latestRevoked,
+                nullField == 'dmTicketRevokedHashes' ? {'t-old'} : {'t-new'},
+              );
+            }
+          });
+        }
+
         test('reports nothing found when nothing was published', () async {
           answerQuery(const []);
 

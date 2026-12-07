@@ -459,13 +459,15 @@ class DmTicketRegistration {
 /// preferences themselves.
 const maxPublishedTicketHashes = 2400;
 
+/// The push service accepts at most this many active hashes per account.
+const maxPublishedActiveTicketHashes = 2000;
+
 /// [active] and [revoked], each newest first, cut to [cap] hashes together.
 ///
-/// The oldest revoked hashes go first; an active hash is never dropped to
-/// make room for a revoked one. When the active hashes alone exceed [cap],
-/// the newest [cap] of them are kept, no revoked hash is, and `overflow`
-/// counts the active hashes left out. Every device applies the same rule to
-/// the same newest-first lists, so they agree on what is dropped.
+/// Active hashes are first limited to the server's active-hash limit (or
+/// [cap], if smaller). Revocations fill the remaining space, newest first.
+/// `overflow` counts active hashes left out. Every device applies the same
+/// rule to the same newest-first lists, so they agree on what is dropped.
 @visibleForTesting
 ({List<String> active, List<String> revoked, int overflow})
 capPublishedTicketHashes({
@@ -474,17 +476,17 @@ capPublishedTicketHashes({
   int cap = maxPublishedTicketHashes,
 }) {
   final activeList = active.toList();
-  if (activeList.length >= cap) {
-    return (
-      active: activeList.take(cap).toList(),
-      revoked: const <String>[],
-      overflow: activeList.length - cap,
-    );
-  }
+  final keptActive = activeList
+      .take(
+        cap < maxPublishedActiveTicketHashes
+            ? cap
+            : maxPublishedActiveTicketHashes,
+      )
+      .toList();
   return (
-    active: activeList,
-    revoked: revoked.take(cap - activeList.length).toList(),
-    overflow: 0,
+    active: keptActive,
+    revoked: revoked.take(cap - keptActive.length).toList(),
+    overflow: activeList.length - keptActive.length,
   );
 }
 

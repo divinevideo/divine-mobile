@@ -1416,6 +1416,20 @@ void main() {
     });
 
     group('capPublishedTicketHashes', () {
+      test('reserves space for revocations above the server active limit', () {
+        final active = List.generate(2400, (index) => 'active-$index');
+        final revoked = List.generate(400, (index) => 'revoked-$index');
+
+        final capped = capPublishedTicketHashes(
+          active: active,
+          revoked: revoked,
+        );
+
+        expect(capped.active, active.take(2000).toList());
+        expect(capped.revoked, revoked);
+        expect(capped.overflow, 400);
+      });
+
       test('keeps everything under the cap', () {
         final capped = capPublishedTicketHashes(
           active: ['a1', 'a2'],
