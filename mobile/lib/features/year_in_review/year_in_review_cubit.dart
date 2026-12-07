@@ -91,7 +91,13 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ),
     );
     try {
-      final rendered = await _render(await _withBundledSoundCredits(request));
+      var prepared = request;
+      if (request.clips.any(_needsBundledCredit)) {
+        prepared = await _withBundledSoundCredits(request);
+        // Nothing is rendering yet, so close() had nothing to cancel.
+        if (_closing) return;
+      }
+      final rendered = await _render(prepared);
       if (_closing) {
         await _remove(rendered.file);
         return;
@@ -112,19 +118,21 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     }
   }
 
+  static bool _needsBundledCredit(YearInReviewRenderClip clip) =>
+      clip.includeAudio && clip.bundledSoundId != null;
+
   /// Adds the credit of each app sound an audible clip references. A failed
   /// manifest read throws, so the render fails visibly instead of exporting
   /// the sound without its credit.
   Future<YearInReviewRenderRequest> _withBundledSoundCredits(
     YearInReviewRenderRequest request,
   ) async {
-    bool needsCredit(YearInReviewRenderClip clip) =>
-        clip.includeAudio && clip.bundledSoundId != null;
-    if (!request.clips.any(needsCredit)) return request;
     final sounds = await _loadManifestSounds();
     return request.withClips([
       for (final clip in request.clips)
-        switch (needsCredit(clip) ? sounds[clip.bundledSoundId] : null) {
+        switch (_needsBundledCredit(clip)
+            ? sounds[clip.bundledSoundId]
+            : null) {
           final sound? => clip.withSoundCredits(
             withBundledSoundCredit(clip.soundCredits, sound),
           ),
