@@ -579,12 +579,14 @@ void main() {
           selfCopy(ticketA, to: forger),
           outgoing: false,
         );
-        // Claims an outgoing direction for someone else's rumor.
+        // Claims an outgoing direction for someone else's rumor to a third
+        // party, so only the author check stands between it and an issued
+        // ticket for that party.
         await subject.ingestRumor(
           owner,
           rumor(
             author: forger,
-            recipients: [owner],
+            recipients: [peer],
             extraTags: [
               ['dm_push_ticket', ticketB],
             ],
