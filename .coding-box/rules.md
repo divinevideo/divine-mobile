@@ -8,7 +8,7 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 - Every new Dart file (`.dart`) and shell script (`.sh`) must start with two `// ABOUTME:` (or `# ABOUTME:`) header lines describing what the file does.
 
 ## Testing & Coverage Gates
-- **`mobile/packages/divine_ui` enforces 100% line coverage** (`package_coverage_floors.txt`) and `bloc_lint` in `Divine UI CI`. Every added or modified branch in `divine_ui` must have unit/widget tests covering 100% of executable lines.
+- Every package listed at 100 in `mobile/scripts/baseline/package_coverage_floors.txt`, `divine_ui` included, gates line coverage at 100% in its own CI, and the box does not measure coverage. Cover every line you add or change in those packages with a test that can fail; a line that is truly unreachable takes a justified `// coverage:ignore-line` instead of a test written only to turn it green. `divine_ui` also runs `bloc_lint` in `Divine UI CI`.
 - Run package tests with `--no-pub --test-randomize-ordering-seed random`.
 - Run app tests under `mobile/` with `--no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random`.
 - The box runs tests only for `mobile/packages/divine_ui`, the apps feature (see `mobile-apps-test` in `.coding-box.json`) and `mobile/test/l10n`. Run every other test file you add or change yourself with the flags above: app tests from `mobile/`, package tests from the package's directory.
