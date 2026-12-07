@@ -2950,6 +2950,227 @@ void main() {
     const peer =
         '0000000000000000000000000000000000000000000000000000000000000002';
 
+    test(
+      'a failed journal write keeps the stored block unavailable for DM grants',
+      () async {
+        final prefs = _MockSharedPreferences();
+        when(() => prefs.getString(any())).thenReturn(null);
+        when(
+          () => prefs.getString('blocklist_active_pubkey'),
+        ).thenReturn(owner);
+        when(() => prefs.setString(any(), any())).thenAnswer((_) async => true);
+        when(
+          () => prefs.setString(
+            ContentBlocklistRepository.moderationJournalKey(owner),
+            any(),
+          ),
+        ).thenAnswer((_) async => false);
+        var revocations = 0;
+        final service = ContentBlocklistRepository(
+          prefs: prefs,
+          knownIssuedHashes: (_, _) async => {},
+          onDmPeersHidden: (_, _, _, _) async {
+            revocations++;
+          },
+        );
+        addTearDown(service.dispose);
+        await expectLater(service.blockUser(peer), throwsStateError);
+        expect(service.isBlocked(peer), isTrue);
+        expect(service.dmHiddenPubkeysForAccount(owner), isNull);
+        expect(revocations, 0);
+        verify(
+          () =>
+              prefs.setString('blocked_users_list.$owner', jsonEncode([peer])),
+        ).called(1);
+      },
+    );
+
+    test(
+      'a second hide failing during the first commit keeps both blocks pending',
+      () async {
+        final second = '3' * 64;
+        SharedPreferences.setMockInitialValues({
+          'blocklist_active_pubkey': owner,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final first = Completer<void>();
+        final service = ContentBlocklistRepository(
+          prefs: prefs,
+          onDmPeersHidden: (_, peers, _, _) async {
+            if (peers.contains(peer)) {
+              await first.future;
+            } else {
+              throw StateError('storage unavailable');
+            }
+          },
+        );
+        addTearDown(service.dispose);
+        final original = service.blockUser(peer);
+        final overlapping = service.blockUser(second);
+        first.complete();
+        expect(await original, isFalse);
+        expect(await overlapping, isFalse);
+        expect(service.dmHiddenPubkeysForAccount(owner), isNull);
+        expect(service.isBlocked(peer), isTrue);
+        expect(service.isBlocked(second), isTrue);
+      },
+    );
+
+    test('an undated cached hide retries only its original known hashes '
+        'after restart', () async {
+      SharedPreferences.setMockInitialValues({
+        'blocklist_active_pubkey': owner,
+        'blocked_users_list.$owner': jsonEncode([peer]),
+      });
+      final prefs = await SharedPreferences.getInstance();
+      var available = false;
+      var knownReads = 0;
+      final commits = <(int?, Set<String>)>[];
+      ContentBlocklistRepository open() => ContentBlocklistRepository(
+        prefs: prefs,
+        knownIssuedHashes: (account, target) async {
+          expect((account, target), (owner, peer));
+          knownReads++;
+          return {if (available) 'later' else 'original'};
+        },
+        onDmPeersHidden: (account, targets, at, known) async {
+          expect((account, targets.single), (owner, peer));
+          commits.add((at, known));
+          if (!available) throw StateError('test storage unavailable');
+        },
+      );
+      final first = open();
+      await pumpEventQueue();
+      expect(first.dmHiddenPubkeysForAccount(owner), isNull);
+      expect(commits.single.$1, isNull);
+      expect(commits.single.$2, {'original'});
+      first.dispose();
+      available = true;
+      final recovered = open();
+      await pumpEventQueue();
+      expect(recovered.dmHiddenPubkeysForAccount(owner), {peer});
+      expect(knownReads, 1);
+      expect(commits.last.$2, {'original'});
+      recovered.dispose();
+      final restored = open();
+      addTearDown(restored.dispose);
+      expect(restored.dmHiddenPubkeysForAccount(owner), {peer});
+      expect(commits, hasLength(2));
+      await restored.clearRuntimeBlocks();
+      expect(
+        prefs.containsKey(
+          ContentBlocklistRepository.moderationJournalKey(owner),
+        ),
+        isFalse,
+      );
+    });
+
+    test(
+      'a signed mute survives restart while its ticket write fails',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'blocklist_active_pubkey': owner,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        var available = false;
+        final timestamps = <int?>[];
+        ContentBlocklistRepository open() => ContentBlocklistRepository(
+          prefs: prefs,
+          knownIssuedHashes: (_, _) async =>
+              fail('signed edge uses its own time'),
+          onDmPeersHidden: (_, _, at, _) async {
+            timestamps.add(at);
+            if (!available) throw StateError('test storage unavailable');
+          },
+        );
+        final first = open();
+        final relay = StreamController<Event>.broadcast(sync: true);
+        addTearDown(relay.close);
+        final client = _MockNostrClient();
+        when(() => client.subscribe(any())).thenAnswer((_) => relay.stream);
+        await first.syncMuteListsInBackground(client, owner);
+        relay.add(
+          Event(
+            owner,
+            10000,
+            [
+              ['p', peer],
+            ],
+            '',
+            createdAt: 100,
+          ),
+        );
+        await pumpEventQueue();
+        expect(first.dmHiddenPubkeysForAccount(owner), isNull);
+        first.dispose();
+        available = true;
+        final restored = open();
+        addTearDown(restored.dispose);
+        await pumpEventQueue();
+        expect(restored.isMutedByUs(peer), isTrue);
+        expect(restored.dmHiddenPubkeysForAccount(owner), {peer});
+        expect(timestamps.toSet(), {100});
+      },
+    );
+
+    test(
+      'each signed re-hide keeps its own time while an earlier edge waits',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'blocklist_active_pubkey': owner,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final firstCommit = Completer<void>();
+        final commits = <int?>[];
+        final service = ContentBlocklistRepository(
+          prefs: prefs,
+          knownIssuedHashes: (_, _) async =>
+              fail('signed replay must use its dated evidence'),
+          onDmPeersHidden: (_, peers, at, known) async {
+            expect(peers, {peer});
+            expect(known, isEmpty);
+            commits.add(at);
+            if (at == 100) await firstCommit.future;
+          },
+        );
+        addTearDown(service.dispose);
+        final relay = StreamController<Event>.broadcast(sync: true);
+        addTearDown(relay.close);
+        final client = _MockNostrClient();
+        when(() => client.subscribe(any())).thenAnswer((_) => relay.stream);
+        await service.syncMuteListsInBackground(client, owner);
+        void emit(int at, {required bool hidden}) => relay.add(
+          Event(
+            owner,
+            10000,
+            [
+              if (hidden) ['p', peer],
+            ],
+            '',
+            createdAt: at,
+          ),
+        );
+        emit(100, hidden: true);
+        emit(150, hidden: false);
+        emit(200, hidden: true);
+        emit(210, hidden: true);
+        await pumpEventQueue();
+        expect(commits, [100, 200]);
+        expect(service.dmHiddenPubkeysForAccount(owner), isNull);
+        firstCommit.complete();
+        await pumpEventQueue();
+        expect(service.dmHiddenPubkeysForAccount(owner), {peer});
+        emit(220, hidden: false);
+        await pumpEventQueue();
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(owner),
+          ),
+          isFalse,
+        );
+      },
+    );
+
     test('first adoption migrates a recovered legacy block only after '
         'its single revocation commits', () async {
       SharedPreferences.setMockInitialValues({});
@@ -2958,7 +3179,7 @@ void main() {
       final captured = <(String, Set<String>)>[];
       final service = ContentBlocklistRepository(
         prefs: prefs,
-        onDmPeersHidden: (account, peers) {
+        onDmPeersHidden: (account, peers, _, _) {
           captured.add((account, peers));
           return commit.future;
         },
@@ -2998,7 +3219,7 @@ void main() {
       final commit = Completer<void>();
       final service = ContentBlocklistRepository(
         prefs: prefs,
-        onDmPeersHidden: (account, peers) async {
+        onDmPeersHidden: (account, peers, _, _) async {
           if (account == owner) await commit.future;
         },
       );
@@ -3019,14 +3240,14 @@ void main() {
       );
     });
 
-    test('a relay echo retries a failed revocation before saving an '
+    test('a relay echo retries a failed revocation for a persisted '
         'unchanged mute list', () async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       var attempts = 0;
       final service = ContentBlocklistRepository(
         prefs: prefs,
-        onDmPeersHidden: (account, peers) async {
+        onDmPeersHidden: (account, peers, _, _) async {
           if (++attempts == 1) throw StateError('test storage unavailable');
         },
       );
@@ -3048,7 +3269,7 @@ void main() {
       relay.add(mute);
       await pumpEventQueue();
       expect(service.dmHiddenPubkeysForAccount(owner), isNull);
-      expect(prefs.getString('muted_users_list.$owner'), isNull);
+      expect(prefs.getString('muted_users_list.$owner'), jsonEncode([peer]));
       relay.add(mute);
       await pumpEventQueue();
       expect(attempts, 2);
@@ -3067,7 +3288,7 @@ void main() {
         final captures = <(String, Set<String>)>[];
         final service = ContentBlocklistRepository(
           prefs: prefs,
-          onDmPeersHidden: (account, peers) {
+          onDmPeersHidden: (account, peers, _, _) {
             captures.add((account, peers));
             return commit.future;
           },
@@ -3081,7 +3302,10 @@ void main() {
         expect(() => captures.single.$2.clear(), throwsUnsupportedError);
         expect(service.dmHiddenPubkeysForAccount(owner), isNull);
         expect(service.shouldFilterFromDms(peer), isTrue);
-        expect(prefs.getString('blocked_users_list.$owner'), isNull);
+        expect(
+          prefs.getString('blocked_users_list.$owner'),
+          jsonEncode([peer]),
+        );
         commit.complete();
         await Future.wait([blocking, unblocking]);
         expect(service.dmHiddenPubkeysForAccount(owner), isEmpty);
@@ -3101,7 +3325,7 @@ void main() {
         var available = false;
         final service = ContentBlocklistRepository(
           prefs: prefs,
-          onDmPeersHidden: (account, peers) async {
+          onDmPeersHidden: (account, peers, _, _) async {
             expect(account, owner);
             expect(peers, {peer});
             attempts++;
@@ -3131,7 +3355,7 @@ void main() {
         final commit = Completer<void>();
         final captured = <(String, Set<String>)>[];
         final service = ContentBlocklistRepository(
-          onDmPeersHidden: (account, peers) {
+          onDmPeersHidden: (account, peers, _, _) {
             captured.add((account, peers));
             return commit.future;
           },
@@ -5587,7 +5811,7 @@ void main() {
         );
         var available = false;
         final service = ContentBlocklistRepository(
-          onDmPeersHidden: (account, peers) async {
+          onDmPeersHidden: (account, peers, _, _) async {
             if (!available && peers.contains(target)) {
               throw StateError('test storage unavailable');
             }
@@ -5632,7 +5856,7 @@ void main() {
         });
         final revocation = Completer<void>();
         final service = ContentBlocklistRepository(
-          onDmPeersHidden: (account, peers) async {
+          onDmPeersHidden: (account, peers, _, _) async {
             if (peers.contains('second-peer')) await revocation.future;
           },
         );
@@ -5653,6 +5877,56 @@ void main() {
         expect(await first, isFalse);
         expect(await second, isFalse);
         verify(() => mockClient.publishEvent(any())).called(1);
+      });
+
+      test('a failed DM revocation keeps the ordinary block across restart '
+          'and a repeated block waits for its relay acknowledgement', () async {
+        SharedPreferences.setMockInitialValues({
+          'blocklist_active_pubkey': ourPubkey,
+          'block_list_retired.$ourPubkey': true,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        var available = false;
+        Future<void> commit(
+          String owner,
+          Set<String> peers,
+          int? through,
+          Set<String> known,
+        ) async {
+          if (!available) throw StateError('test storage unavailable');
+        }
+
+        armAuthenticatedSigner();
+        armPublish(const PublishFailed());
+        Future<ContentBlocklistRepository> open() async {
+          final service = ContentBlocklistRepository(
+            prefs: prefs,
+            onDmPeersHidden: commit,
+          );
+          await service.syncBlockListsInBackground(
+            mockClient,
+            mockSigner,
+            ourPubkey,
+          );
+          return service;
+        }
+
+        final first = await open();
+        expect(await first.blockUser('target'), isFalse);
+        expect(first.dmHiddenPubkeysForAccount(ourPubkey), isNull);
+        first.dispose();
+        final restarted = await open();
+        addTearDown(restarted.dispose);
+        expect(restarted.isBlocked('target'), isTrue);
+        available = true;
+        expect(await restarted.blockUser('target'), isFalse);
+        verify(() => mockClient.publishEvent(any())).called(1);
+        when(() => mockClient.publishEvent(any())).thenAnswer(
+          (inv) async =>
+              PublishSuccess(event: inv.positionalArguments.single as Event),
+        );
+        expect(await restarted.blockUser('target'), isTrue);
+        expect(await restarted.retryPendingMuteListPublish(), isFalse);
       });
 
       test('blockUser returns true when the publish is confirmed', () async {
@@ -5872,6 +6146,42 @@ void main() {
         ),
       );
     });
+
+    test(
+      'keeps the earliest signed inclusion for each peer across legacy lists',
+      () async {
+        when(() => mockClient.queryEvents(any())).thenAnswer((
+          invocation,
+        ) async {
+          final filters = invocation.positionalArguments.first as List<Filter>;
+          return filters.first.kinds!.contains(30000)
+              ? [
+                  ownBlockEvent([blockA, blockB])..createdAt = 900,
+                  ownBlockEvent([blockA])..createdAt = 700,
+                  ownBlockEvent([blockA])..createdAt = 1000,
+                ]
+              : <Event>[];
+        });
+        final cutoffs = <String, int?>{};
+        final service = ContentBlocklistRepository(
+          prefs: prefs,
+          knownIssuedHashes: (_, _) async =>
+              fail('dated evidence needs no adoption'),
+          onDmPeersHidden: (_, peers, at, _) async {
+            cutoffs[peers.single] = at;
+          },
+        );
+        addTearDown(service.dispose);
+        await service.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+        expect(cutoffs, {blockA: 700, blockB: 900});
+        expect(prefs.getBool(flagKey), isTrue);
+      },
+    );
 
     test(
       'appends legacy kind 30000 blocks to the existing kind 10000 mute '
@@ -6367,6 +6677,53 @@ void main() {
       service.dispose();
     });
 
+    test(
+      'a new block failing during legacy migration keeps publication pending',
+      () async {
+        when(() => mockClient.queryEvents(any())).thenAnswer((inv) async {
+          final filters = inv.positionalArguments.first as List<Filter>;
+          return filters.first.kinds!.contains(30000)
+              ? [
+                  ownBlockEvent([blockA]),
+                ]
+              : <Event>[];
+        });
+        final firstStarted = Completer<void>();
+        final finishFirst = Completer<void>();
+        final secondStarted = Completer<void>();
+        final service = ContentBlocklistRepository(
+          prefs: prefs,
+          onDmPeersHidden: (_, peers, _, _) async {
+            if (peers.contains(blockA)) {
+              firstStarted.complete();
+              await finishFirst.future;
+            } else {
+              if (!secondStarted.isCompleted) secondStarted.complete();
+              throw StateError('test storage unavailable');
+            }
+          },
+        );
+        addTearDown(service.dispose);
+        await service.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await firstStarted.future;
+        final later = service.blockUser(blockB);
+        await secondStarted.future;
+        finishFirst.complete();
+        expect(await later, isFalse);
+        await pumpEventQueue();
+        expect(service.dmHiddenPubkeysForAccount(ourPubkey), isNull);
+        expect(service.isBlocked(blockA), isTrue);
+        expect(service.isBlocked(blockB), isTrue);
+        expect(prefs.getBool(flagKey), isNull);
+        expect(prefs.getBool(retiredKey), isNull);
+        verifyNever(() => mockClient.publishEvent(any()));
+      },
+    );
+
     test('keeps the legacy relay list and migration markers intact when '
         'revoking a recovered block fails', () async {
       when(() => mockClient.queryEvents(any())).thenAnswer((inv) async {
@@ -6380,7 +6737,7 @@ void main() {
       final captured = <(String, Set<String>)>[];
       final service = ContentBlocklistRepository(
         prefs: prefs,
-        onDmPeersHidden: (account, peers) async {
+        onDmPeersHidden: (account, peers, _, _) async {
           captured.add((account, peers));
           throw StateError('test storage unavailable');
         },
@@ -6396,7 +6753,10 @@ void main() {
       expect(captured.single.$1, ourPubkey);
       expect(captured.single.$2, {blockA});
       expect(service.dmHiddenPubkeysForAccount(ourPubkey), isNull);
-      expect(prefs.getString('blocked_users_list.$ourPubkey'), isNull);
+      expect(
+        prefs.getString('blocked_users_list.$ourPubkey'),
+        jsonEncode([blockA]),
+      );
       expect(prefs.getBool(flagKey), isNull);
       expect(prefs.getBool(retiredKey), isNull);
       verifyNever(() => mockClient.publishEvent(any()));

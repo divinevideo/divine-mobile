@@ -95,12 +95,14 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
     String ownerPubkey,
     String wrapId, {
     required int maxAttempts,
+    bool Function()? isCurrent,
   }) async {
     calls.add('reserveAttempt');
     final attempt = await super.reserveAttempt(
       ownerPubkey,
       wrapId,
       maxAttempts: maxAttempts,
+      isCurrent: isCurrent,
     );
     await reserveGate?.future;
     return attempt;
@@ -152,9 +154,13 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
   }
 
   @override
-  Future<bool> discardUnacked(String ownerPubkey, String wrapId) {
+  Future<bool> discardUnacked(
+    String ownerPubkey,
+    String wrapId, {
+    int? nowSeconds,
+  }) {
     calls.add('discardUnacked');
-    return super.discardUnacked(ownerPubkey, wrapId);
+    return super.discardUnacked(ownerPubkey, wrapId, nowSeconds: nowSeconds);
   }
 
   @override
@@ -381,6 +387,8 @@ class _AlertRecordingMessageService extends NIP17MessageService {
     Event? recipientWrap,
     FutureOr<NIP17SendResult?> Function()? publishRefusal,
     NIP17SendResult? Function()? sessionRefusal,
+    NIP17SendResult? Function()? grantRefusal,
+    bool Function()? canNotify,
     DmNotifySpec? recipientNotify,
     DmNotifyRequest? recipientWrapNotifyRequest,
     String? notifyRelayUrl,
@@ -401,6 +409,8 @@ class _AlertRecordingMessageService extends NIP17MessageService {
       recipientWrap: recipientWrap,
       publishRefusal: publishRefusal,
       sessionRefusal: sessionRefusal,
+      grantRefusal: grantRefusal,
+      canNotify: canNotify,
       recipientNotify: recipientNotify,
       recipientWrapNotifyRequest: recipientWrapNotifyRequest,
       notifyRelayUrl: notifyRelayUrl,
@@ -730,6 +740,7 @@ void main() {
           targetRelays: any(named: 'targetRelays'),
           timeout: any(named: 'timeout'),
           diagnosticTag: any(named: 'diagnosticTag'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
@@ -759,6 +770,7 @@ void main() {
         () => nostrClient.publishEvent(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
@@ -854,9 +866,9 @@ void main() {
         expect(result.success, isTrue);
         expect(notifyClient.requests, isEmpty);
         expect(
-          await requests.find(owner, wrapsTo(peer).single.id),
-          isNull,
-          reason: 'a request with no ACK is discarded once the watch ends',
+          (await requests.find(owner, wrapsTo(peer).single.id))?.divineAcked,
+          isFalse,
+          reason: 'another instance may ACK until the stored watch expires',
         );
       });
 
@@ -1166,6 +1178,61 @@ void main() {
             sendPolicy: (_) async => DmSendPolicyDecision.allowed,
             isOffline: () async => false,
           );
+
+      test(
+        'closing the grant during transport parks the exact queued rumor',
+        () async {
+          final entered = Completer<bool Function()?>();
+          final release = Completer<void>();
+          when(
+            () => nostrClient.publishEventAwaitOk(
+              any(),
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              diagnosticTag: any(named: 'diagnosticTag'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer((call) async {
+            final permission =
+                call.namedArguments[#canPublish] as bool Function()?;
+            entered.complete(permission);
+            await release.future;
+            final wrap = call.positionalArguments.single as Event;
+            if (permission?.call() != false) published.add(wrap);
+            return PublishOutcome(
+              eventId: wrap.id,
+              acceptedBy: const [],
+              rejectedBy: const {},
+              noResponseFrom: const [],
+            );
+          });
+          final queued = await repository.enqueueSend(
+            recipientPubkey: peer,
+            content: 'originating rumor',
+          );
+          final id = queued.queuedRumorId!;
+          final row = (await outgoingDao.getById(id))!;
+          expect(
+            DmPushTickets.ticketIn(
+              Event.fromJson(
+                jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
+              ),
+            ),
+            isNotNull,
+          );
+          final sending = repository.recoverFullSend(rumorId: id);
+          final permission = await entered.future;
+          expect(permission?.call(), isTrue);
+          expect(await tickets.revokePeer(owner, peer), 1);
+          expect(permission?.call(), isFalse);
+          release.complete();
+          final outcome = await sending;
+          expect(outcome.success, isFalse);
+          expect(wrapsTo(peer), isEmpty);
+          final retained = await outgoingDao.getById(id);
+          expect(retained?.rumorEventJson == row.rumorEventJson, isTrue);
+        },
+      );
 
       for (final atPublish in [false, true]) {
         test('a revoked issued ticket stops a tagged DM before '
@@ -1733,6 +1800,39 @@ void main() {
         expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
       });
 
+      test(
+        'a shorter watch in another repository preserves the later ACK',
+        () async {
+          await receiveTicket(peer, peerTicket);
+          ackGates = [];
+          relay = _Relay.staysSilent;
+          final first = await repository.sendMessage(
+            recipientPubkey: peer,
+            content: 'hello',
+          );
+          expect(first.retryablePending, isTrue);
+          final wrap = wrapsTo(peer).single;
+          relay = _Relay.otherOnly;
+          final later = buildRepository(
+            alertNow: () => DateTime.now().add(const Duration(seconds: 5)),
+          );
+          final retried = await later.recoverFullSend(
+            rumorId: first.queuedRumorId!,
+          );
+          expect(retried.success, isTrue);
+          expect(ackGates, hasLength(2));
+          ackGates![0].complete(false);
+          await settle();
+          expect((await requests.find(owner, wrap.id))?.delivered, isTrue);
+          ackGates![1].complete(true);
+          await notifyClient.untilRequests(1);
+          expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+          await settle();
+          expect(await requests.find(owner, wrap.id), isNull);
+          await later.stopListening();
+        },
+      );
+
       test('an earlier watch of the same wrap ending without an ACK does not '
           'discard a request a later watch may still confirm', () async {
         await receiveTicket(peer, peerTicket);
@@ -1779,6 +1879,53 @@ void main() {
               fileHash: 'hash',
             ),
           );
+
+      test(
+        'a retained file grant cannot publish in another environment',
+        () async {
+          const meta = DmFileMetadata(
+            fileType: 'image/jpeg',
+            encryptionAlgorithm: 'aes-gcm',
+            decryptionKey: 'key',
+            decryptionNonce: 'nonce',
+            fileHash: 'hash',
+          );
+          late Event original;
+          relay = _Relay.staysSilent;
+          final first = await repository.sendFileMessage(
+            recipientPubkey: peer,
+            fileUrl: 'https://blossom.example/file',
+            fileMetadata: meta,
+            onRumorCreated: (r) => original = r,
+          );
+          expect(first.success, isFalse);
+          expect(DmPushTickets.ticketIn(original), isNotNull);
+          final originalBytes = jsonEncode(original.toJson());
+          final count = wrapsTo(peer).length;
+          expect(count, 1);
+          final endpoint = Uri.parse('https://alternate.example/notify');
+          tickets = DmPushTickets(
+            notifyUrl: endpoint,
+            dao: db.dmPushTicketsDao,
+            conversationsDao: db.conversationsDao,
+            outgoingDmsDao: db.outgoingDmsDao,
+            hiddenPeers: (_) => const {},
+            mayIssue: (_) async => false,
+          );
+          final other = buildRepository(notifyUrl: endpoint);
+          relay = _Relay.divineAccepts;
+          final result = await other.sendFileMessage(
+            recipientPubkey: peer,
+            fileUrl: original.content,
+            fileMetadata: meta,
+            rumor: original,
+          );
+          expect(result.blocked, isTrue);
+          expect(wrapsTo(peer), hasLength(count));
+          expect(jsonEncode(original.toJson()) == originalBytes, isTrue);
+          await other.stopListening();
+        },
+      );
 
       test('an account switch as the request is stored leaves no request, '
           'and the send reports the switch', () async {
@@ -1991,6 +2138,31 @@ void main() {
         expect(notifyClient.requests, isEmpty);
         expect(observed.calls.where((c) => c == 'find'), hasLength(3));
       });
+
+      testWidgets(
+        'a renewed watch between read and delete reschedules expiry',
+        (tester) async {
+          final now = tester.binding.clock.now;
+          final first = now().millisecondsSinceEpoch ~/ 1000 + 5;
+          await storeAwaitingAck(first);
+          final held = gatedRequests = _GatedNotifyRequestsDao(db)
+            ..holdRead = 2
+            ..gate = Completer<void>();
+          await buildRepository(alertNow: now).resumeRecipientAlerts();
+          await tester.pump(const Duration(seconds: 5));
+          expect(held.reading.isCompleted, isTrue);
+          await storeAwaitingAck(first + 5);
+          held.gate!.complete();
+          await tester.pump();
+          expect(held.calls, contains('discardUnacked'));
+          expect(
+            (await requests.find(owner, restoredWrap))?.ackWatchUntil,
+            first + 5,
+          );
+          await tester.pump(const Duration(seconds: 5));
+          expect(await requests.find(owner, restoredWrap), isNull);
+        },
+      );
 
       testWidgets('an ACK recorded during the deadline read preserves the '
           'delivered request', (tester) async {

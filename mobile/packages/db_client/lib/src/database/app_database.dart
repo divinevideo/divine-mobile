@@ -991,6 +991,12 @@ class AppDatabase extends _$AppDatabase {
           dmPushTicketEntries.notifyUrl,
         );
       }
+      if (!columns.contains('earliest_rumor_created_at')) {
+        await migrator.addColumn(
+          dmPushTicketEntries,
+          dmPushTicketEntries.earliestRumorCreatedAt,
+        );
+      }
       if (!columns.contains('locally_minted')) {
         await migrator.addColumn(
           dmPushTicketEntries,

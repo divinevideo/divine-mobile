@@ -4582,6 +4582,16 @@
             "dsl_features": []
           },
           {
+            "name": "earliest_rumor_created_at",
+            "getter_name": "earliestRumorCreatedAt",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
             "name": "locally_minted",
             "getter_name": "locallyMinted",
             "moor_type": "bool",
@@ -5564,7 +5574,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_tickets\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"ticket\" TEXT NOT NULL, \"notify_url\" TEXT NULL, \"updated_at\" INTEGER NOT NULL, \"locally_minted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"locally_minted\" IN (0, 1)), PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\", \"direction\", \"ticket\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_tickets\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"ticket\" TEXT NOT NULL, \"notify_url\" TEXT NULL, \"updated_at\" INTEGER NOT NULL, \"earliest_rumor_created_at\" INTEGER NULL, \"locally_minted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"locally_minted\" IN (0, 1)), PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\", \"direction\", \"ticket\"));"
         }
       ]
     },

@@ -25250,6 +25250,16 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _earliestRumorCreatedAtMeta =
+      const VerificationMeta('earliestRumorCreatedAt');
+  @override
+  late final GeneratedColumn<int> earliestRumorCreatedAt = GeneratedColumn<int>(
+    'earliest_rumor_created_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _locallyMintedMeta = const VerificationMeta(
     'locallyMinted',
   );
@@ -25273,6 +25283,7 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
     ticket,
     notifyUrl,
     updatedAt,
+    earliestRumorCreatedAt,
     locallyMinted,
   ];
   @override
@@ -25328,6 +25339,15 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('earliest_rumor_created_at')) {
+      context.handle(
+        _earliestRumorCreatedAtMeta,
+        earliestRumorCreatedAt.isAcceptableOrUnknown(
+          data['earliest_rumor_created_at']!,
+          _earliestRumorCreatedAtMeta,
+        ),
+      );
+    }
     if (data.containsKey('locally_minted')) {
       context.handle(
         _locallyMintedMeta,
@@ -25377,6 +25397,10 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      earliestRumorCreatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}earliest_rumor_created_at'],
+      ),
       locallyMinted: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}locally_minted'],
@@ -25406,9 +25430,14 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
   /// Exact notify endpoint authorized by the issuer. Legacy rows have none.
   final String? notifyUrl;
 
-  /// Unix seconds when this device first learned the ticket: the mint time,
-  /// or the `created_at` of the first rumor that carried it.
+  /// First-seen ordering time in Unix seconds. Received rumor times may be
+  /// clamped to this device's clock; this is not authenticated policy evidence.
   final int updatedAt;
+
+  /// Earliest authenticated rumor timestamp, without device-clock clamping.
+  /// Unknown for historical rows until an authenticated copy supplies it.
+  /// This is eligibility evidence, separate from [updatedAt] ordering.
+  final int? earliestRumorCreatedAt;
 
   /// True only for tickets freshly minted on this device. Existing and
   /// recovered rows have no local issuance evidence.
@@ -25420,6 +25449,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     required this.ticket,
     this.notifyUrl,
     required this.updatedAt,
+    this.earliestRumorCreatedAt,
     required this.locallyMinted,
   });
   @override
@@ -25437,6 +25467,9 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       map['notify_url'] = Variable<String>(notifyUrl);
     }
     map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || earliestRumorCreatedAt != null) {
+      map['earliest_rumor_created_at'] = Variable<int>(earliestRumorCreatedAt);
+    }
     map['locally_minted'] = Variable<bool>(locallyMinted);
     return map;
   }
@@ -25451,6 +25484,9 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
           ? const Value.absent()
           : Value(notifyUrl),
       updatedAt: Value(updatedAt),
+      earliestRumorCreatedAt: earliestRumorCreatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earliestRumorCreatedAt),
       locallyMinted: Value(locallyMinted),
     );
   }
@@ -25469,6 +25505,9 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       ticket: serializer.fromJson<String>(json['ticket']),
       notifyUrl: serializer.fromJson<String?>(json['notifyUrl']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      earliestRumorCreatedAt: serializer.fromJson<int?>(
+        json['earliestRumorCreatedAt'],
+      ),
       locallyMinted: serializer.fromJson<bool>(json['locallyMinted']),
     );
   }
@@ -25484,6 +25523,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       'ticket': serializer.toJson<String>(ticket),
       'notifyUrl': serializer.toJson<String?>(notifyUrl),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'earliestRumorCreatedAt': serializer.toJson<int?>(earliestRumorCreatedAt),
       'locallyMinted': serializer.toJson<bool>(locallyMinted),
     };
   }
@@ -25495,6 +25535,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     String? ticket,
     Value<String?> notifyUrl = const Value.absent(),
     int? updatedAt,
+    Value<int?> earliestRumorCreatedAt = const Value.absent(),
     bool? locallyMinted,
   }) => DmPushTicketRow(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
@@ -25503,6 +25544,9 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     ticket: ticket ?? this.ticket,
     notifyUrl: notifyUrl.present ? notifyUrl.value : this.notifyUrl,
     updatedAt: updatedAt ?? this.updatedAt,
+    earliestRumorCreatedAt: earliestRumorCreatedAt.present
+        ? earliestRumorCreatedAt.value
+        : this.earliestRumorCreatedAt,
     locallyMinted: locallyMinted ?? this.locallyMinted,
   );
   DmPushTicketRow copyWithCompanion(DmPushTicketEntriesCompanion data) {
@@ -25517,6 +25561,9 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       ticket: data.ticket.present ? data.ticket.value : this.ticket,
       notifyUrl: data.notifyUrl.present ? data.notifyUrl.value : this.notifyUrl,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      earliestRumorCreatedAt: data.earliestRumorCreatedAt.present
+          ? data.earliestRumorCreatedAt.value
+          : this.earliestRumorCreatedAt,
       locallyMinted: data.locallyMinted.present
           ? data.locallyMinted.value
           : this.locallyMinted,
@@ -25532,6 +25579,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
           ..write('ticket: $ticket, ')
           ..write('notifyUrl: $notifyUrl, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('earliestRumorCreatedAt: $earliestRumorCreatedAt, ')
           ..write('locallyMinted: $locallyMinted')
           ..write(')'))
         .toString();
@@ -25545,6 +25593,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     ticket,
     notifyUrl,
     updatedAt,
+    earliestRumorCreatedAt,
     locallyMinted,
   );
   @override
@@ -25557,6 +25606,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
           other.ticket == this.ticket &&
           other.notifyUrl == this.notifyUrl &&
           other.updatedAt == this.updatedAt &&
+          other.earliestRumorCreatedAt == this.earliestRumorCreatedAt &&
           other.locallyMinted == this.locallyMinted);
 }
 
@@ -25567,6 +25617,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
   final Value<String> ticket;
   final Value<String?> notifyUrl;
   final Value<int> updatedAt;
+  final Value<int?> earliestRumorCreatedAt;
   final Value<bool> locallyMinted;
   final Value<int> rowid;
   const DmPushTicketEntriesCompanion({
@@ -25576,6 +25627,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     this.ticket = const Value.absent(),
     this.notifyUrl = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.earliestRumorCreatedAt = const Value.absent(),
     this.locallyMinted = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -25586,6 +25638,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     required String ticket,
     this.notifyUrl = const Value.absent(),
     required int updatedAt,
+    this.earliestRumorCreatedAt = const Value.absent(),
     this.locallyMinted = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
@@ -25600,6 +25653,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     Expression<String>? ticket,
     Expression<String>? notifyUrl,
     Expression<int>? updatedAt,
+    Expression<int>? earliestRumorCreatedAt,
     Expression<bool>? locallyMinted,
     Expression<int>? rowid,
   }) {
@@ -25610,6 +25664,8 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
       if (ticket != null) 'ticket': ticket,
       if (notifyUrl != null) 'notify_url': notifyUrl,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (earliestRumorCreatedAt != null)
+        'earliest_rumor_created_at': earliestRumorCreatedAt,
       if (locallyMinted != null) 'locally_minted': locallyMinted,
       if (rowid != null) 'rowid': rowid,
     });
@@ -25622,6 +25678,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     Value<String>? ticket,
     Value<String?>? notifyUrl,
     Value<int>? updatedAt,
+    Value<int?>? earliestRumorCreatedAt,
     Value<bool>? locallyMinted,
     Value<int>? rowid,
   }) {
@@ -25632,6 +25689,8 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
       ticket: ticket ?? this.ticket,
       notifyUrl: notifyUrl ?? this.notifyUrl,
       updatedAt: updatedAt ?? this.updatedAt,
+      earliestRumorCreatedAt:
+          earliestRumorCreatedAt ?? this.earliestRumorCreatedAt,
       locallyMinted: locallyMinted ?? this.locallyMinted,
       rowid: rowid ?? this.rowid,
     );
@@ -25660,6 +25719,11 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (earliestRumorCreatedAt.present) {
+      map['earliest_rumor_created_at'] = Variable<int>(
+        earliestRumorCreatedAt.value,
+      );
+    }
     if (locallyMinted.present) {
       map['locally_minted'] = Variable<bool>(locallyMinted.value);
     }
@@ -25678,6 +25742,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
           ..write('ticket: $ticket, ')
           ..write('notifyUrl: $notifyUrl, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('earliestRumorCreatedAt: $earliestRumorCreatedAt, ')
           ..write('locallyMinted: $locallyMinted, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -39876,6 +39941,7 @@ typedef $$DmPushTicketEntriesTableCreateCompanionBuilder =
       required String ticket,
       Value<String?> notifyUrl,
       required int updatedAt,
+      Value<int?> earliestRumorCreatedAt,
       Value<bool> locallyMinted,
       Value<int> rowid,
     });
@@ -39887,6 +39953,7 @@ typedef $$DmPushTicketEntriesTableUpdateCompanionBuilder =
       Value<String> ticket,
       Value<String?> notifyUrl,
       Value<int> updatedAt,
+      Value<int?> earliestRumorCreatedAt,
       Value<bool> locallyMinted,
       Value<int> rowid,
     });
@@ -39935,6 +40002,11 @@ class $$DmPushTicketEntriesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get earliestRumorCreatedAt => $composableBuilder(
+    column: $table.earliestRumorCreatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<bool> get locallyMinted => $composableBuilder(
     column: $table.locallyMinted,
     builder: (column) => ColumnFilters(column),
@@ -39980,6 +40052,11 @@ class $$DmPushTicketEntriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get earliestRumorCreatedAt => $composableBuilder(
+    column: $table.earliestRumorCreatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get locallyMinted => $composableBuilder(
     column: $table.locallyMinted,
     builder: (column) => ColumnOrderings(column),
@@ -40017,6 +40094,11 @@ class $$DmPushTicketEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get earliestRumorCreatedAt => $composableBuilder(
+    column: $table.earliestRumorCreatedAt,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<bool> get locallyMinted => $composableBuilder(
     column: $table.locallyMinted,
@@ -40073,6 +40155,7 @@ class $$DmPushTicketEntriesTableTableManager
                 Value<String> ticket = const Value.absent(),
                 Value<String?> notifyUrl = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
+                Value<int?> earliestRumorCreatedAt = const Value.absent(),
                 Value<bool> locallyMinted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmPushTicketEntriesCompanion(
@@ -40082,6 +40165,7 @@ class $$DmPushTicketEntriesTableTableManager
                 ticket: ticket,
                 notifyUrl: notifyUrl,
                 updatedAt: updatedAt,
+                earliestRumorCreatedAt: earliestRumorCreatedAt,
                 locallyMinted: locallyMinted,
                 rowid: rowid,
               ),
@@ -40093,6 +40177,7 @@ class $$DmPushTicketEntriesTableTableManager
                 required String ticket,
                 Value<String?> notifyUrl = const Value.absent(),
                 required int updatedAt,
+                Value<int?> earliestRumorCreatedAt = const Value.absent(),
                 Value<bool> locallyMinted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmPushTicketEntriesCompanion.insert(
@@ -40102,6 +40187,7 @@ class $$DmPushTicketEntriesTableTableManager
                 ticket: ticket,
                 notifyUrl: notifyUrl,
                 updatedAt: updatedAt,
+                earliestRumorCreatedAt: earliestRumorCreatedAt,
                 locallyMinted: locallyMinted,
                 rowid: rowid,
               ),

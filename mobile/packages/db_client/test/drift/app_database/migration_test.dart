@@ -746,6 +746,9 @@ void main() {
             ..execute('DROP TABLE dm_push_ticket_handoffs')
             ..execute('ALTER TABLE dm_push_tickets DROP COLUMN locally_minted')
             ..execute(
+              'ALTER TABLE dm_push_tickets DROP COLUMN earliest_rumor_created_at',
+            )
+            ..execute(
               'ALTER TABLE dm_notify_requests DROP COLUMN ack_watch_until',
             );
         }
@@ -906,11 +909,59 @@ void main() {
       }
     }
 
+    test('v42 independently repairs unknown authenticated ticket time '
+        'without purging bound proofs', () async {
+      final schema = await verifier.schemaAt(42);
+      final columns = schema.rawDatabase.select(
+        'PRAGMA table_info(dm_push_tickets)',
+      );
+      if (columns.any((row) => row['name'] == 'earliest_rumor_created_at')) {
+        schema.rawDatabase.execute(
+          'ALTER TABLE dm_push_tickets DROP COLUMN earliest_rumor_created_at',
+        );
+      }
+      schema.rawDatabase
+        ..execute(
+          'INSERT INTO dm_push_tickets '
+          '(owner_pubkey, peer_pubkey, direction, ticket, notify_url, updated_at) '
+          "VALUES ('owner', 'peer', 'issued', ?, ?, 100)",
+          ['1' * 64, 'https://example.org/notify'],
+        )
+        ..execute(
+          'INSERT INTO dm_notify_requests '
+          '(owner_pubkey, wrap_id, request_body, proof_json, expires_at) '
+          "VALUES ('owner', 'wrap', 'original body', 'original proof', 4102444800)",
+        );
+      final first = AppDatabase(schema.newConnection());
+      final row = await first.select(first.dmPushTicketEntries).getSingle();
+      expect(row.earliestRumorCreatedAt, isNull);
+      expect(row.updatedAt, 100);
+      expect(row.notifyUrl, 'https://example.org/notify');
+      await first
+          .update(first.dmPushTicketEntries)
+          .write(
+            const DmPushTicketEntriesCompanion(
+              earliestRumorCreatedAt: Value(500),
+            ),
+          );
+      await first.close();
+      final reopened = AppDatabase(schema.newConnection());
+      addTearDown(reopened.close);
+      expect(
+        (await reopened.select(reopened.dmPushTicketEntries).getSingle())
+            .earliestRumorCreatedAt,
+        500,
+      );
+      final proof = await reopened.dmNotifyRequestsDao.find('owner', 'wrap');
+      expect(proof!.requestBody, 'original body');
+      expect(proof.proofJson, 'original proof');
+    });
+
     for (final sourceVersion in [41, 42]) {
       test('repairs older bound ticket and handoff rows on v$sourceVersion '
           'without losing the bound notify outbox', () async {
         // Carry the runtime indexes as well as the Drift tables so the
-        // non-damage path is exercised when only these two columns are absent.
+        // non-damage path is exercised with only development columns absent.
         final schema = await verifier.schemaAt(1);
         final previous = AppDatabase(schema.newConnection());
         await verifier.migrateAndValidate(previous, 42);
@@ -918,6 +969,9 @@ void main() {
         schema.rawDatabase
           ..execute('PRAGMA user_version = $sourceVersion')
           ..execute('ALTER TABLE dm_push_tickets DROP COLUMN locally_minted')
+          ..execute(
+            'ALTER TABLE dm_push_tickets DROP COLUMN earliest_rumor_created_at',
+          )
           ..execute(
             'ALTER TABLE dm_push_ticket_handoffs '
             'DROP COLUMN hard_revoked_through',

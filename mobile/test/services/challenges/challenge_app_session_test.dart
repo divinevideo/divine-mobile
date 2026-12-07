@@ -35,6 +35,7 @@ class _Client extends Mock implements NostrClient {
     List<String>? targetRelays,
     Duration timeout = const Duration(seconds: 15),
     String? diagnosticTag,
+    bool Function()? canPublish,
   }) async {
     publishedBodies.add(jsonEncode(event.toJson()));
     publishedTargets.add(targetRelays!);

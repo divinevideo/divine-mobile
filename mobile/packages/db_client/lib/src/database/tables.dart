@@ -2515,9 +2515,14 @@ class DmPushTicketEntries extends Table {
   /// Exact notify endpoint authorized by the issuer. Legacy rows have none.
   TextColumn get notifyUrl => text().nullable()();
 
-  /// Unix seconds when this device first learned the ticket: the mint time,
-  /// or the `created_at` of the first rumor that carried it.
+  /// First-seen ordering time in Unix seconds. Received rumor times may be
+  /// clamped to this device's clock; this is not authenticated policy evidence.
   IntColumn get updatedAt => integer().named('updated_at')();
+
+  /// Earliest authenticated rumor timestamp, without device-clock clamping.
+  /// Unknown for historical rows until an authenticated copy supplies it.
+  /// This is eligibility evidence, separate from [updatedAt] ordering.
+  IntColumn get earliestRumorCreatedAt => integer().nullable()();
 
   /// True only for tickets freshly minted on this device. Existing and
   /// recovered rows have no local issuance evidence.
@@ -2540,12 +2545,11 @@ class DmPushTicketEntries extends Table {
 /// Retention: unbounded on purpose while the account is on the device: one
 /// row per ticket the account revoked by blocking, muting, unfollowing,
 /// removing a conversation or pruning an old ticket, or that another device
-/// published as revoked. The published list is capped instead: a publish
-/// carries at most 2400 hashes, active and revoked together, dropping the
-/// oldest revocations first. Rows are kept past that cap on purpose, so this
-/// device never issues, stores or registers a ticket it once revoked, and
-/// they are ordered by [revokedAt] to decide which revocations the cap
-/// drops. `DmPushTicketsDao.clearAllForUser`
+/// published as revoked. Publishing reserves the combined 2400-hash budget
+/// for revocations before active hashes. The server permanently stops contact
+/// alerts at 2400 retained revocations. Local rows remain past the wire cap so
+/// this device never forgets a revocation or reissues its ticket. [revokedAt]
+/// orders snapshots for reconciliation. `DmPushTicketsDao.clearAllForUser`
 /// deletes an account's rows when it is removed from the device, and
 /// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
 /// longer knows. Salvage copies the table: a revocation not yet published has

@@ -7,6 +7,7 @@ import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nostr_sdk/nip59/dm_push_ticket_hash.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -304,11 +305,20 @@ ContentBlocklistRepository contentBlocklistRepository(Ref ref) {
   final db = ref.watch(databaseProvider);
   return ContentBlocklistRepository(
     prefs: prefs,
-    onDmPeersHidden: (owner, peers) => db.dmPushTicketsDao.hardRevokePeers(
-      ownerPubkey: owner,
-      peers: peers,
-      through: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-    ),
+    knownIssuedHashes: (owner, peer) async => {
+      for (final row in await db.dmPushTicketsDao.issuedTo(
+        ownerPubkey: owner,
+        peerPubkey: peer,
+      ))
+        dmPushTicketHash(row.ticket),
+    },
+    onDmPeersHidden: (owner, peers, through, knownHashes) =>
+        db.dmPushTicketsDao.hardRevokePeers(
+          ownerPubkey: owner,
+          peers: peers,
+          through: through,
+          knownHashes: knownHashes,
+        ),
     onChanged: () {
       if (!ref.mounted) return;
       ref.read(blocklistVersionProvider.notifier).increment();

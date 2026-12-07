@@ -128,16 +128,8 @@ abstract class DmRepositoryReportableSites {
   static const String pendingDecryptCorruptPayload =
       'retryPendingDecryptions.corruptPayload';
 
-  /// `retryPendingDecryptions`: gift wraps exhausted the decrypt retry cap
-  /// and were deleted. Each one is an inbound DM the user will never see,
-  /// and the wrap carries no decryptable sender or conversation, so there is
-  /// nothing to surface in the UI — this is the only signal that it happened.
-  ///
-  /// Reported once per drain pass with an aggregate count, never per wrap, so
-  /// a spam burst of undecryptable kind-1059 events costs one event rather
-  /// than one per wrap. After #5202 and the decrypt-retry fix on this branch,
-  /// reaching the cap at all should be exceptional — if this turns out to be
-  /// routine in the dashboard, that is the finding, not noise to suppress.
+  /// Gift wraps removed from the local retry queue after repeated decryption
+  /// or storage failures. Reported once per drain pass with an aggregate count.
   static const String pendingDecryptExhausted =
       'retryPendingDecryptions.exhausted';
 

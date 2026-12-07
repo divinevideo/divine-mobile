@@ -132,6 +132,7 @@ void main() {
     registerFallbackValue(_FakeEvent());
     registerFallbackValue(<String>[]);
     registerFallbackValue(Duration.zero);
+    registerFallbackValue(() => true);
   });
 
   PushNotificationService buildService({
@@ -206,17 +207,20 @@ void main() {
         createdAt: any(named: 'createdAt'),
       ),
     ).thenAnswer((_) async => signed.removeAt(0));
+    Future<PublishOutcome> answer(Invocation invocation) async {
+      final event = invocation.positionalArguments.single as Event;
+      published.add(event);
+      return outcomes.removeAt(0)(event);
+    }
+
     when(
       () => mockNostrClient.publishEventAwaitOk(
         any(),
         targetRelays: any(named: 'targetRelays'),
         timeout: any(named: 'timeout'),
+        canPublish: any(named: 'canPublish'),
       ),
-    ).thenAnswer((invocation) async {
-      final event = invocation.positionalArguments.single as Event;
-      published.add(event);
-      return outcomes.removeAt(0)(event);
-    });
+    ).thenAnswer(answer);
     return published;
   }
 
@@ -1407,6 +1411,58 @@ void main() {
             );
           });
         }
+
+        test('a pending socket write rechecks the ticket lease', () async {
+          final service = buildService();
+          final event = _eventWithId('pending-ticket-write');
+          final entered = Completer<void>();
+          final release = Completer<void>();
+          var current = true;
+          var writes = 0;
+          Future<PublishOutcome> send(Invocation invocation) async {
+            entered.complete();
+            await release.future;
+            final allowed =
+                invocation.namedArguments[#canPublish] as bool Function()?;
+            if (allowed != null && !allowed()) return silentOutcome(event);
+            writes++;
+            return acceptedOutcome(event);
+          }
+
+          when(
+            () => mockAuthService.createAndSignEvent(
+              kind: PushNotificationService.pushPreferencesKind,
+              content: encryptedPayload,
+              tags: any(named: 'tags'),
+              createdAt: any(named: 'createdAt'),
+            ),
+          ).thenAnswer((_) async => event);
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              event,
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(send);
+          when(
+            () => mockNostrClient.publishEventAwaitOk(
+              event,
+              targetRelays: any(named: 'targetRelays'),
+              timeout: any(named: 'timeout'),
+              canPublish: any(named: 'canPublish'),
+            ),
+          ).thenAnswer(send);
+          final pending = service.updatePreferences(
+            const NotificationPreferences(),
+            dmTickets: (active: {'active'}, revoked: <String>{}),
+            isTicketWorkCurrent: () => current,
+          );
+          await entered.future;
+          current = false;
+          release.complete();
+          expect(await pending, isFalse);
+          expect(writes, isZero);
+        });
 
         test('a cached retry checks ticket eligibility before using the signed event', () async {
           final service = buildService();

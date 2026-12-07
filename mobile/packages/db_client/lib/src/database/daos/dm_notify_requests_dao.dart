@@ -20,7 +20,7 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
   /// relay, and forgets the undelivered request of any other wrap of queued
   /// DM [outgoingId]. [acked] records that the Divine relay already accepted
   /// the wrap; [ackWatchUntil] is when the watch for that ACK ends at the
-  /// latest, and replaces an earlier one.
+  /// latest. A shorter watch never moves the deadline back.
   ///
   /// A request already stored for [wrapId] keeps its bytes, so a retry of the
   /// same wrap sends what it was built with; an ACK is only ever added.
@@ -68,7 +68,11 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
           divineAcked: acked ? const Constant(true) : old.divineAcked,
           ackWatchUntil: ackWatchUntil == null
               ? old.ackWatchUntil
-              : Variable(ackWatchUntil),
+              : Variable<int>(ackWatchUntil).iif(
+                  old.ackWatchUntil.isNull() |
+                      old.ackWatchUntil.isSmallerThanValue(ackWatchUntil),
+                  old.ackWatchUntil,
+                ),
         ),
       ),
     );
@@ -144,15 +148,24 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
           .go();
 
   /// Deletes [wrapId]'s request only while it is delivered and not ACKed, in
-  /// one statement, so an ACK recorded meanwhile keeps it. Returns whether it
-  /// deleted one.
-  Future<bool> discardUnacked(String ownerPubkey, String wrapId) async =>
+  /// one statement after the persisted watch deadline. An ACK or a later
+  /// deadline recorded since the caller read the row preserves it.
+  Future<bool> discardUnacked(
+    String ownerPubkey,
+    String wrapId, {
+    int? nowSeconds,
+  }) async =>
       await (delete(dmNotifyRequests)..where(
             (t) =>
                 t.ownerPubkey.equals(ownerPubkey) &
                 t.wrapId.equals(wrapId) &
                 t.delivered.equals(true) &
-                t.divineAcked.equals(false),
+                t.divineAcked.equals(false) &
+                (t.ackWatchUntil.isNull() |
+                    t.ackWatchUntil.isSmallerOrEqualValue(
+                      nowSeconds ??
+                          DateTime.now().millisecondsSinceEpoch ~/ 1000,
+                    )),
           ))
           .go() >
       0;

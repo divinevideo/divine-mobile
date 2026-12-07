@@ -1261,6 +1261,43 @@ void main() {
         noResponseFrom: const [],
       );
 
+      test('forwards the live guard through the awaited publish', () async {
+        final event = _createTestEvent();
+        var current = true;
+        bool canPublish() => current;
+        final entered = Completer<bool Function()?>();
+        final release = Completer<void>();
+        when(
+          () => mockRelayManager.connectedRelays,
+        ).thenReturn(['wss://relay.test']);
+        when(
+          () => mockNostr.sendEventAwaitOk(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final guard = call.namedArguments[#canPublish] as bool Function()?;
+          entered.complete(guard);
+          await release.future;
+          return guard?.call() == true
+              ? accepted(event.id)
+              : rejected(event.id);
+        });
+        final sending = client.publishEventAwaitOk(
+          event,
+          canPublish: canPublish,
+        );
+        final deliveredGuard = await entered.future;
+        expect(deliveredGuard?.call(), isTrue);
+        current = false;
+        expect(deliveredGuard?.call(), isFalse);
+        release.complete();
+        expect((await sending).confirmed, isFalse);
+      });
+
       test('returns confirmed outcome when relay accepts the event', () async {
         final event = _createTestEvent();
         when(

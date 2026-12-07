@@ -800,9 +800,13 @@ class NostrClient {
   /// - [PublishNoRelays] — no relays were connected even after retry.
   /// - [PublishFailed] — the relay pool was reachable but the SDK send
   ///   returned null (e.g. a serialisation error).
+  ///
+  /// When supplied, [canPublish] must still permit every socket write of
+  /// this EVENT, including a replay after authentication.
   Future<PublishResult> publishEvent(
     Event event, {
     List<String>? targetRelays,
+    bool Function()? canPublish,
   }) async {
     final effectiveTargets = _allowedRelays(targetRelays);
     await _prepareEventForPublish(event);
@@ -828,6 +832,7 @@ class NostrClient {
         : await _relayManager.recoverSuspendedPublishTargets(effectiveTargets);
     final sentEvent = await _nostr.sendEvent(
       event,
+      canPublish: canPublish,
       targetRelays: effectiveTargets,
       // A managed recovery owns that URL through the handshake. Opening a
       // second socket would race its relay AUTH bookkeeping.
@@ -909,11 +914,16 @@ class NostrClient {
   ///
   /// Ephemeral events (20000–29999) should use [publishEvent] because relays
   /// are not required to answer them with `OK`.
+  ///
+  /// [canPublish] is evaluated synchronously at the socket, including when
+  /// retrying the same signed EVENT after reconnect or authentication. A
+  /// transport that cannot evaluate it there leaves the frame unsent.
   Future<PublishOutcome> publishEventAwaitOk(
     Event event, {
     List<String>? targetRelays,
     Duration timeout = const Duration(seconds: 15),
     String? diagnosticTag,
+    bool Function()? canPublish,
   }) async {
     final effectiveTargets = _allowedRelays(targetRelays);
     await _prepareEventForPublish(event);
@@ -983,6 +993,7 @@ class NostrClient {
             targetRelays: effectiveTargets,
             tempRelays: effectiveTargets,
             timeout: sendTimeout,
+            canPublish: canPublish,
           ) ??
           PublishOutcome(
             eventId: event.id,

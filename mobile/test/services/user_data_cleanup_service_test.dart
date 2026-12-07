@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:creator_sync/creator_sync.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1540,6 +1541,7 @@ void main() {
               'creator_highlight_presented_$deletedPubkey',
               'creator_highlight_invite_$deletedPubkey',
               ...DmSyncState.readStateStorageKeys(deletedPubkey),
+              ContentBlocklistRepository.moderationJournalKey(deletedPubkey),
               NotificationRepository.readStateStorageKey(deletedPubkey),
               NotificationPreferencesService.ticketsPublishedStorageKey(
                 deletedPubkey,
@@ -1547,11 +1549,13 @@ void main() {
             ];
             final otherKey =
                 'account_state_divine/preferences/v1_${otherPubkey}_state';
+            final otherJournal =
+                ContentBlocklistRepository.moderationJournalKey(otherPubkey);
             final savedSoundsKey = SavedSoundsService.accountStorageKey(
               deletedPubkey,
             );
             await prefs.setString(savedSoundsKey, '[]');
-            for (final key in [...deletedKeys, otherKey]) {
+            for (final key in [...deletedKeys, otherKey, otherJournal]) {
               await prefs.setString(key, '{}');
             }
             await prefs.setBool(
@@ -1576,7 +1580,7 @@ void main() {
               isIdentityChange: true,
               userPubkey: deletedPubkey,
             );
-            for (final key in [...deletedKeys, otherKey]) {
+            for (final key in [...deletedKeys, otherKey, otherJournal]) {
               expect(prefs.containsKey(key), isTrue);
             }
             if (forget) {
@@ -1595,6 +1599,7 @@ void main() {
               expect(prefs.containsKey(key), isFalse, reason: key);
             }
             expect(prefs.containsKey(otherKey), isTrue);
+            expect(prefs.containsKey(otherJournal), isTrue);
             expect(prefs.containsKey(savedSoundsKey), forget);
             expect(
               prefs.containsKey(
@@ -2491,6 +2496,12 @@ void main() {
           at: DateTime(2026, 12, 7),
           state: 'fingerprint',
         ));
+        for (final owner in [knownPubkey, activePubkey, unknownPubkey]) {
+          await prefs.setString(
+            ContentBlocklistRepository.moderationJournalKey(owner),
+            '{}',
+          );
+        }
         await prefs.setBool(flag(knownPubkey), true);
         await prefs.setString(flag(activePubkey), stored);
         await prefs.setString(flag(unknownPubkey), stored);
@@ -2502,6 +2513,24 @@ void main() {
         expect(prefs.containsKey(flag(knownPubkey)), isTrue);
         expect(prefs.containsKey(flag(activePubkey)), isTrue);
         expect(prefs.containsKey(flag(unknownPubkey)), isFalse);
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(unknownPubkey),
+          ),
+          isFalse,
+        );
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(knownPubkey),
+          ),
+          isTrue,
+        );
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(activePubkey),
+          ),
+          isTrue,
+        );
       });
 
       test('a failing conversation sweep still sweeps queued views', () async {

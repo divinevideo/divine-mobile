@@ -198,7 +198,12 @@ void main() {
           return 'synthetic encrypted payload';
         });
         when(() => signer.signEvent(any())).thenAnswer((_) async => null);
-        when(() => nostrClient.publishEvent(any())).thenAnswer((call) async {
+        when(
+          () => nostrClient.publishEvent(
+            any(),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
           await arrive(_Boundary.publish);
           return PublishSuccess(event: call.positionalArguments.first as Event);
         });

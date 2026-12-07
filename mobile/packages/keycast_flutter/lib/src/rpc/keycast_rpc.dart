@@ -6,6 +6,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:keycast_flutter/src/models/exceptions.dart';
 import 'package:keycast_flutter/src/models/keycast_session.dart';
@@ -186,6 +187,58 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   /// Maximum time to wait for the heavier `nip17_unwrap_batch` RPC.
   final Duration batchRequestTimeout;
 
+  // These operations receive plaintext rumors or bearer-bearing targets.
+  static const _sensitiveMethods = {'nip17_wrap_batch', 'nip44_encrypt'};
+
+  Future<T> _callSensitive<T>(
+    String method,
+    List<dynamic> params,
+    T Function(dynamic) fromResult, {
+    Duration? timeout,
+  }) async {
+    try {
+      return await _call(
+        method,
+        params,
+        fromResult,
+        logHttpErrors: false,
+        timeout: timeout,
+      );
+    } on RpcException catch (error) {
+      // A signer may echo the request. Keep control-flow types and metadata,
+      // but never return its message to callers that could log it.
+      if (error is RpcTimeoutException) {
+        throw RpcTimeoutException('Signer request timed out', method: method);
+      }
+      if (error is EmailNotConfirmedException) {
+        throw EmailNotConfirmedException('Email not confirmed', method: method);
+      }
+      if (error is UnconfirmedRateLimitedException) {
+        throw UnconfirmedRateLimitedException(
+          'Unconfirmed account rate limited',
+          method: method,
+          retryAfter: error.retryAfter,
+        );
+      }
+      if (error is SignerRequestRefusedException) {
+        throw _KeycastCryptoRefusal(method, _policyDenial);
+      }
+      if (error.message.contains(_policyDenial)) {
+        throw RpcException(_policyDenial, method: method);
+      }
+      if (_isUnsupportedMethod(error)) {
+        throw RpcException('Unsupported method: $method', method: method);
+      }
+      throw RpcException('Signer request failed', method: method);
+    } on KeycastRpcClosedException {
+      rethrow;
+    } on http.ClientException {
+      throw http.ClientException('Keycast transport failed');
+    } on Object {
+      throw RpcException('Invalid signer response', method: method);
+    }
+  }
+
   Future<T> _call<T>(
     String method,
     List<dynamic> params,
@@ -195,7 +248,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
     bool classifyLocalTimeout = true,
   }) async {
     final effectiveTimeout = timeout ?? requestTimeout;
-    final stopwatch = Stopwatch()..start();
+    final stopwatch = clock.stopwatch()..start();
 
     Never throwTimeout() {
       if (!classifyLocalTimeout) {
@@ -338,7 +391,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       if (_isClosed) rethrow;
       Log.warning(
         '[Keycast RPC] Socket error during $method: '
-        '${method == 'nip17_wrap_batch' ? error.runtimeType : error}; '
+        '${_sensitiveMethods.contains(method) ? error.runtimeType : error}; '
         'resetting HTTP transport and retrying once',
         name: 'KeycastRpc',
         category: LogCategory.auth,
@@ -354,7 +407,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       } on http.ClientException catch (retryError) {
         Log.warning(
           '[Keycast RPC] Socket retry failed during $method: '
-          '${method == 'nip17_wrap_batch' ? retryError.runtimeType : retryError}',
+          '${_sensitiveMethods.contains(method) ? retryError.runtimeType : retryError}',
           name: 'KeycastRpc',
           category: LogCategory.auth,
         );
@@ -439,7 +492,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       name: 'KeycastRpc',
       category: LogCategory.auth,
     );
-    final stopwatch = Stopwatch()..start();
+    final stopwatch = clock.stopwatch()..start();
     final effectiveTimeout = timeout ?? requestTimeout;
     final requestClient = _acquireHttpClient(client);
     http.Response response;
@@ -486,7 +539,7 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
 
   @override
   Future<String> nip44Encrypt(String pubkey, String plaintext) async {
-    return _call('nip44_encrypt', [
+    return _callSensitive('nip44_encrypt', [
       pubkey,
       plaintext,
     ], (result) => result as String);
@@ -741,9 +794,6 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
     } on RpcException catch (error) {
       // This response may echo the bearer in a notify target or rumor.
       // Preserve control-flow categories, never the server's message text.
-      if (_isUnsupportedMethod(error)) {
-        throw RpcException('Unsupported method: $method', method: method);
-      }
       if (error is RpcTimeoutException) {
         throw RpcTimeoutException(
           'Gift-wrap request timed out',
@@ -765,6 +815,9 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
       }
       if (error.message.contains(_policyDenial)) {
         throw RpcException(_policyDenial, method: method);
+      }
+      if (_isUnsupportedMethod(error)) {
+        throw RpcException('Unsupported method: $method', method: method);
       }
       throw RpcException('Gift-wrap request failed', method: method);
     } on KeycastRpcClosedException {

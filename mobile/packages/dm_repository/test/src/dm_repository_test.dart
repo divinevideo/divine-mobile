@@ -5652,12 +5652,6 @@ void main() {
         'reports once with an aggregate count when gift wraps are abandoned '
         'at the decrypt retry cap',
         () async {
-          // These are inbound DMs the user will never see, and the wrap
-          // carries no decryptable sender or conversation, so nothing can be
-          // surfaced in the UI. A local warning is invisible in triage, so
-          // this report is the only signal that permanent message loss
-          // happened. One report per drain pass, not per wrap, so a spam
-          // burst cannot flood the dashboard.
           final pendingDao = _MockPendingGiftWrapsDao();
           when(
             () => pendingDao.deleteExhausted(
@@ -5680,7 +5674,15 @@ void main() {
             reporterCalls.single.site,
             DmRepositoryReportableSites.pendingDecryptExhausted,
           );
-          expect(reporterCalls.single.error.toString(), contains('3'));
+          expect(
+            reporterCalls.single.error,
+            isA<StateError>().having(
+              (error) => error.message,
+              'message',
+              'Removed 3 unprocessed gift wraps from the local retry queue '
+                  'after ${DmHistoryDrainConfig.maxDecryptRetries} attempts',
+            ),
+          );
         },
       );
 
@@ -18062,6 +18064,7 @@ void main() {
                 targetRelays: any(named: 'targetRelays'),
                 timeout: any(named: 'timeout'),
                 diagnosticTag: any(named: 'diagnosticTag'),
+                canPublish: any(named: 'canPublish'),
               ),
             ).thenAnswer((invocation) async {
               final wrap = invocation.positionalArguments.first as Event;

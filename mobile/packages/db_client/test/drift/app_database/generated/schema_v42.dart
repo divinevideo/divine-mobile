@@ -20280,6 +20280,14 @@ class DmPushTickets extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  late final GeneratedColumn<int> earliestRumorCreatedAt = GeneratedColumn<int>(
+    'earliest_rumor_created_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NULL',
+  );
   late final GeneratedColumn<int> locallyMinted = GeneratedColumn<int>(
     'locally_minted',
     aliasedName,
@@ -20297,6 +20305,7 @@ class DmPushTickets extends Table
     ticket,
     notifyUrl,
     updatedAt,
+    earliestRumorCreatedAt,
     locallyMinted,
   ];
   @override
@@ -20339,6 +20348,10 @@ class DmPushTickets extends Table
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      earliestRumorCreatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}earliest_rumor_created_at'],
+      ),
       locallyMinted: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}locally_minted'],
@@ -20367,6 +20380,7 @@ class DmPushTicketsData extends DataClass
   final String ticket;
   final String? notifyUrl;
   final int updatedAt;
+  final int? earliestRumorCreatedAt;
   final int locallyMinted;
   const DmPushTicketsData({
     required this.ownerPubkey,
@@ -20375,6 +20389,7 @@ class DmPushTicketsData extends DataClass
     required this.ticket,
     this.notifyUrl,
     required this.updatedAt,
+    this.earliestRumorCreatedAt,
     required this.locallyMinted,
   });
   @override
@@ -20388,6 +20403,9 @@ class DmPushTicketsData extends DataClass
       map['notify_url'] = Variable<String>(notifyUrl);
     }
     map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || earliestRumorCreatedAt != null) {
+      map['earliest_rumor_created_at'] = Variable<int>(earliestRumorCreatedAt);
+    }
     map['locally_minted'] = Variable<int>(locallyMinted);
     return map;
   }
@@ -20402,6 +20420,9 @@ class DmPushTicketsData extends DataClass
           ? const Value.absent()
           : Value(notifyUrl),
       updatedAt: Value(updatedAt),
+      earliestRumorCreatedAt: earliestRumorCreatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earliestRumorCreatedAt),
       locallyMinted: Value(locallyMinted),
     );
   }
@@ -20418,6 +20439,9 @@ class DmPushTicketsData extends DataClass
       ticket: serializer.fromJson<String>(json['ticket']),
       notifyUrl: serializer.fromJson<String?>(json['notifyUrl']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      earliestRumorCreatedAt: serializer.fromJson<int?>(
+        json['earliestRumorCreatedAt'],
+      ),
       locallyMinted: serializer.fromJson<int>(json['locallyMinted']),
     );
   }
@@ -20431,6 +20455,7 @@ class DmPushTicketsData extends DataClass
       'ticket': serializer.toJson<String>(ticket),
       'notifyUrl': serializer.toJson<String?>(notifyUrl),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'earliestRumorCreatedAt': serializer.toJson<int?>(earliestRumorCreatedAt),
       'locallyMinted': serializer.toJson<int>(locallyMinted),
     };
   }
@@ -20442,6 +20467,7 @@ class DmPushTicketsData extends DataClass
     String? ticket,
     Value<String?> notifyUrl = const Value.absent(),
     int? updatedAt,
+    Value<int?> earliestRumorCreatedAt = const Value.absent(),
     int? locallyMinted,
   }) => DmPushTicketsData(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
@@ -20450,6 +20476,9 @@ class DmPushTicketsData extends DataClass
     ticket: ticket ?? this.ticket,
     notifyUrl: notifyUrl.present ? notifyUrl.value : this.notifyUrl,
     updatedAt: updatedAt ?? this.updatedAt,
+    earliestRumorCreatedAt: earliestRumorCreatedAt.present
+        ? earliestRumorCreatedAt.value
+        : this.earliestRumorCreatedAt,
     locallyMinted: locallyMinted ?? this.locallyMinted,
   );
   DmPushTicketsData copyWithCompanion(DmPushTicketsCompanion data) {
@@ -20464,6 +20493,9 @@ class DmPushTicketsData extends DataClass
       ticket: data.ticket.present ? data.ticket.value : this.ticket,
       notifyUrl: data.notifyUrl.present ? data.notifyUrl.value : this.notifyUrl,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      earliestRumorCreatedAt: data.earliestRumorCreatedAt.present
+          ? data.earliestRumorCreatedAt.value
+          : this.earliestRumorCreatedAt,
       locallyMinted: data.locallyMinted.present
           ? data.locallyMinted.value
           : this.locallyMinted,
@@ -20479,6 +20511,7 @@ class DmPushTicketsData extends DataClass
           ..write('ticket: $ticket, ')
           ..write('notifyUrl: $notifyUrl, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('earliestRumorCreatedAt: $earliestRumorCreatedAt, ')
           ..write('locallyMinted: $locallyMinted')
           ..write(')'))
         .toString();
@@ -20492,6 +20525,7 @@ class DmPushTicketsData extends DataClass
     ticket,
     notifyUrl,
     updatedAt,
+    earliestRumorCreatedAt,
     locallyMinted,
   );
   @override
@@ -20504,6 +20538,7 @@ class DmPushTicketsData extends DataClass
           other.ticket == this.ticket &&
           other.notifyUrl == this.notifyUrl &&
           other.updatedAt == this.updatedAt &&
+          other.earliestRumorCreatedAt == this.earliestRumorCreatedAt &&
           other.locallyMinted == this.locallyMinted);
 }
 
@@ -20514,6 +20549,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
   final Value<String> ticket;
   final Value<String?> notifyUrl;
   final Value<int> updatedAt;
+  final Value<int?> earliestRumorCreatedAt;
   final Value<int> locallyMinted;
   final Value<int> rowid;
   const DmPushTicketsCompanion({
@@ -20523,6 +20559,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     this.ticket = const Value.absent(),
     this.notifyUrl = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.earliestRumorCreatedAt = const Value.absent(),
     this.locallyMinted = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -20533,6 +20570,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     required String ticket,
     this.notifyUrl = const Value.absent(),
     required int updatedAt,
+    this.earliestRumorCreatedAt = const Value.absent(),
     this.locallyMinted = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
@@ -20547,6 +20585,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     Expression<String>? ticket,
     Expression<String>? notifyUrl,
     Expression<int>? updatedAt,
+    Expression<int>? earliestRumorCreatedAt,
     Expression<int>? locallyMinted,
     Expression<int>? rowid,
   }) {
@@ -20557,6 +20596,8 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
       if (ticket != null) 'ticket': ticket,
       if (notifyUrl != null) 'notify_url': notifyUrl,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (earliestRumorCreatedAt != null)
+        'earliest_rumor_created_at': earliestRumorCreatedAt,
       if (locallyMinted != null) 'locally_minted': locallyMinted,
       if (rowid != null) 'rowid': rowid,
     });
@@ -20569,6 +20610,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     Value<String>? ticket,
     Value<String?>? notifyUrl,
     Value<int>? updatedAt,
+    Value<int?>? earliestRumorCreatedAt,
     Value<int>? locallyMinted,
     Value<int>? rowid,
   }) {
@@ -20579,6 +20621,8 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
       ticket: ticket ?? this.ticket,
       notifyUrl: notifyUrl ?? this.notifyUrl,
       updatedAt: updatedAt ?? this.updatedAt,
+      earliestRumorCreatedAt:
+          earliestRumorCreatedAt ?? this.earliestRumorCreatedAt,
       locallyMinted: locallyMinted ?? this.locallyMinted,
       rowid: rowid ?? this.rowid,
     );
@@ -20605,6 +20649,11 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (earliestRumorCreatedAt.present) {
+      map['earliest_rumor_created_at'] = Variable<int>(
+        earliestRumorCreatedAt.value,
+      );
+    }
     if (locallyMinted.present) {
       map['locally_minted'] = Variable<int>(locallyMinted.value);
     }
@@ -20623,6 +20672,7 @@ class DmPushTicketsCompanion extends UpdateCompanion<DmPushTicketsData> {
           ..write('ticket: $ticket, ')
           ..write('notifyUrl: $notifyUrl, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('earliestRumorCreatedAt: $earliestRumorCreatedAt, ')
           ..write('locallyMinted: $locallyMinted, ')
           ..write('rowid: $rowid')
           ..write(')'))

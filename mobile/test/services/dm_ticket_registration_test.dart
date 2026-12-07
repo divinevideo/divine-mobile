@@ -90,17 +90,20 @@ void main() {
       expect(capped.overflow, isZero);
     });
 
-    test('drops the oldest revocations, never an active hash', () {
-      final capped = capPublishedTicketHashes(
-        active: ['a1', 'a2', 'a3'],
-        revoked: ['r-newest', 'r-older', 'r-oldest'],
-        cap: 4,
-      );
+    test(
+      'makes space for every revocation before allocating active hashes',
+      () {
+        final capped = capPublishedTicketHashes(
+          active: ['a1', 'a2', 'a3'],
+          revoked: ['r-newest', 'r-older', 'r-oldest'],
+          cap: 4,
+        );
 
-      expect(capped.active, equals(['a1', 'a2', 'a3']));
-      expect(capped.revoked, equals(['r-newest']));
-      expect(capped.overflow, isZero);
-    });
+        expect(capped.active, ['a1']);
+        expect(capped.revoked, ['r-newest', 'r-older', 'r-oldest']);
+        expect(capped.overflow, 2);
+      },
+    );
 
     test('keeps the newest active hashes when they alone are over, and '
         'counts the rest', () {
@@ -110,9 +113,9 @@ void main() {
         cap: 3,
       );
 
-      expect(capped.active, equals(['a-newest', 'a2', 'a3']));
-      expect(capped.revoked, isEmpty);
-      expect(capped.overflow, equals(1));
+      expect(capped.active, ['a-newest', 'a2']);
+      expect(capped.revoked, ['r1']);
+      expect(capped.overflow, 2);
     });
   });
 

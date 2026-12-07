@@ -92,7 +92,13 @@ void main() {
       expect(retry.attempts, 2);
       expect(retry.rawJson == rawJson, isTrue);
       final logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
-      expect(logs.contains('DM push ticket storage failed'), isTrue);
+      expect(
+        logs,
+        contains(
+          'Could not store the DM push ticket of rumor ${rumor.id}: '
+          'SqliteException',
+        ),
+      );
       expect(logs.contains('private database detail'), isFalse);
       expect(logs.contains(ticket), isFalse);
 

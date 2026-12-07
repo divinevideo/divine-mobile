@@ -171,20 +171,43 @@ void main() {
   late Completer<void> inboxEntered;
   late Completer<void>? publishGate;
   late Completer<void> publishEntered;
+  Completer<void>? selfWriteAck;
+  late Completer<void> selfWritten;
   late Completer<void>? wrapGate;
   late Completer<void> wrapEntered;
   late Completer<void>? notifyGate;
   late Completer<void> notifyEntered;
 
-  NIP17MessageService serviceFor(String secret) => NIP17MessageService(
-    signer: secret == _ownerSecret ? ownerSigner : replacementSigner,
-    senderPublicKey: getPublicKey(secret),
-    nostrService: client,
-    giftWrapBuilder: (nostr, rumor, recipient) async {
-      if (!wrapEntered.isCompleted) wrapEntered.complete();
-      await wrapGate?.future;
-      return GiftWrapUtil.getGiftWrapEvent(nostr, rumor, recipient);
-    },
+  NIP17MessageService serviceFor(String secret, {bool holdWrap = false}) =>
+      NIP17MessageService(
+        signer: secret == _ownerSecret ? ownerSigner : replacementSigner,
+        senderPublicKey: getPublicKey(secret),
+        nostrService: client,
+        giftWrapBuilder: !holdWrap
+            ? null
+            : (nostr, rumor, recipient) async {
+                if (!wrapEntered.isCompleted) wrapEntered.complete();
+                await wrapGate?.future;
+                return GiftWrapUtil.getGiftWrapEvent(nostr, rumor, recipient);
+              },
+      );
+
+  DmRepository buildRepository({bool holdWrap = false}) => DmRepository(
+    nostrClient: client,
+    messageService: serviceFor(_ownerSecret, holdWrap: holdWrap),
+    directMessagesDao: db.directMessagesDao,
+    conversationsDao: conversations,
+    outgoingDmsDao: db.outgoingDmsDao,
+    userPubkey: _owner,
+    signer: LocalNostrSigner(_ownerSecret),
+    pushTickets: tickets,
+    notifyRequestsDao: db.dmNotifyRequestsDao,
+    notify: DmNotifyConfig(
+      client: _NotifyClient(),
+      url: Uri.parse('https://relay.example.com/notify'),
+      relayUrl: 'wss://r',
+      status: () => DmNotifyStatus.enabled,
+    ),
   );
 
   setUpAll(() {
@@ -200,6 +223,8 @@ void main() {
     consentRead = null;
     inboxGate = null;
     publishGate = null;
+    selfWriteAck = null;
+    selfWritten = Completer<void>();
     wrapGate = null;
     notifyGate = null;
     notifyEntered = Completer<void>();
@@ -242,6 +267,7 @@ void main() {
         targetRelays: any(named: 'targetRelays'),
         timeout: any(named: 'timeout'),
         diagnosticTag: any(named: 'diagnosticTag'),
+        canPublish: any(named: 'canPublish'),
       ),
     ).thenAnswer((invocation) async {
       final event = invocation.positionalArguments.first as Event;
@@ -256,11 +282,16 @@ void main() {
       );
     });
     when(
-      () =>
-          client.publishEvent(any(), targetRelays: any(named: 'targetRelays')),
+      () => client.publishEvent(
+        any(),
+        targetRelays: any(named: 'targetRelays'),
+        canPublish: any(named: 'canPublish'),
+      ),
     ).thenAnswer((invocation) async {
       final event = invocation.positionalArguments.first as Event;
       selfCopies.add(event);
+      if (!selfWritten.isCompleted) selfWritten.complete();
+      await selfWriteAck?.future;
       return PublishSuccess(event: event);
     });
     tickets = _Tickets(
@@ -283,23 +314,7 @@ void main() {
       },
     );
     conversations = _Conversations(db);
-    repository = DmRepository(
-      nostrClient: client,
-      messageService: serviceFor(_ownerSecret),
-      directMessagesDao: db.directMessagesDao,
-      conversationsDao: conversations,
-      outgoingDmsDao: db.outgoingDmsDao,
-      userPubkey: _owner,
-      signer: LocalNostrSigner(_ownerSecret),
-      pushTickets: tickets,
-      notifyRequestsDao: db.dmNotifyRequestsDao,
-      notify: DmNotifyConfig(
-        client: _NotifyClient(),
-        url: Uri.parse('https://relay.example.com/notify'),
-        relayUrl: 'wss://r',
-        status: () => DmNotifyStatus.enabled,
-      ),
-    );
+    repository = buildRepository();
   });
 
   tearDown(() async {
@@ -478,6 +493,8 @@ void main() {
     test(
       'an account switch during wrap building prevents publication',
       () async {
+        await repository.stopListening();
+        repository = buildRepository(holdWrap: true);
         wrapGate = Completer<void>();
         final sending = repository.sendFileMessage(
           recipientPubkey: _peer,
@@ -535,21 +552,24 @@ void main() {
     test(
       'a same-account stop during publish still reports the delivered file',
       () async {
-        publishGate = Completer<void>();
+        selfWriteAck = Completer<void>();
+        late Event original;
         final sending = repository.sendFileMessage(
           recipientPubkey: _peer,
           fileUrl: _fileUrl,
           fileMetadata: _metadata,
+          onRumorCreated: (rumor) => original = rumor,
         );
-        await publishEntered.future;
+        await selfWritten.future;
+        expect(selfCopies, hasLength(1));
         // A provider rebuild stops this repository for the same account.
         await repository.stopListening();
-        publishGate!.complete();
+        selfWriteAck!.complete();
         final result = await sending;
 
         expect(published, hasLength(1));
         expect(result.success, isTrue);
-        expect(result.rumorEventId, isNotNull);
+        expect(result.rumorEventId, original.id);
         // The stopped session still writes nothing; the self-copy brings the
         // message back to the next session.
         expect(await db.select(db.directMessages).get(), isEmpty);
@@ -563,6 +583,7 @@ void main() {
           () => client.publishEvent(
             any(),
             targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((_) async => const PublishFailed());
         publishGate = Completer<void>();

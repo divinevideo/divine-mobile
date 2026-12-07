@@ -34,6 +34,99 @@ class _PausedSnapshotDao extends DmPushTicketsDao {
 void main() {
   group('hard block recovery', () {
     test(
+      'a cached hide withholds a later self-copy until the actual unblock',
+      () async {
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+        final owner = 'a' * 64;
+        final peer = 'b' * 64;
+        final bearer = '3' * 64;
+        final hash = DmPushTickets.hashOf(bearer);
+        final hidden = {peer};
+        final endpoint = Uri.https('notify.example', '/notify');
+        final tickets = DmPushTickets(
+          dao: db.dmPushTicketsDao,
+          conversationsDao: db.conversationsDao,
+          outgoingDmsDao: db.outgoingDmsDao,
+          notifyUrl: endpoint,
+          hiddenRevocationsManaged: true,
+          hiddenPeers: (_) => hidden,
+          mayIssue: (_) async => true,
+          nowSeconds: () => 300,
+        );
+        await db.dmPushTicketsDao.hardRevokePeers(
+          ownerPubkey: owner,
+          peers: {peer},
+          through: 100,
+        );
+        final rumor = Event(
+          owner,
+          EventKind.privateDirectMessage,
+          [
+            ['p', peer],
+            ['dm_push_ticket', bearer, endpoint.toString()],
+          ],
+          '',
+          createdAt: 200,
+        );
+        await tickets.ingestRumor(owner, rumor, outgoing: true);
+        await tickets.revokeHidden(owner);
+        final held = (await tickets.registrationSnapshot(owner))!;
+        expect(held.withheld, {hash});
+        expect(held.active, isEmpty);
+        expect(held.revoked, isEmpty);
+        expect(await tickets.ticketFor(owner, peer), isNull);
+        hidden.clear();
+        expect((await tickets.registrationSnapshot(owner))!.active, {hash});
+      },
+    );
+
+    test(
+      'issues a fresh grant while an undated backfill stays withheld',
+      () async {
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+        final owner = 'a' * 64;
+        final peer = 'b' * 64;
+        final bearer = '3' * 64;
+        final endpoint = Uri.https('notify.example', '/notify');
+        final service = DmPushTickets(
+          dao: db.dmPushTicketsDao,
+          conversationsDao: db.conversationsDao,
+          outgoingDmsDao: db.outgoingDmsDao,
+          notifyUrl: endpoint,
+          hiddenRevocationsManaged: true,
+          hiddenPeers: (_) => {},
+          mayIssue: (_) async => true,
+          nowSeconds: () => 200,
+        );
+        await db.dmPushTicketsDao.store(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          ticket: bearer,
+          direction: DmPushTicketDirection.issued,
+          notifyUrl: endpoint.toString(),
+          updatedAt: 50,
+        );
+        await db.dmPushTicketsDao.hardRevokePeers(
+          ownerPubkey: owner,
+          peers: {peer},
+          through: 100,
+        );
+        final oldHash = DmPushTickets.hashOf(bearer);
+        expect((await service.registrationSnapshot(owner))!.withheld, {
+          oldHash,
+        });
+        final fresh = (await service.ticketFor(owner, peer))!;
+        expect(fresh, isNot(bearer));
+        final after = (await service.registrationSnapshot(owner))!;
+        expect(after.active, {DmPushTickets.hashOf(fresh)});
+        expect(after.withheld, {oldHash});
+        expect(after.revoked, isEmpty);
+      },
+    );
+
+    test(
       'retains the cutoff and tombstones across restart and account switches',
       () async {
         final dir = await Directory.systemTemp.createTemp('dm-block-recovery');
@@ -91,6 +184,20 @@ void main() {
         );
         final newLocal = (await service('one.example').ticketFor(owner, peer))!;
         expect(newLocal == oldOne || newLocal == oldTwo, isFalse);
+        // Replaying the original edge cannot wipe a positively identified
+        // local mint that followed its commit, even in the same second.
+        await db.dmPushTicketsDao.hardRevokePeers(
+          ownerPubkey: owner,
+          peers: {peer},
+          through: now,
+        );
+        expect(
+          await db.dmPushTicketsDao.isRevoked(
+            owner,
+            DmPushTickets.hashOf(newLocal),
+          ),
+          isFalse,
+        );
         final remote = '2' * 64;
         now = 110;
         expect(await recover(remote, 110), isTrue);

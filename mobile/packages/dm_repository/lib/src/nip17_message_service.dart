@@ -1141,22 +1141,18 @@ class NIP17MessageService {
       // Publish the recipient's gift wrap. Route it to the recipient's
       // NIP-17 kind-10050 DM inbox relays when known (so non-diVine users
       // who only read their own inbox relays actually receive it); fall
-      // back to the default pool otherwise. The no-targetRelays call shape
-      // is kept identical to preserve existing behavior.
+      // back to the default pool otherwise. The transport retains the check
+      // with the frame through socket setup and any later resend.
       if (awaitRecipientOk) {
         // OK-confirm path (reactions): require the relay's NIP-20 OK before
         // reporting delivery, but keep this device's own durability
         // independent of it.
-        final outcome = (targetRelays != null && targetRelays.isNotEmpty)
-            ? await _nostrService.publishEventAwaitOk(
-                giftWrapEvent,
-                targetRelays: targetRelays,
-                timeout: _recipientOkConfirmTimeout,
-              )
-            : await _nostrService.publishEventAwaitOk(
-                giftWrapEvent,
-                timeout: _recipientOkConfirmTimeout,
-              );
+        final outcome = await _nostrService.publishEventAwaitOk(
+          giftWrapEvent,
+          targetRelays: targetRelays?.isNotEmpty == true ? targetRelays : null,
+          timeout: _recipientOkConfirmTimeout,
+          canPublish: canContinue,
+        );
 
         if (sessionRefusal?.call() case final ended?) return ended;
         // Classify the outcome BEFORE deciding on the self-wrap. Only an OK on
@@ -1177,6 +1173,9 @@ class NIP17MessageService {
               intended.isEmpty ||
               intended.contains(normalizeRelayUrl(url) ?? url),
         );
+        if (!recipientAccepted) {
+          if (grantRefusal?.call() case final refused?) return refused;
+        }
         final rejected = outcome.rejectedBy.isNotEmpty;
         final reachedNoRelay =
             outcome.acceptedBy.isEmpty &&
@@ -1301,15 +1300,15 @@ class NIP17MessageService {
 
       // Frame-accept path (messages): a WebSocket-accepted frame counts as
       // sent, and the self-wrap runs only after the recipient publish lands.
-      final sentEvent = (targetRelays != null && targetRelays.isNotEmpty)
-          ? await _nostrService.publishEvent(
-              giftWrapEvent,
-              targetRelays: targetRelays,
-            )
-          : await _nostrService.publishEvent(giftWrapEvent);
+      final sentEvent = await _nostrService.publishEvent(
+        giftWrapEvent,
+        targetRelays: targetRelays?.isNotEmpty == true ? targetRelays : null,
+        canPublish: canContinue,
+      );
 
       if (sessionRefusal?.call() case final ended?) return ended;
       if (sentEvent is! PublishSuccess) {
+        if (grantRefusal?.call() case final refused?) return refused;
         const errorMsg = 'Message publish failed to relays';
         Log.error(
           '$errorMsg (rumor=${rumorEvent.id}, '
@@ -1698,14 +1697,13 @@ class NIP17MessageService {
           : null;
       PublishResult published;
       try {
-        published =
-            await (destination == null
-                    ? _nostrService.publishEvent(selfWrapEvent)
-                    : _nostrService.publishEvent(
-                        selfWrapEvent,
-                        targetRelays: destination,
-                      ))
-                .timeout(_selfWrapPublishTimeout);
+        published = await _nostrService
+            .publishEvent(
+              selfWrapEvent,
+              targetRelays: destination,
+              canPublish: canContinue,
+            )
+            .timeout(_selfWrapPublishTimeout);
       } on TimeoutException {
         published = const PublishFailed();
       }

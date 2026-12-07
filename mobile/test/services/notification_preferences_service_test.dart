@@ -845,10 +845,13 @@ void main() {
           release.complete();
           async.flushMicrotasks();
           expect(local.lastPublished, original);
+          expect(relay.events, hasLength(2));
           async.elapse(const Duration(seconds: 6));
           expect(relay.latest.active, ['first']);
           expect(relay.latest.revoked, isEmpty);
-          expect(local.lastPublished!.state, isNot(original.state));
+          expect(relay.events, hasLength(3));
+          // The corrective publish restored precisely the first wire fields.
+          expect(local.lastPublished!.state, original.state);
         });
       },
     );
@@ -1106,6 +1109,7 @@ void main() {
           owner: owner,
           active: const <String>{},
           revoked: const <String>{},
+          withheld: const <String>{},
           restricted: true,
         ));
         async.elapse(const Duration(seconds: 6));
@@ -1119,25 +1123,66 @@ void main() {
       });
     });
 
-    test('caps the published lists at 2400 hashes by dropping the oldest '
-        'revocations only, newest first', () {
+    test('two saturated devices confirm the same wire coverage for different omitted hashes', () {
       fakeAsync((async) {
-        String hash(String prefix, int n) =>
-            '$prefix${n.toString().padLeft(21, '0')}';
-        // Newest first, as the device's store lists them.
-        final active = [for (var n = 0; n < 100; n++) hash('a', n)];
-        final revoked = [for (var n = 0; n < 2400; n++) hash('r', n)];
-        final local = device(active: {...active}, revoked: {...revoked});
-        service(local);
-        emit(local);
-        async.elapse(const Duration(seconds: 6));
-
-        final sent = relay.lastPublished!;
-        expect(sent.active.toList(), equals(active));
-        expect(sent.revoked!.toList(), equals(revoked.take(2300).toList()));
-        expect(sent.active.length + sent.revoked!.length, equals(2400));
+        final wire = {for (var n = 0; n < 2400; n++) 'revoked-$n'};
+        final first = device(
+          active: {'first'},
+          revoked: {...wire, 'omitted-first'},
+        );
+        service(first);
+        emit(first);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.lastPublished!.revoked, wire);
+        final coverage = first.lastPublished!.state;
+        expect(coverage, startsWith('wire2:'));
+        final second = device(active: {'second'}, revoked: {'omitted-second'});
+        final secondFeed = StreamController<DmTicketHashes>.broadcast(
+          sync: true,
+        );
+        addTearDown(secondFeed.close);
+        service(second, hashes: secondFeed);
+        void emitSecond() => secondFeed.add((
+          owner: owner,
+          active: {...second.active},
+          revoked: {...second.revoked},
+          withheld: <String>{},
+          restricted: false,
+        ));
+        emitSecond();
+        async.elapse(const Duration(minutes: 1));
+        expect(second.lastPublished!.state, coverage);
+        expect(relay.events, hasLength(2));
+        expect(relay.lastPublished!.revoked, wire);
+        expect(relay.lastPublished!.active, isEmpty);
+        emitSecond();
+        emit(first);
+        async.elapse(const Duration(minutes: 1));
+        expect(relay.events, hasLength(2));
       });
     });
+
+    for (final count in [401, 2399, 2400, 2401]) {
+      test('delivers tombstones first and settles at $count revocations', () {
+        fakeAsync((async) {
+          final active = [for (var n = 0; n < 2000; n++) 'active-$n'];
+          final revoked = [for (var n = 0; n < count; n++) 'revoked-$n'];
+          final local = device(active: {...active}, revoked: {...revoked});
+          service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          final sent = relay.lastPublished!;
+          expect(sent.revoked, revoked.take(2400).toSet());
+          expect(sent.active, active.take(2400 - sent.revoked!.length).toSet());
+          expect(relay.events, hasLength(1));
+          final covered = local.lastPublished!.state;
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          expect(relay.events, hasLength(1));
+          expect(local.lastPublished!.state, covered);
+        });
+      });
+    }
 
     test('a protected minor clears its tickets even while the published '
         'state cannot be read', () {

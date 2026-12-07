@@ -58,8 +58,9 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   static const maxHandoffResends = 3;
 
   /// Records [ticket] for [peerPubkey] and returns `true`, or returns `false`
-  /// without writing when it is already stored, which keeps the time it was
-  /// first seen and its original [notifyUrl]. A later tag cannot rebind the
+  /// when it is already stored. Only its earliest authenticated rumor time
+  /// can change. Its first ordering time and original [notifyUrl] stay fixed.
+  /// A later tag cannot rebind the
   /// same bearer. Adding a row drops all but the [maxTicketsPerPeer] newest
   /// tickets for that peer and direction.
   ///
@@ -79,15 +80,15 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     int? rumorCreatedAt,
   }) {
     Future<bool> insertAndPrune() async {
-      final existing =
-          await (select(dmPushTicketEntries)..where(
-                (t) =>
-                    t.ownerPubkey.equals(ownerPubkey) &
-                    t.peerPubkey.equals(peerPubkey) &
-                    t.direction.equalsValue(direction) &
-                    t.ticket.equals(ticket),
-              ))
-              .getSingleOrNull();
+      final matching = select(dmPushTicketEntries)
+        ..where(
+          (t) =>
+              t.ownerPubkey.equals(ownerPubkey) &
+              t.peerPubkey.equals(peerPubkey) &
+              t.direction.equalsValue(direction) &
+              t.ticket.equals(ticket),
+        );
+      final existing = await matching.getSingleOrNull();
       final issued = direction == DmPushTicketDirection.issued;
       if (issued) {
         final hash = dmPushTicketHash(ticket);
@@ -100,7 +101,9 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
           final through = policy?.hardRevokedThrough;
           // Recovery has the authenticated rumor's seconds, not a common
           // physical clock across devices. A same-second rumor is ambiguous.
-          if (through != null && (rumorCreatedAt ?? updatedAt) <= through) {
+          if (through != null &&
+              rumorCreatedAt != null &&
+              rumorCreatedAt <= through) {
             await revoke(
               ownerPubkey: ownerPubkey,
               tickets: {ticket: hash},
@@ -110,7 +113,21 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
           }
         }
       }
-      if (existing != null) return false;
+      if (existing != null) {
+        final earliest = existing.earliestRumorCreatedAt;
+        if (issued &&
+            rumorCreatedAt != null &&
+            (earliest == null || rumorCreatedAt < earliest)) {
+          await (update(
+            dmPushTicketEntries,
+          )..whereSamePrimaryKey(existing)).write(
+            DmPushTicketEntriesCompanion(
+              earliestRumorCreatedAt: Value(rumorCreatedAt),
+            ),
+          );
+        }
+        return false;
+      }
       await into(dmPushTicketEntries).insert(
         DmPushTicketEntriesCompanion.insert(
           ownerPubkey: ownerPubkey,
@@ -119,6 +136,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
           ticket: ticket,
           notifyUrl: Value(notifyUrl),
           locallyMinted: Value(issued && locallyMinted),
+          earliestRumorCreatedAt: Value(issued ? rumorCreatedAt : null),
           updatedAt: updatedAt,
         ),
       );
@@ -166,7 +184,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required String ownerPubkey,
     required String peerPubkey,
     required DmPushTicketDirection direction,
-  }) => _newestForPeer(_owned(ownerPubkey, direction), peerPubkey);
+  }) => _newestForPeer(_eligible(ownerPubkey, direction), peerPubkey);
 
   /// Newest ticket explicitly issued for this endpoint. A null endpoint
   /// selects legacy unbound rows only.
@@ -176,7 +194,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required DmPushTicketDirection direction,
     required String? notifyUrl,
   }) => _newestForPeer(
-    _owned(ownerPubkey, direction)
+    _eligible(ownerPubkey, direction)
       ..where((t) => t.notifyUrl.equalsNullable(notifyUrl)),
     peerPubkey,
   );
@@ -207,6 +225,50 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
       (t) => OrderingTerm.desc(t.ticket),
     ]);
 
+  // An ordering timestamp on a restored row may have been clamped. After a
+  // dated hide, only a local mint or an authenticated rumor can date a grant.
+  Expression<bool> _unknownAtCutoff($DmPushTicketEntriesTable t) =>
+      t.locallyMinted.equals(false) &
+      t.earliestRumorCreatedAt.isNull() &
+      existsQuery(
+        selectOnly(dmPushTicketHandoffs)
+          ..addColumns([dmPushTicketHandoffs.peerPubkey])
+          ..where(
+            dmPushTicketHandoffs.ownerPubkey.equalsExp(t.ownerPubkey) &
+                dmPushTicketHandoffs.peerPubkey.equalsExp(t.peerPubkey) &
+                dmPushTicketHandoffs.hardRevokedThrough.isNotNull(),
+          ),
+      );
+
+  SimpleSelectStatement<$DmPushTicketEntriesTable, DmPushTicketRow> _eligible(
+    String owner,
+    DmPushTicketDirection direction,
+  ) {
+    final rows = _owned(owner, direction);
+    if (direction == DmPushTicketDirection.issued) {
+      rows.where((t) => _unknownAtCutoff(t).not());
+    }
+    return rows;
+  }
+
+  /// Bearers withheld until authenticated evidence determines their age.
+  Future<Set<String>> undatedAtCutoff(String owner) async => {
+    for (final row in await (_owned(
+      owner,
+      DmPushTicketDirection.issued,
+    )..where(_unknownAtCutoff)).get())
+      row.ticket,
+  };
+
+  /// Issued grants whose age and current cutoff permit reuse.
+  Future<List<DmPushTicketRow>> eligibleIssuedTo({
+    required String ownerPubkey,
+    required String peerPubkey,
+  }) => (_eligible(
+    ownerPubkey,
+    DmPushTicketDirection.issued,
+  )..where((t) => t.peerPubkey.equals(peerPubkey))).get();
+
   /// Every ticket [ownerPubkey] holds in [direction], newest first.
   Future<List<DmPushTicketRow>> ticketsFor({
     required String ownerPubkey,
@@ -228,7 +290,8 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   Future<void> hardRevokePeers({
     required String ownerPubkey,
     required Set<String> peers,
-    required int through,
+    required int? through,
+    Set<String> knownHashes = const {},
   }) {
     final owner = ownerPubkey.toLowerCase();
     final targets = {for (final peer in peers) peer.toLowerCase()}
@@ -239,7 +302,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
       for (final peer in targets) {
         final policy = await handoffFor(ownerPubkey: owner, peerPubkey: peer);
         final previous = policy?.hardRevokedThrough;
-        if (previous == null || previous < through) {
+        if (through != null && (previous == null || previous < through)) {
           await into(dmPushTicketHandoffs).insertOnConflictUpdate(
             DmPushTicketHandoffsCompanion.insert(
               ownerPubkey: owner,
@@ -249,13 +312,30 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
           );
         }
         final rows = await issuedTo(ownerPubkey: owner, peerPubkey: peer);
-        if (rows.isEmpty) continue;
+        final revoked = <String, String>{};
+        for (final row in rows) {
+          final hash = dmPushTicketHash(row.ticket);
+          // A known local mint remaining after a cutoff committed was minted
+          // after it. Replaying the same (or an older) edge cannot revoke it.
+          final rawTime = row.earliestRumorCreatedAt;
+          final issuedAt = row.locallyMinted
+              ? min(row.updatedAt, rawTime ?? row.updatedAt)
+              : rawTime;
+          final precedesEdge =
+              through != null &&
+              issuedAt != null &&
+              issuedAt <= through &&
+              !(row.locallyMinted && previous != null && through <= previous);
+          if (knownHashes.contains(hash) || precedesEdge) {
+            revoked[row.ticket] = hash;
+          }
+        }
+        if (revoked.isEmpty && knownHashes.isEmpty) continue;
         await revoke(
           ownerPubkey: owner,
-          tickets: {
-            for (final row in rows) row.ticket: dmPushTicketHash(row.ticket),
-          },
-          revokedAt: through,
+          tickets: revoked,
+          revokedHashes: knownHashes,
+          revokedAt: through ?? 0,
         );
       }
     });
@@ -689,34 +769,10 @@ SELECT owner, peer, direction, ticket,
   MIN(created_at)
 FROM valid_tags WHERE ticket = first_ticket
 GROUP BY owner, peer, direction, ticket
-ON CONFLICT(owner_pubkey, peer_pubkey, direction, ticket) DO UPDATE
-SET updated_at = excluded.updated_at
-WHERE excluded.direction = 'issued' AND dm_push_tickets.locally_minted = 0
-  AND excluded.updated_at < dm_push_tickets.updated_at
-  AND EXISTS (
-    SELECT 1 FROM dm_push_ticket_handoffs AS h
-    WHERE h.owner_pubkey = excluded.owner_pubkey
-      AND h.peer_pubkey = excluded.peer_pubkey
-      AND excluded.updated_at <= h.hard_revoked_through
-  )
 ''');
-    // Backfill can discover an older self-copy of a previously restored
-    // bearer. Keep its permanent tombstone before applying the per-peer cap.
-    final withdrawn = await customSelect('''
-SELECT t.owner_pubkey, t.ticket, h.hard_revoked_through
-FROM dm_push_tickets AS t JOIN dm_push_ticket_handoffs AS h
-  ON h.owner_pubkey = t.owner_pubkey AND h.peer_pubkey = t.peer_pubkey
-WHERE t.direction = 'issued' AND t.locally_minted = 0
-  AND t.updated_at <= h.hard_revoked_through
-ORDER BY h.hard_revoked_through, t.updated_at, t.ticket
-''').get();
-    for (final row in withdrawn) {
-      await _insertRevocations(
-        row.read<String>('owner_pubkey'),
-        [dmPushTicketHash(row.read<String>('ticket'))],
-        row.read<int>('hard_revoked_through'),
-      );
-    }
+    // The historical message timestamp may have been clamped for display.
+    // Backfilled issued rows remain undated until live authenticated evidence
+    // establishes their age. Repeating the backfill preserves that evidence.
     final revokedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     // An older build can lower the schema version and cause this migration
     // to run again. Remove revoked rows before applying the per-peer cap.

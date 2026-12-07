@@ -358,42 +358,47 @@ final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
         return pushService;
       }
 
+      // A preferences-service rebuild may listen again to this registration.
+      // Capture dependencies during build; each listener gets a fresh combine.
+      final ticketHashes = ref
+          .watch(dmTicketHashFeedProvider)
+          .stream
+          .cast<DmTicketFeed?>();
       return DmTicketRegistration(
-        registeredHashes: Rx.combineLatest2(
-          ref
-              .watch(dmTicketHashFeedProvider)
-              .stream
-              .cast<DmTicketFeed?>()
-              .startWith(null),
-          restricted.stream.distinct(),
-          (DmTicketFeed? state, ({String? owner, bool restricted}) account) {
-            final owner = authService.currentIdentity?.pubkey.toLowerCase();
-            if (owner == null) return null;
-            final isRestricted = account.owner == owner
-                ? account.restricted
-                : restrictedFor(owner);
-            if (state != null && state.owner == owner) {
-              return (
-                owner: owner,
-                active: state.active,
-                revoked: state.revoked,
-                withheld: state.withheld,
-                restricted: isRestricted,
-              );
-            }
-            // Clearing registration requires no DM history. Only publish
-            // positive registration state after this account's history loads.
-            return isRestricted
-                ? (
-                    owner: owner,
-                    active: const <String>{},
-                    revoked: const <String>{},
-                    withheld: const <String>{},
-                    restricted: true,
-                  )
-                : null;
-          },
-        ).whereNotNull(),
+        registeredHashes: Rx.defer(
+          () => Rx.combineLatest2(
+            ticketHashes.startWith(null),
+            restricted.stream.distinct(),
+            (DmTicketFeed? state, ({String? owner, bool restricted}) account) {
+              final owner = authService.currentIdentity?.pubkey.toLowerCase();
+              if (owner == null) return null;
+              final isRestricted = account.owner == owner
+                  ? account.restricted
+                  : restrictedFor(owner);
+              if (state != null && state.owner == owner) {
+                return (
+                  owner: owner,
+                  active: state.active,
+                  revoked: state.revoked,
+                  withheld: state.withheld,
+                  restricted: isRestricted,
+                );
+              }
+              // Clearing registration requires no DM history. Only publish
+              // positive registration state after this account's history loads.
+              return isRestricted
+                  ? (
+                      owner: owner,
+                      active: const <String>{},
+                      revoked: const <String>{},
+                      withheld: const <String>{},
+                      restricted: true,
+                    )
+                  : null;
+            },
+          ).whereNotNull(),
+          reusable: true,
+        ),
         restrictionOf: restrictedFor,
         localState: (pubkey) async {
           bool currentOwner() =>

@@ -252,13 +252,17 @@ class RelayBase extends Relay {
   }
 
   @override
+  bool get supportsGuardedPublish => true;
+
+  @override
   Future<bool> send(
     List<dynamic> message, {
     bool queueIfFailed = true,
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
-    if (_connectionManager == null) {
+    final guard = message is GuardedPublishFrame ? message.canPublish : null;
+    if (_connectionManager == null || guard?.call() == false) {
       return false;
     }
 
@@ -274,16 +278,20 @@ class RelayBase extends Relay {
         sanitizedMessage,
         skipReconnect: skipReconnect,
         deadline: deadline,
+        canPublish: guard,
       );
-      if (!result && queueIfFailed) {
+      if (!result && queueIfFailed && guard?.call() != false) {
         pendingMessages.add(message);
       }
       return result;
     } catch (e) {
-      if (queueIfFailed) {
+      if (queueIfFailed && guard?.call() != false) {
         pendingMessages.add(message);
       }
-      onError(e.toString(), reconnect: true);
+      onError(
+        guard == null ? e.toString() : 'Guarded write failed: ${e.runtimeType}',
+        reconnect: true,
+      );
     }
 
     return false;

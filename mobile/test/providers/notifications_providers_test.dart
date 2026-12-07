@@ -155,6 +155,49 @@ void main() {
       },
     );
 
+    test(
+      'registration can be listened to after a preferences rebuild',
+      () async {
+        signedIn = adult;
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(auth),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isDmRestrictedProvider.overrideWithValue(false),
+          ],
+        );
+        addTearDown(container.dispose);
+        final registration = container.read(dmTicketRegistrationProvider)!;
+        final feed = container.read(dmTicketHashFeedProvider);
+        final firstValues = <DmTicketHashes>[];
+        final first = registration.registeredHashes.listen(firstValues.add);
+        feed.add((
+          owner: adult,
+          active: {'first'},
+          revoked: <String>{},
+          withheld: <String>{},
+        ));
+        await pumpEventQueue();
+        expect(firstValues.last.active, {'first'});
+        // Disposing just the preferences service cancels this subscription,
+        // but leaves its registration provider cached for the replacement.
+        await first.cancel();
+        final nextValues = <DmTicketHashes>[];
+        final next = registration.registeredHashes.listen(nextValues.add);
+        addTearDown(next.cancel);
+        feed.add((
+          owner: adult,
+          active: {'next'},
+          revoked: <String>{},
+          withheld: <String>{},
+        ));
+        await pumpEventQueue();
+        expect(nextValues.last.owner, adult);
+        expect(nextValues.last.active, {'next'});
+        expect(firstValues.last.active, {'first'});
+      },
+    );
+
     test('emits a restriction before the DM history feed emits', () async {
       signedIn = minorA;
       final container = ProviderContainer(

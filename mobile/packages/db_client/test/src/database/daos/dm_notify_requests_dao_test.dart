@@ -251,6 +251,25 @@ void main() {
     });
 
     group('ack watch deadline', () {
+      test('a shorter watch cannot replace or discard a later watch', () async {
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        Future<void> watch(int deadline) => dao.keep(
+          ownerPubkey: owner,
+          wrapId: wrap,
+          outgoingId: null,
+          requestBody: body,
+          proofJson: proof,
+          expiresAt: now + 500,
+          ackWatchUntil: deadline,
+        );
+        await watch(now + 200);
+        await dao.markDelivered(owner, wrap);
+        await watch(now - 1);
+        expect((await dao.find(owner, wrap))!.ackWatchUntil, now + 200);
+        expect(await dao.discardUnacked(owner, wrap), isFalse);
+        expect(await dao.markAcked(owner, wrap), isTrue);
+      });
+
       test('is stored with the request and moved by a later watch', () async {
         await enqueue(outgoingId, owner);
         await dao.keep(

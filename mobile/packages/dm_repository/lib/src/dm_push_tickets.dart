@@ -131,6 +131,7 @@ class DmPushTickets {
     bool? Function(String owner, String peer)? follows,
     List<DmFollowedPeer>? Function(String owner)? followedPeers,
     bool? Function(String owner, String peer)? settledFollows,
+    this.hiddenRevocationsManaged = false,
     int Function()? hiddenRevision,
     Stream<void>? hiddenChanges,
     Random? random,
@@ -151,6 +152,10 @@ class DmPushTickets {
        _random = random ?? Random.secure(),
        _nowSeconds =
            nowSeconds ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000);
+
+  /// The moderation repository commits each hide edge with its original
+  /// evidence. Membership alone then withholds a grant until policy settles.
+  final bool hiddenRevocationsManaged;
 
   /// The rumor tag that carries a ticket.
   static const String tag = dmPushTicketTag;
@@ -300,6 +305,7 @@ class DmPushTickets {
             _handoffRevision++;
             if (await mayIssueTo(owner, peer)) return ticket;
             if (_hidden(owner)?.contains(peer) ?? false) {
+              if (hiddenRevocationsManaged) throw const _IssuanceWithdrawn();
               await revokePeer(owner, peer);
               return null;
             }
@@ -360,12 +366,16 @@ class DmPushTickets {
     List<String> signedTag,
   ) async {
     if (signedTag.length < 2 || signedTag.length > 3) return false;
+    final binding = signedTag.length == 3 ? signedTag[2] : null;
+    if (binding != _notifyUrl) return false;
     final bearer = signedTag[1];
     if (!isValidTicket(bearer) || await _dao.isRevoked(owner, hashOf(bearer))) {
       return false;
     }
-    final rows = await _dao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
-    final binding = signedTag.length == 3 ? signedTag[2] : null;
+    final rows = await _dao.eligibleIssuedTo(
+      ownerPubkey: owner,
+      peerPubkey: peer,
+    );
     return rows.any((row) => row.ticket == bearer && row.notifyUrl == binding);
   }
 
@@ -464,7 +474,7 @@ class DmPushTickets {
         if (await _dao.isRevoked(owner, hashOf(ticket))) return false;
       }
       if (outgoing && (_hidden(owner)?.contains(peer) ?? false)) {
-        await revokePeer(owner, peer);
+        if (!hiddenRevocationsManaged) await revokePeer(owner, peer);
         return false;
       }
       if (outgoing &&
@@ -524,7 +534,9 @@ class DmPushTickets {
     if (owner == peer) return false;
     final hidden = _hidden(owner);
     if (hidden == null) return null;
-    if (hidden.contains(peer)) return false;
+    if (hidden.contains(peer) && !(forRevocation && hiddenRevocationsManaged)) {
+      return false;
+    }
     final conversationId = DmRepository.computeConversationId([owner, peer]);
     // Delivery commits the sent flag and removes the queued row together.
     // Read them together so that delivery cannot make both look absent.
@@ -609,12 +621,13 @@ class DmPushTickets {
     final handoffs = {
       for (final row in await _dao.handoffsFor(owner)) row.peerPubkey: row,
     };
+    final undated = await _dao.undatedAtCutoff(owner);
     final issued = <String, DmPushTicketRow>{};
     for (final row in await _dao.ticketsFor(
       ownerPubkey: owner,
       direction: DmPushTicketDirection.issued,
     )) {
-      if (row.notifyUrl == _notifyUrl) {
+      if (!undated.contains(row.ticket) && row.notifyUrl == _notifyUrl) {
         issued.putIfAbsent(row.peerPubkey, () => row);
       }
     }
@@ -1000,6 +1013,7 @@ class DmPushTickets {
   /// Revokes the tickets of every peer [ownerPubkey] blocks or mutes. Does
   /// nothing while the block list is not known.
   Future<void> revokeHidden(String ownerPubkey) async {
+    if (hiddenRevocationsManaged) return;
     final owner = ownerPubkey.toLowerCase();
     final hidden = _hidden(owner);
     if (hidden == null || hidden.isEmpty) return;
@@ -1120,6 +1134,7 @@ class DmPushTickets {
       ),
       await _dao.revokedHashes(owner),
       (await _dao.deferredRevocationChecks(owner)).toSet(),
+      await _dao.undatedAtCutoff(owner),
     ),
   );
 
@@ -1143,11 +1158,14 @@ class DmPushTickets {
     List<DmPushTicketRow> issued,
     Set<String> revoked,
     Set<String> waiting,
+    Set<String> undated,
   ) {
     final active = <String>{};
     final withheld = <String>{};
     for (final row in issued) {
-      if (waiting.contains(row.peerPubkey) || hidden.contains(row.peerPubkey)) {
+      if (waiting.contains(row.peerPubkey) ||
+          hidden.contains(row.peerPubkey) ||
+          undated.contains(row.ticket)) {
         // The remote list may still hold a known legacy or differently bound
         // hash. A pending peer must not regain it through the union.
         withheld.add(hashOf(row.ticket));

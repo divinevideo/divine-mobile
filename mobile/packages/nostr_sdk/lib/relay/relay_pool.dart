@@ -794,7 +794,7 @@ class RelayPool {
       );
       retry.tracker.clearDeferredRejection(relay.url);
       final sent = await relay
-          .send(
+          .sendFrame(
             retry.message,
             skipReconnect: true,
             queueIfFailed: false,
@@ -1237,6 +1237,7 @@ class RelayPool {
         try {
           for (var i = 0; i < remaining.length; i++) {
             final frame = remaining[i];
+            if (frame is GuardedPublishFrame && !frame.canPublish()) continue;
             if (_closed ||
                 !identical(_relays[relay.url], relay) ||
                 relay.relayStatus.connected != ClientConnected.connected) {
@@ -1254,7 +1255,7 @@ class RelayPool {
             }
             var sent = false;
             try {
-              sent = await relay.send(
+              sent = await relay.sendFrame(
                 frame,
                 skipReconnect: true,
                 queueIfFailed: false,
@@ -1343,7 +1344,11 @@ class RelayPool {
     var sent = false;
     var advanceNext = false;
     try {
-      sent = await relay.send(probe, skipReconnect: true, queueIfFailed: false);
+      sent = await relay.sendFrame(
+        probe,
+        skipReconnect: true,
+        queueIfFailed: false,
+      );
     } catch (e, stackTrace) {
       _diagnose(
         RelayDiagnosticSite.authentication,
@@ -1380,6 +1385,7 @@ class RelayPool {
               (frame) => _eventIdFromFrame(frame) == probeId,
             );
         if (reclaimed &&
+            (probe is! GuardedPublishFrame || probe.canPublish()) &&
             !alreadyQueued &&
             identical(_relays[relay.url], relay) &&
             !relay.relayStatus.authed &&
@@ -3498,7 +3504,7 @@ class RelayPool {
           // Replay retained first-write / probe frames ahead of messages
           // parked behind the challenge so publish order is preserved.
           for (final frame in relay.drainSentFramesForAuthRetry()) {
-            relay.send(frame);
+            relay.sendFrame(frame);
           }
 
           // Send pending messages
@@ -3507,7 +3513,7 @@ class RelayPool {
           );
           relay.pendingAuthedMessages.clear();
           for (var message in pendingAuthed) {
-            relay.send(message);
+            relay.sendFrame(message);
           }
 
           // Send subscriptions
@@ -4380,11 +4386,12 @@ class RelayPool {
   /// there are tempRelays, it also send to tempRelays too.
   Future<bool> send(
     List<dynamic> message, {
+    bool Function()? canPublish,
     List<String>? tempRelays,
     List<String>? targetRelays,
   }) async {
     final result = await _sendCollect(
-      message,
+      canPublish == null ? message : GuardedPublishFrame(message, canPublish),
       tempRelays: tempRelays,
       targetRelays: targetRelays,
     );
@@ -4467,9 +4474,13 @@ class RelayPool {
       ...readyRelays,
       ...configuredRelays.where((relay) => !readyRelays.contains(relay)),
     ]) {
+      if (message is GuardedPublishFrame && !message.canPublish()) break;
       final timeout = sendTimeout();
       if (timeout == Duration.zero) break;
 
+      if (message is GuardedPublishFrame && !relay.supportsGuardedPublish) {
+        continue;
+      }
       if (message[0] == "EVENT") {
         if (!relay.relayStatus.writeAccess) {
           continue;
@@ -4518,14 +4529,15 @@ class RelayPool {
           // Many relays only send AUTH challenges after a frame that needs
           // auth. Deadline-bound publishes cannot sit in the auth queue, so
           // send once inside the deadline and let the OK/AUTH handlers retry
-          // the EVENT if the relay accepts after NIP-42 completes.
-          if (deadline != null) {
+          // the EVENT if the relay accepts after NIP-42 completes. A guarded
+          // frame must also reach a socket before it counts as sent.
+          if (deadline != null || message is GuardedPublishFrame) {
             log(
               '🔐 Deadline-bound auth publish - sending to trigger AUTH challenge',
             );
             var timedOut = false;
             var result = await relay
-                .send(message, queueIfFailed: false, deadline: deadline)
+                .sendFrame(message, queueIfFailed: false, deadline: deadline)
                 .timeout(
                   timeout,
                   onTimeout: () {
@@ -4545,6 +4557,7 @@ class RelayPool {
               attemptedRelayUrls.add(relay.url);
             }
             if (result) {
+              _retainForAuthRetry(relay, message, deadline);
               _retainUntilAnswered(relay, message, deadline);
               sentTo.add(relay.url);
             }
@@ -4571,10 +4584,11 @@ class RelayPool {
           // relayDoSubscribe above.
           var timedOut = false;
           var result = await relay
-              .send(
+              .sendFrame(
                 message,
                 skipReconnect: true,
-                queueIfFailed: deadline == null,
+                queueIfFailed:
+                    deadline == null && message is! GuardedPublishFrame,
                 deadline: deadline,
               )
               .timeout(
@@ -4593,6 +4607,7 @@ class RelayPool {
             _retainForAuthRetry(relay, message, deadline);
             _retainUntilAnswered(relay, message, deadline);
           } else if (deadline == null &&
+              message is! GuardedPublishFrame &&
               message.firstOrNull == 'EVENT' &&
               !relay.relayStatus.authed &&
               (relay.relayStatus.alwaysAuth ||
@@ -4642,7 +4657,11 @@ class RelayPool {
         if (sendStartedWhileConnecting) {
           attemptedRelayUrls.add(relay.url);
         }
-        log(err.toString());
+        log(
+          message is GuardedPublishFrame
+              ? err.runtimeType.toString()
+              : err.toString(),
+        );
         relay.relayStatus.onError();
       }
     }
@@ -4655,6 +4674,7 @@ class RelayPool {
           continue;
         }
         attemptedRelayUrls.add(tempRelayAddr);
+        if (message is GuardedPublishFrame && !message.canPublish()) break;
         final timeout = sendTimeout();
         if (timeout == Duration.zero) break;
 
@@ -4663,20 +4683,25 @@ class RelayPool {
         // tempRelay whose initial connection is still in-flight must not
         // block the publish.
 
+        if (message is GuardedPublishFrame &&
+            !tempRelay.supportsGuardedPublish) {
+          continue;
+        }
         // A known-auth relay that has not authed yet would answer this frame
         // with `auth-required`, and a fire-and-forget publish has no tracker to
         // notice. Park it behind the handshake instead, exactly as the main
         // loop above does; `_onEvent` flushes the queue once AUTH lands.
         if (tempRelay.relayStatus.alwaysAuth &&
             !tempRelay.relayStatus.authed &&
-            deadline == null) {
+            deadline == null &&
+            message is! GuardedPublishFrame) {
           tempRelay.pendingAuthedMessages.add(message);
           sentTo.add(tempRelay.url);
           continue;
         }
 
         var result = await tempRelay
-            .send(
+            .sendFrame(
               message,
               skipReconnect: true,
               queueIfFailed: false,
@@ -4867,6 +4892,7 @@ class RelayPool {
   Future<PublishOutcome> sendEventAwaitOk(
     List<dynamic> message, {
     required String eventId,
+    bool Function()? canPublish,
     List<String>? tempRelays,
     List<String>? targetRelays,
     Duration timeout = const Duration(seconds: 15),
@@ -4877,6 +4903,9 @@ class RelayPool {
     if (existing != null) {
       return existing.future;
     }
+    final frame = canPublish == null
+        ? message
+        : GuardedPublishFrame(message, canPublish);
     final sentAt = DateTime.now();
     final deadline = sentAt.add(timeout);
     final targets = _intendedPublishTargets(
@@ -4886,7 +4915,7 @@ class RelayPool {
     );
     final tracker = PublishTracker(
       eventId: eventId,
-      message: message,
+      message: frame,
       deadline: deadline,
       expectedRelays: targets.expected,
       countedTargets: targets.counted,
@@ -4905,7 +4934,7 @@ class RelayPool {
     var countedTargets = targets.counted;
     try {
       final result = await _sendCollect(
-        message,
+        frame,
         tempRelays: tempRelays,
         targetRelays: targetRelays,
         deadline: deadline,

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
@@ -286,74 +287,58 @@ void main() {
         expect(retryClientCalls, equals(1));
       });
 
-      test('shares one single-op deadline across a socket retry', () async {
-        var firstClientCalls = 0;
-        var retryClientCalls = 0;
-        final firstClient = MockClient((request) async {
-          firstClientCalls++;
-          await Future<void>.delayed(const Duration(milliseconds: 200));
-          throw http.ClientException('Connection reset', request.url);
-        });
-        final retryClient = MockClient((request) {
-          retryClientCalls++;
-          return Completer<http.Response>().future;
-        });
-        final rpc = KeycastRpc(
-          nostrApi: 'https://login.divine.video/api/nostr',
-          accessToken: 'test_token',
-          httpClient: firstClient,
-          httpClientFactory: () => retryClient,
-          requestTimeout: const Duration(milliseconds: 300),
-        );
-        final stopwatch = Stopwatch()..start();
-
-        await expectLater(
-          rpc.getPublicKey(),
-          throwsA(isA<RpcTimeoutException>()),
-        );
-
-        expect(firstClientCalls, equals(1));
-        expect(retryClientCalls, equals(1));
-        // Shared deadline: ~300ms. A doubled (per-attempt) deadline would take
-        // ~500ms, so this bound fails for the regression it guards while
-        // leaving slack for loaded CI runners.
-        expect(stopwatch.elapsed, lessThan(const Duration(milliseconds: 400)));
-      });
-
-      test(
-        'shares one single-op deadline across a 401 refresh retry',
-        () async {
-          var callCount = 0;
-          mockClient = MockClient((request) async {
-            callCount++;
-            if (callCount == 1) {
-              await Future<void>.delayed(const Duration(milliseconds: 200));
-              return http.Response('Unauthorized', 401);
-            }
-            return Completer<http.Response>().future;
+      for (final retry in ['socket', '401 refresh']) {
+        test('shares one single-op deadline across a $retry retry', () {
+          fakeAsync((time) {
+            var calls = 0;
+            var retryCalls = 0;
+            final firstClient = MockClient((request) async {
+              calls++;
+              if (calls == 1) {
+                await Future<void>.delayed(const Duration(milliseconds: 200));
+                if (retry == 'socket') {
+                  throw http.ClientException('Connection reset', request.url);
+                }
+                return http.Response('Unauthorized', 401);
+              }
+              retryCalls++;
+              return Completer<http.Response>().future;
+            });
+            final retryClient = MockClient((request) {
+              retryCalls++;
+              return Completer<http.Response>().future;
+            });
+            final rpc = KeycastRpc(
+              nostrApi: 'https://login.divine.video/api/nostr',
+              accessToken: 'test_token',
+              httpClient: firstClient,
+              httpClientFactory: () => retryClient,
+              onTokenRefresh: () async => 'fresh_token',
+              requestTimeout: const Duration(milliseconds: 300),
+            );
+            Object? error;
+            unawaited(
+              rpc.getPublicKey().then<void>(
+                (_) => fail('A pending retry must time out'),
+                onError: (Object caught) {
+                  error = caught;
+                },
+              ),
+            );
+            time.flushMicrotasks();
+            expect(calls, 1);
+            time.elapse(const Duration(milliseconds: 200));
+            expect(retryCalls, 1);
+            expect(calls, retry == 'socket' ? 1 : 2);
+            time.elapse(const Duration(milliseconds: 99));
+            expect(error, isNull);
+            // Resetting the timeout for the retry would leave this pending.
+            time.elapse(const Duration(milliseconds: 1));
+            expect(error, isA<RpcTimeoutException>());
+            rpc.close();
           });
-          final rpc = KeycastRpc(
-            nostrApi: 'https://login.divine.video/api/nostr',
-            accessToken: 'expired_token',
-            httpClient: mockClient,
-            onTokenRefresh: () async => 'fresh_token',
-            requestTimeout: const Duration(milliseconds: 300),
-          );
-          final stopwatch = Stopwatch()..start();
-
-          await expectLater(
-            rpc.getPublicKey(),
-            throwsA(isA<RpcTimeoutException>()),
-          );
-
-          expect(callCount, equals(2));
-          // Shared deadline: ~300ms; a doubled deadline would take ~500ms.
-          expect(
-            stopwatch.elapsed,
-            lessThan(const Duration(milliseconds: 400)),
-          );
-        },
-      );
+        });
+      }
     });
 
     group('signEvent', () {
@@ -1700,9 +1685,8 @@ void main() {
         );
       });
 
-      test(
-        'shares one batch deadline across a 401 refresh and retry',
-        () async {
+      test('shares one batch deadline across a 401 refresh and retry', () {
+        fakeAsync((time) {
           var callCount = 0;
           mockClient = MockClient((request) async {
             callCount++;
@@ -1719,20 +1703,28 @@ void main() {
             onTokenRefresh: () async => 'fresh_token',
             batchRequestTimeout: const Duration(milliseconds: 250),
           );
-          final stopwatch = Stopwatch()..start();
-
-          await expectLater(
-            rpc.nip17WrapBatch(rumor, recipients),
-            throwsA(isA<RpcTimeoutException>()),
+          Object? error;
+          unawaited(
+            rpc
+                .nip17WrapBatch(rumor, recipients)
+                .then<void>(
+                  (_) => fail('A pending batch retry must time out'),
+                  onError: (Object caught) {
+                    error = caught;
+                  },
+                ),
           );
-
+          time.flushMicrotasks();
+          expect(callCount, 1);
+          time.elapse(const Duration(milliseconds: 100));
           expect(callCount, 2);
-          expect(
-            stopwatch.elapsed,
-            lessThan(const Duration(milliseconds: 330)),
-          );
-        },
-      );
+          time.elapse(const Duration(milliseconds: 149));
+          expect(error, isNull);
+          time.elapse(const Duration(milliseconds: 1));
+          expect(error, isA<RpcTimeoutException>());
+          rpc.close();
+        });
+      });
 
       test(
         'classifies a refresh timeout as a transient batch timeout',

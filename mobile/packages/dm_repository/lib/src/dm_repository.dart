@@ -1266,12 +1266,6 @@ class DmRepository {
   /// stored, consumed when it is or when it is not kept. Wrap ids only.
   final Set<String> _ackedNotifyWraps = {};
 
-  /// Recipient wraps whose watch in this process ended without an ACK, while
-  /// a request is stored or undecided. A delivered request of one is
-  /// discarded at once, without waiting for its stored deadline. Consumed by
-  /// that discard, by an ACK or by not keeping the request.
-  final Set<String> _missedAckWraps = {};
-
   /// Recipient wraps whose alert request is being posted, so two triggers
   /// never post it twice at once. Each entry leaves when its post ends.
   final Set<(int, String)> _notifyInFlight = {};
@@ -3388,26 +3382,15 @@ class DmRepository {
         maxAttempts: DmHistoryDrainConfig.maxDecryptRetries,
       );
       if (abandoned > 0) {
-        // These are inbound DMs the user will never see. The wrap carries no
-        // decryptable sender or conversation, so there is nothing to surface in
-        // the UI — but dropping it with no trace at all made permanent message
-        // loss invisible in triage.
+        final summary =
+            'Removed $abandoned unprocessed gift wraps from the local retry '
+            'queue after ${DmHistoryDrainConfig.maxDecryptRetries} attempts';
         Log.warning(
-          'Abandoned $abandoned undecryptable gift wrap(s) for '
-          '${pubkeyForLogs(pubkey)} after '
-          '${DmHistoryDrainConfig.maxDecryptRetries} attempts; those inbound '
-          'messages are permanently unrecoverable',
+          '$summary for ${pubkeyForLogs(pubkey)}',
           category: LogCategory.system,
         );
-        // A local warning is invisible in triage, and permanent inbound-message
-        // loss is exactly what we cannot afford to discover only from user
-        // reports. Bounded on purpose: one report per drain pass carrying the
-        // aggregate count, so a spam burst cannot flood the dashboard.
         _errorReporter?.call(
-          StateError(
-            'Abandoned $abandoned undecryptable gift wrap(s) after '
-            '${DmHistoryDrainConfig.maxDecryptRetries} attempts',
-          ),
+          StateError(summary),
           StackTrace.current,
           site: DmRepositoryReportableSites.pendingDecryptExhausted,
         );
@@ -14635,7 +14618,6 @@ class DmRepository {
       if (!reached || dao == null) {
         if (!_undecided(wrapId, afterThis: true)) {
           _ackedNotifyWraps.remove(wrapId);
-          _missedAckWraps.remove(wrapId);
         }
         return;
       }
@@ -14717,8 +14699,6 @@ class DmRepository {
   int _armNotify(String owner, String wrapId, Future<bool> divineAck) {
     _increment(_undecidedNotifyStores, wrapId);
     _increment(_liveAckWatches, wrapId);
-    // A new watch: an earlier miss of this wrap no longer decides.
-    _missedAckWraps.remove(wrapId);
     _runNotifyDetached(_watchDivineAck(owner, wrapId, divineAck));
     final now = _alertNow().millisecondsSinceEpoch ~/ 1000;
     return now + dmNotifyAckWindow.inSeconds + 1;
@@ -14732,13 +14712,11 @@ class DmRepository {
     String wrapId,
     Future<bool> divineAck,
   ) async {
-    var missed = false;
     try {
       final accepted = await divineAck;
       final dao = _notifyRequests;
       if (dao == null) return;
       if (accepted) {
-        _missedAckWraps.remove(wrapId);
         // Remembered before the write, for a send still deciding whether to
         // store the request, and only for it: that send consumes it, and
         // forgets it when it keeps nothing.
@@ -14747,15 +14725,9 @@ class DmRepository {
             await _guardNotifyStore(() => dao.markAcked(owner, wrapId)) ??
             false;
         if (recorded) _ackedNotifyWraps.remove(wrapId);
-      } else {
-        missed = true;
       }
     } finally {
       _decrement(_liveAckWatches, wrapId);
-    }
-    if (missed && !_liveAckWatches.containsKey(wrapId)) {
-      final stored = await _notifyRequests?.find(owner, wrapId);
-      if (stored != null || _undecided(wrapId)) _missedAckWraps.add(wrapId);
     }
     await _settleNotify(owner, wrapId);
   }
@@ -14787,7 +14759,7 @@ class DmRepository {
     // Another instance may still record its ACK. If it died, this session
     // must settle the request itself once the persisted watch expires.
     final deadline = row.ackWatchUntil;
-    if (deadline != null && !_missedAckWraps.contains(wrapId)) {
+    if (deadline != null) {
       final remaining = DateTime.fromMillisecondsSinceEpoch(
         deadline * Duration.millisecondsPerSecond,
       ).difference(_alertNow());
@@ -14806,12 +14778,12 @@ class DmRepository {
     }
     _alertAckDeadlines.remove(wrapId)?.timer.cancel();
     // Conditional, so an ACK recorded since the read above keeps it.
-    if (!await dao.discardUnacked(owner, wrapId)) {
+    final now = _alertNow().millisecondsSinceEpoch ~/ 1000;
+    if (!await dao.discardUnacked(owner, wrapId, nowSeconds: now)) {
       if (_sendSessionEnded(owner, generation)) return;
-      return _sendNotify(owner, wrapId);
+      return _settleNotify(owner, wrapId);
     }
     if (_sendSessionEnded(owner, generation)) return;
-    _missedAckWraps.remove(wrapId);
     Log.info(
       'DM alert not requested: the Divine relay did not confirm the message',
       category: LogCategory.system,
@@ -15015,7 +14987,6 @@ class DmRepository {
     _liveAckWatches.clear();
     _undecidedNotifyStores.clear();
     _ackedNotifyWraps.clear();
-    _missedAckWraps.clear();
   }
 
   /// Stores the push ticket a decrypted 1:1 [rumor] carries, and returns

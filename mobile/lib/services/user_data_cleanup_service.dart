@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:creator_sync/creator_sync.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -177,7 +178,7 @@ class UserDataCleanupService {
       );
       return;
     }
-    await _sweepUnknownTicketFlags(keep);
+    await _sweepUnknownDmPreferences(keep);
     await _sweepUnknownOwners(
       shareRecents?.sweepUnknown,
       keep,
@@ -190,18 +191,22 @@ class UserDataCleanupService {
     await _sweepUnknownOwners(onDmPushTicketSweep, keep, 'DM push tickets');
   }
 
-  /// Removes the DM push-ticket "published" flags of accounts outside [keep].
-  Future<void> _sweepUnknownTicketFlags(Set<String> keep) async {
+  /// Removes ticket publication flags and moderation journals outside [keep].
+  Future<void> _sweepUnknownDmPreferences(Set<String> keep) async {
     final known = {for (final pubkey in keep) pubkey.toLowerCase()};
-    const prefix = NotificationPreferencesService.ticketsPublishedPrefix;
+    const prefixes = [
+      NotificationPreferencesService.ticketsPublishedPrefix,
+      ContentBlocklistRepository.moderationJournalPrefix,
+    ];
     for (final key in _prefs.getKeys().toList()) {
-      if (!key.startsWith(prefix)) continue;
+      final prefix = prefixes.where(key.startsWith).firstOrNull;
+      if (prefix == null) continue;
       if (known.contains(key.substring(prefix.length))) continue;
       try {
         await _prefs.remove(key);
       } on Object catch (e) {
         Log.warning(
-          'Could not remove a DM push-ticket flag of an unknown account: '
+          'Could not remove a DM preference of an unknown account: '
           '${e.runtimeType}',
           name: 'UserDataCleanupService',
           category: LogCategory.auth,
@@ -351,6 +356,7 @@ class UserDataCleanupService {
   /// families during identity changes because their scope prevents cross-user
   /// leakage. Targeted destructive removal uses each owner's key helper.
   static const List<String> identityChangePrefixes = [
+    ContentBlocklistRepository.moderationJournalPrefix,
     ClassicsWarmup.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
     SeriesStartNudgeStore.storagePrefix,
@@ -579,6 +585,7 @@ class UserDataCleanupService {
     await remove(
       NotificationPreferencesService.ticketsPublishedStorageKey(userPubkey),
     );
+    await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
     await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
     await remove(
       AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
@@ -932,6 +939,7 @@ class UserDataCleanupService {
       await remove(
         NotificationPreferencesService.ticketsPublishedStorageKey(userPubkey),
       );
+      await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
       await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
       await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),

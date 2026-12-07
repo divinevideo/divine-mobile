@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 
+import 'package:crypto/crypto.dart';
 import 'package:dm_repository/dm_repository.dart'
     show DmTicketRegistrationSnapshot, DmTicketState;
 import 'package:openvine/models/notification_preferences.dart';
@@ -293,29 +294,66 @@ const maxPublishedTicketHashes = 2400;
 /// The push service accepts at most this many active hashes per account.
 const maxPublishedActiveTicketHashes = 2000;
 
+/// Identifies the confirmed active and revoked fields and restriction state.
+/// Set iteration order and locally withheld candidates do not affect coverage.
+String ticketDeliveryFingerprint(DmTicketHashes state) {
+  final active = state.active.toList()..sort();
+  final revoked = state.revoked.toList()..sort();
+  final bytes = utf8.encode(jsonEncode([state.restricted, active, revoked]));
+  return 'wire2:${sha256.convert(bytes)}';
+}
+
+/// Merges local evidence with remote fields as retained by the server.
+({List<String> active, List<String> revoked, int overflow})
+projectTicketRegistration({
+  required DmTicketRegistrationSnapshot local,
+  required DmTicketRead published,
+  required bool registerLocal,
+  required bool restricted,
+}) {
+  // At saturation all contact alerts have stopped. Keep the confirmed subset
+  // stable across devices, even if they learn different further revocations.
+  final revoked = {
+    if (published.latestRevoked.length >= maxPublishedTicketHashes)
+      ...published.latestRevoked,
+    ...local.revoked,
+    ...published.revoked,
+  };
+  final active = <String>{};
+  if (!restricted) {
+    if (registerLocal) active.addAll(local.active);
+    active
+      ..addAll(published.active)
+      ..removeAll(revoked)
+      ..removeAll(local.withheld);
+  }
+  return capPublishedTicketHashes(active: active, revoked: revoked);
+}
+
 /// [active] and [revoked], each newest first, cut to [cap] hashes together.
 ///
-/// Active hashes are first limited to the server's active-hash limit (or
-/// [cap], if smaller). Revocations fill the remaining space, newest first.
-/// `overflow` counts active hashes left out. Every device applies the same
-/// rule to the same newest-first lists, so they agree on what is dropped.
+/// Revocations take priority. At 2,400 distinct revocations the server stops
+/// contact alerts. Below that threshold active hashes use the remaining space,
+/// up to the active-hash limit. The overflow counts omitted active hashes.
 ({List<String> active, List<String> revoked, int overflow})
 capPublishedTicketHashes({
   required Iterable<String> active,
   required Iterable<String> revoked,
   int cap = maxPublishedTicketHashes,
 }) {
-  final activeList = active.toList();
+  final keptRevoked = revoked.toSet().take(cap).toList();
+  final remaining = cap - keptRevoked.length;
+  final activeList = active.toSet();
   final keptActive = activeList
       .take(
-        cap < maxPublishedActiveTicketHashes
-            ? cap
+        remaining < maxPublishedActiveTicketHashes
+            ? remaining
             : maxPublishedActiveTicketHashes,
       )
       .toList();
   return (
     active: keptActive,
-    revoked: revoked.take(cap - keptActive.length).toList(),
+    revoked: keptRevoked,
     overflow: activeList.length - keptActive.length,
   );
 }

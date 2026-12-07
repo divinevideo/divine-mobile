@@ -420,8 +420,8 @@ class PushNotificationService {
   /// again. Only a ticket publish passes them. Without them the payload has
   /// neither key, which leaves the push service's ticket registration as it
   /// was, so an ordinary preference change never needs a ticket read first.
-  /// Both lists are sent in the order given, newest first, so another device
-  /// can drop the oldest revoked hashes by the same rule when it caps them.
+  /// Both lists are sent in the order given. Revocations take priority
+  /// within the combined wire limit.
   /// An empty active list is sent as an explicit `[]`: it clears the
   /// registration, which a missing key never does. A `null` revoked list is
   /// left out, leaving the push service's revoked list as it was.
@@ -460,7 +460,12 @@ class PushNotificationService {
     final request = _pushControlRequest(identity, pushServicePubkey, plaintext);
     final unconfirmed = _unconfirmedEvent(pushPreferencesKind, request);
     if (unconfirmed != null) {
-      return _publishPreferencesEvent(unconfirmed, request, identity.pubkey);
+      return _publishPreferencesEvent(
+        unconfirmed,
+        request,
+        identity.pubkey,
+        canPublish: dmTickets == null ? null : isTicketWorkCurrent,
+      );
     }
 
     int? persistedFloor;
@@ -535,7 +540,12 @@ class PushNotificationService {
       return false;
     }
 
-    return _publishPreferencesEvent(event, request, identity.pubkey);
+    return _publishPreferencesEvent(
+      event,
+      request,
+      identity.pubkey,
+      canPublish: dmTickets == null ? null : isTicketWorkCurrent,
+    );
   }
 
   /// How many kind [pushPreferencesKind] events one page of
@@ -730,9 +740,14 @@ class PushNotificationService {
   Future<bool> _publishPreferencesEvent(
     Event event,
     String request,
-    String pubkey,
-  ) async {
-    final outcome = await _publishPushControlEvent(event, 'preferences');
+    String pubkey, {
+    bool Function()? canPublish,
+  }) async {
+    final outcome = await _publishPushControlEvent(
+      event,
+      'preferences',
+      canPublish: canPublish,
+    );
     _keepIfUnconfirmed(pushPreferencesKind, request, event, outcome);
     if (outcome.confirmed || outcome.noResponseFrom.isNotEmpty) {
       final previous = _lastPreferencesCreatedAt[pubkey];
@@ -947,12 +962,14 @@ class PushNotificationService {
     Event event,
     String action, {
     NostrClient? publishClient,
+    bool Function()? canPublish,
   }) async {
     final relayUrl = _environmentConfig.relayUrl;
     final outcome = await (publishClient ?? _nostrClient).publishEventAwaitOk(
       event,
       targetRelays: [relayUrl],
       timeout: _pushControlPublishTimeout,
+      canPublish: canPublish,
     );
 
     final outcomeDetails =

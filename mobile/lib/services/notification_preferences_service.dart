@@ -4,7 +4,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:hive_ce/hive.dart';
@@ -424,9 +423,17 @@ class NotificationPreferencesService {
   /// The latest ticket state of each account, once its history drained.
   final _localTicketStates = <String, DmTicketHashes>{};
 
-  /// The local state last covered by a delivered ticket publish, per account.
+  /// Track the wire coverage separately from the local input already evaluated.
+  /// A duplicate saturated feed need not publish or read the same list again.
   final _deliveredTicketStates =
-      <String, ({DmTicketHashes state, bool Function() isCurrent})>{};
+      <
+        String,
+        ({
+          DmTicketHashes state,
+          DmTicketHashes observed,
+          bool Function() isCurrent,
+        })
+      >{};
   final _ticketTimers = <String, Timer>{};
 
   /// Why the scheduled ticket publish of each account must publish even an
@@ -458,25 +465,6 @@ class NotificationPreferencesService {
   /// revocations, the switch being off. No fingerprint equals it.
   static const _revocationsOnlyState = 'revocations-only';
 
-  /// A fingerprint of [state], for telling whether the state a publish
-  /// covered is still the local one without storing its hashes.
-  static String _ticketStateFingerprint(DmTicketHashes state) {
-    final active = state.active.toList()..sort();
-    final revoked = state.revoked.toList()..sort();
-    return sha256
-        .convert(
-          utf8.encode(
-            jsonEncode([
-              state.restricted,
-              active,
-              revoked,
-              if (state.withheld.isNotEmpty) (state.withheld.toList()..sort()),
-            ]),
-          ),
-        )
-        .toString();
-  }
-
   void _ticketHashesChanged(DmTicketHashes update) {
     if (_disposed) return;
     _localTicketStates[update.owner] = update;
@@ -504,7 +492,7 @@ class NotificationPreferencesService {
     final delivered = _deliveredTicketStates[update.owner];
     if (delivered != null &&
         delivered.isCurrent() &&
-        _sameTicketState(delivered.state, update)) {
+        _sameTicketState(delivered.observed, update)) {
       return;
     }
     _scheduleTicketPublish(update.owner, attempt: 0);
@@ -709,8 +697,12 @@ class NotificationPreferencesService {
           tracked.withheld.isEmpty &&
           _sameSet(local.active, tracked.active) &&
           dmTickets.lastPublished(pubkey)?.state ==
-              _ticketStateFingerprint(tracked)) {
-        _deliveredTicketStates[pubkey] = (state: tracked, isCurrent: current);
+              ticketDeliveryFingerprint(tracked)) {
+        _deliveredTicketStates[pubkey] = (
+          state: tracked,
+          observed: tracked,
+          isCurrent: current,
+        );
         return _TicketOutcome.unchanged;
       }
     }
@@ -769,19 +761,11 @@ class NotificationPreferencesService {
     }
     bool workCurrent() => local.isCurrent() && eligibilityCurrent(restricted);
     if (!workCurrent()) return _ticketWorkChanged(pubkey);
-    // Newest first. The published revocations were just absorbed into the
-    // local list at the times they were published, so the local order is
-    // the order of all of them.
-    final allRevoked = {...local.revoked, ...published.revoked};
-    final capped = capPublishedTicketHashes(
-      // Without consent or with registration off, keep the active hashes
-      // already registered and hold back new local tickets.
-      active: restricted
-          ? const <String>[]
-          : ({if (alertsOn) ...local.active, ...published.active}
-              ..removeAll(allRevoked)
-              ..removeAll(local.withheld)),
-      revoked: allRevoked,
+    final capped = projectTicketRegistration(
+      local: local,
+      published: published,
+      registerLocal: alertsOn,
+      restricted: restricted,
     );
     if (capped.overflow > 0) {
       Log.warning(
@@ -795,15 +779,15 @@ class NotificationPreferencesService {
     final revoked = {...capped.revoked};
     final covered = (
       owner: pubkey,
-      active: local.active,
-      revoked: local.revoked,
+      active: active,
+      revoked: revoked,
       withheld: local.withheld,
       restricted: restricted,
     );
     // When the local tickets were held back, the record must not match their
     // fingerprint: the next start has them to register.
     final coveredState = alertsOn || (registering && restricted)
-        ? _ticketStateFingerprint(covered)
+        ? ticketDeliveryFingerprint(covered)
         : _revocationsOnlyState;
     // Compare each field with its latest published value. The push service
     // keeps omitted fields, and the union of older events can run past the cap.
@@ -825,7 +809,11 @@ class NotificationPreferencesService {
         ));
       }
       if (!workCurrent()) return _ticketWorkChanged(pubkey);
-      _deliveredTicketStates[pubkey] = (state: covered, isCurrent: workCurrent);
+      _deliveredTicketStates[pubkey] = (
+        state: covered,
+        observed: tracked,
+        isCurrent: workCurrent,
+      );
       return registering ? _TicketOutcome.unchanged : _TicketOutcome.disabled;
     }
     final sent = await _serializePublication(pubkey, () async {
@@ -846,7 +834,11 @@ class NotificationPreferencesService {
       state: coveredState,
     ));
     if (!workCurrent()) return _ticketWorkChanged(pubkey);
-    _deliveredTicketStates[pubkey] = (state: covered, isCurrent: workCurrent);
+    _deliveredTicketStates[pubkey] = (
+      state: covered,
+      observed: tracked,
+      isCurrent: workCurrent,
+    );
     // What went out is what the relay already held, read a moment ago: no
     // other device's change could have been dropped, so nothing is read back.
     return matchesPublished
@@ -912,7 +904,11 @@ class NotificationPreferencesService {
       state: 'restriction-clear',
     ));
     if (!clearCurrent()) return _ticketWorkChanged(pubkey);
-    _deliveredTicketStates[pubkey] = (state: covered, isCurrent: clearCurrent);
+    _deliveredTicketStates[pubkey] = (
+      state: covered,
+      observed: covered,
+      isCurrent: clearCurrent,
+    );
     return _TicketOutcome.published;
   }
 

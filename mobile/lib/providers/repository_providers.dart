@@ -1231,6 +1231,7 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
     dao: db.dmPushTicketsDao,
     conversationsDao: db.conversationsDao,
     outgoingDmsDao: db.outgoingDmsDao,
+    hiddenRevocationsManaged: true,
     hiddenRevision: () => blocklist.dmHiddenRevision,
     hiddenPeers: (owner) => blocklist
         .dmHiddenPubkeysForAccount(owner)

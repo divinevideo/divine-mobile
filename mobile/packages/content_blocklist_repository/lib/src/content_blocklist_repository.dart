@@ -87,14 +87,23 @@ class ContentBlocklistRepository {
   /// [onChanged] is invoked whenever the blocklist changes so listeners
   /// can refresh dependent state.
   /// [onDmPeersHidden] durably revokes DM grants for the given owner and
-  /// immutable set of newly hidden peers. The account stays unavailable for
-  /// DM eligibility until that write succeeds.
+  /// immutable set of newly hidden peers, using the original edge time.
+  /// [knownIssuedHashes] captures known grants for a local block or a first
+  /// undated adoption. Eligibility stays closed until revocation commits.
   ContentBlocklistRepository({
     SharedPreferences? prefs,
     void Function()? onChanged,
-    Future<void> Function(String owner, Set<String> peers)? onDmPeersHidden,
+    Future<void> Function(
+      String owner,
+      Set<String> peers,
+      int? through,
+      Set<String> known,
+    )?
+    onDmPeersHidden,
+    Future<Set<String>> Function(String owner, String peer)? knownIssuedHashes,
   }) : _prefs = prefs,
        _onChanged = onChanged,
+       _knownIssuedHashes = knownIssuedHashes,
        _onDmPeersHidden = onDmPeersHidden {
     // Initialize with the specific npub requested
     _addInitialBlockedContent();
@@ -112,7 +121,8 @@ class ContentBlocklistRepository {
     _loadBlockedUsers();
     _loadMutedUsers();
     _loadPendingUnblocks();
-    _captureDmHides(seededAccount, dmHiddenPubkeys);
+    _restorePendingBlocks(seededAccount);
+    _restoreDmHides(seededAccount);
     Log.info(
       'ContentBlocklistRepository initialized with '
       '$totalBlockedCount blocked accounts',
@@ -121,10 +131,76 @@ class ContentBlocklistRepository {
     );
   }
 
+  /// Preference prefix for account-specific DM hide and publication journals.
+  static const moderationJournalPrefix = 'blocklist_journal.';
+
+  /// The durable moderation journal for [owner].
+  static String moderationJournalKey(String owner) =>
+      '$moderationJournalPrefix${owner.toLowerCase()}';
+
+  Map<String, dynamic> _journal(String owner) {
+    final encoded = _prefs?.getString(moderationJournalKey(owner));
+    return encoded == null ? {} : jsonDecode(encoded) as Map<String, dynamic>;
+  }
+
+  Future<void> _saveJournal(String owner, Map<String, dynamic> journal) async {
+    final prefs = _prefs;
+    if (prefs == null) return;
+    final key = moderationJournalKey(owner);
+    final saved = journal.isEmpty
+        ? await prefs.remove(key)
+        : await prefs.setString(key, jsonEncode(journal));
+    if (!saved) throw StateError('Could not persist moderation intent');
+  }
+
+  void _restorePendingBlocks(String? owner) {
+    if (owner == null || _onDmPeersHidden == null) return;
+    final pending = _journal(owner)['blocks'] as List<dynamic>?;
+    if (pending == null || pending.isEmpty) return;
+    for (final peer in pending.cast<String>()) {
+      _addOwnedHide(_runtimeBlocklist, peer);
+    }
+    _muteListPublishPending = true;
+  }
+
+  int _muteListRevision = 0;
+
+  Future<void> _markPendingBlocks(String? owner, Iterable<String> peers) async {
+    _muteListRevision++;
+    _muteListPublishPending = true;
+    if (owner == null || _onDmPeersHidden == null || _prefs == null) return;
+    final journal = _journal(owner);
+    journal['blocks'] = {
+      ...(journal['blocks'] as List<dynamic>? ?? []).cast<String>(),
+      ...peers,
+    }.toList();
+    await _saveJournal(owner, journal);
+  }
+
+  Future<void> _forgetPendingBlocks(
+    String? owner,
+    Iterable<String> peers,
+  ) async {
+    if (owner == null || _onDmPeersHidden == null || _prefs == null) return;
+    final journal = _journal(owner);
+    final pending = journal['blocks'] as List<dynamic>?;
+    if (pending == null) return;
+    pending.removeWhere(peers.contains);
+    if (pending.isEmpty) journal.remove('blocks');
+    await _saveJournal(owner, journal);
+  }
+
   final SharedPreferences? _prefs;
   final void Function()? _onChanged;
-  final Future<void> Function(String owner, Set<String> peers)?
+  final Future<void> Function(
+    String owner,
+    Set<String> peers,
+    int? through,
+    Set<String> known,
+  )?
   _onDmPeersHidden;
+  final Future<Set<String>> Function(String owner, String peer)?
+  _knownIssuedHashes;
   // Only outstanding commits survive here. A failed batch retains its peer
   // identities so a subsequent policy write can retry it after an unblock.
   final _dmHideWrites = <String, Set<_DmHideWrite>>{};
@@ -350,6 +426,7 @@ class ContentBlocklistRepository {
       _loadBlockedUsers();
       _loadMutedUsers();
       _loadPendingUnblocks();
+      _restorePendingBlocks(pubkey);
       Log.info(
         'Adopted new identity; blocklist state reset and reloaded '
         '(${_runtimeBlocklist.length} persisted blocks)',
@@ -357,7 +434,7 @@ class ContentBlocklistRepository {
         category: LogCategory.system,
       );
     }
-    if (bindingChanged) _captureDmHides(pubkey, dmHiddenPubkeys);
+    if (bindingChanged) _restoreDmHides(pubkey);
     // A first identity also makes previously unbound DM audience reads ready,
     // even when no mute-list event follows the subscription.
     _notifyChanged(listsChanged: isSwitch || storedAccountDiffers);
@@ -773,6 +850,7 @@ class ContentBlocklistRepository {
         if (!await _commitPendingDmHides(owner!)) return false;
       }
       if (owner != _activeAccountPubkey) return false;
+      final revision = _muteListRevision;
       final publishShape = _buildMuteListPublishShape();
       final now = NostrTimestamp.now(driftTolerance: 0);
       final latestCreatedAt = _latestOwnMuteListEvent?.createdAt;
@@ -818,6 +896,11 @@ class ContentBlocklistRepository {
           if (!await _commitPendingDmHides(owner!)) return false;
         }
         if (owner != _activeAccountPubkey) return false;
+        if (revision != _muteListRevision) return false;
+        await _forgetPendingBlocks(owner, _runtimeBlocklist);
+        if (owner != _activeAccountPubkey || revision != _muteListRevision) {
+          return false;
+        }
         _muteListPublishPending = false;
         Log.info(
           'Published mute list to Nostr with '
@@ -965,24 +1048,30 @@ class ContentBlocklistRepository {
   /// all relays support `#d` filtering, and kind 30000 is shared with
   /// unrelated people lists (divine-space publishes `d=top8` follow sets on
   /// it) that must never be ingested as blocks.
-  Future<Set<String>?> _readOwnLegacyBlockPubkeys(
+  Future<Map<String, int>?> _readOwnLegacyBlockPubkeys(
     NostrClient nostrClient,
     String ourPubkey,
   ) async {
     final events = await nostrClient.queryEvents([
       Filter(authors: [ourPubkey], kinds: const [30000]),
     ]);
-    Set<String>? blocked;
+    Map<String, int>? blocked;
     for (final event in events) {
       if (event.pubkey != ourPubkey) continue;
       final hasBlockDTag = event.tags.any(
         (tag) => tag.length >= 2 && tag[0] == 'd' && tag[1] == 'block',
       );
       if (!hasBlockDTag) continue;
-      blocked ??= <String>{};
+      blocked ??= <String, int>{};
       for (final tag in event.tags) {
         if (tag.length >= 2 && tag[0] == 'p' && tag[1] != ourPubkey) {
-          blocked.add(tag[1]);
+          // The legacy reader unions old lists; keep the earliest signed
+          // evidence for each peer instead of dating it to the migration.
+          blocked.update(
+            tag[1],
+            (at) => at < event.createdAt ? at : event.createdAt,
+            ifAbsent: () => event.createdAt,
+          );
         }
       }
     }
@@ -1210,22 +1299,160 @@ class ContentBlocklistRepository {
     return removed;
   }
 
-  void _captureDmHides(String? owner, Set<String> peers) {
+  void _restoreDmHides(String? owner) {
+    if (owner == null) return;
+    final saved = _journalEdges(owner);
+    for (final entry in saved.entries) {
+      final edge = entry.value;
+      if (edge['done'] != true) _startEdge(owner, entry.key, edge);
+    }
+    _captureDmHides(owner, dmHiddenPubkeys);
+  }
+
+  void _startEdge(
+    String owner,
+    String id,
+    Map<String, dynamic> edge, {
+    bool freshLocal = false,
+  }) {
+    final writes = _dmHideWrites.putIfAbsent(owner, () => {});
+    if (writes.any((write) => write.id == id)) return;
+    final batch = _DmHideWrite(
+      Set.unmodifiable({edge['peer'] as String}),
+      edge['at'] as int?,
+      id: id,
+      edge: edge,
+      freshLocal: freshLocal,
+    );
+    writes.add(batch);
+    unawaited(_writeDmHides(owner, batch));
+  }
+
+  Map<String, Map<String, dynamic>> _journalEdges(String owner) =>
+      _knownIssuedHashes == null
+      ? {}
+      : (_journal(owner)['edges'] as Map<String, dynamic>? ?? {})
+            .cast<String, Map<String, dynamic>>();
+
+  Future<void> _writeEdge(String owner, String id, Map<String, dynamic> edge) {
+    final journal = _journal(owner);
+    final edges = (journal['edges'] as Map<String, dynamic>? ?? {})
+        .cast<String, Map<String, dynamic>>();
+    if (edge['done'] == true) {
+      // SQLite retains all committed cutoffs. One completed marker for an
+      // active peer prevents startup from re-adopting it as undated.
+      edges.removeWhere(
+        (_, previous) =>
+            previous['done'] == true && previous['peer'] == edge['peer'],
+      );
+    }
+    journal['edges'] = edges..[id] = edge;
+    return _saveJournal(owner, journal);
+  }
+
+  Future<void> _forgetInactiveEdges(String? owner) async {
+    if (owner == null ||
+        owner != _activeAccountPubkey ||
+        _knownIssuedHashes == null) {
+      return;
+    }
+    final journal = _journal(owner);
+    final edges = (journal['edges'] as Map<String, dynamic>?)
+        ?.cast<String, Map<String, dynamic>>();
+    if (edges == null) return;
+    final before = edges.length;
+    edges.removeWhere(
+      (_, edge) =>
+          edge['done'] == true && !shouldFilterFromDms(edge['peer'] as String),
+    );
+    if (edges.length == before) return;
+    if (edges.isEmpty) journal.remove('edges');
+    await _saveJournal(owner, journal);
+  }
+
+  void _captureDmHides(
+    String? owner,
+    Set<String> peers, {
+    int? through,
+    bool local = false,
+  }) {
     if (_onDmPeersHidden == null ||
         owner == null ||
         owner.isEmpty ||
         peers.isEmpty) {
       return;
     }
-    final writes = _dmHideWrites.putIfAbsent(owner, () => {});
-    final uncovered = {...peers};
-    for (final write in writes) {
-      uncovered.removeAll(write.peers);
+    if (_knownIssuedHashes == null) {
+      final writes = _dmHideWrites.putIfAbsent(owner, () => {});
+      final uncovered = {...peers};
+      for (final write in writes) {
+        if (through == null || write.through == through) {
+          uncovered.removeAll(write.peers);
+        }
+      }
+      if (uncovered.isEmpty) return;
+      final batch = _DmHideWrite(Set.unmodifiable(uncovered), through);
+      writes.add(batch);
+      unawaited(_writeDmHides(owner, batch));
+      return;
     }
-    if (uncovered.isEmpty) return;
-    final batch = _DmHideWrite(Set.unmodifiable(uncovered));
-    writes.add(batch);
-    unawaited(_writeDmHides(owner, batch));
+
+    final saved = _journalEdges(owner);
+    for (final peer in peers) {
+      final previous = saved.values.where((edge) => edge['peer'] == peer);
+      if (through == null && previous.isNotEmpty) continue;
+      // Each transition remains retryable even when two signed replacements
+      // hide, unhide and hide again before the first SQLite commit.
+      var serial = 0;
+      while (saved.containsKey('$peer:$serial')) {
+        serial++;
+      }
+      final id = '$peer:$serial';
+      final edge = <String, dynamic>{
+        'peer': peer,
+        'source': local
+            ? 'local'
+            : through == null
+            ? 'legacy'
+            : 'signed',
+        'at': ?through,
+      };
+      _startEdge(owner, id, edge, freshLocal: local);
+    }
+  }
+
+  Future<void> _commitHide(String owner, _DmHideWrite batch) async {
+    final edge = batch.edge;
+    if (edge == null) {
+      await _onDmPeersHidden!(owner, batch.peers, batch.through, {});
+      return;
+    }
+    final peer = batch.peers.single;
+    // Persist the original evidence before asking SQLite to apply it. A
+    // restart resumes this same edge, including an explicitly undated hide.
+    final persisted = _writeEdge(owner, batch.id!, edge);
+    final captureKnown = batch.freshLocal || batch.through == null;
+    if (captureKnown && !edge.containsKey('known')) {
+      // Start the snapshot in the same turn as the hide, before a later
+      // self-copy can enter the store during a preference write.
+      await Future.wait([
+        persisted,
+        Future.sync(() => _knownIssuedHashes!(owner, peer)).then((known) {
+          edge['known'] = known.toList();
+        }),
+      ]);
+      await _writeEdge(owner, batch.id!, edge);
+    } else {
+      await persisted;
+    }
+    final known = (edge['known'] as List<dynamic>? ?? [])
+        .cast<String>()
+        .toSet();
+    await _onDmPeersHidden!(owner, batch.peers, batch.through, known);
+    // A repeat after a process stop between the SQLite commit and this write
+    // uses the original hashes. It never takes a new undated snapshot.
+    final completed = {...edge, 'done': true}..remove('known');
+    await _writeEdge(owner, batch.id!, completed);
   }
 
   Future<bool> _writeDmHides(String owner, _DmHideWrite batch) {
@@ -1236,7 +1463,7 @@ class ContentBlocklistRepository {
     // Install the barrier before invoking the callback, including a callback
     // that throws synchronously or immediately reads the account's policy.
     unawaited(
-      Future.sync(() => _onDmPeersHidden!(owner, batch.peers)).then(
+      _commitHide(owner, batch).then(
         (_) {
           final writes = _dmHideWrites[owner]!..remove(batch);
           if (writes.isEmpty) {
@@ -1364,12 +1591,15 @@ class ContentBlocklistRepository {
           _pendingUnblocks.remove(pubkey) != null || retiredPendingUnblock;
     }
 
-    _captureDmHides(owner, newlyHidden);
-    final hadPendingWrites = _dmHideWrites.containsKey(owner);
-    while (_dmHideWrites.containsKey(owner)) {
-      if (!await _commitPendingDmHides(owner!)) return false;
-    }
-    if (owner != _activeAccountPubkey) return false;
+    _captureDmHides(
+      owner,
+      newlyHidden,
+      through: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      local: true,
+    );
+    final firstCommit = _dmHideWrites.containsKey(owner)
+        ? _commitPendingDmHides(owner!)
+        : null;
     if (skippedSelf) {
       Log.warning(
         'Attempted to block self - ignoring',
@@ -1378,8 +1608,12 @@ class ContentBlocklistRepository {
       );
     }
 
-    if (newlyBlocked.isNotEmpty || hadPendingWrites) {
-      await _saveBlockedUsers();
+    if (newlyBlocked.isNotEmpty) {
+      await Future.wait([
+        _markPendingBlocks(owner, newlyBlocked),
+        _saveBlockedUsers(),
+      ]);
+      if (owner != _activeAccountPubkey) return false;
       for (final pubkey in newlyBlocked) {
         _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.blocked));
       }
@@ -1391,6 +1625,11 @@ class ContentBlocklistRepository {
     // mute rather than a block -- a weaker state, and one no unblock
     // affordance in the app can reach.
     if (retiredPendingUnblock) await _savePendingUnblocks();
+    if (firstCommit != null && !await firstCommit) return false;
+    while (_dmHideWrites.containsKey(owner)) {
+      if (!await _commitPendingDmHides(owner!)) return false;
+    }
+    if (owner != _activeAccountPubkey) return false;
     if (newlyBlocked.isNotEmpty) {
       published = await _publishMuteListToNostr();
 
@@ -1471,7 +1710,11 @@ class ContentBlocklistRepository {
     if (recordedAt == null || recordedAt < now) {
       _pendingUnblocks[pubkey] = now;
     }
+    _muteListRevision++;
     await _savePendingUnblocks();
+    await _forgetPendingBlocks(owner, [pubkey]);
+    await _forgetInactiveEdges(owner);
+    if (owner != _activeAccountPubkey) return false;
 
     if (removedBlock) {
       await _saveBlockedUsers();
@@ -1606,10 +1849,14 @@ class ContentBlocklistRepository {
     }
     if (owner != _activeAccountPubkey) return;
     if (_runtimeBlocklist.isNotEmpty) {
+      _muteListRevision++;
+      await _forgetPendingBlocks(owner, _runtimeBlocklist);
+      if (owner != _activeAccountPubkey) return;
       for (final pubkey in _runtimeBlocklist.toList()) {
         _removeOwnedHide(_runtimeBlocklist, pubkey);
       }
       await _saveBlockedUsers();
+      await _forgetInactiveEdges(owner);
 
       Log.debug(
         'Cleared all runtime blocks',
@@ -1839,7 +2086,7 @@ class ContentBlocklistRepository {
       // 1. Read the legacy kind 30000 d=block list from cache + relays.
       final relayBlocks =
           await _readOwnLegacyBlockPubkeys(nostrClient, ourPubkey) ??
-          const <String>{};
+          const <String, int>{};
 
       // Nothing to migrate. Leave the flag unset because an empty one-shot
       // query can also mean a cold relay miss; retrying on a later launch is
@@ -1883,23 +2130,31 @@ class ContentBlocklistRepository {
       //    anything. Legacy entries are our blocks; the rest of the relay's
       //    mute list is preserved as mutes (our own blocks are kept out of
       //    the mute set, matching [_handleOwnMuteListEvent]).
-      final newlyBlocked = relayBlocks.difference(_runtimeBlocklist);
+      final newlyBlocked = relayBlocks.keys.toSet().difference(
+        _runtimeBlocklist,
+      );
       final newlyHidden = <String>{};
       for (final pubkey in newlyBlocked) {
         _addOwnedHide(_runtimeBlocklist, pubkey, newlyHidden);
       }
-      _captureDmHides(ourPubkey, newlyHidden);
+      for (final peer in newlyHidden) {
+        _captureDmHides(ourPubkey, {peer}, through: relayBlocks[peer]);
+      }
       final mutedBeforeMerge = <String>{..._mutedPubkeys};
       if (newestMuteList != null) {
         _applyOwnMuteListEvent(newestMuteList, notify: false, persist: false);
       }
       final newlyMuted = _mutedPubkeys.difference(mutedBeforeMerge);
+      // Keep the recovered local moderation policy even if SQLite is down.
+      // Publication and retirement still require the revocation to commit.
+      final firstCommit = _dmHideWrites.containsKey(ourPubkey)
+          ? _commitPendingDmHides(ourPubkey)
+          : null;
+      await Future.wait([_saveBlockedUsers(), _saveMutedUsers()]);
+      if (firstCommit != null && !await firstCommit) return;
       while (_dmHideWrites.containsKey(ourPubkey)) {
         if (!await _commitPendingDmHides(ourPubkey)) return;
       }
-      if (!_isStillActiveAccount(ourPubkey)) return;
-      await _saveBlockedUsers();
-      await _saveMutedUsers();
       if (!_isStillActiveAccount(ourPubkey)) return;
 
       // 4. Republish the unified kind 10000 mute list. Only record the
@@ -2143,7 +2398,7 @@ class ContentBlocklistRepository {
     for (final pubkey in added) {
       _addOwnedHide(_mutedPubkeys, pubkey, newlyHidden);
     }
-    _captureDmHides(ourPubkey, newlyHidden);
+    _captureDmHides(ourPubkey, newlyHidden, through: event.createdAt);
     if (persist) {
       unawaited(_persistOwnMutes(ourPubkey));
     }
@@ -2168,11 +2423,15 @@ class ContentBlocklistRepository {
   }
 
   Future<void> _persistOwnMutes(String owner) async {
-    while (_dmHideWrites.containsKey(owner)) {
-      if (!await _commitPendingDmHides(owner)) return;
-    }
-    if (!_isStillActiveAccount(owner)) return;
-    await _saveMutedUsers();
+    // This signed list remains the offline policy while its ticket write
+    // awaits recovery. Capture the current account's list before yielding.
+    final saved = _saveMutedUsers();
+    final firstCommit = _dmHideWrites.containsKey(owner)
+        ? _commitPendingDmHides(owner)
+        : null;
+    await saved;
+    if (firstCommit != null && !await firstCommit) return;
+    await _forgetInactiveEdges(owner);
   }
 
   /// Handle incoming kind 30000 block list events (d=block).
@@ -2280,7 +2539,17 @@ class ContentBlocklistRepository {
 }
 
 class _DmHideWrite {
-  _DmHideWrite(this.peers);
+  _DmHideWrite(
+    this.peers,
+    this.through, {
+    this.id,
+    this.edge,
+    this.freshLocal = false,
+  });
+  final int? through;
+  final String? id;
+  final Map<String, dynamic>? edge;
+  final bool freshLocal;
 
   final Set<String> peers;
   Future<bool>? inFlight;
