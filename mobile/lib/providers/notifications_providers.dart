@@ -378,6 +378,7 @@ final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
                 : null;
           },
         ).whereNotNull(),
+        restrictionOf: restrictedFor,
         localState: (pubkey) => ref.read(dmPushTicketsProvider).state(pubkey),
         absorbRevoked: (pubkey, revokedAt) =>
             ref.read(dmPushTicketsProvider).absorbRevoked(pubkey, revokedAt),

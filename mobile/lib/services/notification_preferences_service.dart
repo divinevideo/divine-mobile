@@ -362,6 +362,7 @@ class DmTicketRegistration {
     required this.everPublished,
     required this.lastPublished,
     required this.markPublished,
+    this.restrictionOf,
     this.enabled = _always,
     this.now = DateTime.now,
     this.debounce = const Duration(seconds: 5),
@@ -380,6 +381,9 @@ class DmTicketRegistration {
   /// nothing. Revocations and a protected minor's clear still check for tickets
   /// another device registered, and register nothing new.
   final bool Function() enabled;
+
+  /// Reads the live restriction before a publish that may have waited.
+  final bool Function(String owner)? restrictionOf;
 
   /// The clock [republishInterval] is measured on.
   final DateTime Function() now;
@@ -617,6 +621,11 @@ class NotificationPreferencesService {
   /// readiness-driven drain tries again.
   final _ticketsPending = <String>{};
 
+  bool _isTicketRestricted(String pubkey) =>
+      _dmTickets?.restrictionOf?.call(pubkey) ??
+      _localTicketStates[pubkey]?.restricted ??
+      false;
+
   static bool _sameSet(Set<String> a, Set<String> b) =>
       a.length == b.length && a.containsAll(b);
 
@@ -825,7 +834,10 @@ class NotificationPreferencesService {
     }
     final read = await dmTickets.readPublished(pubkey);
     if (!isCurrent()) return _TicketOutcome.failed;
-    final restricted = _localTicketStates[pubkey]?.restricted ?? false;
+    final restricted = _isTicketRestricted(pubkey);
+    // A restriction-only signal can precede the history feed. If the verdict
+    // cleared in the meantime, wait for real ticket state before registering.
+    if (tracked.restricted && !restricted) return _TicketOutcome.unchanged;
     final readable = read != null && (read.found || !everPublished);
     if (!readable) {
       // An explicit restriction clear needs no read-back or local publish
@@ -845,7 +857,7 @@ class NotificationPreferencesService {
     }
     await dmTickets.absorbRevoked(pubkey, published.revokedAt);
     final local = await dmTickets.localState(pubkey);
-    if (!isCurrent() || _localTicketStates[pubkey]?.restricted != restricted) {
+    if (!isCurrent() || _isTicketRestricted(pubkey) != restricted) {
       return _TicketOutcome.failed;
     }
     if (local == null) {
@@ -913,7 +925,7 @@ class NotificationPreferencesService {
       final latest = await loadPreferences();
       if (!isCurrent() ||
           (latest.directMessagesEnabled && dmTickets.enabled()) != alertsOn ||
-          _localTicketStates[pubkey]?.restricted != restricted) {
+          _isTicketRestricted(pubkey) != restricted) {
         return false;
       }
       return dmTickets.publish(pubkey, latest, (
@@ -950,7 +962,7 @@ class NotificationPreferencesService {
       return _TicketOutcome.failed;
     }
     final sent = await _serializePublication(pubkey, () async {
-      if (!isCurrent() || _localTicketStates[pubkey]?.restricted != true) {
+      if (!isCurrent() || !_isTicketRestricted(pubkey)) {
         return false;
       }
       final latest = await loadPreferences();

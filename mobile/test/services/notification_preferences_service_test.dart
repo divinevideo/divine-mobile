@@ -587,6 +587,7 @@ void main() {
       _TicketDevice device, {
       Duration debounce = const Duration(seconds: 5),
       StreamController<DmTicketHashes>? hashes,
+      bool Function(String)? restrictionOf,
     }) {
       final service = NotificationPreferencesService(
         store: store,
@@ -610,6 +611,7 @@ void main() {
               ..lastPublished = delivery;
           },
           enabled: () => registrationEnabled,
+          restrictionOf: restrictionOf,
           now: () => clock,
           publish: (_, _, tickets) async {
             relay.publish(tickets);
@@ -850,6 +852,30 @@ void main() {
         expect(relay.latest.revoked, equals(['t1']));
       });
     });
+
+    test(
+      'a cleared restriction cancels a pending clear before history loads',
+      () {
+        fakeAsync((async) {
+          relay.publish((active: {'h1'}, revoked: {'t1'}));
+          final gate = Completer<void>();
+          final local = device()
+            ..known = false
+            ..beforeReturningRead = gate.future;
+          var restricted = true;
+          service(local, restrictionOf: (_) => restricted);
+          emit(local, restricted: true);
+          async.elapse(const Duration(seconds: 6));
+
+          restricted = false;
+          gate.complete();
+          async.elapse(const Duration(minutes: 1));
+
+          expect(relay.events, hasLength(1));
+          expect(relay.latest.active, equals(['h1']));
+        });
+      },
+    );
 
     test('caps the published lists at 2400 hashes by dropping the oldest '
         'revocations only, newest first', () {
