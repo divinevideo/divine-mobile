@@ -227,9 +227,9 @@ void main() {
           expect(service.previewLabelsReady(), isFalse);
           statuses.add(statusValue);
           expect(service.previewLabelsReady(), isFalse);
-          starts.last();
           final start = testTime.millisecondsSinceEpoch ~/ 1000;
           testTime = testTime.add(const Duration(minutes: 20));
+          starts.last();
           tails.last.add(
             _Label(
               eventId: '11' * 32,
@@ -271,9 +271,9 @@ void main() {
       await withClock(Clock(() => testTime), () async {
         await service.initialize();
         completeTail();
-        starts.last();
         final start = testTime.millisecondsSinceEpoch ~/ 1000;
         testTime = testTime.add(const Duration(minutes: 20));
+        starts.last();
         final older = _Label(
           eventId: '22' * 32,
           stamp: start + 2 * 60,
@@ -298,6 +298,62 @@ void main() {
               .where((label) => label.labelValue == 'nudity'),
           hasLength(1),
         );
+      });
+    });
+
+    test('a batch starting mid-replay cannot raise the replay floor', () async {
+      var testTime = DateTime.utc(2026, 12, 8);
+      await withClock(Clock(() => testTime), () async {
+        await service.initialize();
+        completeTail();
+        starts.last();
+        final start = testTime.millisecondsSinceEpoch ~/ 1000;
+        testTime = testTime.add(const Duration(minutes: 1));
+        tails.last.add(
+          _Label(eventId: '11' * 32, stamp: start + 18 * 60, value: 'spoiler'),
+        );
+        await pumpEventQueue();
+        starts.last();
+        tails.last.add(
+          _Label(eventId: '22' * 32, stamp: start + 2 * 60, value: 'nudity'),
+        );
+        ends.last(const StoredEventsEnd(deliveredEventCount: 2));
+        await pumpEventQueue();
+
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue),
+          containsAll(['nudity', 'spoiler']),
+        );
+      });
+    });
+
+    test('a replay that outlives its bound keeps previews closed', () async {
+      var testTime = DateTime.utc(2026, 12, 8);
+      await withClock(Clock(() => testTime), () async {
+        await service.initialize();
+        completeTail();
+        expect(service.previewLabelsReady(), isTrue);
+        starts.last();
+        final start = testTime.millisecondsSinceEpoch ~/ 1000;
+        testTime = testTime.add(
+          ModerationLabelService.defaultTailReplayMaxDuration +
+              const Duration(seconds: 1),
+        );
+        tails.last.add(
+          _Label(eventId: '11' * 32, stamp: start + 60, value: 'spoiler'),
+        );
+        ends.last(const StoredEventsEnd(deliveredEventCount: 1));
+        await pumpEventQueue();
+
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue),
+          contains('spoiler'),
+        );
+        expect(service.previewLabelsReady(), isFalse);
       });
     });
 

@@ -79,6 +79,10 @@ class ModerationLabelService {
   // newest-first replay cannot advance the floor past older warnings.
   final _tailReplayFloors = <String, int>{};
   bool _tailInReplay = false;
+  DateTime? _tailReplayStartedAt;
+  // A replay that outlived its bound may have dropped late older copies, so
+  // previews stay closed until the tail is rebuilt.
+  bool _tailReplayExpired = false;
 
   void _watchPreviewRelays() {
     if (_disposed || _previewRelaySubscription != null) return;
@@ -126,6 +130,7 @@ class ModerationLabelService {
 
   bool get _tailHasCoverage =>
       !_previewDisconnected &&
+      !_tailReplayExpired &&
       _tailCompletePhase &&
       _tailExpectedCount != null &&
       _tailAppliedCount >= _tailExpectedCount!;
@@ -272,6 +277,10 @@ class ModerationLabelService {
   /// order; this window prevents a faster relay from suppressing a distinct
   /// label delivered later by another relay while keeping replay dedup bounded.
   static const Duration defaultTailReplayTolerance = Duration(minutes: 5);
+
+  /// Longest a stored replay keeps its fixed floors and seen ids. A silent
+  /// relay can keep the pool's stored phase open indefinitely.
+  static const Duration defaultTailReplayMaxDuration = Duration(minutes: 2);
 
   final Duration _tailReconnectDelay;
   final Duration _tailMaxReconnectDelay;
@@ -701,6 +710,8 @@ class ModerationLabelService {
     final since = authors
         .map((pubkey) => _tailReplayFloor(_tailWatermark[pubkey]!))
         .reduce((oldest, value) => value < oldest ? value : oldest);
+    _tailInReplay = false;
+    _tailReplayExpired = false;
     _snapshotTailReplayFloors();
     _tailActive = true;
     final stream = _nostrClient.subscribe(
@@ -750,17 +761,17 @@ class ModerationLabelService {
   void _onTailEvent(Event event) {
     final watermark = _tailWatermark[event.pubkey];
     if (watermark == null || !_tailAuthors.contains(event.pubkey)) return;
+    _expireStaleTailReplay();
     if (event.createdAt < _tailAdmissionFloor(event.pubkey, watermark)) {
       return;
     }
     if (event.createdAt > watermark) {
       _tailWatermark[event.pubkey] = event.createdAt;
-      // Seen ids must outlive the replay that can still deliver them.
-      if (!_tailInReplay) {
-        _appliedLabelEventIds[event.pubkey]?.removeWhere((_, createdAt) {
-          return createdAt < _tailReplayFloor(event.createdAt);
-        });
-      }
+      // Seen ids live as long as the floor that can still admit them.
+      final floor = _tailAdmissionFloor(event.pubkey, event.createdAt);
+      _appliedLabelEventIds[event.pubkey]?.removeWhere((_, createdAt) {
+        return createdAt < floor;
+      });
     }
     _tailReconnectAttempt = 0;
     _processLabelEvent(event);
@@ -774,15 +785,39 @@ class ModerationLabelService {
     }
   }
 
+  void _expireStaleTailReplay() {
+    final started = _tailReplayStartedAt;
+    if (!_tailInReplay ||
+        started == null ||
+        clock.now().difference(started) <= defaultTailReplayMaxDuration) {
+      return;
+    }
+    _tailInReplay = false;
+    _tailReplayExpired = true;
+    if (_tailCaughtUp) {
+      _tailCaughtUp = false;
+      _publishPreviewChange();
+    }
+  }
+
+  /// A batch starting while another is still replaying may only lower floors:
+  /// the earlier batch can still deliver events below the newer watermark.
   void _snapshotTailReplayFloors() {
+    final overlapping = _tailInReplay;
+    if (!overlapping) {
+      _tailReplayFloors.clear();
+      _tailReplayStartedAt = clock.now();
+    }
+    for (final pubkey in _tailAuthors) {
+      final watermark = _tailWatermark[pubkey];
+      if (watermark == null) continue;
+      final floor = _tailReplayFloor(watermark);
+      final existing = _tailReplayFloors[pubkey];
+      _tailReplayFloors[pubkey] = overlapping && existing != null
+          ? (existing < floor ? existing : floor)
+          : floor;
+    }
     _tailInReplay = true;
-    _tailReplayFloors
-      ..clear()
-      ..addAll({
-        for (final pubkey in _tailAuthors)
-          if (_tailWatermark[pubkey] case final watermark?)
-            pubkey: _tailReplayFloor(watermark),
-      });
   }
 
   int _tailAdmissionFloor(String pubkey, int watermark) {
