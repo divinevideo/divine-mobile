@@ -4,13 +4,14 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:models/models.dart'
-    show soundCreditPrefix, withSoundCreditLines;
+    show VineSound, soundCreditPrefix, withSoundCreditLines;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 enum YearInReviewOperation { idle, loading, rendering, publishing }
@@ -49,7 +50,9 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     required Future<void> Function() cancelRender,
     required Future<Uri> Function(File, String, String, YearInReviewRecap)
     publish,
+    required Future<Map<String, VineSound>> Function() loadManifestSounds,
   }) : _repository = repository,
+       _loadManifestSounds = loadManifestSounds,
        _render = render,
        _cancelRender = cancelRender,
        _publish = publish,
@@ -62,6 +65,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   final Future<YearInReviewRender> Function(YearInReviewRenderRequest) _render;
   final Future<void> Function() _cancelRender;
   final Future<Uri> Function(File, String, String, YearInReviewRecap) _publish;
+  final Future<Map<String, VineSound>> Function() _loadManifestSounds;
   bool _closing = false;
 
   Future<void> load() async {
@@ -87,7 +91,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ),
     );
     try {
-      final rendered = await _render(request);
+      final rendered = await _render(await _withBundledSoundCredits(request));
       if (_closing) {
         await _remove(rendered.file);
         return;
@@ -106,6 +110,27 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
         YearInReviewState(recap: recap, failure: YearInReviewFailure.render),
       );
     }
+  }
+
+  /// Adds the credit of each app sound an audible clip references. A failed
+  /// manifest read throws, so the render fails visibly instead of exporting
+  /// the sound without its credit.
+  Future<YearInReviewRenderRequest> _withBundledSoundCredits(
+    YearInReviewRenderRequest request,
+  ) async {
+    bool needsCredit(YearInReviewRenderClip clip) =>
+        clip.includeAudio && clip.bundledSoundId != null;
+    if (!request.clips.any(needsCredit)) return request;
+    final sounds = await _loadManifestSounds();
+    return request.withClips([
+      for (final clip in request.clips)
+        switch (needsCredit(clip) ? sounds[clip.bundledSoundId] : null) {
+          final sound? => clip.withSoundCredits(
+            withBundledSoundCredit(clip.soundCredits, sound),
+          ),
+          null => clip,
+        },
+    ]);
   }
 
   Future<void> publish({required String title, required String caption}) async {

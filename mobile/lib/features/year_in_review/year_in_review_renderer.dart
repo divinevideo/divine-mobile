@@ -42,10 +42,26 @@ final class YearInReviewRenderClip {
     this.includeAudio = false,
     this.stats = const [],
     this.soundCredits = const [],
+    this.bundledSoundId,
   });
 
   final Uri url;
   final String title;
+
+  /// The manifest id of the app sound this clip references, if any, so its
+  /// credit can be added before rendering.
+  final String? bundledSoundId;
+
+  /// This clip with [soundCredits] replaced.
+  YearInReviewRenderClip withSoundCredits(List<String> soundCredits) =>
+      YearInReviewRenderClip(
+        url: url,
+        title: title,
+        includeAudio: includeAudio,
+        stats: stats,
+        soundCredits: soundCredits,
+        bundledSoundId: bundledSoundId,
+      );
 
   /// Localized per-video metrics, ordered by importance.
   final List<YearInReviewRenderStat> stats;
@@ -88,6 +104,22 @@ final class YearInReviewRenderRequest {
   final void Function(int)? onOmittedClips;
 
   final TextDirection textDirection;
+
+  /// This request with [clips] replaced.
+  YearInReviewRenderRequest withClips(List<YearInReviewRenderClip> clips) =>
+      YearInReviewRenderRequest(
+        title: title,
+        endTitle: endTitle,
+        creatorName: creatorName,
+        creatorIdentifier: creatorIdentifier,
+        stats: stats,
+        clips: clips,
+        rankingLabel: rankingLabel,
+        periodLabel: periodLabel,
+        clipsUnavailableLabel: clipsUnavailableLabel,
+        onOmittedClips: onOmittedClips,
+        textDirection: textDirection,
+      );
 }
 
 enum YearInReviewRenderFailure { invalidRequest, unsupported, source, encode }
