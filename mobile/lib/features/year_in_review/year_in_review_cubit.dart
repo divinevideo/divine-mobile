@@ -3,6 +3,8 @@
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
+import 'package:models/models.dart'
+    show soundCreditPrefix, withSoundCreditLines;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
@@ -56,6 +58,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   final Future<void> Function() _cancelRender;
   final Future<Uri> Function(File, String, String, YearInReviewRecap) _publish;
   bool _closing = false;
+  List<String> _soundCredits = const [];
 
   Future<void> load() async {
     if (_closing || state.isBusy) return;
@@ -81,6 +84,10 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     );
     try {
       final file = await _render(request);
+      _soundCredits = {
+        for (final clip in request.clips)
+          if (clip.includeAudio) ...clip.soundCredits,
+      }.toList();
       if (_closing) {
         await _remove(file);
         return;
@@ -113,7 +120,20 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ),
     );
     try {
-      final published = await _publish(file, title, caption, recap);
+      final published = await _publish(
+        file,
+        title,
+        // NIP-21 audio links precede the final canonical credit block so
+        // readers can still recognize and display attributed sounds.
+        withSoundCreditLines(
+          withSoundCreditLines(
+            caption,
+            _soundCredits.where((line) => !line.startsWith(soundCreditPrefix)),
+          ),
+          _soundCredits.where((line) => line.startsWith(soundCreditPrefix)),
+        ),
+        recap,
+      );
       if (_closing) return;
       emitIfOpen(
         YearInReviewState(recap: recap, file: file, published: published),
