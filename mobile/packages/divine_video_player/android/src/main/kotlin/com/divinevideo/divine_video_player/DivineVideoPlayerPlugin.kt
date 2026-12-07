@@ -30,6 +30,8 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
 
     private val preloads = mutableSetOf<TemporaryPreload>()
 
+    private val displayRate = PlaybackDisplayRate(mainHandler)
+
     companion object {
         // The plugin instance of the UI FlutterEngine, which owns the
         // process-wide state: the native log sink, PlayerRegistry teardown and
@@ -114,18 +116,22 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         claimUiEngine()
         (binding.activity as? LifecycleOwner)?.lifecycle?.addObserver(lifecycleObserver)
+        displayRate.attach(FlutterSurfaceDisplayRateTarget(binding.activity))
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
-        // No-op: observer is removed when activity is destroyed.
+        // The lifecycle observer is removed when the activity is destroyed.
+        displayRate.detach()
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         claimUiEngine()
         (binding.activity as? LifecycleOwner)?.lifecycle?.addObserver(lifecycleObserver)
+        displayRate.attach(FlutterSurfaceDisplayRateTarget(binding.activity))
     }
 
     override fun onDetachedFromActivity() {
+        displayRate.detach()
         // Stop every live player before the Activity unwinds; full release
         // happens later on engine detach. See #3416.
         PlayerRegistry.forAll { it.stopForActivityDetach() }
@@ -163,6 +169,7 @@ class DivineVideoPlayerPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, 
                     name = "DivineVideoPlayer.Lifecycle",
                 )
                 if (useTexture) {
+                    instance.playingListener = { playing -> displayRate.setPlaying(id, playing) }
                     val useLegacySurface =
                         call.argument<Boolean>("useLegacySurface") ?: false
                     val textureId = instance.enableTextureOutput(

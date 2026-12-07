@@ -85,6 +85,14 @@ internal class DivineVideoPlayerInstance(
 
     private var player: ExoPlayer? = null
     private var eventSink: EventChannel.EventSink? = null
+
+    /**
+     * Told whenever the player starts or stops playing, and `false` once more
+     * on [dispose]. Set by the plugin for texture players, whose frames reach
+     * the screen only through Flutter's own layer (#11765).
+     */
+    var playingListener: ((Boolean) -> Unit)? = null
+
     @Volatile private var httpHeadersByUri = emptyMap<String, Map<String, String>>()
 
     // Viewer auth headers keyed by blob hash. HLS sub-playlist / segment
@@ -2814,6 +2822,7 @@ internal class DivineVideoPlayerInstance(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            playingListener?.invoke(isPlaying)
             updatePositionPolling(isPlaying)
             pictureAdvancing = false
             mainHandler.removeCallbacks(pictureAdvanceTimeoutRunnable)
@@ -3189,6 +3198,10 @@ internal class DivineVideoPlayerInstance(
     }
 
     fun dispose() {
+        // The listener below is removed before the player stops, so the stop
+        // never reports itself.
+        playingListener?.invoke(false)
+        playingListener = null
         finishForegroundFrame()
         seekFrameGeneration++
         armedSeekGeneration = NO_ARMED_SEEK
