@@ -261,6 +261,19 @@ class CoordinatorTest(unittest.TestCase):
         result = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
         self.assertFalse(result["actions"])
 
+    def test_rejected_source_is_not_resubmitted_after_its_rejection_clears(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "21", "number": 21, "sha": "b" * 40},
+            build() | {"id": "22", "number": 22, "public": False,
+                       "external": "READY_FOR_BETA_SUBMISSION"},
+        ]
+        result = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
+        self.assertFalse(any(a["kind"] == "public-beta" for a in result["actions"]))
+
     def test_older_approved_build_does_not_clear_a_newer_rejection(self):
         s = snapshot()
         s["changes"]["ios"] = False

@@ -1180,7 +1180,7 @@ class Runtime:
                 {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
             )
             issues[key] = created["number"]
-        except ProviderError as error:
+        except (ProviderError, KeyError, TypeError, ValueError, OSError) as error:
             print(f"{platform}: could not file the rejection issue for {key}: {error}")
 
     def audit_observations(self, snapshot, state):

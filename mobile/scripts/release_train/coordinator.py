@@ -127,7 +127,8 @@ def open_beta_rejections(builds, ack, platform):
 
     A rejection stops holding once a person acknowledges it or Apple passes a
     newer build of the same platform for external testing: that approval is
-    the evidence the cause is gone, so no manual step is needed.
+    the evidence the cause is gone, so no manual step is needed. Build numbers
+    increase monotonically per platform, as the public-beta checks assume.
     """
     passed = [b["number"] for b in builds if b.get("external") in BETA_PASSED]
     return [
@@ -397,8 +398,16 @@ def plan_tick(snapshot, state, levels):
                 )
             rejected = bool(open_rejections)
             # Only a build from new source can carry a fix, so an open rejection
-            # still lets the next such build go to beta review.
-            rejected_shas = {b.get("sha") for b in open_rejections}
+            # still lets the next such build go to beta review. Source Apple has
+            # rejected is not resubmitted, even after a newer build passes,
+            # unless a person acknowledged the rejection.
+            rejected_shas = {
+                b["sha"]
+                for b in builds
+                if b.get("external") in BETA_REJECTED
+                and b.get("sha")
+                and platform + "-build:" + b["id"] not in ack
+            }
             newest_rejected = max((b["number"] for b in open_rejections), default=0)
             waiting = any(b.get("external") in BETA_WAITING for b in builds)
             newest_public = max(

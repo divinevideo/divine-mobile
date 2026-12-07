@@ -950,7 +950,7 @@ class _IssueGitHub:
 
     def pages(self, path, field=None):
         if self.fail:
-            raise runner.ProviderError("GitHub unavailable")
+            raise self.fail
         if not path.startswith("/issues?"):
             raise AssertionError(path)
         return self.issues
@@ -1018,9 +1018,13 @@ class RejectionIssueTest(unittest.TestCase):
         self.assertIn(("macos-testflight-public", 911, "inactive", "superseded"), runtime.deployed)
 
     def test_github_failure_does_not_stop_the_tick(self):
-        runtime = self.runtime(_IssueGitHub(fail=True))
-        state = {}
-        runtime.audit_observations(
-            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
-        self.assertEqual(state.get("rejection_issues"), {})
-        self.assertIn(("macos-testflight-public", 911, "failure", "rejected"), runtime.deployed)
+        for error in [runner.ProviderError("GitHub unavailable"), TimeoutError("timed out"),
+                      KeyError("number")]:
+            with self.subTest(error=type(error).__name__):
+                runtime = self.runtime(_IssueGitHub(fail=error))
+                state = {}
+                runtime.audit_observations(
+                    _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+                self.assertEqual(state.get("rejection_issues"), {})
+                self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
+                              runtime.deployed)
