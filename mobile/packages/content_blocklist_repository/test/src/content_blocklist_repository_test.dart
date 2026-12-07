@@ -10,10 +10,26 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    // Reuse the per-test publish fixtures for kind 10000. The other kind
+    // continues to use the optimistic send API for legacy retirement.
+    when(() => publishEventAwaitOk(any())).thenAnswer((call) async {
+      final event = call.positionalArguments.single as Event;
+      final result = await publishEvent(event);
+      return PublishOutcome(
+        eventId: event.id,
+        acceptedBy: result is PublishSuccess
+            ? const ['wss://relay.test']
+            : const [],
+        rejectedBy: const {},
+        noResponseFrom: const [],
+      );
+    });
+
     // The own-mute-list read goes through `queryEventsDetailed` so it can tell
     // a relay's "I hold nothing" apart from an answer nobody gave (#6750).
     // Every test that stubs `queryEvents` is describing the former, so mirror
@@ -3346,6 +3362,7 @@ void main() {
           kind: any(named: 'kind'),
           content: any(named: 'content'),
           tags: any(named: 'tags'),
+          createdAt: any(named: 'createdAt'),
         ),
       ).thenAnswer(
         (invocation) async => signedEventFromInvocation(invocation),
@@ -3374,6 +3391,7 @@ void main() {
                   kind: 10000,
                   content: '',
                   tags: captureAny(named: 'tags'),
+                  createdAt: any(named: 'createdAt'),
                 ),
               ).captured.last
               as List<List<String>>;
@@ -3583,6 +3601,7 @@ void main() {
             kind: any(named: 'kind'),
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).thenAnswer(
           (invocation) async => signedEventFromInvocation(invocation),
@@ -3610,6 +3629,7 @@ void main() {
             kind: 10000,
             content: captureAny(named: 'content'),
             tags: captureAny(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).captured;
         final lastContent =
@@ -5231,6 +5251,7 @@ void main() {
             kind: any(named: 'kind'),
             content: any(named: 'content'),
             tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
           ),
         ).thenAnswer((inv) async => signedEventFromInvocation(inv));
       }

@@ -946,10 +946,12 @@ class ContentBlocklistRepository {
       );
 
       final publishShape = _buildMuteListPublishShape();
-      final now = NostrTimestamp.now(driftTolerance: 0);
+      final defaultCreatedAt = NostrTimestamp.now(
+        driftTolerance: NostrTimestamp.getDriftToleranceForKind(10000),
+      );
       final latestCreatedAt = _latestOwnMuteListEvent?.createdAt;
       final replacementCreatedAt =
-          latestCreatedAt != null && latestCreatedAt > now
+          latestCreatedAt != null && latestCreatedAt >= defaultCreatedAt
           ? latestCreatedAt + 1
           : null;
       if (replacementCreatedAt != null &&
@@ -957,7 +959,7 @@ class ContentBlocklistRepository {
         Log.warning(
           'Withholding mute list publish - latest own kind 10000 timestamp '
           'is outside the accepted clock window '
-          '(latestCreatedAt=$latestCreatedAt, now=$now)',
+          '(latestCreatedAt=$latestCreatedAt, defaultCreatedAt=$defaultCreatedAt)',
           name: 'ContentBlocklistRepository',
           category: LogCategory.system,
         );
@@ -984,13 +986,17 @@ class ContentBlocklistRepository {
         return false;
       }
 
-      final sentEvent = await nostrClient.publishEvent(event);
+      final outcome = await nostrClient.publishEventAwaitOk(event);
       if (!_isStillActiveAccount(owner) ||
+          !identical(_signer, signer) ||
           !identical(_nostrClient, nostrClient)) {
         return false;
       }
 
-      if (sentEvent is PublishSuccess) {
+      final latest = _latestOwnMuteListEvent;
+      final stillLatest =
+          latest?.id == event.id || _isNewerReplaceableEvent(event, latest);
+      if (outcome.acceptedByAny && stillLatest) {
         final publishedPubkeys = _extractPubkeyTags(event, owner);
         var pendingBlocksChanged = false;
         for (final pubkey in capturedPendingBlocks) {
@@ -1014,19 +1020,21 @@ class ContentBlocklistRepository {
             _pendingUnblockRevisions.remove(pubkey);
           }
         }
-        if (pendingBlocksChanged) await _savePendingBlocks();
-        if (pendingUnblocksChanged) await _savePendingUnblocks();
-
-        // Record our own write as the newest seen event so a stale relay
-        // echo of an older own mute list cannot race back and drop the
-        // mutes we just merged in.
-        _applyOwnMuteListEvent(
-          sentEvent.event,
-          pruneLocalBlocks: false,
-          isOwnPublish: true,
-        );
+        final saveBlocks = pendingBlocksChanged ? _savePendingBlocks() : null;
+        final saveUnblocks = pendingUnblocksChanged
+            ? _savePendingUnblocks()
+            : null;
+        // Apply the acknowledged snapshot before yielding to persistence.
+        // The captured revisions above are the only intents it can confirm.
         _muteListPublishPending =
             _pendingBlocks.isNotEmpty || _pendingUnblocks.isNotEmpty;
+        _applyOwnMuteListEvent(
+          event,
+          pruneLocalBlocks: false,
+          confirmPendingIntents: false,
+        );
+        await saveBlocks;
+        await saveUnblocks;
         Log.info(
           'Published mute list to Nostr with '
           '${_runtimeBlocklist.length + _mutedPubkeys.length} pubkey entries',
@@ -2271,6 +2279,7 @@ class ContentBlocklistRepository {
   /// Our own pubkey is excluded so a malformed self-referential mute list
   /// can never filter the user's own content (#2192).
   void _handleOwnMuteListEvent(Event event) {
+    if (!_isNewerReplaceableEvent(event, _latestOwnMuteListEvent)) return;
     _applyOwnMuteListEvent(event, reconcile: true);
   }
 
@@ -2280,29 +2289,14 @@ class ContentBlocklistRepository {
     bool persist = true,
     bool reconcile = false,
     bool pruneLocalBlocks = true,
-    bool isOwnPublish = false,
+    bool confirmPendingIntents = true,
   }) {
     final ourPubkey = event.pubkey;
     if (_ourPubkey != null && ourPubkey != _ourPubkey) return;
     final createdAt = event.createdAt;
-    final latestEvent = _latestOwnMuteListEvent;
-
-    if (latestEvent != null) {
-      if (isOwnPublish) {
-        if (createdAt < latestEvent.createdAt) return;
-      } else {
-        final isDuplicate =
-            createdAt == latestEvent.createdAt && event.id == latestEvent.id;
-        if (!isDuplicate && !_isNewerReplaceableEvent(event, latestEvent)) {
-          Log.debug(
-            'Ignoring stale own mute list event '
-            '(createdAt=$createdAt, latestCreatedAt=${latestEvent.createdAt})',
-            name: 'ContentBlocklistRepository',
-            category: LogCategory.system,
-          );
-          return;
-        }
-      }
+    final latest = _latestOwnMuteListEvent;
+    if (latest?.id != event.id && !_isNewerReplaceableEvent(event, latest)) {
+      return;
     }
 
     _latestMuteListEventCreatedAtByAuthor[ourPubkey] = createdAt;
@@ -2324,7 +2318,7 @@ class ContentBlocklistRepository {
           continue;
         }
         // The tag is gone, so the unblock landed.
-        retired.add(entry.key);
+        if (confirmPendingIntents) retired.add(entry.key);
       }
       if (retired.isNotEmpty) {
         for (final pubkey in retired) {
@@ -2346,7 +2340,7 @@ class ContentBlocklistRepository {
     // Explicit pending blocks are durable local user intent (#10812). Retire
     // any entry already confirmed on the relay list; republish only when
     // explicit pending blocks are still missing from it.
-    if (_pendingBlocks.isNotEmpty) {
+    if (confirmPendingIntents && _pendingBlocks.isNotEmpty) {
       final confirmed = <String>[];
       for (final pubkey in _pendingBlocks.keys) {
         if (relayMuted.contains(pubkey)) {

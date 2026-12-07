@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
@@ -64,9 +65,16 @@ void main() {
     late StreamController<Event> ownListStream;
     late int signedCounter;
 
+    PublishOutcome accepted(Event event) => PublishOutcome(
+      eventId: event.id,
+      acceptedBy: const ['wss://relay.test'],
+      rejectedBy: const {},
+      noResponseFrom: const [],
+    );
+
     void stubSigningAndPublishing({
       int Function()? createdAt,
-      Future<PublishResult> Function(Event event)? onPublish,
+      Future<PublishOutcome> Function(Event event)? onPublish,
     }) {
       when(() => mockSigner.isAuthenticated).thenReturn(true);
       Event signFrom(Invocation invocation) {
@@ -101,10 +109,12 @@ void main() {
         ),
       ).thenAnswer((inv) async => signFrom(inv));
 
-      when(() => mockClient.publishEvent(any())).thenAnswer((invocation) async {
+      when(() => mockClient.publishEventAwaitOk(any())).thenAnswer((
+        invocation,
+      ) async {
         final event = invocation.positionalArguments.first as Event;
         if (onPublish != null) return onPublish(event);
-        return PublishSuccess(event: event);
+        return accepted(event);
       });
     }
 
@@ -300,7 +310,7 @@ void main() {
       'delayed publish ACK does not clear a newer edit made while in flight',
       () async {
         final prefs = await createPrefs();
-        final firstPublish = Completer<PublishResult>();
+        final firstPublish = Completer<PublishOutcome>();
         var publishCalls = 0;
         final publishedEvents = <Event>[];
         stubSigningAndPublishing(
@@ -310,7 +320,7 @@ void main() {
             if (publishCalls == 1) {
               return firstPublish.future;
             }
-            return PublishSuccess(event: event);
+            return accepted(event);
           },
         );
         stubMuteRead();
@@ -334,7 +344,7 @@ void main() {
         expect(repo.isBlocked(targetA), isFalse);
 
         // Now complete the stale block publish.
-        firstPublish.complete(PublishSuccess(event: publishedEvents.first));
+        firstPublish.complete(accepted(publishedEvents.first));
         await Future.wait([blocking, unblocking]);
         await pumpEventQueue();
 
@@ -535,7 +545,7 @@ void main() {
         stubSigningAndPublishing(
           onPublish: (event) async {
             published.add(event);
-            return PublishSuccess(event: event);
+            return accepted(event);
           },
         );
 
@@ -571,7 +581,7 @@ void main() {
       stubSigningAndPublishing(
         onPublish: (event) async {
           sent.add(event);
-          return PublishSuccess(event: event);
+          return accepted(event);
         },
       );
       final repo = ContentBlocklistRepository(prefs: prefs);
@@ -611,6 +621,60 @@ void main() {
       expect(await repo.refreshOwnMuteList(), isTrue);
       expect(repo.isBlocked(targetA), isFalse);
     });
+
+    test('a relay rejection leaves the local block pending', () async {
+      final prefs = await createPrefs();
+      when(() => mockClient.publishEventAwaitOk(any())).thenAnswer((
+        call,
+      ) async {
+        final event = call.positionalArguments.single as Event;
+        return PublishOutcome(
+          eventId: event.id,
+          acceptedBy: const [],
+          rejectedBy: const {'wss://relay.test': 'rejected'},
+          noResponseFrom: const [],
+        );
+      });
+
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      await repo.syncBlockListsInBackground(mockClient, mockSigner, ourPubkey);
+
+      expect(await repo.blockUser(targetA), isFalse);
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(
+        jsonDecode(prefs.getString('pending_blocks.$ourPubkey')!) as Map,
+        contains(targetA),
+      );
+    });
+
+    test(
+      'a replacement supersedes a recent event with a backdated signer',
+      () async {
+        final prefs = await createPrefs();
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final previous = buildOwnMuteList(createdAt: now - 5);
+        stubMuteRead(events: [previous]);
+        final published = <Event>[];
+        stubSigningAndPublishing(
+          createdAt: () => now - 30,
+          onPublish: (event) async {
+            published.add(event);
+            return accepted(event);
+          },
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        expect(await repo.blockUser(targetA), isTrue);
+        expect(published.single.createdAt, greaterThan(previous.createdAt));
+      },
+    );
 
     test(
       'refreshOwnMuteList returns false when relay query throws',
