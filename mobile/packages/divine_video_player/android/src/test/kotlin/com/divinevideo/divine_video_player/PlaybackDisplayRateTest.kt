@@ -13,8 +13,8 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * Pins when the display is asked for 60 Hz (#11765): only while a texture
- * player plays and no finger is on the screen or has just lifted.
+ * Pins when the display is asked for 60 Hz (#11765): only while a player
+ * plays and no finger is on the screen or has just lifted.
  */
 class PlaybackDisplayRateTest {
 
