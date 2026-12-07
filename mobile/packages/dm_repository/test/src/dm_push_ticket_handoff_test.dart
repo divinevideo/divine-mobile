@@ -1029,6 +1029,7 @@ void main() {
         signer: LocalNostrSigner(_ownerSecret),
         pushTickets: tickets,
         ticketHandoffsEnabled: () => handoffsOn,
+        environment: 'test',
       );
     });
 
@@ -1049,6 +1050,7 @@ void main() {
     Future<OutgoingDm> queuedHandoff({
       OutgoingWrapStatus status = OutgoingWrapStatus.pending,
       int retries = 0,
+      String? environment,
     }) async {
       final ticket = (await tickets.ticketFor(_owner, _peer))!;
       final rumor = serviceFor(_ownerSecret).buildRumor(
@@ -1071,6 +1073,7 @@ void main() {
           selfWrapStatus: OutgoingWrapStatus.pending,
           queuedAt: DateTime.now(),
           ownerPubkey: _owner,
+          environment: environment,
           skipNip04Fallback: true,
         ),
       );
@@ -1377,6 +1380,16 @@ void main() {
 
         expect(await db.outgoingDmsDao.getById(row.id), isNotNull);
         expect(published, isEmpty);
+      });
+
+      test('does not resume a handoff queued in another environment', () async {
+        followed = [(pubkey: _peer, mutual: false)];
+        final row = await queuedHandoff(environment: 'other');
+
+        expect(await handOff(), 0);
+
+        expect(published, isEmpty);
+        expect(await db.outgoingDmsDao.getById(row.id), row);
       });
 
       test('a queued handoff is kept, unsent, while the switch or the block '

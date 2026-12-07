@@ -8992,9 +8992,7 @@ class DmRepository {
 
     // Another environment's relays own this row (#10148); leave it queued for
     // the retry service running there.
-    if (_environment != null &&
-        row.environment != null &&
-        row.environment != _environment) {
+    if (!_matchesDeliveryEnvironment(row)) {
       return _queuedForDelivery(rumorId);
     }
 
@@ -14873,7 +14871,9 @@ class DmRepository {
     try {
       final inFlight = <String>{};
       for (final row in await dao.getAllForOwner(account)) {
-        if (!DmPushTickets.isHandoffQueueRow(row) || !_isLiveDelivery(row)) {
+        if (!DmPushTickets.isHandoffQueueRow(row) ||
+            !_isLiveDelivery(row) ||
+            !_matchesDeliveryEnvironment(row)) {
           continue;
         }
         // A handoff that kept failing is dropped. Its ticket is sent again
@@ -15054,6 +15054,7 @@ class DmRepository {
       if (row == null ||
           row.ownerPubkey != _userPubkey ||
           !_isLiveDelivery(row) ||
+          !_matchesDeliveryEnvironment(row) ||
           !DmPushTickets.isHandoffQueueRow(row)) {
         return const NIP17SendResult.failure('ticket handoff not queued');
       }
@@ -15068,6 +15069,11 @@ class DmRepository {
       );
     }
   }
+
+  bool _matchesDeliveryEnvironment(OutgoingDm row) =>
+      _environment == null ||
+      row.environment == null ||
+      row.environment == _environment;
 
   /// Delivers the queued handoff [row]: drops it when it is no longer due,
   /// publishes its recipient wrap and self-wrap otherwise, and records the
