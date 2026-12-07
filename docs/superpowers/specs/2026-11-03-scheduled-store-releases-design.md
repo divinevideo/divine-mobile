@@ -351,8 +351,9 @@ versions that run ahead of GitHub Latest before production is enabled.
   `release-train-rejection`) and holds App Store submission until Apple passes
   a newer build for external testing, or a person acknowledges it (see
   Controls). Public TestFlight keeps going: the next build from new source is
-  sent to beta review, because only new source can carry a fix, and a rebuild
-  of the rejected source is not. Internal builds continue.
+  sent to beta review, because only new source can carry a fix. A rebuild of
+  the rejected source is not sent to beta or App Store review until a person
+  acknowledges the rejection. Internal builds continue.
 - Codemagic can report success before App Store Connect finishes processing. It
   can also report a post-processing timeout after a good upload. The
   coordinator acts only on what App Store Connect reports.
@@ -673,8 +674,9 @@ Cases to test with fakes:
   - The first build of a new version is in full review.
   - Processing isn't finished, or a good upload ended in a post-processing
     timeout.
-  - A beta rejection holds builds up to the rejected one and rebuilds of its
-    source until Apple passes a newer build or it is acknowledged.
+  - A beta rejection holds builds up to the rejected one until Apple passes a
+    newer build or it is acknowledged. Rebuilds of its source stay held, for
+    beta and App Store review, until it is acknowledged.
 - **App Store**:
   - A version is waiting, approved but not live, rejected, or acknowledged.
   - A submission was made in the trailing 24 hours.

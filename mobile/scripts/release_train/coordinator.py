@@ -393,14 +393,14 @@ def plan_tick(snapshot, state, levels):
             for b in open_rejections:
                 reasons.append(
                     f"{platform} public: beta review rejected {b.get('version', '?')} ({b['number']}), "
-                    f"{platform}-build:{b['id']}; the fix is tracked in a GitHub issue, and "
+                    f"{platform}-build:{b['id']}; the train files a GitHub issue for the fix, and "
                     "Apple passing a newer build clears this"
                 )
             rejected = bool(open_rejections)
             # Only a build from new source can carry a fix, so an open rejection
             # still lets the next such build go to beta review. Source Apple has
-            # rejected is not resubmitted, even after a newer build passes,
-            # unless a person acknowledged the rejection.
+            # rejected is not resubmitted, to beta or App Store review, even
+            # after a newer build passes, unless a person acknowledged it.
             rejected_shas = {
                 b["sha"]
                 for b in builds
@@ -528,6 +528,7 @@ def plan_tick(snapshot, state, levels):
                     and b.get("ci_verified")
                     and is_production_build(platform, b)
                     and b.get("external") not in BETA_REJECTED
+                    and b.get("sha") not in rejected_shas
                     and (
                         parse_version(b["version"]) > highest
                         or b["number"] in resumable

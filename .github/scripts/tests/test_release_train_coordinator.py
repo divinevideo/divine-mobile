@@ -274,6 +274,26 @@ class CoordinatorTest(unittest.TestCase):
         result = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
         self.assertFalse(any(a["kind"] == "public-beta" for a in result["actions"]))
 
+    def test_app_store_skips_a_rebuild_of_rejected_source_after_the_rejection_clears(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "21", "number": 21, "public": False,
+                       "external": "READY_FOR_BETA_TESTING", "sha": "b" * 40},
+            build() | {"id": "22", "number": 22, "public": False,
+                       "external": "READY_FOR_BETA_SUBMISSION"},
+        ]
+        result = plan_tick(s, {}, {"ios": "app-store", "android": "off"})
+        self.assertEqual(
+            [a["build"]["number"] for a in result["actions"] if a["kind"] == "app-store"],
+            [21],
+        )
+        actions = plan_tick(s, {"acknowledged": ["ios-build:20"]},
+                            {"ios": "app-store", "android": "off"})["actions"]
+        self.assertEqual([a["build"]["number"] for a in actions if a["kind"] == "app-store"], [22])
+
     def test_older_approved_build_does_not_clear_a_newer_rejection(self):
         s = snapshot()
         s["changes"]["ios"] = False
