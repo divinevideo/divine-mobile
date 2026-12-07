@@ -878,29 +878,32 @@ void main() {
       });
     });
 
-    test(
-      'a cleared restriction cancels a pending clear before history loads',
-      () {
-        fakeAsync((async) {
-          relay.publish((active: {'h1'}, revoked: {'t1'}));
-          final gate = Completer<void>();
-          final local = device()
-            ..known = false
-            ..beforeReturningRead = gate.future;
-          var restricted = true;
-          service(local, restrictionOf: (_) => restricted);
-          emit(local, restricted: true);
-          async.elapse(const Duration(seconds: 6));
+    test('a restriction cleared before history loads publishes neither a '
+        'clear nor the local tickets', () {
+      fakeAsync((async) {
+        relay.publish((active: {'h1'}, revoked: {'t1'}));
+        final gate = Completer<void>();
+        // Known locally, but not yet confirmed by this run's history.
+        final local = device(active: {'h2'})..beforeReturningRead = gate.future;
+        var restricted = true;
+        service(local, restrictionOf: (_) => restricted);
+        // The restriction-only state the feed emits before history loads.
+        feed.add((
+          owner: owner,
+          active: const <String>{},
+          revoked: const <String>{},
+          restricted: true,
+        ));
+        async.elapse(const Duration(seconds: 6));
 
-          restricted = false;
-          gate.complete();
-          async.elapse(const Duration(minutes: 1));
+        restricted = false;
+        gate.complete();
+        async.elapse(const Duration(minutes: 1));
 
-          expect(relay.events, hasLength(1));
-          expect(relay.latest.active, equals(['h1']));
-        });
-      },
-    );
+        expect(relay.events, hasLength(1));
+        expect(relay.latest.active, equals(['h1']));
+      });
+    });
 
     test('caps the published lists at 2400 hashes by dropping the oldest '
         'revocations only, newest first', () {
