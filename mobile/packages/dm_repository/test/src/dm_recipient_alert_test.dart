@@ -296,6 +296,7 @@ void main() {
       bool withNotify = true,
       _FakeNotifyClient? client,
       NIP17MessageService? messageService,
+      Uri? notifyUrl,
     }) => DmRepository(
       nostrClient: nostrClient,
       messageService: messageService ?? messageServiceFor(_ownerKey),
@@ -311,7 +312,7 @@ void main() {
       notify: withNotify
           ? DmNotifyConfig(
               client: client ?? notifyClient,
-              url: _notifyUrl,
+              url: notifyUrl ?? _notifyUrl,
               relayUrl: _divineRelay,
               status: () => alertStatus ?? (alertsOn ? on : off),
             )
@@ -1223,6 +1224,35 @@ void main() {
         expect(resent.authorization, equals(interrupted.authorization));
         expectRequestFor(resent, wrapsTo(peer).single, peerTicket);
         expect(await requests.find(owner, wrapsTo(peer).single.id), isNull);
+      });
+
+      test('keeps a request for the environment that signed it', () async {
+        await receiveTicket(peer, peerTicket);
+        notifyClient.hold = Completer<DmNotifyOutcome>();
+        final sent = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        expect(sent.success, isTrue);
+        await notifyClient.untilRequests(1);
+        final wrap = wrapsTo(peer).single;
+        final beforeSwitch = await requests.find(owner, wrap.id);
+
+        final otherClient = _FakeNotifyClient();
+        final otherEnvironment = buildRepository(
+          client: otherClient,
+          notifyUrl: Uri.parse('https://relay.example.org/api/dm/notify'),
+        );
+        await otherEnvironment.resumeRecipientAlerts();
+
+        expect(otherClient.requests, hasLength(0));
+        expect(await requests.find(owner, wrap.id), beforeSwitch);
+
+        final originalClient = _FakeNotifyClient();
+        await buildRepository(client: originalClient).resumeRecipientAlerts();
+
+        expectRequestFor(originalClient.requests.single, wrap, peerTicket);
+        expect(await requests.find(owner, wrap.id), isNull);
       });
 
       test('a request delivered while its ACK was still awaited is '

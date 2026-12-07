@@ -14313,8 +14313,11 @@ class DmRepository {
     OutgoingDm row,
   ) async {
     final dao = _notifyRequests;
+    final notify = _notify;
     final wrap = _storedUnconfirmedWrap(row);
-    if (dao == null || wrap == null || !_notifyRowsMayExist) return null;
+    if (dao == null || notify == null || wrap == null || !_notifyRowsMayExist) {
+      return null;
+    }
     final stored = await _guardNotifyStore(() => dao.find(owner, wrap.id));
     if (stored == null) return null;
     final request = DmNotifyRequest.stored(
@@ -14322,7 +14325,11 @@ class DmRepository {
       body: stored.requestBody,
       proofJson: stored.proofJson,
     );
-    return request != null && request.belongsTo(wrap) ? request : null;
+    return request != null &&
+            request.belongsTo(wrap) &&
+            request.authorizesUrl(notify.url)
+        ? request
+        : null;
   }
 
   /// Stores [request] once its wrap reached a relay: delivered by [result], or
@@ -14536,13 +14543,34 @@ class DmRepository {
       }
       // Not known yet: the request waits for the account's next start.
       if (status == DmNotifyStatus.unknown) return;
+      final request = DmNotifyRequest.stored(
+        wrapId: wrapId,
+        body: row.requestBody,
+        proofJson: row.proofJson,
+      );
+      if (request == null) {
+        await dao.remove(owner, wrapId);
+        return;
+      }
+      // The same account can open this database in another environment.
+      // Keep the request for its signed endpoint without posting its ticket.
+      if (!request.authorizesUrl(notify.url)) return;
       final attempt = await dao.recordAttempt(owner, wrapId);
       if (attempt == null || !_notifySessionLive(owner)) return;
+      switch (notify.status()) {
+        case DmNotifyStatus.disabled:
+          await dao.remove(owner, wrapId);
+          return;
+        case DmNotifyStatus.unknown:
+          return;
+        case DmNotifyStatus.enabled:
+          break;
+      }
       final attempts = _alertRetryDelays.length + 1;
       final outcome = await notify.client.send(
         url: notify.url,
-        body: row.requestBody,
-        authorization: 'Nostr ${base64Encode(utf8.encode(row.proofJson))}',
+        body: request.body,
+        authorization: request.authorization,
       );
       switch (outcome) {
         case DmNotifyOutcome.accepted:

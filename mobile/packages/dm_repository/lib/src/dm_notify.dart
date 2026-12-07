@@ -129,8 +129,10 @@ class DmNotifyRequest {
     required this.proofJson,
     required int proofCreatedAt,
     required String proofPubkey,
+    required String? proofUrl,
   }) : _proofCreatedAt = proofCreatedAt,
-       _proofPubkey = proofPubkey;
+       _proofPubkey = proofPubkey,
+       _proofUrl = proofUrl;
 
   /// The request for [wrap], signed as [proof] over [body].
   factory DmNotifyRequest.signed({
@@ -143,6 +145,7 @@ class DmNotifyRequest {
     proofJson: jsonEncode(proof.toJson()),
     proofCreatedAt: proof.createdAt,
     proofPubkey: proof.pubkey,
+    proofUrl: _tagValue(proof, 'u'),
   );
 
   /// The request for [wrap] from [proof], an alert proof a signer backend
@@ -207,6 +210,7 @@ class DmNotifyRequest {
         proofJson: proofJson,
         proofCreatedAt: proof.createdAt,
         proofPubkey: proof.pubkey,
+        proofUrl: _tagValue(proof, 'u'),
       );
     } on Object {
       return null;
@@ -224,6 +228,10 @@ class DmNotifyRequest {
 
   final int _proofCreatedAt;
   final String _proofPubkey;
+  final String? _proofUrl;
+
+  /// Whether the proof authorizes sending the stored credentials to [url].
+  bool authorizesUrl(Uri url) => _proofUrl == url.toString();
 
   /// The `Authorization` header: `Nostr <base64 of [proofJson]>`.
   String get authorization => 'Nostr ${base64Encode(utf8.encode(proofJson))}';
