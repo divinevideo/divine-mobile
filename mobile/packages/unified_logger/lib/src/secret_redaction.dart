@@ -43,7 +43,9 @@ String redactNostrPrivateKeys(String text) {
 ///   Dart list's `toString`;
 /// * a JSON `"ticket"` key, as in a DM alert request body and the `notify`
 ///   object of a remote signing request, with optional whitespace, plain or
-///   escaped.
+///   escaped;
+/// * the `ticket` field of a generated database row or companion's
+///   `toString`, `ticket: <hex>` or `ticket: Value(<hex>)`.
 ///
 /// Group 1 keeps the label and separator, so only the value goes.
 ///
@@ -53,12 +55,15 @@ String redactNostrPrivateKeys(String text) {
 final List<RegExp> dmPushTicketPatterns = List.unmodifiable([
   RegExp(r'(dm_push_ticket\W{1,16})[0-9a-fA-F]{64}'),
   RegExp(r'("ticket\\*"\s*:\s*\\*")[0-9a-fA-F]{64}'),
+  RegExp(r'(\bticket: (?:Value\()?)[0-9a-fA-F]{64}'),
 ]);
 
 /// [text] with the value of every DM push ticket replaced by
 /// [redactedNostrPrivateKey].
 String redactDmPushTickets(String text) {
-  if (!text.contains('dm_push_ticket') && !text.contains('"ticket')) {
+  if (!text.contains('dm_push_ticket') &&
+      !text.contains('"ticket') &&
+      !text.contains('ticket: ')) {
     return text;
   }
   var redacted = text;

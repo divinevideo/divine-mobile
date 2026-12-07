@@ -162,6 +162,22 @@ void main() {
       }
     });
 
+    test("removes the ticket from a database row's and companion's "
+        'toString, and keeps the other fields', () {
+      final peer = 'd' * 64;
+      final row =
+          'DmPushTicketRow(ownerPubkey: ${'a' * 64}, peerPubkey: $peer, '
+          'direction: issued, ticket: $ticket, notifyUrl: null)';
+      final companion =
+          'DmPushTicketEntriesCompanion(peerPubkey: Value($peer), '
+          'ticket: Value($ticket))';
+
+      expect(redactDmPushTickets(row), isNot(contains(ticket)));
+      expect(redactDmPushTickets(row), contains(peer));
+      expect(redactDmPushTickets(companion), isNot(contains(ticket)));
+      expect(redactDmPushTickets(companion), contains('Value($peer)'));
+    });
+
     test('leaves an event id under another key whole, even beside the word '
         'ticket', () {
       final eventId = '0f' * 32;
