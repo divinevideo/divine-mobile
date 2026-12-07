@@ -19,6 +19,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
 import java.io.Closeable
+import java.io.FileNotFoundException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.ExecutorService
@@ -128,7 +129,7 @@ class LibraryBackupFilesPlugin :
                 result,
             )
             "openWrite" -> withUri(call, result) { uri ->
-                open(uri) { resolver().openOutputStream(Uri.parse(uri), "w") }
+                open(uri) { openTruncated(Uri.parse(uri)) }
             }
             "openRead" -> withUri(call, result) { uri ->
                 open(uri) { resolver().openInputStream(Uri.parse(uri)) }
@@ -227,6 +228,22 @@ class LibraryBackupFilesPlugin :
         streams[handle] = OpenStream(uri, stream)
         return handle
     }
+
+    /**
+     * A stream that replaces what [uri] held. Mode "w" need not truncate, so
+     * a backup saved over a larger one would keep that one's last bytes and
+     * no longer open. A provider that does not offer "wt" gets "w".
+     */
+    private fun openTruncated(uri: Uri): OutputStream? =
+        try {
+            resolver().openOutputStream(uri, "wt")
+        } catch (e: FileNotFoundException) {
+            Log.w(TAG, "The provider does not truncate on open: ${e.javaClass.simpleName}")
+            resolver().openOutputStream(uri, "w")
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "The provider does not truncate on open: ${e.javaClass.simpleName}")
+            resolver().openOutputStream(uri, "w")
+        }
 
     private fun streamOf(call: MethodCall): Closeable? =
         streams[call.argument<Int>("handle")]?.stream
