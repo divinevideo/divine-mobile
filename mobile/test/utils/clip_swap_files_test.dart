@@ -9,6 +9,7 @@ import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/utils/clip_swap_files.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -87,7 +88,7 @@ void main() {
   });
 
   group('trackClipsInHistory', () {
-    test('reads every timeline the history holds, once per file', () {
+    test('reads every timeline the history holds, once per clip', () {
       final history = {
         'history': [
           {
@@ -113,6 +114,32 @@ void main() {
       expect(
         trackClipsInHistory(history, _docs).map((clip) => clip.id),
         equals(['a', 'b']),
+      );
+    });
+  });
+
+  group('trackClipsInHistory with one file in two steps', () {
+    test('names a later clip on the same file that shows more', () {
+      final dual = _clip('a').copyWith(
+        secondaryCamera: SecondaryCameraTake(clip: _clip('a-second')),
+      );
+      final history = {
+        'history': [
+          for (final clip in [_clip('a'), dual])
+            {
+              'meta': {
+                VideoEditorConstants.clipsStateHistoryKey: [clip.toJson()],
+              },
+            },
+        ],
+      };
+
+      expect(
+        trackClipsInHistory(
+          history,
+          _docs,
+        ).map((clip) => clip.secondaryCamera?.clip.id),
+        equals([null, 'a-second']),
       );
     });
   });

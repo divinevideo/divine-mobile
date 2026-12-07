@@ -1,6 +1,8 @@
 // ABOUTME: Names the files the editor can swap in as a clip's video without
 // ABOUTME: rendering, so a backup can sign, check or drop each of them.
 
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
@@ -87,13 +89,17 @@ List<({DivineVideoClip clip, ClipSwapFile file})> bakedSwapFilesInHistory(
   return found;
 }
 
-/// Every clip the timeline holds in some step of [history], once per video
-/// file: what undo and redo can put back on the track.
+/// Every distinct clip the timeline holds in some step of [history]: what
+/// undo and redo can put back on the track.
+///
+/// Only identical clips are named once: two that play the same file can
+/// still differ in what they show, such as a dual-camera take's second
+/// camera.
 List<DivineVideoClip> trackClipsInHistory(
   Map<String, dynamic> history,
   String documentsPath,
 ) {
-  final clips = <String, DivineVideoClip>{};
+  final clips = <Object, DivineVideoClip>{};
   rewriteJsonMaps(history, (map) {
     final list = map[VideoEditorConstants.clipsStateHistoryKey];
     if (list is! List) return null;
@@ -104,7 +110,7 @@ List<DivineVideoClip> trackClipsInHistory(
           Map<String, dynamic>.from(item),
           documentsPath,
         );
-        clips.putIfAbsent(clip.video?.file?.path ?? clip.id, () => clip);
+        clips.putIfAbsent(_distinctKeyOf(clip), () => clip);
       } on Object {
         // An entry that does not parse is one the editor cannot restore.
       }
@@ -112,6 +118,16 @@ List<DivineVideoClip> trackClipsInHistory(
     return null;
   });
   return clips.values.toList();
+}
+
+/// A key equal only for identical clips, or one no other clip shares when
+/// [clip] cannot be serialized.
+Object _distinctKeyOf(DivineVideoClip clip) {
+  try {
+    return jsonEncode(clip.toJson());
+  } on Object {
+    return Object();
+  }
 }
 
 /// Fields of a serialized clip that name a swap file.

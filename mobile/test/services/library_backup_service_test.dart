@@ -1255,6 +1255,41 @@ void main() {
           expect(await deviceB.drafts.getDraftById('draft-1'), isNull);
         });
 
+        test('leaves out a draft whose later step adds a second camera that '
+            'does not verify', () async {
+          await checkOnRestore();
+          statuses['take-second'] = ClipProvenanceStatus.noCredentials;
+          final take = _clip(deviceA, 'take');
+          // Both steps play the genuine take; only undo or redo to the
+          // second shows the other video over it.
+          await deviceA.drafts.saveDraft(
+            draft([take]).copyWith(
+              editorStateHistory: {
+                'history': [
+                  for (final clip in [take, _dualTake(deviceA, 'take')])
+                    {
+                      'meta': {
+                        VideoEditorConstants.clipsStateHistoryKey: [
+                          clip.toJson(),
+                        ],
+                      },
+                    },
+                ],
+              },
+            ),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredDrafts, isZero);
+          expect(result.unproven, equals(1));
+          expect(
+            File(p.join(deviceB.documents.path, 'take-second.mp4'))
+                .existsSync(),
+            isFalse,
+          );
+        });
+
         test('brings back a take whose second camera verifies', () async {
           await checkOnRestore();
           await deviceA.clips.saveClip(_dualTake(deviceA, 'take'));

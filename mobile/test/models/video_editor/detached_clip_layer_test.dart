@@ -4,6 +4,7 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:pro_image_editor/core/models/layers/layer_interaction.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -115,6 +116,38 @@ void main() {
             ('first', '/documents/first.mp4'),
             ('second', '/documents/second.mp4'),
           ]),
+        );
+      });
+
+      test('names a later clip on the same file that shows more', () {
+        final take = _clip(filePath: '/old/take.mp4');
+        final dual = take.copyWith(
+          secondaryCamera: SecondaryCameraTake(
+            clip: _clip(id: 'second', filePath: '/old/second.mp4'),
+          ),
+        );
+        final history = <String, dynamic>{
+          'history': [
+            for (final clip in [take, dual])
+              {
+                'layers': [
+                  DetachedClipLayerData(
+                    clip: clip,
+                    layerId: 'layer-1',
+                  ).toMeta(),
+                ],
+              },
+          ],
+        };
+
+        final clips = DetachedClipLayerData.clipsInHistory(
+          history,
+          '/documents',
+        );
+
+        expect(
+          clips.map((clip) => clip.secondaryCamera?.clip.id),
+          equals([null, 'second']),
         );
       });
 
