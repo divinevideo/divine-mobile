@@ -186,9 +186,10 @@ class _CheckLibraryTile extends StatelessWidget {
 /// Camera recordings no clip, draft or upload uses any more, usually because
 /// the library lost track of them. Shown only when there are some.
 ///
-/// "Free up space" leaves them alone: Developer Options → Clip recovery can
-/// still bring them back, so deleting them is permanent in a way the routine
-/// clear is not, and the confirmation says so.
+/// "Free up space" leaves them alone: they are original footage, and
+/// Developer Options → Clip recovery can bring most of them back, so deleting
+/// them is permanent in a way the routine clear is not, and the confirmation
+/// says so.
 class _UnclaimedRecordingsTile extends StatelessWidget {
   const _UnclaimedRecordingsTile();
 

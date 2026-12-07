@@ -112,9 +112,9 @@ class CacheUsage extends Equatable {
 /// clip, draft, pending upload, or sound-library entry still owns; the
 /// orphaned figures are media files nothing points at any more, which the
 /// Storage screen can remove (#7641). Camera recordings nothing points at are
-/// counted apart, as unclaimed recordings: Developer Options → Clip recovery
-/// can still bring them back, so they are never removed alongside the
-/// orphans. Together the three add up to everything under the directory
+/// counted apart, as unclaimed recordings: they are the user's own footage,
+/// and Developer Options → Clip recovery can bring most of them back, so they
+/// are never removed alongside the orphans. Together the three add up to everything under the directory
 /// except the regenerable caches [CacheUsage] already covers.
 class DocumentsUsage extends Equatable {
   /// Creates a documents usage breakdown.
@@ -147,9 +147,11 @@ class DocumentsUsage extends Equatable {
   /// Bytes held by the orphaned files.
   final int orphanedBytes;
 
-  /// Camera recordings (`VID_*.mp4`) that no clip, draft, or pending upload
-  /// references, typically because the database lost their rows. Clip
-  /// recovery can rebuild those rows, so only an explicit, separately
+  /// Camera recordings that no clip, draft, or pending upload references,
+  /// typically because the database lost their rows: the takes (`VID_*.mp4`)
+  /// and the second camera's file of a dual-camera take
+  /// (`VID_*_second.mp4`). Clip recovery can rebuild the takes' rows, and
+  /// every one of them is original footage, so only an explicit, separately
   /// confirmed removal deletes them.
   final int unclaimedRecordingCount;
 
@@ -207,6 +209,20 @@ class _DocumentsScan {
       files.fold(0, (sum, file) => sum + file.bytes);
 }
 
+/// The second camera's file of a dual-camera take, named after the main
+/// take's file. Clip recovery does not restore it, but it is original footage
+/// like the take itself.
+final RegExp _secondCameraFileName = RegExp(
+  r'^VID_(\d{8}_\d{6}|\d+)_second\.mp4$',
+  caseSensitive: false,
+);
+
+/// Whether [fileName] is a file the camera wrote: a take Clip recovery can
+/// restore, or the second camera's file of a dual-camera take.
+bool _isCameraRecording(String fileName) =>
+    ClipRecoveryService.isRecordingFileName(fileName) ||
+    _secondCameraFileName.hasMatch(fileName);
+
 /// Clears re-downloadable / regenerable media caches, measures and sweeps the
 /// documents directory, and audits the clip library for broken entries.
 ///
@@ -223,8 +239,8 @@ class _DocumentsScan {
 /// every other screen. A file younger than [orphanGraceAge] is never swept,
 /// so a render still being written is safe even though its row does not
 /// exist yet. Camera recordings nothing references are left out: only
-/// [removeUnclaimedRecordings] deletes them, because Clip recovery can still
-/// restore them to the library.
+/// [removeUnclaimedRecordings] deletes them, because they are original
+/// footage and Clip recovery can restore most of them to the library.
 ///
 /// `docs/STORAGE_MANAGEMENT.md` lists every Storage action with what it
 /// removes and what it leaves alone.
@@ -477,10 +493,10 @@ class StorageManagementService {
   /// Deletes the camera recordings no clip, draft or pending upload
   /// references, re-running the scan first like [removeOrphanedFiles].
   ///
-  /// Kept apart from the routine sweep because Developer Options → Clip
-  /// recovery can rebuild library rows for exactly these files: removing them
-  /// is permanent, so the Storage screen asks separately and says so. Returns
-  /// the bytes freed.
+  /// Kept apart from the routine sweep because these are original footage and
+  /// Developer Options → Clip recovery can rebuild library rows for the takes
+  /// among them: removing them is permanent, so the Storage screen asks
+  /// separately and says so. Returns the bytes freed.
   Future<int> removeUnclaimedRecordings() async {
     final scan = await _scanDocuments();
     return _deleteAll(scan.recordings, kind: 'unclaimed recording');
@@ -789,7 +805,7 @@ class StorageManagementService {
     for (final candidate in candidates) {
       if (referenced.contains(candidate.name)) {
         contentBytes += candidate.bytes;
-      } else if (ClipRecoveryService.isRecordingFileName(candidate.name)) {
+      } else if (_isCameraRecording(candidate.name)) {
         recordings.add(candidate);
       } else {
         orphans.add(candidate);

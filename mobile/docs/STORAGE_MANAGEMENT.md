@@ -93,8 +93,9 @@ A file is removed when **all** of these hold:
    writes its output before any row exists for it, and the camera holds a
    fresh recording in memory until the session is saved — the modification
    time is what keeps an in-flight render safe.
-7. It is not a camera recording (`VID_*.mp4`, matched by
-   `ClipRecoveryService.isRecordingFileName`). Those are counted apart as
+7. It is not a camera recording: a take (`VID_*.mp4`, matched by
+   `ClipRecoveryService.isRecordingFileName`) or the second camera's file of a
+   dual-camera take (`VID_*_second.mp4`). Those are counted apart as
    unclaimed recordings; see [Delete unclaimed recordings](#delete-unclaimed-recordings).
 
 References are re-checked at the moment of deletion, not at the moment the
@@ -102,10 +103,11 @@ number was shown, so a file that gained a row in between is kept.
 
 A camera recording (`VID_*`) whose row was lost is *not* removed here. From
 the user's side that recording is already gone, since nothing in the app can
-show it, but Developer Options → Clip recovery can rebuild rows for exactly
-those files. Until #11853 this sweep removed them too, and once it became half
-of a one-tap *Free up space* that meant permanently deleting recordings the app
-could still recover.
+show it, but Developer Options → Clip recovery can rebuild rows for the takes.
+Until #11853 this sweep removed them too, and once it became half of a one-tap
+*Free up space* that meant permanently deleting recordings the app could still
+recover. The second camera's file of a dual-camera take is kept as well:
+Clip recovery does not restore it, but it is original footage like the take.
 
 ### Delete unclaimed recordings
 
@@ -154,8 +156,8 @@ cannot be refetched from a relay does not belong in that box.
    Ask for that output first; it says which root the bytes are in.
 2. Documents root, files with no row → Free up space (Remove leftover files). That includes
    `VID_*.mp4.old` twins, which the startup janitor also removes. Camera
-   recordings with no row are the exception: Clip recovery restores them, and
-   *Fix problems* deletes them on request.
+   recordings with no row are the exception: Clip recovery restores the takes,
+   and *Fix problems* deletes them, second-camera files included, on request.
 3. Documents root, files with rows → the user's library; delete clips.
 4. Documents subdirectories → sounds and voice-overs are content; the two
    `transition_*` directories are cache.
