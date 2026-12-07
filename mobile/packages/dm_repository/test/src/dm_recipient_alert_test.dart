@@ -1700,6 +1700,82 @@ void main() {
         expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
       });
 
+      test('an ACK the old instance records after it stopped is asked for by '
+          'the new one once that watch has ended', () {
+        fakeAsync((async) {
+          unawaited(receiveTicket(peer, peerTicket));
+          relay = _Relay.otherOnly;
+          holdDivineAck = Completer<bool>();
+          final stopped = buildRepository();
+          NIP17SendResult? sent;
+          unawaited(
+            stopped
+                .sendMessage(recipientPubkey: peer, content: 'hello')
+                .then((result) => sent = result),
+          );
+          async.flushMicrotasks();
+          expect(sent?.success, isTrue);
+          unawaited(stopped.stopListening());
+
+          final resumedClient = _FakeNotifyClient();
+          final resumed = buildRepository(client: resumedClient);
+          unawaited(resumed.resumeRecipientAlerts());
+          async.flushMicrotasks();
+          // The stopped instance's watch still records the ACK, but posts
+          // nothing: it is no longer the account's session.
+          holdDivineAck!.complete(true);
+          async.flushMicrotasks();
+          expect(notifyClient.requests, isEmpty);
+
+          async.elapse(dmNotifyAckWindow + const Duration(seconds: 2));
+
+          expect(resumedClient.requests, hasLength(1));
+          expectRequestFor(
+            resumedClient.requests.single,
+            wrapsTo(peer).single,
+            peerTicket,
+          );
+          unawaited(resumed.stopListening());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('an instance stopped while it reads a delivered request leaves no '
+          'wait for the other ACK watch behind', () {
+        fakeAsync((async) {
+          unawaited(receiveTicket(peer, peerTicket));
+          relay = _Relay.otherOnly;
+          holdDivineAck = Completer<bool>();
+          NIP17SendResult? sent;
+          unawaited(
+            buildRepository()
+                .sendMessage(recipientPubkey: peer, content: 'hello')
+                .then((result) => sent = result),
+          );
+          async.flushMicrotasks();
+          expect(sent?.success, isTrue);
+
+          final reading = gatedRequests = _GatedNotifyRequestsDao(db)
+            ..gate = Completer<void>();
+          final stopped = buildRepository(client: _FakeNotifyClient());
+          unawaited(stopped.resumeRecipientAlerts());
+          async.flushMicrotasks();
+          expect(reading.calls, equals(['deliveredFor', 'find']));
+          final pendingBefore = async.pendingTimers.toSet();
+
+          unawaited(stopped.stopListening());
+          reading.gate!.complete();
+          async.flushMicrotasks();
+
+          expect(
+            async.pendingTimers.where(
+              (timer) => !pendingBefore.contains(timer),
+            ),
+            isEmpty,
+          );
+        });
+      });
+
       test('with alerts off a session clears the alert store once, and its '
           'sends never touch it', () async {
         // A request an earlier session, with alerts on, left behind.

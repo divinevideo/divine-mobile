@@ -1238,6 +1238,12 @@ class DmRepository {
   /// and [_resetState].
   final Map<String, Timer> _alertRetryTimers = {};
 
+  /// The settle due when another instance's ACK watch for a delivered wrap
+  /// has ended, by wrap id: an ACK that watch records reaches the store with
+  /// no session left to post it. Cancelled by [stopListening] and
+  /// [_resetState].
+  final Map<String, Timer> _ackWatchEndTimers = {};
+
   /// How many watches for the Divine relay's `OK` are running per recipient
   /// wrap. A retry of the same wrap can start one while an earlier one still
   /// runs. A delivered request waits while any runs. Bounded by
@@ -14586,9 +14592,22 @@ class DmRepository {
     if (_liveAckWatches.containsKey(wrapId)) return;
     // Another repository instance may still be watching this wrap; only this
     // process's own miss, or a deadline every watch is past, proves it ended.
+    // Look again at that deadline: a stopped instance can still record an
+    // ACK it will never post.
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final watchMayRun = (row.ackWatchUntil ?? 0) > now;
-    if (watchMayRun && !_missedAckWraps.contains(wrapId)) return;
+    final watchUntil = row.ackWatchUntil ?? 0;
+    if (watchUntil > now && !_missedAckWraps.contains(wrapId)) {
+      // A session that ended during the read has cancelled its timers already.
+      if (!_notifySessionLive(owner)) return;
+      _ackWatchEndTimers[wrapId] ??= Timer(
+        Duration(seconds: watchUntil - now),
+        () {
+          _ackWatchEndTimers.remove(wrapId);
+          _runNotifyDetached(_settleNotify(owner, wrapId));
+        },
+      );
+      return;
+    }
     // Conditional, so an ACK recorded since the read above keeps it.
     if (!await dao.discardUnacked(owner, wrapId)) {
       return _sendNotify(owner, wrapId);
@@ -14751,13 +14770,18 @@ class DmRepository {
     }
   }
 
-  /// Cancels every pending alert retry. The requests stay stored, so the
-  /// account's next start picks them up.
+  /// Cancels every pending alert retry and every settle waiting for another
+  /// instance's ACK watch. The requests stay stored, so the account's next
+  /// start picks them up.
   void _cancelRecipientAlertRetries() {
-    for (final retry in _alertRetryTimers.values) {
-      retry.cancel();
+    for (final timer in [
+      ..._alertRetryTimers.values,
+      ..._ackWatchEndTimers.values,
+    ]) {
+      timer.cancel();
     }
     _alertRetryTimers.clear();
+    _ackWatchEndTimers.clear();
   }
 
   /// [_cancelRecipientAlertRetries], and forgets this session's alert state.
