@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -477,52 +478,57 @@ void main() {
         await cleanup(tester);
       }
     });
-    testWidgets('compact warning retains visible text and reveals on tap', (
-      tester,
-    ) async {
-      try {
-        await prepare(warnings: ['flashing-lights']);
-        await filters.setPreference(
-          ContentLabel.flashingLights,
-          ContentFilterPreference.warn,
-        );
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp(
-              theme: VineTheme.theme,
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Material(
-                child: Center(
-                  child: SizedBox(
-                    width: 200,
-                    height: 72,
-                    child: FindPeopleCreatorPreview(
-                      suggestion: cubit.state.suggestions.first,
-                      name: 'Creator',
-                      onProfile: () {},
+    testWidgets(
+      'compact warning shows a visible reveal that works from the keyboard',
+      (
+        tester,
+      ) async {
+        try {
+          await prepare(warnings: ['flashing-lights']);
+          await filters.setPreference(
+            ContentLabel.flashingLights,
+            ContentFilterPreference.warn,
+          );
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: VineTheme.theme,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Material(
+                  child: Center(
+                    child: SizedBox(
+                      width: 200,
+                      height: 72,
+                      child: FindPeopleCreatorPreview(
+                        suggestion: cubit.state.suggestions.first,
+                        name: 'Creator',
+                        onProfile: () {},
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Sensitive Content'), findsOneWidget);
-        expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
-        expect(find.byType(BlurhashDisplay), findsNothing);
-        expect(find.bySemanticsLabel(RegExp('View Anyway')), findsOneWidget);
+          );
+          await tester.pumpAndSettle();
+          expect(find.text('Sensitive Content'), findsOneWidget);
+          expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
+          expect(find.byType(BlurhashDisplay), findsNothing);
+          expect(find.text('View Anyway'), findsOneWidget);
 
-        await tester.tap(find.text('Sensitive Content'));
-        await tester.pumpAndSettle();
-        expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      } finally {
-        await cleanup(tester);
-      }
-    });
+          await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+          await tester.pumpAndSettle();
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.pumpAndSettle();
+          expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        } finally {
+          await cleanup(tester);
+        }
+      },
+    );
 
     for (final dark in [false, true]) {
       testWidgets(
