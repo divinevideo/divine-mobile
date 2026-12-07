@@ -18,8 +18,8 @@ class _MockAuthService extends Mock implements AuthService {}
 void main() {
   group('dmTicketRegistrationProvider', () {
     final minorA = 'a' * 64;
-    final minorB = 'b' * 64;
-    final adult = 'c' * 64;
+    final minorB = 'd' * 64;
+    final adult = 'e' * 64;
 
     late _MockAuthService auth;
     late String signedIn;

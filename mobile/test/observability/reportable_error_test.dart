@@ -139,11 +139,11 @@ void main() {
       final ticket = '7a' * 32;
 
       final sanitized = sanitizeForCrashReport(
-        'rumor tags [["p","${'b' * 64}"],["dm_push_ticket","$ticket"]]',
+        'rumor tags [["p","${'d' * 64}"],["dm_push_ticket","$ticket"]]',
       );
 
       expect(sanitized, isNot(contains(ticket)));
-      expect(sanitized, contains('b' * 64));
+      expect(sanitized, contains('d' * 64));
     });
 
     test('a Reportable wrapping an error that quotes a ticket omits it', () {

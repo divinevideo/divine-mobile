@@ -230,7 +230,7 @@ void main() {
         for (final owner in [_pubkeyA, _pubkeyB]) {
           await db.dmPushTicketsDao.store(
             ownerPubkey: owner,
-            peerPubkey: 'f' * 64,
+            peerPubkey: '3' * 64,
             direction: DmPushTicketDirection.issued,
             ticket: '1' * 64,
             updatedAt: 1,

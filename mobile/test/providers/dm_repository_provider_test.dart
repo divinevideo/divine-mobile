@@ -1483,7 +1483,7 @@ void main() {
       final restarted = registrationWith(flagOn: true);
       expect(restarted.everPublished(testPubkey), isTrue);
       expect(restarted.lastPublished(testPubkey), equals(delivery));
-      expect(restarted.lastPublished('f' * 64), isNull);
+      expect(restarted.lastPublished('d' * 64), isNull);
     });
 
     test('ticket registration: the bare flag an earlier build stored still '
