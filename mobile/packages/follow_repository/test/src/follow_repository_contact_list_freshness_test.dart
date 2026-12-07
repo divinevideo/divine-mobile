@@ -125,6 +125,7 @@ void main() {
     });
 
     test('a cache-enabled feed refresh never confirms membership', () async {
+      SharedPreferences.setMockInitialValues({});
       final remote = contactList(createdAt: 1000, follows: [alice, bob]);
       final repository = buildRepository();
       addTearDown(repository.dispose);
