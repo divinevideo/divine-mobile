@@ -247,9 +247,13 @@ class StorageCubit extends Cubit<StorageState>
     }
     // Re-measure after a failure too: some recordings may be gone already.
     await _measureDocuments();
+    // The service skips a file it cannot delete, so only an empty re-count
+    // proves every recording is gone.
+    final allGone =
+        succeeded && state.documentsUsage.unclaimedRecordingCount == 0;
     emitIfOpen(
       state.copyWith(
-        recordingsStatus: succeeded
+        recordingsStatus: allGone
             ? StorageRecordingsStatus.removed
             : StorageRecordingsStatus.failure,
       ),

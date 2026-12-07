@@ -598,6 +598,33 @@ void main() {
       );
 
       blocTest<StorageCubit, StorageState>(
+        'reports failure when a recording survives the delete',
+        setUp: () {
+          // The service logs and skips a file it cannot delete.
+          when(service.removeUnclaimedRecordings).thenAnswer((_) async => 150);
+          when(service.documentsUsage).thenAnswer(
+            (_) async => const DocumentsUsage(
+              contentBytes: 8192,
+              orphanedFileCount: 1,
+              orphanedBytes: 64,
+              unclaimedRecordingCount: 1,
+              unclaimedRecordingBytes: 150,
+            ),
+          );
+        },
+        build: build,
+        seed: () => const StorageState(
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: withRecordings,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        verify: (cubit) {
+          expect(cubit.state.recordingsStatus, StorageRecordingsStatus.failure);
+          expect(cubit.state.documentsUsage.unclaimedRecordingCount, 1);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
         'does nothing when no recording is unclaimed',
         build: build,
         seed: () => const StorageState(
