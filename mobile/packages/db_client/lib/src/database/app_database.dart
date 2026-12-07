@@ -952,7 +952,19 @@ class AppDatabase extends _$AppDatabase {
   /// Old development v42 proofs record the URL the sender signed, but cannot
   /// establish that the ticket issuer authorized it. The column marks the
   /// cutover: commit it together with removal of those retry credentials.
+  ///
+  /// An earlier development build created `dm_notify_requests` without
+  /// `ack_watch_until`, which every stored request names. It is added before
+  /// the cutover check, because a database can be past the cutover and still
+  /// lack it.
   Future<void> _migrateDmNotifyBinding() => transaction(() async {
+    if (await _tableExists('dm_notify_requests')) {
+      await _addColumnIfMissing(
+        'dm_notify_requests',
+        'ack_watch_until',
+        'INTEGER NULL',
+      );
+    }
     if ((await _columnNames('dm_push_tickets')).contains('notify_url')) return;
     if (await _tableExists('dm_notify_requests')) {
       await customStatement('DELETE FROM dm_notify_requests');

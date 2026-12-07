@@ -701,6 +701,56 @@ void main() {
       });
     }
 
+    // A development build created dm_notify_requests under v42 without
+    // ack_watch_until, and every request stored since names it. That build
+    // had no handoff table and no notify_url. One open by a later build could
+    // add both and still leave the column out.
+    for (final (previousVersion, openedLater) in [
+      (42, false),
+      (42, true),
+      (41, true),
+    ]) {
+      final shape = openedLater
+          ? 'after a later build bound it to alert endpoints'
+          : 'as that build left it';
+      test('v42 stores a DM alert request in a development database at '
+          'version $previousVersion whose request table lacks '
+          'ack_watch_until, $shape', () async {
+        final schema = await verifier.schemaAt(42);
+        await addNormalizationIndexes(schema.rawDatabase.execute);
+        final owner = 'a' * 64;
+        schema.rawDatabase
+          ..execute(
+            'ALTER TABLE dm_notify_requests DROP COLUMN ack_watch_until',
+          )
+          // An older app can lower user_version with the v42 tables in place.
+          ..execute('PRAGMA user_version = $previousVersion');
+        if (!openedLater) {
+          schema.rawDatabase
+            ..execute('ALTER TABLE dm_push_tickets DROP COLUMN notify_url')
+            ..execute('DROP TABLE dm_push_ticket_handoffs');
+        }
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await db.dmNotifyRequestsDao.keep(
+          ownerPubkey: owner,
+          wrapId: 'after-the-column',
+          outgoingId: null,
+          requestBody: '{"request":"after the column"}',
+          proofJson: '{"proof":"after the column"}',
+          expiresAt: 4102444800,
+          ackWatchUntil: 4102444700,
+        );
+
+        final kept = await db.dmNotifyRequestsDao.find(
+          owner,
+          'after-the-column',
+        );
+        expect(kept?.ackWatchUntil, equals(4102444700));
+      });
+    }
+
     test('v42 repairs a v41 database that has lost direct_messages during '
         'the upgrade', () async {
       final schema = await verifier.schemaAt(41);
