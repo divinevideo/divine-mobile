@@ -31,6 +31,8 @@ class VideoStats {
     required this.comments,
     required this.reposts,
     required this.engagementScore,
+    this.hasReactionCount = true,
+    this.hasCommentCount = true,
     this.publishedAt,
     this.eventCreatedAt,
     this.description,
@@ -390,8 +392,8 @@ class VideoStats {
     // Live Divine engagement. embedded_* archival counts are parsed into
     // their own fields below so the two sources can be summed for display
     // without double-counting (classic Vines carry both).
-    final reactions = statsData['reactions'] ?? json['reactions'] ?? 0;
-    final comments = statsData['comments'] ?? json['comments'] ?? 0;
+    final reactions = statsData['reactions'] ?? json['reactions'];
+    final comments = statsData['comments'] ?? json['comments'];
     final reposts = statsData['reposts'] ?? json['reposts'] ?? 0;
 
     final embeddedLikes = tryParseEngagementCount(
@@ -457,7 +459,9 @@ class VideoStats {
       blurhash: blurhash,
       dimensions: dimensions,
       reactions: parseEngagementCount(reactions),
+      hasReactionCount: tryParseEngagementCount(reactions) != null,
       comments: parseEngagementCount(comments),
+      hasCommentCount: tryParseEngagementCount(comments) != null,
       reposts: parseEngagementCount(reposts),
       engagementScore: _parseInt(
         statsData['engagement_score'] ?? json['engagement_score'],
@@ -547,8 +551,14 @@ class VideoStats {
   /// Reaction/like count.
   final int reactions;
 
+  /// Whether the API supplied a usable live reaction count, including zero.
+  final bool hasReactionCount;
+
   /// Comment count.
   final int comments;
+
+  /// Whether the API supplied a usable live comment count, including zero.
+  final bool hasCommentCount;
 
   /// Repost count.
   final int reposts;
@@ -725,10 +735,10 @@ class VideoStats {
       dimensions: dimensions,
       fileSize: _fileSizeFromEventTags(eventTags),
       originalLikes: originalLikes,
-      nostrLikeCount: reactions,
+      nostrLikeCount: hasReactionCount ? reactions : null,
       originalComments: originalComments,
       originalReposts: originalReposts,
-      nostrCommentCount: comments,
+      nostrCommentCount: hasCommentCount ? comments : null,
       nostrRepostCount: reposts,
       originalLoops: loops,
       hashtags: hashtags,
