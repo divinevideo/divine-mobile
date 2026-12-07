@@ -31,7 +31,7 @@ void main() {
       expect(restrictLensSwitching, contains('.restricted,'));
       expect(
         restrictLensSwitching,
-        contains('restrictedSwitchingBehaviorConditions: .videoZoomChanged'),
+        contains('conditions: .videoZoomChanged'),
       );
       expect(restrictLensSwitching, isNot(contains('.focusModeChanged')));
       expect(restrictLensSwitching, isNot(contains('.exposureModeChanged')));
@@ -43,10 +43,39 @@ void main() {
         '!= .unsupported else { return }',
       );
       final restricted = restrictLensSwitching.indexOf(
-        'setPrimaryConstituentDeviceSwitchingBehavior(',
+        'DivineCameraLensSwitching.setSwitchingBehavior(',
       );
       expect(guarded, greaterThan(-1));
       expect(restricted, greaterThan(guarded));
+    });
+
+    test('sets the behavior through the helper that catches a rejection', () {
+      // A camera can pass the guard and still raise for the behavior
+      // (#11860). Swift cannot catch that exception, so a direct call kills
+      // the app every time the camera opens.
+      expect(
+        restrictLensSwitching,
+        contains('DivineCameraLensSwitching.setSwitchingBehavior('),
+      );
+      expect(
+        restrictLensSwitching,
+        isNot(contains('device.setPrimaryConstituentDeviceSwitchingBehavior(')),
+      );
+    });
+
+    test('releases the configuration lock when the camera rejects it', () {
+      final locked = restrictLensSwitching.indexOf(
+        'try device.lockForConfiguration()',
+      );
+      final released = restrictLensSwitching.indexOf(
+        'defer { device.unlockForConfiguration() }',
+      );
+      final restricted = restrictLensSwitching.indexOf(
+        'DivineCameraLensSwitching.setSwitchingBehavior(',
+      );
+      expect(locked, greaterThan(-1));
+      expect(released, greaterThan(locked));
+      expect(restricted, greaterThan(released));
     });
 
     test('applies to every camera the auto lens switch opens', () {
