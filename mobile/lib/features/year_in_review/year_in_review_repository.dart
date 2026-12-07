@@ -106,6 +106,7 @@ class YearInReviewRepository {
             !video.countsAsArchiveVine &&
             !video.shouldShowWarning &&
             video.contentWarningLabels.isEmpty &&
+            video.moderationLabels.isEmpty &&
             video.clipSourceCredits.every(
               (credit) => credit.authorPubkey == owner,
             ) &&
