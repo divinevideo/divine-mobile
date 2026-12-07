@@ -306,6 +306,10 @@ enum DivineIconName {
   timer10('timer_10'),
   trash('trash'),
   trashSimple('trash_simple'),
+
+  /// A play button set in a tray: watched videos kept on the device, as the
+  /// video cache.
+  trayPlay('tray_play'),
   trendUp('trend_up'),
   user('user'),
   userCheck('userCheck'),
