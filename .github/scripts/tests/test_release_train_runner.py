@@ -1,4 +1,5 @@
 import copy
+import http.client
 import json
 import unittest
 
@@ -943,9 +944,10 @@ class AppleLocalePreflightJournalTest(unittest.TestCase):
 
 
 class _IssueGitHub:
-    def __init__(self, issues=(), fail=False):
+    def __init__(self, issues=(), fail=False, fail_create=False):
         self.issues = list(issues)
         self.fail = fail
+        self.fail_create = fail_create
         self.created = []
 
     def pages(self, path, field=None):
@@ -958,6 +960,8 @@ class _IssueGitHub:
     def call(self, method, path, body=None):
         if (method, path) != ("POST", "/issues"):
             raise AssertionError((method, path))
+        if self.fail_create:
+            raise self.fail_create
         number = 100 + len(self.created)
         self.created.append(body)
         self.issues.append({"number": number, "body": body["body"]})
@@ -1017,9 +1021,19 @@ class RejectionIssueTest(unittest.TestCase):
         self.assertEqual(gh.created, [])
         self.assertIn(("macos-testflight-public", 911, "inactive", "superseded"), runtime.deployed)
 
+    def test_issue_create_failure_does_not_stop_the_tick(self):
+        runtime = self.runtime(
+            _IssueGitHub(fail_create=http.client.IncompleteRead(b"{", 10)))
+        state = {}
+        runtime.audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(state.get("rejection_issues"), {})
+        self.assertIn(("macos-testflight-public", 911, "failure", "rejected"),
+                      runtime.deployed)
+
     def test_github_failure_does_not_stop_the_tick(self):
         for error in [runner.ProviderError("GitHub unavailable"), TimeoutError("timed out"),
-                      KeyError("number")]:
+                      KeyError("number"), http.client.IncompleteRead(b"{", 10)]:
             with self.subTest(error=type(error).__name__):
                 runtime = self.runtime(_IssueGitHub(fail=error))
                 state = {}

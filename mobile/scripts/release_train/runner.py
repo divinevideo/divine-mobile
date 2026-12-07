@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import http.client
 import json
 import math
 import os
@@ -1180,7 +1181,14 @@ class Runtime:
                 {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
             )
             issues[key] = created["number"]
-        except (ProviderError, KeyError, TypeError, ValueError, OSError) as error:
+        except (
+            ProviderError,
+            KeyError,
+            TypeError,
+            ValueError,
+            OSError,
+            http.client.HTTPException,
+        ) as error:
             print(f"{platform}: could not file the rejection issue for {key}: {error}")
 
     def audit_observations(self, snapshot, state):
