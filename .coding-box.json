@@ -23,7 +23,7 @@
     {
       "name": "divine-ui-test",
       "root": "mobile/packages/divine_ui",
-      "paths": ["mobile/packages/divine_ui/**"],
+      "paths": ["mobile/packages/divine_ui/**", "mobile/assets/icon/**"],
       "kind": "unit",
       "timeoutMs": 300000,
       "command": "flutter test --no-pub --test-randomize-ordering-seed random"
@@ -110,7 +110,7 @@
     },
     {
       "path": "mobile/packages/divine_ui/README.md",
-      "paths": ["mobile/packages/divine_ui/**"],
+      "paths": ["mobile/packages/divine_ui/**", "mobile/assets/icon/**"],
       "description": "Divine UI design system package conventions"
     }
   ],
