@@ -28,6 +28,8 @@ ACTIVE = {
 }
 BETA_WAITING = {"WAITING_FOR_BETA_REVIEW", "IN_BETA_REVIEW"}
 BETA_REJECTED = {"BETA_REJECTED", "REJECTED"}
+# Apple has cleared the build for external testers.
+BETA_PASSED = {"BETA_APPROVED", "READY_FOR_BETA_TESTING", "IN_BETA_TESTING"}
 BETA_STATES = (
     BETA_WAITING
     | BETA_REJECTED
@@ -118,6 +120,24 @@ def current_acknowledgements(snapshot, state):
                     if submitted >= latest.get(key, 0):
                         acknowledged.discard(key)
     return acknowledged
+
+
+def open_beta_rejections(builds, ack, platform):
+    """Beta-review rejections that still need a fix.
+
+    A rejection stops holding once a person acknowledges it or Apple passes a
+    newer build of the same platform for external testing: that approval is
+    the evidence the cause is gone, so no manual step is needed. Build numbers
+    increase monotonically per platform, as the public-beta checks assume.
+    """
+    passed = [b["number"] for b in builds if b.get("external") in BETA_PASSED]
+    return [
+        b
+        for b in builds
+        if b.get("external") in BETA_REJECTED
+        and platform + "-build:" + b["id"] not in ack
+        and not any(number > b["number"] for number in passed)
+    ]
 
 
 def consume_version_acknowledgements(state, version_ids, platform="ios"):
@@ -369,20 +389,26 @@ def plan_tick(snapshot, state, levels):
                         action("attach-beta-groups", platform, build=b)
                         if not b.get("public"):
                             budget = False
-            build_prefix = platform + "-build:"
-            for b in builds:
-                if (
-                    b.get("external") in BETA_REJECTED
-                    and build_prefix + b["id"] not in ack
-                ):
-                    reasons.append(
-                        f"{platform} public: rejection hold; resolve the issue then acknowledge {build_prefix}"
-                        + b["id"]
-                    )
-            rejected = any(
-                b.get("external") in BETA_REJECTED and build_prefix + b["id"] not in ack
+            open_rejections = open_beta_rejections(builds, ack, platform)
+            for b in open_rejections:
+                reasons.append(
+                    f"{platform} public: beta review rejected {b.get('version', '?')} ({b['number']}), "
+                    f"{platform}-build:{b['id']}; the train files a GitHub issue for the fix, and "
+                    "Apple passing a newer build clears this"
+                )
+            rejected = bool(open_rejections)
+            # Only a build from new source can carry a fix, so an open rejection
+            # still lets the next such build go to beta review. Source Apple has
+            # rejected is not resubmitted, to beta or App Store review, even
+            # after a newer build passes, unless a person acknowledged it.
+            rejected_shas = {
+                b["sha"]
                 for b in builds
-            )
+                if b.get("external") in BETA_REJECTED
+                and b.get("sha")
+                and platform + "-build:" + b["id"] not in ack
+            }
+            newest_rejected = max((b["number"] for b in open_rejections), default=0)
             waiting = any(b.get("external") in BETA_WAITING for b in builds)
             newest_public = max(
                 (b["number"] for b in builds if b.get("public")), default=0
@@ -396,6 +422,8 @@ def plan_tick(snapshot, state, levels):
                 and not b.get("public")
                 and b["id"] not in completed_attachment_ids
                 and b["number"] > newest_public
+                and b["number"] > newest_rejected
+                and b.get("sha") not in rejected_shas
                 and b.get("external")
                 in {
                     "BETA_APPROVED",
@@ -408,7 +436,7 @@ def plan_tick(snapshot, state, levels):
                 errors.append(
                     f"{platform}: configured public group must remain external with its public link"
                 )
-            elif candidates and not waiting and not rejected and budget:
+            elif candidates and not waiting and budget:
                 action(
                     "public-beta",
                     platform,
@@ -454,7 +482,7 @@ def plan_tick(snapshot, state, levels):
                 )
                 if rejected:
                     reasons.append(
-                        f"{platform} app-store: held by the unacknowledged beta rejection above"
+                        f"{platform} app-store: held until Apple passes a build newer than the beta rejection above"
                     )
                 blocked = blocked or rejected
                 resumable = {
@@ -500,6 +528,7 @@ def plan_tick(snapshot, state, levels):
                     and b.get("ci_verified")
                     and is_production_build(platform, b)
                     and b.get("external") not in BETA_REJECTED
+                    and b.get("sha") not in rejected_shas
                     and (
                         parse_version(b["version"]) > highest
                         or b["number"] in resumable

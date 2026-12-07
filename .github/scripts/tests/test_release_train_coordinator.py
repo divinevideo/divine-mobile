@@ -217,6 +217,95 @@ class CoordinatorTest(unittest.TestCase):
                             {"ios": "app-store", "android": "off"})["actions"]
         self.assertEqual([a["build"]["number"] for a in actions if a["kind"] == "app-store"], [21])
 
+    def test_newer_beta_approved_build_clears_a_rejection_without_acknowledgement(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "21", "number": 21, "public": False,
+                       "external": "READY_FOR_BETA_TESTING", "sha": "b" * 40},
+        ]
+        result = plan_tick(s, {}, {"ios": "app-store", "android": "off"})
+        self.assertEqual(
+            [a["build"]["number"] for a in result["actions"] if a["kind"] == "app-store"],
+            [21],
+        )
+        self.assertFalse(any("rejection" in r for r in result["reasons"]))
+
+    def test_open_rejection_sends_a_newer_source_to_beta_review(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "21", "number": 21, "public": False,
+                       "external": "READY_FOR_BETA_SUBMISSION", "sha": "b" * 40},
+        ]
+        result = plan_tick(s, {}, {"ios": "app-store", "android": "off"})
+        self.assertEqual(
+            [(a["kind"], a["build"]["number"]) for a in result["actions"]],
+            [("public-beta", 21)],
+        )
+        self.assertTrue(any("ios app-store:" in r and "rejection" in r for r in result["reasons"]))
+
+    def test_open_rejection_does_not_resubmit_the_same_source(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "21", "number": 21, "public": False,
+                       "external": "READY_FOR_BETA_SUBMISSION"},
+        ]
+        result = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
+        self.assertFalse(result["actions"])
+
+    def test_rejected_source_is_not_resubmitted_after_its_rejection_clears(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "21", "number": 21, "sha": "b" * 40},
+            build() | {"id": "22", "number": 22, "public": False,
+                       "external": "READY_FOR_BETA_SUBMISSION"},
+        ]
+        result = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
+        self.assertFalse(any(a["kind"] == "public-beta" for a in result["actions"]))
+
+    def test_app_store_skips_a_rebuild_of_rejected_source_after_the_rejection_clears(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "21", "number": 21, "public": False,
+                       "external": "READY_FOR_BETA_TESTING", "sha": "b" * 40},
+            build() | {"id": "22", "number": 22, "public": False,
+                       "external": "READY_FOR_BETA_SUBMISSION"},
+        ]
+        result = plan_tick(s, {}, {"ios": "app-store", "android": "off"})
+        self.assertEqual(
+            [a["build"]["number"] for a in result["actions"] if a["kind"] == "app-store"],
+            [21],
+        )
+        actions = plan_tick(s, {"acknowledged": ["ios-build:20"]},
+                            {"ios": "app-store", "android": "off"})["actions"]
+        self.assertEqual([a["build"]["number"] for a in actions if a["kind"] == "app-store"], [22])
+
+    def test_older_approved_build_does_not_clear_a_newer_rejection(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "19", "number": 19},
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED", "sha": "b" * 40},
+        ]
+        result = plan_tick(s, {}, {"ios": "app-store", "android": "off"})
+        self.assertFalse(any(a["kind"] == "app-store" for a in result["actions"]))
+        self.assertTrue(any("ios-build:20" in r for r in result["reasons"]))
+
     def test_observe_does_not_create_an_unused_ios_public_clock(self):
         s = snapshot()
         s["ios"]["builds"] = [build()]

@@ -347,8 +347,13 @@ versions that run ahead of GitHub Latest before production is enabled.
   the most recent was at least four hours ago.
 - The first build of each new version needs a full beta review. Public
   testers wait for that review once a day, and then the 4-hour rhythm resumes.
-- A beta-review rejection holds public and App Store submissions until a person
-  acknowledges it (see Controls). Internal builds continue.
+- A beta-review rejection opens one GitHub issue for its build (label
+  `release-train-rejection`) and holds App Store submission until Apple passes
+  a newer build for external testing, or a person acknowledges it (see
+  Controls). Public TestFlight keeps going: the next build from new source is
+  sent to beta review, because only new source can carry a fix. A rebuild of
+  the rejected source is not sent to beta or App Store review until a person
+  acknowledges the rejection. Internal builds continue.
 - Codemagic can report success before App Store Connect finishes processing. It
   can also report a post-processing timeout after a good upload. The
   coordinator acts only on what App Store Connect reports.
@@ -370,7 +375,8 @@ The coordinator checks every tick and submits only when all of these hold:
   above the highest version the App Store has claimed. There is no minimum
   TestFlight waiting period or dependency on external beta review. Known
   rejected builds and the explicitly blocked build 1.0.30+916 remain excluded,
-  and an unacknowledged beta rejection holds submission entirely.
+  and an open beta rejection (neither acknowledged nor passed by a newer
+  build) holds submission entirely.
   A submission already waiting or in review keeps its build; newer betas do
   not withdraw or replace it. A real discovered bug requires operator action.
 
@@ -668,7 +674,9 @@ Cases to test with fakes:
   - The first build of a new version is in full review.
   - Processing isn't finished, or a good upload ended in a post-processing
     timeout.
-  - A beta rejection holds the queue until acknowledged.
+  - A beta rejection holds builds up to the rejected one until Apple passes a
+    newer build or it is acknowledged. Rebuilds of its source stay held, for
+    beta and App Store review, until it is acknowledged.
 - **App Store**:
   - A version is waiting, approved but not live, rejected, or acknowledged.
   - A submission was made in the trailing 24 hours.
@@ -729,8 +737,11 @@ These defaults stand unless Rabble changes them:
 - Phased release off, and a full rollout on Play.
 - The generic store notes.
 - Android builds at most every four hours.
-- An Apple rejection holds its queue until someone acknowledges it. A Play
-  rejection is handled by email (decision 5).
+- An App Review rejection of a store version holds its queue until someone
+  replies and acknowledges it. A TestFlight beta-review rejection opens a
+  tracking issue and clears itself once Apple passes a newer build
+  (2026-12-07: Rabble asked that a rejected build be fixed rather than block
+  the queue). A Play rejection is handled by email (decision 5).
 
 These need a person with access:
 

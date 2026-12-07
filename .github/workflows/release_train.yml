@@ -35,6 +35,8 @@ permissions:
   deployments: write
   actions: read
   checks: read
+  # Files one tracking issue per App Store Connect beta-review rejection.
+  issues: write
 
 concurrency:
   group: store-release-train
