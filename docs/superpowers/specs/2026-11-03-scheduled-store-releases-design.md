@@ -353,8 +353,9 @@ versions that run ahead of GitHub Latest before production is enabled.
   Controls). Public TestFlight keeps going: the next build from new source is
   sent to beta review, because only new source can carry a fix. A rebuild of
   the rejected source is not sent to beta or App Store review until a person
-  acknowledges the rejection. If Apple reverses its decision, acknowledging the
-  rejection clears the hold without waiting for a newer build. The run summary
+  acknowledges every beta rejection of that source. If Apple reverses its
+  decision, acknowledging the rejection clears the hold without waiting for a
+  newer build. The run summary
   names the issue, or says why filing it failed. Internal builds continue.
 - Codemagic can report success before App Store Connect finishes processing. It
   can also report a post-processing timeout after a good upload. The

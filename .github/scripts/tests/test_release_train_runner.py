@@ -1027,7 +1027,9 @@ class RejectionIssueTest(unittest.TestCase):
                       issue["body"])
         self.assertIn("While `RELEASE_TRAIN_MACOS` is `testflight` or `app-store`", issue["body"])
         self.assertIn("Rebuilds of `" + "a" * 40 + "` stay out of beta and App Store review "
-                      "until someone acknowledges `macos-build:mb911`.", issue["body"])
+                      "until someone acknowledges `macos-build:mb911` and any other beta "
+                      "rejection of that commit. The run summary names each one.",
+                      issue["body"])
         self.assertIn(
             "`acknowledge` set to `macos-build:mb911` and `dry_run` off", issue["body"]
         )

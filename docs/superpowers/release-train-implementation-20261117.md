@@ -290,7 +290,8 @@ Resolve the provider failure before acknowledging. A beta rejection files a
 `release-train-rejection` issue and clears itself once Apple passes a newer
 build of that platform, so acknowledge one only to clear it without that, for
 example after Apple reverses its decision, or to let rebuilds of the rejected
-source back into review.
+source back into review. Rebuilds of a source stay out until every beta
+rejection of it is acknowledged; the run summary lists them all.
 For an App Store rejection, use the [App Review reply template](../../mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection)
 to address each finding and tell the reviewer how to verify the fix. Reply in
 App Store Connect before acknowledging a rejection that requires resubmission.

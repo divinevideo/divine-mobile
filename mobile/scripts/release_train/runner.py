@@ -407,7 +407,8 @@ def rejection_issue(platform, build, marker):
     source = f" from `{sha}`" if sha else ""
     rebuilds = (
         f" Rebuilds of `{sha}` stay out of beta and App Store review until someone"
-        f" acknowledges `{key}`."
+        f" acknowledges `{key}` and any other beta rejection of that commit."
+        " The run summary names each one."
         if sha
         else ""
     )

@@ -279,6 +279,32 @@ class CoordinatorTest(unittest.TestCase):
             result["reasons"],
         )
 
+    def test_source_hold_names_every_unacknowledged_rejection_of_that_source(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "21", "number": 21, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "20", "number": 20, "public": False,
+                       "external": "BETA_REJECTED"},
+            build() | {"id": "22", "number": 22, "public": False,
+                       "external": "READY_FOR_BETA_SUBMISSION"},
+        ]
+        levels = {"ios": "testflight", "android": "off"}
+        result = plan_tick(s, {}, levels)
+        self.assertIn(
+            f"ios: builds from {SHA} stay out of beta and App Store review until "
+            "someone acknowledges ios-build:20 and ios-build:21",
+            result["reasons"],
+        )
+        result = plan_tick(s, {"acknowledged": ["ios-build:20"]}, levels)
+        self.assertFalse(any(a["kind"] == "public-beta" for a in result["actions"]))
+        self.assertIn(
+            f"ios: builds from {SHA} stay out of beta and App Store review until "
+            "someone acknowledges ios-build:21",
+            result["reasons"],
+        )
+
     def test_rejection_with_no_known_source_says_rebuilds_cannot_be_held(self):
         s = snapshot()
         s["changes"]["ios"] = False

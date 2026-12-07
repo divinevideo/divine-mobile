@@ -401,7 +401,8 @@ def plan_tick(snapshot, state, levels):
             # Only a build from new source can carry a fix, so an open rejection
             # still lets the next such build go to beta review. Source Apple has
             # rejected is not resubmitted, to beta or App Store review, even
-            # after a newer build passes, unless a person acknowledged it.
+            # after a newer build passes, until a person acknowledges every
+            # beta rejection of it.
             rejected_sources = {}
             for b in builds:
                 if (
@@ -409,16 +410,22 @@ def plan_tick(snapshot, state, levels):
                     and b.get("sha")
                     and platform + "-build:" + b["id"] not in ack
                 ):
-                    rejected_sources.setdefault(b["sha"], b)
+                    rejected_sources.setdefault(b["sha"], []).append(b)
             rejected_shas = set(rejected_sources)
-            for sha, rejected_build in rejected_sources.items():
+            for sha, rejected_builds in rejected_sources.items():
                 if any(
                     b.get("sha") == sha and b.get("external") not in BETA_REJECTED
                     for b in builds
                 ):
+                    keys = [
+                        f"{platform}-build:{rejected['id']}"
+                        for rejected in sorted(
+                            rejected_builds, key=lambda build: build["number"]
+                        )
+                    ]
                     reasons.append(
                         f"{platform}: builds from {sha} stay out of beta and App Store "
-                        f"review until someone acknowledges {platform}-build:{rejected_build['id']}"
+                        f"review until someone acknowledges {' and '.join(keys)}"
                     )
             newest_rejected = max((b["number"] for b in open_rejections), default=0)
             waiting = any(b.get("external") in BETA_WAITING for b in builds)
