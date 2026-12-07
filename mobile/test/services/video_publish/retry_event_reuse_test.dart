@@ -137,6 +137,32 @@ void main() {
     );
 
     test(
+      'signs afresh when a full-length event names another d-tag',
+      () async {
+        final cached = Event(
+          owner,
+          NIP71VideoKinds.addressableNormalVideo,
+          [
+            ['d', 'another-video'],
+            ['title', 'Plants'],
+            Nip89ClientTag.tag,
+          ],
+          'Plants',
+        )..sig = 'cached-signature';
+
+        final reused = await reusableRetryEvent(
+          upload: upload(nostrEventId: cached.id),
+          cached: cached,
+          videoKind: NIP71VideoKinds.addressableNormalVideo,
+          contentWarning: null,
+        );
+
+        expect(reused, isNull);
+        expect(publisherLogs().single, contains('another author or d-tag'));
+      },
+    );
+
+    test(
       'signs afresh when client attribution changed since signing',
       () async {
         final cached = signed(attributed: false);
