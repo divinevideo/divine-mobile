@@ -938,6 +938,7 @@ class ContentBlocklistRepository {
         _pendingUnblockRevisions,
       );
 
+      final source = _latestOwnMuteListEvent;
       final publishShape = _buildMuteListPublishShape();
       final defaultCreatedAt = NostrTimestamp.now(
         driftTolerance: NostrTimestamp.getDriftToleranceForKind(10000),
@@ -974,6 +975,8 @@ class ContentBlocklistRepository {
             );
 
       if (event == null ||
+          event.pubkey != owner ||
+          !identical(source, _latestOwnMuteListEvent) ||
           !_isStillActiveAccount(owner) ||
           !identical(_signer, signer) ||
           !identical(_nostrClient, nostrClient)) {

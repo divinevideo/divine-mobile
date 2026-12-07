@@ -94,16 +94,19 @@ void main() {
 
     void stubSigningAndPublishing({
       int Function()? createdAt,
+      String author = ourPubkey,
+      Future<void> Function()? beforeSign,
       Future<PublishOutcome> Function(Event event)? onPublish,
     }) {
       when(() => mockSigner.isAuthenticated).thenReturn(true);
-      Event signFrom(Invocation invocation) {
+      Future<Event> signFrom(Invocation invocation) async {
+        if (beforeSign != null) await beforeSign();
         final stamp =
             invocation.namedArguments[#createdAt] as int? ??
             createdAt?.call() ??
             (3000 + ++signedCounter);
         return Event(
-            ourPubkey,
+            author,
             invocation.namedArguments[#kind] as int,
             invocation.namedArguments[#tags] as List<List<String>>,
             invocation.namedArguments[#content] as String,
@@ -119,7 +122,7 @@ void main() {
           content: any(named: 'content'),
           tags: any(named: 'tags'),
         ),
-      ).thenAnswer((inv) async => signFrom(inv));
+      ).thenAnswer(signFrom);
       when(
         () => mockSigner.createAndSignEvent(
           kind: any(named: 'kind'),
@@ -127,7 +130,7 @@ void main() {
           tags: any(named: 'tags'),
           createdAt: any(named: 'createdAt'),
         ),
-      ).thenAnswer((inv) async => signFrom(inv));
+      ).thenAnswer(signFrom);
 
       when(() => mockClient.publishEventAwaitOk(any())).thenAnswer((
         invocation,
@@ -725,6 +728,73 @@ void main() {
 
       expect(repo.isBlocked(targetA), isFalse);
     });
+
+    test(
+      'a signer that switched accounts cannot send the previous list',
+      () async {
+        final prefs = await createPrefs();
+        stubSigningAndPublishing(author: otherAccount);
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        expect(await repo.blockUser(targetA), isFalse);
+        verifyNever(() => mockClient.publishEventAwaitOk(any()));
+        expect(
+          jsonDecode(prefs.getString('pending_blocks.$ourPubkey')!) as Map,
+          contains(targetA),
+        );
+      },
+    );
+
+    test(
+      'a new own list that arrives during signing invalidates that write',
+      () async {
+        final prefs = await createPrefs();
+        final signerHeld = Completer<void>();
+        var signing = 0;
+        final sent = <Event>[];
+        stubSigningAndPublishing(
+          createdAt: () => 6000,
+          beforeSign: () async {
+            if (++signing == 1) await signerHeld.future;
+          },
+          onPublish: (event) async {
+            sent.add(event);
+            return accepted(event);
+          },
+        );
+
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        final blocking = repo.blockUser(targetA);
+        await pumpEventQueue();
+        expect(signing, 1);
+
+        ownListStream.add(
+          buildOwnMuteList(createdAt: 5000, content: 'new-private-list'),
+        );
+        await pumpEventQueue();
+        signerHeld.complete();
+        expect(await blocking, isFalse);
+        await pumpEventQueue();
+
+        expect(sent.single.content, 'new-private-list');
+        expect(sent.single.tags, [
+          ['p', targetA],
+        ]);
+      },
+    );
 
     test('a relay rejection leaves the local block pending', () async {
       final prefs = await createPrefs();
