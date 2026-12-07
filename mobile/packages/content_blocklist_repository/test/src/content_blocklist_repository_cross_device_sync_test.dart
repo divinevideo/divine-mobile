@@ -716,6 +716,32 @@ void main() {
       expect(repo.isMutedByUs(targetB), isFalse);
     });
 
+    test(
+      'legacy migration cannot treat a cached block as a legacy entry',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'block_list_migrated_to_mute_list.$ourPubkey': false,
+          'block_list_retired.$ourPubkey': false,
+        });
+        stubMuteRead(events: [buildOwnMuteList()]);
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+
+        expect(await repo.refreshOwnMuteList(), isTrue);
+        expect(repo.isBlocked(targetA), isFalse);
+        verifyNever(() => mockClient.publishEventAwaitOk(any()));
+      },
+    );
+
     test('a rapid reblock remains pending through restart', () async {
       final prefs = await createPrefs();
       stubMuteRead(timedOut: true);

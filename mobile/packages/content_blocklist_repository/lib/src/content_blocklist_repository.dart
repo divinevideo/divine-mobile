@@ -1327,7 +1327,7 @@ class ContentBlocklistRepository {
           ['d', 'block'],
         ],
       );
-      if (event == null) return;
+      if (event == null || event.pubkey != ourPubkey) return;
       if (!_isStillActiveAccount(ourPubkey)) return;
 
       final sentEvent = await nostrClient.publishEvent(event);
@@ -2118,7 +2118,7 @@ class ContentBlocklistRepository {
       // Nothing to migrate. Leave the flag unset because an empty one-shot
       // query can also mean a cold relay miss; retrying on a later launch is
       // safer than permanently skipping a legacy-list migration.
-      if (relayBlocks.isEmpty && _runtimeBlocklist.isEmpty) {
+      if (relayBlocks.isEmpty) {
         return;
       }
 
@@ -2150,18 +2150,16 @@ class ContentBlocklistRepository {
       Event? newestMuteList;
       for (final event in muteRead.events) {
         if (event.pubkey != ourPubkey) continue;
-        if (newestMuteList == null ||
-            event.createdAt > newestMuteList.createdAt) {
+        if (_isNewerReplaceableEvent(event, newestMuteList)) {
           newestMuteList = event;
         }
       }
 
       if (!_isStillActiveAccount(ourPubkey)) return;
 
-      // 3. Fold both lists into our in-memory state without removing
-      //    anything. Legacy entries are our blocks; the rest of the relay's
-      //    mute list is preserved as mutes (our own blocks are kept out of
-      //    the mute set, matching [_handleOwnMuteListEvent]).
+      // 3. Journal the legacy entries before applying the authoritative
+      //    mute list so reconciliation keeps those blocks while removing
+      //    stale cache entries.
       final legacyBlocks = relayBlocks.difference(
         _pendingUnblocks.keys.toSet(),
       );
@@ -2172,19 +2170,12 @@ class ContentBlocklistRepository {
         _pendingBlocks[pubkey] = math.max(_pendingBlocks[pubkey] ?? now, now);
         _pendingBlockRevisions[pubkey] = ++_intentRevision;
       }
-      final mutedBeforeMerge = <String>{..._mutedPubkeys};
-      if (newestMuteList != null) {
-        _applyOwnMuteListEvent(
-          newestMuteList,
-          notify: false,
-          persist: false,
-          pruneLocalBlocks: false,
-        );
-      }
-      final newlyMuted = _mutedPubkeys.difference(mutedBeforeMerge);
       await _savePendingBlocks();
+      if (!_isStillActiveAccount(ourPubkey)) return;
+      if (newestMuteList != null) {
+        _applyOwnMuteListEvent(newestMuteList);
+      }
       await _saveBlockedUsers();
-      await _saveMutedUsers();
       if (!_isStillActiveAccount(ourPubkey)) return;
 
       // 4. Republish the unified kind 10000 mute list. Only record the
@@ -2204,10 +2195,7 @@ class ContentBlocklistRepository {
       for (final pubkey in newlyBlocked) {
         _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.blocked));
       }
-      for (final pubkey in newlyMuted) {
-        _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.mutedByUs));
-      }
-      if (newlyBlocked.isNotEmpty || newlyMuted.isNotEmpty) {
+      if (newlyBlocked.isNotEmpty) {
         _notifyChanged();
       }
 
@@ -2328,8 +2316,6 @@ class ContentBlocklistRepository {
 
   void _applyOwnMuteListEvent(
     Event event, {
-    bool notify = true,
-    bool persist = true,
     bool reconcile = false,
     bool pruneLocalBlocks = true,
     bool confirmPendingIntents = true,
@@ -2422,9 +2408,7 @@ class ContentBlocklistRepository {
         : const <String>[];
     if (remotelyUnblocked.isNotEmpty) {
       _runtimeBlocklist.removeAll(remotelyUnblocked);
-      if (persist) {
-        unawaited(_saveBlockedUsers());
-      }
+      unawaited(_saveBlockedUsers());
       Log.info(
         'Removed ${remotelyUnblocked.length} remotely unblocked account(s) '
         'from local blocklist',
@@ -2448,34 +2432,30 @@ class ContentBlocklistRepository {
       _mutedPubkeys
         ..removeAll(removed)
         ..addAll(added);
-      if (persist) {
-        unawaited(_saveMutedUsers());
-      }
+      unawaited(_saveMutedUsers());
     }
 
     final anyListDiff =
         remotelyUnblocked.isNotEmpty || added.isNotEmpty || removed.isNotEmpty;
-    if (notify) {
-      if (anyListDiff) {
-        for (final pubkey in remotelyUnblocked) {
-          _emitChange(
-            BlocklistChange(pubkey: pubkey, op: BlocklistOp.unblocked),
-          );
-        }
-        for (final pubkey in added) {
-          _emitChange(
-            BlocklistChange(pubkey: pubkey, op: BlocklistOp.mutedByUs),
-          );
-        }
-        for (final pubkey in removed) {
-          _emitChange(
-            BlocklistChange(pubkey: pubkey, op: BlocklistOp.unmutedByUs),
-          );
-        }
-        _notifyChanged();
-      } else if (becameReconciled) {
-        _notifyChanged(listsChanged: false);
+    if (anyListDiff) {
+      for (final pubkey in remotelyUnblocked) {
+        _emitChange(
+          BlocklistChange(pubkey: pubkey, op: BlocklistOp.unblocked),
+        );
       }
+      for (final pubkey in added) {
+        _emitChange(
+          BlocklistChange(pubkey: pubkey, op: BlocklistOp.mutedByUs),
+        );
+      }
+      for (final pubkey in removed) {
+        _emitChange(
+          BlocklistChange(pubkey: pubkey, op: BlocklistOp.unmutedByUs),
+        );
+      }
+      _notifyChanged();
+    } else if (becameReconciled) {
+      _notifyChanged(listsChanged: false);
     }
 
     if (added.isNotEmpty || removed.isNotEmpty) {
