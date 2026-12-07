@@ -7396,6 +7396,26 @@ void main() {
               '',
               createdAt: 2000000,
             );
+            // Signed by the owner, then emptied: its id and signature no
+            // longer cover it.
+            final tamperedList = (Event(
+              owner,
+              EventKind.contactList,
+              [
+                ['p', testTargetPubkey],
+              ],
+              '',
+              createdAt: 3000000,
+            )..sign(privateKey)).toJson()..['tags'] = <List<String>>[];
+            // Validly signed, but by another account.
+            final otherKey = '3' * 64;
+            final otherAuthorList = Event(
+              getPublicKey(otherKey),
+              EventKind.contactList,
+              const [],
+              '',
+              createdAt: 4000000,
+            )..sign(otherKey);
 
             // Connected relays return nothing (empty stream +
             // queryContactList returns null)
@@ -7421,6 +7441,8 @@ void main() {
                 responses: [
                   ['EVENT', 'sub1', signedList.toJson()],
                   ['EVENT', 'sub1', unsignedList.toJson()],
+                  ['EVENT', 'sub1', tamperedList],
+                  ['EVENT', 'sub1', otherAuthorList.toJson()],
                   ['EOSE', 'sub1'],
                 ],
               ),
