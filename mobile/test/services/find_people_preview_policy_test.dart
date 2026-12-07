@@ -1,6 +1,7 @@
 // ABOUTME: Applies viewer preferences to every preview warning source.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/find_people_preview_decision.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/find_people_preview_policy.dart';
@@ -10,11 +11,14 @@ void main() {
   group('evaluateFindPeoplePreviewLabels', () {
     late AgeVerificationService age;
     late ContentFilterService filters;
+    var protectedMinor = false;
     setUp(() async {
+      protectedMinor = false;
       SharedPreferences.setMockInitialValues({});
       age = AgeVerificationService(
         preferences: await SharedPreferences.getInstance(),
         currentPubkeyHex: () => '11' * 32,
+        isProtectedMinor: () => protectedMinor,
       );
       await age.initialize();
       await age.setAdultContentVerified(true);
@@ -92,6 +96,79 @@ void main() {
       );
       expect(result.preference, ContentFilterPreference.hide);
     });
+    test(
+      'strict adult markers retain age gating independently for every source',
+      () async {
+        await age.setAdultContentVerified(false);
+        for (final marker in ['#adult', '#NSFW', 'age-restricted']) {
+          for (final source in ['creator', 'trusted', 'server']) {
+            final result = evaluateFindPeoplePreviewLabels(
+              creatorLabels: source == 'creator' ? [marker] : [],
+              trustedLabels: source == 'trusted' ? [marker] : [],
+              moderationLabels: source == 'server' ? [marker] : [],
+              filters: filters,
+              isOwner: false,
+            );
+            expect(
+              result.preference,
+              ContentFilterPreference.hide,
+              reason: '$marker/$source',
+            );
+          }
+        }
+      },
+    );
+    test(
+      'protected-minor status overrides previously allowed adult previews',
+      () async {
+        for (final category in [ContentLabel.nudity, ContentLabel.sexual]) {
+          await filters.setPreference(category, ContentFilterPreference.show);
+        }
+        expect(filters.adultPlaybackPreference, ContentFilterPreference.show);
+        protectedMinor = true;
+        for (final marker in ['#adult', '#NSFW', 'age-restricted']) {
+          final decision = evaluateFindPeoplePreviewLabels(
+            creatorLabels: [marker],
+            trustedLabels: [],
+            moderationLabels: [],
+            filters: filters,
+            isOwner: false,
+          );
+          expect(
+            decision.preference,
+            ContentFilterPreference.hide,
+            reason: marker,
+          );
+        }
+      },
+    );
+    test(
+      'generic age restriction requires all adult playback preferences',
+      () async {
+        FindPeoplePreviewDecision decision() => evaluateFindPeoplePreviewLabels(
+          creatorLabels: ['age-restricted'],
+          trustedLabels: [],
+          moderationLabels: [],
+          filters: filters,
+          isOwner: false,
+        );
+        await filters.setPreference(
+          ContentLabel.other,
+          ContentFilterPreference.show,
+        );
+        expect(decision().preference, ContentFilterPreference.hide);
+        await filters.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.show,
+        );
+        expect(decision().preference, ContentFilterPreference.hide);
+        await filters.setPreference(
+          ContentLabel.sexual,
+          ContentFilterPreference.show,
+        );
+        expect(decision().preference, ContentFilterPreference.warn);
+      },
+    );
     test('hide dominates warn across independent sources', () async {
       await filters.setPreference(
         ContentLabel.profanity,

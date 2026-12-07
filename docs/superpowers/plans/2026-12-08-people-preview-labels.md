@@ -72,4 +72,6 @@ Final: Ruling: backend completeness and cost remain in the separate backend PR a
 Final: Ruling: screenshots/native execution were attempted but blocked by the active Xcode's Swift 6.2.3 versus the pinned package's Swift 6.3 requirement; the alternate Xcode has an unaccepted license. Use rendered widget behavior, goldens and hosted validation, recording this limitation. Cost if wrong: native visual defects can escape until platform validation.
 Final: Ruling: no creator-owner exception is added because the recommendations repository excludes the viewer's own key. Cost if wrong: an unexpected self suggestion would apply the existing shared owner's policy.
 
+The paired backend review added strict adult warning spellings. Regression tests reproduced uncovered age-restriction handling for `#adult`, `#NSFW` and `age-restricted`. The preview policy now applies canonical adult-category preferences to the known aliases and the existing combined adult playback restriction to generic age restrictions. Every source, protected-minor transitions, and mixed adult-category preferences are covered. Unknown warning categories retain their Warn floor.
+
 No deferred minor findings. Validation evidence and final tested commits are recorded in the PRs. The existing flags remain disabled; this task does not deploy, merge or approve a release.

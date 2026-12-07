@@ -14,8 +14,12 @@ FindPeoplePreviewDecision evaluateFindPeoplePreviewLabels({
   var preference = ContentFilterPreference.show;
   final warnings = <String>{};
   void consider(String value, {required bool creator}) {
+    final normalized = value.trim().toLowerCase();
+    final adultMarker = normalized.startsWith('#')
+        ? normalized.substring(1)
+        : normalized;
     final known = ContentLabel.fromValue(
-      value.trim().toLowerCase() == 'adult' ? 'nudity' : value,
+      adultMarker == 'adult' || adultMarker == 'nsfw' ? 'nudity' : value,
     );
     final label = known ?? ContentLabel.other;
     var next = creator
@@ -25,6 +29,12 @@ FindPeoplePreviewDecision evaluateFindPeoplePreviewLabels({
     if ((known == null || known == ContentLabel.other) &&
         next == ContentFilterPreference.show) {
       next = ContentFilterPreference.warn;
+    }
+    // A generic age restriction does not identify an adult category. Honor
+    // every adult playback restriction before allowing an explicit reveal.
+    if (normalized == 'age-restricted' &&
+        filters.adultPlaybackPreference == ContentFilterPreference.hide) {
+      next = ContentFilterPreference.hide;
     }
     if (next == ContentFilterPreference.hide) {
       preference = ContentFilterPreference.hide;
