@@ -133,6 +133,7 @@ void main() {
       outgoingDmsDao: db.outgoingDmsDao,
       hiddenPeers: (_) => const {},
       follows: (_, peer) => followed.contains(peer),
+      settledFollows: (_, peer) => followed.contains(peer),
       mayIssue: (_) async => alertsOn,
     );
   });

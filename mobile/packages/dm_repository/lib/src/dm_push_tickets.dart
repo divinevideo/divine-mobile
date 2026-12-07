@@ -91,7 +91,8 @@ class DmPushTickets {
   /// it, those to conversation peers do not. [settledFollows] answers like
   /// [follows], but only from a list a relay settled with no edit in flight,
   /// and `null` otherwise: an absence from it may revoke a ticket, which
-  /// cannot be undone. It defaults to [follows].
+  /// cannot be undone. Without it the settled list is never known: no
+  /// absence from the follow list revokes a ticket, and its check waits.
   DmPushTickets({
     required DmPushTicketsDao dao,
     required ConversationsDao conversationsDao,
@@ -113,7 +114,7 @@ class DmPushTickets {
        _notifyUrl = notifyUrl?.toString(),
        _follows = follows ?? ((_, _) => null),
        _followedPeers = followedPeers ?? ((_) => null),
-       _settledFollows = settledFollows ?? follows ?? ((_, _) => null),
+       _settledFollows = settledFollows ?? ((_, _) => null),
        _hiddenChanges = hiddenChanges ?? const Stream<void>.empty(),
        _random = random ?? Random.secure(),
        _nowSeconds =

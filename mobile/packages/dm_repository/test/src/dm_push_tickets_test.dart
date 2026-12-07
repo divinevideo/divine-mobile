@@ -88,6 +88,7 @@ void main() {
     hiddenPeers: (_) => hidden,
     hiddenChanges: hiddenChanges.stream,
     follows: (_, candidate) => followed?.contains(candidate),
+    settledFollows: (_, candidate) => followed?.contains(candidate),
     mayIssue: (_) async => mayIssue,
     nowSeconds: () => now,
   );
@@ -873,6 +874,30 @@ void main() {
         await subject.revokeUnlessQualified(owner, peer);
 
         expect(await issued(peer), equals([ticket]));
+      });
+
+      test('without a settled follow list, an absence from the live one '
+          'revokes nothing and the check waits', () async {
+        final subject = DmPushTickets(
+          dao: dao,
+          conversationsDao: database.conversationsDao,
+          outgoingDmsDao: database.outgoingDmsDao,
+          hiddenPeers: (_) => hidden,
+          follows: (_, candidate) => followed?.contains(candidate),
+          mayIssue: (_) async => mayIssue,
+          nowSeconds: () => now,
+        );
+        followed = {peer};
+        final ticket = (await subject.ticketFor(owner, peer))!;
+
+        // An optimistic unfollow: the live list drops them before any relay
+        // settled it.
+        followed = {};
+        await subject.revokeUnlessQualified(owner, peer);
+
+        expect(await issued(peer), equals([ticket]));
+        expect(await dao.revokedHashes(owner), isEmpty);
+        expect(await dao.deferredRevocationChecks(owner), equals([peer]));
       });
 
       test('a device revokes a ticket another device issued, and a stale '
