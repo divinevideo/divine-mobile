@@ -748,7 +748,9 @@ kept by salvage: it holds hashes and waiting revocation checks, never a ticket.
 Development builds of version 42 created some of these tables in earlier shapes
 under the same version number, so opening an existing v42 database, or
 upgrading one an older app lowered to v41, runs `_migrateDmNotifyBinding`. It
-adds `ack_watch_until` to a `dm_notify_requests` table created without it.
+adds `ack_watch_until` to a `dm_notify_requests` table created without it, and
+`first_queued_at` and `revocation_check_since` to a `dm_push_ticket_handoffs`
+table created without them.
 When `dm_push_tickets` has no `notify_url`, it also deletes every stored alert
 request and adds that column, in one transaction: those requests were built
 before tickets were bound to an alert endpoint.

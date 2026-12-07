@@ -817,6 +817,65 @@ void main() {
       });
     }
 
+    // Development builds created dm_push_ticket_handoffs under v42 without
+    // first_queued_at and revocation_check_since, and later ones without the
+    // second alone. Recording a handoff names the first and deferring a
+    // revocation the second. Those builds had no notify_url either. One open
+    // by a later build could add it and still leave the handoff columns out.
+    for (final missing in [
+      ['first_queued_at', 'revocation_check_since'],
+      ['revocation_check_since'],
+    ]) {
+      for (final (previousVersion, openedLater) in [
+        (42, false),
+        (42, true),
+        (41, true),
+      ]) {
+        final shape = openedLater
+            ? 'after a later build bound it to alert endpoints'
+            : 'as that build left it';
+        test('v42 records a ticket handoff and defers its revocation in a '
+            'development database at version $previousVersion whose handoff '
+            'table lacks ${missing.join(' and ')}, $shape', () async {
+          final schema = await verifier.schemaAt(42);
+          await addNormalizationIndexes(schema.rawDatabase.execute);
+          final owner = 'a' * 64;
+          final peer = 'd' * 64;
+          for (final column in missing) {
+            schema.rawDatabase.execute(
+              'ALTER TABLE dm_push_ticket_handoffs DROP COLUMN $column',
+            );
+          }
+          // An older app can lower user_version with the v42 tables in place.
+          schema.rawDatabase.execute('PRAGMA user_version = $previousVersion');
+          if (!openedLater) {
+            schema.rawDatabase.execute(
+              'ALTER TABLE dm_push_tickets DROP COLUMN notify_url',
+            );
+          }
+          final db = AppDatabase(schema.newConnection());
+          addTearDown(db.close);
+          final tickets = db.dmPushTicketsDao;
+
+          await tickets.recordHandoffQueued(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            ticketHash: 'handed-over-hash',
+            queuedAt: 100,
+          );
+          await tickets.deferRevocationCheck(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            since: 200,
+          );
+
+          final row = (await tickets.handoffsFor(owner)).single;
+          expect(row.firstQueuedAt, equals(100));
+          expect(await tickets.deferredRevocationChecks(owner), equals([peer]));
+        });
+      }
+    }
+
     test('v42 repairs a v41 database that has lost direct_messages during '
         'the upgrade', () async {
       final schema = await verifier.schemaAt(41);

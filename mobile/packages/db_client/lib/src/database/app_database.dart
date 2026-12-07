@@ -953,15 +953,29 @@ class AppDatabase extends _$AppDatabase {
   /// establish that the ticket issuer authorized it. The column marks the
   /// cutover: commit it together with removal of those retry credentials.
   ///
-  /// An earlier development build created `dm_notify_requests` without
-  /// `ack_watch_until`, which every stored request names. It is added before
-  /// the cutover check, because a database can be past the cutover and still
-  /// lack it.
+  /// Earlier development builds created `dm_notify_requests` without
+  /// `ack_watch_until`, which every stored request names, and
+  /// `dm_push_ticket_handoffs` without `first_queued_at` and
+  /// `revocation_check_since`, which recording a handoff and deferring a
+  /// revocation name. They are added before the cutover check, because a
+  /// database can be past the cutover and still lack them.
   Future<void> _migrateDmNotifyBinding() => transaction(() async {
     if (await _tableExists('dm_notify_requests')) {
       await _addColumnIfMissing(
         'dm_notify_requests',
         'ack_watch_until',
+        'INTEGER NULL',
+      );
+    }
+    if (await _tableExists('dm_push_ticket_handoffs')) {
+      await _addColumnIfMissing(
+        'dm_push_ticket_handoffs',
+        'first_queued_at',
+        'INTEGER NULL',
+      );
+      await _addColumnIfMissing(
+        'dm_push_ticket_handoffs',
+        'revocation_check_since',
         'INTEGER NULL',
       );
     }
