@@ -376,9 +376,9 @@ class DmTicketRegistration {
   static const republishInterval = Duration(hours: 24);
 
   /// Whether tickets may be registered: the kill switch. While it says no,
-  /// an account that never published tickets reads and publishes nothing.
-  /// One that has still publishes what takes tickets back, a new revocation
-  /// or a protected minor's clear, and registers nothing new.
+  /// an account with no local revocations or restriction reads and publishes
+  /// nothing. Revocations and a protected minor's clear still check for tickets
+  /// another device registered, and register nothing new.
   final bool Function() enabled;
 
   /// The clock [republishInterval] is measured on.
@@ -804,7 +804,6 @@ class NotificationPreferencesService {
     final registering = dmTickets.enabled();
     _ticketRegistrationEnabled = registering;
     final everPublished = dmTickets.everPublished(pubkey);
-    if (!registering && !everPublished) return _TicketOutcome.disabled;
     final tracked = _localTicketStates[pubkey];
     if (tracked == null) return _TicketOutcome.unchanged;
     final preferences = await loadPreferences();
@@ -828,12 +827,19 @@ class NotificationPreferencesService {
     if (!isCurrent()) return _TicketOutcome.failed;
     final readable = read != null && (read.found || !everPublished);
     if (!readable) {
+      if (!registering && !everPublished) return _TicketOutcome.disabled;
       // An explicit clear needs no read-back: it registers nothing, so it
       // cannot revive a revoked ticket.
       if (!tracked.restricted) return _TicketOutcome.failed;
       return _publishTicketClear(pubkey, isCurrent);
     }
     final published = read;
+    // The switch belongs to a device, while registration belongs to the
+    // account. A device that never published can still revoke another
+    // device's tickets, but has nothing to change if none are registered.
+    if (!registering && !everPublished && !published.found) {
+      return _TicketOutcome.disabled;
+    }
     await dmTickets.absorbRevoked(pubkey, published.revokedAt);
     final local = await dmTickets.localState(pubkey);
     if (local == null || !isCurrent()) return _TicketOutcome.failed;

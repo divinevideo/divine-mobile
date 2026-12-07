@@ -40,6 +40,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../services/support/fake_account_state.dart';
+
 class _HeldReadStore extends InMemorySharedPreferencesStore {
   _HeldReadStore(this.key) : super.withData({});
   final String key;
@@ -1480,6 +1482,14 @@ void main() {
         ),
       );
       final owner = identity.pubkey;
+      final state = FakeAccountState(owner, {
+        'notifications/directMessagesEnabled': true,
+      });
+      final account = AccountPreferenceStore(prefs);
+      await account.bind(state);
+      addTearDown(account.dispose);
+      addTearDown(state.close);
+      var reads = 0;
       when(() => mockAuthService.currentIdentity).thenReturn(identity);
       addTearDown(
         () => when(() => mockAuthService.currentIdentity).thenReturn(null),
@@ -1489,7 +1499,7 @@ void main() {
           authServiceProvider.overrideWithValue(mockAuthService),
           sharedPreferencesProvider.overrideWithValue(prefs),
           accountPreferenceStoreProvider.overrideWithValue(
-            AccountPreferenceStore(prefs),
+            account,
           ),
           featureFlagServiceProvider.overrideWithValue(flags),
           dmTicketRegistrationProvider.overrideWithValue(
@@ -1497,14 +1507,18 @@ void main() {
               registeredHashes: feed.stream,
               localState: (_) async => (active: {'h1'}, revoked: <String>{}),
               absorbRevoked: (_, _) async {},
-              // Another device registered h1 for this account.
-              readPublished: (_) async => (
-                active: published.isEmpty ? {'h1'} : <String>{},
-                latestRevoked: <String>{},
-                revoked: <String>{},
-                revokedAt: <String, int>{},
-                found: true,
-              ),
+              readPublished: (_) async {
+                reads++;
+                return (
+                  active: published.isEmpty
+                      ? <String>{}
+                      : published.last.active,
+                  latestRevoked: <String>{},
+                  revoked: <String>{},
+                  revokedAt: <String, int>{},
+                  found: published.isNotEmpty,
+                );
+              },
               everPublished: (_) => false,
               lastPublished: (_) => null,
               markPublished: (_, _) async {},
@@ -1520,22 +1534,21 @@ void main() {
       );
       addTearDown(container.dispose);
       container.read(notificationPreferencesServiceProvider);
-      // A protected minor's state: its publish does not depend on the DM
-      // alert preference, which this fixture leaves at its default.
       feed.add((
         owner: owner,
         active: {'h1'},
         revoked: <String>{},
-        restricted: true,
+        restricted: false,
       ));
       await pumpEventQueue();
       expect(published, isEmpty);
+      expect(reads, isZero);
 
       enabled = true;
       flags.notify();
       await pumpEventQueue();
 
-      expect(published.single.active, isEmpty);
+      expect(published.single.active, {'h1'});
     });
 
     for (final (flagOn, alertsOn, restricted, issues) in [

@@ -1115,22 +1115,72 @@ void main() {
         });
       });
 
-      test('an account that never published publishes nothing, a tombstone '
-          'included', () {
+      test(
+        'an account with no registered tickets publishes no revocations',
+        () {
+          fakeAsync((async) {
+            registrationEnabled = false;
+            final local = device(active: {'h1'}, revoked: {'t1'});
+            service(local);
+            emit(local);
+            async.elapse(const Duration(minutes: 1));
+            local.revoked.add('t2');
+            emit(local);
+            async.elapse(const Duration(minutes: 1));
+
+            expect(relay.events, isEmpty);
+            expect(local.reads, greaterThan(0));
+          });
+        },
+      );
+
+      test('a device that never published revokes another device’s ticket '
+          'with issuance off, without registering its own tickets', () {
         fakeAsync((async) {
+          relay.publish((active: {'h1', 'h2'}, revoked: <String>{}));
           registrationEnabled = false;
-          final local = device(active: {'h1'}, revoked: {'t1'});
+          final local = device(active: {'h3'}, revoked: {'h1'});
           service(local);
           emit(local);
           async.elapse(const Duration(minutes: 1));
-          local.revoked.add('t2');
-          emit(local);
-          async.elapse(const Duration(minutes: 1));
 
-          expect(relay.events, isEmpty);
-          expect(local.reads, isZero);
+          expect(relay.latest.active, equals(['h2']));
+          expect(relay.latest.revoked, equals(['h1']));
         });
       });
+
+      test('a device that never published clears another device’s tickets '
+          'when restricted with issuance off', () {
+        fakeAsync((async) {
+          relay.publish((active: {'h1'}, revoked: <String>{}));
+          registrationEnabled = false;
+          final local = device();
+          service(local);
+          emit(local, restricted: true);
+          async.elapse(const Duration(minutes: 1));
+
+          expect(relay.latest.active, isEmpty);
+        });
+      });
+
+      for (final readable in [false, true]) {
+        test(
+          'an unpublished restricted device with issuance off does not '
+          'blind-clear when no registration is known (readable: $readable)',
+          () {
+            fakeAsync((async) {
+              registrationEnabled = false;
+              final local = device()..readable = readable;
+              service(local);
+              emit(local, restricted: true);
+              async.elapse(const Duration(minutes: 1));
+
+              expect(local.reads, greaterThan(0));
+              expect(relay.events, isEmpty);
+            });
+          },
+        );
+      }
 
       test('turning the switch on registers at once, with no readiness '
           'drain', () {
@@ -1202,7 +1252,7 @@ void main() {
       });
     });
 
-    test('with registration switched off nothing is read or published, even '
+    test('with registration switched off revocations are checked but not published '
         'after a consent publish, and switching it on registers', () async {
       registrationEnabled = false;
       final local = device(active: {'h1'}, revoked: {'t1'});
@@ -1217,7 +1267,7 @@ void main() {
 
       expect(consentPublishes, hasLength(1));
       expect(relay.events, isEmpty);
-      expect(local.reads, isZero);
+      expect(local.reads, greaterThan(0));
 
       // The next readiness-driven drain finds the switch on.
       registrationEnabled = true;
