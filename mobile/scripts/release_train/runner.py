@@ -29,6 +29,7 @@ from release_train.coordinator import (
     current_acknowledgements,
     is_public_beta_release,
     observe,
+    open_beta_rejections,
     plan_tick,
     version_ack_key,
 )
@@ -387,6 +388,28 @@ def acknowledge(state, item, snapshot):
                 .setdefault(action["sha"], {"count": action["attempt"]})
             )
             attempt["status"] = "failed"
+
+
+REJECTION_ISSUE_LABEL = "release-train-rejection"
+
+
+def rejection_issue(platform, build, marker):
+    name = {"ios": "iOS", "macos": "macOS"}[platform]
+    label = f"{build.get('version', '?')} ({build.get('number', '?')})"
+    source = f" from `{build['sha']}`" if build.get("sha") else ""
+    title = f"fix({platform}): Apple rejected {name} TestFlight build {label}"
+    body = f"""{marker}
+Apple's TestFlight beta review rejected Divine Video {label} for {name}{source}.
+
+**Find the reason.** Open the build in [App Store Connect TestFlight](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight), or the App Review message linked from Apple's "was not approved for beta testing" email. Keep Apple's wording out of this public issue.
+
+**Fix it on `main`.** The release train sends the next build from new source to beta review, within the usual limit of two public TestFlight releases per rolling day. Once Apple passes a build newer than {build.get('number', '?')}, this rejection stops holding public TestFlight and App Store submission on its own. Nobody needs to acknowledge it.
+
+If Apple got it wrong, reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md).
+
+Close this issue once the fix has shipped.
+"""
+    return title, body
 
 
 class GitHub:
@@ -1129,11 +1152,50 @@ class Runtime:
 
         state["deployment_stages"][key] = marker
 
+    def track_rejection(self, platform, build, state):
+        """Open one issue per rejected build so the cause is fixed, not waited on.
+
+        Filing is best effort: a GitHub outage must not stop the store queues.
+        """
+        key = f"{platform}-build:{build['id']}"
+        issues = state.setdefault("rejection_issues", {})
+        if key in issues:
+            return
+        marker = f"<!-- release-train:{key} -->"
+        try:
+            existing = [
+                issue["number"]
+                for issue in self.gh.pages(
+                    "/issues?state=all&labels=" + REJECTION_ISSUE_LABEL
+                )
+                if marker in (issue.get("body") or "")
+            ]
+            if existing:
+                issues[key] = existing[0]
+                return
+            title, body = rejection_issue(platform, build, marker)
+            created = self.gh.call(
+                "POST",
+                "/issues",
+                {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
+            )
+            issues[key] = created["number"]
+        except ProviderError as error:
+            print(f"{platform}: could not file the rejection issue for {key}: {error}")
+
     def audit_observations(self, snapshot, state):
         acknowledged_items = current_acknowledgements(snapshot, state)
         for platform in APPLE_PLATFORMS:
             apple_data = snapshot.get(platform, {})
+            open_ids = {
+                b["id"]
+                for b in open_beta_rejections(
+                    apple_data.get("builds", []), acknowledged_items, platform
+                )
+            }
             for build in apple_data.get("builds", []):
+                if build["id"] in open_ids:
+                    self.track_rejection(platform, build, state)
                 if not build.get("sha"):
                     continue
                 if build.get("valid") and build.get("internal_available"):
@@ -1149,13 +1211,18 @@ class Runtime:
                     )
                 elif build.get("external") in {"BETA_REJECTED", "REJECTED"}:
                     acknowledged = f"{platform}-build:" + build["id"] in acknowledged_items
-                    self.deploy(
-                        f"{platform}-testflight-public",
-                        build,
-                        "inactive" if acknowledged else "failure",
-                        state,
-                        "acknowledged" if acknowledged else "rejected",
-                    )
+                    if acknowledged or build["id"] not in open_ids:
+                        self.deploy(
+                            f"{platform}-testflight-public",
+                            build,
+                            "inactive",
+                            state,
+                            "acknowledged" if acknowledged else "superseded",
+                        )
+                    else:
+                        self.deploy(
+                            f"{platform}-testflight-public", build, "failure", state, "rejected"
+                        )
             for version in apple_data.get("versions", []):
                 matches = [
                     b for b in apple_data.get("builds", []) if b["id"] == version.get("build_id")

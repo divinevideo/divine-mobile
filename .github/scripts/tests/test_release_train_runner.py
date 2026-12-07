@@ -4,6 +4,7 @@ import unittest
 
 import release_train_fakes  # adds repository scripts to sys.path
 from release_train.providers import ProviderError
+from release_train import runner
 from release_train.runner import execute_plan, reconcile_operations
 
 
@@ -939,3 +940,87 @@ class AppleLocalePreflightJournalTest(unittest.TestCase):
         self.assertEqual(len(review_urls), 1)
         review_params = parse_qs(urlparse(review_urls[0]).query)
         self.assertEqual(review_params.get('filter[platform]'), ['IOS'])
+
+
+class _IssueGitHub:
+    def __init__(self, issues=(), fail=False):
+        self.issues = list(issues)
+        self.fail = fail
+        self.created = []
+
+    def pages(self, path, field=None):
+        if self.fail:
+            raise runner.ProviderError("GitHub unavailable")
+        if not path.startswith("/issues?"):
+            raise AssertionError(path)
+        return self.issues
+
+    def call(self, method, path, body=None):
+        if (method, path) != ("POST", "/issues"):
+            raise AssertionError((method, path))
+        number = 100 + len(self.created)
+        self.created.append(body)
+        self.issues.append({"number": number, "body": body["body"]})
+        return {"number": number}
+
+
+def _rejection_snapshot(*builds):
+    return {"macos": {"builds": list(builds), "versions": []}, "ios": {}}
+
+
+def _mac_build(number, external, sha="a" * 40):
+    return {"id": f"mb{number}", "number": number, "version": "1.0.37",
+            "sha": sha, "external": external, "valid": True}
+
+
+class RejectionIssueTest(unittest.TestCase):
+    def runtime(self, gh):
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.gh = gh
+        runtime.deployed = []
+        runtime.deploy = lambda env, build, status, state, stage=None: (
+            runtime.deployed.append((env, build["number"], status, stage)))
+        return runtime
+
+    def test_open_rejection_files_one_issue_across_ticks(self):
+        gh = _IssueGitHub()
+        runtime = self.runtime(gh)
+        state = {}
+        snap = _rejection_snapshot(_mac_build(911, "BETA_REJECTED"))
+        runtime.audit_observations(snap, state)
+        runtime.audit_observations(snap, state)
+        self.assertEqual(len(gh.created), 1)
+        issue = gh.created[0]
+        self.assertTrue(issue["title"].startswith("fix(macos): "))
+        self.assertIn("1.0.37 (911)", issue["title"])
+        self.assertIn("<!-- release-train:macos-build:mb911 -->", issue["body"])
+        self.assertEqual(issue["labels"], [runner.REJECTION_ISSUE_LABEL])
+        self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 100})
+        self.assertIn(("macos-testflight-public", 911, "failure", "rejected"), runtime.deployed)
+
+    def test_issue_survives_lost_state_without_a_duplicate(self):
+        marker = "<!-- release-train:macos-build:mb911 -->"
+        gh = _IssueGitHub(issues=[{"number": 7, "body": marker + "\nbody"}])
+        state = {}
+        self.runtime(gh).audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(gh.created, [])
+        self.assertEqual(state["rejection_issues"], {"macos-build:mb911": 7})
+
+    def test_superseded_rejection_is_inactive_and_files_nothing(self):
+        gh = _IssueGitHub()
+        runtime = self.runtime(gh)
+        runtime.audit_observations(_rejection_snapshot(
+            _mac_build(911, "BETA_REJECTED"),
+            _mac_build(954, "READY_FOR_BETA_TESTING", sha="b" * 40),
+        ), {})
+        self.assertEqual(gh.created, [])
+        self.assertIn(("macos-testflight-public", 911, "inactive", "superseded"), runtime.deployed)
+
+    def test_github_failure_does_not_stop_the_tick(self):
+        runtime = self.runtime(_IssueGitHub(fail=True))
+        state = {}
+        runtime.audit_observations(
+            _rejection_snapshot(_mac_build(911, "BETA_REJECTED")), state)
+        self.assertEqual(state.get("rejection_issues"), {})
+        self.assertIn(("macos-testflight-public", 911, "failure", "rejected"), runtime.deployed)
