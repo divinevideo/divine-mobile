@@ -15389,86 +15389,93 @@ class AppLocalizationsFil extends AppLocalizations {
   String get settingsStorageTitle => 'Storage';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Naka-cache na media';
+  String get settingsStorageUsedByDivine => 'Ginagamit ng Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Mga naka-cache na video ng feed, thumbnail, at pansamantalang render. Ligtas itong burahin — muli itong made-download o magagawa kapag kailangan.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Ibang app at system';
+
+  @override
+  String get settingsStorageFreeLegend => 'Bakanteng espasyo';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Magbakante ng espasyo';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Magbakante ng $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Mananatili ang mga clip at draft mo.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Magbakante ng $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Buburahin nito ang mga naka-cache na video, thumbnail, at file na hindi na ginagamit ng anumang clip o draft. Mananatili ang mga clip at draft mo.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Magbakante';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Nabakante ang $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache ng video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Itinatago nang ilang sandali ang mga video na pinapanood mo para agad itong mag-play sa susunod.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Awtomatiko, hanggang $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Hanggang $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Ayusin ang mga problema';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Suriin ang mga clip mo o i-reset ang app data';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clip ang hindi ma-play',
+      one: '$count clip ang hindi ma-play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Nawawala ang video file. I-tap para alisin.';
+
+  @override
+  String get settingsStorageChecking => 'Sinusuri…';
 
   @override
   String get settingsStorageMeasuring => 'Kinokompute…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size ang ginagamit';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'I-clear ang cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'I-clear ang naka-cache na media?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Nagbabakante ito ng $size. Hindi maaapektuhan ang iyong clip library.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'I-clear';
-
-  @override
-  String get settingsStorageCleared => 'Na-clear ang cache';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Mga clip at draft mo';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Mga recording, draft, at sound na ginawa mo. Hindi ito nagagalaw ng pag-clear ng cache — mag-delete ng mga clip sa library mo para makapag-free ng space dito.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Walang natirang file';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count natirang file, $size',
-      one: '$count natirang file, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Alisin ang mga natirang file';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Alisin ang mga natirang file?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Bubura ito ng $count file na hindi na ginagamit ng kahit anong clip, draft, o upload, at makakapag-free ng $size. Hindi ito maibabalik.',
-      one:
-          'Bubura ito ng $count file na hindi na ginagamit ng kahit anong clip, draft, o upload, at makakapag-free ng $size. Hindi ito maibabalik.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Naalis na ang mga natirang file';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Library ng clip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15479,14 +15486,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Walang nakitang sirang clip';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Mga nakitang sirang clip: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Alisin ang mga sirang clip';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Naalis ang mga sirang clip';
@@ -15522,9 +15521,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Alisin ang mga sirang clip?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Ayusin ang install';
 
   @override
   String get settingsStorageRepairDescription =>

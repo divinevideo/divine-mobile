@@ -16,17 +16,28 @@ as important — what each one deliberately leaves alone. The screen is
 | Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the disposable `cache_sync` database and hashtag/people-list boxes | Reset app data (everything except the durable database and boxes) |
 | Caches (`getApplicationCacheDirectory`) | Platform cache directory; on Android the same directory as Temporary | Reset app data |
 
-The screen shows two "in use" figures so the split is visible: **Cached
-media** is what the app can re-download or regenerate, and **Your clips and
-drafts** is what it cannot. Before #7641 only the first figure existed, so an
-install the OS reported at tens of gigabytes could show a couple of gigabytes
-in the app with nothing to do about the rest.
+The screen opens on what Divine uses in total, split in a bar and its legend:
+**Your clips and drafts** is what the app cannot re-create, and **Cache** is
+what *Free up space* removes — the caches plus the leftover files below. Before
+#7641 only the cache figure existed, so an install the OS reported at tens of
+gigabytes could show a couple of gigabytes in the app with nothing to do about
+the rest. On Android and iOS the bar spans the whole phone, adding **Other
+apps and system** and the empty **Free space** from `DeviceStorageService`;
+Divine's parts keep a minimum width so they stay visible on a large disk. Web
+and desktop report no disk figures and show Divine's two parts alone.
+
+Below it sit one button and three rows. *Free up space* runs Clear cache and
+Remove leftover files together, after one confirmation that names the total.
+A row warns about broken clips, found by a check that runs when the screen
+opens, and only appears when there are some. *Video cache* opens the size
+setting, and *Fix problems* opens the library check and Reset app data.
 
 ## Actions
 
 ### Clear cache
 
-`StorageManagementService.clearCaches()` — routine, safe to run any time.
+`StorageManagementService.clearCaches()` — routine, safe to run any time. The
+first half of *Free up space*.
 
 Removes:
 
@@ -42,13 +53,14 @@ Removes:
 
 Leaves alone: a temp render that is the input of a pending upload (protected
 by path); everything else under the documents directory; Application Support;
-the database; preferences. The reported "in use" size is exactly the set this
-action deletes, so the number goes to zero afterwards unless something is
-protected.
+the database; preferences. The **Cache** figure is exactly the set this
+action and Remove leftover files delete, so it goes to zero afterwards unless
+something is protected.
 
 ### Remove leftover files
 
-`StorageManagementService.removeOrphanedFiles()` — the sweep for renders that
+`StorageManagementService.removeOrphanedFiles()` — the second half of *Free up
+space*, skipped when the measurement found nothing to remove. The sweep for renders that
 were abandoned, interrupted, or failed and left a full-size file nothing points
 at. Such a file is invisible in the Library and absent from every draft, so
 this is the only place it can be reclaimed short of reinstalling.
@@ -92,14 +104,16 @@ is about a missing library rather than a full disk.
 ### Remove broken clips
 
 `findBrokenClips()` / `removeBrokenClips()` — the mirror image of the sweep:
-library rows whose media is gone. Removes the rows (and, through the library's
+library rows whose media is gone. Checked when the screen opens and again
+from *Fix problems*; either place offers the removal. Removes the rows (and, through the library's
 hard delete, any files they still own). Scoped to the signed-in account. A
 stop-motion set with at least one readable still is salvageable and is not
 reported.
 
 ### Reset app data
 
-`CacheRecoveryService.clearAllCaches()` — the repair for a corrupted install.
+`CacheRecoveryService.clearAllCaches()` — the repair for a corrupted install,
+under *Fix problems*.
 Wipes the disposable Hive boxes, the disposable `personal_events` table,
 Application Support minus the durable database directory and the durable
 boxes, the whole temporary directory, and the cache directory. Signs the user
@@ -120,7 +134,7 @@ cannot be refetched from a relay does not belong in that box.
 1. Developer Options → Storage Footprint walks all four roots and lists the
    largest entries per root (`StorageManagementService.measureFootprint`).
    Ask for that output first; it says which root the bytes are in.
-2. Documents root, files with no row → Remove leftover files. That includes
+2. Documents root, files with no row → Free up space (Remove leftover files). That includes
    `VID_*.mp4.old` twins, which the startup janitor also removes.
 3. Documents root, files with rows → the user's library; delete clips.
 4. Documents subdirectories → sounds and voice-overs are content; the two
@@ -171,7 +185,7 @@ Independent of the screen, these sweeps run on their own:
   clear — a reading can grow the budgets but not shrink them below their
   current size, only down to their ceilings. The budget is applied after the
   startup sweep, when the user changes the setting, when Settings → Storage's
-  *Clear cache* empties and re-measures both caches (the image-cache clears on
+  *Free up space* empties and re-measures both caches (the image-cache clears on
   sign-out and the 18+ toggle, and the Developer Options format switch,
   re-measure without re-reading the disk), and on return to the foreground at
   most every five minutes. The player limit
@@ -182,8 +196,8 @@ Independent of the screen, these sweeps run on their own:
   keep following the disk. On Android each applied budget is recorded as
   coarse labels (disk tier, free-space band, mode, video-budget band) on
   Firebase Analytics user properties and Crashlytics keys. iOS reads disk
-  space under required reason E174.1, which forbids sending it, or anything
-  derived from it, off the device: there only the mode is recorded, bug
+  space under required reasons E174.1 and 85F4.1 (shown on this screen), which
+  forbid sending it, or anything derived from it, off the device: there only the mode is recorded, bug
   reports omit the video and image budgets, and log lines carry no budget or
   disk figures (`diskSpaceMayLeaveDevice`; macOS is gated the same way).
 

@@ -15293,93 +15293,96 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsStorageTitle => 'التخزين';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'الوسائط المخزّنة مؤقتًا';
+  String get settingsStorageUsedByDivine => 'مستخدم بواسطة Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'مقاطع فيديو الخلاصة والصور المصغّرة والمعالجات المؤقتة المخزّنة. حذفها آمن — تتم إعادة تنزيلها أو إنشاؤها عند الحاجة.';
+  String get settingsStorageCacheLegend => 'ذاكرة التخزين المؤقت';
+
+  @override
+  String get settingsStorageOtherLegend => 'التطبيقات الأخرى والنظام';
+
+  @override
+  String get settingsStorageFreeLegend => 'المساحة الفارغة';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'إخلاء مساحة';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'إخلاء $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'تبقى مقاطعك ومسوداتك كما هي.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'إخلاء $size؟';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'سيؤدي هذا إلى إزالة مقاطع الفيديو المخزّنة مؤقتًا والصور المصغّرة والملفات التي لم يعد يستخدمها أي مقطع أو مسودة. تبقى مقاطعك ومسوداتك كما هي.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'إخلاء';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'تم إخلاء $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'ذاكرة الفيديو المؤقتة';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'تُحفظ مقاطع الفيديو التي تشاهدها لفترة حتى تبدأ فورًا في المرة القادمة.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'تلقائي، حتى $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'حتى $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'حل المشكلات';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'افحص مقاطعك أو أعد ضبط بيانات التطبيق';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'يتعذر تشغيل $count مقطع',
+      many: 'يتعذر تشغيل $count مقطعًا',
+      few: 'يتعذر تشغيل $count مقاطع',
+      two: 'يتعذر تشغيل مقطعين',
+      one: 'يتعذر تشغيل مقطع واحد',
+      zero: 'لا توجد مقاطع يتعذر تشغيلها',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'ملف الفيديو مفقود. انقر لإزالته.';
+
+  @override
+  String get settingsStorageChecking => 'جارٍ الفحص…';
 
   @override
   String get settingsStorageMeasuring => 'جارٍ الحساب…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size قيد الاستخدام';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'مسح ذاكرة التخزين المؤقت';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'مسح الوسائط المخزّنة مؤقتًا؟';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'سيؤدي ذلك إلى تحرير $size. لن تتأثر مكتبة المقاطع لديك.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'مسح';
-
-  @override
-  String get settingsStorageCleared => 'تم مسح ذاكرة التخزين المؤقت';
-
-  @override
   String get settingsStorageContentSectionTitle => 'مقاطعك ومسوداتك';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'التسجيلات والمسودات والأصوات التي أنشأتها. مسح ذاكرة التخزين المؤقت لا يمسّها أبدًا — لتحرير مساحة هنا، يمكن حذف مقاطع من المكتبة.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'لا توجد ملفات متبقية';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ملف متبقٍ، $size',
-      many: '$count ملفًا متبقيًا، $size',
-      few: '$count ملفات متبقية، $size',
-      two: 'ملفان متبقيان، $size',
-      one: 'ملف متبقٍ واحد، $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'إزالة الملفات المتبقية';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'إزالة الملفات المتبقية؟';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'سيؤدي ذلك إلى حذف $count ملف لم يعد يستخدمه أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      many:
-          'سيؤدي ذلك إلى حذف $count ملفًا لم يعد يستخدمها أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      few:
-          'سيؤدي ذلك إلى حذف $count ملفات لم يعد يستخدمها أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      two:
-          'سيؤدي ذلك إلى حذف ملفين لم يعد يستخدمهما أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      one:
-          'سيؤدي ذلك إلى حذف ملف واحد لم يعد يستخدمه أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'تمت إزالة الملفات المتبقية';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'مكتبة المقاطع';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15390,14 +15393,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'لم يتم العثور على مقاطع تالفة';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'المقاطع التالفة التي تم العثور عليها: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'إزالة المقاطع التالفة';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'تمت إزالة المقاطع التالفة';
@@ -15433,9 +15428,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'إزالة المقاطع التالفة؟';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'إصلاح التثبيت';
 
   @override
   String get settingsStorageRepairDescription =>

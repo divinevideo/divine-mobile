@@ -15198,84 +15198,87 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsStorageTitle => 'Dung lượng';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media đã lưu đệm';
+  String get settingsStorageUsedByDivine => 'Divine đang dùng';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Video bảng tin, ảnh thu nhỏ và bản kết xuất tạm đã lưu đệm. Xóa chúng là an toàn — chúng sẽ được tải lại hoặc tạo lại khi cần.';
+  String get settingsStorageCacheLegend => 'Bộ nhớ đệm';
+
+  @override
+  String get settingsStorageOtherLegend => 'Ứng dụng khác và hệ thống';
+
+  @override
+  String get settingsStorageFreeLegend => 'Dung lượng trống';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Giải phóng dung lượng';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Giải phóng $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Clip và bản nháp của bạn vẫn được giữ.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Giải phóng $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Thao tác này xóa video đã lưu đệm, hình thu nhỏ và các tệp không còn được clip hay bản nháp nào sử dụng. Clip và bản nháp của bạn vẫn được giữ.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Giải phóng';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Đã giải phóng $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Bộ nhớ đệm video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Video bạn xem được lưu một thời gian để lần sau phát ngay.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Tự động, tối đa $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Tối đa $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Khắc phục sự cố';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Kiểm tra clip hoặc đặt lại dữ liệu ứng dụng';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count clip không phát được';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Thiếu tệp video. Nhấn để xóa.';
+
+  @override
+  String get settingsStorageChecking => 'Đang kiểm tra…';
 
   @override
   String get settingsStorageMeasuring => 'Đang đo…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return 'Đang dùng $size';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Xóa bộ nhớ đệm';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Xóa media đã lưu đệm?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Thao tác này giải phóng $size. Thư viện clip của bạn không bị ảnh hưởng.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Xóa';
-
-  @override
-  String get settingsStorageCleared => 'Đã xóa bộ nhớ đệm';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Clip và bản nháp của bạn';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Bản ghi, bản nháp và âm thanh bạn đã tạo. Xóa bộ nhớ đệm không bao giờ đụng đến chúng — xóa clip khỏi thư viện để giải phóng dung lượng ở đây.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Không có tệp còn sót lại';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count tệp còn sót lại, $size',
-      one: '$count tệp còn sót lại, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Xóa tệp còn sót lại';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Xóa tệp còn sót lại?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Thao tác này xóa $count tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng $size. Không thể hoàn tác.',
-      one:
-          'Thao tác này xóa $count tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng $size. Không thể hoàn tác.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Đã xóa các tệp còn sót lại';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Thư viện clip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15286,14 +15289,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Không tìm thấy clip hỏng';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Tìm thấy clip hỏng: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Xóa clip hỏng';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Đã xóa clip hỏng';
@@ -15327,9 +15322,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => 'Xóa các clip hỏng?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Sửa bản cài đặt';
 
   @override
   String get settingsStorageRepairDescription =>

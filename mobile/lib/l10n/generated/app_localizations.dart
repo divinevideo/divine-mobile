@@ -25720,17 +25720,125 @@ abstract class AppLocalizations {
   /// **'Storage'**
   String get settingsStorageTitle;
 
-  /// Section header for the clearable media caches on the Storage screen.
+  /// Caption above the total amount of phone storage the app uses, on the Storage settings screen.
   ///
   /// In en, this message translates to:
-  /// **'Cached media'**
-  String get settingsStorageCacheSectionTitle;
+  /// **'Used by Divine'**
+  String get settingsStorageUsedByDivine;
 
-  /// Explains what the cached-media section clears and that it is safe.
+  /// Legend label for the part of the storage bar that Free up space can clear: cached videos, thumbnails and leftover files.
   ///
   /// In en, this message translates to:
-  /// **'Cached feed videos, thumbnails and temporary renders. Clearing them is safe — they\'re re-downloaded or regenerated when needed.'**
-  String get settingsStorageCacheDescription;
+  /// **'Cache'**
+  String get settingsStorageCacheLegend;
+
+  /// Legend label for the part of the storage bar the rest of the phone uses: other apps and the operating system.
+  ///
+  /// In en, this message translates to:
+  /// **'Other apps and system'**
+  String get settingsStorageOtherLegend;
+
+  /// Legend label for the empty part of the storage bar: the phone's free storage space.
+  ///
+  /// In en, this message translates to:
+  /// **'Free space'**
+  String get settingsStorageFreeLegend;
+
+  /// Name of the action that clears the cache and leftover files. Shown on the button while nothing is measured yet, and in settings search.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up space'**
+  String get settingsStorageFreeUpSpace;
+
+  /// Button that clears the cache and leftover files. {size} is how much it frees, like 2.3 GB.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up {size}'**
+  String settingsStorageFreeUpButton(String size);
+
+  /// Reassurance under the Free up button that the user's own content is not touched.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clips and drafts stay.'**
+  String get settingsStorageFreeUpHint;
+
+  /// Title of the confirmation before freeing up space. {size} is how much it frees.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up {size}?'**
+  String settingsStorageFreeUpConfirmTitle(String size);
+
+  /// Body of the confirmation before freeing up space.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes cached videos, thumbnails and files no clip or draft uses anymore. Your clips and drafts stay.'**
+  String get settingsStorageFreeUpConfirmMessage;
+
+  /// Confirm button in the Free up space confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up'**
+  String get settingsStorageFreeUpConfirmAction;
+
+  /// Snackbar after freeing up space. {size} is how much was freed.
+  ///
+  /// In en, this message translates to:
+  /// **'Freed up {size}'**
+  String settingsStorageFreedUp(String size);
+
+  /// Row and screen title for the setting that limits how much space downloaded feed videos may use.
+  ///
+  /// In en, this message translates to:
+  /// **'Video cache'**
+  String get settingsStorageVideoCacheTitle;
+
+  /// Short explanation at the top of the Video cache screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watch are kept for a while so they start right away next time.'**
+  String get settingsStorageVideoCacheDescription;
+
+  /// Subtitle of the Video cache row when the size is chosen automatically. {size} is the current limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic, up to {size}'**
+  String settingsStorageVideoCacheAutomatic(String size);
+
+  /// Subtitle of the Video cache row when the user picked a fixed limit. {size} is that limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {size}'**
+  String settingsStorageVideoCacheFixed(String size);
+
+  /// Row and screen title for the troubleshooting tools: checking the clip library and resetting app data.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix problems'**
+  String get settingsStorageFixProblemsTitle;
+
+  /// Subtitle of the Fix problems row on the Storage screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your clips or reset app data'**
+  String get settingsStorageFixProblemsSubtitle;
+
+  /// Warning row title when clips in the library have lost their video file.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} clip can\'t be played} other{{count} clips can\'t be played}}'**
+  String settingsStorageBrokenClipsTitle(int count);
+
+  /// Subtitle of the warning row for clips that lost their video file. Tapping the row offers to remove them.
+  ///
+  /// In en, this message translates to:
+  /// **'The video file is missing. Tap to remove.'**
+  String get settingsStorageBrokenClipsSubtitle;
+
+  /// Shown while the clip library is being checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get settingsStorageChecking;
 
   /// Placeholder shown while the cache size is being computed.
   ///
@@ -25738,95 +25846,11 @@ abstract class AppLocalizations {
   /// **'Measuring…'**
   String get settingsStorageMeasuring;
 
-  /// Shows how much disk a Storage section currently uses. Rendered once under 'Cached media' and once under 'Your clips and drafts'.
-  ///
-  /// In en, this message translates to:
-  /// **'{size} in use'**
-  String settingsStorageCacheInUse(String size);
-
-  /// Button that clears the media caches.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear cache'**
-  String get settingsStorageClearButton;
-
-  /// Title of the confirmation sheet before clearing caches.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear cached media?'**
-  String get settingsStorageClearConfirmTitle;
-
-  /// Body of the clear-cache confirmation sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'This frees up {size}. Your clip library is not affected.'**
-  String settingsStorageClearConfirmMessage(String size);
-
-  /// Confirm button that performs the cache clear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear'**
-  String get settingsStorageClearConfirmAction;
-
-  /// Accessibility announcement after the cache is cleared.
-  ///
-  /// In en, this message translates to:
-  /// **'Cache cleared'**
-  String get settingsStorageCleared;
-
   /// Section header on the Storage screen for the user's own recordings, drafts and sounds — the content the app cannot re-create.
   ///
   /// In en, this message translates to:
   /// **'Your clips and drafts'**
   String get settingsStorageContentSectionTitle;
-
-  /// Explains what the 'Your clips and drafts' size covers and how to reduce it.
-  ///
-  /// In en, this message translates to:
-  /// **'Recordings, drafts and sounds you made. Clearing the cache never touches these — delete clips from your library to free up space here.'**
-  String get settingsStorageContentDescription;
-
-  /// Shown when every media file on disk is still used by a clip, draft or upload.
-  ///
-  /// In en, this message translates to:
-  /// **'No leftover files'**
-  String get settingsStorageNoOrphanedFiles;
-
-  /// How many media files no clip, draft or upload uses anymore, and how much space they take. Example: '3 leftover files, 120 MB'.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{count} leftover file, {size}} other{{count} leftover files, {size}}}'**
-  String settingsStorageOrphanedFilesFound(int count, String size);
-
-  /// Button that deletes the media files no clip, draft or upload uses anymore.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove leftover files'**
-  String get settingsStorageRemoveOrphanedButton;
-
-  /// Title of the confirmation sheet before deleting leftover media files.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove leftover files?'**
-  String get settingsStorageRemoveOrphanedConfirmTitle;
-
-  /// Body of the confirmation sheet before deleting leftover media files. Explains what is deleted, how much space it frees, and that it is permanent.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{This deletes {count} file that no clip, draft or upload uses anymore, freeing up {size}. It can\'t be undone.} other{This deletes {count} files that no clip, draft or upload uses anymore, freeing up {size}. This can\'t be undone.}}'**
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size);
-
-  /// Accessibility announcement after the leftover media files are deleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Leftover files removed'**
-  String get settingsStorageOrphanedFilesRemoved;
-
-  /// Section header for the clip-library audit on the Storage screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Clip library'**
-  String get settingsStorageLibrarySectionTitle;
 
   /// Explains what the clip-library check does.
   ///
@@ -25845,18 +25869,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No broken clips found'**
   String get settingsStorageLibraryHealthy;
-
-  /// Shows how many broken clips the scan found.
-  ///
-  /// In en, this message translates to:
-  /// **'Broken clips found: {count}'**
-  String settingsStorageBrokenClipsFound(int count);
-
-  /// Button that removes the broken clips found by the scan.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove broken clips'**
-  String get settingsStorageRemoveBrokenButton;
 
   /// Accessibility announcement after broken clips are removed.
   ///
@@ -25911,12 +25923,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove broken clips?'**
   String get settingsStorageRemoveBrokenConfirmTitle;
-
-  /// Section header for the last-resort local-data reset on the Storage screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Repair install'**
-  String get settingsStorageRepairSectionTitle;
 
   /// Explains when to reach for the repair reset and what survives it.
   ///

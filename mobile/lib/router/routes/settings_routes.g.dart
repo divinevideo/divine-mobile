@@ -858,6 +858,20 @@ RouteBase get $storageManagementRouteData => GoRouteData.$route(
   name: 'storage-management',
   hasOverriddenOnExit: false,
   factory: $StorageManagementRouteData._fromState,
+  routes: [
+    GoRouteData.$route(
+      path: 'video-cache',
+      name: 'storage-video-cache',
+      hasOverriddenOnExit: false,
+      factory: $StorageVideoCacheRouteData._fromState,
+    ),
+    GoRouteData.$route(
+      path: 'fix-problems',
+      name: 'storage-fix-problems',
+      hasOverriddenOnExit: false,
+      factory: $StorageFixProblemsRouteData._fromState,
+    ),
+  ],
 );
 
 mixin $StorageManagementRouteData on GoRouteData {
@@ -869,6 +883,60 @@ mixin $StorageManagementRouteData on GoRouteData {
   @override
   String get location => GoRouteData.$location(
     '/storage-management',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $StorageVideoCacheRouteData on GoRouteData {
+  static StorageVideoCacheRouteData _fromState(GoRouterState state) =>
+      StorageVideoCacheRouteData(setting: state.uri.queryParameters['setting']);
+
+  StorageVideoCacheRouteData get _self => this as StorageVideoCacheRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/storage-management/video-cache',
+    queryParams: {if (_self.setting != null) 'setting': _self.setting},
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $StorageFixProblemsRouteData on GoRouteData {
+  static StorageFixProblemsRouteData _fromState(GoRouterState state) =>
+      StorageFixProblemsRouteData(
+        setting: state.uri.queryParameters['setting'],
+      );
+
+  StorageFixProblemsRouteData get _self => this as StorageFixProblemsRouteData;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/storage-management/fix-problems',
     queryParams: {if (_self.setting != null) 'setting': _self.setting},
   );
 

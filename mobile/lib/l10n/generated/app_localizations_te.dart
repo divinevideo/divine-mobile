@@ -15607,87 +15607,94 @@ class AppLocalizationsTe extends AppLocalizations {
   String get settingsStorageTitle => 'నిల్వ';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'కాష్ చేయబడిన మీడియా';
+  String get settingsStorageUsedByDivine => 'Divine ఉపయోగిస్తున్నది';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'కాష్ చేసిన ఫీడ్ వీడియోలు, థంబ్‌నెయిల్‌లు మరియు తాత్కాలిక రెండర్‌లు. వాటిని క్లియర్ చేయడం సురక్షితం - అవసరమైనప్పుడు అవి మళ్లీ డౌన్‌లోడ్ చేయబడతాయి లేదా పునరుత్పత్తి చేయబడతాయి.';
+  String get settingsStorageCacheLegend => 'కాష్';
+
+  @override
+  String get settingsStorageOtherLegend => 'ఇతర యాప్‌లు మరియు సిస్టమ్';
+
+  @override
+  String get settingsStorageFreeLegend => 'ఖాళీ స్థలం';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'స్థలాన్ని ఖాళీ చేయండి';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size ఖాళీ చేయండి';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size ఖాళీ చేయాలా?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'ఇది కాష్ చేసిన వీడియోలు, థంబ్‌నెయిల్‌లు మరియు ఏ క్లిప్ లేదా చిత్తుప్రతి ఇకపై ఉపయోగించని ఫైల్‌లను తొలగిస్తుంది. మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'ఖాళీ చేయండి';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size ఖాళీ చేయబడింది';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'వీడియో కాష్';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'మీరు చూసే వీడియోలు కొంతకాలం భద్రపరచబడతాయి, కాబట్టి తదుపరిసారి వెంటనే ప్రారంభమవుతాయి.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'ఆటోమేటిక్, గరిష్టంగా $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'గరిష్టంగా $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'సమస్యలను పరిష్కరించండి';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'మీ క్లిప్‌లను తనిఖీ చేయండి లేదా యాప్ డేటాను రీసెట్ చేయండి';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count క్లిప్‌లు ప్లే కావడం లేదు',
+      one: '$count క్లిప్ ప్లే కావడం లేదు',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.';
+
+  @override
+  String get settingsStorageChecking => 'తనిఖీ చేస్తోంది…';
 
   @override
   String get settingsStorageMeasuring => 'కొలుస్తోంది…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$sizeఉపయోగంలో ఉంది';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'కాష్‌ని క్లియర్ చేయండి';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'కాష్ చేసిన మీడియాను క్లియర్ చేయాలా?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'ఇది ఖాళీ చేస్తుంది $size. మీ క్లిప్ లైబ్రరీ ప్రభావితం కాలేదు.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'క్లియర్';
-
-  @override
-  String get settingsStorageCleared => 'కాష్ క్లియర్ చేయబడింది';
-
-  @override
   String get settingsStorageContentSectionTitle =>
       'మీ క్లిప్‌లు మరియు చిత్తుప్రతులు';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'మీరు చేసిన రికార్డింగ్‌లు, చిత్తుప్రతులు మరియు శబ్దాలు. కాష్ క్లియర్ చేయడం వీటిని ఎప్పుడూ తాకదు — ఇక్కడ స్థలం ఖాళీ చేయడానికి మీ లైబ్రరీ నుండి క్లిప్‌లను తొలగించండి.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'మిగిలిపోయిన ఫైల్‌లు లేవు';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count మిగిలిపోయిన ఫైల్‌లు, $size',
-      one: '$count మిగిలిపోయిన ఫైల్, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'మిగిలిపోయిన ఫైల్‌లను తీసివేయండి';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'మిగిలిపోయిన ఫైల్‌లను తీసివేయాలా?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని $count ఫైల్‌లను తొలగించి $size ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.',
-      one:
-          'ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని $count ఫైల్‌ను తొలగించి $size ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'మిగిలిపోయిన ఫైల్‌లు తీసివేయబడ్డాయి';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'క్లిప్ లైబ్రరీ';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15699,15 +15706,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'విరిగిన క్లిప్‌లు ఏవీ కనుగొనబడలేదు';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'విరిగిన క్లిప్‌లు కనుగొనబడ్డాయి: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton =>
-      'విరిగిన క్లిప్‌లను తొలగించండి';
 
   @override
   String get settingsStorageBrokenClipsRemoved =>
@@ -15750,9 +15748,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'విరిగిన క్లిప్‌లను తీసివేయాలా?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'రిపేర్ ఇన్‌స్టాల్';
 
   @override
   String get settingsStorageRepairDescription =>

@@ -15340,83 +15340,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsStorageTitle => 'Storage';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Cached media';
+  String get settingsStorageUsedByDivine => 'Used by Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Cached feed videos, thumbnails and temporary renders. Clearing them is safe — they\'re re-downloaded or regenerated when needed.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Other apps and system';
+
+  @override
+  String get settingsStorageFreeLegend => 'Free space';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Free up space';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Free up $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Your clips and drafts stay.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Free up $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'This removes cached videos, thumbnails and files no clip or draft uses anymore. Your clips and drafts stay.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Free up';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Freed up $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Video cache';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Videos you watch are kept for a while so they start right away next time.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatic, up to $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Up to $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Fix problems';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Check your clips or reset app data';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips can\'t be played',
+      one: '$count clip can\'t be played',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'The video file is missing. Tap to remove.';
+
+  @override
+  String get settingsStorageChecking => 'Checking…';
 
   @override
   String get settingsStorageMeasuring => 'Measuring…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size in use';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Clear cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Clear cached media?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'This frees up $size. Your clip library is not affected.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Clear';
-
-  @override
-  String get settingsStorageCleared => 'Cache cleared';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Your clips and drafts';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Recordings, drafts and sounds you made. Clearing the cache never touches these — delete clips from your library to free up space here.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'No leftover files';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count leftover files, $size',
-      one: '$count leftover file, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Remove leftover files';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Remove leftover files?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'This deletes $count files that no clip, draft or upload uses anymore, freeing up $size. This can\'t be undone.',
-      one:
-          'This deletes $count file that no clip, draft or upload uses anymore, freeing up $size. It can\'t be undone.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Leftover files removed';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Clip library';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15427,14 +15436,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'No broken clips found';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Broken clips found: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Remove broken clips';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Broken clips removed';
@@ -15474,9 +15475,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => 'Remove broken clips?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Repair install';
 
   @override
   String get settingsStorageRepairDescription =>

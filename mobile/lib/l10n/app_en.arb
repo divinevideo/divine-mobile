@@ -12676,105 +12676,128 @@
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
   },
-  "settingsStorageCacheSectionTitle": "Cached media",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
+  "settingsStorageUsedByDivine": "Used by Divine",
+  "@settingsStorageUsedByDivine": {
+    "description": "Caption above the total amount of phone storage the app uses, on the Storage settings screen."
   },
-  "settingsStorageCacheDescription": "Cached feed videos, thumbnails and temporary renders. Clearing them is safe — they're re-downloaded or regenerated when needed.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
+  "settingsStorageCacheLegend": "Cache",
+  "@settingsStorageCacheLegend": {
+    "description": "Legend label for the part of the storage bar that Free up space can clear: cached videos, thumbnails and leftover files."
+  },
+  "settingsStorageOtherLegend": "Other apps and system",
+  "@settingsStorageOtherLegend": {
+    "description": "Legend label for the part of the storage bar the rest of the phone uses: other apps and the operating system."
+  },
+  "settingsStorageFreeLegend": "Free space",
+  "@settingsStorageFreeLegend": {
+    "description": "Legend label for the empty part of the storage bar: the phone's free storage space."
+  },
+  "settingsStorageFreeUpSpace": "Free up space",
+  "@settingsStorageFreeUpSpace": {
+    "description": "Name of the action that clears the cache and leftover files. Shown on the button while nothing is measured yet, and in settings search."
+  },
+  "settingsStorageFreeUpButton": "Free up {size}",
+  "@settingsStorageFreeUpButton": {
+    "description": "Button that clears the cache and leftover files. {size} is how much it frees, like 2.3 GB.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageFreeUpHint": "Your clips and drafts stay.",
+  "@settingsStorageFreeUpHint": {
+    "description": "Reassurance under the Free up button that the user's own content is not touched."
+  },
+  "settingsStorageFreeUpConfirmTitle": "Free up {size}?",
+  "@settingsStorageFreeUpConfirmTitle": {
+    "description": "Title of the confirmation before freeing up space. {size} is how much it frees.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageFreeUpConfirmMessage": "This removes cached videos, thumbnails and files no clip or draft uses anymore. Your clips and drafts stay.",
+  "@settingsStorageFreeUpConfirmMessage": {
+    "description": "Body of the confirmation before freeing up space."
+  },
+  "settingsStorageFreeUpConfirmAction": "Free up",
+  "@settingsStorageFreeUpConfirmAction": {
+    "description": "Confirm button in the Free up space confirmation."
+  },
+  "settingsStorageFreedUp": "Freed up {size}",
+  "@settingsStorageFreedUp": {
+    "description": "Snackbar after freeing up space. {size} is how much was freed.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageVideoCacheTitle": "Video cache",
+  "@settingsStorageVideoCacheTitle": {
+    "description": "Row and screen title for the setting that limits how much space downloaded feed videos may use."
+  },
+  "settingsStorageVideoCacheDescription": "Videos you watch are kept for a while so they start right away next time.",
+  "@settingsStorageVideoCacheDescription": {
+    "description": "Short explanation at the top of the Video cache screen."
+  },
+  "settingsStorageVideoCacheAutomatic": "Automatic, up to {size}",
+  "@settingsStorageVideoCacheAutomatic": {
+    "description": "Subtitle of the Video cache row when the size is chosen automatically. {size} is the current limit.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageVideoCacheFixed": "Up to {size}",
+  "@settingsStorageVideoCacheFixed": {
+    "description": "Subtitle of the Video cache row when the user picked a fixed limit. {size} is that limit.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageFixProblemsTitle": "Fix problems",
+  "@settingsStorageFixProblemsTitle": {
+    "description": "Row and screen title for the troubleshooting tools: checking the clip library and resetting app data."
+  },
+  "settingsStorageFixProblemsSubtitle": "Check your clips or reset app data",
+  "@settingsStorageFixProblemsSubtitle": {
+    "description": "Subtitle of the Fix problems row on the Storage screen."
+  },
+  "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} clip can't be played} other{{count} clips can't be played}}",
+  "@settingsStorageBrokenClipsTitle": {
+    "description": "Warning row title when clips in the library have lost their video file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageBrokenClipsSubtitle": "The video file is missing. Tap to remove.",
+  "@settingsStorageBrokenClipsSubtitle": {
+    "description": "Subtitle of the warning row for clips that lost their video file. Tapping the row offers to remove them."
+  },
+  "settingsStorageChecking": "Checking…",
+  "@settingsStorageChecking": {
+    "description": "Shown while the clip library is being checked."
   },
   "settingsStorageMeasuring": "Measuring…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size} in use",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk a Storage section currently uses. Rendered once under 'Cached media' and once under 'Your clips and drafts'.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "Clear cache",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "Clear cached media?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "This frees up {size}. Your clip library is not affected.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "Clear",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "Cache cleared",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "Your clips and drafts",
   "@settingsStorageContentSectionTitle": {
     "description": "Section header on the Storage screen for the user's own recordings, drafts and sounds — the content the app cannot re-create."
-  },
-  "settingsStorageContentDescription": "Recordings, drafts and sounds you made. Clearing the cache never touches these — delete clips from your library to free up space here.",
-  "@settingsStorageContentDescription": {
-    "description": "Explains what the 'Your clips and drafts' size covers and how to reduce it."
-  },
-  "settingsStorageNoOrphanedFiles": "No leftover files",
-  "@settingsStorageNoOrphanedFiles": {
-    "description": "Shown when every media file on disk is still used by a clip, draft or upload."
-  },
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} leftover file, {size}} other{{count} leftover files, {size}}}",
-  "@settingsStorageOrphanedFilesFound": {
-    "description": "How many media files no clip, draft or upload uses anymore, and how much space they take. Example: '3 leftover files, 120 MB'.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String",
-        "example": "120 MB"
-      }
-    }
-  },
-  "settingsStorageRemoveOrphanedButton": "Remove leftover files",
-  "@settingsStorageRemoveOrphanedButton": {
-    "description": "Button that deletes the media files no clip, draft or upload uses anymore."
-  },
-  "settingsStorageRemoveOrphanedConfirmTitle": "Remove leftover files?",
-  "@settingsStorageRemoveOrphanedConfirmTitle": {
-    "description": "Title of the confirmation sheet before deleting leftover media files."
-  },
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{This deletes {count} file that no clip, draft or upload uses anymore, freeing up {size}. It can't be undone.} other{This deletes {count} files that no clip, draft or upload uses anymore, freeing up {size}. This can't be undone.}}",
-  "@settingsStorageRemoveOrphanedConfirmMessage": {
-    "description": "Body of the confirmation sheet before deleting leftover media files. Explains what is deleted, how much space it frees, and that it is permanent.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String",
-        "example": "120 MB"
-      }
-    }
-  },
-  "settingsStorageOrphanedFilesRemoved": "Leftover files removed",
-  "@settingsStorageOrphanedFilesRemoved": {
-    "description": "Accessibility announcement after the leftover media files are deleted."
-  },
-  "settingsStorageLibrarySectionTitle": "Clip library",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
   },
   "settingsStorageLibraryDescription": "Check for broken clips whose video file is missing.",
   "@settingsStorageLibraryDescription": {
@@ -12787,19 +12810,6 @@
   "settingsStorageLibraryHealthy": "No broken clips found",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "Broken clips found: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "Remove broken clips",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "Broken clips removed",
   "@settingsStorageBrokenClipsRemoved": {
@@ -12847,10 +12857,6 @@
   "settingsStorageRemoveBrokenConfirmTitle": "Remove broken clips?",
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
-  },
-  "settingsStorageRepairSectionTitle": "Repair install",
-  "@settingsStorageRepairSectionTitle": {
-    "description": "Section header for the last-resort local-data reset on the Storage screen."
   },
   "settingsStorageRepairDescription": "If the app keeps crashing or acting strange, resetting its local data usually fixes it. Your clips and drafts stay.",
   "@settingsStorageRepairDescription": {

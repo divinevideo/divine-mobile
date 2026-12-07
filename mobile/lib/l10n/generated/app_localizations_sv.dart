@@ -15276,84 +15276,92 @@ class AppLocalizationsSv extends AppLocalizations {
   String get settingsStorageTitle => 'Lagring';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Cachad media';
+  String get settingsStorageUsedByDivine => 'Används av Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Cachade flödesvideor, miniatyrer och tillfälliga renderingar. Att rensa dem är säkert – de laddas ner eller skapas igen vid behov.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Andra appar och system';
+
+  @override
+  String get settingsStorageFreeLegend => 'Ledigt utrymme';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Frigör utrymme';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Frigör $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Dina klipp och utkast finns kvar.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Frigöra $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Det här tar bort cachade videor, miniatyrer och filer som inget klipp eller utkast använder längre. Dina klipp och utkast finns kvar.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Frigör';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size frigjort';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Videocache';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Videor du tittar på sparas en stund så att de startar direkt nästa gång.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatiskt, upp till $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Upp till $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Åtgärda problem';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Kontrollera dina klipp eller återställ appdata';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count klipp kan inte spelas upp',
+      one: '$count klipp kan inte spelas upp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Videofilen saknas. Tryck för att ta bort.';
+
+  @override
+  String get settingsStorageChecking => 'Kontrollerar…';
 
   @override
   String get settingsStorageMeasuring => 'Beräknar…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size används';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Rensa cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Rensa cachad media?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Detta frigör $size. Ditt klippbibliotek påverkas inte.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Rensa';
-
-  @override
-  String get settingsStorageCleared => 'Cache rensad';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Dina klipp och utkast';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Inspelningar, utkast och ljud du har skapat. Att rensa cachen rör dem aldrig – radera klipp från ditt bibliotek för att frigöra plats här.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Inga kvarlämnade filer';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count kvarlämnade filer, $size',
-      one: '$count kvarlämnad fil, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Ta bort kvarlämnade filer';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Ta bort kvarlämnade filer?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Det raderar $count filer som inget klipp, utkast eller ingen uppladdning använder längre och frigör $size. Det går inte att ångra.',
-      one:
-          'Det raderar $count fil som inget klipp, utkast eller ingen uppladdning använder längre och frigör $size. Det går inte att ångra.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Kvarlämnade filer borttagna';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Klippbibliotek';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15364,14 +15372,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Inga trasiga klipp hittades';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Trasiga klipp hittade: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Ta bort trasiga klipp';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Trasiga klipp borttagna';
@@ -15406,9 +15406,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Ta bort trasiga klipp?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Reparera installationen';
 
   @override
   String get settingsStorageRepairDescription =>

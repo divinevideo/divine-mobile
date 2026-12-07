@@ -11,14 +11,6 @@ enum StorageCacheStatus {
   /// Size known and idle.
   ready,
 
-  /// A clear operation is running.
-  clearing,
-
-  /// A clear operation just finished. Idle like [ready], but distinct so the
-  /// UI can announce the clear to screen readers without inferring it from a
-  /// zero size (which also happens when an already-empty cache is loaded).
-  cleared,
-
   /// The last cache operation failed.
   failure,
 }
@@ -36,14 +28,24 @@ enum StorageContentStatus {
   /// Usage known and idle; see [StorageState.documentsUsage].
   ready,
 
-  /// The orphan sweep is running.
-  removing,
+  /// The last measurement failed.
+  failure,
+}
 
-  /// The sweep just finished. Idle like [ready], but distinct so the UI can
-  /// announce the result to screen readers.
-  removed,
+/// Lifecycle of "Free up space", which clears the caches and the leftover
+/// files nothing references in one go.
+enum StorageFreeUpStatus {
+  /// Nothing in flight.
+  idle,
 
-  /// The last measurement or sweep failed.
+  /// Clearing and re-measuring.
+  freeing,
+
+  /// Finished; see [StorageState.freedBytes]. Distinct from [idle] so the UI
+  /// can confirm the result once.
+  freed,
+
+  /// Clearing failed. The usage was still re-measured.
   failure,
 }
 
@@ -115,8 +117,11 @@ class StorageState extends Equatable {
     this.cacheUsage = CacheUsage.empty,
     this.videoCacheLimitBytes = kCacheLimitDefaultBytes,
     this.videoCacheLimitAutomatic = true,
+    this.deviceStorage,
     this.contentStatus = StorageContentStatus.initial,
     this.documentsUsage = DocumentsUsage.empty,
+    this.freeUpStatus = StorageFreeUpStatus.idle,
+    this.freedBytes = 0,
     this.libraryStatus = StorageLibraryStatus.idle,
     this.brokenClips = const [],
     this.recoveryStatus = StorageRecoveryStatus.idle,
@@ -142,6 +147,10 @@ class StorageState extends Equatable {
   /// the user fixed.
   final bool videoCacheLimitAutomatic;
 
+  /// The phone's capacity and free space, read with the caches, or null where
+  /// the platform does not report it. A failed later reading keeps this one.
+  final DeviceStorageSpace? deviceStorage;
+
   /// Whether automatic sizing has shrunk the video cache below its usual
   /// size because the disk is filling up.
   bool get videoCacheShrunkForLowSpace =>
@@ -154,6 +163,27 @@ class StorageState extends Equatable {
   /// The documents directory split into the user's content and the files
   /// nothing references any more.
   final DocumentsUsage documentsUsage;
+
+  /// Lifecycle of "Free up space".
+  final StorageFreeUpStatus freeUpStatus;
+
+  /// Bytes the last "Free up space" released.
+  final int freedBytes;
+
+  /// Whether both the caches and the documents directory have been measured,
+  /// successfully or not.
+  bool get usageMeasured =>
+      (cacheStatus == StorageCacheStatus.ready ||
+          cacheStatus == StorageCacheStatus.failure) &&
+      (contentStatus == StorageContentStatus.ready ||
+          contentStatus == StorageContentStatus.failure);
+
+  /// Everything the app keeps on disk that this screen accounts for: the
+  /// clearable caches plus the user's own content and leftover files.
+  int get totalUsageBytes => cacheSizeBytes + documentsUsage.totalBytes;
+
+  /// What "Free up space" can release: the caches and the leftover files.
+  int get reclaimableBytes => cacheSizeBytes + documentsUsage.orphanedBytes;
 
   /// Lifecycle of the clip-library audit section.
   final StorageLibraryStatus libraryStatus;
@@ -180,8 +210,11 @@ class StorageState extends Equatable {
     CacheUsage? cacheUsage,
     int? videoCacheLimitBytes,
     bool? videoCacheLimitAutomatic,
+    DeviceStorageSpace? deviceStorage,
     StorageContentStatus? contentStatus,
     DocumentsUsage? documentsUsage,
+    StorageFreeUpStatus? freeUpStatus,
+    int? freedBytes,
     StorageLibraryStatus? libraryStatus,
     List<DivineVideoClip>? brokenClips,
     StorageRecoveryStatus? recoveryStatus,
@@ -196,8 +229,11 @@ class StorageState extends Equatable {
       videoCacheLimitBytes: videoCacheLimitBytes ?? this.videoCacheLimitBytes,
       videoCacheLimitAutomatic:
           videoCacheLimitAutomatic ?? this.videoCacheLimitAutomatic,
+      deviceStorage: deviceStorage ?? this.deviceStorage,
       contentStatus: contentStatus ?? this.contentStatus,
       documentsUsage: documentsUsage ?? this.documentsUsage,
+      freeUpStatus: freeUpStatus ?? this.freeUpStatus,
+      freedBytes: freedBytes ?? this.freedBytes,
       libraryStatus: libraryStatus ?? this.libraryStatus,
       brokenClips: brokenClips ?? this.brokenClips,
       recoveryStatus: recoveryStatus ?? this.recoveryStatus,
@@ -215,8 +251,11 @@ class StorageState extends Equatable {
     cacheUsage,
     videoCacheLimitBytes,
     videoCacheLimitAutomatic,
+    deviceStorage,
     contentStatus,
     documentsUsage,
+    freeUpStatus,
+    freedBytes,
     libraryStatus,
     brokenClips,
     recoveryStatus,

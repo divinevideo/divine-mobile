@@ -15254,84 +15254,93 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsStorageTitle => 'اسٹوریج';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'کیش شدہ میڈیا';
+  String get settingsStorageUsedByDivine => 'Divine کا استعمال';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'کیش شدہ فیڈ ویڈیوز، تھمب نیلز اور عارضی رینڈرز۔ انہیں صاف کرنا محفوظ ہے — ضرورت پڑنے پر یہ دوبارہ ڈاؤن لوڈ یا بن جائیں گے۔';
+  String get settingsStorageCacheLegend => 'کیش';
+
+  @override
+  String get settingsStorageOtherLegend => 'دیگر ایپس اور سسٹم';
+
+  @override
+  String get settingsStorageFreeLegend => 'خالی جگہ';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'جگہ خالی کریں';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size خالی کریں';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size خالی کریں؟';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'یہ کیش شدہ ویڈیوز، تھمب نیلز اور وہ فائلیں حذف کر دے گا جو اب کوئی کلپ یا ڈرافٹ استعمال نہیں کرتا۔ آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'خالی کریں';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size خالی ہو گئی';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'ویڈیو کیش';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'آپ جو ویڈیوز دیکھتے ہیں وہ کچھ دیر کے لیے محفوظ رہتی ہیں تاکہ اگلی بار فوراً چلیں۔';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'خودکار، زیادہ سے زیادہ $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'زیادہ سے زیادہ $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'مسائل حل کریں';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'اپنی کلپس چیک کریں یا ایپ ڈیٹا ری سیٹ کریں';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count کلپس چل نہیں سکتیں',
+      one: '$count کلپ چل نہیں سکتی',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔';
+
+  @override
+  String get settingsStorageChecking => 'چیک ہو رہا ہے…';
 
   @override
   String get settingsStorageMeasuring => 'ناپا جا رہا ہے…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size استعمال میں';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'کیش صاف کریں';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'کیش شدہ میڈیا صاف کریں؟';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'اس سے $size جگہ خالی ہوگی۔ آپ کی کلپ لائبریری متاثر نہیں ہوگی۔';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'صاف کریں';
-
-  @override
-  String get settingsStorageCleared => 'کیش صاف ہو گئی';
-
-  @override
   String get settingsStorageContentSectionTitle => 'آپ کی کلپس اور ڈرافٹس';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'آپ کی بنائی ہوئی ریکارڈنگز، ڈرافٹس اور آوازیں۔ کیش صاف کرنے سے ان پر کوئی اثر نہیں پڑتا — یہاں جگہ خالی کرنے کے لیے اپنی لائبریری سے کلپس حذف کریں۔';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'کوئی بچی ہوئی فائل نہیں';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count بچی ہوئی فائلیں، $size',
-      one: '$count بچی ہوئی فائل، $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'بچی ہوئی فائلیں ہٹائیں';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'بچی ہوئی فائلیں ہٹائیں؟';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'اس سے $count فائلیں حذف ہو جائیں گی جنہیں اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور $size خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔',
-      one:
-          'اس سے $count فائل حذف ہو جائے گی جسے اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور $size خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'بچی ہوئی فائلیں ہٹا دی گئیں';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'کلپ لائبریری';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15342,14 +15351,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'کوئی ٹوٹی ہوئی کلپ نہیں ملی';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'ٹوٹی ہوئی کلپس ملی ہیں: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'ٹوٹی ہوئی کلپس ہٹائیں';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'ٹوٹی ہوئی کلپس ہٹا دی گئیں';
@@ -15384,9 +15385,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'ٹوٹی ہوئی کلپس ہٹائیں؟';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'انسٹالیشن کی مرمت';
 
   @override
   String get settingsStorageRepairDescription =>

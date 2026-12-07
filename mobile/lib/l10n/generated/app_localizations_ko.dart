@@ -14582,81 +14582,84 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsStorageTitle => '저장공간';
 
   @override
-  String get settingsStorageCacheSectionTitle => '캐시된 미디어';
+  String get settingsStorageUsedByDivine => 'Divine 사용량';
 
   @override
-  String get settingsStorageCacheDescription =>
-      '캐시된 피드 동영상, 썸네일, 임시 렌더입니다. 삭제해도 안전하며 필요할 때 다시 다운로드되거나 생성됩니다.';
+  String get settingsStorageCacheLegend => '캐시';
+
+  @override
+  String get settingsStorageOtherLegend => '다른 앱 및 시스템';
+
+  @override
+  String get settingsStorageFreeLegend => '사용 가능한 공간';
+
+  @override
+  String get settingsStorageFreeUpSpace => '공간 확보';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size 확보';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => '클립과 초안은 그대로 유지됩니다.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size 확보하시겠습니까?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      '캐시된 동영상, 썸네일, 그리고 더 이상 어떤 클립이나 초안에서도 사용하지 않는 파일을 삭제합니다. 클립과 초안은 그대로 유지됩니다.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => '확보';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size 확보됨';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => '동영상 캐시';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      '시청한 동영상은 잠시 저장되어 다음에 바로 재생됩니다.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return '자동, 최대 $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return '최대 $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => '문제 해결';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle => '클립 확인 또는 앱 데이터 초기화';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '재생할 수 없는 클립 $count개';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle => '동영상 파일이 없습니다. 탭하여 삭제하세요.';
+
+  @override
+  String get settingsStorageChecking => '확인 중…';
 
   @override
   String get settingsStorageMeasuring => '계산 중…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size 사용 중';
-  }
-
-  @override
-  String get settingsStorageClearButton => '캐시 지우기';
-
-  @override
-  String get settingsStorageClearConfirmTitle => '캐시된 미디어를 지울까요?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return '$size을(를) 확보합니다. 클립 라이브러리는 영향을 받지 않습니다.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => '지우기';
-
-  @override
-  String get settingsStorageCleared => '캐시를 지웠습니다';
-
-  @override
   String get settingsStorageContentSectionTitle => '내 클립과 초안';
-
-  @override
-  String get settingsStorageContentDescription =>
-      '직접 만든 녹화, 초안, 사운드예요. 캐시를 지워도 여기는 건드리지 않아요. 여기 공간을 비우려면 라이브러리에서 클립을 삭제하세요.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => '남은 파일 없음';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '남은 파일 $count개, $size',
-      one: '남은 파일 $count개, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => '남은 파일 제거';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => '남은 파일을 제거할까요?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '어떤 클립, 초안, 업로드도 더 이상 쓰지 않는 파일 $count개를 삭제하고 $size를 비워요. 되돌릴 수 없어요.',
-      one: '어떤 클립, 초안, 업로드도 더 이상 쓰지 않는 파일 $count개를 삭제하고 $size를 비워요. 되돌릴 수 없어요.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => '남은 파일을 제거했어요';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => '클립 라이브러리';
 
   @override
   String get settingsStorageLibraryDescription => '동영상 파일이 없는 손상된 클립을 확인합니다.';
@@ -14666,14 +14669,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => '손상된 클립이 없습니다';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return '발견된 손상된 클립: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => '손상된 클립 제거';
 
   @override
   String get settingsStorageBrokenClipsRemoved => '손상된 클립을 제거했습니다';
@@ -14706,9 +14701,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => '손상된 클립을 제거할까요?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => '설치 복구';
 
   @override
   String get settingsStorageRepairDescription =>

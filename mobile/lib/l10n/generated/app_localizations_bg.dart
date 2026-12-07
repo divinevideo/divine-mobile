@@ -15399,87 +15399,92 @@ class AppLocalizationsBg extends AppLocalizations {
   String get settingsStorageTitle => 'Хранилище';
 
   @override
-  String get settingsStorageCacheSectionTitle =>
-      'Кеширани мултимедийни файлове';
+  String get settingsStorageUsedByDivine => 'Използвано от Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Кеширани видеа от емисията, миниатюри и временни рендери. Изчистването им е безопасно – изтеглят се или се генерират отново при нужда.';
+  String get settingsStorageCacheLegend => 'Кеш';
+
+  @override
+  String get settingsStorageOtherLegend => 'Други приложения и система';
+
+  @override
+  String get settingsStorageFreeLegend => 'Свободно място';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Освободи място';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Освободи $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Твоите клипове и чернови остават.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Да се освободят $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Това изтрива кеширани видеа, миниатюри и файлове, които вече не се използват от клип или чернова. Твоите клипове и чернови остават.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Освободи';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Освободени $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Видео кеш';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Видеата, които гледаш, се пазят известно време, за да тръгват веднага следващия път.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Автоматично, до $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'До $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Отстраняване на проблеми';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Провери клиповете си или нулирай данните';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count клипа не могат да се пуснат',
+      one: '$count клип не може да се пусне',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Видеофайлът липсва. Докосни, за да го премахнеш.';
+
+  @override
+  String get settingsStorageChecking => 'Проверка…';
 
   @override
   String get settingsStorageMeasuring => 'Изчисляване…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size се използват';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Изчисти кеша';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'Да се изчистят ли кешираните файлове?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Това освобождава $size. Библиотеката ви с клипове не се засяга.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Изчисти';
-
-  @override
-  String get settingsStorageCleared => 'Кешът е изчистен';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Твоите клипове и чернови';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Записи, чернови и звуци, които си направил(а). Изчистването на кеша никога не ги пипа – изтрий клипове от библиотеката си, за да освободиш място тук.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Няма останали файлове';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count останали файла, $size',
-      one: '$count останал файл, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Премахни останалите файлове';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Да се премахнат ли останалите файлове?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Това изтрива $count файла, които вече не се използват от никой клип, чернова или качване, и освобождава $size. Не може да се отмени.',
-      one:
-          'Това изтрива $count файл, който вече не се използва от никой клип, чернова или качване, и освобождава $size. Не може да се отмени.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Останалите файлове са премахнати';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Библиотека с клипове';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15491,15 +15496,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'Не са намерени повредени клипове';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Намерени повредени клипове: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton =>
-      'Премахни повредените клипове';
 
   @override
   String get settingsStorageBrokenClipsRemoved =>
@@ -15535,9 +15531,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Премахване на повредените клипове?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Поправяне на инсталацията';
 
   @override
   String get settingsStorageRepairDescription =>

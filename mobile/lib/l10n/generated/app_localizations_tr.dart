@@ -15185,84 +15185,86 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsStorageTitle => 'Depolama';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Önbelleğe alınan medya';
+  String get settingsStorageUsedByDivine => 'Divine\'ın kullandığı';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Önbelleğe alınan akış videoları, küçük resimler ve geçici işlemeler. Bunları temizlemek güvenlidir – gerektiğinde yeniden indirilir veya oluşturulur.';
+  String get settingsStorageCacheLegend => 'Önbellek';
+
+  @override
+  String get settingsStorageOtherLegend => 'Diğer uygulamalar ve sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Boş alan';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Yer aç';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size boşalt';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Kliplerin ve taslakların kalır.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size boşaltılsın mı?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Bu işlem önbellekteki videoları, küçük resimleri ve artık hiçbir klibin ya da taslağın kullanmadığı dosyaları siler. Kliplerin ve taslakların kalır.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Boşalt';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size boşaltıldı';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Video önbelleği';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'İzlediğin videolar bir süre saklanır, böylece bir dahaki sefere hemen başlar.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Otomatik, en fazla $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'En fazla $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Sorunları gider';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Kliplerini kontrol et veya uygulama verilerini sıfırla';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count klip oynatılamıyor';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Video dosyası eksik. Kaldırmak için dokun.';
+
+  @override
+  String get settingsStorageChecking => 'Kontrol ediliyor…';
 
   @override
   String get settingsStorageMeasuring => 'Hesaplanıyor…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size kullanımda';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Önbelleği temizle';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'Önbelleğe alınan medya temizlensin mi?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Bu, $size yer açar. Klip kitaplığın etkilenmez.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Temizle';
-
-  @override
-  String get settingsStorageCleared => 'Önbellek temizlendi';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Kliplerin ve taslakların';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Yaptığın kayıtlar, taslaklar ve sesler. Önbelleği temizlemek bunlara hiç dokunmaz; burada yer açmak için kitaplığından klip sil.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Artık dosya yok';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count artık dosya, $size',
-      one: '$count artık dosya, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Artık dosyaları kaldır';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Artık dosyalar kaldırılsın mı?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Bu, hiçbir klibin, taslağın veya yüklemenin artık kullanmadığı $count dosyayı siler ve $size yer açar. Geri alınamaz.',
-      one:
-          'Bu, hiçbir klibin, taslağın veya yüklemenin artık kullanmadığı $count dosyayı siler ve $size yer açar. Geri alınamaz.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Artık dosyalar kaldırıldı';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Klip kitaplığı';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15273,14 +15275,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Bozuk klip bulunamadı';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Bulunan bozuk klipler: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Bozuk klipleri kaldır';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Bozuk klipler kaldırıldı';
@@ -15315,9 +15309,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Bozuk klipler kaldırılsın mı?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Kurulumu onar';
 
   @override
   String get settingsStorageRepairDescription =>

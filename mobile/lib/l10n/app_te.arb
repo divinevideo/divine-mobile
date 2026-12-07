@@ -8001,67 +8001,34 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "నిల్వ",
+  "settingsStorageUsedByDivine": "Divine ఉపయోగిస్తున్నది",
+  "settingsStorageCacheLegend": "కాష్",
+  "settingsStorageOtherLegend": "ఇతర యాప్‌లు మరియు సిస్టమ్",
+  "settingsStorageFreeLegend": "ఖాళీ స్థలం",
+  "settingsStorageFreeUpSpace": "స్థలాన్ని ఖాళీ చేయండి",
+  "settingsStorageFreeUpButton": "{size} ఖాళీ చేయండి",
+  "settingsStorageFreeUpHint": "మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.",
+  "settingsStorageFreeUpConfirmTitle": "{size} ఖాళీ చేయాలా?",
+  "settingsStorageFreeUpConfirmMessage": "ఇది కాష్ చేసిన వీడియోలు, థంబ్‌నెయిల్‌లు మరియు ఏ క్లిప్ లేదా చిత్తుప్రతి ఇకపై ఉపయోగించని ఫైల్‌లను తొలగిస్తుంది. మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.",
+  "settingsStorageFreeUpConfirmAction": "ఖాళీ చేయండి",
+  "settingsStorageFreedUp": "{size} ఖాళీ చేయబడింది",
+  "settingsStorageVideoCacheTitle": "వీడియో కాష్",
+  "settingsStorageVideoCacheDescription": "మీరు చూసే వీడియోలు కొంతకాలం భద్రపరచబడతాయి, కాబట్టి తదుపరిసారి వెంటనే ప్రారంభమవుతాయి.",
+  "settingsStorageVideoCacheAutomatic": "ఆటోమేటిక్, గరిష్టంగా {size}",
+  "settingsStorageVideoCacheFixed": "గరిష్టంగా {size}",
+  "settingsStorageFixProblemsTitle": "సమస్యలను పరిష్కరించండి",
+  "settingsStorageFixProblemsSubtitle": "మీ క్లిప్‌లను తనిఖీ చేయండి లేదా యాప్ డేటాను రీసెట్ చేయండి",
+  "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} క్లిప్ ప్లే కావడం లేదు} other{{count} క్లిప్‌లు ప్లే కావడం లేదు}}",
+  "settingsStorageBrokenClipsSubtitle": "వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.",
+  "settingsStorageChecking": "తనిఖీ చేస్తోంది…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "కాష్ చేయబడిన మీడియా",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "కాష్ చేసిన ఫీడ్ వీడియోలు, థంబ్‌నెయిల్‌లు మరియు తాత్కాలిక రెండర్‌లు. వాటిని క్లియర్ చేయడం సురక్షితం - అవసరమైనప్పుడు అవి మళ్లీ డౌన్‌లోడ్ చేయబడతాయి లేదా పునరుత్పత్తి చేయబడతాయి.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "కొలుస్తోంది…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size}ఉపయోగంలో ఉంది",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "కాష్‌ని క్లియర్ చేయండి",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "కాష్ చేసిన మీడియాను క్లియర్ చేయాలా?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "ఇది ఖాళీ చేస్తుంది {size}. మీ క్లిప్ లైబ్రరీ ప్రభావితం కాలేదు.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "క్లియర్",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "కాష్ క్లియర్ చేయబడింది",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "మీ క్లిప్‌లు మరియు చిత్తుప్రతులు",
-  "settingsStorageContentDescription": "మీరు చేసిన రికార్డింగ్‌లు, చిత్తుప్రతులు మరియు శబ్దాలు. కాష్ క్లియర్ చేయడం వీటిని ఎప్పుడూ తాకదు — ఇక్కడ స్థలం ఖాళీ చేయడానికి మీ లైబ్రరీ నుండి క్లిప్‌లను తొలగించండి.",
-  "settingsStorageNoOrphanedFiles": "మిగిలిపోయిన ఫైల్‌లు లేవు",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} మిగిలిపోయిన ఫైల్, {size}} other{{count} మిగిలిపోయిన ఫైల్‌లు, {size}}}",
-  "settingsStorageRemoveOrphanedButton": "మిగిలిపోయిన ఫైల్‌లను తీసివేయండి",
-  "settingsStorageRemoveOrphanedConfirmTitle": "మిగిలిపోయిన ఫైల్‌లను తీసివేయాలా?",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని {count} ఫైల్‌ను తొలగించి {size} ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.} other{ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని {count} ఫైల్‌లను తొలగించి {size} ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.}}",
-  "settingsStorageOrphanedFilesRemoved": "మిగిలిపోయిన ఫైల్‌లు తీసివేయబడ్డాయి",
-  "settingsStorageLibrarySectionTitle": "క్లిప్ లైబ్రరీ",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "వీడియో ఫైల్ తప్పిపోయిన విరిగిన క్లిప్‌ల కోసం తనిఖీ చేయండి.",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -8073,19 +8040,6 @@
   "settingsStorageLibraryHealthy": "విరిగిన క్లిప్‌లు ఏవీ కనుగొనబడలేదు",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "విరిగిన క్లిప్‌లు కనుగొనబడ్డాయి: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "విరిగిన క్లిప్‌లను తొలగించండి",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "విరిగిన క్లిప్‌లు తీసివేయబడ్డాయి",
   "@settingsStorageBrokenClipsRemoved": {
@@ -8115,10 +8069,6 @@
   "settingsStorageRemoveBrokenConfirmTitle": "విరిగిన క్లిప్‌లను తీసివేయాలా?",
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
-  },
-  "settingsStorageRepairSectionTitle": "రిపేర్ ఇన్‌స్టాల్",
-  "@settingsStorageRepairSectionTitle": {
-    "description": "Section header for the last-resort local-data reset on the Storage screen."
   },
   "settingsStorageRepairDescription": "యాప్ క్రాష్ అవుతూ ఉంటే లేదా వింతగా వ్యవహరిస్తుంటే, దాని స్థానిక డేటాను రీసెట్ చేయడం సాధారణంగా దాన్ని పరిష్కరిస్తుంది. మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.",
   "@settingsStorageRepairDescription": {

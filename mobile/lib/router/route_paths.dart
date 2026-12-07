@@ -113,6 +113,12 @@ abstract final class RoutePaths {
   static const settingsHelpAbout = '/settings/help-about';
   static const soundDetailBase = '/sound';
   static const storageManagement = '/storage-management';
+  static const storageFixProblems =
+      '$storageManagement/$storageFixProblemsSubpath';
+  static const storageFixProblemsSubpath = 'fix-problems';
+  static const storageVideoCache =
+      '$storageManagement/$storageVideoCacheSubpath';
+  static const storageVideoCacheSubpath = 'video-cache';
   static const subtitleEditor = '/subtitle-edit';
   static const accountStatus = '/settings/account-status';
   static const accountStatusSubpath = 'account-status';

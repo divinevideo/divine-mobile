@@ -15432,86 +15432,93 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsStorageTitle => 'Speicher';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Zwischenspeicher';
+  String get settingsStorageUsedByDivine => 'Von Divine belegt';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Gecachte Feed-Videos, Vorschaubilder und temporäre Renders. Löschen ist unbedenklich – sie werden bei Bedarf neu geladen oder neu erzeugt.';
+  String get settingsStorageCacheLegend => 'Zwischenspeicher';
+
+  @override
+  String get settingsStorageOtherLegend => 'Andere Apps und System';
+
+  @override
+  String get settingsStorageFreeLegend => 'Freier Speicher';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Speicher freigeben';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size freigeben';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Deine Clips und Entwürfe bleiben erhalten.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size freigeben?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Dabei werden zwischengespeicherte Videos, Vorschaubilder und Dateien gelöscht, die kein Clip und kein Entwurf mehr nutzt. Deine Clips und Entwürfe bleiben erhalten.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Freigeben';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size freigegeben';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Video-Cache';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Videos, die du anschaust, werden eine Weile gespeichert, damit sie beim nächsten Mal sofort starten.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatisch, bis zu $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Bis zu $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Probleme beheben';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Clips prüfen oder App-Daten zurücksetzen';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Clips können nicht abgespielt werden',
+      one: '$count Clip kann nicht abgespielt werden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Die Videodatei fehlt. Tippe zum Entfernen.';
+
+  @override
+  String get settingsStorageChecking => 'Wird geprüft…';
 
   @override
   String get settingsStorageMeasuring => 'Wird berechnet…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size belegt';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Zwischenspeicher leeren';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Zwischenspeicher leeren?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Das gibt $size frei. Deine Clip-Bibliothek bleibt unberührt.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Leeren';
-
-  @override
-  String get settingsStorageCleared => 'Zwischenspeicher geleert';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Deine Clips und Entwürfe';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Aufnahmen, Entwürfe und Sounds, die du erstellt hast. Cache leeren rührt sie nie an – lösche Clips aus deiner Bibliothek, um hier Platz zu schaffen.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles =>
-      'Keine übrig gebliebenen Dateien';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count übrig gebliebene Dateien, $size',
-      one: '$count übrig gebliebene Datei, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Übrig gebliebene Dateien entfernen';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Übrig gebliebene Dateien entfernen?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Das löscht $count Dateien, die kein Clip, Entwurf oder Upload mehr verwendet, und gibt $size frei. Das lässt sich nicht rückgängig machen.',
-      one:
-          'Das löscht $count Datei, die kein Clip, Entwurf oder Upload mehr verwendet, und gibt $size frei. Das lässt sich nicht rückgängig machen.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Übrig gebliebene Dateien entfernt';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Clip-Bibliothek';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15522,14 +15529,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Keine defekten Clips gefunden';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Defekte Clips gefunden: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Defekte Clips entfernen';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Defekte Clips entfernt';
@@ -15564,9 +15563,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Defekte Clips entfernen?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Installation reparieren';
 
   @override
   String get settingsStorageRepairDescription =>

@@ -28,7 +28,6 @@ profileVideoThumbnailLabel # ordinal: position in a grid
 relayDiagnosticConnectedRatio # ratio: "{connected}/{total}"
 relayDiagnosticEndpointSummary # ratio: "{ok}/{total} OK"
 rgbColorSemanticLabel # not a count: RGB channel values
-settingsStorageBrokenClipsFound # detached: colon form
 timeDaysAgo # unit: "{count}d" symbol
 timeHoursAgo # unit: "{count}h" symbol
 timeMinutesAgo # unit: "{count}m" symbol
