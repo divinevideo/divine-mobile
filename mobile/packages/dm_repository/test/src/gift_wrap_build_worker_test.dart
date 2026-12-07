@@ -9,6 +9,8 @@ import 'package:dm_repository/src/compute.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 
+import 'support/secret_key_scan.dart';
+
 void main() {
   Relay dummyRelay(String url) => RelayBase(url, RelayStatus(url));
 
@@ -186,7 +188,8 @@ void main() {
             ),
           );
 
-          final proof = results.single.notifyProof!;
+          final result = results.single;
+          final proof = result.notifyProof!;
           expect(
             proof.keys,
             unorderedEquals(
@@ -194,6 +197,23 @@ void main() {
             ),
           );
           expect(jsonEncode(proof), isNot(contains(senderPrivateKey)));
+          final wrap = Event.fromJson(result.giftWrap!);
+          final returned = jsonEncode([
+            result.giftWrap,
+            result.notifyProof,
+            result.notifyBody,
+            result.error,
+          ]);
+          expect(
+            holdsSecretKeyOf(returned, wrap.pubkey),
+            isFalse,
+            reason: "the wrap's ephemeral key signed the proof",
+          );
+          expect(
+            holdsSecretKeyOf(senderPrivateKey, getPublicKey(senderPrivateKey)),
+            isTrue,
+            reason: 'the scan finds a key it is shown',
+          );
         },
       );
     });

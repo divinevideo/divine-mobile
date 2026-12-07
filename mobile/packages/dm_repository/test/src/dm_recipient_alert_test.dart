@@ -24,6 +24,8 @@ import 'package:nostr_sdk/signer/isolate_decrypt_signer.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import 'support/secret_key_scan.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _FakeEvent extends Fake implements Event {}
@@ -1322,7 +1324,17 @@ void main() {
           kept.proofJson,
         ]) {
           expect(value, isNot(contains(_ownerKey)));
+          expect(
+            holdsSecretKeyOf(value, wrap.pubkey),
+            isFalse,
+            reason: "the wrap's ephemeral key signed the proof",
+          );
         }
+        expect(
+          holdsSecretKeyOf('"$_ownerKey"', owner),
+          isTrue,
+          reason: 'the scan finds a key it is shown',
+        );
         expect(
           queued.unconfirmedRecipientWrapJson,
           isNot(contains(peerTicket)),
