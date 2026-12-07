@@ -57,11 +57,29 @@
       "root": "mobile",
       "paths": [
         "mobile/lib/screens/apps/**",
-        "mobile/test/screens/apps/**"
+        "mobile/lib/blocs/app_detail/**",
+        "mobile/lib/blocs/apps_directory/**",
+        "mobile/lib/blocs/apps_permissions/**",
+        "mobile/lib/blocs/sandbox_route/**",
+        "mobile/lib/widgets/apps/**",
+        "mobile/lib/router/routes/apps_routes*.dart",
+        "mobile/lib/router/widgets/resolved_app_route_screen.dart",
+        "mobile/lib/services/web_iframe_nostr_bridge*.dart",
+        "mobile/lib/utils/nostr_apps_platform_support.dart",
+        "mobile/test/screens/apps/**",
+        "mobile/test/blocs/app_detail/**",
+        "mobile/test/blocs/apps_directory/**",
+        "mobile/test/blocs/apps_permissions/**",
+        "mobile/test/blocs/sandbox_route/**",
+        "mobile/test/widgets/apps/**",
+        "mobile/test/router/apps_sandbox_route_test.dart",
+        "mobile/test/router/routes/apps_routes_test.dart",
+        "mobile/test/services/web_iframe_nostr_bridge_test.dart",
+        "mobile/test/utils/nostr_apps_platform_support_test.dart"
       ],
       "kind": "unit",
       "timeoutMs": 300000,
-      "command": "flutter test --no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random test/screens/apps"
+      "command": "flutter test --no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random test/screens/apps test/blocs/app_detail test/blocs/apps_directory test/blocs/apps_permissions test/blocs/sandbox_route test/widgets/apps test/router/apps_sandbox_route_test.dart test/router/routes/apps_routes_test.dart test/services/web_iframe_nostr_bridge_test.dart test/utils/nostr_apps_platform_support_test.dart"
     },
     {
       "name": "mobile-l10n-test",
