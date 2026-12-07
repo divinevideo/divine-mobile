@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:media_cache/media_cache.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -29,6 +30,8 @@ void main() {
       List<YearInReviewRenderClip> clips, {
       bool includeStats = true,
       String rankingLabel = 'Top 10 by likes',
+      String clipsUnavailableLabel =
+          'Some videos were unavailable and left out.',
       void Function(int)? onOmittedClips,
     }) {
       return YearInReviewRenderRequest(
@@ -37,7 +40,7 @@ void main() {
         creatorName: 'Jamie Rivers',
         creatorIdentifier: '@jamierivers',
         rankingLabel: rankingLabel,
-        clipsUnavailableLabel: 'Some videos were unavailable and left out.',
+        clipsUnavailableLabel: clipsUnavailableLabel,
         stats: includeStats
             ? const [
                 YearInReviewRenderStat(value: '24', label: 'Divines posted'),
@@ -60,6 +63,14 @@ void main() {
         title: 'No. $rank',
         includeAudio: includeAudio,
       );
+    }
+
+    /// Renders [recap] on a fresh editor and returns its cover frame bytes.
+    Future<List<int>> coverOf(YearInReviewRenderRequest recap) async {
+      final recorder = _RecordingEditor();
+      ProVideoEditor.instance = recorder;
+      await renderer.render(recap);
+      return recorder.cards.first.frames.first.image.byteArray!;
     }
 
     setUp(() async {
@@ -288,7 +299,145 @@ void main() {
       expect(omissions, isEmpty);
       expect(await temporary.list().toList(), isEmpty);
     });
+
+    group('cover', () {
+      test('names the unavailable highlights when some are left out', () async {
+        renderer = YearInReviewRenderer(
+          temporaryDirectory: () async => temporary,
+          createDownloader: () => HttpCancellableDownloader(
+            MockClient((request) async {
+              final path = request.url.path;
+              return path == '/2.mp4'
+                  ? http.Response('expired', 404)
+                  : http.Response(path, 200);
+            }),
+          ),
+        );
+        final partial = [clip(2), clip(1)];
+
+        final first = await coverOf(request(partial));
+        final second = await coverOf(
+          request(partial, clipsUnavailableLabel: 'One video is missing.'),
+        );
+
+        expect(second, isNot(orderedEquals(first)));
+      });
+
+      test('shows the ranking when every highlight is present', () async {
+        final complete = [clip(2), clip(1)];
+
+        final first = await coverOf(request(complete));
+        final second = await coverOf(
+          request(complete, rankingLabel: 'Top 2 by likes'),
+        );
+
+        expect(second, isNot(orderedEquals(first)));
+      });
+    });
+
+    test('plays a long highlight for the feed duration only', () async {
+      editor.sourceDuration = const Duration(seconds: 30);
+
+      await renderer.render(request([clip(1)]));
+
+      const intro = Duration(seconds: 15);
+      const outro = Duration(seconds: 4);
+      const highlight = AppConstants.maxFeedPlaybackDuration;
+      final task = editor.tasks.single;
+      expect(task.composition!.layers.single.clips[1].endTime, highlight);
+      expect(task.imageLayers!.single.endTime, intro + highlight);
+      expect(task.endTime, intro + highlight + outro);
+    });
+
+    test('cancels a source download and removes partial files', () async {
+      final downloader = _StalledDownloader();
+      renderer = YearInReviewRenderer(
+        temporaryDirectory: () async => temporary,
+        createDownloader: () => downloader,
+      );
+      final rendering = renderer.render(request([clip(1)]));
+      final failed = expectLater(
+        rendering,
+        throwsA(isA<RenderCanceledException>()),
+      );
+      await downloader.started.future;
+      expect(await temporary.list(recursive: true).toList(), isNotEmpty);
+
+      await renderer.cancel();
+
+      await failed;
+      expect(editor.cards, isEmpty);
+      expect(await temporary.list().toList(), isEmpty);
+    });
+
+    test('rejects a second export while one is running', () async {
+      editor.holdRender = true;
+      final running = renderer.render(request([clip(1)]));
+      final cancelled = expectLater(
+        running,
+        throwsA(isA<RenderCanceledException>()),
+      );
+      await editor.started.future;
+
+      await expectLater(
+        renderer.render(request([clip(2)])),
+        throwsA(
+          isA<YearInReviewRenderException>().having(
+            (failure) => failure.reason,
+            'reason',
+            YearInReviewRenderFailure.invalidRequest,
+          ),
+        ),
+      );
+
+      await renderer.cancel();
+      await cancelled;
+    });
   });
+}
+
+/// A downloader whose one download writes a partial file and then waits until
+/// it is cancelled.
+class _StalledDownloader implements CancellableDownloader {
+  final started = Completer<void>();
+  _StalledDownload? _active;
+
+  @override
+  CancellableDownload download({
+    required String url,
+    required File targetFile,
+    Map<String, String>? headers,
+  }) {
+    targetFile.writeAsBytesSync([0, 1, 2]);
+    started.complete();
+    return _active = _StalledDownload();
+  }
+
+  @override
+  void cancelActiveDownloads() => _active?.cancel();
+
+  @override
+  Future<void> close() async => _active?.cancel();
+}
+
+class _StalledDownload extends CancellableDownload {
+  final _result = Completer<CancellableDownloadResult>();
+
+  @override
+  Future<CancellableDownloadResult> get result => _result.future;
+
+  @override
+  Stream<int> get progressBytes => const Stream.empty();
+
+  @override
+  bool get isCancelled => _result.isCompleted;
+
+  @override
+  void cancel() {
+    if (!_result.isCompleted) {
+      _result.complete(const CancellableDownloadResult(file: null));
+    }
+  }
 }
 
 class _RecordingEditor extends ProVideoEditor {
@@ -298,6 +447,7 @@ class _RecordingEditor extends ProVideoEditor {
   final started = Completer<void>();
   final cancelled = Completer<void>();
   bool holdRender = false;
+  Duration sourceDuration = const Duration(seconds: 6);
   int soundtrackBytes = 0;
   ({String file, String code})? metadataFailure;
 
@@ -318,7 +468,7 @@ class _RecordingEditor extends ProVideoEditor {
       duration: switch (name) {
         'intro.mp4' => const Duration(seconds: 15),
         'outro.mp4' => const Duration(seconds: 4),
-        _ => const Duration(seconds: 6),
+        _ => sourceDuration,
       },
       extension: 'mp4',
       fileSize: 1,
