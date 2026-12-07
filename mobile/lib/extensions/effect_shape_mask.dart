@@ -304,12 +304,11 @@ List<({Duration from, LayerShapeMask mask})> previewEffectMaskPieces(
               videoAspectRatio: clip.videoAspectRatio,
             ),
           final clip => _onMovingClip(
-            mask,
+            timed,
             clip: clip,
             clips: clips,
             from: stretch.from,
             to: stretch.to,
-            start: start,
             playerStart: playerStart,
             toPlayer: toPlayer,
             inClipFrame: inClipFrame,
@@ -319,16 +318,19 @@ List<({Duration from, LayerShapeMask mask})> previewEffectMaskPieces(
   ];
 }
 
-/// [mask] on [clip], whose keyframes move it, from [from] to [to] on the
+/// [mask], its keyframes already counted from [playerStart] on the player's
+/// timeline, on [clip], whose keyframes move it, from [from] to [to] on the
 /// editor timeline: taken every [_movingClipMaskStep], each time in the clip's
 /// full frame and moved back by the motion of the frame shown then.
+///
+/// The mask is taken on the player's clock, as every other piece and the
+/// export animate it, so it does not jump where an overlap changes the pace.
 LayerShapeMask _onMovingClip(
   LayerShapeMask mask, {
   required DivineVideoClip clip,
   required List<DivineVideoClip> clips,
   required Duration from,
   required Duration to,
-  required Duration start,
   required Duration playerStart,
   required Duration Function(Duration editorTime) toPlayer,
   required LayerShapeMask Function(LayerShapeMask, DivineVideoClip) inClipFrame,
@@ -342,7 +344,7 @@ LayerShapeMask _onMovingClip(
     for (final time in times)
       if (clipFrameAtTimelinePosition(clips, time) case final frame?)
         if (inClipFrame(
-              mask.atKeyframeTime(time - start),
+              mask.atKeyframeTime(toPlayer(time) - playerStart),
               clip,
             ).undoingClipMotion(
               clip.motionAt(frame.sourceTime),

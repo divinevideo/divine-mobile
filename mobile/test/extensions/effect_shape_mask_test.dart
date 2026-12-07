@@ -26,6 +26,8 @@ DivineVideoClip _clip(
 
 Duration _same(Duration time) => time;
 
+const _halfSecond = Duration(milliseconds: 500);
+
 /// Where [motion] shows the point at [center], in fractions of a frame of
 /// [aspectRatio].
 Offset _shownAt(Offset center, ClipMotion motion, double aspectRatio) {
@@ -369,6 +371,55 @@ void main() {
         expect(sample.size.width, closeTo(0.2 / motion.scale, 1e-9));
       }
       expect(samples.last.time, const Duration(microseconds: 999999));
+    });
+
+    test('animates the mask on a moving clip on the player clock, as the '
+        'export and a rendered transition do', () {
+      const keyframes = [
+        SegmentKeyframe(time: Duration.zero),
+        SegmentKeyframe(time: Duration(seconds: 2), offset: Offset(0.2, 0)),
+      ];
+      final moving = _clip('moving', keyframes: keyframes);
+      const animated = LayerShapeMask(
+        shape: LayerShapeMaskShape.ellipse,
+        size: Size(0.2, 0.2),
+        keyframes: [
+          LayerShapeMaskKeyframe(time: Duration.zero, center: Offset(0.2, 0.5)),
+          LayerShapeMaskKeyframe(
+            time: Duration(seconds: 1),
+            center: Offset(0.8, 0.5),
+          ),
+        ],
+      );
+      // An overlap after half a second plays the editor timeline at half
+      // pace, so the mask's last keyframe lands at 0.75 s on the player.
+      Duration toPlayer(Duration time) =>
+          time <= _halfSecond ? time : _halfSecond + (time - _halfSecond) ~/ 2;
+
+      final pieces = previewEffectMaskPieces(
+        animated,
+        start: Duration.zero,
+        end: const Duration(seconds: 1),
+        playerStart: Duration.zero,
+        clips: [moving],
+        seams: const [],
+        toPlayer: toPlayer,
+      );
+
+      final onPlayer = animated.retimedOnto(
+        editorStart: Duration.zero,
+        renderedStart: Duration.zero,
+        toRendered: toPlayer,
+      );
+      final samples = pieces.single.mask.keyframes;
+      final atHalf = samples.firstWhere(
+        (sample) => sample.time >= _halfSecond,
+      );
+      final motion = moving.motionAt(atHalf.time * 2 - _halfSecond);
+      final shown = _shownAt(atHalf.center, motion, 9 / 16);
+      final expected = onPlayer.atKeyframeTime(atHalf.time).center;
+      expect(shown.dx, closeTo(expected.dx, 1e-9));
+      expect(shown.dy, closeTo(expected.dy, 1e-9));
     });
   });
 }

@@ -2265,7 +2265,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// and `adjustVideoEffectsOf`); while the Adjust editor is open its sliders
   /// stand in for them.
   ///
-  /// An effect limited to a shape brings it along (see [_frameEffectMask]).
+  /// An effect limited to a shape brings it along (see [_frameEffectMaskPieces]).
   void _syncFrameEffects() {
     final player = _videoPlayer;
     if (player == null || !mounted) return;
