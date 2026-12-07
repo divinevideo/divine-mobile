@@ -48,17 +48,30 @@ class _YearInReviewPreviewState extends State<YearInReviewPreview> {
   }
 
   Future<void> _prepare() async {
-    final previous = _controller;
-    _controller = null;
-    await previous?.dispose();
-    if (!mounted) return;
-    final controller = _controller = DivineVideoPlayerController(
-      useTexture: true,
-      debugLabel: 'year_in_review_preview',
-    );
-    await controller.initialize();
-    if (!mounted) return;
-    await controller.setSource(VideoClip.file(widget.file.path));
+    try {
+      final previous = _controller;
+      _controller = null;
+      await previous?.dispose();
+      if (!mounted) return;
+      final controller = _controller = DivineVideoPlayerController(
+        useTexture: true,
+        debugLabel: 'year_in_review_preview',
+      );
+      await controller.initialize();
+      if (!mounted) return;
+      await controller.setSource(VideoClip.file(widget.file.path));
+    } catch (error, stackTrace) {
+      // Player errors can carry the private file path, so only the type is
+      // recorded. The Retry button below shows the failure.
+      Log.warning(
+        'Recap preview could not load',
+        name: 'YearInReviewPreview',
+        category: LogCategory.video,
+        error: error.runtimeType,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
   }
 
   void _pause() {
