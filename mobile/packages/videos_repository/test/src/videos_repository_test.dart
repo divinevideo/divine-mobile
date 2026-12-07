@@ -6102,6 +6102,45 @@ void main() {
             );
           });
 
+          test(
+            'reads an API-only list from Funnelcake alone',
+            () async {
+              final api = availableApi();
+              answerApi(api, (_) async => [statsFor(1)]);
+              when(
+                () => mockNostrClient.queryEvents(any()),
+              ).thenAnswer((_) async => [relayVideo(2)]);
+
+              final emissions = await repositoryWith(api).watchVideosForList(
+                [videoIdFor(1), videoIdFor(2), '34236:${authorFor(3)}:d-3'],
+                apiOnly: true,
+              ).toList();
+
+              expect(emissions, hasLength(1));
+              expect(
+                emissions.single.map((video) => video.id),
+                equals([videoIdFor(1)]),
+              );
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+              verifyNever(() => mockNostrClient.readEvents(any()));
+            },
+          );
+
+          test(
+            'returns nothing for an API-only list when Funnelcake fails',
+            () async {
+              final api = availableApi();
+              answerApi(api, (_) async => throw Exception('down'));
+
+              final videos = await repositoryWith(
+                api,
+              ).getVideosForList([videoIdFor(1)], apiOnly: true);
+
+              expect(videos, isEmpty);
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
           test('keeps a relay-only list away from Funnelcake', () async {
             final api = availableApi();
             final author = authorFor(9);
