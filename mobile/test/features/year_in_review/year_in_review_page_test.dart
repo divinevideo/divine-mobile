@@ -189,7 +189,7 @@ void main() {
   group(YearInReviewView, () {
     group('render request', () {
       testWidgets(
-        'keeps original and credited audio, and mutes uncredited references',
+        'keeps original, credited and Nostr-sound audio, mutes unlinkable sounds',
         (tester) async {
           final plain = _video(1);
           final referencesSound = _video(2, audioEventId: 'e' * 64);
@@ -229,7 +229,7 @@ void main() {
             },
             equals({
               plain.videoUrl: true,
-              referencesSound.videoUrl: false,
+              referencesSound.videoUrl: true,
               referencesBundled.videoUrl: false,
               creditsSound.videoUrl: true,
             }),
@@ -238,6 +238,10 @@ void main() {
             credit,
             'nostr:${Nip19.encodeNoteId('d' * 64)}',
           ]);
+          expect(clips[referencesSound.videoUrl]!.soundCredits, [
+            'nostr:${Nip19.encodeNoteId('e' * 64)}',
+          ]);
+          expect(clips[referencesBundled.videoUrl]!.soundCredits, isEmpty);
           expect(clips[plain.videoUrl]!.soundCredits, isEmpty);
         },
       );
