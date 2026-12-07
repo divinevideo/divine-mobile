@@ -16433,7 +16433,7 @@
   "yearInReviewTopVideos": "{count, plural, one{Top {count} by likes} other{Top {count} by likes}}",
   "yearInReviewTagline": "2016 called. The loops are back.",
   "@yearInReviewTopVideos": {
-    "description": "Heading for the creator’s highest-liked recap videos.",
+    "description": "Heading above the creator’s videos ranked by likes, also drawn on the cover of the exported video. {count} is how many ranked videos follow (1 to 10).",
     "placeholders": {
       "count": {
         "type": "int",
@@ -16452,6 +16452,7 @@
   "yearInReviewPosts": "Divines posted",
   "yearInReviewViewersSince": "Unique viewers since {date}",
   "@yearInReviewThrough": {
+    "description": "Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.",
     "placeholders": {
       "date": {
         "type": "String"
@@ -16459,6 +16460,7 @@
     }
   },
   "@yearInReviewViewersSince": {
+    "description": "Label under the unique-viewer count on a stat card of the exported video, used when viewer tracking began after January 1. {date} is a localized medium date.",
     "placeholders": {
       "date": {
         "type": "String"
