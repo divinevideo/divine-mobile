@@ -2624,10 +2624,12 @@ class DmPushTicketHandoffs extends Table {
   IntColumn get capableAt => integer().nullable().named('capable_at')();
 
   /// Unix seconds since when the contact's tickets wait to be revoked unless
-  /// they still qualify: their conversation was removed while the follow
-  /// list could not tell whether the account follows them. Checked again
-  /// whenever the list settles, and cleared once it can be told. `null`
-  /// when nothing waits.
+  /// they still qualify. An unfollow, a follow that rolled back, a removed
+  /// conversation or the unfollow sweep asked, and it could not be told: the
+  /// block list was not known, the follow list was not settled, or a text
+  /// message to the contact was still being sent. The earliest time is kept.
+  /// Checked again whenever one of those changes, and cleared once it can be
+  /// told. `null` when nothing waits.
   IntColumn get revocationCheckSince =>
       integer().nullable().named('revocation_check_since')();
 
@@ -2642,8 +2644,12 @@ class DmPushTicketHandoffs extends Table {
 /// A credential. [requestBody] carries the push ticket the recipient gave
 /// this account, and [proofJson] is a NIP-98 proof the wrap's ephemeral key
 /// signed, which authorizes the request until the relay's proof age runs out.
-/// Neither may reach a log, analytics or a crash report. The database file is
-/// encrypted on device, as it is for the tickets in [DmPushTicketEntries].
+/// Neither may reach a log, analytics or a crash report. Like the tickets in
+/// [DmPushTicketEntries], both are plain column values, covered only by the
+/// database file's at-rest encryption. Native platforms encrypt that file,
+/// except on a launch whose move of an older plaintext file to encryption
+/// failed and waits for the next launch. A web or test database is not
+/// encrypted.
 ///
 /// A row is written when a recipient wrap that carries a proof is kept for a
 /// retry, when the Divine relay acknowledges that wrap, and in the transaction
@@ -2699,7 +2705,9 @@ class DmNotifyRequests extends Table {
   /// Unix seconds until which a watch for the Divine relay's `OK` may still
   /// be running for this wrap, possibly in another repository instance. A
   /// delivered request without an ACK is not discarded before then, unless
-  /// this process saw its watch end. `null` for rows from before the column.
+  /// this process saw its watch end. `null`, which counts as a watch that
+  /// has ended, is left only on a row a development build stored before the
+  /// column existed: every request the repository stores sets it.
   IntColumn get ackWatchUntil =>
       integer().nullable().named('ack_watch_until')();
 

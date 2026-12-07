@@ -26206,10 +26206,12 @@ class DmPushTicketHandoffRow extends DataClass
   final int? capableAt;
 
   /// Unix seconds since when the contact's tickets wait to be revoked unless
-  /// they still qualify: their conversation was removed while the follow
-  /// list could not tell whether the account follows them. Checked again
-  /// whenever the list settles, and cleared once it can be told. `null`
-  /// when nothing waits.
+  /// they still qualify. An unfollow, a follow that rolled back, a removed
+  /// conversation or the unfollow sweep asked, and it could not be told: the
+  /// block list was not known, the follow list was not settled, or a text
+  /// message to the contact was still being sent. The earliest time is kept.
+  /// Checked again whenever one of those changes, and cleared once it can be
+  /// told. `null` when nothing waits.
   final int? revocationCheckSince;
   const DmPushTicketHandoffRow({
     required this.ownerPubkey,
@@ -26868,7 +26870,9 @@ class DmNotifyRequestRow extends DataClass
   /// Unix seconds until which a watch for the Divine relay's `OK` may still
   /// be running for this wrap, possibly in another repository instance. A
   /// delivered request without an ACK is not discarded before then, unless
-  /// this process saw its watch end. `null` for rows from before the column.
+  /// this process saw its watch end. `null`, which counts as a watch that
+  /// has ended, is left only on a row a development build stored before the
+  /// column existed: every request the repository stores sets it.
   final int? ackWatchUntil;
   const DmNotifyRequestRow({
     required this.ownerPubkey,

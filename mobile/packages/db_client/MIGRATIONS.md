@@ -721,7 +721,9 @@ request a sender posts so the Divine relay alerts the recipient of one outgoing
 gift wrap, keyed by owner and wrap id. Each row keeps the exact request body
 and the NIP-98 proof the wrap's ephemeral key signed, the queued DM it was built
 for, whether the delivery was finalized and the relay acknowledged the wrap, the
-attempt count, and an expiry inside the relay's proof lifetime. The rows are
+attempt count, an expiry inside the relay's proof lifetime, and
+`ack_watch_until`: the time until which a watch for that acknowledgment may
+still be running, possibly in another repository instance. The rows are
 credentials, deleted on expiry by the startup cleanup and with an account's push
 tickets. The table is created by the same upgrade step, is in the `beforeOpen`
 repair probe, and is dropped by salvage: losing it costs alerts, never messages.
@@ -732,7 +734,18 @@ contact. Each row keeps the hash of the ticket handed over (never the ticket),
 when the last handoff was queued, which the daily limit counts, when the first
 handoff of that ticket was queued, the earliest time it reached the contact on
 any device, how often it was sent again, when a message from the contact
-first carried a ticket, and since when a revocation check waits for a settled
-follow list. It is created by the same upgrade step, is in
+first carried a ticket, and since when a revocation check of the contact has
+waited. An unfollow, a follow that rolled back, a removed conversation or the
+unfollow sweep leaves one waiting while the block list is not known, the
+follow list is not settled, or a text message to the contact is still being
+sent. It is created by the same upgrade step, is in
 the `beforeOpen` repair probe, is cleared with an account's push tickets, and is
 kept by salvage: it holds hashes and waiting revocation checks, never a ticket.
+
+Development builds of version 42 created some of these tables in earlier shapes
+under the same version number, so opening an existing v42 database, or
+upgrading one an older app lowered to v41, runs `_migrateDmNotifyBinding`. It
+adds `ack_watch_until` to a `dm_notify_requests` table created without it.
+When `dm_push_tickets` has no `notify_url`, it also deletes every stored alert
+request and adds that column, in one transaction: those requests were built
+before tickets were bound to an alert endpoint.
