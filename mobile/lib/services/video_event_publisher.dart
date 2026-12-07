@@ -527,9 +527,22 @@ class VideoEventPublisher {
 
       // A scheduled post never reuses a cached event: its id is bound to the
       // chosen time, and the cached one would be a different post.
-      final reusedEvent = scheduledAt == null
-          ? await _loadRetryableSignedEvent(upload, videoKind)
+      final cachedId = upload.nostrEventId;
+      final cached = scheduledAt == null && cachedId != null
+          ? _personalEventCache?.getEventById(cachedId)
           : null;
+      final canReuse =
+          cached != null &&
+          cached.kind == videoKind &&
+          (!isNormalVideo ||
+              matchesNormalVideoRetry(
+                cached,
+                upload: upload,
+                contentWarning: contentWarning,
+              )) &&
+          await Nip89ClientTag.wantsClientTag(videoKind) ==
+              Nip89ClientTag.hasClientTag(cached.tags);
+      final reusedEvent = canReuse ? cached : null;
 
       if (replyContext != null) {
         addVideoReplyTags(tags, replyContext, addReplyToFeed: addReplyToFeed);
@@ -717,11 +730,19 @@ class VideoEventPublisher {
           _proofModeTagger.clearDeviceAttestationTags(tags, proof: proof);
         }
 
+        final replacementCreatedAt =
+            isNormalVideo &&
+                cached != null &&
+                cached.kind == videoKind &&
+                cached.pubkey == upload.nostrPubkey &&
+                cached.dTagValue == dTag
+            ? nextReplacementCreatedAtAfter(cached.createdAt)
+            : null;
         event = await authService.createAndSignEvent(
           kind: videoKind,
           content: content,
           tags: tags,
-          createdAt: scheduledCreatedAt,
+          createdAt: scheduledCreatedAt ?? replacementCreatedAt,
         );
       }
       signWatch.stop();
@@ -1086,55 +1107,6 @@ class VideoEventPublisher {
     return auth != null &&
         auth.isAuthenticated &&
         auth.currentPublicKeyHex == upload.nostrPubkey;
-  }
-
-  /// The signed event a failed attempt left for [upload], or `null` when
-  /// there is none or it was signed under the other attribution setting.
-  Future<Event?> _loadRetryableSignedEvent(
-    PendingUpload upload,
-    int videoKind,
-  ) async {
-    final cachedEventId = upload.nostrEventId;
-    if (cachedEventId == null || cachedEventId.isEmpty) {
-      return null;
-    }
-
-    final cachedEvent = _personalEventCache?.getEventById(cachedEventId);
-    if (cachedEvent == null) {
-      Log.warning(
-        'Stored retry event $cachedEventId was missing from personal cache',
-        name: _logName,
-        category: LogCategory.video,
-      );
-    } else if (cachedEvent.kind == videoKind &&
-        await _signedUnderCurrentAttribution(cachedEvent)) {
-      Log.info(
-        'Reusing cached signed video event for retry: ${cachedEvent.id}',
-        name: _logName,
-        category: LogCategory.video,
-      );
-      return cachedEvent;
-    }
-    return null;
-  }
-
-  /// Whether [cached] was signed under the client-attribution setting in
-  /// force now. Reuse skips signing, and nothing after signing may add or
-  /// remove the NIP-89 `client` tag (#8173), so an event signed under the
-  /// other setting is not reused and the retry signs afresh (#8176).
-  Future<bool> _signedUnderCurrentAttribution(Event cached) async {
-    final wantsTag = await Nip89ClientTag.wantsClientTag(cached.kind);
-    final matches = wantsTag == Nip89ClientTag.hasClientTag(cached.tags);
-    if (!matches) {
-      Log.info(
-        'Discarding cached signed video event ${cached.id}: client '
-        'attribution is now ${wantsTag ? 'on' : 'off'} but it was signed '
-        '${wantsTag ? 'without' : 'with'} the client tag; signing afresh',
-        name: _logName,
-        category: LogCategory.video,
-      );
-    }
-    return matches;
   }
 
   Future<void> _persistRetryableSignedEvent(

@@ -58,11 +58,7 @@ class YearInReviewPublisher {
     if (existing != null &&
         existing.nostrPubkey == ownerPubkey &&
         existing.status == UploadStatus.readyToPublish &&
-        existing.title == title &&
-        existing.description == caption &&
-        (existing.hashtags?.contains(yearInReviewVideoHashtag) ?? false) &&
-        // A cached retry event may carry different content warnings.
-        existing.nostrEventId == null) {
+        (existing.hashtags?.contains(yearInReviewVideoHashtag) ?? false)) {
       upload = existing;
     } else {
       final (:duration, :width, :height) = await _readMetadata(file);
@@ -102,6 +98,9 @@ class YearInReviewPublisher {
       upload: upload,
       allowVideoReuse: false,
       videoKind: NIP71VideoKinds.addressableNormalVideo,
+      title: title,
+      description: caption,
+      hashtags: const [yearInReviewVideoHashtag],
       contentWarning: warnings.isEmpty ? null : warnings,
       onPublishedEvent: (event) => publishedEvent = event,
     );

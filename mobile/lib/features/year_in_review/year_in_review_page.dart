@@ -5,8 +5,6 @@ import 'dart:io';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:funnelcake_api_client/funnelcake_api_client.dart'
-    show HttpMethod;
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,10 +30,10 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart' show HttpMethod;
 import 'package:openvine/services/nip98_http_client.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:unified_logger/unified_logger.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+import 'package:unified_logger/unified_logger.dart';
 
 const _communityListAuthor =
     'c4a39f1291291d452405cd8ddd798c4a29a3858c52cd0d843f1f6852cf17682e';
@@ -128,9 +126,8 @@ class _YearInReviewSession extends ConsumerWidget {
               }
               return token?.authorizationHeader;
             },
-            loadVideos: (ids) => videos.getVideosByIds(
+            loadVideos: (ids) => videos.getVideosForList(
               ids,
-              hydrateBulkStats: false,
               includeFeedShape: false,
             ),
           ),
@@ -177,6 +174,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
   final _caption = TextEditingController();
   bool _includeStats = true;
   bool _confirmPost = false;
+  bool _omittedClips = false;
 
   @override
   void initState() {
@@ -267,6 +265,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
                   Text(
                     l10n.yearInReviewThrough(_date(context, recap!.lastDay)),
                   ),
+                  if (_omittedClips) Text(l10n.yearInReviewClipsUnavailable),
                   const SizedBox(height: 12),
                   if (state.published case final location?) ...[
                     DivineButton(
@@ -426,13 +425,17 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
       periodLabel: l10n.yearInReviewThrough(_date(context, recap.lastDay)),
       textDirection: Directionality.of(context),
       stats: _includeStats ? stats : const [],
+      onOmittedClips: (_) {
+        if (mounted) setState(() => _omittedClips = true);
+      },
       clips: [
         for (final (index, video) in ranked)
           if (yearInReviewSource(video) case final url?)
             YearInReviewRenderClip(
               url: url,
               title: '#${index + 1}',
-              includeAudio: !video.hasAudioReference,
+              includeAudio:
+                  !video.hasAudioReference && video.soundCredits.isEmpty,
             ),
       ],
     );

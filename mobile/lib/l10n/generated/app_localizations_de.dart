@@ -19939,4 +19939,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String yearInReviewViewersSince(String date) {
     return 'Einzelne Zuschauer seit $date';
   }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Einige Videos waren nicht verfügbar und fehlen in diesem Rückblick.';
 }
