@@ -116,6 +116,27 @@ void main() {
       );
     });
 
+    test(
+      'keeps feed-visible replies and excludes thread-only replies',
+      () async {
+        final repository = VideosRepository(nostrClient: mockNostr);
+        final threadOnly = _stats('1' * 64).toVideoEvent().copyWith(
+          rawTags: {'E': 'a' * 64, 'e': 'b' * 64},
+        );
+        final feedVisible = _stats('2' * 64).toVideoEvent().copyWith(
+          rawTags: {
+            ...threadOnly.rawTags,
+            videoReplyVisibilityTagName: videoReplyVisibilityFeedValue,
+          },
+        );
+
+        expect(
+          await repository.applyHomeFeedPreferences([threadOnly, feedVisible]),
+          [feedVisible],
+        );
+      },
+    );
+
     for (final enabled in [false, true]) {
       test(
         'cached Home hydrates history and respects seen policy ($enabled)',

@@ -2874,11 +2874,13 @@ class VideosRepository {
     return hasRootTag && hasParentTag && !isFeedVisibleReply;
   }
 
-  bool _isReplyOnlyVideoStats(VideoStats stats) {
-    if (stats.kind != _videoKind) return false;
-    // rawTags is first-occurrence-only, which is sufficient here because this
-    // filter only needs boolean presence checks for reply/feed-visibility tags.
-    final tags = stats.rawTags;
+  bool _isReplyOnlyVideoStats(VideoStats stats) =>
+      _hasReplyOnlyVideoTags(stats.kind, stats.rawTags);
+
+  bool _hasReplyOnlyVideoTags(int? kind, Map<String, String> tags) {
+    if (kind != _videoKind) return false;
+    // The first occurrence in rawTags is enough to check the reply references
+    // and the explicit opt-in to feed visibility.
     final hasRootTag =
         (tags['E']?.isNotEmpty ?? false) || (tags['A']?.isNotEmpty ?? false);
     final hasParentTag =
@@ -3065,14 +3067,20 @@ class VideosRepository {
   /// Applies Home feed eligibility, content and seen-video preferences to
   /// videos that did not pass through the regular Home readers.
   ///
-  /// Waits for history hydration and excludes expired videos.
+  /// Waits for history hydration and excludes expired and thread-only videos.
   /// New and profile feeds retain watched videos and should use
   /// [applyContentPreferences] instead.
   Future<List<VideoEvent>> applyHomeFeedPreferences(
     List<VideoEvent> videos,
   ) async {
     await _seenVideoLookup?.ensureInitialized();
-    final eligible = videos.where((video) => !video.isExpired).toList();
+    final eligible = videos
+        .where(
+          (video) =>
+              !video.isExpired &&
+              !_hasReplyOnlyVideoTags(video.eventKind, video.rawTags),
+        )
+        .toList();
     return _withoutSeenVideos(applyContentPreferences(eligible));
   }
 
