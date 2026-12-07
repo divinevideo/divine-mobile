@@ -147,11 +147,13 @@ class VideoEventPublisher {
   int _totalEventsFailed = 0;
   DateTime? _lastPublishTime;
 
-  /// In-flight direct publishes keyed by the upload's d-tag
-  /// ([PendingUpload.videoId]). Coalesces concurrent
-  /// [publishDirectUpload] calls for the same upload so only one
-  /// addressable event is signed and broadcast (#6018).
-  final Map<String, Future<({bool success, Event? event})>>
+  /// In-flight direct publishes keyed by the video's NIP-71 coordinate.
+  /// Coalesces concurrent [publishDirectUpload] calls for the same post so
+  /// only one addressable event is signed and broadcast (#6018).
+  final Map<
+    ({String author, int kind, String identifier}),
+    Future<({bool success, Event? event})>
+  >
   _inFlightDirectPublishes = {};
 
   /// The outer timeout that will bound the next WebSocket publish; see
@@ -220,6 +222,7 @@ class VideoEventPublisher {
   Future<bool> publishVideoEvent({
     required PendingUpload upload,
     required bool allowVideoReuse,
+    int videoKind = NIP71VideoKinds.addressableShortVideo,
     String? title,
     String? description,
     List<String>? hashtags,
@@ -263,6 +266,7 @@ class VideoEventPublisher {
 
     return publishDirectUpload(
       updatedUpload,
+      videoKind: videoKind,
       expirationTimestamp: expirationTimestamp,
       allowAudioReuse: allowAudioReuse,
       allowVideoReuse: allowVideoReuse,
@@ -337,6 +341,7 @@ class VideoEventPublisher {
   Future<bool> publishDirectUpload(
     PendingUpload upload, {
     required bool allowVideoReuse,
+    int videoKind = NIP71VideoKinds.addressableShortVideo,
     int? expirationTimestamp,
     bool allowAudioReuse = false,
     List<String> collaboratorPubkeys = const [],
@@ -368,6 +373,12 @@ class VideoEventPublisher {
     void Function(Event event)? onScheduledEventSigned,
     void Function(Event event)? onPublishedEvent,
   }) async {
+    final isNormalVideo = videoKind == NIP71VideoKinds.addressableNormalVideo;
+    if (!isNormalVideo && videoKind != NIP71VideoKinds.addressableShortVideo) {
+      throw ArgumentError.value(videoKind, 'videoKind');
+    }
+    if (isNormalVideo && !_isUploadOwnerActive(upload)) return false;
+
     final videoId = upload.videoId;
     if (videoId == null || upload.cdnUrl == null) {
       Log.error(
@@ -378,7 +389,12 @@ class VideoEventPublisher {
       return false;
     }
 
-    final inFlight = _inFlightDirectPublishes[videoId];
+    final coordinate = (
+      author: upload.nostrPubkey,
+      kind: videoKind,
+      identifier: videoId,
+    );
+    final inFlight = _inFlightDirectPublishes[coordinate];
     if (inFlight != null) {
       Log.warning(
         'Publish already in flight for video $videoId - awaiting its '
@@ -394,6 +410,7 @@ class VideoEventPublisher {
     Event? publishedEvent;
     final publish = _publishDirectUploadUnlocked(
       upload,
+      videoKind: videoKind,
       expirationTimestamp: expirationTimestamp,
       allowAudioReuse: allowAudioReuse,
       allowVideoReuse: allowVideoReuse,
@@ -426,13 +443,13 @@ class VideoEventPublisher {
       onScheduledEventSigned: onScheduledEventSigned,
       onPublishedEvent: (event) => publishedEvent = event,
     ).then((success) => (success: success, event: publishedEvent));
-    _inFlightDirectPublishes[videoId] = publish;
+    _inFlightDirectPublishes[coordinate] = publish;
     try {
       final outcome = await publish;
       if (outcome.event != null) onPublishedEvent?.call(outcome.event!);
       return outcome.success;
     } finally {
-      final _ = _inFlightDirectPublishes.remove(videoId);
+      final _ = _inFlightDirectPublishes.remove(coordinate);
     }
   }
 
@@ -444,6 +461,7 @@ class VideoEventPublisher {
   /// silently falling back to a default.
   Future<bool> _publishDirectUploadUnlocked(
     PendingUpload upload, {
+    required int videoKind,
     required int? expirationTimestamp,
     required bool allowAudioReuse,
     required bool allowVideoReuse,
@@ -490,6 +508,7 @@ class VideoEventPublisher {
       return false;
     }
 
+    final isNormalVideo = videoKind == NIP71VideoKinds.addressableNormalVideo;
     try {
       Log.debug(
         'Publishing direct upload: ${upload.videoId}',
@@ -509,7 +528,7 @@ class VideoEventPublisher {
       // A scheduled post never reuses a cached event: its id is bound to the
       // chosen time, and the cached one would be a different post.
       final reusedEvent = scheduledAt == null
-          ? await _loadRetryableSignedEvent(upload)
+          ? await _loadRetryableSignedEvent(upload, videoKind)
           : null;
 
       if (replyContext != null) {
@@ -683,6 +702,9 @@ class VideoEventPublisher {
       final scheduledCreatedAt = scheduledAt == null
           ? null
           : scheduledAt.millisecondsSinceEpoch ~/ 1000;
+      // Authorization and creator identity may change during media or proof
+      // preparation. A recap stays bound to its rendered cut's owner.
+      if (isNormalVideo && !_isUploadOwnerActive(upload)) return false;
       final Event? event;
       if (reusedEvent != null) {
         event = reusedEvent;
@@ -696,7 +718,7 @@ class VideoEventPublisher {
         }
 
         event = await authService.createAndSignEvent(
-          kind: NIP71VideoKinds.getPreferredAddressableKind(), // NIP-71 addressable short video
+          kind: videoKind,
           content: content,
           tags: tags,
           createdAt: scheduledCreatedAt,
@@ -717,6 +739,13 @@ class VideoEventPublisher {
           name: _logName,
           category: LogCategory.video,
         );
+        return false;
+      }
+
+      if (isNormalVideo &&
+          (event.kind != videoKind ||
+              event.pubkey != upload.nostrPubkey ||
+              event.dTagValue != dTag)) {
         return false;
       }
 
@@ -776,6 +805,7 @@ class VideoEventPublisher {
         category: LogCategory.video,
       );
 
+      if (isNormalVideo && !_isUploadOwnerActive(upload)) return false;
       final publishWatch = Stopwatch()..start();
       final publishResult = await publishSignedVideoEvent(
         upload: upload,
@@ -800,7 +830,8 @@ class VideoEventPublisher {
       await _recordConfirmedPublish(
         upload,
         event,
-        addToDiscoveryCache: replyContext == null || addReplyToFeed,
+        addToDiscoveryCache:
+            !isNormalVideo && (replyContext == null || addReplyToFeed),
       );
       onPublishedEvent?.call(event);
       return true;
@@ -1050,9 +1081,19 @@ class VideoEventPublisher {
     return event.id;
   }
 
+  bool _isUploadOwnerActive(PendingUpload upload) {
+    final auth = _authService;
+    return auth != null &&
+        auth.isAuthenticated &&
+        auth.currentPublicKeyHex == upload.nostrPubkey;
+  }
+
   /// The signed event a failed attempt left for [upload], or `null` when
   /// there is none or it was signed under the other attribution setting.
-  Future<Event?> _loadRetryableSignedEvent(PendingUpload upload) async {
+  Future<Event?> _loadRetryableSignedEvent(
+    PendingUpload upload,
+    int videoKind,
+  ) async {
     final cachedEventId = upload.nostrEventId;
     if (cachedEventId == null || cachedEventId.isEmpty) {
       return null;
@@ -1065,7 +1106,8 @@ class VideoEventPublisher {
         name: _logName,
         category: LogCategory.video,
       );
-    } else if (await _signedUnderCurrentAttribution(cachedEvent)) {
+    } else if (cachedEvent.kind == videoKind &&
+        await _signedUnderCurrentAttribution(cachedEvent)) {
       Log.info(
         'Reusing cached signed video event for retry: ${cachedEvent.id}',
         name: _logName,

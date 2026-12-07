@@ -43,6 +43,7 @@ import 'package:openvine/router/routes/shell.dart';
 import 'package:openvine/router/routes/short_link_routes.dart';
 import 'package:openvine/router/routes/username_profile_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
+import 'package:openvine/router/routes/year_in_review_routes.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/screens/account_deletion_recovery_screen.dart';
 import 'package:openvine/screens/auth/email_verification_screen.dart';
@@ -106,6 +107,7 @@ List<RouteBase> appRoutes(Ref ref) => [
   ...usernameProfileRoutes(),
   ...challengeRoutes(),
   ...videoRoutes(),
+  ...yearInReviewRoutes(),
   ...announcementRoutes(),
   ...shellRoutes(),
   ...searchRoutes(),

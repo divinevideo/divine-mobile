@@ -18059,5 +18059,31 @@
   "walletDeleteAccountConfirmForfeitAction": "Delete and lose funds",
   "@walletDeleteAccountConfirmForfeitAction": {
     "description": "Final destructive button confirming the user accepts permanently losing remaining wallet funds"
+  },
+  "yearInReviewTitle": "2026 in Loops",
+  "yearInReviewUnavailable": "Your recap is unavailable.",
+  "yearInReviewThrough": "Through {date}",
+  "yearInReviewIncludeStats": "Include stats",
+  "yearInReviewTopVideos": "Top videos",
+  "yearInReviewPreview": "Make my recap",
+  "yearInReviewSharePost": "Share post",
+  "yearInReviewPublicPost": "Anyone can watch and share this post.",
+  "yearInReviewPost": "Post on Divine",
+  "yearInReviewCommunity": "Divine’s year in videos",
+  "yearInReviewPosts": "Divines posted",
+  "yearInReviewViewersSince": "Unique viewers since {date}",
+  "@yearInReviewThrough": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@yearInReviewViewersSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -8551,5 +8551,17 @@
   "walletDeleteAccountForfeitTitle": "والیٹ کی رقم مستقل طور پر کھو دیں؟",
   "walletDeleteAccountForfeitWarning": "اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ کوئی بھی باقی ecash بیلنس یا زیر التواء ادائیگی ہمیشہ کے لیے ضائع ہو جائے گی اور Divine اسے واپس نہیں لا سکے گا۔",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, one{اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ آپ کا باقی {count} sat ہمیشہ کے لیے ضائع ہو جائے گا اور Divine اسے واپس نہیں لا سکے گا۔} other{اس اکاؤنٹ کو حذف کرنے سے اس کی دستخطی کلیدیں مستقل طور پر مٹ جائیں گی۔ آپ کے باقی {count} sats ہمیشہ کے لیے ضائع ہو جائیں گے اور Divine انہیں واپس نہیں لا سکے گا۔}}",
-  "walletDeleteAccountConfirmForfeitAction": "حذف کریں اور رقم کھو دیں"
+  "walletDeleteAccountConfirmForfeitAction": "حذف کریں اور رقم کھو دیں",
+  "yearInReviewTitle": "لوپس میں 2026",
+  "yearInReviewUnavailable": "آپ کا سالانہ خلاصہ دستیاب نہیں۔",
+  "yearInReviewThrough": "{date} تک",
+  "yearInReviewIncludeStats": "اعداد و شمار شامل کریں",
+  "yearInReviewTopVideos": "بہترین ویڈیوز",
+  "yearInReviewPreview": "میرا خلاصہ بنائیں",
+  "yearInReviewSharePost": "پوسٹ شیئر کریں",
+  "yearInReviewPublicPost": "کوئی بھی یہ پوسٹ دیکھ اور شیئر کر سکتا ہے۔",
+  "yearInReviewPost": "Divine پر پوسٹ کریں",
+  "yearInReviewCommunity": "ویڈیوز میں Divine کا سال",
+  "yearInReviewPosts": "پوسٹ کیے گئے Divines",
+  "yearInReviewViewersSince": "{date} سے منفرد ناظرین"
 }

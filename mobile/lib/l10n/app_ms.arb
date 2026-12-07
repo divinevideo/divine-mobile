@@ -8551,5 +8551,17 @@
   "walletDeleteAccountForfeitTitle": "Hilang dana dompet secara kekal?",
   "walletDeleteAccountForfeitWarning": "Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Sebarang baki ecash yang tinggal atau pembayaran belum selesai akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.",
   "walletDeleteAccountForfeitWarningAmount": "{count, plural, other{Memadamkan akaun ini memadamkan kunci tandatangannya secara kekal. Baki {count} sats anda akan hilang selama-lamanya dan tidak dapat dipulihkan oleh Divine.}}",
-  "walletDeleteAccountConfirmForfeitAction": "Padam dan korbankan dana"
+  "walletDeleteAccountConfirmForfeitAction": "Padam dan korbankan dana",
+  "yearInReviewTitle": "2026 dalam Gelung",
+  "yearInReviewUnavailable": "Imbas kembali anda tidak tersedia.",
+  "yearInReviewThrough": "Hingga {date}",
+  "yearInReviewIncludeStats": "Sertakan statistik",
+  "yearInReviewTopVideos": "Video teratas",
+  "yearInReviewPreview": "Buat imbas kembali saya",
+  "yearInReviewSharePost": "Kongsi siaran",
+  "yearInReviewPublicPost": "Sesiapa sahaja boleh menonton dan berkongsi siaran ini.",
+  "yearInReviewPost": "Siarkan di Divine",
+  "yearInReviewCommunity": "Setahun Divine dalam video",
+  "yearInReviewPosts": "Divine yang disiarkan",
+  "yearInReviewViewersSince": "Penonton unik sejak {date}"
 }

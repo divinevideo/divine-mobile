@@ -1,0 +1,450 @@
+// ABOUTME: Generates a private, shareable MP4 from a year-in-review story.
+
+import 'dart:io';
+import 'dart:ui' show ImageByteFormat, PictureRecorder;
+
+import 'package:divine_camera/divine_camera.dart' show DivineVideoQuality;
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/painting.dart';
+import 'package:http/http.dart' as http;
+import 'package:media_cache/media_cache.dart';
+import 'package:openvine/constants/app_constants.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
+import 'package:openvine/services/video_editor/native_render_task_registry.dart';
+import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+part 'year_in_review_renderer_artwork.dart';
+
+/// One number card. [value] and [label] are already localized by the caller.
+final class YearInReviewRenderStat {
+  const YearInReviewRenderStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+}
+
+/// An eligible source video with a progressive HTTPS media URL.
+final class YearInReviewRenderClip {
+  const YearInReviewRenderClip({
+    required this.url,
+    required this.title,
+    this.includeAudio = false,
+  });
+
+  final Uri url;
+  final String title;
+
+  /// Preserves original sound when the caller permits republishing it.
+  final bool includeAudio;
+}
+
+/// A story and its highlights in their intended playback order.
+final class YearInReviewRenderRequest {
+  const YearInReviewRenderRequest({
+    required this.title,
+    required this.endTitle,
+    required this.stats,
+    required this.clips,
+    this.periodLabel,
+    this.textDirection = TextDirection.ltr,
+  });
+
+  final String title;
+  final String endTitle;
+  final List<YearInReviewRenderStat> stats;
+  final List<YearInReviewRenderClip> clips;
+  final String? periodLabel;
+  final TextDirection textDirection;
+}
+
+enum YearInReviewRenderFailure { invalidRequest, unsupported, source, encode }
+
+/// A source, device, or rendering failure that can be shown in the export UI.
+final class YearInReviewRenderException implements Exception {
+  const YearInReviewRenderException(this.reason);
+
+  final YearInReviewRenderFailure reason;
+
+  @override
+  String toString() => 'YearInReviewRenderException(${reason.name})';
+}
+
+const DivineVideoQuality _quality = .hd;
+const _canvasSize = Size(720, 1280);
+const _logName = 'YearInReviewRenderer';
+
+/// Encodes localized stat cards followed by the creator's ranked clips.
+///
+/// Footage is fitted onto a 9:16 canvas without cropping. A highlight plays
+/// once, up to the same seven-second bound as the ordinary short-video feed.
+final class YearInReviewRenderer {
+  YearInReviewRenderer({
+    Future<Directory> Function()? temporaryDirectory,
+    CancellableDownloader Function()? createDownloader,
+  }) : _temporaryDirectory = temporaryDirectory ?? getTemporaryDirectory,
+       _createDownloader = createDownloader ?? _newDownloader;
+
+  static bool get isSupported =>
+      !kIsWeb &&
+      switch (defaultTargetPlatform) {
+        .android || .iOS || .macOS => true,
+        _ => false,
+      };
+
+  static const titleDuration = Duration(seconds: 3);
+  static const statDuration = Duration(seconds: 3);
+  static const endDuration = Duration(seconds: 4);
+  static const maxClips = 9;
+  static const _maxStats = 4;
+  static const int _maxDownloadBytes = 64 * 1024 * 1024;
+  static const _downloadTimeout = Duration(minutes: 1);
+
+  final Future<Directory> Function() _temporaryDirectory;
+  final CancellableDownloader Function() _createDownloader;
+  _RecapRenderTask? _active;
+
+  static CancellableDownloader _newDownloader() =>
+      HttpCancellableDownloader(http.Client());
+
+  /// Builds the MP4 and returns a private cache file owned by the caller.
+  ///
+  /// Throws [YearInReviewRenderException] on a failed export and
+  /// [RenderCanceledException] when [cancel] interrupts it.
+  Future<File> render(YearInReviewRenderRequest request) async {
+    if (!isSupported) {
+      throw const YearInReviewRenderException(.unsupported);
+    }
+    if (_active != null ||
+        request.stats.length > _maxStats ||
+        request.clips.length > maxClips) {
+      throw const YearInReviewRenderException(.invalidRequest);
+    }
+
+    // The caller can discard its preview while export is running.
+    final clips = List<YearInReviewRenderClip>.of(request.clips);
+    final stats = List<YearInReviewRenderStat>.of(request.stats);
+    final task = _active = _RecapRenderTask();
+    Directory? working;
+    File? completed;
+    try {
+      final root = await _temporaryDirectory();
+      working = await root.createTemp('divine_year_in_review_');
+      final stem = p.basename(working.path);
+      final sources = await _fetchSources(task, working, clips);
+      final composition = await _buildStory(
+        task: task,
+        working: working,
+        stem: stem,
+        request: request,
+        stats: stats,
+        sources: sources,
+      );
+      final output = File(p.join(working.path, 'recap.mp4'));
+      await task.runNative(composition.id, () async {
+        await VideoEditorRenderService.renderWithEncoderFallback(
+          baseTask: composition,
+          encode: (attempt) =>
+              VideoEditorRenderService.cancelAndRender(output.path, attempt),
+        );
+      });
+      if (!output.existsSync() || await output.length() == 0) {
+        throw const YearInReviewRenderException(.encode);
+      }
+      task.throwIfCancelled();
+      completed = await output.rename(p.join(root.path, '$stem.mp4'));
+      await _deleteTemporary(working);
+      working = null;
+      task.throwIfCancelled();
+      return completed;
+    } on Object catch (error, stackTrace) {
+      if (completed != null) await _deleteTemporary(completed);
+      task.throwIfCancelled();
+      if (error is YearInReviewRenderException ||
+          error is RenderCanceledException) {
+        rethrow;
+      }
+      Log.warning(
+        'Recap video export failed',
+        name: _logName,
+        category: .video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      throw const YearInReviewRenderException(.encode);
+    } finally {
+      if (working != null) await _deleteTemporary(working);
+      _active = null;
+    }
+  }
+
+  /// Cancels the active source fetch or native encode, when present.
+  Future<void> cancel() async => _active?.cancel();
+
+  Future<List<_RecapClip>> _fetchSources(
+    _RecapRenderTask task,
+    Directory working,
+    List<YearInReviewRenderClip> clips,
+  ) async {
+    final downloader = _createDownloader();
+    try {
+      final sources = <_RecapClip>[];
+      for (final (index, clip) in clips.indexed) {
+        task.throwIfCancelled();
+        if (clip.url.scheme != 'https' || !clip.url.hasAuthority) {
+          throw const YearInReviewRenderException(.source);
+        }
+        final download = downloader.download(
+          url: clip.url.toString(),
+          targetFile: File(p.join(working.path, 'source_$index.mp4')),
+        );
+        task.download = download;
+        final progress = download.progressBytes.listen((bytes) {
+          if (bytes > _maxDownloadBytes) download.cancel();
+        });
+        final File? source;
+        try {
+          source = await download.file.timeout(
+            _downloadTimeout,
+            onTimeout: () {
+              download.cancel();
+              return download.file;
+            },
+          );
+        } finally {
+          task.download = null;
+          await progress.cancel();
+        }
+        task.throwIfCancelled();
+        if (source == null || await source.length() > _maxDownloadBytes) {
+          throw const YearInReviewRenderException(.source);
+        }
+        final video = EditorVideo.file(source);
+        final duration = await _durationOf(video, .source);
+        const limit = AppConstants.maxFeedPlaybackDuration;
+        sources.add((
+          video: video,
+          clip: clip,
+          duration: duration <= limit ? duration : limit,
+        ));
+      }
+      return sources;
+    } finally {
+      await downloader.close();
+    }
+  }
+
+  Future<VideoRenderData> _buildStory({
+    required _RecapRenderTask task,
+    required Directory working,
+    required String stem,
+    required YearInReviewRenderRequest request,
+    required List<YearInReviewRenderStat> stats,
+    required List<_RecapClip> sources,
+  }) async {
+    task.throwIfCancelled();
+    final artwork = _RecapArtwork(request.textDirection);
+    final intro = await _encodeCards(
+      task,
+      id: '$stem-intro',
+      output: File(p.join(working.path, 'intro.mp4')),
+      frames: [
+        StopMotionFrame(
+          image: await artwork.title(request.title),
+          duration: titleDuration,
+        ),
+        for (final (index, stat) in stats.indexed)
+          StopMotionFrame(
+            image: await artwork.stat(stat, index),
+            duration: statDuration,
+          ),
+      ],
+    );
+    final outro = await _encodeCards(
+      task,
+      id: '$stem-outro',
+      output: File(p.join(working.path, 'outro.mp4')),
+      frames: [
+        StopMotionFrame(
+          image: await artwork.title(
+            request.endTitle,
+            footer: request.periodLabel,
+          ),
+          duration: endDuration,
+        ),
+      ],
+    );
+    final segments = <VideoSegment>[
+      VideoSegment(video: intro.video, endTime: intro.duration, volume: 0),
+    ];
+    final overlays = <ImageLayer>[];
+    var position = intro.duration;
+    for (final source in sources) {
+      task.throwIfCancelled();
+      segments.add(
+        VideoSegment(
+          video: source.video,
+          endTime: source.duration,
+          timelineStart: position,
+          volume: source.clip.includeAudio ? 1 : 0,
+        ),
+      );
+      final end = position + source.duration;
+      overlays.add(
+        ImageLayer(
+          image: await artwork.rank(source.clip.title),
+          startTime: position,
+          endTime: end,
+          offset: const Offset(48, 100),
+          size: _RecapArtwork.rankSize,
+        ),
+      );
+      position = end;
+    }
+    segments.add(
+      VideoSegment(
+        video: outro.video,
+        endTime: outro.duration,
+        timelineStart: position,
+        volume: 0,
+      ),
+    );
+
+    return VideoRenderData(
+      id: '$stem-video',
+      composition: VideoComposition(
+        layers: [
+          VideoLayer(
+            clips: segments,
+            transform: const SegmentTransform(
+              size: _canvasSize,
+              fit: SegmentFit.contain,
+            ),
+          ),
+        ],
+        canvasSize: _canvasSize,
+        backgroundColor: VineTheme.primaryDarkGreen,
+      ),
+      imageLayers: overlays,
+      // Keep the canvas stable even when native rendering opens a larger source.
+      transform: const ExportTransform(scaleX: 1, scaleY: 1),
+      qualityConfig: VideoQualityConfig.custom(
+        bitrate: _quality.bitrate,
+        resolution: _canvasSize,
+      ),
+      constantFrameRate: VideoEditorConstants.editorFps,
+      endTime: position + outro.duration,
+      shouldOptimizeForNetworkUse: true,
+      enableAudio: sources.any((source) => source.clip.includeAudio),
+    );
+  }
+
+  Future<({EditorVideo video, Duration duration})> _encodeCards(
+    _RecapRenderTask task, {
+    required String id,
+    required File output,
+    required List<StopMotionFrame> frames,
+  }) async {
+    final data = StopMotionRenderData(
+      id: id,
+      frames: frames,
+      frameRate: VideoEditorConstants.editorFps.toDouble(),
+      resolution: _canvasSize,
+      fit: StopMotionFit.cover,
+    );
+    final path = await task.runNative(
+      id,
+      () => NativeRenderTaskRegistry.track(
+        id,
+        () => InterruptedRenderMonitor.track(
+          taskId: id,
+          kind: 'year_in_review_cards',
+          details: describeStopMotionRender(data),
+          operation: () => ProVideoEditor.instance.renderStopMotionToFile(
+            output.path,
+            data,
+            nativeLogLevel: NativeLogLevel.warning,
+          ),
+        ),
+      ),
+    );
+    final video = EditorVideo.file(path);
+    return (video: video, duration: await _durationOf(video, .encode));
+  }
+
+  static Future<Duration> _durationOf(
+    EditorVideo video,
+    YearInReviewRenderFailure failure,
+  ) async {
+    try {
+      final metadata = await ProVideoEditor.instance.getMetadata(video);
+      if (metadata.duration > Duration.zero && !metadata.resolution.isEmpty) {
+        return metadata.duration;
+      }
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Could not read recap media',
+        name: _logName,
+        category: .video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+    throw YearInReviewRenderException(failure);
+  }
+
+  static Future<void> _deleteTemporary(FileSystemEntity entity) async {
+    try {
+      await entity.delete(recursive: true);
+    } on FileSystemException catch (error) {
+      Log.warning(
+        'Could not clean up recap media',
+        name: _logName,
+        category: .video,
+        error: error,
+      );
+    }
+  }
+}
+
+typedef _RecapClip = ({
+  EditorVideo video,
+  YearInReviewRenderClip clip,
+  Duration duration,
+});
+
+final class _RecapRenderTask {
+  CancellableDownload? download;
+  String? _nativeTask;
+  bool _cancelled = false;
+
+  Future<void> cancel() async {
+    if (_cancelled) return;
+    _cancelled = true;
+    download?.cancel();
+    if (_nativeTask case final id?) {
+      await VideoEditorRenderService.cancelTask(id);
+    }
+  }
+
+  void throwIfCancelled() {
+    if (_cancelled) throw const RenderCanceledException();
+  }
+
+  Future<T> runNative<T>(String id, Future<T> Function() operation) async {
+    throwIfCancelled();
+    _nativeTask = id;
+    try {
+      final result = await operation();
+      throwIfCancelled();
+      return result;
+    } finally {
+      _nativeTask = null;
+    }
+  }
+}
