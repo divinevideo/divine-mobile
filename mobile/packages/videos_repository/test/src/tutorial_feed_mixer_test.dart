@@ -146,6 +146,21 @@ void main() {
       },
     );
 
+    test(
+      'chooses an available tutorial when the first candidate is removed',
+      () async {
+        final mixer = TutorialFeedMixer(
+          isTutorial: (video) => video.pubkey == _id(2000),
+          isEnabled: () => true,
+          loadTutorials: () async => [_video(101), _video(102)],
+          filterVideos: (videos) =>
+              videos.where((v) => v.id != _id(101)).toList(),
+        );
+        final result = await mixer.decorate(_page(5));
+        expect(result.videos.map((v) => v.id), [1, 2, 3, 4, 5, 102].map(_id));
+      },
+    );
+
     test('returns classics when tutorial reads fail', () async {
       final mixer = TutorialFeedMixer(
         isTutorial: (video) => video.pubkey == _id(2000),

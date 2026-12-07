@@ -69,7 +69,7 @@ class TutorialFeedMixer {
     final fresh = _filterVideos(
       page.videos,
     ).where((video) => keys.add(video.feedDedupKey)).toList();
-    final candidates = tutorials
+    final candidates = _filterVideos(tutorials)
         .where(
           (video) => video.videoUrl != null && keys.add(video.feedDedupKey),
         )

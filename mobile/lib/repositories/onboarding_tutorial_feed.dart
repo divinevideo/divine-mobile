@@ -33,10 +33,14 @@ TutorialFeedMixer createOnboardingTutorialFeed({
   required VideosRepository Function() videosRepository,
   required SharedPreferences preferences,
   required String? viewerPubkey,
+  bool Function(String videoId)? isUnavailable,
 }) => TutorialFeedMixer(
   isEnabled: () => ClassicsWarmup.startsInClassics(preferences, viewerPubkey),
   isTutorial: _isTutorial,
-  filterVideos: (videos) => videosRepository().applyContentPreferences(videos),
+  filterVideos: (videos) => videosRepository()
+      .applyContentPreferences(videos)
+      .where((video) => isUnavailable?.call(video.id) != true)
+      .toList(),
   loadTutorials: () async {
     final page = await videosRepository().getAuthorFeed(
       authorPubkey: onboardingTutorialAuthor,

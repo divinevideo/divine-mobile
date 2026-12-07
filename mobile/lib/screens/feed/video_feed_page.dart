@@ -111,11 +111,6 @@ class VideoFeedPage extends ConsumerWidget {
     final authService = ref.watch(authServiceProvider);
     final viewerPubkey = authService.currentPublicKeyHex;
     final sharedPreferences = ref.watch(sharedPreferencesProvider);
-    final tutorials = createOnboardingTutorialFeed(
-      videosRepository: () => ref.read(videosRepositoryProvider),
-      preferences: sharedPreferences,
-      viewerPubkey: viewerPubkey,
-    );
     final showDivineHostedOnly = ref
         .read(divineHostFilterServiceProvider)
         .showDivineHostedOnly;
@@ -127,6 +122,12 @@ class VideoFeedPage extends ConsumerWidget {
     // Stable for the app's lifetime and follows identity changes itself, so
     // a read here cannot go stale (#9341).
     final unavailabilityGate = ref.read(feedUnavailabilityGateProvider);
+    final tutorials = createOnboardingTutorialFeed(
+      videosRepository: () => ref.read(videosRepositoryProvider),
+      preferences: sharedPreferences,
+      viewerPubkey: viewerPubkey,
+      isUnavailable: unavailabilityGate.isVideoBroken,
+    );
 
     final persistence = ref
         .watch(feedModePersistenceRegistryProvider)
