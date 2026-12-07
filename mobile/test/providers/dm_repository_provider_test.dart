@@ -1536,6 +1536,8 @@ void main() {
                   revoked: <String>{},
                   revokedAt: <String, int>{},
                   found: published.isNotEmpty,
+                  activeFound: published.isNotEmpty,
+                  revokedFound: published.isNotEmpty,
                 );
               },
               everPublished: (_) => false,

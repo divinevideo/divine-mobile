@@ -1755,9 +1755,29 @@ void main() {
           final state = await buildService().fetchPublishedTicketState();
 
           expect(state!.found, isFalse);
+          expect(state.activeFound, isFalse);
           expect(state.active, isEmpty);
           expect(state.revoked, isEmpty);
         });
+
+        test(
+          'distinguishes missing active state from an explicit clear',
+          () async {
+            decrypts('revoked', '{"dmTicketRevokedHashes":["t1"]}');
+            decrypts('clear', '{"dmTicketHashes":[]}');
+            final service = buildService();
+
+            answerQuery([published('revoked', 200)]);
+            final missing = (await service.fetchPublishedTicketState())!;
+            expect(missing.found, isTrue);
+            expect(missing.activeFound, isFalse);
+
+            answerQuery([published('revoked', 200), published('clear', 300)]);
+            final cleared = (await service.fetchPublishedTicketState())!;
+            expect(cleared.activeFound, isTrue);
+            expect(cleared.active, isEmpty);
+          },
+        );
 
         test('pages back past more than a page of consent-only publishes to '
             'the newest ticket-bearing one', () async {

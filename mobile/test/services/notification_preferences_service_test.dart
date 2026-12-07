@@ -1248,17 +1248,47 @@ void main() {
         });
       });
 
-      test('an unpublished restricted device with issuance off does not '
-          'publish when its read confirms no registration exists', () {
+      test('a restricted device clears tickets even when relay history '
+          'no longer shows their registration', () {
         fakeAsync((async) {
+          final emptyHistory = relay.read();
+          relay.publish((active: {'h1'}, revoked: {'t1'}));
           registrationEnabled = false;
-          final local = device();
+          final local = device()..staleRead = emptyHistory;
           service(local);
           emit(local, restricted: true);
           async.elapse(const Duration(minutes: 1));
 
           expect(local.reads, greaterThan(0));
-          expect(relay.events, isEmpty);
+          expect(relay.events, hasLength(2));
+          expect(relay.latest.active, isEmpty);
+          expect(relay.latest.revoked, ['t1']);
+          expect(relay.lastPublished!.revoked, isNull);
+        });
+      });
+
+      test('a restricted device leaves revocations intact when relay '
+          'history still has active tickets but has lost revocations', () {
+        fakeAsync((async) {
+          relay.publish((active: {'h1'}, revoked: {'t1'}));
+          registrationEnabled = false;
+          final local = device()
+            ..staleRead = (
+              active: {'h1'},
+              latestRevoked: <String>{},
+              revoked: <String>{},
+              revokedAt: <String, int>{},
+              found: true,
+              activeFound: true,
+              revokedFound: false,
+            );
+          service(local);
+          emit(local, restricted: true);
+          async.elapse(const Duration(seconds: 5));
+
+          expect(relay.latest.active, isEmpty);
+          expect(relay.latest.revoked, ['t1']);
+          expect(relay.lastPublished!.revoked, isNull);
         });
       });
 
@@ -1776,6 +1806,8 @@ class _TicketRelay {
         revoked: {...sent.revoked},
         revokedAt: {for (final hash in sent.revoked) hash: index},
         found: true,
+        activeFound: true,
+        revokedFound: true,
       );
     }
     if (_log.length >= window) return null;
@@ -1785,6 +1817,8 @@ class _TicketRelay {
       revoked: <String>{},
       revokedAt: <String, int>{},
       found: false,
+      activeFound: false,
+      revokedFound: false,
     );
   }
 }

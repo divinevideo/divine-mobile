@@ -547,6 +547,7 @@ class PushNotificationService {
   /// * `found` is `false` when the relay ran out of events without one
   ///   carrying ticket fields. Whether that means "never published" is the
   ///   caller's call: a relay that dropped older events looks the same.
+  ///   `activeFound` and `revokedFound` track each list independently.
   ///
   /// `null` when the relay could not answer, an event could not be
   /// decrypted, a full same-second page prevents proving its winning
@@ -568,6 +569,8 @@ class PushNotificationService {
       revoked: {...revokedAt.keys},
       revokedAt: revokedAt,
       found: newestActive != null || newestRevoked != null,
+      activeFound: newestActive != null,
+      revokedFound: newestRevoked != null,
     );
     int? until;
     for (var page = 0; page < ticketReadMaxPages; page++) {

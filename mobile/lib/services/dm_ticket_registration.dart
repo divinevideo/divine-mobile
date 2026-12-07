@@ -27,13 +27,16 @@ typedef DmTicketPublish = ({Set<String> active, Set<String>? revoked});
 /// each field. `revoked` is the union over every event read, with
 /// `revokedAt` giving each the time of the newest event that listed it, both
 /// newest first. `found` is `false` when the relay ran out of events without
-/// one carrying ticket fields.
+/// one carrying ticket fields. `activeFound` and `revokedFound` distinguish
+/// explicit empty lists from lists missing from relay history.
 typedef DmTicketRead = ({
   Set<String> active,
   Set<String> latestRevoked,
   Set<String> revoked,
   Map<String, int> revokedAt,
   bool found,
+  bool activeFound,
+  bool revokedFound,
 });
 
 /// One account's local ticket state, as the DM repository reports it.
@@ -57,13 +60,11 @@ typedef DmTicketDelivery = ({DateTime at, String state});
 ///
 /// A ticket publish fails closed. It reads the account's latest published
 /// ticket state first and publishes `(published ∪ local active) − (published
-/// ∪ local revoked)` with the union of the revoked hashes, so no device erases
-/// another's tickets and a stale device cannot restore a revoked one. When the
-/// published state cannot be read, nothing is published, with one exception:
-/// a confirmed protected minor publishes a clear without the read, an empty
-/// active list with the revoked list left out. It takes back every device's
-/// tickets, as the restriction asks, and leaves the push service's
-/// revocations as they were.
+/// ∪ local revoked)` with the union of the known revocations. When the
+/// published state cannot be read or relay history lacks the active list,
+/// a confirmed protected minor still publishes a clear. An empty active
+/// list takes back every device's tickets. Omitting the revoked list leaves
+/// the push service's revocations as they were.
 ///
 /// Hashes are not secrets the way tickets are, but they identify an account's
 /// contacts to the push service, so they never reach a log either.

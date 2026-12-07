@@ -671,8 +671,8 @@ class NotificationPreferencesService {
     return _TicketOutcome.failed;
   }
 
-  /// Publishes the ticket state of [pubkey] with its current preferences:
-  /// the union of the published and local active hashes, minus the union of
+  /// Publishes the ticket state of [pubkey]. It takes the union of the
+  /// published and local active hashes, minus the union of
   /// the revoked ones, which are published too, newest first and capped by
   /// [capPublishedTicketHashes]. A confirmed protected minor publishes an
   /// explicit empty active list.
@@ -683,7 +683,7 @@ class NotificationPreferencesService {
   /// from an empty base would drop every other device's ticket and every
   /// revocation. A confirmed protected minor is the exception and publishes
   /// a clear through [_publishTicketClear] instead: without the read when the
-  /// published state is unreadable or lost, unless this run already
+  /// active list is unreadable or missing, unless this run already
   /// delivered its restricted state, and after it when only its block list is
   /// unknown and the published state still lists active tickets.
   ///
@@ -735,7 +735,9 @@ class NotificationPreferencesService {
     // A restriction-only signal can precede the history feed. If the verdict
     // cleared in the meantime, wait for real ticket state before registering.
     if (tracked.restricted && !restricted) return _TicketOutcome.unchanged;
-    final readable = read != null && (read.found || !everPublished);
+    final readable =
+        read != null &&
+        (restricted ? read.activeFound : read.found || !everPublished);
     if (!readable) {
       // An explicit restriction clear needs no read-back or local publish
       // history: another device may have registered tickets. It registers
@@ -745,8 +747,7 @@ class NotificationPreferencesService {
           pubkey,
           read == null
               ? 'its published ticket state could not be read'
-              : 'the relay holds none of the ticket fields this device '
-                    'published',
+              : 'relay history lacks the required ticket fields',
         );
       }
       return _publishTicketClear(pubkey, isCurrent);
@@ -757,6 +758,12 @@ class NotificationPreferencesService {
     // device's tickets, but has nothing to change if none are registered.
     if (!registering && !everPublished && !published.found) {
       return _TicketOutcome.disabled;
+    }
+    if (restricted && !published.revokedFound) {
+      // A restricted account can clear active tickets independently of the
+      // revocation list, which the push service may still hold.
+      if (published.active.isEmpty) return _TicketOutcome.unchanged;
+      return _publishTicketClear(pubkey, isCurrent);
     }
     await dmTickets.absorbRevoked(pubkey, published.revokedAt);
     final local = await dmTickets.localState(pubkey);
