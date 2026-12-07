@@ -5,7 +5,7 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 ## Formatting, Analysis & Headers
 - Run `dart format` on all touched Dart files (`mobile/lib`, `mobile/test`, `mobile/packages/...`).
 - Run `flutter analyze --no-pub` with zero infos, warnings, or errors (`--fatal-infos --fatal-warnings` in `mobile/packages/divine_ui`).
-- Every new Dart file (`.dart`) and shell script (`.sh`) must start with two `// ABOUTME:` (or `# ABOUTME:`) header lines describing what the file does.
+- Hand-written Dart files in `mobile/lib` and `mobile/test` usually open with two `// ABOUTME:` lines saying what the file is for; follow the files beside yours (most of `divine_ui` does without). It is a convention, not a check. Never add them to generated files, and in a shell script put them after the shebang, which stays on line 1.
 
 ## Testing & Coverage Gates
 - Every package listed at 100 in `mobile/scripts/baseline/package_coverage_floors.txt`, `divine_ui` included, gates line coverage at 100% in its own CI, and the box does not measure coverage. Cover every line you add or change in those packages with a test that can fail; a line that is truly unreachable takes a justified `// coverage:ignore-line` instead of a test written only to turn it green. `divine_ui` also runs `bloc_lint` in `Divine UI CI`.
