@@ -6,10 +6,10 @@ import 'package:http/testing.dart';
 import 'package:models/models.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 
-const _owner =
-    '1111111111111111111111111111111111111111111111111111111111111111';
-const _other =
-    '2222222222222222222222222222222222222222222222222222222222222222';
+import '../../helpers/test_pubkeys.dart';
+
+const String _owner = syntheticTestPubkey;
+const String _other = syntheticOtherTestPubkey;
 const _one = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _two = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _three =
