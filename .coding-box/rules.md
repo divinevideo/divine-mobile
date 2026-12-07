@@ -13,7 +13,7 @@ Follow these repository rules when editing `divinevideo/divine-mobile` from a co
 - Run app tests under `mobile/` with `--no-pub --exclude-tags integration --dart-define=DIVINE_STRICT_CHANNELS=true --dart-define=DIVINE_STRICT_HIVE_BOXES=true --test-randomize-ordering-seed random`.
 - The box runs tests only for `mobile/packages/divine_ui`, the apps feature (see `mobile-apps-test` in `.coding-box.json`) and `mobile/test/l10n`. Run every other test file you add or change yourself with the flags above: app tests from `mobile/`, package tests from the package's directory.
 - When fixing a bug, add a regression test for the confirmed failure when feasible. Write it against the API the parent commit already has where you can, so it fails there because of the bug rather than a missing symbol, and passes on the candidate. If no test is feasible, say why in the PR.
-- Never weaken a check to make it pass. For that purpose, do not edit or add a `flutter_test_config.dart`, `dart_test.yaml`, `analysis_options.yaml`, `pubspec.yaml` or `pubspec_overrides.yaml`, and do not edit the helpers `mobile/test/flutter_test_config.dart` loads or the guard scripts under `mobile/scripts/`. A baseline under `mobile/scripts/baseline/` may only shrink.
+- Never weaken a check to make it pass: do not edit or add a `flutter_test_config.dart`, `dart_test.yaml`, `analysis_options.yaml`, `pubspec.yaml` or `pubspec_overrides.yaml`, the helpers `mobile/test/flutter_test_config.dart` loads, or the guard scripts under `mobile/scripts/` to relax what they check. The box flags every edit to these files to its reviewer, so an edit for another reason, such as adding a dependency, needs a line in the PR saying why. A baseline under `mobile/scripts/baseline/` may only shrink.
 
 ## Architecture & State Management
 - Follow `docs/STATE_MANAGEMENT.md`: new feature UI state lives in a BLoC or Cubit (`flutter_bloc`). A new `@riverpod` or `StateProvider` for UI state is not allowed; CI's Riverpod boundary guard fails new ones outside the provider directories. Widgets never call repositories or services directly; an outer `ConsumerWidget` page may read their providers to build its `BlocProvider`, as that doc's examples show.
@@ -35,6 +35,7 @@ The box runs format, analyze and a few test slices. CI also runs the checks belo
 
 ## Scope
 - Do not work on livestreams, live spaces or LiveKit: that work is on hold by maintainer instruction.
+- Do not add a new package under `mobile/packages/`: it needs its own workflow under `.github/workflows/`, which a coding-box run cannot add.
 - Keep partner, customer, brand and campaign names out of PR titles, descriptions and commit messages.
 
 ## Pull Requests
