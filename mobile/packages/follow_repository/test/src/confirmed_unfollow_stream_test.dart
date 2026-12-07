@@ -405,6 +405,27 @@ void main() {
       },
     );
 
+    test('unblocking a follow the published list left out keeps the list '
+        'settled', () async {
+      blockedPubkeys.add(creatorPubkey);
+      when(
+        () => nostrClient.sendContactList(
+          any(),
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          targetRelays: any(named: 'targetRelays'),
+        ),
+      ).thenAnswer((_) async => _MockEvent());
+      await repository.initialize();
+      await repository.republishContactList();
+      expect(repository.isFollowingSettledByRelay, isTrue);
+
+      blockedPubkeys.clear();
+
+      expect(repository.followingPubkeys, [creatorPubkey]);
+      expect(repository.isFollowingSettledByRelay, isTrue);
+    });
+
     test('a probe that answers after the account changed settles '
         'nothing', () async {
       final probe = Completer<QueryResult>();

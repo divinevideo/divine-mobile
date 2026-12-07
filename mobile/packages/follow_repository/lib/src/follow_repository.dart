@@ -606,11 +606,13 @@ class FollowRepository {
       _contactListBroadcastPending ||
       _queuedOfflineEdits.isNotEmpty;
 
-  /// Whether relay evidence agrees with [followingPubkeys]. Cached
-  /// membership can include offline edits even when the cache has the same
-  /// event ID as the relay. Blocked accounts can differ because publication
-  /// can omit them intentionally. A conclusive empty answer settles an empty
-  /// list.
+  /// Whether relay evidence backs every absence from [followingPubkeys]: the
+  /// relay's copy of the current list names no one, blocked accounts aside,
+  /// whom the local list lacks. A matching event ID is not enough, since a
+  /// restart loses a queued offline unfollow but not the cached list it
+  /// edited. Extra local entries are fine, such as a follow the published
+  /// list left out while its account was blocked: they cannot make anyone
+  /// look unfollowed. A conclusive empty answer settles only an empty list.
   ///
   /// "None" counts only from a read that skipped the cache, that every
   /// network relay taking part finished, that at least one network relay
@@ -627,12 +629,10 @@ class FollowRepository {
     if (confirmed.id != _currentUserContactListEvent?.id) return false;
     final blocked =
         _blockedPubkeys?.call(_nostrClient.publicKey) ?? const <String>{};
-    final relayMembership = confirmed.pubkeys.difference(blocked);
-    final localMembership = _followingPubkeys.where(
-      (pubkey) => !blocked.contains(pubkey),
+    final local = _followingPubkeys.toSet();
+    return confirmed.pubkeys.every(
+      (pubkey) => blocked.contains(pubkey) || local.contains(pubkey),
     );
-    return relayMembership.length == localMembership.length &&
-        localMembership.every(relayMembership.contains);
   }
 
   /// Fires when the list may have become settled, or a pending change
