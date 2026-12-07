@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/services/dm_notify_http_client.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 final Uri _url = Uri.parse('https://relay.divine.video/api/dm/notify');
 final String _body = '{"wrapId":"${'a' * 64}","ticket":"${'b' * 64}"}';
@@ -78,6 +79,63 @@ void main() {
           await _send((_) => never.future, timeout: Duration.zero),
           DmNotifyOutcome.retryable,
         );
+      });
+
+      group('logging', () {
+        setUp(() async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+        });
+
+        List<String> clientWarnings() => [
+          for (final entry in LogCaptureService().getRecentLogs(
+            minLevel: LogLevel.warning,
+          ))
+            if (entry.name == 'DmNotifyHttpClient') entry.message,
+        ];
+
+        // The wrap id is in the body beside the ticket: a log without it
+        // carries no part of the body.
+        Future<void> expectNoBodyLogged() async {
+          final logs = (await LogCaptureService().getAllLogsAsText()).join(
+            '\n',
+          );
+          expect(logs, isNot(contains('a' * 64)));
+          expect(logs, isNot(contains('b' * 64)));
+        }
+
+        test('logs the status of a refused request, never its body', () async {
+          for (final status in [400, 503]) {
+            await _send((_) async => http.Response(_body, status));
+          }
+
+          expect(clientWarnings(), [
+            contains('HTTP 400'),
+            contains('HTTP 503'),
+          ]);
+          await expectNoBodyLogged();
+        });
+
+        test('logs the type of a failure to reach the relay, never its '
+            'body', () async {
+          await _send((_) async => throw http.ClientException('offline'));
+          await _send(
+            (_) => Completer<http.Response>().future,
+            timeout: Duration.zero,
+          );
+
+          expect(clientWarnings(), [
+            contains('ClientException'),
+            contains('TimeoutException'),
+          ]);
+          await expectNoBodyLogged();
+        });
+
+        test('logs nothing for an accepted request', () async {
+          await _send((_) async => http.Response('', 202));
+
+          expect(clientWarnings(), isEmpty);
+        });
       });
     });
   });

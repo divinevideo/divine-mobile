@@ -7,11 +7,13 @@ import 'dart:convert';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:openvine/models/environment_config.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// [DmNotifyClient] over HTTP.
 ///
-/// Never logs: the body carries the recipient's push ticket, and the
-/// repository logs each outcome without it.
+/// Logs a failed request by its HTTP status or the type of its error alone,
+/// never a body: a request's body carries the recipient's push ticket, and
+/// the relay's answer may quote it. The repository logs each outcome.
 class DmNotifyHttpClient implements DmNotifyClient {
   /// Creates the client. [timeout] bounds each request.
   DmNotifyHttpClient({
@@ -41,12 +43,23 @@ class DmNotifyHttpClient implements DmNotifyClient {
             body: utf8.encode(body),
           )
           .timeout(_timeout);
-      return _outcomeOf(response.statusCode);
-    } on Object {
+      final outcome = _outcomeOf(response.statusCode);
+      if (outcome != DmNotifyOutcome.accepted) {
+        _logFailure('HTTP ${response.statusCode}', outcome);
+      }
+      return outcome;
+    } on Object catch (error) {
       // Unreachable, timed out or reset: the relay may take a later attempt.
+      _logFailure('${error.runtimeType}', DmNotifyOutcome.retryable);
       return DmNotifyOutcome.retryable;
     }
   }
+
+  static void _logFailure(String cause, DmNotifyOutcome outcome) => Log.warning(
+    'DM alert request failed with $cause (${outcome.name})',
+    name: 'DmNotifyHttpClient',
+    category: LogCategory.api,
+  );
 
   static DmNotifyOutcome _outcomeOf(int status) {
     if (status >= 200 && status < 300) return DmNotifyOutcome.accepted;
