@@ -1713,7 +1713,7 @@ void main() {
         final self = 'd' * 64;
         final proof = {
           'id': '9' * 64,
-          'pubkey': 'f' * 64,
+          'pubkey': '3' * 64,
           'created_at': 1700000000,
           'kind': 27235,
           'tags': [

@@ -359,7 +359,7 @@ void main() {
       stubConclusiveRead(() => probe.future);
       await repository.initialize();
 
-      when(() => nostrClient.publicKey).thenReturn('f' * 64);
+      when(() => nostrClient.publicKey).thenReturn('d' * 64);
       probe.complete(
         const QueryResult(
           events: [],

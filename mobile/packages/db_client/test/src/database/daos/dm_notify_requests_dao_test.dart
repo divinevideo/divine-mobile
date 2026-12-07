@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final owner = 'a' * 64;
-  final otherOwner = 'b' * 64;
+  final otherOwner = '3' * 64;
   final wrap = 'c' * 64;
   final secondWrap = 'd' * 64;
   const outgoingId = 'queued-dm';

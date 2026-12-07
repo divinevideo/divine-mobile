@@ -1569,7 +1569,7 @@ void main() {
           );
           await database.dmPushTicketsDao.markHandoffCapable(
             ownerPubkey: testPubkey,
-            peerPubkey: 'f' * 64,
+            peerPubkey: 'd' * 64,
             capableAt: 100,
           );
           expect(

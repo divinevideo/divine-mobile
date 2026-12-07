@@ -51,8 +51,8 @@ class _HeldTicketStore extends DmPushTicketsDao {
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final owner = 'a' * 64;
-  final peer = 'b' * 64;
-  final secondPeer = 'c' * 64;
+  final peer = 'e' * 64;
+  final secondPeer = '3' * 64;
   final forger = 'd' * 64;
   final ticketA = '1' * 64;
   final ticketB = '2' * 64;

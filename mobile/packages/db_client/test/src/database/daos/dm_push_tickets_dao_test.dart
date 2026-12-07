@@ -9,8 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final owner = 'a' * 64;
-  final otherOwner = 'b' * 64;
-  final peer = 'c' * 64;
+  final otherOwner = 'e' * 64;
+  final peer = '2' * 64;
   final secondPeer = 'd' * 64;
 
   String ticket(int n) => n.toRadixString(16).padLeft(64, '0');

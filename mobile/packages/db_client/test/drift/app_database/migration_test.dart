@@ -548,7 +548,7 @@ void main() {
         'messages', () async {
       final schema = await verifier.schemaAt(41);
       final owner = 'a' * 64;
-      final peer = 'b' * 64;
+      final peer = 'd' * 64;
       final received = '1' * 64;
       final issued = '2' * 64;
       schema.rawDatabase
@@ -624,7 +624,7 @@ void main() {
           'a v$previousVersion database', () async {
         final schema = await verifier.schemaAt(42);
         final owner = 'a' * 64;
-        final peer = 'b' * 64;
+        final peer = 'e' * 64;
         final ticket = '1' * 64;
         final outgoingId = 'c' * 64;
         final messageId = 'd' * 64;
@@ -879,7 +879,7 @@ void main() {
           'pending',
           1,
           1700000000,
-          'b' * 64,
+          'e' * 64,
           '{"id":"wrap","kind":1059}',
         ],
       );
@@ -888,8 +888,8 @@ void main() {
 
       await verifier.migrateAndValidate(db, 42);
 
-      expect(await db.dmNotifyRequestsDao.deliveredFor('b' * 64), isEmpty);
-      expect(await db.dmPushTicketsDao.handoffsFor('b' * 64), isEmpty);
+      expect(await db.dmNotifyRequestsDao.deliveredFor('e' * 64), isEmpty);
+      expect(await db.dmPushTicketsDao.handoffsFor('e' * 64), isEmpty);
       final row = await db.outgoingDmsDao.getById(rumorId);
       expect(row!.unconfirmedRecipientWrapJson, '{"id":"wrap","kind":1059}');
       expect(row.content, 'queued before the upgrade');

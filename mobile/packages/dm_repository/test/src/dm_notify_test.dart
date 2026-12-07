@@ -70,7 +70,7 @@ void main() {
         getPublicKey(ephemeralKey),
         EventKind.giftWrap,
         [
-          ['p', 'c' * 64],
+          ['p', 'd' * 64],
         ],
         'ciphertext',
         createdAt: twoDaysAgo.millisecondsSinceEpoch ~/ 1000,
@@ -80,7 +80,7 @@ void main() {
     test('binds the method, URL and SHA-256 of the exact body', () {
       final spec = DmNotifySpec(
         url: url,
-        recipientPubkey: 'c' * 64,
+        recipientPubkey: 'd' * 64,
         ticket: ticket,
       );
 
@@ -112,7 +112,7 @@ void main() {
 
       final proof = dmNotifyProofTemplate(
         giftWrap: wrap,
-        spec: DmNotifySpec(url: url, recipientPubkey: 'c' * 64, ticket: ticket),
+        spec: DmNotifySpec(url: url, recipientPubkey: 'd' * 64, ticket: ticket),
       );
 
       final after = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -129,11 +129,11 @@ void main() {
     setUp(() {
       ephemeralKey = generatePrivateKey();
       wrap = Event(getPublicKey(ephemeralKey), EventKind.giftWrap, [
-        ['p', 'c' * 64],
+        ['p', 'd' * 64],
       ], 'ciphertext')..sign(ephemeralKey);
       proof = dmNotifyProofTemplate(
         giftWrap: wrap,
-        spec: DmNotifySpec(url: url, recipientPubkey: 'c' * 64, ticket: ticket),
+        spec: DmNotifySpec(url: url, recipientPubkey: 'd' * 64, ticket: ticket),
         createdAt: 1700000000,
       )..sign(ephemeralKey);
       body = dmNotifyBody(wrapId: wrap.id, ticket: ticket);
@@ -214,7 +214,7 @@ void main() {
     test('does not belong to a wrap another key signed', () {
       final otherKey = generatePrivateKey();
       final otherWrap = Event(getPublicKey(otherKey), EventKind.giftWrap, [
-        ['p', 'c' * 64],
+        ['p', 'd' * 64],
       ], 'ciphertext')..sign(otherKey);
 
       expect(
@@ -278,9 +278,9 @@ void main() {
     setUp(() {
       ephemeralKey = generatePrivateKey();
       wrap = Event(getPublicKey(ephemeralKey), EventKind.giftWrap, [
-        ['p', 'c' * 64],
+        ['p', 'd' * 64],
       ], 'ciphertext')..sign(ephemeralKey);
-      spec = DmNotifySpec(url: url, recipientPubkey: 'c' * 64, ticket: ticket);
+      spec = DmNotifySpec(url: url, recipientPubkey: 'd' * 64, ticket: ticket);
       body = '{"wrapId":"${wrap.id}","ticket":"$ticket"}';
     });
 
@@ -499,7 +499,7 @@ void main() {
           proof: backendProof(),
           spec: DmNotifySpec(
             url: url,
-            recipientPubkey: 'c' * 64,
+            recipientPubkey: 'd' * 64,
             ticket: 'not-hex',
           ),
         ),
@@ -531,7 +531,7 @@ void main() {
     test('toString never prints the ticket', () {
       final spec = DmNotifySpec(
         url: url,
-        recipientPubkey: 'c' * 64,
+        recipientPubkey: 'd' * 64,
         ticket: ticket,
       );
 
