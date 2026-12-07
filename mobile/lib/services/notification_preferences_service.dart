@@ -350,7 +350,11 @@ typedef DmTicketDelivery = ({DateTime at, String state});
 /// ticket state first and publishes `(published ∪ local active) − (published
 /// ∪ local revoked)` with the union of the revoked hashes, so no device erases
 /// another's tickets and a stale device cannot restore a revoked one. When the
-/// published state cannot be read, nothing is published.
+/// published state cannot be read, nothing is published, with one exception:
+/// a confirmed protected minor publishes a clear without the read, an empty
+/// active list with the revoked list left out. It takes back every device's
+/// tickets, as the restriction asks, and leaves the push service's
+/// revocations as they were.
 ///
 /// Hashes are not secrets the way tickets are, but they identify an account's
 /// contacts to the push service, so they never reach a log either.
@@ -839,7 +843,11 @@ class NotificationPreferencesService {
   /// read, nothing is published. So does a relay that holds no ticket-bearing
   /// event once this device has published one: it lost them, and publishing
   /// from an empty base would drop every other device's ticket and every
-  /// revocation.
+  /// revocation. A confirmed protected minor is the exception and publishes
+  /// a clear through [_publishTicketClear] instead: without the read when the
+  /// published state is unreadable or lost, unless this run already
+  /// delivered its restricted state, and after it when only its block list is
+  /// unknown and the published state still lists active tickets.
   ///
   /// With DM alerts off only a new revocation, a protected-minor state or a
   /// forced publish after a consent publish goes out; the active set waits
