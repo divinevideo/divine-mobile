@@ -48,6 +48,26 @@ class _HeldTicketStore extends DmPushTicketsDao {
   }
 }
 
+class _HeldRevocationClear extends DmPushTicketsDao {
+  _HeldRevocationClear(super.attachedDatabase);
+
+  final entered = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<void> clearRevocationCheck({
+    required String ownerPubkey,
+    required String peerPubkey,
+  }) async {
+    entered.complete();
+    await release.future;
+    await super.clearRevocationCheck(
+      ownerPubkey: ownerPubkey,
+      peerPubkey: peerPubkey,
+    );
+  }
+}
+
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   final owner = 'a' * 64;
@@ -876,6 +896,37 @@ void main() {
         await subject.revokeUnlessQualified(owner, peer);
 
         expect(await issued(peer), equals([ticket]));
+      });
+
+      test('an eligibility check preserves the revocation owed by a '
+          'concurrent conversation removal', () async {
+        final heldDao = _HeldRevocationClear(database);
+        final conversations = database.conversationsDao;
+        final subject = DmPushTickets(
+          dao: heldDao,
+          conversationsDao: conversations,
+          outgoingDmsDao: database.outgoingDmsDao,
+          hiddenPeers: (_) => {},
+          settledFollows: (_, _) => false,
+          mayIssue: (_) async => true,
+        );
+        await conversation([owner, peer], sent: true);
+        await subject.deferRevocationCheck(owner, peer, since: 100);
+
+        final recheck = subject.recheckDeferredRevocations(owner);
+        await heldDao.entered.future;
+        final removal = conversations.runInTransaction(() async {
+          await conversations.deleteConversation(
+            DmRepository.computeConversationId([owner, peer]),
+            ownerPubkey: owner,
+          );
+          await subject.deferRevocationCheck(owner, peer, since: 200);
+        });
+        await pumpEventQueue();
+        heldDao.release.complete();
+        await Future.wait([recheck, removal]);
+
+        expect(await dao.deferredRevocationChecks(owner), [peer]);
       });
 
       test('without a settled follow list, an absence from the live one '

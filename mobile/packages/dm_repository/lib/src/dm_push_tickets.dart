@@ -822,12 +822,14 @@ class DmPushTickets {
 
   /// Judges, for revocation, whether [peer] keeps their tickets and acts on
   /// it. [deferred] is whether a check for them is already waiting.
+  /// A conversation removal records its own check in a transaction, so the
+  /// eligibility read and clearing the previous check must commit together.
   Future<void> _settleRevocation(
     String owner,
     String peer, {
     required bool deferred,
     bool? followed,
-  }) async {
+  }) => _conversationsDao.runInTransaction(() async {
     final qualified = await qualifies(
       owner,
       peer,
@@ -848,7 +850,7 @@ class DmPushTickets {
     if (deferred) {
       await _dao.clearRevocationCheck(ownerPubkey: owner, peerPubkey: peer);
     }
-  }
+  });
 
   /// Revokes the tickets of every peer [ownerPubkey] blocks or mutes. Does
   /// nothing while the block list is not known.
