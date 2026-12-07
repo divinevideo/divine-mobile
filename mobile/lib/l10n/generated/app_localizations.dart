@@ -31058,7 +31058,7 @@ abstract class AppLocalizations {
   /// **'Divines posted'**
   String get yearInReviewPosts;
 
-  /// Label under the unique-viewer count on a stat card of the exported video, used when viewer tracking began after January 1. {date} is a localized medium date.
+  /// Label under the unique-viewer count, on the recap page and on a stat card of the exported video, when the viewer count has a measurement start date. {date} is a localized medium date.
   ///
   /// In en, this message translates to:
   /// **'Unique viewers since {date}'**
