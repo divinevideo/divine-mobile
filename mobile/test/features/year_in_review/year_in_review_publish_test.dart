@@ -215,7 +215,16 @@ void main() {
         title: 'My recap',
         caption: 'The highlights',
       );
-      await expectLater(publish(), throwsStateError);
+      await expectLater(
+        publish(),
+        throwsA(
+          isA<YearInReviewPublishException>().having(
+            (error) => error.reason,
+            'reason',
+            YearInReviewPublishFailure.notConfirmed,
+          ),
+        ),
+      );
       final link = await publish();
 
       expect(

@@ -9,6 +9,23 @@ import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+/// Why a confirmed recap was not posted.
+enum YearInReviewPublishFailure {
+  invalidMetadata,
+  uploadNotReady,
+  notConfirmed,
+}
+
+/// An upload or post outcome that stopped a confirmed recap.
+final class YearInReviewPublishException implements Exception {
+  const YearInReviewPublishException(this.reason);
+
+  final YearInReviewPublishFailure reason;
+
+  @override
+  String toString() => 'YearInReviewPublishException(${reason.name})';
+}
+
 /// Metadata needed to upload a rendered recap.
 typedef YearInReviewMediaMetadata = ({
   Duration duration,
@@ -38,6 +55,13 @@ class YearInReviewPublisher {
   ///
   /// Caller-owned [file] stays available for retries and device sharing.
   /// [contentWarnings] must include the warnings on the source clips.
+  ///
+  /// Throws:
+  ///
+  /// * [VideoPublishIdentityException] when [ownerPubkey] is no longer the
+  ///   active account.
+  /// * [YearInReviewPublishException] when the file, upload or post does not
+  ///   complete.
   Future<Uri> publish({
     required File file,
     required String ownerPubkey,
@@ -70,7 +94,7 @@ class YearInReviewPublisher {
     } else {
       final (:duration, :width, :height) = await _readMetadata(file);
       if (duration <= Duration.zero || width <= 0 || height <= 0) {
-        throw StateError('The recap has invalid video metadata');
+        throw const YearInReviewPublishException(.invalidMetadata);
       }
       _requireOwner(ownerPubkey);
       upload = await _uploadManager.startUpload(
@@ -99,7 +123,7 @@ class YearInReviewPublisher {
         thumbnail == null ||
         thumbnail.host.isEmpty ||
         (thumbnail.scheme != 'https' && thumbnail.scheme != 'http')) {
-      throw StateError('The recap upload is not ready to publish');
+      throw const YearInReviewPublishException(.uploadNotReady);
     }
 
     Event? publishedEvent;
@@ -118,7 +142,7 @@ class YearInReviewPublisher {
         event == null ||
         event.pubkey != ownerPubkey ||
         event.kind != NIP71VideoKinds.addressableNormalVideo) {
-      throw StateError('The recap was not confirmed by Divine');
+      throw const YearInReviewPublishException(.notConfirmed);
     }
 
     return Uri.parse(
