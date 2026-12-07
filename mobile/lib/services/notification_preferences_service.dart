@@ -849,11 +849,11 @@ class NotificationPreferencesService {
     // the order of all of them.
     final allRevoked = {...local.revoked, ...published.revoked};
     final capped = capPublishedTicketHashes(
-      // Switched off, only what is already registered stays: this device's
-      // own tickets are not added.
+      // Without consent or with registration off, keep the active hashes
+      // already registered and hold back new local tickets.
       active: restricted
           ? const <String>[]
-          : ({if (registering) ...local.active, ...published.active}
+          : ({if (alertsOn) ...local.active, ...published.active}
               ..removeAll(allRevoked)),
       revoked: allRevoked,
     );
@@ -873,10 +873,9 @@ class NotificationPreferencesService {
       revoked: local.revoked,
       restricted: restricted,
     );
-    // What the stored record says the last publish covered. Switched off,
-    // the local tickets were held back, so it must not match their
+    // When the local tickets were held back, the record must not match their
     // fingerprint: the next start has them to register.
-    final coveredState = registering
+    final coveredState = alertsOn || (registering && restricted)
         ? _ticketStateFingerprint(covered)
         : _revocationsOnlyState;
     // Compare each field with its latest published value. The push service
@@ -903,7 +902,11 @@ class NotificationPreferencesService {
     final sent = await _serializePublication(pubkey, () async {
       if (!isCurrent()) return false;
       final latest = await loadPreferences();
-      if (!isCurrent()) return false;
+      if (!isCurrent() ||
+          (latest.directMessagesEnabled && dmTickets.enabled()) != alertsOn ||
+          _localTicketStates[pubkey]?.restricted != restricted) {
+        return false;
+      }
       return dmTickets.publish(pubkey, latest, (
         active: active,
         revoked: revoked,

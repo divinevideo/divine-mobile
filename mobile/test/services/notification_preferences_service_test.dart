@@ -801,11 +801,11 @@ void main() {
       expect(relay.latest.active, equals(['hA', 'hB', 'hC']));
     });
 
-    test('with DM alerts off a new revocation is still published', () {
+    test('with DM alerts off a revocation publishes without new tickets', () {
       fakeAsync((async) {
         state.data['notifications/directMessagesEnabled'] = false;
         relay.publish((active: {'hA', 'hB'}, revoked: {}));
-        final local = device(active: {'hB'});
+        final local = device(active: {'hA', 'hB', 'hPending'});
         service(local);
         emit(local);
         async.elapse(const Duration(minutes: 1));
