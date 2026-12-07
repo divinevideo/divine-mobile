@@ -211,6 +211,82 @@ void main() {
       );
     });
 
+    group('stored proof validation', () {
+      Event sign({
+        String? forBody,
+        int kind = EventKind.httpAuth,
+        String method = 'POST',
+        List<List<String>> extraTags = const [],
+      }) => Event(wrap.pubkey, kind, [
+        ['u', url],
+        ['method', method],
+        ['payload', dmNotifyPayloadHash(forBody ?? body)],
+        ...extraTags,
+      ], '')..sign(ephemeralKey);
+
+      DmNotifyRequest? restore(Event event, {String? rowId, String? rawBody}) =>
+          DmNotifyRequest.stored(
+            wrapId: rowId ?? wrap.id,
+            body: rawBody ?? body,
+            proofJson: jsonEncode(event.toJson()),
+          );
+
+      test('rejects a forged signature or changed event id', () {
+        expect(restore(sign()..sig = '0' * 128), isNull);
+        expect(restore(sign()..createdAt = 123), isNull);
+      });
+
+      test('rejects a signature with bytes after its 64-byte signature', () {
+        expect(restore(sign()..sig += '00'), isNull);
+      });
+
+      test('requires the notify kind, POST, and the hash of the raw body', () {
+        expect(restore(sign(kind: EventKind.textNote)), isNull);
+        expect(restore(sign(method: 'GET')), isNull);
+        expect(restore(sign(forBody: '{}')), isNull);
+      });
+
+      test('rejects ambiguous signed authorization tags', () {
+        for (final tag in [
+          ['u', 'https://other.example/api/dm/notify'],
+          ['method', 'GET'],
+          ['payload', dmNotifyPayloadHash('{}')],
+        ]) {
+          expect(restore(sign(extraTags: [tag])), isNull);
+        }
+      });
+
+      test('requires the canonical body and the stored wrap id', () {
+        expect(restore(sign(), rowId: 'f' * 64), isNull);
+        for (final invalid in [
+          ' $body',
+          '{"ticket":"$ticket","wrapId":"${wrap.id}"}',
+          '{"wrapId":"${wrap.id}","ticket":"invalid"}',
+          '{"wrapId":"${wrap.id}","extra":1,"ticket":"$ticket"}',
+        ]) {
+          expect(restore(sign(forBody: invalid), rawBody: invalid), isNull);
+        }
+      });
+
+      test('preserves the original proof bytes after verifying the event', () {
+        final rawProof = const JsonEncoder.withIndent(
+          '  ',
+        ).convert(proof.toJson());
+        final request = DmNotifyRequest.stored(
+          wrapId: wrap.id,
+          body: body,
+          proofJson: rawProof,
+        );
+        expect(request, isNotNull);
+        expect(request!.body == body, isTrue);
+        expect(
+          request.authorization ==
+              'Nostr ${base64Encode(utf8.encode(rawProof))}',
+          isTrue,
+        );
+      });
+    });
+
     test('does not belong to a wrap another key signed', () {
       final otherKey = generatePrivateKey();
       final otherWrap = Event(getPublicKey(otherKey), EventKind.giftWrap, [

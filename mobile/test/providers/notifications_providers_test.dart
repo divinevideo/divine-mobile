@@ -1,6 +1,7 @@
 // ABOUTME: Tests the DM push-ticket registration the notifications providers
 // ABOUTME: wire up: whose protected-minor restriction a ticket state carries.
 
+import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,18 @@ import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAuthService extends Mock implements AuthService {}
+
+class _RegistrationTickets extends Fake implements DmPushTickets {
+  @override
+  Future<DmTicketRegistrationSnapshot?> registrationSnapshot(
+    String ownerPubkey,
+  ) async => (
+    active: {'local'},
+    revoked: <String>{},
+    withheld: <String>{},
+    isCurrent: () => true,
+  );
+}
 
 void main() {
   group('dmTicketRegistrationProvider', () {
@@ -62,14 +75,24 @@ void main() {
       addTearDown(subscription.cancel);
       final feed = container.read(dmTicketHashFeedProvider);
 
-      feed.add((owner: first, active: {'h1'}, revoked: <String>{}));
+      feed.add((
+        owner: first,
+        active: {'h1'},
+        revoked: <String>{},
+        withheld: <String>{},
+      ));
       await pumpEventQueue();
 
       signedIn = second;
       container.read(signedInProvider.notifier).state = second;
       container.read(isDmRestrictedProvider);
       await pumpEventQueue();
-      feed.add((owner: second, active: {'h2'}, revoked: <String>{}));
+      feed.add((
+        owner: second,
+        active: {'h2'},
+        revoked: <String>{},
+        withheld: <String>{},
+      ));
       await pumpEventQueue();
 
       // After the switch the first account's state is emitted once more,
@@ -101,6 +124,36 @@ void main() {
 
       expect(await restrictionsAcross(minorA, adult), equals([true, false]));
     });
+
+    test(
+      'a snapshot belongs to the original account and ticket provider',
+      () async {
+        signedIn = adult;
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(auth),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isDmRestrictedProvider.overrideWithValue(false),
+            dmPushTicketsProvider.overrideWith((_) => _RegistrationTickets()),
+          ],
+        );
+        addTearDown(container.dispose);
+        final registration = container.read(dmTicketRegistrationProvider)!;
+        final first = (await registration.localState(adult))!;
+        expect(first.isCurrent(), isTrue);
+        container.invalidate(dmPushTicketsProvider);
+        expect(first.isCurrent(), isFalse);
+        final next = (await registration.localState(adult))!;
+        expect(next.isCurrent(), isTrue);
+        signedIn = minorA;
+        expect(next.isCurrent(), isFalse);
+        expect(await registration.localState(adult), isNull);
+        final incoming = (await registration.localState(minorA))!;
+        container.invalidate(dmTicketRegistrationProvider);
+        container.read(dmTicketRegistrationProvider);
+        expect(incoming.isCurrent(), isFalse);
+      },
+    );
 
     test('emits a restriction before the DM history feed emits', () async {
       signedIn = minorA;

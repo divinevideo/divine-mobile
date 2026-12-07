@@ -596,6 +596,37 @@ void main() {
         expect(await dao.deferredRevocationChecks(owner), equals([secondPeer]));
       });
 
+      test('watches waiting peers in revocation order for one owner', () async {
+        final emitted = <List<String>>[];
+        final subscription = dao
+            .watchDeferredRevocationChecks(owner)
+            .listen(emitted.add);
+        addTearDown(subscription.cancel);
+        await pumpEventQueue();
+        expect(emitted.last, isEmpty);
+        await dao.deferRevocationCheck(
+          ownerPubkey: otherOwner,
+          peerPubkey: owner,
+          since: 1,
+        );
+        await dao.deferRevocationCheck(
+          ownerPubkey: owner,
+          peerPubkey: peer,
+          since: 300,
+        );
+        await dao.deferRevocationCheck(
+          ownerPubkey: owner,
+          peerPubkey: secondPeer,
+          since: 100,
+        );
+        await pumpEventQueue();
+        expect(emitted.last, [secondPeer, peer]);
+
+        await dao.clearRevocationCheck(ownerPubkey: owner, peerPubkey: peer);
+        await pumpEventQueue();
+        expect(emitted.last, [secondPeer]);
+      });
+
       test('marks a peer capable once and keeps its handoff state', () async {
         await dao.recordHandoffQueued(
           ownerPubkey: owner,
@@ -966,20 +997,10 @@ void main() {
           expect(row.notifyUrl, isNull);
         });
 
-        test('keeps the endpoint of the first message that carried a '
-            'ticket', () async {
+        test('keeps a restored ticket bound to its first endpoint when a '
+            'later replay names another', () async {
           const firstEndpoint = 'https://a.example/api/dm/notify';
           const laterEndpoint = 'https://b.example/api/dm/notify';
-          await message(
-            'later',
-            conversationId: 'room',
-            sender: peer,
-            ownerPubkey: owner,
-            tags: [
-              ['dm_push_ticket', ticket(1), laterEndpoint],
-            ],
-            createdAt: 600,
-          );
           await message(
             'first',
             conversationId: 'room',
@@ -990,12 +1011,121 @@ void main() {
             ],
           );
 
+          // Establish the first binding before a conflicting replay arrives.
+          await dao.backfillFromDirectMessages();
+          expect((await receivedRow()).notifyUrl, equals(firstEndpoint));
+          await message(
+            'later',
+            conversationId: 'room',
+            sender: peer,
+            ownerPubkey: owner,
+            tags: [
+              ['dm_push_ticket', ticket(1), laterEndpoint],
+            ],
+            createdAt: 600,
+          );
           await dao.backfillFromDirectMessages();
 
           final row = await receivedRow();
           expect(row.notifyUrl, equals(firstEndpoint));
           expect(row.updatedAt, equals(500));
         });
+      });
+
+      test('restores only unambiguous signed endpoints and never rebinds '
+          'an existing ticket', () async {
+        const first = 'https://a.example/api/dm/notify';
+        const second = 'https://b.example/api/dm/notify';
+        await conversation(
+          'room',
+          ownerPubkey: owner,
+          participants: [owner, peer],
+        );
+        Future<void> tagged(int n, int at, List<String> suffix) => message(
+          'event-$n-$at',
+          conversationId: 'room',
+          sender: peer,
+          ownerPubkey: owner,
+          createdAt: at,
+          tags: [
+            ['p', owner],
+            ['dm_push_ticket', ticket(n), ...suffix],
+          ],
+        );
+        await tagged(1, 200, [first]);
+        await tagged(1, 100, [first]);
+        await tagged(2, 110, [first]);
+        await tagged(2, 120, [second]);
+        await tagged(3, 130, []);
+        await tagged(3, 140, [first]);
+        await tagged(4, 150, [first, 'extra']);
+
+        await dao.backfillFromDirectMessages();
+
+        final rows = await dao.ticketsFor(
+          ownerPubkey: owner,
+          direction: DmPushTicketDirection.received,
+        );
+        expect(
+          {for (final row in rows) row.ticket: row.notifyUrl},
+          {
+            ticket(1): first,
+            ticket(2): null,
+            ticket(3): null,
+            ticket(4): null,
+          },
+        );
+        expect(
+          rows.singleWhere((row) => row.ticket == ticket(1)).updatedAt,
+          100,
+        );
+        for (final n in [1, 2]) {
+          expect(
+            await dao.store(
+              ownerPubkey: owner,
+              peerPubkey: peer,
+              direction: DmPushTicketDirection.received,
+              ticket: ticket(n),
+              updatedAt: 300,
+              notifyUrl: second,
+            ),
+            isFalse,
+          );
+        }
+        await tagged(1, 400, [second]);
+        await dao.backfillFromDirectMessages();
+        final repeated = await dao.ticketsFor(
+          ownerPubkey: owner,
+          direction: DmPushTicketDirection.received,
+        );
+        expect(repeated, rows);
+      });
+
+      test('honors the first valid ticket in a rumor and leaves conflicting '
+          'bindings for that ticket unbound', () async {
+        const endpoint = 'https://a.example/api/dm/notify';
+        await conversation(
+          'room',
+          ownerPubkey: owner,
+          participants: [owner, peer],
+        );
+        await message(
+          'multiple',
+          conversationId: 'room',
+          sender: owner,
+          ownerPubkey: owner,
+          tags: [
+            ['p', peer],
+            ['dm_push_ticket', 'bad', endpoint],
+            ['dm_push_ticket', ticket(1), endpoint],
+            ['dm_push_ticket', ticket(2), endpoint],
+            ['dm_push_ticket', ticket(1), 'https://b.example/api/dm/notify'],
+          ],
+        );
+        await dao.backfillFromDirectMessages();
+        final issued = await dao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
+        expect(issued.map((row) => row.ticket), [ticket(1)]);
+        expect(issued.single.notifyUrl, isNull);
       });
 
       test(

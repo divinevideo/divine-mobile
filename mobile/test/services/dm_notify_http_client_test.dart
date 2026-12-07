@@ -41,6 +41,8 @@ void main() {
         expect(seen.headers['Authorization'], _authorization);
         expect(seen.headers['Content-Type'], 'application/json');
         expect(seen.bodyBytes, utf8.encode(_body));
+        // Authorization covers this exact URL, including its path.
+        expect(seen.followRedirects, isFalse);
       });
 
       test('keeps credentials on the URL named in the proof', () async {

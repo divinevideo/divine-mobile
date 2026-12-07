@@ -78,6 +78,31 @@ void main() {
   });
 
   group('GiftWrapUtil.getGiftWrapEventWithCompanion', () {
+    test('a session ending inside the companion builder keeps its proof '
+        'unsigned', () async {
+      final nostr = Nostr(
+        LocalNostrSigner(senderPrivateKey),
+        const [],
+        dummyRelay,
+      );
+      await nostr.refreshPublicKey();
+      var current = true;
+      Event? candidate;
+      final built = await GiftWrapUtil.getGiftWrapEventWithCompanion(
+        nostr,
+        rumor(),
+        recipientPubkey,
+        canContinue: () => current,
+        companion: (wrap) {
+          current = false;
+          return candidate = companionFor(wrap);
+        },
+      );
+      expect(candidate, isNotNull);
+      expect(candidate!.sig, isEmpty);
+      expect(built!.companion, isNull);
+    });
+
     test('signs the companion with the wrap ephemeral key', () async {
       final nostr = Nostr(
         LocalNostrSigner(senderPrivateKey),

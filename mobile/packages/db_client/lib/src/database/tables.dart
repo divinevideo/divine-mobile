@@ -2519,6 +2519,11 @@ class DmPushTicketEntries extends Table {
   /// or the `created_at` of the first rumor that carried it.
   IntColumn get updatedAt => integer().named('updated_at')();
 
+  /// True only for tickets freshly minted on this device. Existing and
+  /// recovered rows have no local issuance evidence.
+  BoolColumn get locallyMinted =>
+      boolean().named('locally_minted').withDefault(const Constant(false))();
+
   @override
   Set<Column> get primaryKey => {ownerPubkey, peerPubkey, direction, ticket};
 }
@@ -2634,6 +2639,11 @@ class DmPushTicketHandoffs extends Table {
   /// told. `null` when nothing waits.
   IntColumn get revocationCheckSince =>
       integer().nullable().named('revocation_check_since')();
+
+  /// Latest Unix second through which this peer's historical issuance has
+  /// been revoked. Null until the first such revocation.
+  IntColumn get hardRevokedThrough =>
+      integer().nullable().named('hard_revoked_through')();
 
   @override
   Set<Column> get primaryKey => {ownerPubkey, peerPubkey};

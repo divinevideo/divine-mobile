@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -24,12 +25,14 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
+import 'package:openvine/models/environment_config.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -37,6 +40,7 @@ import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/notification_preferences_service.dart';
+import 'package:openvine/services/push_notification_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -56,6 +60,73 @@ class _HeldReadStore extends InMemorySharedPreferencesStore {
       await release.future;
     }
     return super.setValue(valueType, key, value);
+  }
+}
+
+class _RegistrationEnvironment extends CurrentEnvironmentNotifier {
+  @override
+  EnvironmentConfig build() => EnvironmentConfig.production;
+
+  void use(EnvironmentConfig config) => state = config;
+
+  @override
+  bool updateShouldNotify(EnvironmentConfig previous, EnvironmentConfig next) =>
+      true;
+}
+
+class _TicketPreferencesStore extends Fake
+    implements NotificationPreferencesStore {}
+
+class _LocalRegistrationTickets extends Fake implements DmPushTickets {
+  Set<String> active = {'primary'};
+
+  @override
+  Future<DmTicketRegistrationSnapshot?> registrationSnapshot(
+    String ownerPubkey,
+  ) async => (
+    active: active,
+    revoked: <String>{},
+    withheld: <String>{},
+    isCurrent: () => true,
+  );
+
+  @override
+  Future<void> absorbRevoked(
+    String ownerPubkey,
+    Map<String, int> revokedAt,
+  ) async {}
+}
+
+class _RegistrationRelay extends Fake implements PushNotificationService {
+  final deliveries = <DmTicketPublish>[];
+  Completer<bool>? acknowledgement;
+  bool readable = true;
+  int reads = 0;
+
+  @override
+  Future<DmTicketRead?> fetchPublishedTicketState() async {
+    reads++;
+    if (!readable) return null;
+    return (
+      active: deliveries.lastOrNull?.active ?? <String>{},
+      latestRevoked: <String>{},
+      revoked: <String>{},
+      revokedAt: <String, int>{},
+      found: deliveries.isNotEmpty,
+      activeFound: deliveries.isNotEmpty,
+      revokedFound: deliveries.any((delivery) => delivery.revoked != null),
+    );
+  }
+
+  @override
+  Future<bool> updatePreferences(
+    NotificationPreferences prefs, {
+    DmTicketPublish? dmTickets,
+    bool Function()? isTicketWorkCurrent,
+  }) async {
+    if (!(isTicketWorkCurrent?.call() ?? true)) return false;
+    deliveries.add(dmTickets!);
+    return acknowledgement?.future ?? true;
   }
 }
 
@@ -1460,6 +1531,121 @@ void main() {
       expect(registrationWith(flagOn: true).enabled(), isTrue);
     });
 
+    test('first registration on a fresh second service waits for its own '
+        'history and a readable relay', () async {
+      final identity = LocalNostrIdentity(
+        keyContainer: SecureKeyContainer.fromPrivateKeyHex(
+          generatePrivateKey(),
+        ),
+      );
+      final owner = identity.pubkey;
+      when(() => mockNostrClient.publicKey).thenReturn(owner);
+      when(() => mockAuthService.currentIdentity).thenReturn(identity);
+      final state = FakeAccountState(owner, {
+        'notifications/directMessagesEnabled': true,
+      });
+      final account = AccountPreferenceStore(prefs);
+      await account.bind(state);
+      addTearDown(account.dispose);
+      addTearDown(state.close);
+
+      final environment = _RegistrationEnvironment();
+      final primary = _RegistrationRelay();
+      final secondary = _RegistrationRelay()..readable = false;
+      final local = _LocalRegistrationTickets();
+      fakeAsync((time) {
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(mockAuthService),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            accountPreferenceStoreProvider.overrideWithValue(account),
+            notificationPreferencesStoreProvider.overrideWithValue(
+              _TicketPreferencesStore(),
+            ),
+            featureFlagServiceProvider.overrideWithValue(
+              ticketIssuanceFlags(on: true),
+            ),
+            isDmRestrictedProvider.overrideWithValue(false),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: owner,
+                  client: mockNostrClient,
+                ),
+              ),
+            ),
+            currentEnvironmentProvider.overrideWith(() => environment),
+            dmPushTicketsProvider.overrideWithValue(local),
+            pushNotificationServiceProvider.overrideWith(
+              (ref) => ref.watch(currentEnvironmentProvider).isProduction
+                  ? primary
+                  : secondary,
+            ),
+          ],
+        );
+        try {
+          container.listen(notificationPreferencesServiceProvider, (_, _) {});
+          final first = container.read(dmTicketRegistrationProvider)!;
+          final oldFeed = container.read(dmTicketHashFeedProvider)
+            ..add((
+              owner: owner,
+              active: local.active,
+              revoked: <String>{},
+              withheld: <String>{},
+            ));
+          time.elapse(const Duration(seconds: 6));
+          expect(primary.deliveries.single.active, {'primary'});
+          final original = first.lastPublished(owner)!;
+          final lateAck = primary.acknowledgement = Completer<bool>();
+          local.active = {'late-primary'};
+          oldFeed.add((
+            owner: owner,
+            active: local.active,
+            revoked: <String>{},
+            withheld: <String>{},
+          ));
+          time.elapse(const Duration(seconds: 6));
+          expect(primary.deliveries.last.active, {'primary', 'late-primary'});
+
+          environment.use(
+            const EnvironmentConfig(environment: AppEnvironment.staging),
+          );
+          final next = container.read(dmTicketRegistrationProvider)!;
+          container.read(notificationPreferencesServiceProvider);
+          time.elapse(const Duration(seconds: 12));
+          expect(secondary.deliveries, isEmpty);
+          final readsBeforeHistory = secondary.reads;
+
+          local.active = {'secondary'};
+          container.read(dmTicketHashFeedProvider).add((
+            owner: owner,
+            active: local.active,
+            revoked: <String>{},
+            withheld: <String>{},
+          ));
+          time.elapse(const Duration(seconds: 6));
+          expect(secondary.deliveries, isEmpty);
+          expect(secondary.reads, greaterThan(0));
+          secondary.readable = true;
+          time.elapse(const Duration(seconds: 6));
+          expect(secondary.deliveries.map((d) => d.active), [
+            {'secondary'},
+          ]);
+          expect(readsBeforeHistory, 0);
+          expect(oldFeed.isClosed, isTrue);
+          final secondDelivery = next.lastPublished(owner);
+          expect(secondDelivery, isNotNull);
+          lateAck.complete(true);
+          time.flushMicrotasks();
+          expect(next.lastPublished(owner), secondDelivery);
+          expect(first.lastPublished(owner), original);
+          expect(next.everPublished('f' * 64), isFalse);
+        } finally {
+          container.dispose();
+        }
+      });
+    });
+
     test('ticket registration: the last publish survives a restart, for the '
         'next app start to compare with', () async {
       final delivery = (at: DateTime(2026, 12, 7, 9), state: 'fingerprint');
@@ -1476,17 +1662,28 @@ void main() {
       expect(restarted.lastPublished('d' * 64), isNull);
     });
 
-    test('ticket registration: the bare flag an earlier build stored still '
-        'says the device published, with no details', () async {
-      await prefs.setBool(
-        NotificationPreferencesService.ticketsPublishedStorageKey(testPubkey),
-        true,
-      );
-      final registration = registrationWith(flagOn: true);
-
-      expect(registration.everPublished(testPubkey), isTrue);
-      expect(registration.lastPublished(testPubkey), isNull);
-    });
+    for (final legacy in <Object>[true, '1234:legacy-fingerprint']) {
+      test('legacy ticket delivery (${legacy.runtimeType}) has unknown '
+          'destination and cannot skip a scoped read', () async {
+        final key = NotificationPreferencesService.ticketsPublishedStorageKey(
+          testPubkey,
+        );
+        if (legacy is bool) {
+          await prefs.setBool(key, legacy);
+        } else {
+          await prefs.setString(key, legacy as String);
+        }
+        final registration = registrationWith(flagOn: true);
+        expect(registration.everPublished(testPubkey), isFalse);
+        expect(registration.hasUnboundPublication(testPubkey), isTrue);
+        expect(registration.lastPublished(testPubkey), isNull);
+        final delivery = (at: DateTime.utc(2026), state: 'scoped');
+        await registration.markPublished(testPubkey, delivery);
+        expect(registration.hasUnboundPublication(testPubkey), isTrue);
+        expect(registration.everPublished(testPubkey), isTrue);
+        expect(registration.lastPublished(testPubkey)!.state, delivery.state);
+      });
+    }
 
     test('ticket registration: the issuance switch turning on registers at '
         'once, through the flag service the publisher listens to', () async {
@@ -1524,7 +1721,12 @@ void main() {
           dmTicketRegistrationProvider.overrideWithValue(
             DmTicketRegistration(
               registeredHashes: feed.stream,
-              localState: (_) async => (active: {'h1'}, revoked: <String>{}),
+              localState: (_) async => (
+                active: {'h1'},
+                revoked: <String>{},
+                withheld: <String>{},
+                isCurrent: () => true,
+              ),
               absorbRevoked: (_, _) async {},
               readPublished: (_) async {
                 reads++;
@@ -1543,7 +1745,7 @@ void main() {
               everPublished: (_) => false,
               lastPublished: (_) => null,
               markPublished: (_, _) async {},
-              publish: (_, _, tickets) async {
+              publish: (_, _, tickets, _) async {
                 published.add(tickets);
                 return true;
               },
@@ -1559,6 +1761,7 @@ void main() {
         owner: owner,
         active: {'h1'},
         revoked: <String>{},
+        withheld: <String>{},
         restricted: false,
       ));
       await pumpEventQueue();

@@ -25250,6 +25250,21 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _locallyMintedMeta = const VerificationMeta(
+    'locallyMinted',
+  );
+  @override
+  late final GeneratedColumn<bool> locallyMinted = GeneratedColumn<bool>(
+    'locally_minted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("locally_minted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     ownerPubkey,
@@ -25258,6 +25273,7 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
     ticket,
     notifyUrl,
     updatedAt,
+    locallyMinted,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -25312,6 +25328,15 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('locally_minted')) {
+      context.handle(
+        _locallyMintedMeta,
+        locallyMinted.isAcceptableOrUnknown(
+          data['locally_minted']!,
+          _locallyMintedMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -25352,6 +25377,10 @@ class $DmPushTicketEntriesTable extends DmPushTicketEntries
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      locallyMinted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}locally_minted'],
+      )!,
     );
   }
 
@@ -25380,6 +25409,10 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
   /// Unix seconds when this device first learned the ticket: the mint time,
   /// or the `created_at` of the first rumor that carried it.
   final int updatedAt;
+
+  /// True only for tickets freshly minted on this device. Existing and
+  /// recovered rows have no local issuance evidence.
+  final bool locallyMinted;
   const DmPushTicketRow({
     required this.ownerPubkey,
     required this.peerPubkey,
@@ -25387,6 +25420,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     required this.ticket,
     this.notifyUrl,
     required this.updatedAt,
+    required this.locallyMinted,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -25403,6 +25437,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       map['notify_url'] = Variable<String>(notifyUrl);
     }
     map['updated_at'] = Variable<int>(updatedAt);
+    map['locally_minted'] = Variable<bool>(locallyMinted);
     return map;
   }
 
@@ -25416,6 +25451,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
           ? const Value.absent()
           : Value(notifyUrl),
       updatedAt: Value(updatedAt),
+      locallyMinted: Value(locallyMinted),
     );
   }
 
@@ -25433,6 +25469,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       ticket: serializer.fromJson<String>(json['ticket']),
       notifyUrl: serializer.fromJson<String?>(json['notifyUrl']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      locallyMinted: serializer.fromJson<bool>(json['locallyMinted']),
     );
   }
   @override
@@ -25447,6 +25484,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       'ticket': serializer.toJson<String>(ticket),
       'notifyUrl': serializer.toJson<String?>(notifyUrl),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'locallyMinted': serializer.toJson<bool>(locallyMinted),
     };
   }
 
@@ -25457,6 +25495,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     String? ticket,
     Value<String?> notifyUrl = const Value.absent(),
     int? updatedAt,
+    bool? locallyMinted,
   }) => DmPushTicketRow(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
     peerPubkey: peerPubkey ?? this.peerPubkey,
@@ -25464,6 +25503,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     ticket: ticket ?? this.ticket,
     notifyUrl: notifyUrl.present ? notifyUrl.value : this.notifyUrl,
     updatedAt: updatedAt ?? this.updatedAt,
+    locallyMinted: locallyMinted ?? this.locallyMinted,
   );
   DmPushTicketRow copyWithCompanion(DmPushTicketEntriesCompanion data) {
     return DmPushTicketRow(
@@ -25477,6 +25517,9 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
       ticket: data.ticket.present ? data.ticket.value : this.ticket,
       notifyUrl: data.notifyUrl.present ? data.notifyUrl.value : this.notifyUrl,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      locallyMinted: data.locallyMinted.present
+          ? data.locallyMinted.value
+          : this.locallyMinted,
     );
   }
 
@@ -25488,7 +25531,8 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
           ..write('direction: $direction, ')
           ..write('ticket: $ticket, ')
           ..write('notifyUrl: $notifyUrl, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('locallyMinted: $locallyMinted')
           ..write(')'))
         .toString();
   }
@@ -25501,6 +25545,7 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
     ticket,
     notifyUrl,
     updatedAt,
+    locallyMinted,
   );
   @override
   bool operator ==(Object other) =>
@@ -25511,7 +25556,8 @@ class DmPushTicketRow extends DataClass implements Insertable<DmPushTicketRow> {
           other.direction == this.direction &&
           other.ticket == this.ticket &&
           other.notifyUrl == this.notifyUrl &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.locallyMinted == this.locallyMinted);
 }
 
 class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
@@ -25521,6 +25567,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
   final Value<String> ticket;
   final Value<String?> notifyUrl;
   final Value<int> updatedAt;
+  final Value<bool> locallyMinted;
   final Value<int> rowid;
   const DmPushTicketEntriesCompanion({
     this.ownerPubkey = const Value.absent(),
@@ -25529,6 +25576,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     this.ticket = const Value.absent(),
     this.notifyUrl = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.locallyMinted = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DmPushTicketEntriesCompanion.insert({
@@ -25538,6 +25586,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     required String ticket,
     this.notifyUrl = const Value.absent(),
     required int updatedAt,
+    this.locallyMinted = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
        peerPubkey = Value(peerPubkey),
@@ -25551,6 +25600,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     Expression<String>? ticket,
     Expression<String>? notifyUrl,
     Expression<int>? updatedAt,
+    Expression<bool>? locallyMinted,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -25560,6 +25610,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
       if (ticket != null) 'ticket': ticket,
       if (notifyUrl != null) 'notify_url': notifyUrl,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (locallyMinted != null) 'locally_minted': locallyMinted,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -25571,6 +25622,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     Value<String>? ticket,
     Value<String?>? notifyUrl,
     Value<int>? updatedAt,
+    Value<bool>? locallyMinted,
     Value<int>? rowid,
   }) {
     return DmPushTicketEntriesCompanion(
@@ -25580,6 +25632,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
       ticket: ticket ?? this.ticket,
       notifyUrl: notifyUrl ?? this.notifyUrl,
       updatedAt: updatedAt ?? this.updatedAt,
+      locallyMinted: locallyMinted ?? this.locallyMinted,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -25607,6 +25660,9 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (locallyMinted.present) {
+      map['locally_minted'] = Variable<bool>(locallyMinted.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -25622,6 +25678,7 @@ class DmPushTicketEntriesCompanion extends UpdateCompanion<DmPushTicketRow> {
           ..write('ticket: $ticket, ')
           ..write('notifyUrl: $notifyUrl, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('locallyMinted: $locallyMinted, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -26022,6 +26079,16 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _hardRevokedThroughMeta =
+      const VerificationMeta('hardRevokedThrough');
+  @override
+  late final GeneratedColumn<int> hardRevokedThrough = GeneratedColumn<int>(
+    'hard_revoked_through',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     ownerPubkey,
@@ -26033,6 +26100,7 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
     resends,
     capableAt,
     revocationCheckSince,
+    hardRevokedThrough,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -26116,6 +26184,15 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
         ),
       );
     }
+    if (data.containsKey('hard_revoked_through')) {
+      context.handle(
+        _hardRevokedThroughMeta,
+        hardRevokedThrough.isAcceptableOrUnknown(
+          data['hard_revoked_through']!,
+          _hardRevokedThroughMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -26160,6 +26237,10 @@ class $DmPushTicketHandoffsTable extends DmPushTicketHandoffs
       revocationCheckSince: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}revocation_check_since'],
+      ),
+      hardRevokedThrough: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}hard_revoked_through'],
       ),
     );
   }
@@ -26215,6 +26296,10 @@ class DmPushTicketHandoffRow extends DataClass
   /// Checked again whenever one of those changes, and cleared once it can be
   /// told. `null` when nothing waits.
   final int? revocationCheckSince;
+
+  /// Latest Unix second through which this peer's historical issuance has
+  /// been revoked. Null until the first such revocation.
+  final int? hardRevokedThrough;
   const DmPushTicketHandoffRow({
     required this.ownerPubkey,
     required this.peerPubkey,
@@ -26225,6 +26310,7 @@ class DmPushTicketHandoffRow extends DataClass
     required this.resends,
     this.capableAt,
     this.revocationCheckSince,
+    this.hardRevokedThrough,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -26249,6 +26335,9 @@ class DmPushTicketHandoffRow extends DataClass
     }
     if (!nullToAbsent || revocationCheckSince != null) {
       map['revocation_check_since'] = Variable<int>(revocationCheckSince);
+    }
+    if (!nullToAbsent || hardRevokedThrough != null) {
+      map['hard_revoked_through'] = Variable<int>(hardRevokedThrough);
     }
     return map;
   }
@@ -26276,6 +26365,9 @@ class DmPushTicketHandoffRow extends DataClass
       revocationCheckSince: revocationCheckSince == null && nullToAbsent
           ? const Value.absent()
           : Value(revocationCheckSince),
+      hardRevokedThrough: hardRevokedThrough == null && nullToAbsent
+          ? const Value.absent()
+          : Value(hardRevokedThrough),
     );
   }
 
@@ -26296,6 +26388,7 @@ class DmPushTicketHandoffRow extends DataClass
       revocationCheckSince: serializer.fromJson<int?>(
         json['revocationCheckSince'],
       ),
+      hardRevokedThrough: serializer.fromJson<int?>(json['hardRevokedThrough']),
     );
   }
   @override
@@ -26311,6 +26404,7 @@ class DmPushTicketHandoffRow extends DataClass
       'resends': serializer.toJson<int>(resends),
       'capableAt': serializer.toJson<int?>(capableAt),
       'revocationCheckSince': serializer.toJson<int?>(revocationCheckSince),
+      'hardRevokedThrough': serializer.toJson<int?>(hardRevokedThrough),
     };
   }
 
@@ -26324,6 +26418,7 @@ class DmPushTicketHandoffRow extends DataClass
     int? resends,
     Value<int?> capableAt = const Value.absent(),
     Value<int?> revocationCheckSince = const Value.absent(),
+    Value<int?> hardRevokedThrough = const Value.absent(),
   }) => DmPushTicketHandoffRow(
     ownerPubkey: ownerPubkey ?? this.ownerPubkey,
     peerPubkey: peerPubkey ?? this.peerPubkey,
@@ -26338,6 +26433,9 @@ class DmPushTicketHandoffRow extends DataClass
     revocationCheckSince: revocationCheckSince.present
         ? revocationCheckSince.value
         : this.revocationCheckSince,
+    hardRevokedThrough: hardRevokedThrough.present
+        ? hardRevokedThrough.value
+        : this.hardRevokedThrough,
   );
   DmPushTicketHandoffRow copyWithCompanion(DmPushTicketHandoffsCompanion data) {
     return DmPushTicketHandoffRow(
@@ -26362,6 +26460,9 @@ class DmPushTicketHandoffRow extends DataClass
       revocationCheckSince: data.revocationCheckSince.present
           ? data.revocationCheckSince.value
           : this.revocationCheckSince,
+      hardRevokedThrough: data.hardRevokedThrough.present
+          ? data.hardRevokedThrough.value
+          : this.hardRevokedThrough,
     );
   }
 
@@ -26376,7 +26477,8 @@ class DmPushTicketHandoffRow extends DataClass
           ..write('deliveredAt: $deliveredAt, ')
           ..write('resends: $resends, ')
           ..write('capableAt: $capableAt, ')
-          ..write('revocationCheckSince: $revocationCheckSince')
+          ..write('revocationCheckSince: $revocationCheckSince, ')
+          ..write('hardRevokedThrough: $hardRevokedThrough')
           ..write(')'))
         .toString();
   }
@@ -26392,6 +26494,7 @@ class DmPushTicketHandoffRow extends DataClass
     resends,
     capableAt,
     revocationCheckSince,
+    hardRevokedThrough,
   );
   @override
   bool operator ==(Object other) =>
@@ -26405,7 +26508,8 @@ class DmPushTicketHandoffRow extends DataClass
           other.deliveredAt == this.deliveredAt &&
           other.resends == this.resends &&
           other.capableAt == this.capableAt &&
-          other.revocationCheckSince == this.revocationCheckSince);
+          other.revocationCheckSince == this.revocationCheckSince &&
+          other.hardRevokedThrough == this.hardRevokedThrough);
 }
 
 class DmPushTicketHandoffsCompanion
@@ -26419,6 +26523,7 @@ class DmPushTicketHandoffsCompanion
   final Value<int> resends;
   final Value<int?> capableAt;
   final Value<int?> revocationCheckSince;
+  final Value<int?> hardRevokedThrough;
   final Value<int> rowid;
   const DmPushTicketHandoffsCompanion({
     this.ownerPubkey = const Value.absent(),
@@ -26430,6 +26535,7 @@ class DmPushTicketHandoffsCompanion
     this.resends = const Value.absent(),
     this.capableAt = const Value.absent(),
     this.revocationCheckSince = const Value.absent(),
+    this.hardRevokedThrough = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   DmPushTicketHandoffsCompanion.insert({
@@ -26442,6 +26548,7 @@ class DmPushTicketHandoffsCompanion
     this.resends = const Value.absent(),
     this.capableAt = const Value.absent(),
     this.revocationCheckSince = const Value.absent(),
+    this.hardRevokedThrough = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : ownerPubkey = Value(ownerPubkey),
        peerPubkey = Value(peerPubkey);
@@ -26455,6 +26562,7 @@ class DmPushTicketHandoffsCompanion
     Expression<int>? resends,
     Expression<int>? capableAt,
     Expression<int>? revocationCheckSince,
+    Expression<int>? hardRevokedThrough,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -26468,6 +26576,8 @@ class DmPushTicketHandoffsCompanion
       if (capableAt != null) 'capable_at': capableAt,
       if (revocationCheckSince != null)
         'revocation_check_since': revocationCheckSince,
+      if (hardRevokedThrough != null)
+        'hard_revoked_through': hardRevokedThrough,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -26482,6 +26592,7 @@ class DmPushTicketHandoffsCompanion
     Value<int>? resends,
     Value<int?>? capableAt,
     Value<int?>? revocationCheckSince,
+    Value<int?>? hardRevokedThrough,
     Value<int>? rowid,
   }) {
     return DmPushTicketHandoffsCompanion(
@@ -26494,6 +26605,7 @@ class DmPushTicketHandoffsCompanion
       resends: resends ?? this.resends,
       capableAt: capableAt ?? this.capableAt,
       revocationCheckSince: revocationCheckSince ?? this.revocationCheckSince,
+      hardRevokedThrough: hardRevokedThrough ?? this.hardRevokedThrough,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -26528,6 +26640,9 @@ class DmPushTicketHandoffsCompanion
     if (revocationCheckSince.present) {
       map['revocation_check_since'] = Variable<int>(revocationCheckSince.value);
     }
+    if (hardRevokedThrough.present) {
+      map['hard_revoked_through'] = Variable<int>(hardRevokedThrough.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -26546,6 +26661,7 @@ class DmPushTicketHandoffsCompanion
           ..write('resends: $resends, ')
           ..write('capableAt: $capableAt, ')
           ..write('revocationCheckSince: $revocationCheckSince, ')
+          ..write('hardRevokedThrough: $hardRevokedThrough, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -39760,6 +39876,7 @@ typedef $$DmPushTicketEntriesTableCreateCompanionBuilder =
       required String ticket,
       Value<String?> notifyUrl,
       required int updatedAt,
+      Value<bool> locallyMinted,
       Value<int> rowid,
     });
 typedef $$DmPushTicketEntriesTableUpdateCompanionBuilder =
@@ -39770,6 +39887,7 @@ typedef $$DmPushTicketEntriesTableUpdateCompanionBuilder =
       Value<String> ticket,
       Value<String?> notifyUrl,
       Value<int> updatedAt,
+      Value<bool> locallyMinted,
       Value<int> rowid,
     });
 
@@ -39816,6 +39934,11 @@ class $$DmPushTicketEntriesTableFilterComposer
     column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<bool> get locallyMinted => $composableBuilder(
+    column: $table.locallyMinted,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$DmPushTicketEntriesTableOrderingComposer
@@ -39856,6 +39979,11 @@ class $$DmPushTicketEntriesTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get locallyMinted => $composableBuilder(
+    column: $table.locallyMinted,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DmPushTicketEntriesTableAnnotationComposer
@@ -39889,6 +40017,11 @@ class $$DmPushTicketEntriesTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get locallyMinted => $composableBuilder(
+    column: $table.locallyMinted,
+    builder: (column) => column,
+  );
 }
 
 class $$DmPushTicketEntriesTableTableManager
@@ -39940,6 +40073,7 @@ class $$DmPushTicketEntriesTableTableManager
                 Value<String> ticket = const Value.absent(),
                 Value<String?> notifyUrl = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
+                Value<bool> locallyMinted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmPushTicketEntriesCompanion(
                 ownerPubkey: ownerPubkey,
@@ -39948,6 +40082,7 @@ class $$DmPushTicketEntriesTableTableManager
                 ticket: ticket,
                 notifyUrl: notifyUrl,
                 updatedAt: updatedAt,
+                locallyMinted: locallyMinted,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -39958,6 +40093,7 @@ class $$DmPushTicketEntriesTableTableManager
                 required String ticket,
                 Value<String?> notifyUrl = const Value.absent(),
                 required int updatedAt,
+                Value<bool> locallyMinted = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmPushTicketEntriesCompanion.insert(
                 ownerPubkey: ownerPubkey,
@@ -39966,6 +40102,7 @@ class $$DmPushTicketEntriesTableTableManager
                 ticket: ticket,
                 notifyUrl: notifyUrl,
                 updatedAt: updatedAt,
+                locallyMinted: locallyMinted,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -40193,6 +40330,7 @@ typedef $$DmPushTicketHandoffsTableCreateCompanionBuilder =
       Value<int> resends,
       Value<int?> capableAt,
       Value<int?> revocationCheckSince,
+      Value<int?> hardRevokedThrough,
       Value<int> rowid,
     });
 typedef $$DmPushTicketHandoffsTableUpdateCompanionBuilder =
@@ -40206,6 +40344,7 @@ typedef $$DmPushTicketHandoffsTableUpdateCompanionBuilder =
       Value<int> resends,
       Value<int?> capableAt,
       Value<int?> revocationCheckSince,
+      Value<int?> hardRevokedThrough,
       Value<int> rowid,
     });
 
@@ -40260,6 +40399,11 @@ class $$DmPushTicketHandoffsTableFilterComposer
 
   ColumnFilters<int> get revocationCheckSince => $composableBuilder(
     column: $table.revocationCheckSince,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get hardRevokedThrough => $composableBuilder(
+    column: $table.hardRevokedThrough,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -40317,6 +40461,11 @@ class $$DmPushTicketHandoffsTableOrderingComposer
     column: $table.revocationCheckSince,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get hardRevokedThrough => $composableBuilder(
+    column: $table.hardRevokedThrough,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DmPushTicketHandoffsTableAnnotationComposer
@@ -40364,6 +40513,11 @@ class $$DmPushTicketHandoffsTableAnnotationComposer
 
   GeneratedColumn<int> get revocationCheckSince => $composableBuilder(
     column: $table.revocationCheckSince,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get hardRevokedThrough => $composableBuilder(
+    column: $table.hardRevokedThrough,
     builder: (column) => column,
   );
 }
@@ -40420,6 +40574,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 Value<int> resends = const Value.absent(),
                 Value<int?> capableAt = const Value.absent(),
                 Value<int?> revocationCheckSince = const Value.absent(),
+                Value<int?> hardRevokedThrough = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmPushTicketHandoffsCompanion(
                 ownerPubkey: ownerPubkey,
@@ -40431,6 +40586,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 resends: resends,
                 capableAt: capableAt,
                 revocationCheckSince: revocationCheckSince,
+                hardRevokedThrough: hardRevokedThrough,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -40444,6 +40600,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 Value<int> resends = const Value.absent(),
                 Value<int?> capableAt = const Value.absent(),
                 Value<int?> revocationCheckSince = const Value.absent(),
+                Value<int?> hardRevokedThrough = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => DmPushTicketHandoffsCompanion.insert(
                 ownerPubkey: ownerPubkey,
@@ -40455,6 +40612,7 @@ class $$DmPushTicketHandoffsTableTableManager
                 resends: resends,
                 capableAt: capableAt,
                 revocationCheckSince: revocationCheckSince,
+                hardRevokedThrough: hardRevokedThrough,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

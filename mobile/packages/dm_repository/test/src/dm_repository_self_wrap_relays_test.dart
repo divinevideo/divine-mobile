@@ -15,6 +15,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/signer/nostr_signer.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -27,6 +28,10 @@ class _MockConversationsDao extends Mock implements ConversationsDao {}
 class _MockOutgoingDmsDao extends Mock implements OutgoingDmsDao {}
 
 class _FakeEvent extends Fake implements Event {}
+
+class _MockSigner extends Mock implements NostrSigner {}
+
+enum _Boundary { connectivity, publicKey, encryption, wrap, publish }
 
 const _ownerPubkey =
     'a1b2c3d4e5f6789012345678901234567890abcdef1234567890123456789012';
@@ -116,17 +121,17 @@ void main() {
       );
     }
 
-    DmRepository buildRepository() {
+    DmRepository buildRepository({NIP17MessageService? service}) {
       return DmRepository(
         nostrClient: nostrClient,
-        messageService: messageService,
+        messageService: service ?? messageService,
         directMessagesDao: _MockDirectMessagesDao(),
         conversationsDao: _MockConversationsDao(),
         outgoingDmsDao: outgoingDao,
       )..setCredentials(
         userPubkey: _ownerPubkey,
         signer: LocalNostrSigner(_privateKey),
-        messageService: messageService,
+        messageService: service ?? messageService,
       );
     }
 
@@ -153,6 +158,7 @@ void main() {
 
       when(
         () => messageService.publishSelfWrap(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           targetRelays: any(named: 'targetRelays'),
         ),
@@ -167,6 +173,70 @@ void main() {
         );
       });
     });
+
+    for (final boundary in _Boundary.values) {
+      test('a switch during ${boundary.name} stops recovery', () async {
+        stubOwnDmInbox(null);
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        final calls = <_Boundary>[];
+        Future<void> arrive(_Boundary at) async {
+          calls.add(at);
+          if (at == boundary) {
+            entered.complete();
+            await release.future;
+          }
+        }
+
+        final signer = _MockSigner();
+        when(signer.getPublicKey).thenAnswer((_) async {
+          await arrive(_Boundary.publicKey);
+          return _ownerPubkey;
+        });
+        when(() => signer.nip44Encrypt(any(), any())).thenAnswer((_) async {
+          await arrive(_Boundary.encryption);
+          return 'synthetic encrypted payload';
+        });
+        when(() => signer.signEvent(any())).thenAnswer((_) async => null);
+        when(() => nostrClient.publishEvent(any())).thenAnswer((call) async {
+          await arrive(_Boundary.publish);
+          return PublishSuccess(event: call.positionalArguments.first as Event);
+        });
+        final service = NIP17MessageService(
+          signer: signer,
+          senderPublicKey: _ownerPubkey,
+          nostrService: nostrClient,
+          isOffline: () async {
+            await arrive(_Boundary.connectivity);
+            return false;
+          },
+          // Let the SDK request encryption and a signature in the signer
+          // cases. The other cases need only a finished wrap for transport.
+          giftWrapBuilder: boundary == _Boundary.encryption
+              ? null
+              : (_, rumor, receiver) async {
+                  await arrive(_Boundary.wrap);
+                  return Event(receiver, EventKind.giftWrap, [], 'test wrap');
+                },
+        );
+        final repository = buildRepository(service: service);
+        final recovery = repository.recoverSelfWrap(rumorId: _rumorId);
+        await entered.future;
+        repository.setCredentials(
+          userPubkey: _recipientPubkey,
+          signer: LocalNostrSigner(_privateKey),
+          messageService: messageService,
+        );
+        release.complete();
+        final result = await recovery;
+
+        expect(calls.last, boundary);
+        verifyNever(() => signer.signEvent(any()));
+        expect(result.queuedRumorId, _rumorId);
+        verifyNever(() => outgoingDao.deleteById(_rumorId));
+        verifyNever(() => outgoingDao.incrementRetry(_rumorId));
+      });
+    }
 
     test(
       'unions the connected pool with the advertised kind-10050 inbox',

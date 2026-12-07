@@ -49,6 +49,42 @@ class _Conversations extends ConversationsDao {
   }
 }
 
+class _FileSigner extends LocalNostrSigner {
+  _FileSigner(super._privateKey);
+
+  bool holdPublicKey = false;
+  String? holdEncryptionFor;
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  int keyReads = 0;
+  int sealsSigned = 0;
+
+  @override
+  Future<String?> getPublicKey() async {
+    keyReads++;
+    if (holdPublicKey) {
+      entered.complete();
+      await release.future;
+    }
+    return super.getPublicKey();
+  }
+
+  @override
+  Future<String?> nip44Encrypt(String pubkey, String plaintext) async {
+    if (pubkey == holdEncryptionFor) {
+      entered.complete();
+      await release.future;
+    }
+    return super.nip44Encrypt(pubkey, plaintext);
+  }
+
+  @override
+  Future<Event?> signEvent(Event event) {
+    if (event.kind == EventKind.sealEventKind) sealsSigned++;
+    return super.signEvent(event);
+  }
+}
+
 class _NotifyClient extends Mock implements DmNotifyClient {}
 
 class _Tickets extends DmPushTickets {
@@ -58,11 +94,21 @@ class _Tickets extends DmPushTickets {
     required super.outgoingDmsDao,
     required super.hiddenPeers,
     required super.mayIssue,
+    required super.captureIssuanceConsent,
+    required super.restricted,
     required super.notifyUrl,
     required this.beforeReceived,
   });
 
   final Future<void> Function() beforeReceived;
+  void Function()? afterGrant;
+
+  @override
+  Future<String?> ticketFor(String owner, String peer) async {
+    final grant = await super.ticketFor(owner, peer);
+    if (grant != null) afterGrant?.call();
+    return grant;
+  }
 
   @override
   Future<String?> receivedForNotify(String owner, String peer, Uri url) async {
@@ -86,12 +132,13 @@ final _metadata = DmFileMetadata(
   fileHash: '0f1e' * 16,
 );
 
-Future<Event> _open(Event wrap) async {
+Future<Event> _open(Event wrap, {String? recipientSecret}) async {
+  final secret = recipientSecret ?? _peerSecret;
   final seal = Event.fromJson(
     jsonDecode(
           await NIP44V2.decrypt(
             wrap.content,
-            NIP44V2.shareSecret(_peerSecret, wrap.pubkey),
+            NIP44V2.shareSecret(secret, wrap.pubkey),
           ),
         )
         as Map<String, dynamic>,
@@ -100,7 +147,7 @@ Future<Event> _open(Event wrap) async {
     jsonDecode(
           await NIP44V2.decrypt(
             seal.content,
-            NIP44V2.shareSecret(_peerSecret, seal.pubkey),
+            NIP44V2.shareSecret(secret, seal.pubkey),
           ),
         )
         as Map<String, dynamic>,
@@ -110,11 +157,16 @@ Future<Event> _open(Event wrap) async {
 void main() {
   late AppDatabase db;
   late _Client client;
-  late DmPushTickets tickets;
+  late _Tickets tickets;
   late _Conversations conversations;
   late DmRepository repository;
   late List<Event> published;
+  late List<Event> selfCopies;
+  late _FileSigner ownerSigner;
+  late _FileSigner replacementSigner;
   late bool alertsOn;
+  late bool restricted;
+  void Function()? consentRead;
   late Completer<void>? inboxGate;
   late Completer<void> inboxEntered;
   late Completer<void>? publishGate;
@@ -125,7 +177,7 @@ void main() {
   late Completer<void> notifyEntered;
 
   NIP17MessageService serviceFor(String secret) => NIP17MessageService(
-    signer: LocalNostrSigner(secret),
+    signer: secret == _ownerSecret ? ownerSigner : replacementSigner,
     senderPublicKey: getPublicKey(secret),
     nostrService: client,
     giftWrapBuilder: (nostr, rumor, recipient) async {
@@ -144,6 +196,8 @@ void main() {
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
     alertsOn = true;
+    restricted = false;
+    consentRead = null;
     inboxGate = null;
     publishGate = null;
     wrapGate = null;
@@ -153,6 +207,9 @@ void main() {
     publishEntered = Completer<void>();
     wrapEntered = Completer<void>();
     published = [];
+    selfCopies = [];
+    ownerSigner = _FileSigner(_ownerSecret);
+    replacementSigner = _FileSigner(_otherSecret);
     client = _Client();
     when(() => client.connectedRelayCount).thenReturn(1);
     when(() => client.configuredRelayCount).thenReturn(1);
@@ -201,17 +258,25 @@ void main() {
     when(
       () =>
           client.publishEvent(any(), targetRelays: any(named: 'targetRelays')),
-    ).thenAnswer(
-      (invocation) async =>
-          PublishSuccess(event: invocation.positionalArguments.first as Event),
-    );
+    ).thenAnswer((invocation) async {
+      final event = invocation.positionalArguments.first as Event;
+      selfCopies.add(event);
+      return PublishSuccess(event: event);
+    });
     tickets = _Tickets(
       notifyUrl: Uri.parse('https://relay.example.com/notify'),
       dao: db.dmPushTicketsDao,
       conversationsDao: db.conversationsDao,
       outgoingDmsDao: db.outgoingDmsDao,
       hiddenPeers: (_) => {},
-      mayIssue: (_) async => alertsOn,
+      restricted: (_) => restricted,
+      captureIssuanceConsent: (_) =>
+          () => alertsOn && !restricted,
+      mayIssue: (_) async {
+        final allowed = alertsOn && !restricted;
+        consentRead?.call();
+        return allowed;
+      },
       beforeReceived: () async {
         if (!notifyEntered.isCompleted) notifyEntered.complete();
         await notifyGate?.future;
@@ -277,6 +342,101 @@ void main() {
   });
 
   group('sendFileMessage account and ticket identity', () {
+    test(
+      'revoking the grant after recipient dispatch preserves history sync',
+      () async {
+        publishGate = Completer<void>();
+        final sending = repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+        );
+        await publishEntered.future;
+        expect(await tickets.revokePeer(_owner, _peer), 1);
+        publishGate!.complete();
+
+        expect((await sending).selfWrapPublished, isTrue);
+        final delivered = await _open(published.single);
+        final ownCopy = await _open(
+          selfCopies.single,
+          recipientSecret: _ownerSecret,
+        );
+        expect(DmPushTickets.ticketIn(delivered) != null, isTrue);
+        expect(ownCopy.id, delivered.id);
+      },
+    );
+
+    test('a switch during file signer lookup stops the first wrap', () async {
+      ownerSigner.holdPublicKey = true;
+      final sending = repository.sendFileMessage(
+        recipientPubkey: _peer,
+        fileUrl: _fileUrl,
+        fileMetadata: _metadata,
+      );
+      await ownerSigner.entered.future;
+      switchAccount();
+      ownerSigner.release.complete();
+
+      expect((await sending).success, isFalse);
+      expect(published.length, 0);
+      expect(selfCopies.length, 0);
+      expect(ownerSigner.sealsSigned, 0);
+      expect(replacementSigner.keyReads, 0);
+      expect(replacementSigner.sealsSigned, 0);
+    });
+
+    test(
+      'a switch during retained file encryption stops seal signing',
+      () async {
+        Event? original;
+        final sent = await repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+          onRumorCreated: (rumor) => original = rumor,
+        );
+        expect(sent.success, isTrue);
+        expect(original, isNotNull);
+        expect(ownerSigner.sealsSigned, 2);
+        ownerSigner.holdEncryptionFor = _peer;
+        final retry = repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+          rumor: original,
+        );
+        await ownerSigner.entered.future;
+        switchAccount();
+        ownerSigner.release.complete();
+
+        expect((await retry).success, isFalse);
+        expect(ownerSigner.sealsSigned, 2);
+        expect(replacementSigner.keyReads, 0);
+        expect(replacementSigner.sealsSigned, 0);
+        expect(published.length, 1);
+        expect(selfCopies.length, 1);
+      },
+    );
+
+    test('a switch during the file self-wrap stops the self publish', () async {
+      ownerSigner.holdEncryptionFor = _owner;
+      final sending = repository.sendFileMessage(
+        recipientPubkey: _peer,
+        fileUrl: _fileUrl,
+        fileMetadata: _metadata,
+      );
+      await ownerSigner.entered.future;
+      expect(published.length, 1);
+      switchAccount();
+      ownerSigner.release.complete();
+
+      expect((await sending).success, isFalse);
+      expect(selfCopies.length, 0);
+      expect(ownerSigner.sealsSigned, 1);
+      expect(replacementSigner.keyReads, 0);
+      expect(replacementSigner.sealsSigned, 0);
+    });
+
     test(
       'an account switch during inbox lookup publishes no old ticket',
       () async {
@@ -515,6 +675,58 @@ void main() {
           DmPushTickets.ticketIn(await _open(published.single)) == null,
           isTrue,
         );
+      },
+    );
+
+    for (final file in [true, false]) {
+      test('opt-out at the last attachment read delivers an untagged '
+          '${file ? 'file' : 'text'}', () async {
+        tickets.afterGrant = () {
+          consentRead = () => scheduleMicrotask(() => alertsOn = false);
+        };
+        final result = file
+            ? await repository.sendFileMessage(
+                recipientPubkey: _peer,
+                fileUrl: _fileUrl,
+                fileMetadata: _metadata,
+              )
+            : await repository.sendMessage(
+                recipientPubkey: _peer,
+                content: 'hello',
+              );
+        expect(alertsOn, isFalse);
+        expect(result.success, isTrue);
+        expect(
+          DmPushTickets.ticketIn(await _open(published.single)) != null,
+          isFalse,
+        );
+      });
+    }
+
+    test(
+      'a retained file grant stops before signing after account restriction',
+      () async {
+        Event? original;
+        final first = await repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+          onRumorCreated: (rumor) => original = rumor,
+        );
+        expect(first.success, isTrue);
+        expect(DmPushTickets.ticketIn(original!) != null, isTrue);
+        final seals = ownerSigner.sealsSigned;
+        restricted = true;
+        final retry = await repository.sendFileMessage(
+          recipientPubkey: _peer,
+          fileUrl: _fileUrl,
+          fileMetadata: _metadata,
+          rumor: original,
+        );
+        expect(retry.blocked, isTrue);
+        expect(ownerSigner.sealsSigned, seals);
+        expect(published, hasLength(1));
+        expect((await _open(published.single)).id, original!.id);
       },
     );
 

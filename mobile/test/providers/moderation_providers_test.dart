@@ -1,10 +1,14 @@
 // ABOUTME: Provider-level regression tests for moderation version counters
 // ABOUTME: Verifies real service notifications reach Riverpod consumers
 
+import 'package:db_client/db_client.dart';
+import 'package:dm_repository/dm_repository.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -27,6 +31,50 @@ void main() {
       addTearDown(container.dispose);
       return container;
     }
+
+    test('a completed block tombstones the owner’s issued ticket even after unblock', () async {
+      final owner = 'a' * 64;
+      final peer = 'b' * 64;
+      final db = AppDatabase.test(NativeDatabase.memory());
+      addTearDown(db.close);
+      SharedPreferences.setMockInitialValues({
+        'blocklist_active_pubkey': owner,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
+      );
+      addTearDown(container.dispose);
+      final policy = container.read(contentBlocklistRepositoryProvider);
+      final tickets = DmPushTickets(
+        dao: db.dmPushTicketsDao,
+        conversationsDao: db.conversationsDao,
+        outgoingDmsDao: db.outgoingDmsDao,
+        hiddenPeers: policy.dmHiddenPubkeysForAccount,
+        hiddenRevision: () => policy.dmHiddenRevision,
+        mayIssue: (_) async => true,
+        notifyUrl: Uri.https('example.com', '/notify'),
+      );
+      final initial = (await tickets.ticketFor(owner, peer))!;
+      final snapshot = (await tickets.registrationSnapshot(owner))!;
+      final blocking = policy.blockUser(peer);
+      final unblocking = policy.unblockUser(peer);
+      expect(snapshot.isCurrent(), isFalse);
+      await blocking;
+      await unblocking;
+      expect(
+        await db.dmPushTicketsDao.isRevoked(
+          owner,
+          DmPushTickets.hashOf(initial),
+        ),
+        isTrue,
+      );
+      final fresh = await tickets.ticketFor(owner, peer);
+      expect(fresh != null && fresh != initial, isTrue);
+    });
 
     test(
       'contentFilterVersionProvider increments from ContentFilterService notifications',

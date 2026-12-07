@@ -346,7 +346,7 @@ Tap behavior:
 
 ### Task B0: Decide how a DM alert can be authorized
 
-**Status.** The owner chose the push-ticket approach on 2026-11-28 and resolved the open decisions on 2026-12-06 (see [Part B decisions](#part-b-decisions-owner-2026-12-06)).
+**Status.** The owner chose the push-ticket approach on 2026-11-28 and recorded the mobile decisions on 2026-12-06 (see [Part B decisions](#part-b-decisions-owner-2026-12-06)). The mobile payload cap is defined. On 2026-12-08 the owner approved permanent server retention of up to 2,400 revocations, with contact DM alerts stopped when that limit is reached; ordinary messages continue. That server change must be validated before enablement.
 
 **Rejected alternative: the recipient's phone decides.** The server would wake every opted-in device for every gift wrap, spam and self-copies included, and the phone would decrypt each one to decide whether to alert. The owner rejected it because:
 - every spam DM and every sent message would cost a background wake and a decrypt;
@@ -530,7 +530,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 **Interfaces**
 - Drift table `dm_push_tickets`:
-  - Columns: `owner_pubkey`, `peer_pubkey`, `direction` (`issued` | `received`), `ticket` (64 hex), nullable `notify_url`, `updated_at`. Primary key (`owner_pubkey`, `peer_pubkey`, `direction`, `ticket`).
+  - Columns: `owner_pubkey`, `peer_pubkey`, `direction` (`issued` | `received`), `ticket` (64 hex), nullable `notify_url`, `locally_minted` (false unless freshly minted on this installation), `updated_at`. Primary key (`owner_pubkey`, `peer_pubkey`, `direction`, `ticket`).
   - Several issued tickets per peer are valid at once: two devices can mint before their self-copies sync. The newest received ticket bound to the exact configured notify endpoint is the one used. A different environment mints a distinct issued bearer; it never retargets a cached bearer.
   - Retention: issued rows are bounded by contacts. Received rows are not: any sender of a valid 1:1 message can give the account a ticket, so they grow with correspondents, strangers included. Each peer keeps at most 4 rows per direction, with the oldest dropped. Deleted on account removal and by `sweepRowsOfUnknownAccounts`.
   - Salvage: `tablesDroppedBySalvage`. The table rebuilds from message history, including self-copies.
@@ -540,12 +540,15 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - `ingestRumor(owner, rumor, outgoing:)` reads `dm_push_ticket`. A self-copy stores `issued` for the recipient, and an inbound rumor stores `received` from its verified seal author.
   - `watchState(owner)` emits what the account registers: the B0 hash of every issued ticket bound to this notify endpoint, minus peers the account blocks or mutes (its own lists, through `dmHiddenPubkeysForAccount`) and minus revoked hashes, together with the revoked hashes. It emits nothing while the block list is unknown.
 - An eligible outgoing 1:1 kind 14 or 15 rumor carries its ticket while alerts are enabled and under the approved issuance rules. Group rumors carry none because members would see each other's tickets.
+- Registration uses a consistent immutable local snapshot and a synchronous validity lease. A mutation invalidates publication from its first write until its outer commit or rollback; live hide-policy changes also invalidate the lease. Known hashes waiting for eligibility are withheld from the remote union without creating permanent revocations.
+- Hard block and mute transitions persist owner-bound revocation before the moderation operation completes, including when the peer remains followed. Local `dm_push_ticket_handoffs.hard_revoked_through` is a monotonic authenticated-rumor timestamp cutoff; an unknown recovered grant at or before it is revoked (ties fail closed). Only an explicitly locally minted surviving row proves a new local grant. This orders protocol timestamps, not physical chronology across clocks.
+- Fresh rumor attachment uses live grant validity before its ID is committed. A committed rumor keeps its original ID and bytes through normal alert-consent or issuance-switch changes, without new issuance or proof requests while disabled. A hard restriction or revoked bearer stops or parks prohibited recipient disclosure; it never silently rewrites an ambiguously delivered rumor. Sender-history recovery for an already delivered ordinary message remains separate from hidden-handoff eligibility and still requires the originating account/session.
 - Ticket values never reach a log, analytics or crash report.
 - `NotificationPreferencesService` adds `dmTicketHashes` and `dmTicketRevokedHashes` to the encrypted 3083 payload. It republishes, debounced 5 s and with retry, whenever either set changes. With DM alerts off, or ticket issuance switched off, it still publishes revocations and a protected minor's clear, keeping the active hashes already registered and holding back new tickets.
   - Reconcile local and remote ticket state using the approved multi-device revocation rule. A union of hash lists is insufficient on its own.
   - The first ticket-bearing publish follows the initial DM history drain. While ticket issuance is allowed, the app starts that drain at launch rather than when Messages first opens.
   - Keep opt-out and unrelated preference updates on the existing consent path, including while ticket reconciliation is pending.
-- The ticket tag persists in `direct_messages.tags_json` like any rumor tag, in the account-scoped local database. The permitted platform storage boundary and any required encryption at rest must be verified before rollout. On upgrade, B4a backfills `received` and `issued` rows from stored messages that carry it.
+- The ticket tag persists in `direct_messages.tags_json` like any rumor tag, in the account-scoped local database. This is separate from encrypted relay transport: web storage and a deferred native cipher migration can use plaintext. Inbound ticket storage and historical backfill currently run with producer flags off, so those flags do not establish an encryption-at-rest boundary. On 2026-12-08 the owner approved retaining tickets under the app’s existing local-storage protections, including these plaintext fallbacks; no new encryption-at-rest guarantee is made. On upgrade, B4a backfills `received` and `issued` rows from stored messages that carry it.
 - The inbound app-data branch handles the `divine-dm-push-ticket` d-tag (Task B4c) before the existing rule that records other accounts' kind-30078 app data as terminally processed (`dm_repository.dart`, the `EventKind.appSpecificData` branch, #10023).
 
 - [x] **Step 1. Write failing tests.**

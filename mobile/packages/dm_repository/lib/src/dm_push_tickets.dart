@@ -13,7 +13,19 @@ import 'package:rxdart/rxdart.dart';
 
 /// The ticket state an account registers: the hashes of its active issued
 /// tickets and the hashes of every ticket it revoked, each newest first.
-typedef DmTicketState = ({Set<String> active, Set<String> revoked});
+typedef DmTicketState = ({
+  Set<String> active,
+  Set<String> revoked,
+  Set<String> withheld,
+});
+
+/// An immutable registration decision and its synchronous submission guard.
+typedef DmTicketRegistrationSnapshot = ({
+  Set<String> active,
+  Set<String> revoked,
+  Set<String> withheld,
+  bool Function() isCurrent,
+});
 
 /// An account the owner follows, and whether it follows the owner back.
 typedef DmFollowedPeer = ({String pubkey, bool mutual});
@@ -114,9 +126,12 @@ class DmPushTickets {
     required Set<String>? Function(String owner) hiddenPeers,
     required Future<bool> Function(String owner) mayIssue,
     Uri? notifyUrl,
+    bool Function() Function(String owner)? captureIssuanceConsent,
+    bool Function(String owner)? restricted,
     bool? Function(String owner, String peer)? follows,
     List<DmFollowedPeer>? Function(String owner)? followedPeers,
     bool? Function(String owner, String peer)? settledFollows,
+    int Function()? hiddenRevision,
     Stream<void>? hiddenChanges,
     Random? random,
     int Function()? nowSeconds,
@@ -125,10 +140,13 @@ class DmPushTickets {
        _outgoingDmsDao = outgoingDmsDao,
        _hiddenPeers = hiddenPeers,
        _mayIssue = mayIssue,
+       _captureIssuanceConsent = captureIssuanceConsent,
+       _restricted = restricted,
        _notifyUrl = notifyUrl?.toString(),
        _follows = follows ?? ((_, _) => null),
        _followedPeers = followedPeers ?? ((_) => null),
        _settledFollows = settledFollows ?? ((_, _) => null),
+       _hiddenRevision = hiddenRevision,
        _hiddenChanges = hiddenChanges ?? const Stream<void>.empty(),
        _random = random ?? Random.secure(),
        _nowSeconds =
@@ -199,9 +217,12 @@ class DmPushTickets {
   final OutgoingDmsDao _outgoingDmsDao;
   final Set<String>? Function(String owner) _hiddenPeers;
   final Future<bool> Function(String owner) _mayIssue;
+  final bool Function() Function(String owner)? _captureIssuanceConsent;
+  final bool Function(String owner)? _restricted;
   final bool? Function(String owner, String peer) _follows;
   final List<DmFollowedPeer>? Function(String owner) _followedPeers;
   final bool? Function(String owner, String peer) _settledFollows;
+  final int Function()? _hiddenRevision;
   final Stream<void> _hiddenChanges;
   final Random _random;
   final int Function() _nowSeconds;
@@ -261,28 +282,34 @@ class DmPushTickets {
       } while (await _dao.isRevoked(owner, hashOf(ticket)));
       if (!await mayIssueTo(owner, peer)) return null;
       try {
-        return await _dao.transaction(() async {
-          final inserted = await _dao.store(
-            ownerPubkey: owner,
-            peerPubkey: peer,
-            direction: DmPushTicketDirection.issued,
-            ticket: ticket,
-            notifyUrl: _notifyUrl,
-            updatedAt: _nowSeconds(),
-            hashPruned: hashOf,
-          );
-          // A duplicate keeps its original binding, which may name another
-          // service. Only an insert grants this endpoint a new bearer.
-          if (!inserted) return null;
-          if (await mayIssueTo(owner, peer)) return ticket;
-          if (_hidden(owner)?.contains(peer) ?? false) {
-            await revokePeer(owner, peer);
-            return null;
-          }
-          // Consent closed during the write. Roll back the new row and any
-          // pruning before a registration watcher can observe either change.
-          throw const _IssuanceWithdrawn();
-        });
+        final minted = await withTicketMutation(
+          () => _dao.transaction(() async {
+            final inserted = await _dao.store(
+              ownerPubkey: owner,
+              peerPubkey: peer,
+              direction: DmPushTicketDirection.issued,
+              ticket: ticket,
+              notifyUrl: _notifyUrl,
+              updatedAt: _nowSeconds(),
+              hashPruned: hashOf,
+              locallyMinted: true,
+            );
+            // A duplicate keeps its original binding, which may name another
+            // service. Only an insert grants this endpoint a new bearer.
+            if (!inserted) return null;
+            _handoffRevision++;
+            if (await mayIssueTo(owner, peer)) return ticket;
+            if (_hidden(owner)?.contains(peer) ?? false) {
+              await revokePeer(owner, peer);
+              return null;
+            }
+            // Consent closed during the write. Roll back the new row and any
+            // pruning before a registration watcher can observe either change.
+            throw const _IssuanceWithdrawn();
+          }),
+        );
+        if (minted != null) _handoffRevision++;
+        return minted;
       } on _IssuanceWithdrawn {
         return null;
       }
@@ -297,6 +324,49 @@ class DmPushTickets {
     final peer = peerPubkey.toLowerCase();
     if (owner == peer || (_hidden(owner)?.contains(peer) ?? true)) return false;
     return await _mayIssue(owner) && !(_hidden(owner)?.contains(peer) ?? true);
+  }
+
+  /// The hard eligibility of a committed grant. An opt-out preserves issued
+  /// tickets. A restriction or a hidden peer forbids sending one.
+  bool? permitsCommittedGrant(String owner, String peer) {
+    if (_restricted?.call(owner) ?? false) return false;
+    final hidden = _hidden(owner);
+    return hidden == null ? null : !hidden.contains(peer.toLowerCase());
+  }
+
+  /// Invalidates a ticket read on a database write or block list change.
+  bool Function() captureGrantValidity() {
+    final current = captureTicketMutationValidity();
+    final revision = _hiddenRevision?.call();
+    return () => current() && _hiddenRevision?.call() == revision;
+  }
+
+  /// Captures consent and ticket state for attaching a fresh grant or
+  /// requesting a new alert. The caller checks it where the grant is used.
+  bool Function() captureAttachmentValidity(String owner, String peer) {
+    final consent = _captureIssuanceConsent?.call(owner);
+    final current = captureGrantValidity();
+    return () =>
+        current() &&
+        permitsCommittedGrant(owner, peer) == true &&
+        (consent?.call() ?? true);
+  }
+
+  /// Whether this exact rumor tag belongs to an active grant to this peer.
+  /// A newer grant alone does not invalidate an older, still active one.
+  Future<bool> ownsActiveGrant(
+    String owner,
+    String peer,
+    List<String> signedTag,
+  ) async {
+    if (signedTag.length < 2 || signedTag.length > 3) return false;
+    final bearer = signedTag[1];
+    if (!isValidTicket(bearer) || await _dao.isRevoked(owner, hashOf(bearer))) {
+      return false;
+    }
+    final rows = await _dao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
+    final binding = signedTag.length == 3 ? signedTag[2] : null;
+    return rows.any((row) => row.ticket == bearer && row.notifyUrl == binding);
   }
 
   /// Reads only bearers whose issuer authorized the exact notify destination.
@@ -330,6 +400,7 @@ class DmPushTickets {
     String ownerPubkey,
     Event rumor, {
     required bool outgoing,
+    Future<bool> Function(String peer)? reconsiderEligibility,
   }) async {
     if (!_ticketKinds.contains(rumor.kind)) return false;
     final ticketTag = _ticketTagIn(rumor);
@@ -377,10 +448,21 @@ class DmPushTickets {
         ticket: ticket,
         notifyUrl: notifyUrl,
         updatedAt: min(rumor.createdAt, _nowSeconds()),
+        rumorCreatedAt: rumor.createdAt,
         // An issued ticket pruned for being old must stay revocable: tombstone
         // it, or it would stay registered with no row left for a block to find.
         hashPruned: direction == DmPushTicketDirection.issued ? hashOf : null,
       );
+      if (outgoing && stored) _handoffRevision++;
+      // Read removal evidence in the same transaction as the issued row.
+      // A removal may have settled while this self-copy awaited its turn.
+      if (outgoing &&
+          reconsiderEligibility != null &&
+          await reconsiderEligibility(peer)) {
+        await recordPendingRevocation(owner, peer, since: _nowSeconds());
+        await _settleRevocation(owner, peer, deferred: true);
+        if (await _dao.isRevoked(owner, hashOf(ticket))) return false;
+      }
       if (outgoing && (_hidden(owner)?.contains(peer) ?? false)) {
         await revokePeer(owner, peer);
         return false;
@@ -413,7 +495,14 @@ class DmPushTickets {
       return stored;
     }
 
-    return outgoing ? _inTurn(owner, storeTicket) : storeTicket();
+    if (!outgoing) return storeTicket();
+    final stored = await withTicketMutation(
+      () => _inTurn(owner, () => _dao.transaction(storeTicket)),
+    );
+    // A second service on this database must invalidate cached handoff work
+    // after this transaction commits as well as while its writes are pending.
+    _handoffRevision++;
+    return stored;
   }
 
   /// Whether [peerPubkey] may hold a ticket of [ownerPubkey] now, or `null`
@@ -649,6 +738,36 @@ class DmPushTickets {
     deliveredAt: _nowSeconds(),
   );
 
+  // Separate ticket services can use the same open database (for example
+  // across repository rebuilds). Its lifetime also bounds the revision.
+  static final _handoffRevisions = Expando<int>();
+  int get _handoffRevision => _handoffRevisions[_dao.attachedDatabase] ?? 0;
+  set _handoffRevision(int value) =>
+      _handoffRevisions[_dao.attachedDatabase] = value;
+
+  /// Changes when an issued ticket or its revocation state changes.
+  int get handoffRevision => _handoffRevision;
+
+  /// Rechecks a handoff decision synchronously at the signer or relay boundary.
+  /// The database revision covers issued-ticket writes and revocations. A
+  /// follow edit or a newly hidden peer can also invalidate the decision
+  /// before its corresponding database update arrives.
+  bool Function() captureHandoffValidity(
+    String ownerPubkey,
+    String peerPubkey,
+  ) {
+    final owner = ownerPubkey.toLowerCase();
+    final peer = peerPubkey.toLowerCase();
+    final current = captureGrantValidity();
+    final revision = handoffRevision;
+    final followed = _follows(owner, peer);
+    return () =>
+        current() &&
+        revision == handoffRevision &&
+        _follows(owner, peer) == followed &&
+        _hidden(owner)?.contains(peer) == false;
+  }
+
   /// Whether a queued handoff of [ticket] to [peerPubkey] may still go out:
   /// tickets may be issued, the contact still qualifies ([qualifies]), and
   /// [ticket] is the newest active one issued to them. A blocked or muted
@@ -663,17 +782,25 @@ class DmPushTickets {
   ) async {
     final owner = ownerPubkey.toLowerCase();
     final peer = peerPubkey.toLowerCase();
-    final qualified = await qualifies(owner, peer);
-    if (qualified != true) return qualified;
-    if (!await _mayIssue(owner)) return false;
-    if (await _dao.isRevoked(owner, hashOf(ticket))) return false;
-    final newest = await _dao.newestTicketForService(
-      notifyUrl: _notifyUrl,
-      ownerPubkey: owner,
-      peerPubkey: peer,
-      direction: DmPushTicketDirection.issued,
-    );
-    return newest == ticket && await mayIssueTo(owner, peer);
+    while (true) {
+      if (!captureTicketMutationValidity()()) return null;
+      final valid = captureHandoffValidity(owner, peer);
+      final qualified = await qualifies(owner, peer);
+      if (qualified != true) return qualified;
+      if (!await _mayIssue(owner)) return false;
+      if (await _dao.isRevoked(owner, hashOf(ticket))) return false;
+      final newest = await _dao.newestTicketForService(
+        notifyUrl: _notifyUrl,
+        ownerPubkey: owner,
+        peerPubkey: peer,
+        direction: DmPushTicketDirection.issued,
+      );
+      if (newest != ticket) return false;
+      final mayIssue = await mayIssueTo(owner, peer);
+      if (valid()) return mayIssue;
+      // Qualification and the newest row were read before the last consent
+      // check. A change during that await requires a fresh decision.
+    }
   }
 
   /// Revokes the ticket of every contact [ownerPubkey] handed a ticket to
@@ -736,17 +863,35 @@ class DmPushTickets {
 
   /// Revokes every ticket [ownerPubkey] issued to [peerPubkey], returning how
   /// many.
-  Future<int> revokePeer(String ownerPubkey, String peerPubkey) async {
-    final owner = ownerPubkey.toLowerCase();
-    final peer = peerPubkey.toLowerCase();
-    final rows = await _dao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
-    if (rows.isEmpty) return 0;
-    await _dao.revoke(
-      ownerPubkey: owner,
-      tickets: {for (final row in rows) row.ticket: hashOf(row.ticket)},
-      revokedAt: _nowSeconds(),
+  Future<int> revokePeer(String ownerPubkey, String peerPubkey) =>
+      withTicketMutation(() async {
+        final owner = ownerPubkey.toLowerCase();
+        final peer = peerPubkey.toLowerCase();
+        final rows = await _dao.issuedTo(ownerPubkey: owner, peerPubkey: peer);
+        if (rows.isEmpty) return 0;
+        _handoffRevision++;
+        await _dao.revoke(
+          ownerPubkey: owner,
+          tickets: {for (final row in rows) row.ticket: hashOf(row.ticket)},
+          revokedAt: _nowSeconds(),
+        );
+        _handoffRevision++;
+        return rows.length;
+      });
+
+  /// Journals an eligibility check in the caller's removal transaction.
+  /// No serial-queue wait can separate this write from the removal commit.
+  Future<void> recordPendingRevocation(
+    String owner,
+    String peer, {
+    required int since,
+  }) {
+    _handoffRevision++;
+    return _dao.deferRevocationCheck(
+      ownerPubkey: owner.toLowerCase(),
+      peerPubkey: peer.toLowerCase(),
+      since: since,
     );
-    return rows.length;
   }
 
   /// Revokes [peerPubkey]'s tickets once they no longer qualify, after
@@ -766,15 +911,17 @@ class DmPushTickets {
   }) {
     final owner = ownerPubkey.toLowerCase();
     final peer = peerPubkey.toLowerCase();
-    return _inTurn(owner, () async {
-      final row = await _dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
-      await _settleRevocation(
-        owner,
-        peer,
-        followed: followed,
-        deferred: row?.revocationCheckSince != null,
-      );
-    });
+    return withTicketMutation(
+      () => _inTurn(owner, () async {
+        final row = await _dao.handoffFor(ownerPubkey: owner, peerPubkey: peer);
+        await _settleRevocation(
+          owner,
+          peer,
+          followed: followed,
+          deferred: row?.revocationCheckSince != null,
+        );
+      }),
+    );
   }
 
   /// Revokes [peerPubkey]'s tickets after a follow of them failed to publish
@@ -814,11 +961,7 @@ class DmPushTickets {
     String ownerPubkey,
     String peerPubkey, {
     required int since,
-  }) => _dao.deferRevocationCheck(
-    ownerPubkey: ownerPubkey.toLowerCase(),
-    peerPubkey: peerPubkey.toLowerCase(),
-    since: since,
-  );
+  }) => recordPendingRevocation(ownerPubkey, peerPubkey, since: since);
 
   /// Judges, for revocation, whether [peer] keeps their tickets and acts on
   /// it. [deferred] is whether a check for them is already waiting.
@@ -829,28 +972,30 @@ class DmPushTickets {
     String peer, {
     required bool deferred,
     bool? followed,
-  }) => _conversationsDao.runInTransaction(() async {
-    final qualified = await qualifies(
-      owner,
-      peer,
-      followed: followed,
-      forRevocation: true,
-    );
-    if (qualified == null) {
-      if (!deferred) {
-        await _dao.deferRevocationCheck(
-          ownerPubkey: owner,
-          peerPubkey: peer,
-          since: _nowSeconds(),
-        );
+  }) => withTicketMutation(
+    () => _conversationsDao.runInTransaction(() async {
+      final qualified = await qualifies(
+        owner,
+        peer,
+        followed: followed,
+        forRevocation: true,
+      );
+      if (qualified == null) {
+        if (!deferred) {
+          await _dao.deferRevocationCheck(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            since: _nowSeconds(),
+          );
+        }
+        return;
       }
-      return;
-    }
-    if (!qualified) await revokePeer(owner, peer);
-    if (deferred) {
-      await _dao.clearRevocationCheck(ownerPubkey: owner, peerPubkey: peer);
-    }
-  });
+      if (!qualified) await revokePeer(owner, peer);
+      if (deferred) {
+        await _dao.clearRevocationCheck(ownerPubkey: owner, peerPubkey: peer);
+      }
+    }),
+  );
 
   /// Revokes the tickets of every peer [ownerPubkey] blocks or mutes. Does
   /// nothing while the block list is not known.
@@ -868,11 +1013,13 @@ class DmPushTickets {
           if (hidden.contains(row.peerPubkey)) row.ticket: hashOf(row.ticket),
       };
       if (revoked.isEmpty) return;
+      _handoffRevision++;
       await _dao.revoke(
         ownerPubkey: owner,
         tickets: revoked,
         revokedAt: _nowSeconds(),
       );
+      _handoffRevision++;
     });
   }
 
@@ -887,20 +1034,64 @@ class DmPushTickets {
     final owner = ownerPubkey.toLowerCase();
     // Snapshot and remove issued rows in the same turn as issuance: a held
     // self-copy must land before this snapshot or see its tombstone afterward.
-    await _inTurn(owner, () async {
-      final rows = await _dao.ticketsFor(
-        ownerPubkey: owner,
-        direction: DmPushTicketDirection.issued,
-      );
-      await _dao.absorbRevocations(
-        ownerPubkey: owner,
-        revokedAt: revokedAt,
-        revokedTickets: [
-          for (final row in rows)
-            if (revokedAt.containsKey(hashOf(row.ticket))) row.ticket,
-        ],
-      );
-    });
+    await withTicketMutation(
+      () => _inTurn(owner, () async {
+        final rows = await _dao.ticketsFor(
+          ownerPubkey: owner,
+          direction: DmPushTicketDirection.issued,
+        );
+        _handoffRevision++;
+        await _dao.absorbRevocations(
+          ownerPubkey: owner,
+          revokedAt: revokedAt,
+          revokedTickets: [
+            for (final row in rows)
+              if (revokedAt.containsKey(hashOf(row.ticket))) row.ticket,
+          ],
+        );
+        _handoffRevision++;
+      }),
+    );
+  }
+
+  /// Invalidates registration and send decisions until the write commits or
+  /// rolls back, including when another ticket service shares the database.
+  Future<T> withTicketMutation<T>(Future<T> Function() write) =>
+      _dao.withTicketMutation(write);
+
+  /// Pins the database revision. A capture during a write is never valid.
+  bool Function() captureTicketMutationValidity() =>
+      _dao.captureTicketMutationValidity();
+
+  /// Captures the exact local inputs used to merge the published ticket lists.
+  /// Both ends of the SQL read and every later signer/relay boundary must
+  /// observe the same database and owner-specific hidden policy.
+  Future<DmTicketRegistrationSnapshot?> registrationSnapshot(
+    String ownerPubkey,
+  ) async {
+    final owner = ownerPubkey.toLowerCase();
+    if (!captureTicketMutationValidity()()) return null;
+    await revokeHidden(owner);
+    final databaseCurrent = captureTicketMutationValidity();
+    final revision = _hiddenRevision?.call();
+    final hidden = _hidden(owner);
+    if (hidden == null || !databaseCurrent()) return null;
+    bool current() {
+      if (!databaseCurrent() || _hiddenRevision?.call() != revision) {
+        return false;
+      }
+      final live = _hidden(owner);
+      return live != null && _sameSet(hidden, live);
+    }
+
+    final state = await _readStateWithHidden(owner, hidden);
+    if (!current()) return null;
+    return (
+      active: state.active,
+      revoked: state.revoked,
+      withheld: state.withheld,
+      isCurrent: current,
+    );
   }
 
   /// The state [ownerPubkey] registers, after revoking the tickets of hidden
@@ -908,54 +1099,77 @@ class DmPushTickets {
   Future<DmTicketState?> state(String ownerPubkey) async {
     final owner = ownerPubkey.toLowerCase();
     await revokeHidden(owner);
+    return _readState(owner);
+  }
+
+  Future<DmTicketState?> _readState(String owner) async {
     final hidden = _hidden(owner);
     if (hidden == null) return null;
-    return _stateOf(
+    return _readStateWithHidden(owner, hidden);
+  }
+
+  Future<DmTicketState> _readStateWithHidden(
+    String owner,
+    Set<String> hidden,
+  ) => _dao.transaction(
+    () async => _stateOf(
       hidden,
       await _dao.ticketsFor(
         ownerPubkey: owner,
         direction: DmPushTicketDirection.issued,
       ),
       await _dao.revokedHashes(owner),
-    );
-  }
+      (await _dao.deferredRevocationChecks(owner)).toSet(),
+    ),
+  );
 
-  /// Emits the state [ownerPubkey] registers whenever it changes. Emits nothing
-  /// while the block list is not known.
+  /// Reads a consistent snapshot when ticket or eligibility inputs change.
   Stream<DmTicketState> watchState(String ownerPubkey) {
     final owner = ownerPubkey.toLowerCase();
-    return Rx.combineLatest3(
+    return Rx.combineLatest4(
       _dao.watchTickets(
         ownerPubkey: owner,
         direction: DmPushTicketDirection.issued,
       ),
       _dao.watchRevokedHashes(owner),
+      _dao.watchDeferredRevocationChecks(owner),
       _hiddenChanges.startWith(null),
-      (rows, revoked, _) {
-        final hidden = _hidden(owner);
-        return hidden == null ? null : _stateOf(hidden, rows, revoked);
-      },
-    ).whereNotNull().distinct(_sameState);
+      (rows, revoked, waiting, _) => 0,
+    ).asyncMap((_) => _readState(owner)).whereNotNull().distinct(_sameState);
   }
 
   DmTicketState _stateOf(
     Set<String> hidden,
     List<DmPushTicketRow> issued,
     Set<String> revoked,
-  ) => (
-    active: {
-      for (final row in issued)
-        if (row.notifyUrl == _notifyUrl && !hidden.contains(row.peerPubkey))
-          hashOf(row.ticket),
-    }..removeAll(revoked),
-    revoked: revoked,
-  );
+    Set<String> waiting,
+  ) {
+    final active = <String>{};
+    final withheld = <String>{};
+    for (final row in issued) {
+      if (waiting.contains(row.peerPubkey) || hidden.contains(row.peerPubkey)) {
+        // The remote list may still hold a known legacy or differently bound
+        // hash. A pending peer must not regain it through the union.
+        withheld.add(hashOf(row.ticket));
+      } else if (row.notifyUrl == _notifyUrl) {
+        final hash = hashOf(row.ticket);
+        if (!revoked.contains(hash)) active.add(hash);
+      }
+    }
+    return (
+      active: Set.unmodifiable(active..removeAll(withheld)),
+      revoked: Set.unmodifiable(revoked),
+      withheld: Set.unmodifiable(withheld),
+    );
+  }
+
+  static bool _sameState(DmTicketState a, DmTicketState b) =>
+      _sameSet(a.active, b.active) &&
+      _sameSet(a.revoked, b.revoked) &&
+      _sameSet(a.withheld, b.withheld);
 
   static bool _sameSet(Set<String> a, Set<String> b) =>
       a.length == b.length && a.containsAll(b);
-
-  static bool _sameState(DmTicketState a, DmTicketState b) =>
-      _sameSet(a.active, b.active) && _sameSet(a.revoked, b.revoked);
 
   String _mint() {
     final buffer = StringBuffer();

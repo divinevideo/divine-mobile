@@ -1632,6 +1632,42 @@ void main() {
         });
       }
 
+      test(
+        'a private file send forwards an immediate publish refusal',
+        () async {
+          final result = await refusing.sendPrivateMessage(
+            recipientPubkey: _recipientPubkey,
+            content: 'file',
+            eventKind: EventKind.fileMessage,
+            publishRefusal: refuse,
+          );
+          expect(result, same(refusal));
+          verifyNothingPublished();
+        },
+      );
+
+      test('a private file send rechecks its session after async publish '
+          'permission', () async {
+        final waiting = Completer<void>();
+        final permission = Completer<NIP17SendResult?>();
+        var current = true;
+        final sending = refusing.sendPrivateMessage(
+          recipientPubkey: _recipientPubkey,
+          content: 'file',
+          eventKind: EventKind.fileMessage,
+          sessionRefusal: () => current ? null : refusal,
+          publishRefusal: () {
+            waiting.complete();
+            return permission.future;
+          },
+        );
+        await waiting.future;
+        current = false;
+        permission.complete(null);
+        expect(await sending, same(refusal));
+        verifyNothingPublished();
+      });
+
       test('asks only once the gift wrap is built', () async {
         await send(publishRefusal: refuse);
 
@@ -3201,6 +3237,38 @@ void main() {
         },
       );
 
+      test('a file whose single-slot isolate attempt ends the session '
+          'never enters the per-wrap signer', () async {
+        var current = true;
+        var perWrapCalls = 0;
+        final builds = <int>[];
+        final service = NIP17MessageService(
+          signer: _LocalIsolateSigner(localPrivateKey),
+          senderPublicKey: localPubkey,
+          nostrService: mockNostrClient,
+          isolateGiftWrapBatchBuilder: (request) async {
+            builds.add(request.receiverPublicKeys.length);
+            if (request.receiverPublicKeys.length == 1) current = false;
+            throw StateError('isolate unavailable');
+          },
+          giftWrapBuilder: (_, _, _) async {
+            perWrapCalls++;
+            return null;
+          },
+        );
+        const ended = NIP17SendResult.failure('account changed');
+        final result = await service.sendPrivateMessage(
+          recipientPubkey: _recipientPubkey,
+          eventKind: EventKind.fileMessage,
+          content: 'file',
+          sessionRefusal: () => current ? null : ended,
+        );
+        expect(builds, [2, 1]);
+        expect(result, same(ended));
+        expect(perWrapCalls, 0);
+        verifyNever(() => mockNostrClient.publishEvent(any()));
+      });
+
       test(
         'batch builder reports self-wrap slot failure triggers _buildWrap '
         'for the self-wrap lazily',
@@ -3431,6 +3499,54 @@ void main() {
         return event.toJson();
       }
 
+      for (final failure in ['request', 'recipient', 'self']) {
+        test('batch $failure failure logs no echoed bearer', () async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          final ticket = '6' * 64;
+          final echoed = '{"ticket":"$ticket"}';
+          final signer = _BatchWrapSigner(
+            localPrivateKey,
+            onBatch: (_, recipients) async {
+              if (failure == 'request') throw StateError(echoed);
+              return [
+                if (failure == 'recipient')
+                  GiftWrapSlot.failure(echoed)
+                else
+                  GiftWrapSlot.success(wrapFor(recipients[0])),
+                if (failure == 'self')
+                  GiftWrapSlot.failure(echoed)
+                else
+                  GiftWrapSlot.success(wrapFor(recipients[1])),
+              ];
+            },
+          );
+          final service = NIP17MessageService(
+            signer: signer,
+            senderPublicKey: localPubkey,
+            nostrService: mockNostrClient,
+            giftWrapBuilder: (_, _, recipient) async =>
+                Event.fromJson(wrapFor(recipient)),
+          );
+
+          final result = await service.sendRumor(
+            rumorEvent: service.buildRumor(
+              recipientPubkey: _recipientPubkey,
+              content: 'credential-safe fallback',
+            ),
+            recipientPubkey: _recipientPubkey,
+          );
+
+          expect(result.success, isTrue);
+          expect(signer.batchCalls, 1);
+          final logs = (await LogCaptureService().getAllLogsAsText()).join(
+            '\n',
+          );
+          expect(logs, contains('Server gift-wrap batch'));
+          expect(logs, isNot(contains(ticket)));
+        });
+      }
+
       test(
         'one batch call replaces both per-wrap signing round trips',
         () async {
@@ -3514,6 +3630,37 @@ void main() {
           // Order is load-bearing — slot 0 is the recipient, slot 1 the NIP-17
           // self copy.
           expect(seenRecipients, equals([_recipientPubkey, localPubkey]));
+        },
+      );
+
+      test(
+        'an expired file session cannot fall back from remote signing',
+        () async {
+          var current = true;
+          final signer = _BatchWrapSigner(
+            localPrivateKey,
+            onBatch: (_, _) async {
+              current = false;
+              return null;
+            },
+          );
+          final service = NIP17MessageService(
+            signer: signer,
+            senderPublicKey: localPubkey,
+            nostrService: mockNostrClient,
+          );
+          const ended = NIP17SendResult.failure('account changed');
+          final result = await service.sendPrivateMessage(
+            recipientPubkey: _recipientPubkey,
+            eventKind: EventKind.fileMessage,
+            content: 'file',
+            sessionRefusal: () => current ? null : ended,
+          );
+          expect(result, same(ended));
+          expect(signer.batchCalls, 1);
+          expect(signer.nip44EncryptCalls, 0);
+          expect(signer.signEventCalls, 0);
+          verifyNever(() => mockNostrClient.publishEvent(any()));
         },
       );
 

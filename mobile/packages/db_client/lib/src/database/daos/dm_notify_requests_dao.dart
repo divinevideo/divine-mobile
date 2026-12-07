@@ -119,8 +119,10 @@ class DmNotifyRequestsDao extends DatabaseAccessor<AppDatabase>
     String ownerPubkey,
     String wrapId, {
     required int maxAttempts,
+    bool Function()? isCurrent,
   }) => transaction(() async {
     final row = await find(ownerPubkey, wrapId);
+    if (isCurrent?.call() == false) return null;
     if (row == null || !row.delivered || !row.divineAcked) return null;
     if (row.attempts >= maxAttempts) {
       await remove(ownerPubkey, wrapId);

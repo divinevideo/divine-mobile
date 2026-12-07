@@ -16,6 +16,7 @@ import 'package:keycast_flutter/src/oauth/oauth_config.dart';
 import 'package:keycast_flutter/src/rpc/keycast_rpc.dart';
 import 'package:keycast_flutter/src/rpc/policy_refusal.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 void main() {
   group('KeycastRpc', () {
@@ -1468,6 +1469,81 @@ void main() {
             batchRequestTimeout:
                 batchTimeout ?? KeycastRpc.defaultBatchRequestTimeout,
           );
+
+      for (final failure in ['http', 'malformed', 'rpc']) {
+        test(
+          'wrap diagnostics omit echoed bearer in $failure failures',
+          () async {
+            final ticket = '6' * 64;
+            final echoed = '{"ticket":"$ticket"}';
+            final rpc = rpcWith(
+              MockClient(
+                (_) async => switch (failure) {
+                  'http' => http.Response(echoed, 500),
+                  'malformed' => http.Response('$echoed trailing', 200),
+                  _ => http.Response(jsonEncode({'error': echoed}), 200),
+                },
+              ),
+            );
+            addTearDown(rpc.close);
+            Object? error;
+            try {
+              await rpc.nip17WrapBatch(rumor, recipients);
+            } on Object catch (caught) {
+              error = caught;
+            }
+            expect(error, isNotNull);
+            expect(error.toString(), isNot(contains('6666666666666666')));
+          },
+        );
+      }
+
+      test('wrap slots expose classifications without echoed bearer', () async {
+        final ticket = '6' * 64;
+        final rpc = rpcWith(
+          MockClient(
+            (_) async => http.Response(
+              jsonEncode({
+                'result': [
+                  {'error': '{"ticket":"$ticket"}'},
+                ],
+              }),
+              200,
+            ),
+          ),
+        );
+        addTearDown(rpc.close);
+
+        final slots = await rpc.nip17WrapBatch(rumor, [recipients.first]);
+
+        expect(slots, hasLength(1));
+        expect(slots!.single.error, 'wrap_failed');
+      });
+
+      test('wrap transport diagnostics omit echoed bearer', () async {
+        await LogCaptureService().clearAllLogs();
+        addTearDown(LogCaptureService().clearAllLogs);
+        final ticket = '6' * 64;
+        http.Client transport() => MockClient((_) async {
+          throw http.ClientException('{"ticket":"$ticket"}');
+        });
+        final rpc = KeycastRpc(
+          nostrApi: 'https://login.divine.video/api/nostr',
+          accessToken: 'test_token',
+          httpClient: transport(),
+          httpClientFactory: transport,
+        );
+        addTearDown(rpc.close);
+
+        await expectLater(
+          rpc.nip17WrapBatch(rumor, recipients),
+          throwsA(isA<RpcException>()),
+        );
+
+        final logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
+        expect(logs, contains('Socket retry failed'));
+        expect(logs, isNot(contains(ticket)));
+      });
 
       test('posts the rumor and recipient list as two positional params '
           'and parses ordered slots', () async {

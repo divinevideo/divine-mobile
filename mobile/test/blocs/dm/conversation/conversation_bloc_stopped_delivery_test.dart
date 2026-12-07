@@ -217,6 +217,7 @@ void main() {
 
       when(
         () => messageService.publishSelfWrap(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           targetRelays: any(named: 'targetRelays'),
           prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),

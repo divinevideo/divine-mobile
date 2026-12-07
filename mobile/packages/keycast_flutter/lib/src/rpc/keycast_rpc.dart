@@ -337,7 +337,8 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
     } on http.ClientException catch (error) {
       if (_isClosed) rethrow;
       Log.warning(
-        '[Keycast RPC] Socket error during $method: $error; '
+        '[Keycast RPC] Socket error during $method: '
+        '${method == 'nip17_wrap_batch' ? error.runtimeType : error}; '
         'resetting HTTP transport and retrying once',
         name: 'KeycastRpc',
         category: LogCategory.auth,
@@ -352,7 +353,8 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
         );
       } on http.ClientException catch (retryError) {
         Log.warning(
-          '[Keycast RPC] Socket retry failed during $method: $retryError',
+          '[Keycast RPC] Socket retry failed during $method: '
+          '${method == 'nip17_wrap_batch' ? retryError.runtimeType : retryError}',
           name: 'KeycastRpc',
           category: LogCategory.auth,
         );
@@ -723,21 +725,54 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
   Future<List<GiftWrapSlot>> _wrapBatch(
     Map<String, dynamic> rumor,
     List<Object> entries,
-  ) => _call(
-    'nip17_wrap_batch',
-    [rumor, entries],
-    (result) => [
-      for (final slot in result as List)
-        _parseWrapSlot(slot as Map<String, dynamic>),
-    ],
-    // Builds a seal + wrap per recipient server-side, so it legitimately
-    // runs longer than a single op — keep it on the batch bound rather
-    // than the tighter single-op [requestTimeout].
-    // The unsupported-method probe is an expected outcome on an older
-    // backend, not an incident; the caller logs it at info instead.
-    logHttpErrors: false,
-    timeout: batchRequestTimeout,
-  );
+  ) async {
+    const method = 'nip17_wrap_batch';
+    try {
+      return await _call(
+        method,
+        [rumor, entries],
+        (result) => [
+          for (final slot in result as List)
+            _parseWrapSlot(slot as Map<String, dynamic>),
+        ],
+        logHttpErrors: false,
+        timeout: batchRequestTimeout,
+      );
+    } on RpcException catch (error) {
+      // This response may echo the bearer in a notify target or rumor.
+      // Preserve control-flow categories, never the server's message text.
+      if (_isUnsupportedMethod(error)) {
+        throw RpcException('Unsupported method: $method', method: method);
+      }
+      if (error is RpcTimeoutException) {
+        throw RpcTimeoutException(
+          'Gift-wrap request timed out',
+          method: method,
+        );
+      }
+      if (error is EmailNotConfirmedException) {
+        throw EmailNotConfirmedException('Email not confirmed', method: method);
+      }
+      if (error is UnconfirmedRateLimitedException) {
+        throw UnconfirmedRateLimitedException(
+          'Unconfirmed account rate limited',
+          method: method,
+          retryAfter: error.retryAfter,
+        );
+      }
+      if (error is SignerRequestRefusedException) {
+        throw _KeycastCryptoRefusal(method, _policyDenial);
+      }
+      if (error.message.contains(_policyDenial)) {
+        throw RpcException(_policyDenial, method: method);
+      }
+      throw RpcException('Gift-wrap request failed', method: method);
+    } on KeycastRpcClosedException {
+      rethrow;
+    } on Object {
+      throw RpcException('Invalid gift-wrap response', method: method);
+    }
+  }
 
   /// [slots] with every object entry the backend answered
   /// `invalid_recipient` built again from its plain pubkey, without an alert
@@ -782,7 +817,11 @@ class KeycastRpc implements NostrSigner, GiftWrapBatchUnwrapper {
 
   static GiftWrapSlot _parseWrapSlot(Map<String, dynamic> slot) {
     final error = slot['error'];
-    if (error != null) return GiftWrapSlot.failure(error.toString());
+    if (error != null) {
+      return GiftWrapSlot.failure(
+        error == _invalidRecipient ? _invalidRecipient : 'wrap_failed',
+      );
+    }
     final giftWrap = slot['gift_wrap'];
     if (giftWrap is Map<String, dynamic>) {
       // A proof of any other shape is ignored: it costs the alert, never

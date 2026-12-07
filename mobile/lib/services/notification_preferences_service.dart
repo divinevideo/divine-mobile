@@ -297,49 +297,14 @@ class HiveNotificationPreferencesStore implements NotificationPreferencesStore {
   static String _createdAtKey(String pubkey) => '$_createdAtPrefix$pubkey';
 }
 
-/// Most hashes one kind-3083 publishes, active and revoked together.
-///
-/// 2400 hashes of 22 characters, quoted and comma-separated, are about 60 KB
-/// of JSON, under NIP-44's 65,535-byte plaintext limit with room for the
-/// preferences themselves.
-const maxPublishedTicketHashes = 2400;
-
-/// The push service accepts at most this many active hashes per account.
-const maxPublishedActiveTicketHashes = 2000;
-
-/// [active] and [revoked], each newest first, cut to [cap] hashes together.
-///
-/// Active hashes are first limited to the server's active-hash limit (or
-/// [cap], if smaller). Revocations fill the remaining space, newest first.
-/// `overflow` counts active hashes left out. Every device applies the same
-/// rule to the same newest-first lists, so they agree on what is dropped.
-@visibleForTesting
-({List<String> active, List<String> revoked, int overflow})
-capPublishedTicketHashes({
-  required Iterable<String> active,
-  required Iterable<String> revoked,
-  int cap = maxPublishedTicketHashes,
-}) {
-  final activeList = active.toList();
-  final keptActive = activeList
-      .take(
-        cap < maxPublishedActiveTicketHashes
-            ? cap
-            : maxPublishedActiveTicketHashes,
-      )
-      .toList();
-  return (
-    active: keptActive,
-    revoked: revoked.take(cap - keptActive.length).toList(),
-    overflow: activeList.length - keptActive.length,
-  );
-}
-
 /// Why a ticket publish must go out even when nothing changed. Ordered: a
 /// later value overrides an earlier one when both are pending.
 enum _TicketForce {
   /// Only a change is published.
   none,
+
+  /// The previous publication is recent; check fresh local state before a relay read.
+  recentStart,
 
   /// The first state of this app run, while DM alerts are on.
   appStart,
@@ -387,37 +352,14 @@ class _PreferenceDeliveryIntent {
 }
 
 class NotificationPreferencesService {
-  /// Prefix of the per-account flag recording that this device has published
-  /// DM push-ticket fields for that account.
-  ///
-  /// Pubkey-scoped, so it cannot carry over to another account. It is removed
-  /// when the account is removed from the device, and by the sweep of
-  /// accounts the device no longer knows.
-  static const ticketsPublishedPrefix = 'dm_push_tickets_published.';
-
-  /// The [ticketsPublishedPrefix] flag of [pubkey]. Its presence says this
-  /// device published ticket fields; its value is [encodeTicketDelivery].
+  static const String ticketsPublishedPrefix =
+      DmTicketDeliveryStore.ticketsPublishedPrefix;
   static String ticketsPublishedStorageKey(String pubkey) =>
-      '$ticketsPublishedPrefix${pubkey.toLowerCase()}';
-
-  /// [delivery] as stored under [ticketsPublishedStorageKey].
+      DmTicketDeliveryStore.ticketsPublishedStorageKey(pubkey);
   static String encodeTicketDelivery(DmTicketDelivery delivery) =>
-      '${delivery.at.millisecondsSinceEpoch}:${delivery.state}';
-
-  /// The delivery [stored] under [ticketsPublishedStorageKey] holds, or
-  /// `null` when it holds none: nothing, or the bare flag an earlier build
-  /// wrote.
-  static DmTicketDelivery? decodeTicketDelivery(Object? stored) {
-    if (stored is! String) return null;
-    final separator = stored.indexOf(':');
-    if (separator <= 0) return null;
-    final at = int.tryParse(stored.substring(0, separator));
-    if (at == null) return null;
-    return (
-      at: DateTime.fromMillisecondsSinceEpoch(at),
-      state: stored.substring(separator + 1),
-    );
-  }
+      DmTicketDeliveryStore.encodeTicketDelivery(delivery);
+  static DmTicketDelivery? decodeTicketDelivery(Object? stored) =>
+      DmTicketDeliveryStore.decodeTicketDelivery(stored);
 
   NotificationPreferencesService({
     required NotificationPreferencesStore store,
@@ -434,6 +376,7 @@ class NotificationPreferencesService {
        _publishPreferences = publishPreferences,
        _onStillDirty = onStillDirty {
     _accountSubscription = _accountPreferences?.changes.listen((_) {
+      _refreshTicketConsent();
       _accountChanged();
       _notifyPreferenceChanged();
     });
@@ -482,7 +425,8 @@ class NotificationPreferencesService {
   final _localTicketStates = <String, DmTicketHashes>{};
 
   /// The local state last covered by a delivered ticket publish, per account.
-  final _deliveredTicketStates = <String, DmTicketHashes>{};
+  final _deliveredTicketStates =
+      <String, ({DmTicketHashes state, bool Function() isCurrent})>{};
   final _ticketTimers = <String, Timer>{};
 
   /// Why the scheduled ticket publish of each account must publish even an
@@ -507,7 +451,8 @@ class NotificationPreferencesService {
   static bool _sameTicketState(DmTicketHashes a, DmTicketHashes b) =>
       a.restricted == b.restricted &&
       _sameSet(a.active, b.active) &&
-      _sameSet(a.revoked, b.revoked);
+      _sameSet(a.revoked, b.revoked) &&
+      _sameSet(a.withheld, b.withheld);
 
   /// Stored in place of a fingerprint after a publish that carried only
   /// revocations, the switch being off. No fingerprint equals it.
@@ -521,7 +466,12 @@ class NotificationPreferencesService {
     return sha256
         .convert(
           utf8.encode(
-            jsonEncode([state.restricted, active, revoked]),
+            jsonEncode([
+              state.restricted,
+              active,
+              revoked,
+              if (state.withheld.isNotEmpty) (state.withheld.toList()..sort()),
+            ]),
           ),
         )
         .toString();
@@ -542,29 +492,21 @@ class NotificationPreferencesService {
           sinceLast != null &&
           !sinceLast.isNegative &&
           sinceLast < DmTicketRegistration.republishInterval;
-      // Published within the day, nothing changed since, and no tombstone
-      // to check on: an app start costs the signer nothing. A device that
-      // holds tombstones always reads: another device may have published
-      // from a stale read and dropped one, and a revoked ticket must not
-      // stay registered for the rest of the day.
-      if (recent &&
-          !update.restricted &&
-          update.revoked.isEmpty &&
-          last!.state == _ticketStateFingerprint(update)) {
-        _deliveredTicketStates[update.owner] = update;
-        return;
-      }
-      // Otherwise the full lists go out again at most once a day, so a push
+      // The full lists go out again at most once a day, so a push
       // service that lost them, or never saw this account, gets them back.
       _scheduleTicketPublish(
         update.owner,
         attempt: 0,
-        force: recent ? _TicketForce.none : _TicketForce.appStart,
+        force: recent ? _TicketForce.recentStart : _TicketForce.appStart,
       );
       return;
     }
     final delivered = _deliveredTicketStates[update.owner];
-    if (delivered != null && _sameTicketState(delivered, update)) return;
+    if (delivered != null &&
+        delivered.isCurrent() &&
+        _sameTicketState(delivered.state, update)) {
+      return;
+    }
     _scheduleTicketPublish(update.owner, attempt: 0);
   }
 
@@ -671,6 +613,12 @@ class NotificationPreferencesService {
     return _TicketOutcome.failed;
   }
 
+  // Shared by the points where a stored snapshot or its permission can expire.
+  static _TicketOutcome _ticketWorkChanged(String pubkey) => _ticketFailed(
+    pubkey,
+    'its ticket state or registration eligibility changed',
+  );
+
   /// Publishes the ticket state of [pubkey]. It takes the union of the
   /// published and local active hashes, minus the union of
   /// the revoked ones, which are published too, newest first and capped by
@@ -705,27 +653,66 @@ class NotificationPreferencesService {
     // protected minor's clear, is never held back by the switch.
     final registering = dmTickets.enabled();
     _ticketRegistrationEnabled = registering;
-    final everPublished = dmTickets.everPublished(pubkey);
+    final mayHavePublished =
+        dmTickets.everPublished(pubkey) ||
+        dmTickets.hasUnboundPublication(pubkey);
     final tracked = _localTicketStates[pubkey];
     if (tracked == null) return _TicketOutcome.unchanged;
+    final consentRevision = dmTicketConsentRevision;
     final preferences = await loadPreferences();
+    if (consentRevision != dmTicketConsentRevision) {
+      return _ticketFailed(pubkey, 'its alert consent changed');
+    }
     if (!isCurrent()) {
       return _ticketFailed(pubkey, 'the signed-in account changed');
     }
     final alertsOn = preferences.directMessagesEnabled && registering;
+    bool eligibilityCurrent(bool restricted) =>
+        isCurrent() &&
+        consentRevision == dmTicketConsentRevision &&
+        _pendingConsentWrite == null &&
+        dmTickets.enabled() == registering &&
+        _isTicketRestricted(pubkey) == restricted &&
+        (registering && dmTicketConsentCurrent(pubkey)) == alertsOn;
     final forced =
         registering &&
         switch (force) {
-          _TicketForce.none => false,
+          _TicketForce.none || _TicketForce.recentStart => false,
           _TicketForce.appStart => alertsOn,
-          _TicketForce.afterConsent => alertsOn || everPublished,
+          _TicketForce.afterConsent => alertsOn || mayHavePublished,
         };
-    final delivered = _deliveredTicketStates[pubkey];
+    final delivered = _deliveredTicketStates[pubkey]?.state;
     final newRevocations =
         !(delivered?.revoked.containsAll(tracked.revoked) ??
             tracked.revoked.isEmpty);
-    if (!alertsOn && !tracked.restricted && !newRevocations && !forced) {
+    if (!alertsOn &&
+        !tracked.restricted &&
+        !newRevocations &&
+        tracked.withheld.isEmpty &&
+        !forced) {
       return registering ? _TicketOutcome.unchanged : _TicketOutcome.disabled;
+    }
+    if (force == _TicketForce.recentStart &&
+        alertsOn &&
+        !tracked.restricted &&
+        tracked.revoked.isEmpty) {
+      final local = await dmTickets.localState(pubkey);
+      bool current() =>
+          eligibilityCurrent(false) && (local?.isCurrent() ?? false);
+      if (!current()) {
+        return local == null
+            ? _ticketFailed(pubkey, 'its local ticket state is not known yet')
+            : _ticketWorkChanged(pubkey);
+      }
+      if (local!.withheld.isEmpty &&
+          local.revoked.isEmpty &&
+          tracked.withheld.isEmpty &&
+          _sameSet(local.active, tracked.active) &&
+          dmTickets.lastPublished(pubkey)?.state ==
+              _ticketStateFingerprint(tracked)) {
+        _deliveredTicketStates[pubkey] = (state: tracked, isCurrent: current);
+        return _TicketOutcome.unchanged;
+      }
     }
     final read = await dmTickets.readPublished(pubkey);
     if (!isCurrent()) {
@@ -737,7 +724,7 @@ class NotificationPreferencesService {
     if (tracked.restricted && !restricted) return _TicketOutcome.unchanged;
     final readable =
         read != null &&
-        (restricted ? read.activeFound : read.found || !everPublished);
+        (restricted ? read.activeFound : read.found || !mayHavePublished);
     if (!readable) {
       // An explicit restriction clear needs no read-back or local publish
       // history: another device may have registered tickets. It registers
@@ -756,7 +743,7 @@ class NotificationPreferencesService {
     // The switch belongs to a device, while registration belongs to the
     // account. A device that never published can still revoke another
     // device's tickets, but has nothing to change if none are registered.
-    if (!registering && !everPublished && !published.found) {
+    if (!registering && !mayHavePublished && !published.found) {
       return _TicketOutcome.disabled;
     }
     if (restricted && !published.revokedFound) {
@@ -780,6 +767,8 @@ class NotificationPreferencesService {
       if (published.active.isEmpty) return _TicketOutcome.unchanged;
       return _publishTicketClear(pubkey, isCurrent);
     }
+    bool workCurrent() => local.isCurrent() && eligibilityCurrent(restricted);
+    if (!workCurrent()) return _ticketWorkChanged(pubkey);
     // Newest first. The published revocations were just absorbed into the
     // local list at the times they were published, so the local order is
     // the order of all of them.
@@ -790,7 +779,8 @@ class NotificationPreferencesService {
       active: restricted
           ? const <String>[]
           : ({if (alertsOn) ...local.active, ...published.active}
-              ..removeAll(allRevoked)),
+              ..removeAll(allRevoked)
+              ..removeAll(local.withheld)),
       revoked: allRevoked,
     );
     if (capped.overflow > 0) {
@@ -807,6 +797,7 @@ class NotificationPreferencesService {
       owner: pubkey,
       active: local.active,
       revoked: local.revoked,
+      withheld: local.withheld,
       restricted: restricted,
     );
     // When the local tickets were held back, the record must not match their
@@ -823,44 +814,57 @@ class NotificationPreferencesService {
     if (!forced &&
         (matchesPublished ||
             (!published.found && active.isEmpty && revoked.isEmpty))) {
-      _deliveredTicketStates[pubkey] = covered;
       // Remember what the last publish now covers, so the next app start
       // need not read it back. Its time stands: nothing was published.
       final last = dmTickets.lastPublished(pubkey);
+      if (!workCurrent()) return _ticketWorkChanged(pubkey);
       if (last != null) {
         await dmTickets.markPublished(pubkey, (
           at: last.at,
           state: coveredState,
         ));
       }
+      if (!workCurrent()) return _ticketWorkChanged(pubkey);
+      _deliveredTicketStates[pubkey] = (state: covered, isCurrent: workCurrent);
       return registering ? _TicketOutcome.unchanged : _TicketOutcome.disabled;
     }
     final sent = await _serializePublication(pubkey, () async {
-      if (!isCurrent()) return false;
+      if (!workCurrent()) return false;
       final latest = await loadPreferences();
-      if (!isCurrent() ||
-          (latest.directMessagesEnabled && dmTickets.enabled()) != alertsOn ||
-          _isTicketRestricted(pubkey) != restricted) {
-        return false;
-      }
+      if (!workCurrent()) return false;
       return dmTickets.publish(pubkey, latest, (
         active: active,
         revoked: revoked,
-      ));
+      ), workCurrent);
     });
     if (!sent) {
       return _ticketFailed(pubkey, 'it was not published and confirmed');
     }
+    if (!workCurrent()) return _recordUncoveredPublication(pubkey);
     await dmTickets.markPublished(pubkey, (
       at: dmTickets.now(),
       state: coveredState,
     ));
-    _deliveredTicketStates[pubkey] = covered;
+    if (!workCurrent()) return _ticketWorkChanged(pubkey);
+    _deliveredTicketStates[pubkey] = (state: covered, isCurrent: workCurrent);
     // What went out is what the relay already held, read a moment ago: no
     // other device's change could have been dropped, so nothing is read back.
     return matchesPublished
         ? _TicketOutcome.republished
         : _TicketOutcome.published;
+  }
+
+  // A relay ACK proves this destination received ticket fields even if it
+  // arrived after our snapshot expired. Record no coverage for that state.
+  Future<_TicketOutcome> _recordUncoveredPublication(String pubkey) async {
+    final tickets = _dmTickets!;
+    if (!tickets.everPublished(pubkey)) {
+      await tickets.markPublished(pubkey, (
+        at: tickets.now(),
+        state: 'uncovered',
+      ));
+    }
+    return _ticketWorkChanged(pubkey);
   }
 
   /// Publishes an empty active list for a protected minor while local or
@@ -881,16 +885,20 @@ class NotificationPreferencesService {
         'its protected-minor clear no longer applies',
       );
     }
+    final revision = dmTicketConsentRevision;
+    bool clearCurrent() =>
+        isCurrent() &&
+        _isTicketRestricted(pubkey) &&
+        revision == dmTicketConsentRevision &&
+        _pendingConsentWrite == null;
     final sent = await _serializePublication(pubkey, () async {
-      if (!isCurrent() || !_isTicketRestricted(pubkey)) {
-        return false;
-      }
+      if (!clearCurrent()) return false;
       final latest = await loadPreferences();
-      if (!isCurrent() || !_isTicketRestricted(pubkey)) return false;
+      if (!clearCurrent()) return false;
       return dmTickets.publish(pubkey, latest, (
         active: <String>{},
         revoked: null,
-      ));
+      ), clearCurrent);
     });
     if (!sent) {
       return _ticketFailed(
@@ -898,11 +906,13 @@ class NotificationPreferencesService {
         'its protected-minor clear was not published and confirmed',
       );
     }
+    if (!clearCurrent()) return _recordUncoveredPublication(pubkey);
     await dmTickets.markPublished(pubkey, (
       at: dmTickets.now(),
-      state: _ticketStateFingerprint(covered),
+      state: 'restriction-clear',
     ));
-    _deliveredTicketStates[pubkey] = covered;
+    if (!clearCurrent()) return _ticketWorkChanged(pubkey);
+    _deliveredTicketStates[pubkey] = (state: covered, isCurrent: clearCurrent);
     return _TicketOutcome.published;
   }
 
@@ -947,6 +957,71 @@ class NotificationPreferencesService {
 
   void _notifyPreferenceChanged() {
     if (!_preferenceChanges.isClosed) _preferenceChanges.add(null);
+  }
+
+  Future<void>? _pendingConsentWrite;
+  AccountPreferenceWriteLease? _consentBinding;
+  String? _consentOwner;
+  bool _consentEnabled = false;
+  int _consentRevision = 0;
+
+  void _refreshTicketConsent() {
+    final account = _accountPreferences;
+    final owner = _currentPubkey()?.toLowerCase();
+    final rebound = _consentBinding != null && !_consentBinding!.isCurrent;
+    if (rebound || owner != _consentOwner) {
+      _pendingConsentWrite = null;
+      _consentBinding = account?.captureWrite();
+      _consentOwner = owner;
+      ++_consentRevision;
+    }
+    final enabled =
+        !_disposed &&
+        (_consentBinding?.isCurrent ?? false) &&
+        owner != null &&
+        account?.boundPubkey?.toLowerCase() == owner &&
+        account?.read('notifications/directMessagesEnabled') == true;
+    if (enabled != _consentEnabled) {
+      _consentEnabled = enabled;
+      ++_consentRevision;
+    }
+  }
+
+  /// Invalidates ticket work issued before an account rebind or a DM consent edit.
+  int get dmTicketConsentRevision {
+    _refreshTicketConsent();
+    return _consentRevision;
+  }
+
+  /// Only the current account's settled opt-in authorizes private push tickets.
+  bool dmTicketConsentCurrent(String owner) {
+    _refreshTicketConsent();
+    return _consentEnabled &&
+        _consentOwner == owner.toLowerCase() &&
+        _pendingConsentWrite == null;
+  }
+
+  Future<void> _duringConsentWrite(Future<void> Function() write) async {
+    _refreshTicketConsent();
+    final owner = _consentOwner;
+    final binding = _consentBinding;
+    final previous = _pendingConsentWrite;
+    final settled = Completer<void>();
+    _pendingConsentWrite = settled.future;
+    ++_consentRevision;
+    try {
+      // Preserve tap order even if the account store suspends the older write.
+      if (previous != null) await previous;
+      binding?.ensureCurrent();
+      if (_disposed || owner != _currentPubkey()?.toLowerCase()) return;
+      await write();
+    } finally {
+      settled.complete();
+      if (identical(_pendingConsentWrite, settled.future)) {
+        _pendingConsentWrite = null;
+      }
+      _refreshTicketConsent();
+    }
   }
 
   int _generation = 0;
@@ -1104,18 +1179,22 @@ class NotificationPreferencesService {
 
   /// Replaces the complete preferences, as used by an explicit reset.
   Future<void> updatePreferences(NotificationPreferences prefs) =>
-      _updatePreferences(
-        prefs.toJson(),
-        replaceAll: true,
+      _duringConsentWrite(
+        () => _updatePreferences(prefs.toJson(), replaceAll: true),
       ).whenComplete(_notifyPreferenceChanged);
 
   /// Records one choice without replacing other, possibly newer, fields.
   Future<void> updatePreference(
     NotificationPreference preference,
     bool enabled,
-  ) => _updatePreferences({
-    preference.name: enabled,
-  }, replaceAll: false).whenComplete(_notifyPreferenceChanged);
+  ) {
+    Future<void> write() =>
+        _updatePreferences({preference.name: enabled}, replaceAll: false);
+    return (preference == NotificationPreference.directMessagesEnabled
+            ? _duringConsentWrite(write)
+            : write())
+        .whenComplete(_notifyPreferenceChanged);
+  }
 
   Future<void> _updatePreferences(
     Map<String, dynamic> requested, {
@@ -1225,7 +1304,7 @@ class NotificationPreferencesService {
     return saved;
   }
 
-  Future<void> resetToDefaults() async {
+  Future<void> resetToDefaults() => _duringConsentWrite(() async {
     final write = _accountPreferences?.captureWrite();
     if (_accountPreferences?.isBound ?? false) {
       await write!.writeValues({
@@ -1234,9 +1313,12 @@ class NotificationPreferencesService {
       });
     }
     write?.ensureCurrent();
-    await updatePreferences(const NotificationPreferences());
+    await _updatePreferences(
+      const NotificationPreferences().toJson(),
+      replaceAll: true,
+    );
     write?.ensureCurrent();
-  }
+  }).whenComplete(_notifyPreferenceChanged);
 
   /// Schema version of the kind list [NotificationPreferences.toKindsList]
   /// currently emits.

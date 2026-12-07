@@ -474,7 +474,10 @@ class AppDatabase extends _$AppDatabase {
         // Probe only after every step above, so it finds damage rather than
         // tables and columns this upgrade has not added yet: the repair
         // rebuilds the DM tables and rewrites rows.
-        if (await _needsSchemaRepair(useV36CacheIndexes: to >= 36)) {
+        if (await _needsSchemaRepair(
+          expectedVersion: from,
+          useV36CacheIndexes: to >= 36,
+        )) {
           await _repairDamagedSchema(to);
         }
         await _backfillPushTicketsBestEffort();
@@ -501,11 +504,12 @@ class AppDatabase extends _$AppDatabase {
       // only as recovery for damaged or manually-mutated databases.
       if (!details.wasCreated && !details.hadUpgrade) {
         if (await _needsSchemaRepair(
+          expectedVersion: details.versionNow,
           useV36CacheIndexes: details.versionNow >= 36,
         )) {
           await _repairDamagedSchema(details.versionNow);
         } else if (details.versionNow == 42) {
-          await _migrateDmNotifyBinding();
+          await _ensureDmPushTickets(createMigrator());
         }
       }
 
@@ -933,60 +937,68 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _ensureDmPushTickets(Migrator migrator) async {
-    if (!await _tableExists('dm_push_tickets')) {
-      await migrator.createTable(dmPushTicketEntries);
-    } else {
-      await _migrateDmNotifyBinding();
-    }
+    await _migrateDmNotifyBinding(migrator);
     if (!await _tableExists('dm_push_ticket_revocations')) {
       await migrator.createTable(dmPushTicketRevocations);
     }
     if (!await _tableExists('dm_notify_requests')) {
       await migrator.createTable(dmNotifyRequests);
     }
-    if (!await _tableExists('dm_push_ticket_handoffs')) {
+    final handoffColumns = await _columnNames('dm_push_ticket_handoffs');
+    if (handoffColumns.isEmpty) {
       await migrator.createTable(dmPushTicketHandoffs);
+    } else {
+      // Development builds added these columns at different points in v42.
+      for (final column in [
+        dmPushTicketHandoffs.firstQueuedAt,
+        dmPushTicketHandoffs.revocationCheckSince,
+        dmPushTicketHandoffs.hardRevokedThrough,
+      ]) {
+        if (!handoffColumns.contains(column.$name)) {
+          await migrator.addColumn(dmPushTicketHandoffs, column);
+        }
+      }
     }
   }
 
   /// Old development v42 proofs record the URL the sender signed, but cannot
   /// establish that the ticket issuer authorized it. The column marks the
   /// cutover: commit it together with removal of those retry credentials.
-  ///
-  /// Earlier development builds created `dm_notify_requests` without
-  /// `ack_watch_until`, which every stored request names, and
-  /// `dm_push_ticket_handoffs` without `first_queued_at` and
-  /// `revocation_check_since`, which recording a handoff and deferring a
-  /// revocation name. They are added before the cutover check, because a
-  /// database can be past the cutover and still lack them.
-  Future<void> _migrateDmNotifyBinding() => transaction(() async {
-    if (await _tableExists('dm_notify_requests')) {
-      await _addColumnIfMissing(
-        'dm_notify_requests',
-        'ack_watch_until',
-        'INTEGER NULL',
-      );
-    }
-    if (await _tableExists('dm_push_ticket_handoffs')) {
-      await _addColumnIfMissing(
-        'dm_push_ticket_handoffs',
-        'first_queued_at',
-        'INTEGER NULL',
-      );
-      await _addColumnIfMissing(
-        'dm_push_ticket_handoffs',
-        'revocation_check_since',
-        'INTEGER NULL',
-      );
-    }
-    if ((await _columnNames('dm_push_tickets')).contains('notify_url')) return;
-    if (await _tableExists('dm_notify_requests')) {
-      await customStatement('DELETE FROM dm_notify_requests');
-    }
-    await customStatement(
-      'ALTER TABLE dm_push_tickets ADD COLUMN notify_url TEXT NULL',
-    );
-  });
+  Future<void> _migrateDmNotifyBinding(Migrator migrator) => transaction(
+    () async {
+      // An earlier v42 outbox predates ACK deadlines. A previous open may
+      // already have committed the binding cutover while leaving it that way.
+      final requestColumns = await _columnNames('dm_notify_requests');
+      if (requestColumns.isNotEmpty &&
+          !requestColumns.contains('ack_watch_until')) {
+        await migrator.addColumn(
+          dmNotifyRequests,
+          dmNotifyRequests.ackWatchUntil,
+        );
+      }
+      // PRAGMA table_info returns no columns if salvage lost the marker table.
+      final columns = await _columnNames('dm_push_tickets');
+      if (!columns.contains('notify_url') && requestColumns.isNotEmpty) {
+        await customStatement('DELETE FROM dm_notify_requests');
+      }
+      if (columns.isEmpty) {
+        await migrator.createTable(dmPushTicketEntries);
+        return;
+      }
+      if (!columns.contains('notify_url')) {
+        await migrator.addColumn(
+          dmPushTicketEntries,
+          dmPushTicketEntries.notifyUrl,
+        );
+      }
+      if (!columns.contains('locally_minted')) {
+        await migrator.addColumn(
+          dmPushTicketEntries,
+          dmPushTicketEntries.locallyMinted,
+        );
+      }
+    },
+  );
 
   Future<void> _ensureProcessedGiftWraps(Migrator migrator) async {
     if (!await _tableExists('processed_gift_wraps')) {
@@ -2114,18 +2126,18 @@ class AppDatabase extends _$AppDatabase {
     await _backfillEventDTagColumn();
   }
 
-  /// Returns true when a v2 database is missing schema that v1 normalization
-  /// would have supplied. This is deliberately a recovery probe, not the
-  /// primary migration mechanism for future schema changes.
+  /// Checks damage against the version already on disk. Tables and columns
+  /// introduced by the pending upgrade are expected to be absent.
   Future<bool> _needsSchemaRepair({
-    bool useV36CacheIndexes = true,
+    required int expectedVersion,
+    required bool useV36CacheIndexes,
   }) async {
     for (final table in legacyV1NormalizationRepairTables) {
       if (!await _tableExists(table)) {
         return true;
       }
     }
-    if (schemaVersion >= 42 &&
+    if (expectedVersion >= 42 &&
         (!await _tableExists('dm_push_tickets') ||
             !await _tableExists('dm_push_ticket_revocations') ||
             !await _tableExists('dm_push_ticket_handoffs') ||
@@ -2134,7 +2146,7 @@ class AppDatabase extends _$AppDatabase {
     }
 
     final requiredColumns = <String, List<String>>{
-      'event': ['d_tag', if (schemaVersion >= 33) 'signature_verified'],
+      'event': ['d_tag', if (expectedVersion >= 33) 'signature_verified'],
       'clips': [
         'file_path',
         'thumbnail_path',
@@ -2155,7 +2167,7 @@ class AppDatabase extends _$AppDatabase {
         'has_comment_target',
       ],
       'direct_messages': [
-        if (schemaVersion >= 37) 'recipient_accepted_environment',
+        if (expectedVersion >= 37) 'recipient_accepted_environment',
         'message_kind',
         'file_type',
         'encryption_algorithm',
@@ -2179,7 +2191,7 @@ class AppDatabase extends _$AppDatabase {
         'last_read_timestamp',
         'is_dismissed',
         'last_message_created_at',
-        if (schemaVersion >= 40) 'last_message_id',
+        if (expectedVersion >= 40) 'last_message_id',
         'retained_message_ids',
       ],
       'pending_product_events': ['owner_pubkey'],
@@ -2187,12 +2199,12 @@ class AppDatabase extends _$AppDatabase {
       'outgoing_dms': [
         'send_batch_id',
         'environment',
-        if (schemaVersion >= 34) 'unconfirmed_recipient_wrap_json',
-        if (schemaVersion >= 37) 'skip_nip04_fallback',
-        if (schemaVersion >= 38) 'is_video_share',
+        if (expectedVersion >= 34) 'unconfirmed_recipient_wrap_json',
+        if (expectedVersion >= 37) 'skip_nip04_fallback',
+        if (expectedVersion >= 38) 'is_video_share',
       ],
       'processed_gift_wraps': [
-        if (schemaVersion >= 39) 'verified_message_id',
+        if (expectedVersion >= 39) 'verified_message_id',
       ],
       'removed_conversations': ['rejoined_at'],
       'personal_reactions': ['addressable_id'],
@@ -2203,7 +2215,7 @@ class AppDatabase extends _$AppDatabase {
         'video_event_kind',
         'phase',
         'app_version',
-        if (schemaVersion >= 41) 'credited_loops',
+        if (expectedVersion >= 41) 'credited_loops',
       ],
       'pending_reports': [
         'moderation_payload',

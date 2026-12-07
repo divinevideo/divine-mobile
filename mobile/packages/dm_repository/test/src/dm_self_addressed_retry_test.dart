@@ -132,6 +132,7 @@ void main() {
 
   /// A replay of the sender's own copy alone.
   Future<NIP17SendResult> selfWrapPublish() => messageService.publishSelfWrap(
+    sessionRefusal: any(named: 'sessionRefusal'),
     rumorEvent: any(named: 'rumorEvent'),
     targetRelays: any(named: 'targetRelays'),
   );

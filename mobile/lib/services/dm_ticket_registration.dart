@@ -1,15 +1,21 @@
 // ABOUTME: The port through which notification preferences register an
 // ABOUTME: account's DM push-ticket hashes.
 
+import 'dart:convert';
+
+import 'package:dm_repository/dm_repository.dart'
+    show DmTicketRegistrationSnapshot, DmTicketState;
 import 'package:openvine/models/notification_preferences.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The DM push-ticket state one account registers: the hashes of its active
-/// tickets and of every ticket it revoked, and whether the account is a
-/// confirmed protected minor, which registers none.
+/// tickets, its revocations and its temporarily withheld hashes. A
+/// confirmed protected minor registers no active hashes.
 typedef DmTicketHashes = ({
   String owner,
   Set<String> active,
   Set<String> revoked,
+  Set<String> withheld,
   bool restricted,
 });
 
@@ -44,11 +50,108 @@ typedef DmTicketFeed = ({
   String owner,
   Set<String> active,
   Set<String> revoked,
+  Set<String> withheld,
 });
 
 /// The last ticket publish this device made for an account: when, and a
 /// fingerprint of the local ticket state it covered. Never the hashes.
 typedef DmTicketDelivery = ({DateTime at, String state});
+
+/// The exact destination of a ticket registration. Different relays can use
+/// the same push key, and a ticket authorizes one HTTP notify endpoint.
+typedef DmTicketRegistrationScope = ({
+  String relayUrl,
+  String notifyUrl,
+  String pushServicePubkey,
+});
+
+/// Ticket deliveries for one destination, kept under the existing account
+/// preference key so removing an account clears all of its destinations.
+class DmTicketDeliveryStore {
+  DmTicketDeliveryStore(this._prefs, DmTicketRegistrationScope scope)
+    : _prefix =
+          '${jsonEncode([scope.relayUrl, scope.notifyUrl, scope.pushServicePubkey])} ';
+
+  /// Prefix of the per-account flag recording that this device has published
+  /// DM push-ticket fields for that account.
+  ///
+  /// Pubkey-scoped, so it cannot carry over to another account. It is removed
+  /// when the account is removed from the device, and by the sweep of
+  /// accounts the device no longer knows.
+  static const ticketsPublishedPrefix = 'dm_push_tickets_published.';
+
+  /// The key for all destinations [pubkey] published ticket fields to.
+  static String ticketsPublishedStorageKey(String pubkey) =>
+      '$ticketsPublishedPrefix${pubkey.toLowerCase()}';
+
+  /// [delivery] as stored for one registration destination.
+  static String encodeTicketDelivery(DmTicketDelivery delivery) =>
+      '${delivery.at.millisecondsSinceEpoch}:${delivery.state}';
+
+  /// The delivery [stored] under [ticketsPublishedStorageKey] holds, or
+  /// `null` when it holds none: nothing, or the bare flag an earlier build
+  /// wrote.
+  static DmTicketDelivery? decodeTicketDelivery(Object? stored) {
+    if (stored is! String) return null;
+    final separator = stored.indexOf(':');
+    if (separator <= 0) return null;
+    final at = int.tryParse(stored.substring(0, separator));
+    if (at == null) return null;
+    return (
+      at: DateTime.fromMillisecondsSinceEpoch(at),
+      state: stored.substring(separator + 1),
+    );
+  }
+
+  final SharedPreferences _prefs;
+  final String _prefix;
+  static const _unbound = 'unbound';
+
+  List<String> _records(String owner) {
+    final stored = _prefs.get(
+      ticketsPublishedStorageKey(owner),
+    );
+    if (stored == null) return const [];
+    if (stored is List && stored.every((entry) => entry is String)) {
+      return stored.cast<String>();
+    }
+    // Both the old boolean and the old timestamp/fingerprint lack a destination.
+    return const [_unbound];
+  }
+
+  /// A legacy publish may have gone to any service.
+  bool hasUnboundPublication(String owner) =>
+      _records(owner).contains(_unbound);
+
+  /// Whether this device published for this owner at this exact destination.
+  bool everPublished(String owner) =>
+      _records(owner).any((entry) => entry.startsWith(_prefix));
+
+  /// The last confirmed delivery at this destination.
+  DmTicketDelivery? lastPublished(String owner) {
+    for (final entry in _records(owner)) {
+      if (entry.startsWith(_prefix)) {
+        return decodeTicketDelivery(
+          entry.substring(_prefix.length),
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Merge at completion so an older in-flight publish preserves other services.
+  Future<void> markPublished(
+    String owner,
+    DmTicketDelivery delivery,
+  ) => _prefs.setStringList(
+    ticketsPublishedStorageKey(owner),
+    [
+      for (final entry in _records(owner))
+        if (!entry.startsWith(_prefix)) entry,
+      '$_prefix${encodeTicketDelivery(delivery)}',
+    ],
+  );
+}
 
 /// Where the DM push-ticket hashes registered in the encrypted kind-3083
 /// preferences come from, and how they are published.
@@ -60,7 +163,7 @@ typedef DmTicketDelivery = ({DateTime at, String state});
 ///
 /// A ticket publish fails closed. It reads the account's latest published
 /// ticket state first and publishes `(published ∪ local active) − (published
-/// ∪ local revoked)` with the union of the known revocations. When the
+/// ∪ local revoked ∪ local withheld)` with the union of the known revocations. When the
 /// published state cannot be read or relay history lacks the active list,
 /// a confirmed protected minor still publishes a clear. An empty active
 /// list takes back every device's tickets. Omitting the revoked list leaves
@@ -79,6 +182,7 @@ class DmTicketRegistration {
     required this.everPublished,
     required this.lastPublished,
     required this.markPublished,
+    this.hasUnboundPublication = _noUnboundPublication,
     this.restrictionOf,
     this.enabled = _always,
     this.now = DateTime.now,
@@ -87,6 +191,7 @@ class DmTicketRegistration {
   });
 
   static bool _always() => true;
+  static bool _noUnboundPublication(String _) => false;
 
   /// How often an unchanged ticket state is published again on app start, so
   /// a push service that lost it gets it back. Every publish costs the signer
@@ -115,7 +220,7 @@ class DmTicketRegistration {
 
   /// The account's current local ticket state, after revoking the tickets of
   /// peers it blocks or mutes, or `null` while that is not known.
-  final Future<DmTicketPublished?> Function(String owner) localState;
+  final Future<DmTicketRegistrationSnapshot?> Function(String owner) localState;
 
   /// Records the hashes other devices revoked, newest first with the time
   /// each was published, so this device never issues, stores or registers
@@ -127,7 +232,11 @@ class DmTicketRegistration {
   /// read or decrypted.
   final Future<DmTicketRead?> Function(String owner) readPublished;
 
-  /// Whether this device has ever published ticket fields for the account.
+  /// Whether an older device record proves publication for the account but
+  /// leaves the destination unknown. An empty relay is ambiguous in that case.
+  final bool Function(String owner) hasUnboundPublication;
+
+  /// Whether this device has published for this account at this destination.
   /// Once it has, a relay holding none has lost them, and a ticket publish
   /// fails closed rather than start from nothing.
   final bool Function(String owner) everPublished;
@@ -137,12 +246,13 @@ class DmTicketRegistration {
   final Future<void> Function(String owner, DmTicketDelivery delivery)
   markPublished;
 
-  /// Publishes [preferences] with [tickets]; `true` once a relay confirmed
-  /// it.
+  /// Publishes the ticket fields once the relay confirms. The publisher
+  /// must check [isTicketWorkCurrent] before encryption, signing and submission.
   final Future<bool> Function(
     String owner,
     NotificationPreferences preferences,
     DmTicketPublish tickets,
+    bool Function() isTicketWorkCurrent,
   )
   publish;
 
@@ -157,14 +267,55 @@ class DmTicketRegistration {
   static Stream<DmTicketFeed> afterHistoryDrain({
     required String owner,
     required Stream<bool> historyDrained,
-    required Stream<DmTicketPublished> states,
+    required Stream<DmTicketState> states,
   }) => historyDrained
       .where((drained) => drained)
       .take(1)
       .asyncExpand(
         (_) => states.map(
-          (state) =>
-              (owner: owner, active: state.active, revoked: state.revoked),
+          (state) => (
+            owner: owner,
+            active: state.active,
+            revoked: state.revoked,
+            withheld: state.withheld,
+          ),
         ),
       );
+}
+
+/// Most hashes one kind-3083 publishes, active and revoked together.
+///
+/// 2400 hashes of 22 characters, quoted and comma-separated, are about 60 KB
+/// of JSON, under NIP-44's 65,535-byte plaintext limit with room for the
+/// preferences themselves.
+const maxPublishedTicketHashes = 2400;
+
+/// The push service accepts at most this many active hashes per account.
+const maxPublishedActiveTicketHashes = 2000;
+
+/// [active] and [revoked], each newest first, cut to [cap] hashes together.
+///
+/// Active hashes are first limited to the server's active-hash limit (or
+/// [cap], if smaller). Revocations fill the remaining space, newest first.
+/// `overflow` counts active hashes left out. Every device applies the same
+/// rule to the same newest-first lists, so they agree on what is dropped.
+({List<String> active, List<String> revoked, int overflow})
+capPublishedTicketHashes({
+  required Iterable<String> active,
+  required Iterable<String> revoked,
+  int cap = maxPublishedTicketHashes,
+}) {
+  final activeList = active.toList();
+  final keptActive = activeList
+      .take(
+        cap < maxPublishedActiveTicketHashes
+            ? cap
+            : maxPublishedActiveTicketHashes,
+      )
+      .toList();
+  return (
+    active: keptActive,
+    revoked: revoked.take(cap - keptActive.length).toList(),
+    overflow: activeList.length - keptActive.length,
+  );
 }

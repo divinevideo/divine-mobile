@@ -33,7 +33,7 @@ class DmNotifyHttpClient implements DmNotifyClient {
   }) async {
     try {
       final request = http.Request('POST', url)
-        // The ticket and proof authorize this exact endpoint.
+        // The ticket and proof authorize this exact endpoint, never a redirect.
         ..followRedirects = false
         ..headers.addAll({
           'Authorization': authorization,

@@ -608,15 +608,18 @@ void main() {
         ),
         issued,
       );
-      expect(
-        await db.dmPushTicketsDao.newestTicketForService(
-          ownerPubkey: owner,
-          peerPubkey: peer,
-          direction: DmPushTicketDirection.received,
-          notifyUrl: 'https://relay.example/api/dm/notify',
-        ),
-        isNull,
-      );
+      for (final direction in DmPushTicketDirection.values) {
+        expect(
+          await db.dmPushTicketsDao.newestTicketForService(
+            ownerPubkey: owner,
+            peerPubkey: peer,
+            direction: direction,
+            notifyUrl: 'https://relay.example/api/dm/notify',
+          ),
+          isNull,
+          reason: '$direction',
+        );
+      }
     });
 
     test('v42 backfills the endpoint each three-element ticket tag '
@@ -685,9 +688,17 @@ void main() {
       }
     });
 
-    for (final previousVersion in [41, 42]) {
+    for (final (previousVersion, missingTable, historicalOutbox) in [
+      (41, false, false),
+      (42, false, false),
+      (41, true, false),
+      (42, true, false),
+      (42, false, true),
+    ]) {
+      final missing = missingTable ? 'table' : 'column';
+      final shape = historicalOutbox ? 'historical v42 notify outbox' : missing;
       test('v42 clears pre-binding notify proofs exactly once when opening '
-          'a v$previousVersion database', () async {
+          'a v$previousVersion database with $shape', () async {
         final schema = await verifier.schemaAt(42);
         final owner = 'a' * 64;
         final peer = 'e' * 64;
@@ -728,14 +739,31 @@ void main() {
             "(?, 'delivered', NULL, 'body', 'proof', 4102444800, 1)",
             [owner, outgoingId, peer],
           );
+        if (historicalOutbox) {
+          // These and the absent notify_url are the complete schema differences
+          // from 36566abf45361c595c8ab721894fe431a7bb33d9, before ACK watches.
+          schema.rawDatabase
+            ..execute('DROP TABLE dm_push_ticket_handoffs')
+            ..execute('ALTER TABLE dm_push_tickets DROP COLUMN locally_minted')
+            ..execute(
+              'ALTER TABLE dm_notify_requests DROP COLUMN ack_watch_until',
+            );
+        }
+        if (missingTable) {
+          schema.rawDatabase.execute('DROP TABLE dm_push_tickets');
+        }
         final db = AppDatabase(schema.newConnection());
         addTearDown(db.close);
         final rows = await db.dmPushTicketsDao.ticketsFor(
           ownerPubkey: owner,
           direction: DmPushTicketDirection.received,
         );
-        expect(rows.single.ticket == ticket, isTrue);
-        expect(rows.single.notifyUrl, isNull);
+        if (missingTable) {
+          expect(rows, isEmpty);
+        } else {
+          expect(rows.single.ticket == ticket, isTrue);
+          expect(rows.single.notifyUrl, isNull);
+        }
         final requests = await db.select(db.dmNotifyRequests).get();
         expect(requests.length, 0);
         final outbox = await db.outgoingDmsDao.getById(outgoingId);
@@ -753,6 +781,7 @@ void main() {
           requestBody: newBody,
           proofJson: newProof,
           expiresAt: 4102444800,
+          ackWatchUntil: 4102444700,
         );
         await db.close();
         schema.rawDatabase.execute('PRAGMA user_version = $previousVersion');
@@ -764,6 +793,7 @@ void main() {
         );
         expect(kept!.requestBody == newBody, isTrue);
         expect(kept.proofJson == newProof, isTrue);
+        expect(kept.ackWatchUntil, 4102444700);
       });
     }
 
@@ -875,6 +905,119 @@ void main() {
         });
       }
     }
+
+    for (final sourceVersion in [41, 42]) {
+      test('repairs older bound ticket and handoff rows on v$sourceVersion '
+          'without losing the bound notify outbox', () async {
+        // Carry the runtime indexes as well as the Drift tables so the
+        // non-damage path is exercised when only these two columns are absent.
+        final schema = await verifier.schemaAt(1);
+        final previous = AppDatabase(schema.newConnection());
+        await verifier.migrateAndValidate(previous, 42);
+        await previous.close();
+        schema.rawDatabase
+          ..execute('PRAGMA user_version = $sourceVersion')
+          ..execute('ALTER TABLE dm_push_tickets DROP COLUMN locally_minted')
+          ..execute(
+            'ALTER TABLE dm_push_ticket_handoffs '
+            'DROP COLUMN hard_revoked_through',
+          )
+          ..execute(
+            'INSERT INTO dm_push_tickets '
+            '(owner_pubkey, peer_pubkey, direction, ticket, notify_url, '
+            "updated_at) VALUES ('owner', 'peer', 'issued', ?, ?, 100)",
+            ['1' * 64, 'https://example.org/notify'],
+          )
+          ..execute(
+            'INSERT INTO dm_push_ticket_handoffs '
+            '(owner_pubkey, peer_pubkey, capable_at) '
+            "VALUES ('owner', 'peer', 123)",
+          )
+          ..execute(
+            'INSERT INTO dm_notify_requests '
+            '(owner_pubkey, wrap_id, request_body, proof_json, expires_at) '
+            "VALUES ('owner', 'wrap', 'body', 'proof', 4102444800)",
+          );
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        final ticket = await db.select(db.dmPushTicketEntries).getSingle();
+        expect(ticket.locallyMinted, isFalse);
+        expect(ticket.notifyUrl, 'https://example.org/notify');
+        final handoff = await db.select(db.dmPushTicketHandoffs).getSingle();
+        expect(handoff.capableAt, 123);
+        expect(handoff.hardRevokedThrough, isNull);
+        await db
+            .update(db.dmPushTicketHandoffs)
+            .write(
+              const DmPushTicketHandoffsCompanion(
+                hardRevokedThrough: Value(456),
+              ),
+            );
+        expect(
+          (await db.select(db.dmPushTicketHandoffs).getSingle())
+              .hardRevokedThrough,
+          456,
+        );
+        final request = await db.dmNotifyRequestsDao.find('owner', 'wrap');
+        expect(request!.requestBody == 'body', isTrue);
+        expect(request.proofJson == 'proof', isTrue);
+        expect(db.pushTicketBackfillIssue, isNull);
+      });
+    }
+
+    test(
+      'v42 repairs a notify outbox whose binding cutover already ran',
+      () async {
+        final schema = await verifier.schemaAt(42);
+        schema.rawDatabase.execute(
+          'ALTER TABLE dm_notify_requests DROP COLUMN ack_watch_until',
+        );
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await db.dmNotifyRequestsDao.keep(
+          ownerPubkey: 'owner',
+          wrapId: 'after-repair',
+          outgoingId: null,
+          requestBody: 'body',
+          proofJson: 'proof',
+          expiresAt: 4102444800,
+          ackWatchUntil: 4102444700,
+        );
+
+        final row = await db.dmNotifyRequestsDao.find('owner', 'after-repair');
+        expect(row!.ackWatchUntil, 4102444700);
+      },
+    );
+
+    test(
+      'v42 leaves unrelated clip data alone on a healthy v41 upgrade',
+      () async {
+        // Exercise a real v41 with its runtime indexes, which Drift's table
+        // snapshots omit. The legacy repair copies filePath out of clip JSON.
+        final schema = await verifier.schemaAt(1);
+        final previous = AppDatabase(schema.newConnection());
+        await verifier.migrateAndValidate(previous, 41);
+        await previous.close();
+        schema.rawDatabase.execute(
+          'INSERT INTO clips (id, duration_ms, recorded_at, data) '
+          "VALUES ('clip', 10, 100, ?)",
+          ['{"filePath":"local-only.mp4"}'],
+        );
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await verifier.migrateAndValidate(db, 42);
+
+        final row = await db
+            .customSelect(
+              "SELECT file_path FROM clips WHERE id = 'clip'",
+            )
+            .getSingle();
+        expect(row.readNullable<String>('file_path'), isNull);
+      },
+    );
 
     test('v42 repairs a v41 database that has lost direct_messages during '
         'the upgrade', () async {

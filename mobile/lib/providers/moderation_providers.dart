@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
@@ -300,8 +301,14 @@ ModerationLabelService moderationLabelService(Ref ref) {
 @Riverpod(keepAlive: true)
 ContentBlocklistRepository contentBlocklistRepository(Ref ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
+  final db = ref.watch(databaseProvider);
   return ContentBlocklistRepository(
     prefs: prefs,
+    onDmPeersHidden: (owner, peers) => db.dmPushTicketsDao.hardRevokePeers(
+      ownerPubkey: owner,
+      peers: peers,
+      through: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    ),
     onChanged: () {
       if (!ref.mounted) return;
       ref.read(blocklistVersionProvider.notifier).increment();

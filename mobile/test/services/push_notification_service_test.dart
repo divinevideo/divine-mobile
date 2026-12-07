@@ -1349,6 +1349,89 @@ void main() {
           return jsonDecode(plaintext) as Map<String, dynamic>;
         }
 
+        for (final holdSigning in [false, true]) {
+          test('withholds a stale ticket update after '
+              '${holdSigning ? 'signing' : 'encryption'} resumes', () async {
+            final entered = Completer<void>();
+            final release = Completer<void>();
+            var ticketWorkCurrent = true;
+            var signingCalls = 0;
+            final event = _FakeEvent();
+            when(() => mockNostrSigner.nip44Encrypt(any(), any()))
+                .thenAnswer((_) async {
+                  if (!holdSigning) {
+                    entered.complete();
+                    await release.future;
+                  }
+                  return encryptedPayload;
+                });
+            when(
+              () => mockAuthService.createAndSignEvent(
+                kind: PushNotificationService.pushPreferencesKind,
+                content: encryptedPayload,
+                tags: any(named: 'tags'),
+                createdAt: any(named: 'createdAt'),
+              ),
+            ).thenAnswer((_) async {
+              signingCalls++;
+              if (holdSigning) {
+                entered.complete();
+                await release.future;
+              }
+              return event;
+            });
+            when(
+              () => mockNostrClient.publishEventAwaitOk(
+                event,
+                targetRelays: any(named: 'targetRelays'),
+                timeout: any(named: 'timeout'),
+              ),
+            ).thenAnswer((_) async => acceptedOutcome(event));
+
+            final pending = buildService().updatePreferences(
+              const NotificationPreferences(directMessagesEnabled: true),
+              dmTickets: (active: {'active'}, revoked: <String>{}),
+              isTicketWorkCurrent: () => ticketWorkCurrent,
+            );
+            await entered.future;
+            ticketWorkCurrent = false;
+            release.complete();
+            expect(await pending, isFalse);
+            expect(signingCalls, holdSigning ? 1 : 0);
+            verifyNever(
+              () => mockNostrClient.publishEventAwaitOk(
+                event,
+                targetRelays: any(named: 'targetRelays'),
+                timeout: any(named: 'timeout'),
+              ),
+            );
+          });
+        }
+
+        test('a cached retry checks ticket eligibility before using the signed event', () async {
+          final service = buildService();
+          final first = _eventWithId('first-ticket-update');
+          final published = stubSignAndPublish(
+            PushNotificationService.pushPreferencesKind,
+            [first],
+            [silentOutcome, acceptedOutcome],
+          );
+          var eligible = true;
+          Future<bool> attempt() => service.updatePreferences(
+            const NotificationPreferences(directMessagesEnabled: true),
+            dmTickets: (active: {'active'}, revoked: <String>{}),
+            isTicketWorkCurrent: () => eligible,
+          );
+          expect(await attempt(), isFalse);
+          expect(published, [same(first)]);
+          eligible = false;
+          expect(await attempt(), isFalse);
+          expect(published, [same(first)]);
+          eligible = true;
+          expect(await attempt(), isTrue);
+          expect(published, [same(first), same(first)]);
+        });
+
         test('a ticket publish carries the active and revoked hashes in the '
             'order given, newest first', () async {
           final payload = await payloadOf(
@@ -1443,6 +1526,11 @@ void main() {
       });
 
       group('fetchPublishedTicketState', () {
+        final activeHash = DmPushTickets.hashOf('01' * 32);
+        final revokedHash = DmPushTickets.hashOf('02' * 32);
+        final olderActiveHash = DmPushTickets.hashOf('03' * 32);
+        final olderRevokedHash = DmPushTickets.hashOf('04' * 32);
+
         Event published(String content, int createdAt) => Event(
           testPubkey,
           PushNotificationService.pushPreferencesKind,
@@ -1503,14 +1591,14 @@ void main() {
               decrypts('same-second-clear-1', '{"dmTicketHashes":[]}');
               decrypts(
                 'same-second-active',
-                '{"dmTicketHashes":["h-active"],'
-                    '"dmTicketRevokedHashes":["t-latest"]}',
+                '{"dmTicketHashes":["$activeHash"],'
+                    '"dmTicketRevokedHashes":["$revokedHash"]}',
               );
 
               final state = await buildService().fetchPublishedTicketState();
 
               expect(state!.active, isEmpty);
-              expect(state.latestRevoked, {'t-latest'});
+              expect(state.latestRevoked, {revokedHash});
             },
           );
         }
@@ -1541,13 +1629,13 @@ void main() {
               decrypts('same-second-clear-1', '{"dmTicketHashes":[]}');
               decrypts(
                 'same-second-active',
-                '{"dmTicketHashes":["h-active"],'
-                    '"dmTicketRevokedHashes":["t-active"]}',
+                '{"dmTicketHashes":["$activeHash"],'
+                    '"dmTicketRevokedHashes":["$revokedHash"]}',
               );
               decrypts(
                 'older-active',
-                '{"dmTicketHashes":["h-old"],'
-                    '"dmTicketRevokedHashes":["t-old"]}',
+                '{"dmTicketHashes":["$olderActiveHash"],'
+                    '"dmTicketRevokedHashes":["$olderRevokedHash"]}',
               );
 
               expect(await buildService().fetchPublishedTicketState(), isNull);
@@ -1583,19 +1671,19 @@ void main() {
             decrypts('same-second-clear-1', '{"dmTicketHashes":[]}');
             decrypts(
               'same-second-active',
-              '{"dmTicketHashes":["h-active"],'
-                  '"dmTicketRevokedHashes":["t-latest"]}',
+              '{"dmTicketHashes":["$activeHash"],'
+                  '"dmTicketRevokedHashes":["$revokedHash"]}',
             );
             decrypts(
               'older-active',
-              '{"dmTicketHashes":["h-old"],'
-                  '"dmTicketRevokedHashes":["t-old"]}',
+              '{"dmTicketHashes":["$olderActiveHash"],'
+                  '"dmTicketRevokedHashes":["$olderRevokedHash"]}',
             );
 
             final state = await buildService().fetchPublishedTicketState();
 
             expect(state!.active, isEmpty);
-            expect(state.latestRevoked, {'t-latest'});
+            expect(state.latestRevoked, {revokedHash});
             verify(
               () => mockNostrSigner.nip44Decrypt(
                 configuredPushServicePubkey,
@@ -1621,15 +1709,18 @@ void main() {
           decrypts('consent-only', '{"kinds":[1]}');
           decrypts(
             'tickets',
-            '{"kinds":[1],"dmTicketHashes":["h1"],'
-                '"dmTicketRevokedHashes":["t1"]}',
+            '{"kinds":[1],"dmTicketHashes":["$activeHash"],'
+                '"dmTicketRevokedHashes":["$revokedHash"]}',
           );
-          decrypts('old', '{"kinds":[1],"dmTicketHashes":["h0"]}');
+          decrypts(
+            'old',
+            '{"kinds":[1],"dmTicketHashes":["$olderActiveHash"]}',
+          );
 
           final state = await buildService().fetchPublishedTicketState();
 
-          expect(state!.active, equals({'h1'}));
-          expect(state.revoked, equals({'t1'}));
+          expect(state!.active, equals({activeHash}));
+          expect(state.revoked, equals({revokedHash}));
         });
 
         test('stops at the newest ticket-bearing event: nothing older is '
@@ -1642,20 +1733,20 @@ void main() {
           decrypts('consent', '{"kinds":[1]}');
           decrypts(
             'tickets',
-            '{"kinds":[1],"dmTicketHashes":["h2"],'
-                '"dmTicketRevokedHashes":["t2"]}',
+            '{"kinds":[1],"dmTicketHashes":["$olderActiveHash"],'
+                '"dmTicketRevokedHashes":["$olderRevokedHash"]}',
           );
           decrypts(
             'older',
-            '{"kinds":[1],"dmTicketHashes":["h1"],'
-                '"dmTicketRevokedHashes":["t1"]}',
+            '{"kinds":[1],"dmTicketHashes":["$activeHash"],'
+                '"dmTicketRevokedHashes":["$revokedHash"]}',
           );
 
           final state = await buildService().fetchPublishedTicketState();
 
           expect(state!.found, isTrue);
-          expect(state.active, equals({'h2'}));
-          expect(state.revoked, equals({'t2'}));
+          expect(state.active, equals({olderActiveHash}));
+          expect(state.revoked, equals({olderRevokedHash}));
           verifyNever(
             () => mockNostrSigner.nip44Decrypt(
               configuredPushServicePubkey,
@@ -1671,8 +1762,8 @@ void main() {
           decrypts('consent', '{"kinds":[1]}');
           decrypts(
             'tickets',
-            '{"kinds":[1],"dmTicketHashes":["h1"],'
-                '"dmTicketRevokedHashes":["t1"]}',
+            '{"kinds":[1],"dmTicketHashes":["$activeHash"],'
+                '"dmTicketRevokedHashes":["$revokedHash"]}',
           );
           final service = buildService();
 
@@ -1683,7 +1774,7 @@ void main() {
 
           verifyNever(() => mockNostrSigner.nip44Decrypt(any(), any()));
           expect(second!.active, equals(first!.active));
-          expect(second.latestRevoked, equals({'t1'}));
+          expect(second.latestRevoked, equals({revokedHash}));
           expect(second.revokedAt, equals(first.revokedAt));
         });
 
@@ -1700,7 +1791,8 @@ void main() {
             ).thenAnswer((_) async => '{"kinds":[1]}');
             decrypts(
               'tickets',
-              '{"dmTicketHashes":["h1"],"dmTicketRevokedHashes":["t1"]}',
+              '{"dmTicketHashes":["$activeHash"],'
+                  '"dmTicketRevokedHashes":["$revokedHash"]}',
             );
             decrypts('clear', '{"dmTicketHashes":[]}');
 
@@ -1708,46 +1800,96 @@ void main() {
 
             expect(state!.found, isTrue);
             expect(state.active, isEmpty);
-            expect(state.latestRevoked, equals({'t1'}));
-            expect(state.revokedAt, equals({'t1': 200}));
+            expect(state.latestRevoked, equals({revokedHash}));
+            expect(state.revokedAt, equals({revokedHash: 200}));
           },
         );
 
-        for (final nullField in ['dmTicketHashes', 'dmTicketRevokedHashes']) {
-          test('treats JSON null in $nullField as an omitted field', () async {
-            answerQuery([
-              published('older-tickets', 200),
-              published('newer', 300),
-            ]);
-            decrypts(
-              'older-tickets',
-              '{"dmTicketHashes":["h-old"],"dmTicketRevokedHashes":["t-old"]}',
-            );
-            decrypts(
-              'newer',
-              jsonEncode({
-                'dmTicketHashes': ['h-new'],
-                'dmTicketRevokedHashes': ['t-new'],
-                nullField: null,
-              }),
-            );
-            final service = buildService();
+        for (final field in ['dmTicketHashes', 'dmTicketRevokedHashes']) {
+          for (final nonArray in <Object?>[
+            null,
+            'unexpected',
+            {'value': 1},
+          ]) {
+            test(
+              'treats ${nonArray.runtimeType} in $field as omitted',
+              () async {
+                answerQuery([
+                  published('older-tickets', 200),
+                  published('newer', 300),
+                ]);
+                decrypts(
+                  'older-tickets',
+                  jsonEncode({
+                    'dmTicketHashes': [olderActiveHash],
+                    'dmTicketRevokedHashes': [olderRevokedHash],
+                  }),
+                );
+                decrypts(
+                  'newer',
+                  jsonEncode({
+                    'dmTicketHashes': [activeHash],
+                    'dmTicketRevokedHashes': [revokedHash],
+                    field: nonArray,
+                  }),
+                );
+                final service = buildService();
 
-            for (var read = 0; read < 2; read++) {
-              final state = await service.fetchPublishedTicketState();
+                for (var read = 0; read < 2; read++) {
+                  final state = await service.fetchPublishedTicketState();
 
-              expect(state, isNotNull);
-              expect(
-                state!.active,
-                nullField == 'dmTicketHashes' ? {'h-old'} : {'h-new'},
-              );
-              expect(
-                state.latestRevoked,
-                nullField == 'dmTicketRevokedHashes' ? {'t-old'} : {'t-new'},
-              );
-            }
-          });
+                  expect(state, isNotNull);
+                  expect(
+                    state!.active,
+                    field == 'dmTicketHashes'
+                        ? {olderActiveHash}
+                        : {activeHash},
+                  );
+                  expect(
+                    state.latestRevoked,
+                    field == 'dmTicketRevokedHashes'
+                        ? {olderRevokedHash}
+                        : {revokedHash},
+                  );
+                }
+              },
+            );
+          }
         }
+
+        test('retains only canonical ticket hashes from an array', () async {
+          const valid = 'ABCDEFGHIJKLMNOPQRS-_w';
+          final invalid = <Object?>[
+            null,
+            12,
+            'short',
+            'A' * 20000,
+            '$valid==',
+            valid.replaceFirst('-', '+'),
+            valid.replaceFirst('_', '/'),
+            valid.replaceFirst('w', 'x'), // Same bytes, nonzero trailing bits.
+          ];
+          answerQuery([published('tickets', 200), published('older', 100)]);
+          decrypts('older', '{"dmTicketHashes":["$olderActiveHash"]}');
+          decrypts(
+            'tickets',
+            jsonEncode({
+              'dmTicketHashes': invalid,
+              'dmTicketRevokedHashes': [valid, ...invalid, valid],
+            }),
+          );
+          final service = buildService();
+
+          for (var read = 0; read < 2; read++) {
+            final state = await service.fetchPublishedTicketState();
+
+            expect(state!.found, isTrue);
+            expect(state.active.length, 0);
+            expect(state.latestRevoked.length, 1);
+            expect(state.latestRevoked, {valid});
+            expect(state.revokedAt, {valid: 200});
+          }
+        });
 
         test('reports nothing found when nothing was published', () async {
           answerQuery(const []);
@@ -1791,16 +1933,16 @@ void main() {
           ).thenAnswer((_) async => '{"kinds":[1]}');
           decrypts(
             'tickets',
-            '{"kinds":[1],"dmTicketHashes":["h1"],'
-                '"dmTicketRevokedHashes":["t1"]}',
+            '{"kinds":[1],"dmTicketHashes":["$activeHash"],'
+                '"dmTicketRevokedHashes":["$revokedHash"]}',
           );
 
           final state = await buildService().fetchPublishedTicketState();
 
           expect(state!.found, isTrue);
-          expect(state.active, equals({'h1'}));
-          expect(state.latestRevoked, equals({'t1'}));
-          expect(state.revokedAt, equals({'t1': 200}));
+          expect(state.active, equals({activeHash}));
+          expect(state.latestRevoked, equals({revokedHash}));
+          expect(state.revokedAt, equals({revokedHash: 200}));
         });
 
         test('reports nothing found when the relay runs out of events without '

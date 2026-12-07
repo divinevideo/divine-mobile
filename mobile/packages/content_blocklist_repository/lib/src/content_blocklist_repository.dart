@@ -86,11 +86,16 @@ class ContentBlocklistRepository {
   /// in-memory-only operation (e.g. in tests).
   /// [onChanged] is invoked whenever the blocklist changes so listeners
   /// can refresh dependent state.
+  /// [onDmPeersHidden] durably revokes DM grants for the given owner and
+  /// immutable set of newly hidden peers. The account stays unavailable for
+  /// DM eligibility until that write succeeds.
   ContentBlocklistRepository({
     SharedPreferences? prefs,
     void Function()? onChanged,
+    Future<void> Function(String owner, Set<String> peers)? onDmPeersHidden,
   }) : _prefs = prefs,
-       _onChanged = onChanged {
+       _onChanged = onChanged,
+       _onDmPeersHidden = onDmPeersHidden {
     // Initialize with the specific npub requested
     _addInitialBlockedContent();
     _activeAccountPubkey = _prefs?.getString(_activePubkeyPrefsKey);
@@ -107,6 +112,7 @@ class ContentBlocklistRepository {
     _loadBlockedUsers();
     _loadMutedUsers();
     _loadPendingUnblocks();
+    _captureDmHides(seededAccount, dmHiddenPubkeys);
     Log.info(
       'ContentBlocklistRepository initialized with '
       '$totalBlockedCount blocked accounts',
@@ -117,6 +123,11 @@ class ContentBlocklistRepository {
 
   final SharedPreferences? _prefs;
   final void Function()? _onChanged;
+  final Future<void> Function(String owner, Set<String> peers)?
+  _onDmPeersHidden;
+  // Only outstanding commits survive here. A failed batch retains its peer
+  // identities so a subsequent policy write can retry it after an unblock.
+  final _dmHideWrites = <String, Set<_DmHideWrite>>{};
   // Internal blocklist of public keys (hex format) - kept empty for now
   static const Set<String> _internalBlocklist = {
     // Add blocked public keys here in hex format if needed
@@ -330,6 +341,8 @@ class ContentBlocklistRepository {
 
     unawaited(_dropRetiredSeveredFollowers(pubkey));
 
+    final bindingChanged = _activeAccountPubkey != pubkey;
+    if (bindingChanged) _dmHiddenRevision++;
     _activeAccountPubkey = pubkey;
     unawaited(_saveActiveAccountPubkey(pubkey));
 
@@ -344,6 +357,7 @@ class ContentBlocklistRepository {
         category: LogCategory.system,
       );
     }
+    if (bindingChanged) _captureDmHides(pubkey, dmHiddenPubkeys);
     // A first identity also makes previously unbound DM audience reads ready,
     // even when no mute-list event follows the subscription.
     _notifyChanged(listsChanged: isSwitch || storedAccountDiffers);
@@ -388,6 +402,7 @@ class ContentBlocklistRepository {
     final pendingMoves = <String, Set<String>>{};
     final staleBases = <String>[];
     var recovered = false;
+    final recoveredHides = <String>{};
     for (final entry in _legacySetsByBase.entries) {
       final base = entry.key;
       final legacy = prefs.getString(base);
@@ -411,7 +426,9 @@ class ContentBlocklistRepository {
         final decoded = (jsonDecode(legacy) as List<dynamic>).cast<String>();
         final target = entry.value;
         final sizeBefore = target.length;
-        target.addAll(decoded);
+        for (final pubkey in decoded) {
+          _addOwnedHide(target, pubkey, recoveredHides);
+        }
         recovered = recovered || target.length != sizeBefore;
         pendingMoves[base] = target;
       } on Object catch (e) {
@@ -422,12 +439,17 @@ class ContentBlocklistRepository {
         );
       }
     }
+    _captureDmHides(pubkey, recoveredHides);
     if (recovered) {
       // A retried move recovered data that construction could not see;
       // notify so watchers re-filter with it this session.
       _notifyChanged();
     }
 
+    while (_dmHideWrites.containsKey(pubkey)) {
+      if (!await _commitPendingDmHides(pubkey)) return;
+    }
+    if (_ourPubkey != pubkey) return;
     final pendingUnblocksMigration = _migrateLegacyPendingUnblocks(pubkey);
 
     for (final base in staleBases) {
@@ -562,7 +584,9 @@ class ContentBlocklistRepository {
 
     try {
       final list = (jsonDecode(stored) as List<dynamic>).cast<String>();
-      _runtimeBlocklist.addAll(list);
+      for (final pubkey in list) {
+        _addOwnedHide(_runtimeBlocklist, pubkey);
+      }
       Log.info(
         'Loaded ${list.length} blocked users from persistence',
         name: 'ContentBlocklistRepository',
@@ -655,7 +679,9 @@ class ContentBlocklistRepository {
 
     try {
       final list = (jsonDecode(stored) as List<dynamic>).cast<String>();
-      _mutedPubkeys.addAll(list);
+      for (final pubkey in list) {
+        _addOwnedHide(_mutedPubkeys, pubkey);
+      }
       Log.info(
         'Loaded ${list.length} muted authors from persistence',
         name: 'ContentBlocklistRepository',
@@ -706,6 +732,7 @@ class ContentBlocklistRepository {
     // Keep every unsuccessful attempt retryable. This is set before the
     // dependency guards too, because block/unblock actions can race startup.
     _muteListPublishPending = true;
+    final owner = _activeAccountPubkey;
     final signer = _signer;
     final nostrClient = _nostrClient;
 
@@ -742,6 +769,10 @@ class ContentBlocklistRepository {
         );
         return false;
       }
+      while (_dmHideWrites.containsKey(owner)) {
+        if (!await _commitPendingDmHides(owner!)) return false;
+      }
+      if (owner != _activeAccountPubkey) return false;
       final publishShape = _buildMuteListPublishShape();
       final now = NostrTimestamp.now(driftTolerance: 0);
       final latestCreatedAt = _latestOwnMuteListEvent?.createdAt;
@@ -774,7 +805,7 @@ class ContentBlocklistRepository {
               createdAt: replacementCreatedAt,
             );
 
-      if (event == null) return false;
+      if (event == null || owner != _activeAccountPubkey) return false;
 
       final sentEvent = await nostrClient.publishEvent(event);
 
@@ -783,6 +814,10 @@ class ContentBlocklistRepository {
         // echo of an older own mute list cannot race back and drop the
         // mutes we just merged in.
         _applyOwnMuteListEvent(sentEvent.event);
+        while (_dmHideWrites.containsKey(owner)) {
+          if (!await _commitPendingDmHides(owner!)) return false;
+        }
+        if (owner != _activeAccountPubkey) return false;
         _muteListPublishPending = false;
         Log.info(
           'Published mute list to Nostr with '
@@ -1149,9 +1184,99 @@ class ContentBlocklistRepository {
     for (final bucket in _viewerHideBuckets) ...bucket,
   };
 
-  /// Null while the active identity's persisted block/mute lists are unavailable.
+  /// Advances synchronously when DM visibility or its bound account changes.
+  /// Compare a captured revision on this instance to detect a hide followed
+  /// by an unhide even when the final set matches the original.
+  int get dmHiddenRevision => _dmHiddenRevision;
+  int _dmHiddenRevision = 0;
+
+  bool _addOwnedHide(
+    Set<String> bucket,
+    String pubkey, [
+    Set<String>? newlyHidden,
+  ]) {
+    final wasHidden = shouldFilterFromDms(pubkey);
+    final added = bucket.add(pubkey);
+    if (!wasHidden && added) {
+      newlyHidden?.add(pubkey);
+      _dmHiddenRevision++;
+    }
+    return added;
+  }
+
+  bool _removeOwnedHide(Set<String> bucket, String pubkey) {
+    final removed = bucket.remove(pubkey);
+    if (removed && !shouldFilterFromDms(pubkey)) _dmHiddenRevision++;
+    return removed;
+  }
+
+  void _captureDmHides(String? owner, Set<String> peers) {
+    if (_onDmPeersHidden == null ||
+        owner == null ||
+        owner.isEmpty ||
+        peers.isEmpty) {
+      return;
+    }
+    final writes = _dmHideWrites.putIfAbsent(owner, () => {});
+    final uncovered = {...peers};
+    for (final write in writes) {
+      uncovered.removeAll(write.peers);
+    }
+    if (uncovered.isEmpty) return;
+    final batch = _DmHideWrite(Set.unmodifiable(uncovered));
+    writes.add(batch);
+    unawaited(_writeDmHides(owner, batch));
+  }
+
+  Future<bool> _writeDmHides(String owner, _DmHideWrite batch) {
+    final existing = batch.inFlight;
+    if (existing != null) return existing;
+    final completion = Completer<bool>();
+    batch.inFlight = completion.future;
+    // Install the barrier before invoking the callback, including a callback
+    // that throws synchronously or immediately reads the account's policy.
+    unawaited(
+      Future.sync(() => _onDmPeersHidden!(owner, batch.peers)).then(
+        (_) {
+          final writes = _dmHideWrites[owner]!..remove(batch);
+          if (writes.isEmpty) {
+            _dmHideWrites.remove(owner);
+            if (owner == _activeAccountPubkey) {
+              _notifyChanged(listsChanged: false);
+            }
+          }
+          completion.complete(true);
+        },
+        onError: (Object error, StackTrace stack) {
+          batch.inFlight = null;
+          Log.warning(
+            'Could not commit DM peer revocation; holding account eligibility',
+            name: 'ContentBlocklistRepository',
+            category: LogCategory.system,
+          );
+          completion.complete(false);
+        },
+      ),
+    );
+    return completion.future;
+  }
+
+  // The caller checks for additional writes again in the same synchronous
+  // turn in which it will mutate or persist the policy.
+  Future<bool> _commitPendingDmHides(String owner) async {
+    final writes = _dmHideWrites[owner]!.toList();
+    final committed = await Future.wait(
+      writes.map((write) => _writeDmHides(owner, write)),
+    );
+    return !committed.contains(false);
+  }
+
+  /// Null while the account's lists or their durable DM revocations are
+  /// unavailable.
   Set<String>? dmHiddenPubkeysForAccount(String ownerPubkey) =>
-      ownerPubkey.isNotEmpty && ownerPubkey == _activeAccountPubkey
+      ownerPubkey.isNotEmpty &&
+          ownerPubkey == _activeAccountPubkey &&
+          !_dmHideWrites.containsKey(ownerPubkey)
       ? dmHiddenPubkeys
       : null;
 
@@ -1219,6 +1344,8 @@ class ContentBlocklistRepository {
     var skippedSelf = false;
     var hasEligibleTarget = false;
     final newlyBlocked = <String>[];
+    final newlyHidden = <String>{};
+    final owner = _activeAccountPubkey;
     var retiredPendingUnblock = false;
     // Confirmed unless a publish is attempted and comes back unconfirmed.
     var published = true;
@@ -1230,13 +1357,19 @@ class ContentBlocklistRepository {
         continue;
       }
       hasEligibleTarget = true;
-      if (_runtimeBlocklist.add(pubkey)) {
+      if (_addOwnedHide(_runtimeBlocklist, pubkey, newlyHidden)) {
         newlyBlocked.add(pubkey);
       }
       retiredPendingUnblock =
           _pendingUnblocks.remove(pubkey) != null || retiredPendingUnblock;
     }
 
+    _captureDmHides(owner, newlyHidden);
+    final hadPendingWrites = _dmHideWrites.containsKey(owner);
+    while (_dmHideWrites.containsKey(owner)) {
+      if (!await _commitPendingDmHides(owner!)) return false;
+    }
+    if (owner != _activeAccountPubkey) return false;
     if (skippedSelf) {
       Log.warning(
         'Attempted to block self - ignoring',
@@ -1245,7 +1378,7 @@ class ContentBlocklistRepository {
       );
     }
 
-    if (newlyBlocked.isNotEmpty) {
+    if (newlyBlocked.isNotEmpty || hadPendingWrites) {
       await _saveBlockedUsers();
       for (final pubkey in newlyBlocked) {
         _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.blocked));
@@ -1301,8 +1434,14 @@ class ContentBlocklistRepository {
     }
     // coverage:ignore-end
 
-    final removedBlock = _runtimeBlocklist.remove(pubkey);
-    final removedMute = _mutedPubkeys.remove(pubkey);
+    final owner = _activeAccountPubkey;
+    while (_dmHideWrites.containsKey(owner)) {
+      if (!await _commitPendingDmHides(owner!)) return false;
+    }
+    if (owner != _activeAccountPubkey) return false;
+
+    final removedBlock = _removeOwnedHide(_runtimeBlocklist, pubkey);
+    final removedMute = _removeOwnedHide(_mutedPubkeys, pubkey);
     final hadPendingUnblock = _pendingUnblocks.containsKey(pubkey);
     final publishedListCarries = _latestOwnMuteListCarries(pubkey);
     final hasExplicitUnblock =
@@ -1460,10 +1599,17 @@ class ContentBlocklistRepository {
   Set<String> get runtimeBlockedUsers => Set.unmodifiable(_runtimeBlocklist);
 
   /// Clear all runtime blocks (keeps internal blocks)
-  void clearRuntimeBlocks() {
+  Future<void> clearRuntimeBlocks() async {
+    final owner = _activeAccountPubkey;
+    while (_dmHideWrites.containsKey(owner)) {
+      if (!await _commitPendingDmHides(owner!)) return;
+    }
+    if (owner != _activeAccountPubkey) return;
     if (_runtimeBlocklist.isNotEmpty) {
-      _runtimeBlocklist.clear();
-      unawaited(_saveBlockedUsers());
+      for (final pubkey in _runtimeBlocklist.toList()) {
+        _removeOwnedHide(_runtimeBlocklist, pubkey);
+      }
+      await _saveBlockedUsers();
 
       Log.debug(
         'Cleared all runtime blocks',
@@ -1738,12 +1884,20 @@ class ContentBlocklistRepository {
       //    mute list is preserved as mutes (our own blocks are kept out of
       //    the mute set, matching [_handleOwnMuteListEvent]).
       final newlyBlocked = relayBlocks.difference(_runtimeBlocklist);
-      _runtimeBlocklist.addAll(relayBlocks);
+      final newlyHidden = <String>{};
+      for (final pubkey in newlyBlocked) {
+        _addOwnedHide(_runtimeBlocklist, pubkey, newlyHidden);
+      }
+      _captureDmHides(ourPubkey, newlyHidden);
       final mutedBeforeMerge = <String>{..._mutedPubkeys};
       if (newestMuteList != null) {
         _applyOwnMuteListEvent(newestMuteList, notify: false, persist: false);
       }
       final newlyMuted = _mutedPubkeys.difference(mutedBeforeMerge);
+      while (_dmHideWrites.containsKey(ourPubkey)) {
+        if (!await _commitPendingDmHides(ourPubkey)) return;
+      }
+      if (!_isStillActiveAccount(ourPubkey)) return;
       await _saveBlockedUsers();
       await _saveMutedUsers();
       if (!_isStillActiveAccount(ourPubkey)) return;
@@ -1893,6 +2047,7 @@ class ContentBlocklistRepository {
     bool reconcile = false,
   }) {
     final ourPubkey = event.pubkey;
+    if (!_isStillActiveAccount(ourPubkey)) return;
     final createdAt = event.createdAt;
     final latestSeen = _latestMuteListEventCreatedAtByAuthor[ourPubkey];
 
@@ -1974,13 +2129,23 @@ class ContentBlocklistRepository {
 
     final added = relayMuted.difference(_mutedPubkeys);
     final removed = _mutedPubkeys.difference(relayMuted);
-    if (added.isEmpty && removed.isEmpty) return;
+    if (added.isEmpty && removed.isEmpty) {
+      if (persist && _dmHideWrites.containsKey(ourPubkey)) {
+        unawaited(_persistOwnMutes(ourPubkey));
+      }
+      return;
+    }
 
-    _mutedPubkeys
-      ..removeAll(removed)
-      ..addAll(added);
+    for (final pubkey in removed) {
+      _removeOwnedHide(_mutedPubkeys, pubkey);
+    }
+    final newlyHidden = <String>{};
+    for (final pubkey in added) {
+      _addOwnedHide(_mutedPubkeys, pubkey, newlyHidden);
+    }
+    _captureDmHides(ourPubkey, newlyHidden);
     if (persist) {
-      unawaited(_saveMutedUsers());
+      unawaited(_persistOwnMutes(ourPubkey));
     }
     if (notify) {
       for (final pubkey in added) {
@@ -2000,6 +2165,14 @@ class ContentBlocklistRepository {
       name: 'ContentBlocklistRepository',
       category: LogCategory.system,
     );
+  }
+
+  Future<void> _persistOwnMutes(String owner) async {
+    while (_dmHideWrites.containsKey(owner)) {
+      if (!await _commitPendingDmHides(owner)) return;
+    }
+    if (!_isStillActiveAccount(owner)) return;
+    await _saveMutedUsers();
   }
 
   /// Handle incoming kind 30000 block list events (d=block).
@@ -2104,6 +2277,13 @@ class ContentBlocklistRepository {
     unawaited(_stateController.close());
     unawaited(_changesController.close());
   }
+}
+
+class _DmHideWrite {
+  _DmHideWrite(this.peers);
+
+  final Set<String> peers;
+  Future<bool>? inFlight;
 }
 
 /// Watches specific authors' replaceable list events *by author id*.

@@ -426,18 +426,28 @@ class PushNotificationService {
   /// registration, which a missing key never does. A `null` revoked list is
   /// left out, leaving the push service's revoked list as it was.
   ///
+  /// [isTicketWorkCurrent] rechecks eligibility for this ticket payload after
+  /// signer waits and before an unconfirmed event is retried.
   /// Does nothing on web ([kIsWeb] is true).
   Future<bool> updatePreferences(
     NotificationPreferences prefs, {
     ({Set<String> active, Set<String>? revoked})? dmTickets,
+    bool Function()? isTicketWorkCurrent,
   }) async {
     if (kIsWeb) return false;
     final identity = _authService.currentIdentity;
     if (identity == null) return false;
 
+    // Sample synchronously after each awaited session check and immediately
+    // before encrypting, signing or submitting the (possibly cached) event.
+    bool workCurrent() =>
+        dmTickets == null || (isTicketWorkCurrent?.call() ?? true);
+
     final pushServicePubkey = _configuredPushServicePubkey();
     if (pushServicePubkey == null) return false;
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
     final plaintext = jsonEncode({
       if (dmTickets == null) ...{
         'kinds': prefs.toKindsList(),
@@ -465,13 +475,17 @@ class PushNotificationService {
         category: LogCategory.system,
       );
     }
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     final encrypted = await identity.nip44Encrypt(
       pushServicePubkey,
       plaintext,
     );
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     if (encrypted == null) {
       Log.error(
@@ -508,7 +522,9 @@ class PushNotificationService {
       ],
       createdAt: createdAt,
     );
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     if (event == null) {
       Log.error(
@@ -518,7 +534,6 @@ class PushNotificationService {
       );
       return false;
     }
-    if (!await _isIdentityCurrent(identity, null)) return false;
 
     return _publishPreferencesEvent(event, request, identity.pubkey);
   }
@@ -654,14 +669,9 @@ class PushNotificationService {
             return null;
           }
           if (!await _isIdentityCurrent(identity, null)) return null;
-          final eventRevoked = _hashList(decoded['dmTicketRevokedHashes']);
-          final eventActive = _hashList(decoded['dmTicketHashes']);
-          if (eventRevoked == null || eventActive == null) return null;
           fields = (
-            active: decoded['dmTicketHashes'] != null ? eventActive : null,
-            revoked: decoded['dmTicketRevokedHashes'] != null
-                ? eventRevoked
-                : null,
+            active: _hashList(decoded['dmTicketHashes']),
+            revoked: _hashList(decoded['dmTicketRevokedHashes']),
           );
           _rememberTicketFields(event.id, fields);
         }
@@ -701,14 +711,19 @@ class PushNotificationService {
     }
   }
 
-  /// The strings of a ticket-hash list: empty when [value] is absent, `null`
-  /// when it is not a list.
+  // Sixteen bytes encode as 21 full base64url digits and two final bits.
+  // Only these four final digits have zeroes in all four unused bit positions.
+  static final _canonicalHash = RegExp(r'^[A-Za-z0-9_-]{21}[AQgw]$');
+
+  /// Only an array replaces the field, including one with no valid hashes.
   static Set<String>? _hashList(Object? value) {
-    if (value == null) return <String>{};
     if (value is! List) return null;
     return {
       for (final hash in value)
-        if (hash is String) hash,
+        if (hash is String &&
+            hash.length == 22 &&
+            _canonicalHash.hasMatch(hash))
+          hash,
     };
   }
 

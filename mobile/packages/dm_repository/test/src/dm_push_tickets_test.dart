@@ -30,6 +30,8 @@ class _HeldTicketStore extends DmPushTicketsDao {
     required int updatedAt,
     String? notifyUrl,
     String Function(String ticket)? hashPruned,
+    bool locallyMinted = false,
+    int? rumorCreatedAt,
   }) async {
     if (!entered.isCompleted) {
       pendingTicket = ticket;
@@ -44,6 +46,8 @@ class _HeldTicketStore extends DmPushTicketsDao {
       notifyUrl: notifyUrl,
       updatedAt: updatedAt,
       hashPruned: hashPruned,
+      locallyMinted: locallyMinted,
+      rumorCreatedAt: rumorCreatedAt,
     );
   }
 }
@@ -160,6 +164,64 @@ void main() {
   ];
 
   group(DmPushTickets, () {
+    group('handoffStillDue', () {
+      test('a completed check observes revocation from another store '
+          'on the same database before publish', () async {
+        followed!.add(peer);
+        final subject = tickets();
+        final ticket = (await subject.ticketFor(owner, peer))!;
+        final valid = subject.captureHandoffValidity(owner, peer);
+        expect(await subject.handoffStillDue(owner, peer, ticket), isTrue);
+        expect(valid(), isTrue);
+        expect(await tickets().revokePeer(owner, peer), 1);
+        expect(valid(), isFalse);
+      });
+
+      for (final revoke in [true, false]) {
+        final change = revoke ? 'completed revocation' : 'unknown hidden list';
+        test(
+          '$change during final consent invalidates the handoff',
+          () async {
+            final checking = Completer<void>();
+            final release = Completer<void>();
+            var reads = 0;
+            var gate = false;
+            followed!.add(peer);
+            final subject = DmPushTickets(
+              dao: dao,
+              conversationsDao: database.conversationsDao,
+              outgoingDmsDao: database.outgoingDmsDao,
+              hiddenPeers: (_) => hidden,
+              follows: (_, key) => followed?.contains(key),
+              mayIssue: (_) async {
+                if (gate && ++reads == 2) {
+                  checking.complete();
+                  await release.future;
+                }
+                return true;
+              },
+            );
+            final ticket = (await subject.ticketFor(owner, peer))!;
+            gate = true;
+            final due = subject.handoffStillDue(owner, peer, ticket);
+            await checking.future;
+            if (revoke) {
+              followed!.remove(peer);
+              await subject.revokeUnlessQualified(owner, peer, followed: false);
+              expect(
+                await dao.isRevoked(owner, DmPushTickets.hashOf(ticket)),
+                isTrue,
+              );
+            } else {
+              hidden = null;
+            }
+            release.complete();
+            expect(await due, revoke ? isFalse : isNull);
+          },
+        );
+      }
+    });
+
     group('hashOf', () {
       test('is the unpadded base64url of the first 16 bytes of SHA-256 over '
           'the 32 ticket bytes', () {

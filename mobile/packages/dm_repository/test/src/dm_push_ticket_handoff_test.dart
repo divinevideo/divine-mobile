@@ -928,6 +928,7 @@ void main() {
     late StreamController<void> hiddenChanges;
     late bool followsKnown;
     late void Function()? onRecipientWrapBuild;
+    late void Function()? onOwnWrapBuild;
 
     setUp(() {
       hiddenChanges = StreamController<void>.broadcast();
@@ -943,6 +944,7 @@ void main() {
       issueGates = {};
       holdPublish = null;
       onRecipientWrapBuild = null;
+      onOwnWrapBuild = null;
       tickets = DmPushTickets(
         notifyUrl: Uri.parse('https://relay.example.com/notify'),
         dao: db.dmPushTicketsDao,
@@ -1040,6 +1042,7 @@ void main() {
           nostrService: client,
           giftWrapBuilder: (nostr, rumor, receiver) {
             if (receiver == _peer) onRecipientWrapBuild?.call();
+            if (receiver == _owner) onOwnWrapBuild?.call();
             return GiftWrapUtil.getGiftWrapEvent(nostr, rumor, receiver);
           },
         ),
@@ -1130,6 +1133,65 @@ void main() {
       }
       return (await dao.getById(rumor.id))!;
     }
+
+    test('a delivered handoff holds its self-copy until eligibility is known '
+        'and stops it when disabled', () async {
+      final row = await queuedHandoff();
+      final dao = db.outgoingDmsDao;
+      await dao.markRecipientWrapStatus(
+        id: row.id,
+        status: OutgoingWrapStatus.sent,
+      );
+      await dao.markSelfWrapStatus(
+        id: row.id,
+        status: OutgoingWrapStatus.failed,
+      );
+      final before = (await dao.getById(row.id))!;
+      handoffsOn = null;
+
+      final waiting = await repository.recoverSelfWrap(rumorId: row.id);
+
+      expect(waiting.queuedRumorId, row.id);
+      expect(await dao.getById(row.id), before);
+      handoffsOn = false;
+      final stopped = await repository.recoverSelfWrap(rumorId: row.id);
+      expect(stopped.blocked, isTrue);
+      final kept = (await dao.getById(row.id))!;
+      expect(kept.recipientWrapStatus, OutgoingWrapStatus.sent);
+      expect(kept.selfWrapStatus, OutgoingWrapStatus.blocked);
+      expect(kept.rumorEventJson, before.rumorEventJson);
+      expect(kept.retryCount, before.retryCount);
+      expect(published, isEmpty);
+    });
+
+    test('hiding the contact stops a handoff self-copy in flight', () async {
+      followed = [(pubkey: _peer, mutual: true)];
+      final row = await queuedHandoff();
+      final dao = db.outgoingDmsDao;
+      await dao.markRecipientWrapStatus(
+        id: row.id,
+        status: OutgoingWrapStatus.sent,
+      );
+      await dao.markSelfWrapStatus(
+        id: row.id,
+        status: OutgoingWrapStatus.failed,
+      );
+      var built = false;
+      onOwnWrapBuild = () {
+        built = true;
+        hidden = {_peer};
+      };
+
+      final result = await repository.recoverSelfWrap(rumorId: row.id);
+
+      expect(built, isTrue);
+      expect(published, isEmpty);
+      expect(result.blocked, isTrue);
+      final kept = (await dao.getById(row.id))!;
+      expect(kept.selfWrapStatus, OutgoingWrapStatus.blocked);
+      expect(kept.recipientWrapStatus, OutgoingWrapStatus.sent);
+      expect(kept.retryCount, row.retryCount);
+    });
 
     /// A repository over the same store whose message service answers at
     /// once, without the gift-wrap build isolate a fake clock cannot drive.

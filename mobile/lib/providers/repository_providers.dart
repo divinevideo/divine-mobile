@@ -1215,10 +1215,23 @@ final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
   bool isSignedIn(String owner) => _isSignedInAs(ref, owner);
 
   return DmPushTickets(
+    restricted: (owner) =>
+        !isSignedIn(owner) || ref.read(isDmRestrictedProvider),
+    captureIssuanceConsent: (owner) {
+      if (!isSignedIn(owner)) return () => false;
+      final prefs = ref.read(notificationPreferencesServiceProvider);
+      final revision = prefs.dmTicketConsentRevision;
+      return () =>
+          _dmTicketIssuanceEnabled(ref, owner, publishBaseUrl) &&
+          identical(prefs, ref.read(notificationPreferencesServiceProvider)) &&
+          prefs.dmTicketConsentRevision == revision &&
+          prefs.dmTicketConsentCurrent(owner);
+    },
     notifyUrl: Uri.parse('$publishBaseUrl$dmNotifyPath'),
     dao: db.dmPushTicketsDao,
     conversationsDao: db.conversationsDao,
     outgoingDmsDao: db.outgoingDmsDao,
+    hiddenRevision: () => blocklist.dmHiddenRevision,
     hiddenPeers: (owner) => blocklist
         .dmHiddenPubkeysForAccount(owner)
         ?.map((key) => key.toLowerCase())
@@ -1266,6 +1279,16 @@ bool _isSignedInAs(Ref ref, String owner) =>
     ref.mounted &&
     ref.read(nostrSessionProvider).signedInPubkey?.toLowerCase() == owner;
 
+bool _dmTicketIssuanceEnabled(Ref ref, String owner, String publishBaseUrl) {
+  if (!_isSignedInAs(ref, owner)) return false;
+  final flags = ref.read(featureFlagServiceProvider);
+  return flags.isLoaded &&
+      flags.isEnabled(FeatureFlag.dmPushTicketIssuance) &&
+      !ref.read(isDmRestrictedProvider) &&
+      ref.read(currentEnvironmentProvider).eventPublishBaseUrl ==
+          publishBaseUrl;
+}
+
 /// Whether [owner] may issue DM push tickets now: signed in, the issuance
 /// switch loaded and on, not a confirmed protected minor, DM alerts on, and
 /// the environment still the one whose endpoint [publishBaseUrl] names.
@@ -1274,23 +1297,14 @@ Future<bool> _mayIssueDmPushTickets(
   String owner, {
   required String publishBaseUrl,
 }) async {
-  bool issuanceEnabled() {
-    if (!_isSignedInAs(ref, owner)) return false;
-    final flags = ref.read(featureFlagServiceProvider);
-    return flags.isLoaded &&
-        flags.isEnabled(FeatureFlag.dmPushTicketIssuance) &&
-        !ref.read(isDmRestrictedProvider) &&
-        ref.read(currentEnvironmentProvider).eventPublishBaseUrl ==
-            publishBaseUrl;
-  }
-
   // The kill switch: off, no ticket is issued or attached to a message.
   // Not loaded yet counts as off; a ticket can go with the next message.
-  if (!issuanceEnabled()) return false;
+  if (!_dmTicketIssuanceEnabled(ref, owner, publishBaseUrl)) return false;
   final preferences = await ref
       .read(notificationPreferencesServiceProvider)
       .loadPreferences();
-  return preferences.directMessagesEnabled && issuanceEnabled();
+  return preferences.directMessagesEnabled &&
+      _dmTicketIssuanceEnabled(ref, owner, publishBaseUrl);
 }
 
 /// Whether [follows]'s list is evidence enough to revoke a ticket for an
@@ -1303,6 +1317,20 @@ bool _isSettledFollowList(FollowRepository follows) =>
     follows.isFollowingSettledByRelay &&
     !follows.hasPendingContactListChange;
 
+/// Destination whose drained hash feed and publication history belong together.
+final dmTicketRegistrationScopeProvider = Provider<DmTicketRegistrationScope>(
+  (ref) => ref.watch(
+    currentEnvironmentProvider.select(
+      (env) => (
+        relayUrl: env.relayUrl,
+        notifyUrl: Uri.parse('${env.eventPublishBaseUrl}$dmNotifyPath')
+            .toString(),
+        pushServicePubkey: env.pushServicePubkey,
+      ),
+    ),
+  ),
+);
+
 /// The DM push-ticket state of the account the DM repository serves, from
 /// the moment its initial DM history drain completes, for the push-preference
 /// publisher. Fed by [dmRepository], so reading it never builds a repository.
@@ -1313,6 +1341,7 @@ final Provider<BehaviorSubject<DmTicketFeed>> dmTicketHashFeedProvider =
     Provider<BehaviorSubject<DmTicketFeed>>((
       ref,
     ) {
+      ref.watch(dmTicketRegistrationScopeProvider);
       final feed = BehaviorSubject<DmTicketFeed>();
       ref.onDispose(feed.close);
       return feed;
@@ -1988,7 +2017,7 @@ void _watchPushTickets(
   // Before the first drain, the gates decide when to start it.
   if (!repository.hasCompletedHistoryRecoveryBefore) watchSwitch();
 
-  final feed = ref.read(dmTicketHashFeedProvider);
+  final feed = ref.watch(dmTicketHashFeedProvider);
   final states =
       DmTicketRegistration.afterHistoryDrain(
         owner: owner,

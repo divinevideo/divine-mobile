@@ -30,12 +30,41 @@ class _MockNostrClient extends Mock implements NostrClient {}
 
 class _FakeEvent extends Fake implements Event {}
 
+class _HeldReceivedTicketDao extends DmPushTicketsDao {
+  _HeldReceivedTicketDao(super.attachedDatabase);
+
+  final reading = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<String?> newestTicketForService({
+    required String ownerPubkey,
+    required String peerPubkey,
+    required DmPushTicketDirection direction,
+    required String? notifyUrl,
+  }) async {
+    final value = await super.newestTicketForService(
+      ownerPubkey: ownerPubkey,
+      peerPubkey: peerPubkey,
+      direction: direction,
+      notifyUrl: notifyUrl,
+    );
+    if (direction == DmPushTicketDirection.received) {
+      reading.complete();
+      await release.future;
+    }
+    return value;
+  }
+}
+
 /// An alert store whose reads, once [gate] is set, return what they read
 /// only after the gate opens: a settle that read a request stays stale.
 class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
   _GatedNotifyRequestsDao(super.attachedDatabase);
 
   Completer<void>? gate;
+  int? holdRead;
+  final reading = Completer<void>();
 
   /// Once set, an attempt is reserved but reported only after it opens.
   Completer<void>? reserveGate;
@@ -53,7 +82,11 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
   Future<DmNotifyRequestRow?> find(String ownerPubkey, String wrapId) async {
     calls.add('find');
     final row = await super.find(ownerPubkey, wrapId);
-    await gate?.future;
+    if (holdRead == null ||
+        calls.where((c) => c == 'find').length == holdRead) {
+      if (!reading.isCompleted) reading.complete();
+      await gate?.future;
+    }
     return row;
   }
 
@@ -116,6 +149,12 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
   Future<void> remove(String ownerPubkey, String wrapId) {
     calls.add('remove');
     return super.remove(ownerPubkey, wrapId);
+  }
+
+  @override
+  Future<bool> discardUnacked(String ownerPubkey, String wrapId) {
+    calls.add('discardUnacked');
+    return super.discardUnacked(ownerPubkey, wrapId);
   }
 
   @override
@@ -233,6 +272,10 @@ class _KeycastStyleSigner extends LocalNostrSigner
     implements GiftWrapBatchWrapper {
   _KeycastStyleSigner(super._privateKey, {this.signsProofs = true});
 
+  final taggedRumors = <bool>[];
+  final sentIds = <String>[];
+  void Function()? onBatch;
+
   /// False for a backend that predates alert proofs.
   final bool signsProofs;
 
@@ -244,9 +287,13 @@ class _KeycastStyleSigner extends LocalNostrSigner
     Map<String, dynamic> rumor,
     List<String> recipientPubkeys, {
     Map<String, GiftWrapNotifyTarget> notify = const {},
-  }) async => [
-    for (final recipient in recipientPubkeys) _slot(recipient, notify),
-  ];
+  }) async {
+    final inner = Event.fromJson(rumor);
+    taggedRumors.add(DmPushTickets.ticketIn(inner) != null);
+    sentIds.add(inner.id);
+    onBatch?.call();
+    return [for (final recipient in recipientPubkeys) _slot(recipient, notify)];
+  }
 
   GiftWrapSlot _slot(
     String recipient,
@@ -268,6 +315,27 @@ class _KeycastStyleSigner extends LocalNostrSigner
     ], '')..sign(key)).toJson();
     proofs.add(proof);
     return GiftWrapSlot.success(wrap.toJson(), notifyProof: proof);
+  }
+}
+
+class _FallbackSigner extends _KeycastStyleSigner {
+  _FallbackSigner(super._privateKey);
+  int individualSignatures = 0;
+
+  @override
+  Future<List<GiftWrapSlot>?> nip17WrapBatch(
+    Map<String, dynamic> rumor,
+    List<String> recipientPubkeys, {
+    Map<String, GiftWrapNotifyTarget> notify = const {},
+  }) async {
+    onBatch?.call();
+    return null;
+  }
+
+  @override
+  Future<Event?> signEvent(Event event) {
+    individualSignatures++;
+    return super.signEvent(event);
   }
 }
 
@@ -488,6 +556,7 @@ void main() {
       _FakeNotifyClient? client,
       NIP17MessageService? messageService,
       Uri? notifyUrl,
+      DateTime Function() alertNow = DateTime.now,
       List<Duration> retryDelays = const [Duration.zero, Duration.zero],
     }) => DmRepository(
       nostrClient: nostrClient,
@@ -510,6 +579,7 @@ void main() {
             )
           : null,
       alertRetryDelays: retryDelays,
+      alertNow: alertNow,
     );
 
     Future<void> receiveTicket(
@@ -1096,6 +1166,194 @@ void main() {
             sendPolicy: (_) async => DmSendPolicyDecision.allowed,
             isOffline: () async => false,
           );
+
+      for (final atPublish in [false, true]) {
+        test('a revoked issued ticket stops a tagged DM before '
+            '${atPublish ? 'relay publish' : 'batch signing'}', () async {
+          final hidden = <String>{};
+          tickets = DmPushTickets(
+            notifyUrl: _notifyUrl,
+            dao: db.dmPushTicketsDao,
+            conversationsDao: db.conversationsDao,
+            outgoingDmsDao: db.outgoingDmsDao,
+            hiddenPeers: (_) => hidden,
+            mayIssue: (_) async => true,
+          );
+          final signer = _GatedSigner(_ownerKey);
+          repository = buildRepository(messageService: keycastService(signer));
+          final queued = await repository.enqueueSend(
+            recipientPubkey: peer,
+            content: 'hello',
+          );
+          final id = queued.queuedRumorId!;
+          final row = (await outgoingDao.getById(id))!;
+          final rumor = Event.fromJson(
+            jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
+          );
+          expect(DmPushTickets.ticketIn(rumor) != null, isTrue);
+          final send = repository.recoverFullSend(rumorId: id);
+          await signer.readingKey.future;
+          if (atPublish) {
+            signer.onBatch = () => hidden.add(peer);
+          } else {
+            expect(await tickets.revokePeer(owner, peer), 1);
+          }
+          signer.releaseKey.complete();
+          expect((await send).success, isFalse);
+          expect(signer.taggedRumors, atPublish ? [true] : isEmpty);
+          expect(wrapsTo(peer), isEmpty);
+          expect(notifyClient.requests.length, 0);
+          expect(
+            (await outgoingDao.getById(id))?.rumorEventJson,
+            row.rumorEventJson,
+          );
+        });
+      }
+
+      for (final duringBuild in [true, false]) {
+        test('a changed DM policy stops a tagged send before '
+            '${duringBuild ? 'publishing' : 'signing'}', () async {
+          var allowed = true;
+          final signer = _GatedSigner(_ownerKey);
+          repository = buildRepository(
+            messageService: NIP17MessageService(
+              signer: signer,
+              senderPublicKey: owner,
+              nostrService: nostrClient,
+              sendPolicy: (_) async => allowed
+                  ? DmSendPolicyDecision.allowed
+                  : DmSendPolicyDecision.terminallyBlockedRetain,
+              isOffline: () async => false,
+            ),
+          );
+          final sending = repository.sendMessage(
+            recipientPubkey: peer,
+            content: 'hello',
+          );
+          await signer.readingKey.future;
+          if (duringBuild) {
+            signer.onBatch = () => allowed = false;
+          } else {
+            allowed = false;
+          }
+          signer.releaseKey.complete();
+          expect((await sending).blocked, isTrue);
+          expect(signer.taggedRumors, duringBuild ? [true] : isEmpty);
+          expect(wrapsTo(peer), isEmpty);
+        });
+      }
+
+      test(
+        'a policy refusal during batch signing prevents fallback signing',
+        () async {
+          var allowed = true;
+          final signer = _FallbackSigner(_ownerKey)
+            ..onBatch = () => allowed = false;
+          repository = buildRepository(
+            messageService: NIP17MessageService(
+              signer: signer,
+              senderPublicKey: owner,
+              nostrService: nostrClient,
+              sendPolicy: (_) async => allowed
+                  ? DmSendPolicyDecision.allowed
+                  : DmSendPolicyDecision.terminallyBlockedRetain,
+              isOffline: () async => false,
+            ),
+          );
+          final sent = await repository.sendMessage(
+            recipientPubkey: peer,
+            content: 'hello',
+          );
+          expect(allowed, isFalse);
+          expect(sent.blocked, isTrue);
+          expect(signer.individualSignatures, 0);
+          expect(wrapsTo(peer), isEmpty);
+        },
+      );
+
+      test('a prebuilt wrap cannot replay a revoked grant', () async {
+        final signer = _KeycastStyleSigner(_ownerKey);
+        repository = buildRepository(messageService: keycastService(signer));
+        relay = _Relay.staysSilent;
+        final first = await repository.sendMessage(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        final id = first.queuedRumorId!;
+        final queued = (await outgoingDao.getById(id))!;
+        expect(queued.unconfirmedRecipientWrapJson, isNotNull);
+        expect(signer.taggedRumors, [true]);
+        expect(wrapsTo(peer), hasLength(1));
+
+        expect(await tickets.revokePeer(owner, peer), 1);
+        relay = _Relay.divineAccepts;
+        final retried = await repository.recoverFullSend(rumorId: id);
+        expect(retried.blocked, isTrue);
+        expect(signer.sentIds, [id]);
+        expect(wrapsTo(peer), hasLength(1));
+        expect(
+          (await outgoingDao.getById(id))?.rumorEventJson,
+          queued.rumorEventJson,
+        );
+      });
+
+      test('a committed grant keeps its ID with issuance off and suppresses '
+          'a fresh proof', () async {
+        var enabled = true;
+        tickets = DmPushTickets(
+          notifyUrl: _notifyUrl,
+          dao: db.dmPushTicketsDao,
+          conversationsDao: db.conversationsDao,
+          outgoingDmsDao: db.outgoingDmsDao,
+          hiddenPeers: (_) => const {},
+          mayIssue: (_) async => enabled,
+        );
+        await receiveTicket(peer, peerTicket);
+        final signer = _KeycastStyleSigner(_ownerKey);
+        repository = buildRepository(messageService: keycastService(signer));
+        final queued = await repository.enqueueSend(
+          recipientPubkey: peer,
+          content: 'hello',
+        );
+        final id = queued.queuedRumorId!;
+        enabled = false;
+        expect((await repository.recoverFullSend(rumorId: id)).success, isTrue);
+        expect(signer.taggedRumors, [true]);
+        expect(signer.sentIds, [id]);
+        expect(signer.proofs.length, 0);
+        expect(notifyClient.requests.length, 0);
+      });
+
+      for (final duringLookup in [true, false]) {
+        final lookup = duringLookup ? 'ticket' : 'signer';
+        test('withdrawing alert consent during $lookup '
+            'lookup still delivers without requesting a proof', () async {
+          await receiveTicket(peer, peerTicket);
+          final held = _HeldReceivedTicketDao(db);
+          tickets = DmPushTickets(
+            notifyUrl: _notifyUrl,
+            dao: duringLookup ? held : db.dmPushTicketsDao,
+            conversationsDao: db.conversationsDao,
+            outgoingDmsDao: db.outgoingDmsDao,
+            hiddenPeers: (_) => const {},
+            mayIssue: (_) async => true,
+          );
+          final signer = _GatedSigner(_ownerKey);
+          repository = buildRepository(messageService: keycastService(signer));
+          final sending = repository.sendMessage(
+            recipientPubkey: peer,
+            content: 'hello',
+          );
+          await (duringLookup ? held.reading : signer.readingKey).future;
+          alertStatus = off;
+          held.release.complete();
+          signer.releaseKey.complete();
+          expect((await sending).success, isTrue);
+          expect(wrapsTo(peer), hasLength(1));
+          expect(signer.proofs.length, 0);
+          expect(notifyClient.requests.length, 0);
+        });
+      }
 
       for (final binding in [null, 'https://other.example/notify']) {
         test('a ${binding == null ? 'legacy' : 'different endpoint'} ticket '
@@ -1698,6 +1956,143 @@ void main() {
     });
 
     group('after a restart', () {
+      final restoredWrap = 'd' * 64;
+
+      Future<void> storeAwaitingAck(int deadline) async {
+        await requests.keep(
+          ownerPubkey: owner,
+          wrapId: restoredWrap,
+          outgoingId: null,
+          requestBody: '{}',
+          proofJson: '{}',
+          expiresAt: deadline + 100,
+          ackWatchUntil: deadline,
+        );
+        await requests.markDelivered(owner, restoredWrap);
+      }
+
+      testWidgets('a restored unacked request is discarded at its deadline '
+          'without another resume', (tester) async {
+        final now = tester.binding.clock.now;
+        await tester.pump(const Duration(milliseconds: 250));
+        final deadline = now().millisecondsSinceEpoch ~/ 1000 + 5;
+        await storeAwaitingAck(deadline);
+        final observed = gatedRequests = _GatedNotifyRequestsDao(db);
+        final restarted = buildRepository(alertNow: now);
+        await restarted.resumeRecipientAlerts();
+        await restarted.resumeRecipientAlerts();
+        final remaining = DateTime.fromMillisecondsSinceEpoch(
+          deadline * 1000,
+        ).difference(now());
+        await tester.pump(remaining - const Duration(milliseconds: 1));
+        expect((await requests.find(owner, restoredWrap))?.delivered, isTrue);
+        await tester.pump(const Duration(milliseconds: 1));
+        expect((await requests.find(owner, restoredWrap))?.delivered, isNull);
+        expect(notifyClient.requests, isEmpty);
+        expect(observed.calls.where((c) => c == 'find'), hasLength(3));
+      });
+
+      testWidgets('an ACK recorded during the deadline read preserves the '
+          'delivered request', (tester) async {
+        final now = tester.binding.clock.now;
+        final deadline = now().millisecondsSinceEpoch ~/ 1000 + 5;
+        await storeAwaitingAck(deadline);
+        final held = gatedRequests = _GatedNotifyRequestsDao(db)
+          ..holdRead = 2
+          ..gate = Completer<void>();
+        // Hold off posting so the acknowledged row can be inspected.
+        alertStatus = DmNotifyStatus.unknown;
+        await buildRepository(alertNow: now).resumeRecipientAlerts();
+        await tester.pump(const Duration(seconds: 5));
+        expect(held.reading.isCompleted, isTrue);
+        expect(await requests.markAcked(owner, restoredWrap), isTrue);
+        held.gate!.complete();
+        await tester.pump();
+        expect(held.calls, contains('discardUnacked'));
+        expect((await requests.find(owner, restoredWrap))?.divineAcked, isTrue);
+        expect(notifyClient.requests, isEmpty);
+      });
+
+      for (final switchOwner in [false, true]) {
+        final end = switchOwner ? 'switching accounts' : 'stopping listening';
+        for (final duringRead in [false, true]) {
+          final timing = duringRead ? 'during' : 'before';
+          testWidgets('$end $timing the deadline read preserves the row', (
+            tester,
+          ) async {
+            final now = tester.binding.clock.now;
+            final deadline = now().millisecondsSinceEpoch ~/ 1000 + 5;
+            await storeAwaitingAck(deadline);
+            final observed = gatedRequests = _GatedNotifyRequestsDao(db)
+              ..holdRead = 2
+              ..gate = Completer<void>();
+            final restarted = buildRepository(alertNow: now);
+            await restarted.resumeRecipientAlerts();
+            if (duringRead) {
+              await tester.pump(const Duration(seconds: 5));
+              expect(observed.reading.isCompleted, isTrue);
+            }
+            if (switchOwner) {
+              restarted.setCredentials(
+                userPubkey: getPublicKey(_otherOwnerKey),
+                signer: _IsolateSigner(_otherOwnerKey),
+                messageService: messageServiceFor(_otherOwnerKey),
+              );
+            } else {
+              await restarted.stopListening();
+            }
+            observed.gate!.complete();
+            await tester.pump(const Duration(seconds: 5));
+            expect(observed.reading.isCompleted, duringRead);
+            expect(observed.calls, isNot(contains('discardUnacked')));
+            expect(
+              (await requests.find(owner, restoredWrap))?.divineAcked,
+              isFalse,
+            );
+            expect(notifyClient.requests, isEmpty);
+          });
+        }
+      }
+
+      for (final read in [2, 3]) {
+        for (final replacementStatus in [on, off]) {
+          test(
+            'switching accounts during alert read $read with '
+            '${replacementStatus.name} replacement preserves the old request',
+            () async {
+              await receiveTicket(peer, peerTicket);
+              notifyClient.hold = Completer<DmNotifyOutcome>();
+              final sent = await repository.sendMessage(
+                recipientPubkey: peer,
+                content: 'hello',
+              );
+              expect(sent.success, isTrue);
+              await notifyClient.untilRequests(1);
+              final wrap = wrapsTo(peer).single.id;
+              expect((await requests.find(owner, wrap))?.attempts, 1);
+              final held = _GatedNotifyRequestsDao(db)
+                ..holdRead = read
+                ..gate = Completer<void>();
+              gatedRequests = held;
+              final client = _FakeNotifyClient();
+              final resumed = buildRepository(client: client);
+              final retry = resumed.resumeRecipientAlerts();
+              await held.reading.future;
+              resumed.setCredentials(
+                userPubkey: getPublicKey(_otherOwnerKey),
+                signer: _IsolateSigner(_otherOwnerKey),
+                messageService: messageServiceFor(_otherOwnerKey),
+              );
+              alertStatus = replacementStatus;
+              held.gate!.complete();
+              await retry;
+              expect((await requests.find(owner, wrap))?.attempts, 1);
+              expect(client.requests.length, 0);
+            },
+          );
+        }
+      }
+
       test(
         'a restart cannot post after the final attempt was reserved',
         () async {
@@ -1860,6 +2255,7 @@ void main() {
 
         expect(notifyClient.requests, hasLength(1));
         expectRequestFor(notifyClient.requests.single, wrap, peerTicket);
+        await rebuilt.stopListening();
       });
 
       test('an ACK the old instance records after it stopped is asked for by '
@@ -2016,6 +2412,50 @@ void main() {
         expectRequestFor(readyClient.requests.single, wrap, peerTicket);
         expect(await requests.find(owner, wrap.id), isNull);
       });
+
+      test(
+        'replay drops a mispaired proof before reserving or posting',
+        () async {
+          final key = generatePrivateKey();
+          final wrap = Event(getPublicKey(key), EventKind.giftWrap, [], '');
+          final proof = dmNotifyProofTemplate(
+            giftWrap: wrap,
+            spec: DmNotifySpec(
+              recipientPubkey: peer,
+              ticket: peerTicket,
+              url: _notifyUrl.toString(),
+            ),
+          )..sign(key);
+          await requests.keep(
+            ownerPubkey: owner,
+            wrapId: wrap.id,
+            outgoingId: null,
+            requestBody: dmNotifyBody(wrapId: wrap.id, ticket: '8' * 64),
+            proofJson: jsonEncode(proof.toJson()),
+            expiresAt: proof.createdAt + dmNotifyRequestLifetime.inSeconds,
+            acked: true,
+          );
+          await requests.markDelivered(owner, wrap.id);
+          await db.customStatement(
+            'CREATE TEMP TABLE attempt_log (attempt INTEGER)',
+          );
+          await db.customStatement(
+            'CREATE TEMP TRIGGER log_reservations AFTER UPDATE OF attempts ON '
+            'dm_notify_requests BEGIN INSERT INTO attempt_log '
+            'VALUES (NEW.attempts); END',
+          );
+
+          await repository.resumeRecipientAlerts();
+          await settle();
+
+          expect(
+            await db.customSelect('SELECT attempt FROM attempt_log').get(),
+            isEmpty,
+          );
+          expect(notifyClient.requests.length, 0);
+          expect(await requests.find(owner, wrap.id), isNull);
+        },
+      );
 
       test('an expired request is dropped unsent', () async {
         final wrap = await leftUnsentRequest(expiresAt: 1);

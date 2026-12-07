@@ -39,6 +39,7 @@ bool dmNotifyAppliesToKind(int kind) =>
     kind == EventKind.privateDirectMessage || kind == EventKind.fileMessage;
 
 final _hex64 = RegExp(r'^[0-9a-f]{64}$');
+final _signatureHex = RegExp(r'^[0-9a-f]{128}$');
 
 /// The exact bytes of a notify request body:
 /// `{"wrapId":"<64 hex>","ticket":"<64 hex>"}`, in that key order, with no
@@ -212,24 +213,51 @@ class DmNotifyRequest {
     return null;
   }
 
-  /// The request kept for wrap [wrapId], or `null` when [proofJson] no longer
-  /// reads as a signed event.
+  /// Restores the original bytes only if the signed POST proof still matches
+  /// the canonical request body and the wrap named by this outbox row.
   static DmNotifyRequest? stored({
     required String wrapId,
     required String body,
     required String proofJson,
   }) {
     try {
+      final fields = jsonDecode(body) as Map<String, dynamic>;
+      if (body !=
+          dmNotifyBody(wrapId: wrapId, ticket: fields['ticket'] as String)) {
+        return null;
+      }
       final proof = Event.fromJson(
         jsonDecode(proofJson) as Map<String, dynamic>,
       );
+      // Multiple values for a required authorization tag are ambiguous.
+      String? singleTag(String name) {
+        final tag = proof.tags
+            .where((t) => t.isNotEmpty && t.first == name)
+            .singleOrNull;
+        return tag != null && tag.length == 2 ? tag[1] : null;
+      }
+
+      final url = singleTag('u');
+      final uri = url == null ? null : Uri.tryParse(url);
+      if (uri == null ||
+          uri.host.isEmpty ||
+          (uri.scheme != 'https' && uri.scheme != 'http') ||
+          proof.kind != EventKind.httpAuth ||
+          singleTag('method') != 'POST' ||
+          singleTag('payload') != dmNotifyPayloadHash(body) ||
+          !_hex64.hasMatch(proof.pubkey) ||
+          !_signatureHex.hasMatch(proof.sig) ||
+          !proof.isValid ||
+          !proof.isSigned) {
+        return null;
+      }
       return DmNotifyRequest._(
         wrapId: wrapId,
         body: body,
         proofJson: proofJson,
         proofCreatedAt: proof.createdAt,
         proofPubkey: proof.pubkey,
-        proofUrl: _tagValue(proof, 'u'),
+        proofUrl: url,
       );
     } on Object {
       return null;

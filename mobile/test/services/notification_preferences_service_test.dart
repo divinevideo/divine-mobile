@@ -3,7 +3,10 @@
 
 import 'dart:async';
 
+import 'package:dm_repository/dm_repository.dart'
+    show DmTicketRegistrationSnapshot;
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:mocktail/mocktail.dart';
@@ -612,6 +615,9 @@ void main() {
       Duration debounce = const Duration(seconds: 5),
       StreamController<DmTicketHashes>? hashes,
       bool Function(String)? restrictionOf,
+      bool hasUnboundPublication = false,
+      Future<void>? beforePublishing,
+      Future<void>? beforeAcknowledgement,
     }) {
       final service = NotificationPreferencesService(
         store: store,
@@ -624,10 +630,15 @@ void main() {
         },
         dmTickets: DmTicketRegistration(
           registeredHashes: (hashes ?? feed).stream,
-          localState: (_) async => device.knownState,
+          localState: (_) async {
+            final snapshot = device.knownState;
+            if (device.beforeReturningLocalState case final gate?) await gate;
+            return snapshot;
+          },
           absorbRevoked: (_, revoked) async => device.absorb(revoked),
           readPublished: device.read,
           everPublished: (_) => device.everPublished,
+          hasUnboundPublication: (_) => hasUnboundPublication,
           lastPublished: (_) => device.lastPublished,
           markPublished: (_, delivery) async {
             device
@@ -637,9 +648,11 @@ void main() {
           enabled: () => registrationEnabled,
           restrictionOf: restrictionOf,
           now: () => clock,
-          publish: (_, _, tickets) async {
-            if (!relay.confirms) return false;
+          publish: (_, _, tickets, current) async {
+            if (beforePublishing != null) await beforePublishing;
+            if (!current() || !relay.confirms) return false;
             relay.publish(tickets);
+            if (beforeAcknowledgement != null) await beforeAcknowledgement;
             return true;
           },
           debounce: debounce,
@@ -658,8 +671,208 @@ void main() {
       owner: owner,
       active: {...device.active},
       revoked: {...device.revoked},
+      withheld: {...device.withheld},
       restricted: restricted,
     ));
+
+    for (final deliverFeedUpdate in [false, true]) {
+      test(
+        'invalidated signing snapshot with feed delivered=$deliverFeedUpdate',
+        () {
+          fakeAsync((async) {
+            final local = device(active: {'old'});
+            final release = Completer<void>();
+            service(local, beforePublishing: release.future);
+            emit(local);
+            async.elapse(const Duration(seconds: 6));
+            expect(local.reads, 1);
+            local.active.clear();
+            local.revoked.add('old');
+            if (deliverFeedUpdate) emit(local);
+            release.complete();
+            async.flushMicrotasks();
+            expect(relay.events, isEmpty);
+            expect(local.lastPublished, isNull);
+            async.elapse(const Duration(seconds: 6));
+            expect(relay.latest.active, isEmpty);
+            expect(relay.latest.revoked, ['old']);
+          });
+        },
+      );
+    }
+
+    test(
+      'pending local hashes also stay out of the remote union until eligible',
+      () {
+        fakeAsync((async) {
+          relay.publish((active: {'pending', 'remote'}, revoked: {}));
+          final local = device()..withheld.add('pending');
+          service(local);
+          emit(local);
+          async.elapse(const Duration(seconds: 6));
+          expect(relay.latest.active, ['remote']);
+          expect(relay.latest.revoked, isEmpty);
+          local.withheld.clear();
+          local.active.add('pending');
+          emit(local);
+          async.elapse(const Duration(seconds: 6));
+          expect(relay.latest.active, ['pending', 'remote']);
+          expect(relay.latest.revoked, isEmpty);
+        });
+      },
+    );
+
+    test('DM consent leases expire on writes and owner rebinds', () async {
+      final subject = service(device());
+      expect(subject.dmTicketConsentCurrent(owner), isTrue);
+      expect(subject.dmTicketConsentCurrent('b' * 64), isFalse);
+      final initial = subject.dmTicketConsentRevision;
+      await subject.updatePreference(
+        NotificationPreference.likesEnabled,
+        false,
+      );
+      expect(subject.dmTicketConsentRevision, initial);
+      expect(subject.dmTicketConsentCurrent(owner), isTrue);
+
+      final firstGate = state.pendingWrite = Completer<void>();
+      final reset = subject.resetToDefaults();
+      expect(subject.dmTicketConsentCurrent(owner), isFalse);
+      expect(subject.dmTicketConsentRevision, greaterThan(initial));
+      await pumpEventQueue();
+      final secondGate = state.pendingWrite = Completer<void>();
+      final optIn = subject.updatePreference(
+        NotificationPreference.directMessagesEnabled,
+        true,
+      );
+      final optOut = subject.updatePreference(
+        NotificationPreference.directMessagesEnabled,
+        false,
+      );
+      firstGate.complete();
+      await pumpEventQueue();
+      expect(subject.dmTicketConsentCurrent(owner), isFalse);
+      secondGate.complete();
+      await Future.wait([reset, optIn, optOut]);
+      expect(subject.dmTicketConsentCurrent(owner), isFalse);
+      await subject.updatePreference(
+        NotificationPreference.directMessagesEnabled,
+        true,
+      );
+      expect(subject.dmTicketConsentCurrent(owner), isTrue);
+      final granted = subject.dmTicketConsentRevision;
+      final rebind = account.bind(state);
+      expect(subject.dmTicketConsentRevision, greaterThan(granted));
+      await rebind;
+      expect(subject.dmTicketConsentCurrent(owner), isTrue);
+      account.dispose();
+      expect(subject.dmTicketConsentCurrent(owner), isFalse);
+    });
+
+    test(
+      'stale feed cannot use a recent fingerprint to skip a pending hash',
+      () {
+        fakeAsync((async) {
+          final local = device(active: {'pending'});
+          final previous = service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          expect(relay.latest.active, ['pending']);
+          previous.dispose();
+          service(local);
+          emit(local);
+          local.active.clear();
+          local.withheld.add('pending');
+          async.elapse(const Duration(seconds: 6));
+          expect(relay.latest.active, isEmpty);
+          expect(relay.latest.revoked, isEmpty);
+          expect(relay.events, hasLength(2));
+        });
+      },
+    );
+
+    test(
+      'a pending opt-out stops a held registration before handoff',
+      () async {
+        final local = device(active: {'old'});
+        final release = Completer<void>();
+        final subject = service(
+          local,
+          beforePublishing: release.future,
+          debounce: Duration.zero,
+        );
+        emit(local);
+        await pumpEventQueue();
+        expect(local.reads, 1);
+        final write = state.pendingWrite = Completer<void>();
+        final optOut = subject.updatePreference(
+          NotificationPreference.directMessagesEnabled,
+          false,
+        );
+        release.complete();
+        await pumpEventQueue();
+        expect(relay.events, isEmpty);
+        expect(local.lastPublished, isNull);
+        write.complete();
+        await optOut;
+        await pumpEventQueue();
+        expect(consentPublishes.last.directMessagesEnabled, isFalse);
+        await subject.updatePreference(
+          NotificationPreference.directMessagesEnabled,
+          true,
+        );
+        await pumpEventQueue();
+        expect(relay.latest.active, ['old']);
+      },
+    );
+
+    test(
+      'an expired matching snapshot cannot advance the delivery fingerprint',
+      () {
+        fakeAsync((async) {
+          final local = device(active: {'first'});
+          service(local);
+          emit(local);
+          async.elapse(const Duration(minutes: 1));
+          final original = local.lastPublished!;
+          relay.publish((active: {'first', 'later'}, revoked: {}));
+          local.active.add('later');
+          final release = Completer<void>();
+          local.beforeReturningLocalState = release.future;
+          emit(local);
+          async.elapse(const Duration(seconds: 6));
+          local.active.remove('later');
+          local.withheld.add('later');
+          release.complete();
+          async.flushMicrotasks();
+          expect(local.lastPublished, original);
+          async.elapse(const Duration(seconds: 6));
+          expect(relay.latest.active, ['first']);
+          expect(relay.latest.revoked, isEmpty);
+          expect(local.lastPublished!.state, isNot(original.state));
+        });
+      },
+    );
+
+    test('a late first acknowledgement records publication without claiming coverage', () {
+      fakeAsync((async) {
+        final local = device(active: {'old'});
+        final release = Completer<void>();
+        service(local, beforeAcknowledgement: release.future);
+        emit(local);
+        async.elapse(const Duration(seconds: 6));
+        expect(relay.latest.active, ['old']);
+        expect(local.lastPublished, isNull);
+        local.active.clear();
+        local.withheld.add('old');
+        release.complete();
+        async.flushMicrotasks();
+        expect(local.everPublished, isTrue);
+        expect(local.lastPublished!.state, 'uncovered');
+        async.elapse(const Duration(seconds: 6));
+        expect(relay.latest.active, isEmpty);
+        expect(relay.latest.revoked, isEmpty);
+      });
+    });
 
     test('publishes the ticket state once, 5 s after it changes', () {
       fakeAsync((async) {
@@ -745,6 +958,7 @@ void main() {
           owner: owner,
           active: {...deviceB.active},
           revoked: {...deviceB.revoked},
+          withheld: {...deviceB.withheld},
           restricted: false,
         ));
         async.elapse(const Duration(seconds: 6));
@@ -1433,6 +1647,59 @@ void main() {
       });
     });
 
+    for (final restrict in [false, true]) {
+      test(
+        'in-flight registration checks the live '
+        '${restrict ? 'restriction' : 'issuance switch'} before publishing',
+        () {
+          fakeAsync((async) {
+            var restricted = false;
+            final release = Completer<void>();
+            final local = device(active: {'local'});
+            service(
+              local,
+              restrictionOf: (_) => restricted,
+              beforePublishing: release.future,
+            );
+            emit(local);
+            async.elapse(const Duration(seconds: 6));
+            expect(local.reads, greaterThan(0));
+            if (restrict) {
+              restricted = true;
+            } else {
+              registrationEnabled = false;
+            }
+            release.complete();
+            async.flushMicrotasks();
+            expect(relay.events, isEmpty);
+            // A confirmed restriction can still clear tickets with the switch off.
+            registrationEnabled = false;
+            restricted = true;
+            local.readable = false;
+            emit(local, restricted: true);
+            async.elapse(const Duration(seconds: 6));
+            expect(relay.events.single.active, isEmpty);
+            expect(relay.lastPublished!.revoked, isNull);
+          });
+        },
+      );
+    }
+
+    test('a legacy publication and an empty relay cannot establish a '
+        'fresh destination', () {
+      fakeAsync((async) {
+        final local = device(active: {'local'});
+        service(local, hasUnboundPublication: true);
+        emit(local);
+        async.elapse(const Duration(seconds: 6));
+        expect(local.reads, greaterThan(0));
+        expect(relay.events, isEmpty);
+        relay.publish((active: {'other-device'}, revoked: {}));
+        async.elapse(const Duration(seconds: 6));
+        expect(relay.latest.active, {'local', 'other-device'});
+      });
+    });
+
     test('ignores the state of an account that is not the current one', () {
       fakeAsync((async) {
         final local = device(active: {'h1'});
@@ -1441,6 +1708,7 @@ void main() {
           owner: 'd' * 64,
           active: {'h1'},
           revoked: <String>{},
+          withheld: <String>{},
           restricted: false,
         ));
         async.elapse(const Duration(minutes: 1));
@@ -1607,83 +1875,6 @@ void main() {
         });
       }
     });
-
-    group('stored ticket delivery', () {
-      test('round-trips when and what the last publish covered', () {
-        final delivery = (at: DateTime(2026, 12, 7, 9, 30), state: 'ab:cd');
-
-        expect(
-          NotificationPreferencesService.decodeTicketDelivery(
-            NotificationPreferencesService.encodeTicketDelivery(delivery),
-          ),
-          equals(delivery),
-        );
-      });
-
-      test('reads nothing from the bare flag an earlier build stored, from '
-          'nothing, or from a damaged value', () {
-        for (final stored in <Object?>[true, null, '', 'no-separator', 'x:y']) {
-          expect(
-            NotificationPreferencesService.decodeTicketDelivery(stored),
-            isNull,
-            reason: '$stored',
-          );
-        }
-      });
-    });
-
-    group('capPublishedTicketHashes', () {
-      test('reserves space for revocations above the server active limit', () {
-        final active = List.generate(2400, (index) => 'active-$index');
-        final revoked = List.generate(400, (index) => 'revoked-$index');
-
-        final capped = capPublishedTicketHashes(
-          active: active,
-          revoked: revoked,
-        );
-
-        expect(capped.active, active.take(2000).toList());
-        expect(capped.revoked, revoked);
-        expect(capped.overflow, 400);
-      });
-
-      test('keeps everything under the cap', () {
-        final capped = capPublishedTicketHashes(
-          active: ['a1', 'a2'],
-          revoked: ['r1', 'r2'],
-          cap: 4,
-        );
-
-        expect(capped.active, equals(['a1', 'a2']));
-        expect(capped.revoked, equals(['r1', 'r2']));
-        expect(capped.overflow, isZero);
-      });
-
-      test('drops the oldest revocations, never an active hash', () {
-        final capped = capPublishedTicketHashes(
-          active: ['a1', 'a2', 'a3'],
-          revoked: ['r-newest', 'r-older', 'r-oldest'],
-          cap: 4,
-        );
-
-        expect(capped.active, equals(['a1', 'a2', 'a3']));
-        expect(capped.revoked, equals(['r-newest']));
-        expect(capped.overflow, isZero);
-      });
-
-      test('keeps the newest active hashes when they alone are over, and '
-          'counts the rest', () {
-        final capped = capPublishedTicketHashes(
-          active: ['a-newest', 'a2', 'a3', 'a-oldest'],
-          revoked: ['r1'],
-          cap: 3,
-        );
-
-        expect(capped.active, equals(['a-newest', 'a2', 'a3']));
-        expect(capped.revoked, isEmpty);
-        expect(capped.overflow, equals(1));
-      });
-    });
   });
 }
 
@@ -1844,12 +2035,29 @@ class _TicketDevice {
 
   /// Holds a read back until it completes.
   Future<void>? beforeReturningRead;
+  Future<void>? beforeReturningLocalState;
 
   /// Thrown by every read instead of answering.
   Object? readFailure;
 
-  DmTicketPublished? get knownState =>
-      known ? (active: {...active}, revoked: {...revoked}) : null;
+  final withheld = <String>{};
+
+  DmTicketRegistrationSnapshot? get knownState {
+    if (!known) return null;
+    final allowed = {...active};
+    final removed = {...revoked};
+    final held = {...withheld};
+    return (
+      active: allowed,
+      revoked: removed,
+      withheld: held,
+      isCurrent: () =>
+          known &&
+          setEquals(allowed, active) &&
+          setEquals(removed, revoked) &&
+          setEquals(held, withheld),
+    );
+  }
 
   Future<DmTicketRead?> read(String owner) async {
     reads++;

@@ -1127,6 +1127,25 @@ void main() {
     });
 
     group('an account switch mid-copy', () {
+      test('keeps the batch queued when the account changes while the relay '
+          'accepts its recovered copy', () async {
+        ownCopiesPublish = false;
+        await sendToRoom(members.take(3).toList());
+        final rows = await queueRows();
+        expect(rows, hasLength(3));
+        expect(
+          rows.map((row) => row.selfWrapStatus),
+          everyElement(OutgoingWrapStatus.failed),
+        );
+        ownCopiesPublish = true;
+        onOwnCopyPublish = () async => switchAccount();
+
+        final result = await repository.recoverSelfWrap(rumorId: rows.first.id);
+
+        expect(result.queuedRumorId, rows.first.id);
+        expect(await queueRows(), unorderedEquals(rows));
+      });
+
       test('leaves a group row queued with its budget when the account '
           "changes while its batch's copy is replayed", () async {
         ownCopiesPublish = false;

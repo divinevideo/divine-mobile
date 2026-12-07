@@ -4580,6 +4580,20 @@
             "default_dart": null,
             "default_client_dart": null,
             "dsl_features": []
+          },
+          {
+            "name": "locally_minted",
+            "getter_name": "locallyMinted",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": null,
+            "defaultConstraints": "CHECK (\"locally_minted\" IN (0, 1))",
+            "dialectAwareDefaultConstraints": {
+              "sqlite": "CHECK (\"locally_minted\" IN (0, 1))"
+            },
+            "default_dart": "const CustomExpression('0')",
+            "default_client_dart": null,
+            "dsl_features": []
           }
         ],
         "is_virtual": false,
@@ -4732,6 +4746,16 @@
           {
             "name": "revocation_check_since",
             "getter_name": "revocationCheckSince",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": null,
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "hard_revoked_through",
+            "getter_name": "hardRevokedThrough",
             "moor_type": "int",
             "nullable": true,
             "customConstraints": null,
@@ -5540,7 +5564,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_tickets\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"ticket\" TEXT NOT NULL, \"notify_url\" TEXT NULL, \"updated_at\" INTEGER NOT NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\", \"direction\", \"ticket\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_tickets\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"direction\" TEXT NOT NULL, \"ticket\" TEXT NOT NULL, \"notify_url\" TEXT NULL, \"updated_at\" INTEGER NOT NULL, \"locally_minted\" INTEGER NOT NULL DEFAULT 0 CHECK (\"locally_minted\" IN (0, 1)), PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\", \"direction\", \"ticket\"));"
         }
       ]
     },
@@ -5558,7 +5582,7 @@
       "sql": [
         {
           "dialect": "sqlite",
-          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_ticket_handoffs\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"ticket_hash\" TEXT NULL, \"queued_at\" INTEGER NULL, \"first_queued_at\" INTEGER NULL, \"delivered_at\" INTEGER NULL, \"resends\" INTEGER NOT NULL DEFAULT 0, \"capable_at\" INTEGER NULL, \"revocation_check_since\" INTEGER NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\"));"
+          "sql": "CREATE TABLE IF NOT EXISTS \"dm_push_ticket_handoffs\" (\"owner_pubkey\" TEXT NOT NULL, \"peer_pubkey\" TEXT NOT NULL, \"ticket_hash\" TEXT NULL, \"queued_at\" INTEGER NULL, \"first_queued_at\" INTEGER NULL, \"delivered_at\" INTEGER NULL, \"resends\" INTEGER NOT NULL DEFAULT 0, \"capable_at\" INTEGER NULL, \"revocation_check_since\" INTEGER NULL, \"hard_revoked_through\" INTEGER NULL, PRIMARY KEY (\"owner_pubkey\", \"peer_pubkey\"));"
         }
       ]
     },

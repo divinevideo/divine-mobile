@@ -10,7 +10,7 @@ import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show DmFileMetadata;
+import 'package:models/models.dart' show DmFileMetadata, NIP17SendResult;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
@@ -109,6 +109,8 @@ class _FlakyTicketsDao extends DmPushTicketsDao {
     required int updatedAt,
     String? notifyUrl,
     String Function(String ticket)? hashPruned,
+    bool locallyMinted = false,
+    int? rumorCreatedAt,
   }) {
     _failIfArmed('store');
     return super.store(
@@ -119,6 +121,8 @@ class _FlakyTicketsDao extends DmPushTicketsDao {
       updatedAt: updatedAt,
       notifyUrl: notifyUrl,
       hashPruned: hashPruned,
+      locallyMinted: locallyMinted,
+      rumorCreatedAt: rumorCreatedAt,
     );
   }
 
@@ -136,6 +140,26 @@ class _FlakyTicketsDao extends DmPushTicketsDao {
       revokedAt: revokedAt,
       revokedHashes: revokedHashes,
     );
+  }
+}
+
+/// Pauses the self-copy before its first transaction acquires the database.
+class _PausedTicketDao extends DmPushTicketsDao {
+  _PausedTicketDao(super.attachedDatabase);
+
+  final waiting = Completer<void>();
+  final resume = Completer<void>();
+
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) async {
+    if (!waiting.isCompleted) {
+      waiting.complete();
+      await resume.future;
+    }
+    return super.transaction(action, requireNew: requireNew);
   }
 }
 
@@ -230,6 +254,7 @@ void main() {
   late DmPushTickets tickets;
   late bool alertsOn;
   late Set<String> followed;
+  late bool followKnown;
   late List<({Object error, String site})> reported;
 
   void report(Object error, StackTrace stackTrace, {required String site}) =>
@@ -246,22 +271,25 @@ void main() {
     registerFallbackValue(<nostr_filter.Filter>[]);
   });
 
+  DmPushTickets ticketService(DmPushTicketsDao dao) => DmPushTickets(
+    notifyUrl: Uri.parse('https://relay.example.com/notify'),
+    dao: dao,
+    conversationsDao: db.conversationsDao,
+    outgoingDmsDao: db.outgoingDmsDao,
+    hiddenPeers: (_) => const {},
+    follows: (_, peer) => followKnown ? followed.contains(peer) : null,
+    settledFollows: (_, peer) => followKnown ? followed.contains(peer) : null,
+    mayIssue: (_) async => alertsOn,
+  );
+
   setUp(() {
     db = AppDatabase.test(NativeDatabase.memory());
     ticketsDao = _FlakyTicketsDao(db);
     alertsOn = true;
     followed = {};
     reported = [];
-    tickets = DmPushTickets(
-      notifyUrl: Uri.parse('https://relay.example.com/notify'),
-      dao: ticketsDao,
-      conversationsDao: db.conversationsDao,
-      outgoingDmsDao: db.outgoingDmsDao,
-      hiddenPeers: (_) => const {},
-      follows: (_, peer) => followed.contains(peer),
-      settledFollows: (_, peer) => followed.contains(peer),
-      mayIssue: (_) async => alertsOn,
-    );
+    followKnown = true;
+    tickets = ticketService(ticketsDao);
   });
 
   tearDown(() async {
@@ -337,6 +365,67 @@ void main() {
           ),
         );
       });
+
+      test(
+        'a revoked grant still syncs the delivered rumor to the sender',
+        () async {
+          final queued = await repository.enqueueSend(
+            recipientPubkey: _peer,
+            content: 'delivered message',
+          );
+          final id = queued.queuedRumorId!;
+          final dao = db.outgoingDmsDao;
+          final issued = (await tickets.ticketFor(_owner, _peer))!;
+          await dao.markRecipientWrapStatus(
+            id: id,
+            status: OutgoingWrapStatus.sent,
+          );
+          await dao.markSelfWrapStatus(
+            id: id,
+            status: OutgoingWrapStatus.failed,
+          );
+          final before = (await dao.getById(id))!;
+          await db.dmPushTicketsDao.revoke(
+            ownerPubkey: _owner,
+            tickets: {issued: DmPushTickets.hashOf(issued)},
+            revokedAt: _now(),
+          );
+
+          alertsOn = false;
+          clearInteractions(messageService);
+          when(
+            () => messageService.publishSelfWrap(
+              rumorEvent: any(named: 'rumorEvent'),
+              targetRelays: any(named: 'targetRelays'),
+              sessionRefusal: any(named: 'sessionRefusal'),
+            ),
+          ).thenAnswer(
+            (_) async => NIP17SendResult.success(
+              rumorEventId: id,
+              messageEventId: id,
+              recipientPubkey: _owner,
+            ),
+          );
+
+          final result = await repository.recoverSelfWrap(rumorId: id);
+
+          expect(result.success, isTrue);
+          final copy =
+              verify(
+                    () => messageService.publishSelfWrap(
+                      rumorEvent: captureAny(named: 'rumorEvent'),
+                      targetRelays: any(named: 'targetRelays'),
+                      sessionRefusal: any(named: 'sessionRefusal'),
+                    ),
+                  ).captured.single
+                  as Event;
+          expect(copy.id, id);
+          expect(DmPushTickets.ticketIn(copy) == issued, isTrue);
+          expect(jsonEncode(copy.toJson()) == before.rumorEventJson, isTrue);
+          verifyNoMoreInteractions(messageService);
+          expect(await dao.getById(id), isNull);
+        },
+      );
 
       test('an idempotent send carries no ticket, so a replay after a newer '
           'ticket rebuilds the same rumor', () async {
@@ -629,6 +718,100 @@ void main() {
         );
       });
 
+      test(
+        'a failed revocation journal rolls the conversation removal back',
+        () async {
+          await queuedTags(_peer);
+          await confirmedConversationWith(_peer);
+          final conversationId = DmRepository.computeConversationId([
+            _owner,
+            _peer,
+          ]);
+          await db.customStatement(
+            'CREATE TRIGGER fail_ticket_journal BEFORE INSERT ON '
+            'dm_push_ticket_handoffs '
+            "BEGIN SELECT RAISE(FAIL, 'injected journal failure'); END",
+          );
+
+          await expectLater(
+            repository.removeConversation(conversationId),
+            throwsA(isA<Exception>()),
+          );
+
+          expect(
+            await db.conversationsDao.getConversation(
+              conversationId,
+              ownerPubkey: _owner,
+            ),
+            isNotNull,
+          );
+          expect(await issued(), hasLength(1));
+          expect(
+            await db.dmPushTicketsDao.deferredRevocationChecks(_owner),
+            isEmpty,
+          );
+          await db.customStatement('DROP TRIGGER fail_ticket_journal');
+        },
+      );
+
+      for (final bulk in [false, true]) {
+        test(
+          'removal journals revocation before a failed '
+          '${bulk ? 'bulk' : 'single'} cleanup',
+          () async {
+            await queuedTags(_peer);
+            await confirmedConversationWith(_peer);
+            final hash = DmPushTickets.hashOf((await issued()).single.ticket);
+            await db.customStatement(
+              'CREATE TRIGGER fail_ticket_revoke BEFORE INSERT ON '
+              'dm_push_ticket_revocations '
+              "BEGIN SELECT RAISE(FAIL, 'injected storage failure'); END",
+            );
+            final conversationId = DmRepository.computeConversationId([
+              _owner,
+              _peer,
+            ]);
+
+            if (bulk) {
+              await repository.removeConversations([conversationId]);
+            } else {
+              await repository.removeConversation(conversationId);
+            }
+
+            expect(
+              await db.conversationsDao.getConversation(
+                conversationId,
+                ownerPubkey: _owner,
+              ),
+              isNull,
+            );
+            expect(await issued(), hasLength(1));
+            expect(await db.dmPushTicketsDao.deferredRevocationChecks(_owner), [
+              _peer,
+            ]);
+            await db.customStatement('DROP TRIGGER fail_ticket_revoke');
+            // A fresh service drains the committed journal after restart.
+            final restarted = DmPushTickets(
+              notifyUrl: Uri.parse('https://relay.example.com/notify'),
+              dao: db.dmPushTicketsDao,
+              conversationsDao: db.conversationsDao,
+              outgoingDmsDao: db.outgoingDmsDao,
+              hiddenPeers: (_) => const {},
+              follows: (_, peer) => followed.contains(peer),
+              settledFollows: (_, peer) => followed.contains(peer),
+              mayIssue: (_) async => alertsOn,
+            );
+            await restarted.recheckDeferredRevocations(_owner);
+            expect(await issued(), isEmpty);
+            expect(await db.dmPushTicketsDao.revokedHashes(_owner), {hash});
+            expect(
+              await db.dmPushTicketsDao.deferredRevocationChecks(_owner),
+              isEmpty,
+            );
+          },
+        );
+      }
+
       test('removing one conversation revokes the same way', () async {
         await queuedTags(_peer);
         await confirmedConversationWith(_peer);
@@ -703,22 +886,43 @@ void main() {
         });
       });
 
-      test('a check the removal cannot record costs the record, never the '
-          'removal', () async {
-        await queuedTags(_peer);
-        await confirmedConversationWith(_peer);
-        ticketsDao.failOn = 'deferRevocationCheck';
+      test(
+        'a failed journal write leaves the conversation for a removal retry',
+        () async {
+          await queuedTags(_peer);
+          await confirmedConversationWith(_peer);
+          ticketsDao.failOn = 'deferRevocationCheck';
+          final conversationId = DmRepository.computeConversationId([
+            _owner,
+            _peer,
+          ]);
+          final ticket = (await issued()).single.ticket;
 
-        final outcome = await repository.removeConversation(
-          DmRepository.computeConversationId([_owner, _peer]),
-        );
+          await expectLater(
+            repository.removeConversation(conversationId),
+            throwsA(isA<Exception>()),
+          );
 
-        expect(outcome, equals(ConversationRemovalOutcome.removed));
-        expect(await db.select(db.conversations).get(), isEmpty);
-        // The check made after the removal still revokes.
-        expect(await issued(), isEmpty);
-        expect(await db.dmPushTicketsDao.revokedHashes(_owner), hasLength(1));
-      });
+          expect(
+            await db.conversationsDao.getConversation(
+              conversationId,
+              ownerPubkey: _owner,
+            ),
+            isNotNull,
+          );
+          expect((await issued()).single.ticket, ticket);
+          expect(
+            await db.dmPushTicketsDao.deferredRevocationChecks(_owner),
+            isEmpty,
+          );
+
+          final outcome = await repository.removeConversation(conversationId);
+          expect(outcome, equals(ConversationRemovalOutcome.removed));
+          expect(await db.select(db.conversations).get(), isEmpty);
+          expect(await issued(), isEmpty);
+          expect(await db.dmPushTicketsDao.revokedHashes(_owner), hasLength(1));
+        },
+      );
 
       test('a programming error in a handoff run is reported as a bare '
           'type', () async {
@@ -926,7 +1130,11 @@ void main() {
 
       /// Delivers [wraps] to a fresh repository and waits until each one is
       /// handled, or with [orQueued] back on the retry queue.
-      Future<void> receive(List<Event> wraps, {bool orQueued = false}) async {
+      Future<void> receive(
+        List<Event> wraps, {
+        bool orQueued = false,
+        DmPushTickets? ingestTickets,
+      }) async {
         final relay = _Relay(wraps);
         final messagesDao = DirectMessagesDao(db);
         final conversationsDao = ConversationsDao(db);
@@ -947,7 +1155,7 @@ void main() {
           syncState: DmSyncState(prefs),
           userPubkey: _owner,
           signer: LocalNostrSigner(_ownerSecret),
-          pushTickets: tickets,
+          pushTickets: ingestTickets ?? tickets,
           errorReporter: report,
         );
         addTearDown(repository.stopListening);
@@ -957,6 +1165,127 @@ void main() {
           await handled(wrap, orQueued: orQueued);
         }
         await repository.stopListening();
+      }
+
+      test('a removal committed while a self-copy waits to store its ticket '
+          'keeps that ticket out of registration', () async {
+        final conversationId = DmRepository.computeConversationId([
+          _owner,
+          _peer,
+        ]);
+        await db.conversationsDao.upsertConversation(
+          id: conversationId,
+          participantPubkeys: jsonEncode([_owner, _peer]),
+          isGroup: false,
+          currentUserHasSent: true,
+          createdAt: _now(),
+          ownerPubkey: _owner,
+        );
+        final remover = DmRepository(
+          nostrClient: _MockNostrClient(),
+          directMessagesDao: db.directMessagesDao,
+          conversationsDao: db.conversationsDao,
+          removedConversationsDao: db.removedConversationsDao,
+          outgoingDmsDao: db.outgoingDmsDao,
+          userPubkey: _owner,
+          pushTickets: tickets,
+        );
+        final wrap = await _wrap(
+          sealSecret: _ownerSecret,
+          kind: EventKind.appSpecificData,
+          content: '',
+          tags: [
+            ['d', DmPushTickets.handoffDTag],
+            ['p', _peer],
+            ['dm_push_ticket', _ticket, 'https://relay.example.com/notify'],
+          ],
+        );
+        final paused = _PausedTicketDao(db);
+        final ingest = receive([wrap], ingestTickets: ticketService(paused));
+        try {
+          await paused.waiting.future.timeout(_settleTimeout);
+          await remover.removeConversation(conversationId);
+          expect(
+            await db.removedConversationsDao.removedAtFor(
+              conversationId: conversationId,
+              ownerPubkey: _owner,
+            ),
+            isNotNull,
+          );
+          expect(
+            await db.dmPushTicketsDao.deferredRevocationChecks(_owner),
+            isEmpty,
+          );
+          expect(await db.dmPushTicketsDao.revokedHashes(_owner), isEmpty);
+        } finally {
+          paused.resume.complete();
+          await ingest;
+        }
+
+        expect((await tickets.state(_owner))!.active, isEmpty);
+        expect(await db.dmPushTicketsDao.revokedHashes(_owner), {
+          DmPushTickets.hashOf(_ticket),
+        });
+      });
+
+      for (final hidden in [false, true]) {
+        for (final unknown in [false, true]) {
+          test(
+            'old ${hidden ? 'handoff' : 'message'} self-copy cannot register '
+            'after removal with ${unknown ? 'unknown' : 'settled'} '
+            'follow state',
+            () async {
+              final conversationId = DmRepository.computeConversationId([
+                _owner,
+                _peer,
+              ]);
+              await db.removedConversationsDao.record(
+                conversationId: conversationId,
+                ownerPubkey: _owner,
+                removedAt: _now(),
+              );
+              followKnown = !unknown;
+              final wrap = await _wrap(
+                sealSecret: _ownerSecret,
+                kind: hidden
+                    ? EventKind.appSpecificData
+                    : EventKind.privateDirectMessage,
+                content: hidden ? '' : 'removed history',
+                tags: [
+                  if (hidden) ['d', DmPushTickets.handoffDTag],
+                  ['p', _peer],
+                  [
+                    'dm_push_ticket',
+                    _ticket,
+                    'https://relay.example.com/notify',
+                  ],
+                ],
+              );
+
+              await receive([wrap]);
+
+              expect((await tickets.state(_owner))!.active, isEmpty);
+              expect(
+                await db.conversationsDao.getConversation(
+                  conversationId,
+                  ownerPubkey: _owner,
+                ),
+                isNull,
+              );
+              if (unknown) {
+                expect(
+                  await db.dmPushTicketsDao.deferredRevocationChecks(_owner),
+                  [_peer],
+                );
+                followKnown = true;
+                await tickets.recheckDeferredRevocations(_owner);
+              }
+              expect(await db.dmPushTicketsDao.revokedHashes(_owner), {
+                DmPushTickets.hashOf(_ticket),
+              });
+            },
+          );
+        }
       }
 
       test("stores a peer's ticket as received from them", () async {

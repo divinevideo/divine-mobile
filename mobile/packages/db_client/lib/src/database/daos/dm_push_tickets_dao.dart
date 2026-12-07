@@ -20,6 +20,35 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     with _$DmPushTicketsDaoMixin {
   DmPushTicketsDao(super.attachedDatabase);
 
+  // The database owns one canonical accessor, including when callers construct
+  // extra DAO instances over the same open connection.
+  int _ticketRevision = 0;
+  int _pendingTicketMutations = 0;
+
+  /// Synchronous validity of work derived from the current issued tickets.
+  bool Function() captureTicketMutationValidity() {
+    final owner = attachedDatabase.dmPushTicketsDao;
+    final revision = owner._ticketRevision;
+    final idle = owner._pendingTicketMutations == 0;
+    return () => idle && owner._ticketRevision == revision;
+  }
+
+  /// Fences readers until the outermost registration-affecting write settles.
+  /// Callers nesting ticket writes in a wider transaction wrap its full future.
+  Future<T> withTicketMutation<T>(Future<T> Function() write) async {
+    final owner = attachedDatabase.dmPushTicketsDao;
+    owner._ticketRevision++;
+    owner._pendingTicketMutations++;
+    try {
+      return await write();
+    } finally {
+      owner._pendingTicketMutations--;
+    }
+  }
+
+  Future<T> _ticketTransaction<T>(Future<T> Function() body) =>
+      withTicketMutation(() => transaction(body));
+
   /// Most tickets kept per owner, peer and direction; older ones are dropped.
   static const maxTicketsPerPeer = 4;
 
@@ -46,60 +75,91 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required int updatedAt,
     String? notifyUrl,
     String Function(String ticket)? hashPruned,
-  }) => transaction(() async {
-    final existing =
-        await (select(dmPushTicketEntries)..where(
-              (t) =>
-                  t.ownerPubkey.equals(ownerPubkey) &
-                  t.peerPubkey.equals(peerPubkey) &
-                  t.direction.equalsValue(direction) &
-                  t.ticket.equals(ticket),
-            ))
-            .getSingleOrNull();
-    if (existing != null) return false;
-    await into(dmPushTicketEntries).insert(
-      DmPushTicketEntriesCompanion.insert(
-        ownerPubkey: ownerPubkey,
-        peerPubkey: peerPubkey,
-        direction: direction,
-        ticket: ticket,
-        notifyUrl: Value(notifyUrl),
-        updatedAt: updatedAt,
-      ),
-    );
-    final pruned =
-        await (select(dmPushTicketEntries)
-              ..where(
+    bool locallyMinted = false,
+    int? rumorCreatedAt,
+  }) {
+    Future<bool> insertAndPrune() async {
+      final existing =
+          await (select(dmPushTicketEntries)..where(
                 (t) =>
                     t.ownerPubkey.equals(ownerPubkey) &
                     t.peerPubkey.equals(peerPubkey) &
-                    t.direction.equalsValue(direction),
-              )
-              ..orderBy([
-                (t) => OrderingTerm.desc(t.updatedAt),
-                (t) => OrderingTerm.desc(t.ticket),
-              ])
-              ..limit(-1, offset: maxTicketsPerPeer))
-            .get();
-    if (pruned.isEmpty) return true;
-    final prunedTickets = [for (final row in pruned) row.ticket];
-    await (delete(dmPushTicketEntries)..where(
-          (t) =>
-              t.ownerPubkey.equals(ownerPubkey) &
-              t.peerPubkey.equals(peerPubkey) &
-              t.direction.equalsValue(direction) &
-              t.ticket.isIn(prunedTickets),
-        ))
-        .go();
-    if (hashPruned != null) {
-      await _insertRevocations(
-        ownerPubkey,
-        [for (final pruned in prunedTickets) hashPruned(pruned)],
-        updatedAt,
+                    t.direction.equalsValue(direction) &
+                    t.ticket.equals(ticket),
+              ))
+              .getSingleOrNull();
+      final issued = direction == DmPushTicketDirection.issued;
+      if (issued) {
+        final hash = dmPushTicketHash(ticket);
+        if (await isRevoked(ownerPubkey, hash)) return false;
+        if (!locallyMinted && existing?.locallyMinted != true) {
+          final policy = await handoffFor(
+            ownerPubkey: ownerPubkey,
+            peerPubkey: peerPubkey,
+          );
+          final through = policy?.hardRevokedThrough;
+          // Recovery has the authenticated rumor's seconds, not a common
+          // physical clock across devices. A same-second rumor is ambiguous.
+          if (through != null && (rumorCreatedAt ?? updatedAt) <= through) {
+            await revoke(
+              ownerPubkey: ownerPubkey,
+              tickets: {ticket: hash},
+              revokedAt: through,
+            );
+            return false;
+          }
+        }
+      }
+      if (existing != null) return false;
+      await into(dmPushTicketEntries).insert(
+        DmPushTicketEntriesCompanion.insert(
+          ownerPubkey: ownerPubkey,
+          peerPubkey: peerPubkey,
+          direction: direction,
+          ticket: ticket,
+          notifyUrl: Value(notifyUrl),
+          locallyMinted: Value(issued && locallyMinted),
+          updatedAt: updatedAt,
+        ),
       );
+      final pruned =
+          await (select(dmPushTicketEntries)
+                ..where(
+                  (t) =>
+                      t.ownerPubkey.equals(ownerPubkey) &
+                      t.peerPubkey.equals(peerPubkey) &
+                      t.direction.equalsValue(direction),
+                )
+                ..orderBy([
+                  (t) => OrderingTerm.desc(t.updatedAt),
+                  (t) => OrderingTerm.desc(t.ticket),
+                ])
+                ..limit(-1, offset: maxTicketsPerPeer))
+              .get();
+      if (pruned.isEmpty) return true;
+      final prunedTickets = [for (final row in pruned) row.ticket];
+      await (delete(dmPushTicketEntries)..where(
+            (t) =>
+                t.ownerPubkey.equals(ownerPubkey) &
+                t.peerPubkey.equals(peerPubkey) &
+                t.direction.equalsValue(direction) &
+                t.ticket.isIn(prunedTickets),
+          ))
+          .go();
+      if (hashPruned != null) {
+        await _insertRevocations(
+          ownerPubkey,
+          [for (final pruned in prunedTickets) hashPruned(pruned)],
+          updatedAt,
+        );
+      }
+      return true;
     }
-    return true;
-  });
+
+    return direction == DmPushTicketDirection.issued
+        ? _ticketTransaction(insertAndPrune)
+        : transaction(insertAndPrune);
+  }
 
   /// The newest ticket stored for [peerPubkey] in [direction], or `null`.
   Future<String?> newestTicket({
@@ -162,6 +222,45 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     DmPushTicketDirection.issued,
   )..where((t) => t.peerPubkey.equals(peerPubkey))).get();
 
+  /// Records a hard block/mute before policy persistence can complete. The
+  /// edge belongs to the captured account and peers even after an unblock.
+  /// Its cutoff is retained for previously unknown historical self-copies.
+  Future<void> hardRevokePeers({
+    required String ownerPubkey,
+    required Set<String> peers,
+    required int through,
+  }) {
+    final owner = ownerPubkey.toLowerCase();
+    final targets = {for (final peer in peers) peer.toLowerCase()}
+      ..remove('')
+      ..remove(owner);
+    if (owner.isEmpty || targets.isEmpty) return Future.value();
+    return _ticketTransaction(() async {
+      for (final peer in targets) {
+        final policy = await handoffFor(ownerPubkey: owner, peerPubkey: peer);
+        final previous = policy?.hardRevokedThrough;
+        if (previous == null || previous < through) {
+          await into(dmPushTicketHandoffs).insertOnConflictUpdate(
+            DmPushTicketHandoffsCompanion.insert(
+              ownerPubkey: owner,
+              peerPubkey: peer,
+              hardRevokedThrough: Value(through),
+            ),
+          );
+        }
+        final rows = await issuedTo(ownerPubkey: owner, peerPubkey: peer);
+        if (rows.isEmpty) continue;
+        await revoke(
+          ownerPubkey: owner,
+          tickets: {
+            for (final row in rows) row.ticket: dmPushTicketHash(row.ticket),
+          },
+          revokedAt: through,
+        );
+      }
+    });
+  }
+
   /// Emits every ticket [ownerPubkey] holds in [direction] whenever they
   /// change.
   Stream<List<DmPushTicketRow>> watchTickets({
@@ -181,7 +280,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required Map<String, String> tickets,
     required int revokedAt,
     Set<String> revokedHashes = const {},
-  }) => transaction(() async {
+  }) => _ticketTransaction(() async {
     await _insertRevocations(ownerPubkey, [
       ...tickets.values,
       ...revokedHashes,
@@ -205,7 +304,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required String ownerPubkey,
     required Map<String, int> revokedAt,
     required Iterable<String> revokedTickets,
-  }) => transaction(() async {
+  }) => _ticketTransaction(() async {
     for (final MapEntry(key: hash, value: at)
         in revokedAt.entries.toList().reversed) {
       await into(dmPushTicketRevocations).insert(
@@ -422,7 +521,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     required String ownerPubkey,
     required String peerPubkey,
     required int since,
-  }) => transaction(() async {
+  }) => _ticketTransaction(() async {
     final existing = await _handoff(ownerPubkey, peerPubkey).getSingleOrNull();
     if (existing == null) {
       await into(dmPushTicketHandoffs).insert(
@@ -439,26 +538,32 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
     }
   });
 
+  Selectable<String> _deferredPeers(String ownerPubkey) =>
+      (select(dmPushTicketHandoffs)
+            ..where(
+              (t) =>
+                  t.ownerPubkey.equals(ownerPubkey) &
+                  t.revocationCheckSince.isNotNull(),
+            )
+            ..orderBy([(t) => OrderingTerm.asc(t.revocationCheckSince)]))
+          .map((row) => row.peerPubkey);
+
   /// The contacts of [ownerPubkey] whose revocation waits, oldest first.
-  Future<List<String>> deferredRevocationChecks(String ownerPubkey) async {
-    final rows =
-        await (select(dmPushTicketHandoffs)
-              ..where(
-                (t) =>
-                    t.ownerPubkey.equals(ownerPubkey) &
-                    t.revocationCheckSince.isNotNull(),
-              )
-              ..orderBy([(t) => OrderingTerm.asc(t.revocationCheckSince)]))
-            .get();
-    return [for (final row in rows) row.peerPubkey];
-  }
+  Future<List<String>> deferredRevocationChecks(String ownerPubkey) =>
+      _deferredPeers(ownerPubkey).get();
+
+  /// Emits the pending contacts whenever a revocation check changes.
+  Stream<List<String>> watchDeferredRevocationChecks(String ownerPubkey) =>
+      _deferredPeers(ownerPubkey).watch();
 
   /// Clears the waiting revocation of [peerPubkey], decided either way.
   Future<void> clearRevocationCheck({
     required String ownerPubkey,
     required String peerPubkey,
-  }) => _updateHandoff(ownerPubkey, peerPubkey).write(
-    const DmPushTicketHandoffsCompanion(revocationCheckSince: Value(null)),
+  }) => withTicketMutation(
+    () => _updateHandoff(ownerPubkey, peerPubkey).write(
+      const DmPushTicketHandoffsCompanion(revocationCheckSince: Value(null)),
+    ),
   );
 
   /// Records that a message from [peerPubkey] carried a ticket at
@@ -489,19 +594,20 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// many tickets.
   ///
   /// Owners are stored in lowercase, so [ownerPubkey] is compared that way.
-  Future<int> clearAllForUser(String ownerPubkey) => transaction(() async {
-    final owner = ownerPubkey.toLowerCase();
-    await attachedDatabase.dmNotifyRequestsDao.clearAllForUser(owner);
-    await (delete(
-      dmPushTicketHandoffs,
-    )..where((t) => t.ownerPubkey.equals(owner))).go();
-    await (delete(
-      dmPushTicketRevocations,
-    )..where((t) => t.ownerPubkey.equals(owner))).go();
-    return (delete(
-      dmPushTicketEntries,
-    )..where((t) => t.ownerPubkey.equals(owner))).go();
-  });
+  Future<int> clearAllForUser(String ownerPubkey) =>
+      _ticketTransaction(() async {
+        final owner = ownerPubkey.toLowerCase();
+        await attachedDatabase.dmNotifyRequestsDao.clearAllForUser(owner);
+        await (delete(
+          dmPushTicketHandoffs,
+        )..where((t) => t.ownerPubkey.equals(owner))).go();
+        await (delete(
+          dmPushTicketRevocations,
+        )..where((t) => t.ownerPubkey.equals(owner))).go();
+        return (delete(
+          dmPushTicketEntries,
+        )..where((t) => t.ownerPubkey.equals(owner))).go();
+      });
 
   /// Deletes the tickets, revocations, DM alert requests and handoff state
   /// of every owner outside [keepOwnerPubkeys], returning how many tickets.
@@ -509,7 +615,7 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// Owners are stored in lowercase, so the keep set is compared that way: a
   /// mixed-case key in it must not get a known account's rows deleted.
   Future<int> deleteForOwnersNotIn(Set<String> keepOwnerPubkeys) =>
-      transaction(() async {
+      _ticketTransaction(() async {
         final keep = {for (final key in keepOwnerPubkeys) key.toLowerCase()};
         await attachedDatabase.dmNotifyRequestsDao.deleteForOwnersNotIn(keep);
         await (delete(
@@ -527,29 +633,29 @@ class DmPushTicketsDao extends DatabaseAccessor<AppDatabase>
   /// peer's message gives a `received` ticket from its sender, the owner's
   /// own message an `issued` one to the other participant.
   ///
-  /// Each ticket keeps the `created_at` of the first message that carried it,
-  /// and the endpoint that message bound it to: the third element of a tag
-  /// with exactly three, as live ingest reads it.
-  /// Group conversations and malformed tickets are skipped.
-  Future<void> backfillFromDirectMessages() => transaction(() async {
-    // notify_url is a bare column beside the one MIN() aggregate, so SQLite
-    // takes it from the row holding that minimum: the first message.
+  /// Each ticket keeps the `created_at` of the first message that carried it.
+  /// Like live ingestion, only the first well-formed bearer in a rumor counts.
+  /// Restore the third element of an exact three-element ticket tag as its
+  /// endpoint only if every occurrence for that bearer agrees.
+  /// Legacy tags and conflicting bindings leave it unbound. Existing rows
+  /// keep their original binding, including an explicitly unbound ticket.
+  Future<void> backfillFromDirectMessages() => _ticketTransaction(() async {
     await customStatement('''
-INSERT OR IGNORE INTO dm_push_tickets
-  (owner_pubkey, peer_pubkey, direction, ticket, notify_url, updated_at)
-SELECT owner, peer, direction, ticket, notify_url, MIN(created_at) FROM (
-  SELECT
-    m.owner_pubkey AS owner,
-    CASE WHEN m.sender_pubkey = m.owner_pubkey THEN (
-      SELECT p.value FROM json_each(c.participant_pubkeys) AS p
-      WHERE p.value <> m.owner_pubkey LIMIT 1
-    ) ELSE m.sender_pubkey END AS peer,
+WITH ticket_tags AS (
+  SELECT m.owner_pubkey AS owner, m.id AS message_id,
+    CASE m.owner_pubkey
+      WHEN json_extract(c.participant_pubkeys, '\$[0]') THEN
+        json_extract(c.participant_pubkeys, '\$[1]')
+      WHEN json_extract(c.participant_pubkeys, '\$[1]') THEN
+        json_extract(c.participant_pubkeys, '\$[0]')
+    END AS peer,
+    m.sender_pubkey AS sender,
     CASE WHEN m.sender_pubkey = m.owner_pubkey
       THEN 'issued' ELSE 'received' END AS direction,
-    json_extract(t.value, '\$[1]') AS ticket,
+    t.key AS tag_index, json_extract(t.value, '\$[1]') AS ticket,
     CASE WHEN json_array_length(t.value) = 3
-      AND json_type(t.value, '\$[2]') = 'text'
-      THEN json_extract(t.value, '\$[2]') END AS notify_url,
+           AND json_type(t.value, '\$[2]') = 'text'
+      THEN NULLIF(json_extract(t.value, '\$[2]'), '') END AS notify_url,
     m.created_at AS created_at
   FROM direct_messages AS m
   JOIN conversations AS c
@@ -562,16 +668,55 @@ SELECT owner, peer, direction, ticket, notify_url, MIN(created_at) FROM (
     AND c.is_group = 0
     AND json_valid(c.participant_pubkeys)
     AND json_array_length(c.participant_pubkeys) = 2
-    AND json_type(t.value) = 'array'
+    AND typeof(t.key) = 'integer'
+    AND t.type = 'array'
     AND json_extract(t.value, '\$[0]') = '$dmPushTicketTag'
+), valid_tags AS (
+  SELECT *, FIRST_VALUE(ticket) OVER (
+    PARTITION BY owner, message_id ORDER BY tag_index
+  ) AS first_ticket
+  FROM ticket_tags
+  WHERE typeof(peer) = 'text' AND peer <> '' AND peer <> owner
+    AND (sender = owner OR sender = peer)
+    AND typeof(ticket) = 'text' AND length(ticket) = 64
+    AND ticket NOT GLOB '*[^0-9a-f]*'
 )
-WHERE peer IS NOT NULL
-  AND peer <> owner
-  AND typeof(ticket) = 'text'
-  AND length(ticket) = 64
-  AND ticket NOT GLOB '*[^0-9a-f]*'
+INSERT OR IGNORE INTO dm_push_tickets
+  (owner_pubkey, peer_pubkey, direction, ticket, notify_url, updated_at)
+SELECT owner, peer, direction, ticket,
+  CASE WHEN COUNT(notify_url) = COUNT(*) AND MIN(notify_url) = MAX(notify_url)
+    THEN MIN(notify_url) END,
+  MIN(created_at)
+FROM valid_tags WHERE ticket = first_ticket
 GROUP BY owner, peer, direction, ticket
+ON CONFLICT(owner_pubkey, peer_pubkey, direction, ticket) DO UPDATE
+SET updated_at = excluded.updated_at
+WHERE excluded.direction = 'issued' AND dm_push_tickets.locally_minted = 0
+  AND excluded.updated_at < dm_push_tickets.updated_at
+  AND EXISTS (
+    SELECT 1 FROM dm_push_ticket_handoffs AS h
+    WHERE h.owner_pubkey = excluded.owner_pubkey
+      AND h.peer_pubkey = excluded.peer_pubkey
+      AND excluded.updated_at <= h.hard_revoked_through
+  )
 ''');
+    // Backfill can discover an older self-copy of a previously restored
+    // bearer. Keep its permanent tombstone before applying the per-peer cap.
+    final withdrawn = await customSelect('''
+SELECT t.owner_pubkey, t.ticket, h.hard_revoked_through
+FROM dm_push_tickets AS t JOIN dm_push_ticket_handoffs AS h
+  ON h.owner_pubkey = t.owner_pubkey AND h.peer_pubkey = t.peer_pubkey
+WHERE t.direction = 'issued' AND t.locally_minted = 0
+  AND t.updated_at <= h.hard_revoked_through
+ORDER BY h.hard_revoked_through, t.updated_at, t.ticket
+''').get();
+    for (final row in withdrawn) {
+      await _insertRevocations(
+        row.read<String>('owner_pubkey'),
+        [dmPushTicketHash(row.read<String>('ticket'))],
+        row.read<int>('hard_revoked_through'),
+      );
+    }
     final revokedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     // An older build can lower the schema version and cause this migration
     // to run again. Remove revoked rows before applying the per-peer cap.

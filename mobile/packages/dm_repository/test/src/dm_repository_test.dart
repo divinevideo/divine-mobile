@@ -1208,6 +1208,7 @@ void main() {
     void stubOwnCopyPublishes() =>
         when(
           () => mockMessageService.publishSelfWrap(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             targetRelays: any(named: 'targetRelays'),
             prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -5118,6 +5119,7 @@ void main() {
           ).thenAnswer((_) async => [groupRow]);
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -17563,6 +17565,7 @@ void main() {
       test('sends kind 15 event and persists with file metadata', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: any(named: 'recipientPubkey'),
             content: any(named: 'content'),
             eventKind: any(named: 'eventKind'),
@@ -17647,6 +17650,7 @@ void main() {
         // Verify eventKind is fileMessage (15)
         verify(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: _validPubkeyB,
             content: 'https://blossom.example.com/file.enc',
             eventKind: EventKind.fileMessage,
@@ -17717,6 +17721,7 @@ void main() {
       test('does not persist on send failure', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: any(named: 'recipientPubkey'),
             content: any(named: 'content'),
             eventKind: any(named: 'eventKind'),
@@ -17799,6 +17804,7 @@ void main() {
           sends = <Invocation>[];
           when(
             () => mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
@@ -17943,6 +17949,7 @@ void main() {
       group('rumor created_at (#10436)', () {
         Future<NIP17SendResult> anyPrivateMessage({Object? createdAt}) =>
             mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
@@ -18005,6 +18012,7 @@ void main() {
             final stamped =
                 verify(
                       () => mockMessageService.sendPrivateMessage(
+                        sessionRefusal: any(named: 'sessionRefusal'),
                         recipientPubkey: any(named: 'recipientPubkey'),
                         content: any(named: 'content'),
                         eventKind: any(named: 'eventKind'),
@@ -18138,6 +18146,7 @@ void main() {
       test('appends extraTags to the rumor and persists them', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
+            sessionRefusal: any(named: 'sessionRefusal'),
             recipientPubkey: any(named: 'recipientPubkey'),
             content: any(named: 'content'),
             eventKind: any(named: 'eventKind'),
@@ -18222,6 +18231,7 @@ void main() {
         final sentTags =
             verify(
                   () => mockMessageService.sendPrivateMessage(
+                    sessionRefusal: any(named: 'sessionRefusal'),
                     recipientPubkey: _validPubkeyB,
                     content: any(named: 'content'),
                     eventKind: EventKind.fileMessage,
@@ -30127,6 +30137,7 @@ void main() {
         });
         when(
           () => mockMessageService.publishSelfWrap(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             targetRelays: any(named: 'targetRelays'),
             prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -30145,6 +30156,7 @@ void main() {
 
       int ownCopyPublishes() => verify(
         () => mockMessageService.publishSelfWrap(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           targetRelays: any(named: 'targetRelays'),
           prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -31079,6 +31091,7 @@ void main() {
           // The batch's one own copy does not land either (#10016).
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -31987,6 +32000,7 @@ void main() {
           final firstPublishGate = Completer<NIP17SendResult>();
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer((_) => firstPublishGate.future);
@@ -32009,6 +32023,7 @@ void main() {
 
           verify(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).called(1);
@@ -32024,6 +32039,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32062,6 +32078,7 @@ void main() {
           );
           verifyNever(
             () => mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),
@@ -32091,6 +32108,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32151,6 +32169,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32206,6 +32225,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32244,6 +32264,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32291,6 +32312,7 @@ void main() {
           expect(result.messageEventId, equals(_giftWrapEventId2));
           verifyNever(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           );
@@ -32334,6 +32356,7 @@ void main() {
           );
           verifyNever(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           );
@@ -32397,6 +32420,7 @@ void main() {
           ).called(1);
           verifyNever(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           );
@@ -32467,6 +32491,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -32514,6 +32539,7 @@ void main() {
           ).thenAnswer((_) async => queuedRow());
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -33123,6 +33149,7 @@ void main() {
           ).thenAnswer((_) async => [groupRow]);
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -33146,6 +33173,7 @@ void main() {
           expect(result.success, isTrue);
           verify(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -33930,6 +33958,7 @@ void main() {
           );
           when(
             () => mockMessageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
             ),
           ).thenAnswer(
@@ -33965,6 +33994,7 @@ void main() {
           );
           verifyNever(
             () => mockMessageService.sendPrivateMessage(
+              sessionRefusal: any(named: 'sessionRefusal'),
               recipientPubkey: any(named: 'recipientPubkey'),
               content: any(named: 'content'),
               eventKind: any(named: 'eventKind'),

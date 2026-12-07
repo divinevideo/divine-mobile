@@ -490,7 +490,7 @@ final class ContentBlocklistRepositoryProvider
 }
 
 String _$contentBlocklistRepositoryHash() =>
-    r'018895442a5345b97d9d646ce1f4b39a065732e0';
+    r'92ce734ddbde4a3648cb885e5454421f5998f54c';
 
 /// Version counter to trigger rebuilds when blocklist changes.
 /// Widgets watching this will rebuild when block/unblock actions occur.

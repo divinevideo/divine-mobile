@@ -116,6 +116,7 @@ void main() {
       );
       when(
         () => messageService.publishSelfWrap(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           targetRelays: any(named: 'targetRelays'),
         ),
@@ -265,6 +266,7 @@ void main() {
       final captured =
           verify(
                 () => messageService.publishSelfWrap(
+                  sessionRefusal: any(named: 'sessionRefusal'),
                   rumorEvent: captureAny(named: 'rumorEvent'),
                   targetRelays: any(named: 'targetRelays'),
                 ),
