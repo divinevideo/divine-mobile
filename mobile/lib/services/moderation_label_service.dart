@@ -80,9 +80,6 @@ class ModerationLabelService {
   final _tailReplayFloors = <String, int>{};
   bool _tailInReplay = false;
   DateTime? _tailReplayStartedAt;
-  // A replay that outlived its bound may have dropped late older copies, so
-  // previews stay closed until the tail is rebuilt.
-  bool _tailReplayExpired = false;
 
   void _watchPreviewRelays() {
     if (_disposed || _previewRelaySubscription != null) return;
@@ -130,7 +127,6 @@ class ModerationLabelService {
 
   bool get _tailHasCoverage =>
       !_previewDisconnected &&
-      !_tailReplayExpired &&
       _tailCompletePhase &&
       _tailExpectedCount != null &&
       _tailAppliedCount >= _tailExpectedCount!;
@@ -711,7 +707,6 @@ class ModerationLabelService {
         .map((pubkey) => _tailReplayFloor(_tailWatermark[pubkey]!))
         .reduce((oldest, value) => value < oldest ? value : oldest);
     _tailInReplay = false;
-    _tailReplayExpired = false;
     _snapshotTailReplayFloors();
     _tailActive = true;
     final stream = _nostrClient.subscribe(
@@ -739,7 +734,9 @@ class ModerationLabelService {
       onStoredEventsEnd: (end) {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
         _tailExpectedCount = end.deliveredEventCount;
-        _tailCompletePhase = end.possiblyCappedRelays.isEmpty;
+        // A relay that refused the REQ sent none of its labels.
+        _tailCompletePhase =
+            end.possiblyCappedRelays.isEmpty && end.refusedRelays.isEmpty;
         _maybeEndTailReplay();
         _updateTailCoverage(generation);
       },
@@ -793,11 +790,11 @@ class ModerationLabelService {
       return;
     }
     _tailInReplay = false;
-    _tailReplayExpired = true;
-    if (_tailCaughtUp) {
-      _tailCaughtUp = false;
-      _publishPreviewChange();
-    }
+    // Late older copies can now fall below the moving floor, and a tail
+    // rebuild starts from the advanced watermark, so only a fresh history
+    // load can show nothing was missed.
+    _previewIncompleteHistories.addAll(_tailAuthors);
+    _publishPreviewChange();
   }
 
   /// A batch starting while another is still replaying may only lower floors:

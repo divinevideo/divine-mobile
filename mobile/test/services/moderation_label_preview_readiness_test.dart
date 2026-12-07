@@ -357,6 +357,68 @@ void main() {
       });
     });
 
+    test(
+      'a tail rebuild after an expired replay keeps previews closed',
+      () async {
+        var testTime = DateTime.utc(2026, 12, 8);
+        await withClock(Clock(() => testTime), () async {
+          final rebuilding = ModerationLabelService(
+            nostrClient: client,
+            authService: _Auth(),
+            sharedPreferences: await SharedPreferences.getInstance(),
+            pubkeyResolver: ModerationPubkeyResolver(
+              lookupPubkey: (_) async =>
+                  ModerationLabelService.fallbackModerationPubkeyHex,
+            ),
+            tailReconnectDelay: Duration.zero,
+          );
+          addTearDown(rebuilding.dispose);
+          await rebuilding.initialize();
+          completeTail();
+          expect(rebuilding.previewLabelsReady(), isTrue);
+
+          starts.last();
+          final start = testTime.millisecondsSinceEpoch ~/ 1000;
+          tails.last.add(
+            _Label(eventId: '11' * 32, stamp: start + 600, value: 'spoiler'),
+          );
+          await pumpEventQueue();
+          testTime = testTime.add(
+            ModerationLabelService.defaultTailReplayMaxDuration +
+                const Duration(seconds: 1),
+          );
+          tails.last.add(
+            _Label(eventId: '22' * 32, stamp: start + 60, value: 'nudity'),
+          );
+          ends.last(const StoredEventsEnd(deliveredEventCount: 2));
+          await pumpEventQueue();
+          final subscribed = tails.length;
+
+          await tails.last.close();
+          await pumpEventQueue();
+          expect(tails.length, greaterThan(subscribed));
+          completeTail();
+          await pumpEventQueue();
+
+          expect(rebuilding.previewLabelsReady(), isFalse);
+        });
+      },
+    );
+
+    test('a relay that refused the tail keeps previews closed', () async {
+      await service.initialize();
+      eoses.last();
+      ends.last(
+        const StoredEventsEnd(
+          deliveredEventCount: 0,
+          refusedRelays: {'wss://refusing.example'},
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(service.previewLabelsReady(), isFalse);
+    });
+
     test('requires the full confirmed intended followed-labeler set', () async {
       await service.initialize();
       completeTail();

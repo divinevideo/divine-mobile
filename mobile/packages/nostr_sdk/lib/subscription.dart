@@ -149,6 +149,7 @@ class StoredEventsEnd {
   const StoredEventsEnd({
     required this.deliveredEventCount,
     this.possiblyCappedRelays = const {},
+    this.refusedRelays = const {},
   });
 
   /// How many events [Subscription.onEvent] has received for the
@@ -168,4 +169,10 @@ class StoredEventsEnd {
   /// withheld. The value is null when a batch held no event matching the
   /// filters, so no stamp bounds what the relay withheld.
   final Map<String, int?> possiblyCappedRelays;
+
+  /// The relays that ended this subscription's REQ with `CLOSED` and do not
+  /// hold it now, by url. The phase ends without them, so nothing they hold
+  /// was received; a caller that needs every relay's events treats the
+  /// phase as incomplete while this is non-empty.
+  final Set<String> refusedRelays;
 }

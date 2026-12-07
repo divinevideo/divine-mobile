@@ -131,6 +131,7 @@ void main() {
     late List<String> delivered;
     late List<int> ends;
     late List<Map<String, int?>> capped;
+    late List<Set<String>> refused;
     late int starts;
 
     setUp(() {
@@ -138,6 +139,7 @@ void main() {
       delivered = [];
       ends = [];
       capped = [];
+      refused = [];
       starts = 0;
     });
 
@@ -152,6 +154,7 @@ void main() {
       onStoredEventsEnd: (end) {
         ends.add(end.deliveredEventCount);
         capped.add(end.possiblyCappedRelays);
+        refused.add(end.refusedRelays);
       },
     );
 
@@ -845,6 +848,34 @@ void main() {
       await refusing.deliver(['CLOSED', subId, 'error: refused']);
 
       expect(ends, [0]);
+    });
+
+    test('reports a relay that refused the REQ', () async {
+      final answering = _Relay('wss://answering.example');
+      final refusing = _Relay('wss://refusing.example');
+      await nostr.relayPool.add(answering);
+      await nostr.relayPool.add(refusing);
+      final subId = subscribe();
+      await pumpEventQueue();
+
+      await refusing.deliver(['CLOSED', subId, 'error: refused']);
+      await answering.deliver(['EOSE', subId]);
+
+      expect(refused, [
+        {'wss://refusing.example'},
+      ]);
+    });
+
+    test('reports no refusal when every relay answered with EOSE', () async {
+      final relay = _Relay('wss://relay.example');
+      await nostr.relayPool.add(relay);
+      final subId = subscribe();
+      await pumpEventQueue();
+
+      await relay.deliver(['EOSE', subId]);
+
+      expect(ends, [0]);
+      expect(refused, [<String>{}]);
     });
 
     test('does not end while no relay has answered', () async {

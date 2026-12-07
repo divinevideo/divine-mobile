@@ -2906,6 +2906,7 @@ class RelayPool {
       if (relay.hasSubscriptionById(subId)) phase.expected.add(relay.url);
     }
     var answered = false;
+    final refused = <String>{};
     for (final url in phase.expected) {
       final pooled = _relays[url];
       final relay = pooled ?? _tempRelays[url] ?? _cacheRelays[url];
@@ -2913,6 +2914,7 @@ class RelayPool {
       if (pooled == null && !relay.hasSubscriptionById(subId)) continue;
       if (phase.sendingStored.contains(url)) return;
       if (phase.refused.contains(url) && !relay.hasSubscriptionById(subId)) {
+        refused.add(url);
         continue;
       }
       final gateClosed = _authGateClosed.contains(url);
@@ -2939,6 +2941,7 @@ class RelayPool {
       StoredEventsEnd(
         deliveredEventCount: phase.delivered,
         possiblyCappedRelays: possiblyCapped,
+        refusedRelays: Set<String>.unmodifiable(refused),
       ),
     );
   }
