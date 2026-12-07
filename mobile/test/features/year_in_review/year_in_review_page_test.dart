@@ -25,12 +25,17 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:permissions_service/permissions_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/test_provider_overrides.dart' show FixedNostrSession;
 import '../../helpers/test_pubkeys.dart';
 
 class _MockYearInReviewRepository extends Mock
     implements YearInReviewRepository {}
+
+class _MockGallerySaveService extends Mock implements GallerySaveService {}
+
+class _MockPermissionsService extends Mock implements PermissionsService {}
 
 const String _owner = syntheticTestPubkey;
 const _verifiedClaim = 'jamie@example.com';
@@ -316,6 +321,98 @@ void main() {
         final caption = tester.widget<TextField>(find.byType(TextField));
         expect(caption.keyboardType, equals(TextInputType.multiline));
         expect(caption.textInputAction, equals(TextInputAction.newline));
+      });
+    });
+
+    group('save', () {
+      late _MockGallerySaveService saver;
+      late _MockPermissionsService permissions;
+
+      setUp(() {
+        SharedPreferences.setMockInitialValues({});
+        saver = _MockGallerySaveService();
+        permissions = _MockPermissionsService();
+      });
+
+      testWidgets('offers the gallery permission sheet when access is '
+          'denied', (tester) async {
+        when(
+          () => saver.saveVideoToGallery(any()),
+        ).thenAnswer((_) async => const GallerySavePermissionDenied());
+        when(
+          permissions.checkGalleryStatus,
+        ).thenAnswer((_) async => PermissionStatus.canRequest);
+        await _pumpView(
+          tester,
+          _Recorder().cubit(_recap([_video(1)])),
+          gallerySaveService: saver,
+          permissionsService: permissions,
+        );
+        await _makeRecap(tester);
+
+        await _tapButton(tester, _l10n.shareSheetSaveToGallery);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VineBottomSheetPrompt), findsOneWidget);
+        verify(() => saver.saveVideoToGallery(any())).called(1);
+      });
+
+      testWidgets('retries once and confirms when access was granted '
+          'meanwhile', (tester) async {
+        final results = <GallerySaveResult>[
+          const GallerySavePermissionDenied(),
+          const GallerySaveSuccess(),
+        ];
+        when(
+          () => saver.saveVideoToGallery(any()),
+        ).thenAnswer((_) async => results.removeAt(0));
+        when(
+          permissions.checkGalleryStatus,
+        ).thenAnswer((_) async => PermissionStatus.granted);
+        await _pumpView(
+          tester,
+          _Recorder().cubit(_recap([_video(1)])),
+          gallerySaveService: saver,
+          permissionsService: permissions,
+        );
+        await _makeRecap(tester);
+
+        await _tapButton(tester, _l10n.shareSheetSaveToGallery);
+        await tester.pumpAndSettle();
+
+        verify(() => saver.saveVideoToGallery(any())).called(2);
+        expect(find.byType(VineBottomSheetPrompt), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.text(_l10n.watermarkDownloadDone),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('stays quiet when the retry is still denied', (
+        tester,
+      ) async {
+        when(
+          () => saver.saveVideoToGallery(any()),
+        ).thenAnswer((_) async => const GallerySavePermissionDenied());
+        when(
+          permissions.checkGalleryStatus,
+        ).thenAnswer((_) async => PermissionStatus.granted);
+        await _pumpView(
+          tester,
+          _Recorder().cubit(_recap([_video(1)])),
+          gallerySaveService: saver,
+          permissionsService: permissions,
+        );
+        await _makeRecap(tester);
+
+        await _tapButton(tester, _l10n.shareSheetSaveToGallery);
+        await tester.pumpAndSettle();
+
+        verify(() => saver.saveVideoToGallery(any())).called(2);
+        expect(find.byType(SnackBar), findsNothing);
       });
     });
 

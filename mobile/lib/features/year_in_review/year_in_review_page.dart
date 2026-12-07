@@ -35,6 +35,7 @@ import 'package:openvine/services/nip98_http_client.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/share_sheet.dart';
+import 'package:openvine/widgets/gallery_permission_sheet.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
@@ -500,11 +501,25 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
       DateFormat.yMMMd(context.l10n.localeName).format(date);
 
   Future<void> _save(File file) async {
-    final result = await ref
-        .read(gallerySaveServiceProvider)
-        .saveVideoToGallery(
-          EditorVideo.file(file),
-        );
+    final saver = ref.read(gallerySaveServiceProvider);
+    final video = EditorVideo.file(file);
+    var result = await saver.saveVideoToGallery(video);
+    if (result is GallerySavePermissionDenied &&
+        !await isGalleryPermissionDismissedForever()) {
+      if (!mounted) return;
+      final choice = await showGalleryPermissionSheet(
+        context,
+        permissionsService: ref.read(permissionsServiceProvider),
+      );
+      if (choice != GalleryPermissionChoice.openedSettings &&
+          choice != GalleryPermissionChoice.granted) {
+        return;
+      }
+      result = await saver.saveVideoToGallery(video);
+      // Settings opens outside the app, so this retry can run before access
+      // changes. Stay quiet then, as the other gallery saves do.
+      if (result is GallerySavePermissionDenied) return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
