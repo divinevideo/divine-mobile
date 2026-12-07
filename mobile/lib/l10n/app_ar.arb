@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "أحد مقاطعها لا يحمل بيانات اعتماد المحتوى، ولا يمكن لـ Divine إضافتها لاحقًا.",
   "libraryBackupLeftOutDraftNotVerified": "بيانات اعتماد المحتوى لأحد مقاطعها لا تؤكد تصويره باستخدام Divine.",
   "libraryBackupAlreadyHereLabel": "موجودة بالفعل على هذا الجهاز",
-  "libraryBackupConflictLabel": "تم التخطي لوجود ملف آخر في المكان نفسه",
   "libraryBackupUnreadableLabel": "تم التخطي لتعذّر القراءة",
   "libraryBackupUnprovenLabel": "تم التخطي لعدم وجود بيانات اعتماد محتوى صالحة",
   "libraryBackupDoneButton": "تم",

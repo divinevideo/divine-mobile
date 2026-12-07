@@ -201,7 +201,6 @@ class LibraryBackupCubit extends Cubit<LibraryBackupState>
       final job = _jobs.stage(
         location: location,
         key: key,
-        documentsPath: _service.documentsPath,
         stagingPath: _service.newStagingPath(),
         onProgress: _onProgress,
       );

@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "Ett av dess klipp saknar innehållsuppgifter, och Divine kan inte lägga till dem i efterhand.",
   "libraryBackupLeftOutDraftNotVerified": "Innehållsuppgifterna i ett av dess klipp bekräftar inte att det spelats in med Divine.",
   "libraryBackupAlreadyHereLabel": "Finns redan på den här enheten",
-  "libraryBackupConflictLabel": "Hoppades över, en annan fil är i vägen",
   "libraryBackupUnreadableLabel": "Hoppades över, gick inte att läsa",
   "libraryBackupUnprovenLabel": "Hoppades över, saknar giltiga innehållsuppgifter",
   "libraryBackupDoneButton": "Klar",

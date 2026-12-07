@@ -85,7 +85,6 @@ void main() {
     }) => LibraryBackupArchive.stage(
       source: File(archive).openRead(),
       key: key ?? base64Encode(_key.bytes),
-      documentsPath: target.path,
       stagingPath: p.join(target.path, '.staging'),
       onProgress: onProgress,
     );
@@ -147,7 +146,7 @@ void main() {
     });
 
     group('stage', () {
-      test('stages new files and reports their records', () async {
+      test('stages every file and reports their records', () async {
         writeSource('a.mp4', const [1, 2, 3]);
         writeSource('library_audio_imports/x/t.m4a', const [4, 5]);
         await write(contentsOf(['a.mp4', 'library_audio_imports/x/t.m4a']));
@@ -160,10 +159,7 @@ void main() {
         expect(staged.records, hasLength(2));
         expect(
           staged.files,
-          equals({
-            'a.mp4': StagedFileState.added,
-            'library_audio_imports/x/t.m4a': StagedFileState.added,
-          }),
+          equals({'a.mp4', 'library_audio_imports/x/t.m4a'}),
         );
         expect(
           File(
@@ -175,45 +171,20 @@ void main() {
         expect(File(p.join(target.path, 'a.mp4')).existsSync(), isFalse);
       });
 
-      test('drops a copy of a file that is already in place', () async {
+      test('stages a file whatever is in its place here', () async {
         writeSource('a.mp4', const [1, 2, 3]);
         await write(contentsOf(['a.mp4']));
-        File(p.join(target.path, 'a.mp4')).writeAsBytesSync(const [1, 2, 3]);
-
-        final staged = await stage();
-
-        expect(staged.files['a.mp4'], equals(StagedFileState.alreadyPresent));
-        expect(
-          File(p.join(staged.stagingPath, 'a.mp4')).existsSync(),
-          isFalse,
-        );
-      });
-
-      test('marks a file that differs from the one in place', () async {
-        writeSource('a.mp4', const [1, 2, 3]);
-        writeSource('b.mp4', const [1, 2, 3]);
-        await write(contentsOf(['a.mp4', 'b.mp4']));
         File(p.join(target.path, 'a.mp4')).writeAsBytesSync(const [1, 2]);
-        File(p.join(target.path, 'b.mp4')).writeAsBytesSync(const [3, 2, 1]);
 
         final staged = await stage();
 
-        expect(staged.files['a.mp4'], equals(StagedFileState.conflicting));
-        expect(staged.files['b.mp4'], equals(StagedFileState.conflicting));
+        expect(
+          File(p.join(staged.stagingPath, 'a.mp4')).readAsBytesSync(),
+          equals(const [1, 2, 3]),
+        );
         expect(
           File(p.join(target.path, 'a.mp4')).readAsBytesSync(),
           equals(const [1, 2]),
-        );
-      });
-
-      test('marks a directory in the file place as a conflict', () async {
-        writeSource('a.mp4', const [1, 2, 3]);
-        await write(contentsOf(['a.mp4']));
-        Directory(p.join(target.path, 'a.mp4')).createSync();
-
-        expect(
-          (await stage()).files['a.mp4'],
-          equals(StagedFileState.conflicting),
         );
       });
 

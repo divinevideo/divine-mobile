@@ -18341,9 +18341,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Đã có trên thiết bị này';
 
   @override
-  String get libraryBackupConflictLabel => 'Bị bỏ qua, có tệp khác cản trở';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Bị bỏ qua, không đọc được';
 
   @override

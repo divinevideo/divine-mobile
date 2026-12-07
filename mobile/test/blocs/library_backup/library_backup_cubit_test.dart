@@ -160,7 +160,6 @@ void main() {
         () => jobs.stage(
           location: any(named: 'location'),
           key: any(named: 'key'),
-          documentsPath: any(named: 'documentsPath'),
           stagingPath: any(named: 'stagingPath'),
           onProgress: any(named: 'onProgress'),
         ),
@@ -189,7 +188,6 @@ void main() {
 
     /// A backup the user picks, whose key this account can unwrap.
     void stubRestorePath() {
-      when(() => service.documentsPath).thenReturn('/docs');
       when(() => service.newStagingPath()).thenReturn(_staged.stagingPath);
       when(() => service.deleteStaleStaging()).thenAnswer((_) async {});
       when(() => service.unwrapKey(any())).thenAnswer((_) async => 'key');
@@ -600,7 +598,6 @@ void main() {
             () => jobs.stage(
               location: _import,
               key: 'key',
-              documentsPath: '/docs',
               stagingPath: _staged.stagingPath,
               onProgress: any(named: 'onProgress'),
             ),

@@ -630,8 +630,6 @@ class _Restored extends StatelessWidget {
         (l10n.libraryTabDrafts, '${result.restoredDrafts}'),
         if (result.alreadyPresent > 0)
           (l10n.libraryBackupAlreadyHereLabel, '${result.alreadyPresent}'),
-        if (result.conflicting > 0)
-          (l10n.libraryBackupConflictLabel, '${result.conflicting}'),
         if (result.unreadable > 0)
           (l10n.libraryBackupUnreadableLabel, '${result.unreadable}'),
         if (result.unproven > 0)

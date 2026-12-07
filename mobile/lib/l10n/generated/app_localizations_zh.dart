@@ -17356,9 +17356,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => '已在这台设备上';
 
   @override
-  String get libraryBackupConflictLabel => '已跳过（另一个文件占用了位置）';
-
-  @override
   String get libraryBackupUnreadableLabel => '已跳过（无法读取）';
 
   @override

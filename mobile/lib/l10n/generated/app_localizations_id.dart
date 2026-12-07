@@ -18290,10 +18290,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Sudah ada di perangkat ini';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Dilewati, ada file lain yang menghalangi';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Dilewati, tidak bisa dibaca';
 
   @override

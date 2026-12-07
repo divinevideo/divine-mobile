@@ -8271,7 +8271,6 @@
   "libraryBackupLeftOutDraftNoProof": "它的一个片段没有内容凭证，Divine 也无法事后添加。",
   "libraryBackupLeftOutDraftNotVerified": "它的一个片段的内容凭证无法确认是用 Divine 拍摄的。",
   "libraryBackupAlreadyHereLabel": "已在这台设备上",
-  "libraryBackupConflictLabel": "已跳过（另一个文件占用了位置）",
   "libraryBackupUnreadableLabel": "已跳过（无法读取）",
   "libraryBackupUnprovenLabel": "已跳过（没有有效的内容凭证）",
   "libraryBackupDoneButton": "完成",

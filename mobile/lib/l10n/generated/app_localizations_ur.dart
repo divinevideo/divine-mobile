@@ -18402,10 +18402,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'اس آلے پر پہلے سے موجود';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'چھوڑ دیا گیا، کوئی دوسری فائل راستے میں ہے';
-
-  @override
   String get libraryBackupUnreadableLabel => 'چھوڑ دیا گیا، پڑھا نہیں جا سکا';
 
   @override

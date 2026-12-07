@@ -18554,10 +18554,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Nasa device na ito na';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Nilaktawan, may ibang file na nakaharang';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Nilaktawan, hindi mabasa';
 
   @override

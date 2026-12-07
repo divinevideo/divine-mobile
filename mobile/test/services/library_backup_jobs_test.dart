@@ -77,13 +77,12 @@ void main() {
           .stage(
             location: archive,
             key: base64Encode(_key.bytes),
-            documentsPath: documents,
             stagingPath: p.join(documents, '.staging'),
             onProgress: (done, total) => stageProgress.add((done, total)),
           )
           .result;
 
-      expect(staged.files, equals({'clip.mp4': StagedFileState.added}));
+      expect(staged.files, equals({'clip.mp4'}));
       expect(
         File(p.join(staged.stagingPath, 'clip.mp4')).readAsBytesSync(),
         equals(File(p.join(dir.path, 'source.mp4')).readAsBytesSync()),
@@ -118,7 +117,6 @@ void main() {
             .stage(
               location: archive,
               key: base64Encode(List<int>.filled(backupKeyLength, 1)),
-              documentsPath: documents,
               stagingPath: p.join(documents, '.staging'),
             )
             .result,

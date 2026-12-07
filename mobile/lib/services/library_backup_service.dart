@@ -1,7 +1,10 @@
 // ABOUTME: Collects an account's clip library and drafts for a backup, and
 // ABOUTME: restores a staged backup's clips, drafts and categories.
 
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 
 import 'package:library_backup/library_backup.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show NostrSigner;
@@ -115,7 +118,6 @@ class LibraryBackupService {
     LibraryBackupEditStepSigner? signEditSteps,
     LibraryBackupCredentialCheck? hasCredentials,
     bool canSign = false,
-    DateTime Function() now = DateTime.now,
   }) : _clipLibrary = clipLibrary,
        _draftStorage = draftStorage,
        _signer = signer,
@@ -123,8 +125,7 @@ class LibraryBackupService {
        _signOwnClips = signOwnClips,
        _signEditSteps = signEditSteps,
        _hasCredentials = hasCredentials,
-       _canSign = canSign,
-       _now = now;
+       _canSign = canSign;
 
   /// Prefix of the directories below [documentsPath] a restore stages files
   /// in.
@@ -162,7 +163,6 @@ class LibraryBackupService {
   final LibraryBackupEditStepSigner? _signEditSteps;
   final LibraryBackupCredentialCheck? _hasCredentials;
   final bool _canSign;
-  final DateTime Function() _now;
 
   /// Hex public key of the signed-in account every backup belongs to.
   final String ownerPubkey;
@@ -535,16 +535,19 @@ class LibraryBackupService {
   /// Restores the clips, drafts and categories of [staged], then deletes its
   /// staging directory.
   ///
-  /// A clip or draft this device already has is kept as it is, and one that
-  /// needs a file which differs from one already here is left out. So is
-  /// one whose video carries no valid content credentials, by the same check
-  /// as [collect]: an honest backup holds none, and late signing must never
-  /// take a changed file for the app's own recording. All three are counted
-  /// in the result. A file the editor could swap in as a clip's video stays
-  /// out the same way, with the field that names it, because exporting the
-  /// clip after the swap signs it as an edit of the clip's sources. A
-  /// restored draft that was this device's recovery draft on the other one
-  /// becomes an ordinary draft when this device has its own.
+  /// Every file a restored clip or draft names gets a new name, and only the
+  /// files it names are moved into place, so nothing a backup names reaches a
+  /// file already on this device. A clip or draft this device already has is
+  /// kept as it is, except that a clip in its trash comes back from there.
+  /// One whose video carries no valid content credentials is left out, by
+  /// the same check as [collect]: an honest backup holds none, and late
+  /// signing must never take a changed file for the app's own recording.
+  /// Both are counted in the result. A file the editor could swap in as a
+  /// clip's video stays out the same way, with the field that names it,
+  /// because exporting the clip after the swap signs it as an edit of the
+  /// clip's sources. The other device's recovery draft comes back as an
+  /// ordinary draft, under an id that follows from what it holds, so
+  /// restoring the same backup again does not add it twice.
   ///
   /// Throws [LibraryBackupUncheckedException] when a video's credentials
   /// cannot be checked, and when the library cannot be written. What was
@@ -552,12 +555,15 @@ class LibraryBackupService {
   Future<LibraryRestoreResult> restore(StagedLibraryBackup staged) async {
     try {
       final categoryIds = await _restoreCategories(staged.records);
-      final moved = <String>{};
-      // The files are checked where they are now: still in staging, or
-      // already on this device when an identical copy was here. A check that
-      // cannot run stops the restore rather than trusting any manifest:
-      // anyone can put one in a file, and cutting off the trust anchors only
-      // takes airplane mode.
+      final files = _RestoredFiles(
+        documentsPath: documentsPath,
+        staged: staged,
+      );
+      // A file is checked where it is now: still in staging, or already in
+      // place when a record restored before shares it. A check that cannot
+      // run stops the restore rather than trusting any manifest: anyone can
+      // put one in a file, and cutting off the trust anchors only takes
+      // airplane mode.
       final check = _CredentialCheck(
         verifier: _verifier,
         hasCredentials: null,
@@ -565,12 +571,11 @@ class LibraryBackupService {
         canSign: false,
         pendingClips: const {},
         pendingFiles: const {},
-        locate: (path) => _stagedLocation(path, staged, moved),
+        locate: files.locate,
       );
       var clips = 0;
       var drafts = 0;
       var present = 0;
-      var conflicting = 0;
       var unreadable = 0;
       var unproven = 0;
       for (final record in staged.records) {
@@ -580,15 +585,13 @@ class LibraryBackupService {
           continue;
         }
         final outcome = kind == LibraryBackupRecord.clipType
-            ? await _restoreClip(record, staged, moved, categoryIds, check)
-            : await _restoreDraft(record, staged, moved, check);
+            ? await _restoreClip(record, files, categoryIds, check)
+            : await _restoreDraft(record, files, check);
         switch (outcome) {
           case _Outcome.restored:
             kind == LibraryBackupRecord.clipType ? clips++ : drafts++;
           case _Outcome.alreadyPresent:
             present++;
-          case _Outcome.conflicting:
-            conflicting++;
           case _Outcome.unreadable:
             unreadable++;
           case _Outcome.unproven:
@@ -597,8 +600,7 @@ class LibraryBackupService {
       }
       Log.info(
         'Restored $clips clips and $drafts drafts; skipped $present present, '
-        '$conflicting conflicting, $unreadable unreadable, '
-        '$unproven without valid credentials',
+        '$unreadable unreadable, $unproven without valid credentials',
         name: 'LibraryBackupService',
         category: LogCategory.storage,
       );
@@ -606,7 +608,6 @@ class LibraryBackupService {
         restoredClips: clips,
         restoredDrafts: drafts,
         alreadyPresent: present,
-        conflicting: conflicting,
         unreadable: unreadable,
         unproven: unproven,
       );
@@ -645,11 +646,10 @@ class LibraryBackupService {
       ? resolveAudioPath(field.value, documentsPath)
       : p.join(documentsPath, p.basename(field.value));
 
-  /// Those of a record's [files] that [json] or [owned] still name, apart
-  /// from the [refused] ones: a file only a part of the record that was
-  /// dropped named stays out of the documents directory.
-  List<String> _stillNamed(
-    List<String> files,
+  /// The files [json] and [owned] name, apart from the [refused] ones: a
+  /// file only a part of the record that was dropped named stays out of the
+  /// documents directory.
+  Set<String> _namedPaths(
     Map<String, dynamic> json,
     Iterable<String?> owned,
     Set<String> refused,
@@ -659,11 +659,10 @@ class LibraryBackupService {
       named.addAll(localMediaFieldsOf(map).map(_localPathOf));
       return null;
     });
-    final keep = _archivePaths(named).difference(_archivePaths(refused));
-    return [
-      for (final file in files)
-        if (keep.contains(file)) file,
-    ];
+    return {
+      for (final path in named)
+        if (path != null && path.isNotEmpty) p.normalize(path),
+    }.difference({for (final path in refused) p.normalize(path)});
   }
 
   /// Adds [localPath] to [found] when it is a file below [documentsPath].
@@ -734,20 +733,16 @@ class LibraryBackupService {
 
   Future<_Outcome> _restoreClip(
     Map<String, dynamic> record,
-    StagedLibraryBackup staged,
-    Set<String> moved,
+    _RestoredFiles files,
     Map<String, String> categoryIds,
     _CredentialCheck check,
   ) async {
     final json = record[LibraryBackupRecord.clip];
-    final files = _stringList(record[LibraryBackupRecord.files]);
-    if (json is! Map<String, dynamic> || files == null) {
-      return _Outcome.unreadable;
-    }
+    if (json is! Map<String, dynamic>) return _Outcome.unreadable;
     final Map<String, dynamic> restorable;
     final DivineVideoClip clip;
     try {
-      restorable = _restorable(json);
+      restorable = files.rename(_restorable(json));
       clip = DivineVideoClip.fromJson(restorable, documentsPath);
     } catch (e) {
       Log.warning(
@@ -757,24 +752,26 @@ class LibraryBackupService {
       );
       return _Outcome.unreadable;
     }
-    if (await _clipLibrary.getClipById(clip.id) != null ||
-        await _clipLibrary.belongsToAnotherAccount(clip.id)) {
+    if (await _clipLibrary.belongsToAnotherAccount(clip.id)) {
       return _Outcome.alreadyPresent;
     }
-    if (_conflicts(files, staged)) return _Outcome.conflicting;
+    final existing = await _clipLibrary.getClipById(clip.id);
+    if (existing != null) {
+      // A clip in this device's trash still has its files here.
+      return existing.deletedAt != null && await _clipLibrary.restore(clip.id)
+          ? _Outcome.restored
+          : _Outcome.alreadyPresent;
+    }
+    if (!files.namesOnlyRestored(clip.ownedFilePaths)) {
+      return _unreadableNames('clip');
+    }
     if (await check.problemOf(clip) != null) return _Outcome.unproven;
     final (kept, refused) = await _withoutUnprovenSwaps(restorable, check);
     final restored = refused.isEmpty
         ? clip
         : DivineVideoClip.fromJson(kept, documentsPath);
 
-    await _moveIntoPlace(
-      refused.isEmpty
-          ? files
-          : _stillNamed(files, kept, restored.ownedFilePaths, refused),
-      staged,
-      moved,
-    );
+    await files.place(_namedPaths(kept, restored.ownedFilePaths, refused));
     await _clipLibrary.saveClip(restored);
     final categoryId = categoryIds[record[LibraryBackupRecord.categoryId]];
     if (categoryId != null) {
@@ -791,29 +788,28 @@ class LibraryBackupService {
 
   Future<_Outcome> _restoreDraft(
     Map<String, dynamic> record,
-    StagedLibraryBackup staged,
-    Set<String> moved,
+    _RestoredFiles files,
     _CredentialCheck check,
   ) async {
     final json = record[LibraryBackupRecord.draft];
-    final files = _stringList(record[LibraryBackupRecord.files]);
-    if (json is! Map<String, dynamic> || files == null) {
-      return _Outcome.unreadable;
-    }
-    var id = json['id'];
-    if (id is! String || id.isEmpty) return _Outcome.unreadable;
-    if (await _draftStorage.draftExists(id)) {
-      // This device's own recovery draft is its unsaved work; the one from
-      // the backup comes back beside it as an ordinary draft.
-      if (id != VideoEditorConstants.autoSaveId) return _Outcome.alreadyPresent;
-      id = 'draft_${_now().microsecondsSinceEpoch}';
-    }
+    if (json is! Map<String, dynamic>) return _Outcome.unreadable;
+    final id = switch (json['id']) {
+      // The recovery draft of this device is its unsaved work, so the other
+      // device's comes back as an ordinary draft. An id that follows from
+      // what it holds lets restoring the same backup again find it.
+      VideoEditorConstants.autoSaveId =>
+        'draft_restored_${sha256.convert(utf8.encode(jsonEncode(json)))}',
+      final String id when id.isNotEmpty => id,
+      _ => null,
+    };
+    if (id == null) return _Outcome.unreadable;
+    if (await _draftStorage.draftExists(id)) return _Outcome.alreadyPresent;
     DivineVideoDraft draft;
     try {
-      draft = DivineVideoDraft.fromJson({
-        ..._restorable(json),
-        'id': id,
-      }, documentsPath);
+      draft = DivineVideoDraft.fromJson(
+        files.rename({..._restorable(json), 'id': id}),
+        documentsPath,
+      );
     } catch (e) {
       Log.warning(
         'Skipping a backed-up draft that cannot be read: ${e.runtimeType}',
@@ -822,7 +818,9 @@ class LibraryBackupService {
       );
       return _Outcome.unreadable;
     }
-    if (_conflicts(files, staged)) return _Outcome.conflicting;
+    if (!files.namesOnlyRestored(_draftOwnedPaths(draft))) {
+      return _unreadableNames('draft');
+    }
     if (await _firstProblem(_clipsOf(draft), check) != null) {
       return _Outcome.unproven;
     }
@@ -830,8 +828,7 @@ class LibraryBackupService {
     // and signed again, and so is a file the editor could swap in. Files
     // only they named stay out of the documents directory.
     final render = draft.finalRenderedClip;
-    final dropRender = render != null && await check.problemOf(render) != null;
-    if (dropRender) {
+    if (render != null && await check.problemOf(render) != null) {
       draft = draft.copyWith(
         clearFinalRenderedClip: true,
         skipUpdateLastModified: true,
@@ -842,37 +839,20 @@ class LibraryBackupService {
       draft = DivineVideoDraft.fromJson(kept, documentsPath);
     }
 
-    await _moveIntoPlace(
-      dropRender || refused.isNotEmpty
-          ? _stillNamed(files, kept, _draftOwnedPaths(draft), refused)
-          : files,
-      staged,
-      moved,
-    );
+    await files.place(_namedPaths(kept, _draftOwnedPaths(draft), refused));
     await _draftStorage.saveDraft(draft);
     return _Outcome.restored;
   }
 
-  static bool _conflicts(List<String> files, StagedLibraryBackup staged) =>
-      files.any((path) => staged.files[path] == StagedFileState.conflicting);
-
-  /// Moves the staged files among [files] into the documents directory.
-  /// [moved] records the ones moved before, which another record shares.
-  Future<void> _moveIntoPlace(
-    List<String> files,
-    StagedLibraryBackup staged,
-    Set<String> moved,
-  ) async {
-    for (final path in files) {
-      if (staged.files[path] != StagedFileState.added || !moved.add(path)) {
-        continue;
-      }
-      final target = File(p.join(documentsPath, path));
-      // Checked again: something may have written the file since staging.
-      if (target.existsSync()) continue;
-      await target.parent.create(recursive: true);
-      await File(p.join(staged.stagingPath, path)).rename(target.path);
-    }
+  /// Logs a backed-up [kind] that owns a file it does not name where the
+  /// restore renames files, which would let it reach one of this device's.
+  static _Outcome _unreadableNames(String kind) {
+    Log.warning(
+      'Skipping a backed-up $kind that owns a file it does not name',
+      name: 'LibraryBackupService',
+      category: LogCategory.storage,
+    );
+    return _Outcome.unreadable;
   }
 
   /// [json] without [_deviceFields] and [_untrustedFields] at any depth.
@@ -889,37 +869,6 @@ class LibraryBackupService {
           })!
           as Map<String, dynamic>;
 
-  /// Where the file a restored record names at [path] is now: in the
-  /// staging directory until a record restored before moved it into place,
-  /// as records that share a file do, otherwise at [path].
-  String _stagedLocation(
-    String path,
-    StagedLibraryBackup staged,
-    Set<String> moved,
-  ) {
-    final normalized = p.normalize(path);
-    if (!p.isWithin(documentsPath, normalized)) return normalized;
-    final archivePath = p.relative(normalized, from: documentsPath);
-    return staged.files[archivePath] == StagedFileState.added &&
-            !moved.contains(archivePath)
-        ? p.join(staged.stagingPath, archivePath)
-        : normalized;
-  }
-
-  /// The archive paths of those of [paths] below the documents directory.
-  Set<String> _archivePaths(Iterable<String?> paths) => {
-    for (final path in paths)
-      if (path != null &&
-          path.isNotEmpty &&
-          p.isWithin(documentsPath, p.normalize(path)))
-        p.relative(p.normalize(path), from: documentsPath),
-  };
-
-  static List<String>? _stringList(Object? value) =>
-      value is List && value.every((item) => item is String)
-      ? value.cast<String>()
-      : null;
-
   static int _intOr(Object? value) => value is int ? value : 0;
 
   static Future<void> _deleteQuietly(Directory directory) async {
@@ -935,7 +884,7 @@ class LibraryBackupService {
   }
 }
 
-enum _Outcome { restored, alreadyPresent, conflicting, unreadable, unproven }
+enum _Outcome { restored, alreadyPresent, unreadable, unproven }
 
 /// Checks clips' content credentials for one backup, checking each video
 /// file once however many clips and drafts share it.
@@ -1050,5 +999,140 @@ class _CredentialCheck {
       return LibraryBackupLeftOutReason.signingUnavailable;
     }
     return LibraryBackupLeftOutReason.noProof;
+  }
+}
+
+/// The files one restore brings back, each under a name of its own.
+///
+/// A name stored in a backup could be one of this device's files: a restored
+/// clip would then own it and delete it with itself, or the app would read
+/// what a backup placed there for a file of its own. So every file a
+/// restored record names gets a new name, and only the files a restored
+/// record names are moved into place. Videos and pictures go into the
+/// documents directory and sounds into the audio directory they came from,
+/// as the app keeps them. A named file the backup does not carry stays
+/// missing under its new name, or is dropped where it is optional.
+class _RestoredFiles {
+  _RestoredFiles({
+    required String documentsPath,
+    required StagedLibraryBackup staged,
+  }) : _documentsPath = documentsPath,
+       _staged = staged;
+
+  final String _documentsPath;
+  final StagedLibraryBackup _staged;
+  final String _nonce = const Uuid().v4();
+
+  /// The new documents-relative name of each file a record named, by the
+  /// archive path it has in the backup.
+  final Map<String, String> _names = {};
+
+  /// Every new name given out.
+  final Set<String> _given = {};
+
+  /// The archive path of each carried file not moved into place yet, by its
+  /// new name.
+  final Map<String, String> _waiting = {};
+
+  static final RegExp _plainExtension = RegExp(r'^\.[a-z0-9]{1,10}$');
+
+  /// [json] with every file it names renamed.
+  Map<String, dynamic> rename(Map<String, dynamic> json) =>
+      rewriteJsonMaps(json, (map) {
+            final fields = localMediaFieldsOf(map).toList();
+            if (fields.isEmpty) return null;
+            final result = Map<String, dynamic>.from(map);
+            final retained = <String>[];
+            for (final field in fields) {
+              final name = _renamed(field);
+              if (field.index != null) {
+                if (name != null) retained.add(name);
+              } else {
+                result[field.key] = name;
+              }
+            }
+            if (map['retainedSourcePaths'] is List) {
+              result['retainedSourcePaths'] = retained;
+            }
+            return result;
+          })!
+          as Map<String, dynamic>;
+
+  /// The new name of the file [field] names, or null when the backup does
+  /// not carry it and what names it can do without it.
+  String? _renamed(LocalMediaField field) {
+    final original = _archivePathOf(field);
+    final carried = original != null && _staged.files.contains(original);
+    if (!carried && field.optional) return null;
+    if (original == null) return _newName(field.value, audio: field.audio);
+    return _names.putIfAbsent(original, () {
+      final name = _newName(original, audio: field.audio);
+      if (carried) _waiting[name] = original;
+      return name;
+    });
+  }
+
+  /// The archive path a backup stores the file [field] names under, or null
+  /// when it names no file below the documents directory.
+  String? _archivePathOf(LocalMediaField field) {
+    // As the clip and draft models load them: a sound below its audio
+    // directory, anything else from the documents directory by name.
+    if (!field.audio) return p.basename(field.value);
+    final local = p.normalize(resolveAudioPath(field.value, _documentsPath));
+    return p.isWithin(_documentsPath, local)
+        ? p.relative(local, from: _documentsPath)
+        : null;
+  }
+
+  String _newName(String original, {required bool audio}) {
+    final extension = p.extension(original).toLowerCase();
+    final name =
+        'restored_${_nonce}_${_given.length}'
+        '${_plainExtension.hasMatch(extension) ? extension : ''}';
+    final relative = audio ? p.join(_audioDirectoryOf(original), name) : name;
+    _given.add(relative);
+    return relative;
+  }
+
+  /// The audio directory the sound at [original] was kept in.
+  static String _audioDirectoryOf(String original) =>
+      isDraftLocalAudioPath(original) &&
+          toPortableAudioPath(original) == original
+      ? p.split(original).first
+      : extractedClipAudioDirName;
+
+  /// Whether every one of [paths] is a name this restore gave out, so a
+  /// restored record owns only files it brought.
+  bool namesOnlyRestored(Iterable<String?> paths) => paths.every((path) {
+    if (path == null || path.isEmpty) return true;
+    final normalized = p.normalize(path);
+    return p.isWithin(_documentsPath, normalized) &&
+        _given.contains(p.relative(normalized, from: _documentsPath));
+  });
+
+  /// Where the file a restored record names at [path] is now: in the
+  /// staging directory until a record moved it into place.
+  String locate(String path) {
+    final normalized = p.normalize(path);
+    if (!p.isWithin(_documentsPath, normalized)) return normalized;
+    final archivePath = _waiting[p.relative(normalized, from: _documentsPath)];
+    return archivePath == null
+        ? normalized
+        : p.join(_staged.stagingPath, archivePath);
+  }
+
+  /// Moves the carried files among [paths] into place under their new names.
+  Future<void> place(Iterable<String> paths) async {
+    for (final path in paths) {
+      if (!p.isWithin(_documentsPath, path)) continue;
+      final name = p.relative(path, from: _documentsPath);
+      final archivePath = _waiting.remove(name);
+      if (archivePath == null) continue;
+      final target = File(path);
+      // A new name is not taken, but nothing on this device is overwritten.
+      if (target.existsSync()) continue;
+      await target.parent.create(recursive: true);
+      await File(p.join(_staged.stagingPath, archivePath)).rename(target.path);
+    }
   }
 }

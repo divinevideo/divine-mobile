@@ -30818,12 +30818,6 @@ abstract class AppLocalizations {
   /// **'Already on this device'**
   String get libraryBackupAlreadyHereLabel;
 
-  /// Label beside the number of clips and drafts a restore left out because a different file with the same name is already on this device.
-  ///
-  /// In en, this message translates to:
-  /// **'Skipped, another file is in the way'**
-  String get libraryBackupConflictLabel;
-
   /// Label beside the number of clips and drafts a restore left out because their record in the backup could not be read.
   ///
   /// In en, this message translates to:

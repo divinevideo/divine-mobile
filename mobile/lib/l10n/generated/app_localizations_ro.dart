@@ -18743,9 +18743,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Deja pe acest dispozitiv';
 
   @override
-  String get libraryBackupConflictLabel => 'Sărite, alt fișier stă în cale';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Sărite, nu au putut fi citite';
 
   @override

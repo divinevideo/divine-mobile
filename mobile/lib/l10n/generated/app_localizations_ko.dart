@@ -17590,9 +17590,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => '이미 이 기기에 있음';
 
   @override
-  String get libraryBackupConflictLabel => '건너뜀(다른 파일이 있음)';
-
-  @override
   String get libraryBackupUnreadableLabel => '건너뜀(읽을 수 없음)';
 
   @override

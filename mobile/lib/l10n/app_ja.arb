@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "クリップの1つにコンテンツ認証情報がなく、Divineで後から追加することもできません。",
   "libraryBackupLeftOutDraftNotVerified": "クリップの1つのコンテンツ認証情報から、Divineで撮影されたことを確認できません。",
   "libraryBackupAlreadyHereLabel": "このデバイスにすでにあります",
-  "libraryBackupConflictLabel": "スキップ（別のファイルがあります）",
   "libraryBackupUnreadableLabel": "スキップ（読み取れません）",
   "libraryBackupUnprovenLabel": "スキップ（有効なコンテンツ認証情報がありません）",
   "libraryBackupDoneButton": "完了",

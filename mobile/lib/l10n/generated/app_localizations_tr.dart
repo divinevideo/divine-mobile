@@ -18323,10 +18323,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Bu cihazda zaten var';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Atlandı, başka bir dosya engel oluyor';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Atlandı, okunamadı';
 
   @override

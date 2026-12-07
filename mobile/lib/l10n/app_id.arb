@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "Salah satu klipnya tidak punya kredensial konten, dan Divine tidak bisa menambahkannya belakangan.",
   "libraryBackupLeftOutDraftNotVerified": "Kredensial konten salah satu klipnya tidak memastikan bahwa klip itu direkam dengan Divine.",
   "libraryBackupAlreadyHereLabel": "Sudah ada di perangkat ini",
-  "libraryBackupConflictLabel": "Dilewati, ada file lain yang menghalangi",
   "libraryBackupUnreadableLabel": "Dilewati, tidak bisa dibaca",
   "libraryBackupUnprovenLabel": "Dilewati, tanpa kredensial konten yang valid",
   "libraryBackupDoneButton": "Selesai",

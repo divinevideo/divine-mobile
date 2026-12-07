@@ -17965,9 +17965,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'በዚህ መሣሪያ ላይ አስቀድሞ አለ';
 
   @override
-  String get libraryBackupConflictLabel => 'ተዘሏል፣ ሌላ ፋይል አግዶታል';
-
-  @override
   String get libraryBackupUnreadableLabel => 'ተዘሏል፣ ሊነበብ አልቻለም';
 
   @override

@@ -16287,10 +16287,6 @@
   "@libraryBackupAlreadyHereLabel": {
     "description": "Label beside the number of clips and drafts a restore left out because this device already has them."
   },
-  "libraryBackupConflictLabel": "Skipped, another file is in the way",
-  "@libraryBackupConflictLabel": {
-    "description": "Label beside the number of clips and drafts a restore left out because a different file with the same name is already on this device."
-  },
   "libraryBackupUnreadableLabel": "Skipped, couldn't be read",
   "@libraryBackupUnreadableLabel": {
     "description": "Label beside the number of clips and drafts a restore left out because their record in the backup could not be read."

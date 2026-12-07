@@ -94,7 +94,6 @@ class LibraryBackupJobs {
   LibraryBackupJob<StagedLibraryBackup> stage({
     required LibraryBackupLocation location,
     required String key,
-    required String documentsPath,
     required String stagingPath,
     LibraryBackupProgress? onProgress,
   }) {
@@ -103,7 +102,6 @@ class LibraryBackupJobs {
       (report) => LibraryBackupArchive.stage(
         source: files.openRead(location),
         key: key,
-        documentsPath: documentsPath,
         stagingPath: stagingPath,
         onProgress: report,
       ),

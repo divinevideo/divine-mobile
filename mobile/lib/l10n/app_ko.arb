@@ -6531,7 +6531,6 @@
   "libraryBackupLeftOutDraftNoProof": "클립 중 하나에 콘텐츠 자격 증명이 없고, Divine이 나중에 추가할 수도 없어요.",
   "libraryBackupLeftOutDraftNotVerified": "클립 중 하나의 콘텐츠 자격 증명으로 Divine에서 촬영했다는 걸 확인할 수 없어요.",
   "libraryBackupAlreadyHereLabel": "이미 이 기기에 있음",
-  "libraryBackupConflictLabel": "건너뜀(다른 파일이 있음)",
   "libraryBackupUnreadableLabel": "건너뜀(읽을 수 없음)",
   "libraryBackupUnprovenLabel": "건너뜀(유효한 콘텐츠 자격 증명 없음)",
   "libraryBackupDoneButton": "완료",

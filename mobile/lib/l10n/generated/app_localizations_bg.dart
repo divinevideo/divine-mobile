@@ -18558,9 +18558,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Вече са на това устройство';
 
   @override
-  String get libraryBackupConflictLabel => 'Пропуснати, друг файл пречи';
-
-  @override
   String get libraryBackupUnreadableLabel =>
       'Пропуснати, не могат да се прочетат';
 

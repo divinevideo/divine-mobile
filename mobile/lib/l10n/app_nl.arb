@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "Een van de clips heeft geen content credentials, en Divine kan ze achteraf niet toevoegen.",
   "libraryBackupLeftOutDraftNotVerified": "De content credentials van een van de clips bevestigen niet dat hij met Divine is gefilmd.",
   "libraryBackupAlreadyHereLabel": "Al op dit apparaat",
-  "libraryBackupConflictLabel": "Overgeslagen, een ander bestand zit in de weg",
   "libraryBackupUnreadableLabel": "Overgeslagen, niet leesbaar",
   "libraryBackupUnprovenLabel": "Overgeslagen, geen geldige content credentials",
   "libraryBackupDoneButton": "Klaar",

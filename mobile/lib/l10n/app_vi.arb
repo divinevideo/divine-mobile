@@ -8271,7 +8271,6 @@
   "libraryBackupLeftOutDraftNoProof": "Một clip trong bản nháp không có chứng nhận nội dung, và Divine không thể thêm sau.",
   "libraryBackupLeftOutDraftNotVerified": "Chứng nhận nội dung của một clip trong bản nháp không xác nhận được là quay bằng Divine.",
   "libraryBackupAlreadyHereLabel": "Đã có trên thiết bị này",
-  "libraryBackupConflictLabel": "Bị bỏ qua, có tệp khác cản trở",
   "libraryBackupUnreadableLabel": "Bị bỏ qua, không đọc được",
   "libraryBackupUnprovenLabel": "Bị bỏ qua, không có chứng nhận nội dung hợp lệ",
   "libraryBackupDoneButton": "Xong",

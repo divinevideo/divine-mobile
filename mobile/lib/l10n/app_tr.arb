@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "Kliplerinden birinin içerik kimlik bilgileri yok ve Divine bunları sonradan ekleyemez.",
   "libraryBackupLeftOutDraftNotVerified": "Kliplerinden birinin içerik kimlik bilgileri, Divine ile çekildiğini doğrulamıyor.",
   "libraryBackupAlreadyHereLabel": "Bu cihazda zaten var",
-  "libraryBackupConflictLabel": "Atlandı, başka bir dosya engel oluyor",
   "libraryBackupUnreadableLabel": "Atlandı, okunamadı",
   "libraryBackupUnprovenLabel": "Atlandı, geçerli içerik kimlik bilgileri yok",
   "libraryBackupDoneButton": "Tamam",

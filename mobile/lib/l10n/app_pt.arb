@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "Um dos clipes dele não tem credenciais de conteúdo, e o Divine não consegue adicioná-las depois.",
   "libraryBackupLeftOutDraftNotVerified": "As credenciais de conteúdo de um dos clipes dele não confirmam que foi gravado com o Divine.",
   "libraryBackupAlreadyHereLabel": "Já estão neste dispositivo",
-  "libraryBackupConflictLabel": "Ignorados, outro arquivo está no caminho",
   "libraryBackupUnreadableLabel": "Ignorados, não puderam ser lidos",
   "libraryBackupUnprovenLabel": "Ignorados, sem credenciais de conteúdo válidas",
   "libraryBackupDoneButton": "Concluído",

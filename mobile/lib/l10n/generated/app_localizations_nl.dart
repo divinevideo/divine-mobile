@@ -18499,10 +18499,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Al op dit apparaat';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Overgeslagen, een ander bestand zit in de weg';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Overgeslagen, niet leesbaar';
 
   @override

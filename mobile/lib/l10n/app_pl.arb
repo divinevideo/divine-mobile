@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "Jeden z jej klipów nie ma poświadczeń treści, a Divine nie może ich dodać później.",
   "libraryBackupLeftOutDraftNotVerified": "Poświadczenia treści jednego z jej klipów nie potwierdzają, że nagrano go w Divine.",
   "libraryBackupAlreadyHereLabel": "Już na tym urządzeniu",
-  "libraryBackupConflictLabel": "Pominięte, inny plik stoi na przeszkodzie",
   "libraryBackupUnreadableLabel": "Pominięte, nie dało się odczytać",
   "libraryBackupUnprovenLabel": "Pominięte, brak ważnych poświadczeń treści",
   "libraryBackupDoneButton": "Gotowe",

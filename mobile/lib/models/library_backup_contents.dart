@@ -193,20 +193,8 @@ class LibraryBackupCollection extends Equatable {
   List<Object?> get props => [contents, leftOut, leftOutDrafts];
 }
 
-/// What happened to one file of a backup that was read.
-enum StagedFileState {
-  /// Written to the staging directory, to be moved into place.
-  added,
-
-  /// An identical file is already in place, so the backup's copy is dropped.
-  alreadyPresent,
-
-  /// A different file is already in place. What needs it is not restored.
-  conflicting,
-}
-
-/// A backup that was read and authenticated in full, with its new files in
-/// the staging directory.
+/// A backup that was read and authenticated in full, with its files in the
+/// staging directory.
 class StagedLibraryBackup extends Equatable {
   /// Creates the staged backup.
   const StagedLibraryBackup({
@@ -215,15 +203,15 @@ class StagedLibraryBackup extends Equatable {
     required this.files,
   });
 
-  /// The directory below the documents directory holding the added files
-  /// under their archive paths.
+  /// The directory below the documents directory holding the files under
+  /// their archive paths.
   final String stagingPath;
 
   /// The JSON records, in stored order.
   final List<Map<String, dynamic>> records;
 
-  /// Every file the backup carried, by archive path.
-  final Map<String, StagedFileState> files;
+  /// The archive path of every file the backup carried.
+  final Set<String> files;
 
   @override
   List<Object?> get props => [stagingPath, records, files];
@@ -236,7 +224,6 @@ class LibraryRestoreResult extends Equatable {
     this.restoredClips = 0,
     this.restoredDrafts = 0,
     this.alreadyPresent = 0,
-    this.conflicting = 0,
     this.unreadable = 0,
     this.unproven = 0,
   });
@@ -250,10 +237,6 @@ class LibraryRestoreResult extends Equatable {
   /// Clips and drafts left out because this device already has them.
   final int alreadyPresent;
 
-  /// Clips and drafts left out because a file they need differs from one
-  /// already here.
-  final int conflicting;
-
   /// Clips and drafts left out because their record could not be read.
   final int unreadable;
 
@@ -263,14 +246,13 @@ class LibraryRestoreResult extends Equatable {
   final int unproven;
 
   /// Clips and drafts left out for any reason.
-  int get skipped => alreadyPresent + conflicting + unreadable + unproven;
+  int get skipped => alreadyPresent + unreadable + unproven;
 
   @override
   List<Object?> get props => [
     restoredClips,
     restoredDrafts,
     alreadyPresent,
-    conflicting,
     unreadable,
     unproven,
   ];

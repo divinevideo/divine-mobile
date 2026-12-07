@@ -357,7 +357,6 @@ void main() {
               restoredClips: 5,
               restoredDrafts: 2,
               alreadyPresent: 4,
-              conflicting: 1,
             ),
           ),
         );
@@ -366,7 +365,6 @@ void main() {
         expect(find.text('5'), findsOneWidget);
         expect(find.text(l10n.libraryBackupAlreadyHereLabel), findsOneWidget);
         expect(find.text('4'), findsOneWidget);
-        expect(find.text(l10n.libraryBackupConflictLabel), findsOneWidget);
         expect(find.text(l10n.libraryBackupUnreadableLabel), findsNothing);
       });
 

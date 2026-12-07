@@ -6978,7 +6978,6 @@
   "libraryBackupLeftOutDraftNoProof": "Einer seiner Clips hat keine Content Credentials, und Divine kann sie nicht nachträglich hinzufügen.",
   "libraryBackupLeftOutDraftNotVerified": "Die Content Credentials eines seiner Clips bestätigen nicht, dass er mit Divine gedreht wurde.",
   "libraryBackupAlreadyHereLabel": "Schon auf diesem Gerät",
-  "libraryBackupConflictLabel": "Übersprungen, eine andere Datei ist im Weg",
   "libraryBackupUnreadableLabel": "Übersprungen, nicht lesbar",
   "libraryBackupUnprovenLabel": "Übersprungen, keine gültigen Content Credentials",
   "libraryBackupDoneButton": "Fertig",

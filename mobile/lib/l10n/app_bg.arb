@@ -7095,7 +7095,6 @@
   "libraryBackupLeftOutDraftNoProof": "Един от клиповете ѝ няма удостоверения за съдържанието и Divine не може да ги добави по-късно.",
   "libraryBackupLeftOutDraftNotVerified": "Удостоверенията за съдържанието на един от клиповете ѝ не потвърждават, че е заснет с Divine.",
   "libraryBackupAlreadyHereLabel": "Вече са на това устройство",
-  "libraryBackupConflictLabel": "Пропуснати, друг файл пречи",
   "libraryBackupUnreadableLabel": "Пропуснати, не могат да се прочетат",
   "libraryBackupUnprovenLabel": "Пропуснати, без валидни удостоверения за съдържанието",
   "libraryBackupDoneButton": "Готово",

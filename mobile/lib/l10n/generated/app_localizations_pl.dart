@@ -18766,10 +18766,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Już na tym urządzeniu';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Pominięte, inny plik stoi na przeszkodzie';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Pominięte, nie dało się odczytać';
 
   @override

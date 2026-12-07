@@ -18515,10 +18515,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Already on this device';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Skipped, another file is in the way';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Skipped, couldn\'t be read';
 
   @override

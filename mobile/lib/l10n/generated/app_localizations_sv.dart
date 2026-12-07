@@ -18423,10 +18423,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Finns redan på den här enheten';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Hoppades över, en annan fil är i vägen';
-
-  @override
   String get libraryBackupUnreadableLabel =>
       'Hoppades över, gick inte att läsa';
 

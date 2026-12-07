@@ -18636,10 +18636,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Già su questo dispositivo';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'Saltati, un altro file è d\'intralcio';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Saltati, illeggibili';
 
   @override

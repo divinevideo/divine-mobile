@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:nostr_sdk/nostr_sdk.dart' show NostrSigner;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/draft_local_audio_extensions.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -149,6 +150,18 @@ DivineVideoClip _clip(
   );
 }
 
+/// The files below [device]'s documents directory, relative to it.
+Set<String> _filesOn(_Device device) => {
+  for (final entity in device.documents.listSync(recursive: true))
+    if (entity is File) p.relative(entity.path, from: device.documents.path),
+};
+
+/// [paths] relative to [device]'s documents directory.
+Set<String> _relativeTo(_Device device, Iterable<String?> paths) => {
+  for (final path in paths)
+    if (path != null) p.relative(path, from: device.documents.path),
+};
+
 void main() {
   group(LibraryBackupService, () {
     late PathProviderPlatform originalPathProvider;
@@ -183,7 +196,6 @@ void main() {
       final staged = await LibraryBackupArchive.stage(
         source: File(archive).openRead(),
         key: base64Encode(key.bytes),
-        documentsPath: deviceB.documents.path,
         stagingPath: deviceB.backup.newStagingPath(),
       );
       return deviceB.backup.restore(staged);
@@ -1002,10 +1014,7 @@ void main() {
             expect(result.restoredClips, isZero);
             expect(result.unproven, equals(1));
             expect(await deviceB.clips.getClipById('forged'), isNull);
-            expect(
-              File(p.join(deviceB.documents.path, 'forged.mp4')).existsSync(),
-              isFalse,
-            );
+            expect(_filesOn(deviceB), isEmpty);
           });
         }
 
@@ -1057,10 +1066,7 @@ void main() {
           expect(result.restoredDrafts, isZero);
           expect(result.unproven, equals(1));
           expect(await deviceB.drafts.getDraftById('draft-1'), isNull);
-          expect(
-            File(p.join(deviceB.documents.path, 'signed.mp4')).existsSync(),
-            isFalse,
-          );
+          expect(_filesOn(deviceB), isEmpty);
         });
 
         test('brings back a clip and a draft that share a video', () async {
@@ -1131,12 +1137,8 @@ void main() {
           expect(restored.finalRenderedClip, isNull);
           expect(restored.clips.single.id, equals('signed'));
           expect(
-            File(p.join(deviceB.documents.path, 'render.mp4')).existsSync(),
-            isFalse,
-          );
-          expect(
-            File(p.join(deviceB.documents.path, 'signed.mp4')).existsSync(),
-            isTrue,
+            _filesOn(deviceB),
+            equals(_relativeTo(deviceB, restored.clips.single.ownedFilePaths)),
           );
         });
 
@@ -1164,12 +1166,8 @@ void main() {
           expect(restored.forwardVideoPath, isNull);
           expect(restored.reversed, isTrue);
           expect(
-            File(p.join(deviceB.documents.path, 'other.mp4')).existsSync(),
-            isFalse,
-          );
-          expect(
-            File(p.join(deviceB.documents.path, 'genuine.mp4')).existsSync(),
-            isTrue,
+            _filesOn(deviceB),
+            equals(_relativeTo(deviceB, restored.ownedFilePaths)),
           );
         });
 
@@ -1222,7 +1220,10 @@ void main() {
           final restored = (await deviceB.drafts.getDraftById('draft-1'))!;
           final clip = restored.clips.single;
           expect(clip.stabilization, isNull);
-          expect(clip.boomerang?.sourcePath, endsWith('bounce.mp4'));
+          expect(
+            File(clip.boomerang!.sourcePath).readAsBytesSync(),
+            equals(const [2]),
+          );
           final layer = DetachedClipLayerData.fromMeta(
             Map<String, dynamic>.from(
               ((restored.editorStateHistory['history'] as List).single
@@ -1234,18 +1235,15 @@ void main() {
           )!;
           expect(layer.clip.id, equals('overlay'));
           expect(layer.bakedChromaKey, isNull);
-          for (final (name, present) in [
-            ('raw.mp4', false),
-            ('keyed.mp4', false),
-            ('bounce.mp4', true),
-            ('overlay.mp4', true),
-          ]) {
-            expect(
-              File(p.join(deviceB.documents.path, name)).existsSync(),
-              present,
-              reason: name,
-            );
-          }
+          expect(
+            _filesOn(deviceB),
+            equals(
+              _relativeTo(deviceB, [
+                ...clip.ownedFilePaths,
+                ...layer.clip.ownedFilePaths,
+              ]),
+            ),
+          );
         });
 
         test('leaves out a clip whose second camera does not verify', () async {
@@ -1258,11 +1256,7 @@ void main() {
           expect(result.restoredClips, isZero);
           expect(result.unproven, equals(1));
           expect(await deviceB.clips.getClipById('take'), isNull);
-          expect(
-            File(p.join(deviceB.documents.path, 'take-second.mp4'))
-                .existsSync(),
-            isFalse,
-          );
+          expect(_filesOn(deviceB), isEmpty);
         });
 
         test('leaves out a draft whose take has a second camera that does '
@@ -1306,11 +1300,7 @@ void main() {
 
           expect(result.restoredDrafts, isZero);
           expect(result.unproven, equals(1));
-          expect(
-            File(p.join(deviceB.documents.path, 'take-second.mp4'))
-                .existsSync(),
-            isFalse,
-          );
+          expect(_filesOn(deviceB), isEmpty);
         });
 
         test('brings back a take whose second camera verifies', () async {
@@ -1323,8 +1313,7 @@ void main() {
           final restored = (await deviceB.clips.getClipById('take'))!;
           expect(restored.secondaryCamera?.clip.id, equals('take-second'));
           expect(
-            File(p.join(deviceB.documents.path, 'take-second.mp4'))
-                .existsSync(),
+            File(restored.secondaryCamera!.clip.video!.file!.path).existsSync(),
             isTrue,
           );
         });
@@ -1390,14 +1379,15 @@ void main() {
           File(draft.clips.single.video!.file!.path).existsSync(),
           isTrue,
         );
-        final restoredAudio = File(
-          p.join(
-            deviceB.documents.path,
-            libraryAudioImportsDirName,
-            'track.m4a',
-          ),
+        final restoredAudio = draft.localAudioFilePaths.single;
+        expect(
+          p.split(p.relative(restoredAudio, from: deviceB.documents.path)),
+          equals([libraryAudioImportsDirName, p.basename(restoredAudio)]),
         );
-        expect(restoredAudio.readAsBytesSync(), equals(const [7, 7, 7]));
+        expect(
+          File(restoredAudio).readAsBytesSync(),
+          equals(const [7, 7, 7]),
+        );
       });
 
       test('keeps a clip this device already has', () async {
@@ -1416,7 +1406,124 @@ void main() {
         );
       });
 
-      test('leaves out a clip whose file differs from one here', () async {
+      group('files', () {
+        /// Device B's staged copy of a backup holding the clip [json] and
+        /// [files], by archive path, as a backup someone edited would.
+        StagedLibraryBackup stagedClip(
+          Map<String, dynamic> json,
+          Map<String, List<int>> files,
+        ) {
+          useDevice(deviceB);
+          final staging = deviceB.backup.newStagingPath();
+          for (final MapEntry(:key, :value) in files.entries) {
+            File(p.join(staging, key))
+              ..createSync(recursive: true)
+              ..writeAsBytesSync(value);
+          }
+          return StagedLibraryBackup(
+            stagingPath: staging,
+            records: [
+              {
+                LibraryBackupRecord.type: LibraryBackupRecord.clipType,
+                LibraryBackupRecord.clip:
+                    jsonDecode(jsonEncode(json)) as Map<String, dynamic>,
+                LibraryBackupRecord.files: files.keys.toList(),
+              },
+            ],
+            files: files.keys.toSet(),
+          );
+        }
+
+        test('places only the files a restored clip names', () async {
+          final json = _clip(deviceA, 'clip').toJson();
+
+          final result = await deviceB.backup.restore(
+            stagedClip(json, {
+              'clip.mp4': const [1, 2, 3, 4],
+              'clip.jpg': const [9, 9],
+              'settings.json': const [7],
+              '$libraryAudioImportsDirName/x/notes.db': const [8],
+            }),
+          );
+
+          expect(result.restoredClips, equals(1));
+          final restored = (await deviceB.clips.getClipById('clip'))!;
+          expect(
+            _filesOn(deviceB),
+            equals(_relativeTo(deviceB, restored.ownedFilePaths)),
+          );
+          expect(_filesOn(deviceB), hasLength(2));
+        });
+
+        test('names no file of this device that the backup does not '
+            'carry', () async {
+          final mine = deviceB.write('mine.mp4', const [6]);
+          final picture = deviceB.write('mine.jpg', const [6]);
+          final json = _clip(deviceA, 'clip')
+              .copyWith(
+                thumbnailPath: p.join(deviceA.documents.path, 'mine.jpg'),
+                derivedFrom: [
+                  C2paEditSource(
+                    path: p.join(deviceA.documents.path, 'mine.mp4'),
+                  ),
+                ],
+              )
+              .toJson();
+
+          await deviceB.backup.restore(
+            stagedClip(json, {
+              'clip.mp4': const [1, 2, 3, 4],
+            }),
+          );
+          final restored = (await deviceB.clips.getClipById('clip'))!;
+          await deviceB.clips.hardDelete('clip');
+
+          expect(restored.thumbnailPath, isNull);
+          expect(restored.derivedFrom!.single.path, isNot(equals(mine.path)));
+          expect(mine.readAsBytesSync(), equals(const [6]));
+          expect(picture.readAsBytesSync(), equals(const [6]));
+        });
+      });
+
+      test('brings back a clip from the trash of this device', () async {
+        await deviceA.clips.saveClip(_clip(deviceA, 'trashed'));
+        useDevice(deviceB);
+        await deviceB.clips.saveClip(_clip(deviceB, 'trashed'));
+        await deviceB.clips.softDelete('trashed');
+
+        final result = await transfer();
+
+        expect(result.restoredClips, equals(1));
+        expect(
+          (await deviceB.clips.getClipById('trashed'))!.deletedAt,
+          isNull,
+        );
+        expect(await deviceB.clips.getAllClips(), hasLength(1));
+      });
+
+      test('adds the recovery draft of a backup restored twice once', () async {
+        await deviceA.drafts.saveDraft(
+          DivineVideoDraft.create(
+            id: VideoEditorConstants.autoSaveId,
+            clips: [_clip(deviceA, 'take')],
+            title: 'Unsaved',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'native',
+          ),
+        );
+
+        final first = await transfer();
+        final second = await transfer();
+
+        expect(first.restoredDrafts, equals(1));
+        expect(second.restoredDrafts, isZero);
+        final drafts = await deviceB.drafts.getAllDrafts();
+        expect(drafts.map((draft) => draft.title), equals(['Unsaved']));
+        expect(drafts.single.id, isNot(VideoEditorConstants.autoSaveId));
+      });
+
+      test('leaves a file here that has a backed-up name alone', () async {
         await deviceA.clips.saveClip(
           _clip(deviceA, 'clash', bytes: const [1, 1, 1]),
         );
@@ -1424,23 +1531,16 @@ void main() {
 
         final result = await transfer();
 
-        expect(result.conflicting, equals(1));
-        expect(await deviceB.clips.getClipById('clash'), isNull);
+        expect(result.restoredClips, equals(1));
+        final restored = (await deviceB.clips.getClipById('clash'))!;
+        expect(
+          File(restored.video!.file!.path).readAsBytesSync(),
+          equals(const [1, 1, 1]),
+        );
         expect(
           File(p.join(deviceB.documents.path, 'clash.mp4')).readAsBytesSync(),
           equals(const [2, 2, 2]),
         );
-      });
-
-      test('reuses an identical file that is already here', () async {
-        await deviceA.clips.saveClip(
-          _clip(deviceA, 'same', bytes: const [5, 5]),
-        );
-        deviceB.write('same.mp4', const [5, 5]);
-
-        final result = await transfer();
-
-        expect(result.restoredClips, equals(1));
       });
 
       test('keeps this device recovery draft and adds the other', () async {

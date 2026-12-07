@@ -18685,9 +18685,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Déjà sur cet appareil';
 
   @override
-  String get libraryBackupConflictLabel => 'Ignorés, un autre fichier bloque';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Ignorés, illisibles';
 
   @override

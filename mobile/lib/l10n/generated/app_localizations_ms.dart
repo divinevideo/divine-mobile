@@ -18403,9 +18403,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'Sudah ada pada peranti ini';
 
   @override
-  String get libraryBackupConflictLabel => 'Dilangkau, fail lain menghalang';
-
-  @override
   String get libraryBackupUnreadableLabel => 'Dilangkau, tidak dapat dibaca';
 
   @override

@@ -18791,10 +18791,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'ఇప్పటికే ఈ పరికరంలో ఉన్నాయి';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'దాటవేయబడింది, మరో ఫైల్ అడ్డుగా ఉంది';
-
-  @override
   String get libraryBackupUnreadableLabel => 'దాటవేయబడింది, చదవలేకపోయింది';
 
   @override

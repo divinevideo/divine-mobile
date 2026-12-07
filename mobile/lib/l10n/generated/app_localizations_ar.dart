@@ -18455,10 +18455,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get libraryBackupAlreadyHereLabel => 'موجودة بالفعل على هذا الجهاز';
 
   @override
-  String get libraryBackupConflictLabel =>
-      'تم التخطي لوجود ملف آخر في المكان نفسه';
-
-  @override
   String get libraryBackupUnreadableLabel => 'تم التخطي لتعذّر القراءة';
 
   @override
