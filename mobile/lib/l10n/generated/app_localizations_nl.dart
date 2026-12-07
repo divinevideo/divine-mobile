@@ -18630,7 +18630,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Statistieken toevoegen';
 
   @override
-  String get yearInReviewTopVideos => 'Topvideo’s';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Top $countString op basis van likes';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 belde. De loops zijn terug.';
 
   @override
   String get yearInReviewPreview => 'Mijn jaaroverzicht maken';

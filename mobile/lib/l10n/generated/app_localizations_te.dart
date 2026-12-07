@@ -18920,7 +18920,17 @@ class AppLocalizationsTe extends AppLocalizations {
   String get yearInReviewIncludeStats => 'గణాంకాలను చేర్చండి';
 
   @override
-  String get yearInReviewTopVideos => 'అగ్ర వీడియోలు';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'లైక్‌ల ఆధారంగా టాప్ $countString';
+  }
+
+  @override
+  String get yearInReviewTagline =>
+      '2016 నుంచి కాల్ వచ్చింది. లూప్‌లు తిరిగొచ్చాయి.';
 
   @override
   String get yearInReviewPreview => 'నా సంగ్రహాన్ని రూపొందించండి';

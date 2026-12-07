@@ -18598,7 +18598,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get yearInReviewIncludeStats => 'تضمين الإحصاءات';
 
   @override
-  String get yearInReviewTopVideos => 'أفضل الفيديوهات';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'أفضل $countString حسب الإعجابات';
+  }
+
+  @override
+  String get yearInReviewTagline => 'عام 2016 يتصل. فيديوهات اللوب عادت.';
 
   @override
   String get yearInReviewPreview => 'أنشئ ملخّصي';

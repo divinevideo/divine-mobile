@@ -18094,7 +18094,16 @@ class AppLocalizationsAm extends AppLocalizations {
   String get yearInReviewIncludeStats => 'ስታቲስቲክስ አካትት';
 
   @override
-  String get yearInReviewTopVideos => 'ምርጥ ቪዲዮዎች';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'በመውደዶች ምርጥ $countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 ደወለ። ሉፖቹ ተመልሰዋል።';
 
   @override
   String get yearInReviewPreview => 'ማጠቃለያዬን ፍጠር';

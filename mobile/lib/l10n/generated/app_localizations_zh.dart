@@ -17457,7 +17457,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get yearInReviewIncludeStats => '包含统计数据';
 
   @override
-  String get yearInReviewTopVideos => '热门视频';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '按点赞数排名前 $countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 年打来电话，循环短片回来了。';
 
   @override
   String get yearInReviewPreview => '制作我的回顾';

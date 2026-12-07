@@ -16430,7 +16430,20 @@
   "yearInReviewUnavailable": "Your recap is unavailable.",
   "yearInReviewThrough": "Through {date}",
   "yearInReviewIncludeStats": "Include stats",
-  "yearInReviewTopVideos": "Top videos",
+  "yearInReviewTopVideos": "Top {count} by likes",
+  "yearInReviewTagline": "2016 called. The loops are back.",
+  "@yearInReviewTopVideos": {
+    "description": "Heading for the creator’s highest-liked recap videos.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "@yearInReviewTagline": {
+    "description": "Closing card celebrating the return of looping short videos a decade after 2016."
+  },
   "yearInReviewPreview": "Make my recap",
   "yearInReviewSharePost": "Share post",
   "yearInReviewPublicPost": "Anyone can watch and share this post.",

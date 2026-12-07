@@ -17698,7 +17698,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get yearInReviewIncludeStats => '통계 포함';
 
   @override
-  String get yearInReviewTopVideos => '인기 동영상';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '좋아요 기준 상위 $countString개';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016년에서 전화가 왔어요. 루프가 돌아왔어요.';
 
   @override
   String get yearInReviewPreview => '내 결산 만들기';

@@ -18684,7 +18684,16 @@ class AppLocalizationsBg extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Включи статистиката';
 
   @override
-  String get yearInReviewTopVideos => 'Топ видеа';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Топ $countString по харесвания';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 се обади. Лууповете се завърнаха.';
 
   @override
   String get yearInReviewPreview => 'Създай обобщението ми';

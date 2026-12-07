@@ -18455,7 +18455,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get yearInReviewIncludeStats => 'Hiện số liệu thống kê';
 
   @override
-  String get yearInReviewTopVideos => 'Video nổi bật';
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Top $countString theo lượt thích';
+  }
+
+  @override
+  String get yearInReviewTagline => '2016 gọi đến. Video lặp đã trở lại.';
 
   @override
   String get yearInReviewPreview => 'Tạo bản tổng kết của tôi';
