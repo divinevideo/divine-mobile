@@ -1075,6 +1075,18 @@ void main() {
 
     /// A handoff to [_peer] a previous session left in the queue, in
     /// [status], charged [retries] failed attempts.
+    /// Starts capturing log lines for this test; [loggedLines] reads them.
+    /// The capture is process-wide, so it is cleared again afterwards.
+    Future<void> captureLogs() async {
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+    }
+
+    /// The messages logged since [captureLogs].
+    List<String> loggedLines() => [
+      for (final entry in LogCaptureService().getRecentLogs()) entry.message,
+    ];
+
     Future<OutgoingDm> queuedHandoff({
       OutgoingWrapStatus status = OutgoingWrapStatus.pending,
       int retries = 0,
@@ -1401,6 +1413,27 @@ void main() {
         expect(state.deliveredAt, isNotNull);
       });
 
+      test('logs, by count only, a handoff dropped after every attempt '
+          'failed', () async {
+        await captureLogs();
+        followed = [(pubkey: _peer, mutual: false)];
+        await queuedHandoff(
+          status: OutgoingWrapStatus.failed,
+          retries: DmRepository.maxHandoffAttempts,
+        );
+
+        expect(await handOff(), equals(0));
+
+        expect(await db.select(db.outgoingDms).get(), isEmpty);
+        expect(
+          loggedLines(),
+          contains(
+            'Dropped a DM push ticket handoff after '
+            '${DmRepository.maxHandoffAttempts} failed attempts',
+          ),
+        );
+      });
+
       test('a handoff with attempts left stays queued for the retry '
           'sweep', () async {
         followed = [(pubkey: _peer, mutual: false)];
@@ -1439,6 +1472,52 @@ void main() {
           expect(await db.outgoingDmsDao.getById(row.id), isNull);
         },
       );
+
+      test(
+        'logs a handoff dropped because the send policy refuses it',
+        () async {
+          await captureLogs();
+          followed = [(pubkey: _peer, mutual: false)];
+          final row = await queuedHandoff();
+          onRecipientWrapBuild = () => hidden = {_peer};
+
+          final result = await repository.recoverFullSend(rumorId: row.id);
+
+          expect(result.blocked, isTrue);
+          expect(await db.outgoingDmsDao.getById(row.id), isNull);
+          expect(
+            loggedLines(),
+            contains(
+              'Dropped a DM push ticket handoff the send policy refuses',
+            ),
+          );
+        },
+      );
+
+      test('drops a queued handoff it cannot read, logging the read error by '
+          'type only', () async {
+        await captureLogs();
+        followed = [(pubkey: _peer, mutual: false)];
+        final row = await queuedHandoff();
+        final ticket = (await tickets.ticketFor(_owner, _peer))!;
+        // Cut short, the rumor still quotes the ticket, and so does the
+        // FormatException a parse of it throws.
+        await (db.update(db.outgoingDms)..where((t) => t.id.equals(row.id)))
+            .write(OutgoingDmsCompanion(rumorEventJson: Value('["$ticket"')));
+
+        final result = await repository.recoverFullSend(rumorId: row.id);
+
+        expect(result.success, isFalse);
+        expect(published, isEmpty);
+        expect(await db.outgoingDmsDao.getById(row.id), isNull);
+        expect(
+          loggedLines(),
+          contains(
+            'Dropped an unreadable DM push ticket handoff: FormatException',
+          ),
+        );
+        expect(loggedLines().join('\n'), isNot(contains(ticket)));
+      });
 
       test('a queued handoff is kept, unsent, while the switch or the block '
           'list is not known yet', () async {

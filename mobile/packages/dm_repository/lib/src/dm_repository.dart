@@ -14661,6 +14661,10 @@ class DmRepository {
       );
       if (request == null) {
         await dao.remove(owner, wrapId);
+        Log.warning(
+          'DM alert dropped unsent: its stored request is unreadable',
+          category: LogCategory.system,
+        );
         return;
       }
       // The same account can open this database in another environment.
@@ -14672,10 +14676,24 @@ class DmRepository {
         wrapId,
         maxAttempts: attempts,
       );
-      if (attempt == null || !_notifySessionLive(owner)) return;
+      if (attempt == null) {
+        // The store deletes a request whose attempts are all reserved.
+        if (row.attempts >= attempts) {
+          Log.info(
+            'DM alert dropped unsent: its $attempts attempts are used up',
+            category: LogCategory.system,
+          );
+        }
+        return;
+      }
+      if (!_notifySessionLive(owner)) return;
       switch (notify.status()) {
         case DmNotifyStatus.disabled:
           await dao.remove(owner, wrapId);
+          Log.info(
+            'DM alert dropped unsent: alerts went off before it was posted',
+            category: LogCategory.system,
+          );
           return;
         case DmNotifyStatus.unknown:
           return;
@@ -15008,6 +15026,11 @@ class DmRepository {
         if (row.recipientWrapStatus == OutgoingWrapStatus.failed &&
             row.retryCount >= maxHandoffAttempts) {
           await dao.deleteById(row.id);
+          Log.info(
+            'Dropped a DM push ticket handoff after ${row.retryCount} failed '
+            'attempts',
+            category: LogCategory.system,
+          );
           continue;
         }
         inFlight.add(row.recipientPubkey.toLowerCase());
@@ -15239,17 +15262,24 @@ class DmRepository {
     try {
       final tickets = _pushTickets;
       Event? rumor;
+      Object? readError;
       try {
         rumor = Event.fromJson(
           jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
         );
-      } on Object {
-        rumor = null;
+      } on Object catch (error) {
+        readError = error;
       }
       final ticket = rumor == null ? null : DmPushTickets.ticketIn(rumor);
       final peer = row.recipientPubkey;
       if (tickets == null || rumor == null || ticket == null) {
         await dao.deleteById(row.id);
+        // The rumor quotes the ticket, so a read error is named by type only.
+        Log.warning(
+          'Dropped an unreadable DM push ticket handoff'
+          '${readError == null ? '' : ': ${readError.runtimeType}'}',
+          category: LogCategory.system,
+        );
         return const NIP17SendResult.failure('ticket handoff unreadable');
       }
       Future<bool?> stillDue() async {
@@ -15343,6 +15373,10 @@ class DmRepository {
       }
       if (result.blocked) {
         await dao.deleteById(row.id);
+        Log.info(
+          'Dropped a DM push ticket handoff the send policy refuses',
+          category: LogCategory.system,
+        );
         return result;
       }
       if (result.queuedRumorId == row.id) return result;

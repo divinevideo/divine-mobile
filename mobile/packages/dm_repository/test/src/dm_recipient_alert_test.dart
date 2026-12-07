@@ -22,6 +22,7 @@ import 'package:nostr_sdk/nip59/gift_wrap_batch_wrap.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/signer/isolate_decrypt_signer.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
@@ -34,6 +35,9 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
 
   Completer<void>? gate;
 
+  /// Once set, an attempt is reserved but reported only after it opens.
+  Completer<void>? reserveGate;
+
   /// The statements the repository asked for, by method, in order.
   final calls = <String>[];
 
@@ -43,6 +47,22 @@ class _GatedNotifyRequestsDao extends DmNotifyRequestsDao {
     final row = await super.find(ownerPubkey, wrapId);
     await gate?.future;
     return row;
+  }
+
+  @override
+  Future<int?> reserveAttempt(
+    String ownerPubkey,
+    String wrapId, {
+    required int maxAttempts,
+  }) async {
+    calls.add('reserveAttempt');
+    final attempt = await super.reserveAttempt(
+      ownerPubkey,
+      wrapId,
+      maxAttempts: maxAttempts,
+    );
+    await reserveGate?.future;
+    return attempt;
   }
 
   @override
@@ -472,6 +492,18 @@ void main() {
 
     /// Lets detached alert work that was going to run, run.
     Future<void> settle() => pumpEventQueue(times: 200);
+
+    /// Starts capturing log lines for this test; [loggedLines] reads them.
+    /// The capture is process-wide, so it is cleared again afterwards.
+    Future<void> captureLogs() async {
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+    }
+
+    /// The messages logged since [captureLogs].
+    List<String> loggedLines() => [
+      for (final entry in LogCaptureService().getRecentLogs()) entry.message,
+    ];
 
     /// Stores the request an earlier session left for a wrap to [peer]:
     /// delivered, ACKed by the notify relay, and never posted. [expiresAt]
@@ -1897,6 +1929,84 @@ void main() {
 
         expect(notifyClient.requests, isEmpty);
         expect(await requests.find(owner, wrap.id), isNull);
+      });
+
+      test('an unreadable stored request is dropped unsent, and the log says '
+          'so without its ticket', () async {
+        await captureLogs();
+        final wrapId = 'e' * 64;
+        final inAnHour = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600;
+        await requests.keep(
+          ownerPubkey: owner,
+          wrapId: wrapId,
+          outgoingId: null,
+          requestBody: dmNotifyBody(wrapId: wrapId, ticket: peerTicket),
+          proofJson: '{}',
+          expiresAt: inAnHour,
+          acked: true,
+        );
+        await requests.markDelivered(owner, wrapId);
+
+        await repository.resumeRecipientAlerts();
+        await settle();
+
+        expect(notifyClient.requests, isEmpty);
+        expect(await requests.find(owner, wrapId), isNull);
+        expect(
+          loggedLines(),
+          contains('DM alert dropped unsent: its stored request is unreadable'),
+        );
+        expect(loggedLines().join('\n'), isNot(contains(peerTicket)));
+      });
+
+      test('a request whose attempts are used up is dropped unsent, and the '
+          'log says so', () async {
+        await captureLogs();
+        const delays = [Duration.zero];
+        const attempts = 2;
+        final wrap = await leftUnsentRequest();
+        // An earlier session reserved every attempt and posted nothing.
+        await (db.update(db.dmNotifyRequests)..where(
+              (t) => t.ownerPubkey.equals(owner) & t.wrapId.equals(wrap.id),
+            ))
+            .write(const DmNotifyRequestsCompanion(attempts: Value(attempts)));
+
+        await buildRepository(retryDelays: delays).resumeRecipientAlerts();
+        await settle();
+
+        expect(notifyClient.requests, isEmpty);
+        expect(await requests.find(owner, wrap.id), isNull);
+        expect(
+          loggedLines(),
+          contains(
+            'DM alert dropped unsent: its $attempts attempts are used up',
+          ),
+        );
+      });
+
+      test('alerts switched off while an attempt is reserved drop the request '
+          'unsent, and the log says so', () async {
+        await captureLogs();
+        final wrap = await leftUnsentRequest();
+        final reserving = Completer<void>();
+        gatedRequests = _GatedNotifyRequestsDao(db)..reserveGate = reserving;
+        final resumed = buildRepository().resumeRecipientAlerts();
+        await settle();
+        expect((await requests.find(owner, wrap.id))?.attempts, equals(1));
+
+        alertsOn = false;
+        reserving.complete();
+        await resumed;
+        await settle();
+
+        expect(notifyClient.requests, isEmpty);
+        expect(await requests.find(owner, wrap.id), isNull);
+        expect(
+          loggedLines(),
+          contains(
+            'DM alert dropped unsent: alerts went off before it was posted',
+          ),
+        );
       });
 
       test('a stored request is dropped unsent once alerts are off, as for '
