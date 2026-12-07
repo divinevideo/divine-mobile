@@ -65,13 +65,18 @@ Future<String?> _retryRejection(
   if (cached.kind != videoKind) {
     return 'it was signed as kind ${cached.kind}, not $videoKind';
   }
-  if (videoKind == NIP71VideoKinds.addressableNormalVideo &&
-      !matchesNormalVideoRetry(
-        cached,
-        upload: upload,
-        contentWarning: contentWarning,
-      )) {
-    return 'its title, description, hashtags or content warning changed';
+  if (videoKind == NIP71VideoKinds.addressableNormalVideo) {
+    if (cached.pubkey != upload.nostrPubkey ||
+        cached.dTagValue != upload.videoId) {
+      return 'it was signed for another author or d-tag';
+    }
+    if (!matchesNormalVideoRetry(
+      cached,
+      upload: upload,
+      contentWarning: contentWarning,
+    )) {
+      return 'its title, description, hashtags or content warning changed';
+    }
   }
   final wantsTag = await Nip89ClientTag.wantsClientTag(videoKind);
   if (wantsTag != Nip89ClientTag.hasClientTag(cached.tags)) {
