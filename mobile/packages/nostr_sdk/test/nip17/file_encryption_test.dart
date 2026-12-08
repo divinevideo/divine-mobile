@@ -4,10 +4,16 @@
 
 import 'dart:typed_data';
 
+import 'package:cryptography/cryptography.dart'
+    show SecretBoxAuthenticationError;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nip17/file_encryption.dart';
 
+import 'aes_gcm_vectors.dart';
+
 void main() {
+  final vectors = loadAesGcmVectors();
+
   group(FileEncryption, () {
     late FileEncryption fileEncryption;
 
@@ -146,6 +152,53 @@ void main() {
         },
       );
 
+      for (final name in [
+        'nonce12',
+        'nonce16',
+        'counterWrapsInsideFile',
+        'counterWrapsBeforeFirstBlock',
+      ]) {
+        final vector = vectors[name]!;
+
+        test(
+          'decrypts a file OpenSSL encrypted under ${vector.description}',
+          () async {
+            final decrypted = await fileEncryption.decrypt(
+              ciphertext: vector.ciphertext,
+              hexKey: vector.hexKey,
+              hexNonce: vector.hexNonce,
+            );
+
+            expect(decrypted, equals(vector.plaintext));
+          },
+        );
+      }
+
+      test('refuses a changed file under a 16-byte nonce, naming neither its '
+          'key nor its nonce', () async {
+        final vector = vectors['nonce16']!;
+        final changed = Uint8List.fromList(vector.ciphertext);
+        changed[0] ^= 0x01;
+
+        await expectLater(
+          fileEncryption.decrypt(
+            ciphertext: changed,
+            hexKey: vector.hexKey,
+            hexNonce: vector.hexNonce,
+          ),
+          throwsA(
+            isA<SecretBoxAuthenticationError>().having(
+              (error) => error.toString(),
+              'description',
+              allOf(
+                isNot(contains(vector.hexKey)),
+                isNot(contains(vector.hexNonce)),
+              ),
+            ),
+          ),
+        );
+      });
+
       test('throws on tampered ciphertext', () async {
         final plaintext = Uint8List.fromList([1, 2, 3, 4, 5, 6, 7, 8]);
 
@@ -270,27 +323,30 @@ void main() {
         );
       });
 
-      test('names the nonce of the wrong size nowhere in its error', () async {
-        final encrypted = await fileEncryption.encrypt(
-          Uint8List.fromList([1, 2, 3, 4]),
-        );
-        final shortNonce = '0e' * 16;
+      for (final length in [8, 11, 13, 15, 17, 24, 32]) {
+        test('refuses a $length-byte nonce, naming it nowhere in its '
+            'error', () async {
+          final encrypted = await fileEncryption.encrypt(
+            Uint8List.fromList([1, 2, 3, 4]),
+          );
+          final nonce = '0e' * length;
 
-        await expectLater(
-          fileEncryption.decrypt(
-            ciphertext: encrypted.ciphertext,
-            hexKey: encrypted.key,
-            hexNonce: shortNonce,
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (error) => error.toString(),
-              'description',
-              isNot(contains(shortNonce)),
+          await expectLater(
+            fileEncryption.decrypt(
+              ciphertext: encrypted.ciphertext,
+              hexKey: encrypted.key,
+              hexNonce: nonce,
             ),
-          ),
-        );
-      });
+            throwsA(
+              isA<ArgumentError>().having(
+                (error) => error.toString(),
+                'description',
+                isNot(contains(nonce)),
+              ),
+            ),
+          );
+        });
+      }
 
       test(
         'throws $ArgumentError for a key with non-hex characters, quoting none '

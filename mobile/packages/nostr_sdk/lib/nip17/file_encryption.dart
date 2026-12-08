@@ -1,9 +1,12 @@
 // ABOUTME: AES-GCM file encryption/decryption for NIP-17 Kind 15 file messages.
 // ABOUTME: Encrypts files client-side before upload and decrypts after download.
 
+import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:cryptography/cryptography.dart';
+import 'package:cryptography/cryptography.dart'
+    show SecretBoxAuthenticationError;
+import 'package:nostr_sdk/src/nip17/aes_gcm.dart';
 
 /// Metadata produced by encrypting a file for a Kind 15 message.
 class EncryptedFileResult {
@@ -33,10 +36,14 @@ class EncryptedFileResult {
 /// 1. Sender: [encrypt] plaintext → upload ciphertext → Kind 15 event
 /// 2. Receiver: download ciphertext → [decrypt] → plaintext
 class FileEncryption {
-  FileEncryption({AesGcm? algorithm})
-    : _algorithm = algorithm ?? AesGcm.with256bits();
+  /// The nonce length [encrypt] generates.
+  static const int _nonceLength = 12;
 
-  final AesGcm _algorithm;
+  /// The nonce lengths [decrypt] takes. NIP-17 fixes none, and several apps
+  /// send 16 bytes.
+  static const Set<int> _acceptedNonceLengths = {_nonceLength, 16};
+
+  static final Random _random = Random.secure();
 
   /// Encrypts file bytes with AES-256-GCM.
   ///
@@ -44,25 +51,13 @@ class FileEncryption {
   /// Returns the ciphertext and the key/nonce as hex strings
   /// (for inclusion in Kind 15 event tags).
   Future<EncryptedFileResult> encrypt(Uint8List plaintext) async {
-    final secretKey = await _algorithm.newSecretKey();
-    final nonce = _algorithm.newNonce();
-
-    final secretBox = await _algorithm.encrypt(
-      plaintext,
-      secretKey: secretKey,
-      nonce: nonce,
-    );
-
-    // ciphertext || 16-byte GCM tag in one preallocated buffer; avoid
-    // `cipherText + mac.bytes`, which boxes every byte into a List<int>.
-    final ciphertextWithMac = secretBox.concatenation(nonce: false);
-
-    final keyBytes = await secretKey.extractBytes();
+    final key = _randomBytes(aesGcmKeyLength);
+    final nonce = _randomBytes(_nonceLength);
 
     return EncryptedFileResult(
-      ciphertext: ciphertextWithMac,
-      key: _bytesToHex(Uint8List.fromList(keyBytes)),
-      nonce: _bytesToHex(Uint8List.fromList(nonce)),
+      ciphertext: aesGcmEncrypt(key: key, nonce: nonce, plaintext: plaintext),
+      key: _bytesToHex(key),
+      nonce: _bytesToHex(nonce),
     );
   }
 
@@ -70,7 +65,8 @@ class FileEncryption {
   ///
   /// [ciphertext] is the encrypted blob (ciphertext + 16-byte GCM tag).
   /// [hexKey] is the 32-byte key as a hex string (from `decryption-key` tag).
-  /// [hexNonce] is the 12-byte nonce as a hex string (from `decryption-nonce` tag).
+  /// [hexNonce] is the 12- or 16-byte nonce as a hex string (from
+  /// `decryption-nonce` tag).
   ///
   /// Throws [SecretBoxAuthenticationError] if the ciphertext has been tampered
   /// with or the key/nonce are incorrect, and an [ArgumentError] if the key or
@@ -84,39 +80,25 @@ class FileEncryption {
     final keyBytes = _hexToBytes(hexKey);
     final nonceBytes = _hexToBytes(hexNonce);
 
-    if (keyBytes.length != 32) {
-      throw ArgumentError('hexKey must be 32 bytes (64 hex digits)');
-    }
-    if (nonceBytes.length != 12) {
-      throw ArgumentError('hexNonce must be 12 bytes (24 hex digits)');
-    }
-
-    // Split ciphertext into body + 16-byte GCM authentication tag, as views:
-    // a received video can be 100 MB, and a copy of each part doubles that.
-    const macLength = 16;
-    if (ciphertext.length < macLength) {
-      throw ArgumentError.value(
-        ciphertext.length,
-        'ciphertext.length',
-        'too short to contain GCM tag',
+    if (!_acceptedNonceLengths.contains(nonceBytes.length)) {
+      throw ArgumentError(
+        'hexNonce must be 12 or 16 bytes (24 or 32 hex digits)',
       );
     }
 
-    final body = Uint8List.sublistView(
-      ciphertext,
-      0,
-      ciphertext.length - macLength,
+    return aesGcmDecrypt(
+      key: keyBytes,
+      nonce: nonceBytes,
+      ciphertext: ciphertext,
     );
-    final mac = Mac(
-      Uint8List.sublistView(ciphertext, ciphertext.length - macLength),
-    );
+  }
 
-    final secretKey = SecretKey(keyBytes);
-    final secretBox = SecretBox(body, nonce: nonceBytes, mac: mac);
-
-    final decrypted = await _algorithm.decrypt(secretBox, secretKey: secretKey);
-
-    return decrypted is Uint8List ? decrypted : Uint8List.fromList(decrypted);
+  static Uint8List _randomBytes(int length) {
+    final bytes = Uint8List(length);
+    for (var i = 0; i < length; i++) {
+      bytes[i] = _random.nextInt(256);
+    }
+    return bytes;
   }
 
   static String _bytesToHex(Uint8List bytes) {
