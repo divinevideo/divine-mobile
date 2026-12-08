@@ -63,7 +63,8 @@ const List<ContentFilterReason> listReportReasons = [
 /// Reasons for reporting a badge definition, including its artwork.
 ///
 /// Impersonation and age reviews target an account, so they belong on its
-/// report form. Copyright and AI-generated content can apply to the badge artwork.
+/// report form. Copyright and AI-generated content can apply to the badge
+/// artwork.
 const List<ContentFilterReason> badgeReportReasons = [
   ContentFilterReason.spam,
   ContentFilterReason.harassment,

@@ -389,7 +389,7 @@ void main() {
       });
 
       testWidgets(
-        'keeps Submit on screen at large text scale with every reason',
+        'keeps Submit on screen at large text scale with every comment reason',
         (tester) async {
           // On a phone-height viewport at the 1.35 accessibility text scale,
           // eleven reasons and the note box exceed the sheet. Submit is pinned

@@ -223,7 +223,7 @@ class ReportContentDialog extends ConsumerWidget {
 
   /// Shows the bottom sheet for reporting a comment.
   ///
-  /// The same form, reasons, and note rules as every other report; only the
+  /// The same form, reasons, and note rules as a video report; only the
   /// heading and the moderation-DM labels name a comment.
   static Future<void> showForComment(
     BuildContext context, {
