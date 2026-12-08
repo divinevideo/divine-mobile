@@ -226,13 +226,13 @@ There is no visual change outside the developer flag entry.
 
 `libraryBackup` is an internal flag, off by default (#11841). Enable it per
 device in Developer Mode, or use `--dart-define=FF_LIBRARY_BACKUP=true` in a
-test build. It adds a **Library backup** section to **Settings → Storage**,
+test build. It adds a **Back up or restore** row to **Settings → Storage**,
 which opens a screen that writes every clip and draft to one encrypted
 `.divinebackup` file and restores such a file on another device. Clip files are
 copied byte for byte, so their content credentials stay valid. The file's key
 is wrapped to the signed-in account, so only that account can restore it.
 
-Turning the flag off only hides the section; backups already saved stay
+Turning the flag off only hides the row; backups already saved stay
 restorable once it is on again.
 
 ## Song catalog
