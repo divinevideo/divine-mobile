@@ -8,7 +8,7 @@ import 'package:models/models.dart'
     show
         VineSound,
         hasSoundCreditPrefix,
-        soundCreditDisplayLine,
+        soundCreditsFromContent,
         withSoundCreditLines;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/close_guard.dart';
@@ -166,8 +166,8 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       clip.includeAudio && clip.soundEventId != null;
 
   /// Adds a resolved credit unless the clip already carries that credit as
-  /// shown, links aside. A credit for other music keeps both lines: a
-  /// duplicate is safer than a missing credit.
+  /// shown, including every licence URI the resolution provides. A credit
+  /// for other music or different terms keeps both lines.
   Future<YearInReviewRenderRequest> _withReferencedSoundCredits(
     YearInReviewRenderRequest request,
   ) async {
@@ -197,16 +197,24 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   }
 
   static bool _carriesCredit(List<String> lines, String resolved) {
-    final key = _comparable(resolved);
-    return lines.any((line) => _comparable(line) == key);
+    final required = soundCreditsFromContent(resolved).singleOrNull;
+    if (required == null) return lines.contains(resolved);
+    return lines.any((line) {
+      final existing = soundCreditsFromContent(line).singleOrNull;
+      if (existing == null ||
+          existing.work != required.work ||
+          existing.license != required.license) {
+        return false;
+      }
+      final actualUris = required.licenseUris;
+      final existingUris = existing.licenseUris;
+      // An unknown URI adds no information to a richer published credit.
+      // Explicit URI sets must agree, including additional licence choices.
+      return actualUris.isEmpty ||
+          (existingUris.length == actualUris.length &&
+              existingUris.containsAll(actualUris));
+    });
   }
-
-  // Compares credits as artwork shows them, so the optional and publisher
-  // formats meet. Stops at a comma so a licence separator after a link
-  // survives; a link holding one leaves a remainder and keeps both lines.
-  static String _comparable(String line) => soundCreditDisplayLine(
-    line,
-  ).replaceAll(RegExp(r'\s+https://[^\s,]*'), '');
 
   Future<void> publish({required String title, required String caption}) async {
     final recap = state.recap;

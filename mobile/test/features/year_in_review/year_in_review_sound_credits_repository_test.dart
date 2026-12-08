@@ -36,6 +36,50 @@ AudioEvent _sound(String id) => AudioEvent.fromNostrEvent(
 
 void main() {
   group(YearInReviewSoundCreditsRepository, () {
+    for (final field in ['title', 'creator', 'licence']) {
+      test(
+        'preserves the whole fitting $field rather than a shortened label',
+        () async {
+          final label = 'complete wording ' * 9;
+          final repository = YearInReviewSoundCreditsRepository(
+            loadSound: (id) async => AudioEvent(
+              id: id,
+              pubkey: testPubkeyFromSeed(1),
+              createdAt: 1,
+              title: field == 'title' ? label : null,
+              creatorName: field == 'creator' ? label : null,
+              licenseName: field == 'licence' ? label : null,
+            ),
+          );
+          final line = (await repository.resolve([_id]))[_id]!;
+          expect(line, contains(label.trim()));
+          expect(line, isNot(contains('…')));
+          expect(
+            line.length,
+            lessThanOrEqualTo(YearInReviewSoundCreditsRepository.maxLineLength),
+          );
+        },
+      );
+
+      test(
+        'oversized $field falls back instead of signing partial metadata',
+        () async {
+          final label = 'complete wording ' * 30;
+          final repository = YearInReviewSoundCreditsRepository(
+            loadSound: (id) async => AudioEvent(
+              id: id,
+              pubkey: testPubkeyFromSeed(1),
+              createdAt: 1,
+              title: field == 'title' ? label : null,
+              creatorName: field == 'creator' ? label : null,
+              licenseName: field == 'licence' ? label : null,
+            ),
+          );
+          expect(await repository.resolve([_id]), isEmpty);
+        },
+      );
+    }
+
     test('deduplicates normalized references and keeps parsed creator/licence metadata', () async {
       final calls = <String>[];
       final repository = YearInReviewSoundCreditsRepository(
@@ -91,7 +135,7 @@ void main() {
     );
 
     test(
-      'strips line-reordering characters and caps each label',
+      'strips line-reordering characters and keeps whole fitting labels',
       () async {
         final repository = YearInReviewSoundCreditsRepository(
           loadSound: (id) async => AudioEvent(
@@ -108,17 +152,11 @@ void main() {
 
         expect(line, contains('Night tfihS Song – '));
         expect(line, isNot(matches(RegExp('[\u202E\u2069\u0007]'))));
+        expect(line, contains('x' * 150));
+        expect(line, isNot(contains('…')));
         expect(
-          line,
-          contains(
-            '${'x' * (YearInReviewSoundCreditsRepository.maxLabelLength - 1)}…',
-          ),
-        );
-        expect(
-          line,
-          isNot(
-            contains('x' * YearInReviewSoundCreditsRepository.maxLabelLength),
-          ),
+          line.length,
+          lessThanOrEqualTo(YearInReviewSoundCreditsRepository.maxLineLength),
         );
       },
     );
