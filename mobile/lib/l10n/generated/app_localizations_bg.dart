@@ -10449,6 +10449,23 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Оттенъци';
 
   @override
+  String get videoEditorEffectSearchHint => 'Търсене на ефекти';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Няма намерени ефекти. Пробвай друга дума.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Търсене на филтри';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Няма намерени филтри. Пробвай друга дума.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Затваряне на търсенето';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Настройки на филтъра';
 
   @override

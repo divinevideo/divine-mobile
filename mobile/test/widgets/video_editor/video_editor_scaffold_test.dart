@@ -689,6 +689,75 @@ void main() {
           );
         },
       );
+
+      testWidgets(
+        'rides above the keyboard its search field raises and sinks with it, '
+        'but stays down for a keyboard raised elsewhere',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          tester.view.padding = const FakeViewPadding(bottom: 34);
+          tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+          addTearDown(tester.view.resetPadding);
+          addTearDown(tester.view.resetViewPadding);
+          addTearDown(tester.view.resetViewInsets);
+          final mainBloc = VideoEditorMainBloc();
+          addTearDown(mainBloc.close);
+          await tester.pumpWidget(
+            buildWidget(isLoading: true, mainBlocOverride: mainBloc),
+          );
+          await tester.pump();
+          mainBloc.add(
+            const VideoEditorMainOpenSubEditor(SubEditorType.filter),
+          );
+          // The loading scaffold spins forever, so settle by hand.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final bar = find.byType(VideoEditorFilterBottomBar);
+          final barHeight = VideoEditorFilterBottomBar.heightOf(
+            tester.element(bar),
+          );
+          final screenHeight =
+              tester.view.physicalSize.height / tester.view.devicePixelRatio;
+          Future<void> raiseKeyboard(double height) async {
+            tester.view.viewInsets = FakeViewPadding(bottom: height);
+            await tester.pump();
+          }
+
+          // A keyboard raised elsewhere, as by a sheet over the editor.
+          await raiseKeyboard(300);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 34));
+          await raiseKeyboard(0);
+
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is DivineIconButton &&
+                  widget.semanticLabel == l10n.videoEditorFilterSearchHint,
+            ),
+          );
+          await tester.pump();
+          await raiseKeyboard(300);
+
+          final field = find.byType(DivineSearchBar);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 300));
+          expect(tester.getRect(bar).bottom, screenHeight);
+          expect(
+            tester.getRect(field).bottom,
+            lessThanOrEqualTo(screenHeight - 300),
+          );
+
+          // The field lets go while the keyboard is still on its way down.
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pump();
+          await raiseKeyboard(150);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 150));
+
+          await raiseKeyboard(0);
+          expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 34));
+        },
+      );
     });
 
     testWidgets('hides editing tools while a loop repair runs', (

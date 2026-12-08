@@ -10359,6 +10359,23 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Toner';
 
   @override
+  String get videoEditorEffectSearchHint => 'Sök effekter';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Inga effekter hittades. Prova ett annat ord.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Sök filter';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Inga filter hittades. Prova ett annat ord.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Stäng sökningen';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Filterinställningar';
 
   @override

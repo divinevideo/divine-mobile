@@ -16,6 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
+import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/local_search.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
@@ -45,6 +47,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// holding a tile stars its effect, or unstars it, with the feedback of
 /// [toggleFavoriteEffect]; a favourite's tile wears a small star, which pops
 /// when the effect is starred.
+///
+/// The effects can be searched by name, or by their category's name; see
+/// [VideoEditorCategoryPickerSearch].
 ///
 /// Each tile shows its effect on the first clip's thumbnail, at full strength
 /// and at the start of the effect, where the glitch always bursts. An intro or
@@ -72,32 +77,54 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
       (VideoEditorEffectsCubit c) => c.state.showsSettings,
     );
     final shortcuts = context.select((EffectShortcutsCubit c) => c.state);
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200).autoReduceMotion(context),
-      child: showsSettings
-          ? const VideoEditorEffectSettingsPanel()
-          : VideoEditorCategoryPicker<Object, EditorEffectType>(
-              sections: {
-                if (shortcuts.recent.isNotEmpty)
-                  EffectShortcutSection.recent: shortcuts.recent,
-                if (shortcuts.favorites.isNotEmpty)
-                  EffectShortcutSection.favorites: shortcuts.favorites,
-                ..._sections,
-              },
-              sectionsWithoutTab: const {EffectShortcutSection.recent},
-              singleRowSections: const {EffectShortcutSection.recent},
-              categoryLabel: _sectionLabel,
-              initialCategory: selectedType?.category,
-              isSelected: (type) => type == selectedType,
-              tileBuilder: (context, type, isSelected) => _EffectItem(
-                type: type,
-                isSelected: isSelected,
-                thumbnailPath: thumbnailPath,
+    // Above the switch, so a search outlasts a pick's settings.
+    return BlocProvider(
+      create: (_) => VideoEditorPickerSearchCubit<EditorEffectType>(),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 200).autoReduceMotion(context),
+        child: showsSettings
+            ? const VideoEditorEffectSettingsPanel()
+            : VideoEditorCategoryPicker<Object, EditorEffectType>(
+                sections: {
+                  if (shortcuts.recent.isNotEmpty)
+                    EffectShortcutSection.recent: shortcuts.recent,
+                  if (shortcuts.favorites.isNotEmpty)
+                    EffectShortcutSection.favorites: shortcuts.favorites,
+                  ..._sections,
+                },
+                sectionsWithoutTab: const {EffectShortcutSection.recent},
+                singleRowSections: const {EffectShortcutSection.recent},
+                categoryLabel: _sectionLabel,
+                initialCategory: selectedType?.category,
+                isSelected: (type) => type == selectedType,
+                tileBuilder: (context, type, isSelected) => _EffectItem(
+                  type: type,
+                  isSelected: isSelected,
+                  thumbnailPath: thumbnailPath,
+                ),
+                search: VideoEditorCategoryPickerSearch(
+                  entries: _searchEntries(context),
+                  hintText: context.l10n.videoEditorEffectSearchHint,
+                  noResultsText: context.l10n.videoEditorEffectSearchNoResults,
+                ),
               ),
-            ),
+      ),
     );
   }
 }
+
+/// Every effect of the categories, findable by its name and its category's.
+List<LocalSearchEntry<EditorEffectType>> _searchEntries(
+  BuildContext context,
+) => [
+  for (final MapEntry(key: category, value: types) in _sections.entries)
+    for (final type in types)
+      LocalSearchEntry(
+        item: type,
+        name: videoEffectLabel(context, type),
+        keywords: [_categoryLabel(context, category)],
+      ),
+];
 
 /// The sections of the effects picker before its categories.
 enum EffectShortcutSection {

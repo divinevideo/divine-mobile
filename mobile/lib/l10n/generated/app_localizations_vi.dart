@@ -10311,6 +10311,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tông màu';
 
   @override
+  String get videoEditorEffectSearchHint => 'Tìm hiệu ứng';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Không tìm thấy hiệu ứng. Thử từ khác nhé.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Tìm bộ lọc';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Không tìm thấy bộ lọc. Thử từ khác nhé.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Đóng tìm kiếm';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Cài đặt bộ lọc';
 
   @override

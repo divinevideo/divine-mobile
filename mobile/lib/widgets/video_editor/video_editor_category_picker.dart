@@ -1,14 +1,20 @@
 // ABOUTME: Picker of the video editor's effects and filters: category tabs
-// ABOUTME: over a grid of preview tiles, one titled section per category.
+// ABOUTME: over a grid of preview tiles, one titled section per category, and
+// ABOUTME: a local search that shows what it finds in place of the sections.
 
 import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/local_search.dart';
+import 'package:openvine/widgets/search_clear_button.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_tabs.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -27,6 +33,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// them: the section the grid was showing stays where it was on screen, so
 /// the tile under the user's finger does not move.
 ///
+/// Given a [search], a search button leads the tabs; see
+/// [VideoEditorCategoryPickerSearch].
+///
 /// The picker reaches down under the system navigation bar, so the grid
 /// scrolls on behind it; the editor must not pad it for the navigation bar.
 class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
@@ -38,6 +47,7 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
     this.initialCategory,
     this.sectionsWithoutTab = const {},
     this.singleRowSections = const {},
+    this.search,
     super.key,
   });
 
@@ -79,6 +89,10 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
   /// Sections that show only as many of their first items as fit in one row.
   final Set<C> singleRowSections;
 
+  /// The picker's local search, or null for a picker that cannot be
+  /// searched.
+  final VideoEditorCategoryPickerSearch<T>? search;
+
   @override
   Widget build(BuildContext context) {
     return MediaQuery(
@@ -86,6 +100,32 @@ class VideoEditorCategoryPicker<C, T> extends StatelessWidget {
       child: _CategoryPicker<C, T>(picker: this),
     );
   }
+}
+
+/// The local search of a [VideoEditorCategoryPicker]: a search button before
+/// the tabs opens a field in their place, and the items the field finds show
+/// in one grid in place of the sections, the best match first, or
+/// [noResultsText] when there are none. Until something is typed, the
+/// sections stay.
+///
+/// What the search shows lives in a [VideoEditorPickerSearchCubit] of the
+/// picker's item type above the picker, so it outlasts the picker giving way
+/// to a pick's settings and back. The picker supplies it the [entries].
+class VideoEditorCategoryPickerSearch<T> {
+  const VideoEditorCategoryPickerSearch({
+    required this.entries,
+    required this.hintText,
+    required this.noResultsText,
+  });
+
+  /// Every item the search can find, under the name its tile shows.
+  final List<LocalSearchEntry<T>> entries;
+
+  /// What the empty field asks for, which also names the search button.
+  final String hintText;
+
+  /// Shown when the field finds nothing.
+  final String noResultsText;
 }
 
 const double _gridPadding = 16;
@@ -107,6 +147,15 @@ const double _previewLabelGap = 4;
 /// one leaves a gap to the section above.
 const EdgeInsets _firstHeaderPadding = EdgeInsets.fromLTRB(16, 5, 16, 8);
 const EdgeInsets _headerPadding = EdgeInsets.fromLTRB(16, 43, 16, 8);
+
+/// The search field's height, the least a [DivineSearchBar] keeps, and the
+/// space above and below it, where the tabs were.
+const double _searchFieldHeight = 48;
+const double _searchFieldMargin = 8;
+
+/// Above the first row of search results, where the first section's title
+/// would sit.
+const double _resultsTopPadding = 12;
 
 /// The width and height of a tile's preview frame, border included.
 const double _previewSize = 52;
@@ -155,6 +204,9 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
   /// by [_onScroll] and [_scrollGridTo] in between.
   late _GridLayout _layout;
 
+  /// The search field's focus, asked for when the search button opens it.
+  final _searchFocusNode = FocusNode(debugLabel: 'video-editor-picker-search');
+
   /// The width [build] last laid the grid out across.
   double? _width;
 
@@ -186,11 +238,13 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
   void didChangeDependencies() {
     super.didChangeDependencies();
     syncTabController();
+    _syncSearchEntries();
   }
 
   @override
   void didUpdateWidget(_CategoryPicker<C, T> oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _syncSearchEntries();
     final width = _width;
     if (width == null) return;
     final old = oldWidget.picker;
@@ -249,7 +303,24 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
     _gridController
       ..removeListener(_onScroll)
       ..dispose();
+    _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  /// Hands the search the items it finds, under their names in the current
+  /// language.
+  void _syncSearchEntries() {
+    final search = widget.picker.search;
+    if (search == null) return;
+    context.read<VideoEditorPickerSearchCubit<T>>().updateEntries(
+      search.entries,
+    );
+  }
+
+  void _openSearch() {
+    context.read<VideoEditorPickerSearchCubit<T>>().openSearch();
+    // Taken once the field it belongs to is built.
+    _searchFocusNode.requestFocus();
   }
 
   /// How the sections lay out across [width] at the text size of [context].
@@ -314,6 +385,20 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
       context.vineColors,
     );
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    final search = picker.search;
+    final isSearchOpen =
+        search != null &&
+        context.select(
+          (VideoEditorPickerSearchCubit<T> cubit) => cubit.state.isOpen,
+        );
+    final showsResults =
+        search != null &&
+        context.select(
+          (VideoEditorPickerSearchCubit<T> cubit) => cubit.state.showsResults,
+        );
+    final headerExtent = isSearchOpen
+        ? metrics.searchExtent
+        : metrics.tabsExtent;
     // The grid fills the bar, which beside the preview of a wide window is
     // narrower than the screen.
     return LayoutBuilder(
@@ -322,91 +407,132 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
         _width = constraints.maxWidth;
         _layout = _layoutOf(context, constraints.maxWidth);
         final tabs = _tabs;
+        final tabBar = VideoEditorCategoryTabs(
+          controller: tabController,
+          labels: [
+            for (var tab = 0; tab < tabs.count; tab++)
+              picker.categoryLabel(context, categories[tabs.sectionOf(tab)]),
+          ],
+          tabHeight: metrics.tabHeight,
+          highlightHeight: metrics.highlightHeight,
+          onTap: (index) => _scrollGridTo(index, animate: true),
+        );
         return SizedBox(
           height: metrics.barExtent + bottomInset,
           child: Stack(
             children: [
               Positioned.fill(
-                top: metrics.tabsExtent,
-                child: NotificationListener<UserScrollNotification>(
-                  onNotification: (notification) {
-                    if (notification.direction != ScrollDirection.idle) {
-                      _followScroll = true;
-                    }
-                    return false;
-                  },
-                  child: CustomScrollView(
-                    controller: _gridController,
-                    slivers: [
-                      // Keyed, so a section that comes or goes above keeps
-                      // the others' tiles, and the state they hold.
-                      for (final (index, category) in categories.indexed) ...[
-                        SliverToBoxAdapter(
-                          key: ValueKey(('title', category)),
-                          child: SizedBox(
-                            height: metrics.headerExtentOf(index),
-                            child: _SectionHeader(
-                              label: picker.categoryLabel(context, category),
-                              isFirst: index == 0,
-                            ),
-                          ),
-                        ),
-                        SliverPadding(
-                          key: ValueKey(('items', category)),
-                          padding: const .symmetric(horizontal: _gridPadding),
-                          sliver: SliverGrid.builder(
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: _layout.columns,
-                                  mainAxisExtent: metrics.rowExtent,
-                                  mainAxisSpacing: _rowSpacing,
-                                  crossAxisSpacing: _columnSpacing,
-                                ),
-                            itemCount: _layout.itemCountOf(index),
-                            itemBuilder: (context, itemIndex) {
-                              final item =
-                                  picker.sections[category]![itemIndex];
-                              final isSelected = picker.isSelected(item);
-                              return Listener(
-                                onPointerDown: (_) =>
-                                    _touchedSection = category,
-                                child: _RevealWhenSelected(
-                                  isSelected: isSelected,
-                                  mayReveal:
-                                      _touchedSection == null ||
-                                      _touchedSection == category,
-                                  child: picker.tileBuilder(
-                                    context,
-                                    item,
-                                    isSelected,
+                top: headerExtent,
+                child: Stack(
+                  fit: .expand,
+                  children: [
+                    // Kept, though hidden, while the search shows what it
+                    // found, so closing the search finds the grid where it
+                    // was left.
+                    Visibility(
+                      visible: !showsResults,
+                      maintainState: true,
+                      child: NotificationListener<UserScrollNotification>(
+                        onNotification: (notification) {
+                          if (notification.direction != ScrollDirection.idle) {
+                            _followScroll = true;
+                          }
+                          return false;
+                        },
+                        child: CustomScrollView(
+                          controller: _gridController,
+                          keyboardDismissBehavior: .onDrag,
+                          slivers: [
+                            // Keyed, so a section that comes or goes above
+                            // keeps the others' tiles, and the state they
+                            // hold.
+                            for (final (index, category)
+                                in categories.indexed) ...[
+                              SliverToBoxAdapter(
+                                key: ValueKey(('title', category)),
+                                child: SizedBox(
+                                  height: metrics.headerExtentOf(index),
+                                  child: _SectionHeader(
+                                    label: picker.categoryLabel(
+                                      context,
+                                      category,
+                                    ),
+                                    isFirst: index == 0,
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                      // The last row can scroll clear of the navigation bar.
-                      SliverPadding(
-                        padding: .only(
-                          bottom: _gridBottomPadding + bottomInset,
+                              ),
+                              SliverPadding(
+                                key: ValueKey(('items', category)),
+                                padding: const .symmetric(
+                                  horizontal: _gridPadding,
+                                ),
+                                sliver: SliverGrid.builder(
+                                  gridDelegate:
+                                      SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: _layout.columns,
+                                        mainAxisExtent: metrics.rowExtent,
+                                        mainAxisSpacing: _rowSpacing,
+                                        crossAxisSpacing: _columnSpacing,
+                                      ),
+                                  itemCount: _layout.itemCountOf(index),
+                                  itemBuilder: (context, itemIndex) {
+                                    final item =
+                                        picker.sections[category]![itemIndex];
+                                    final isSelected = picker.isSelected(item);
+                                    return Listener(
+                                      onPointerDown: (_) =>
+                                          _touchedSection = category,
+                                      child: _RevealWhenSelected(
+                                        isSelected: isSelected,
+                                        // Not while hidden behind what the
+                                        // search found, where the pick was.
+                                        mayReveal:
+                                            !showsResults &&
+                                            (_touchedSection == null ||
+                                                _touchedSection == category),
+                                        child: picker.tileBuilder(
+                                          context,
+                                          item,
+                                          isSelected,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
+                            // The last row can scroll clear of the navigation
+                            // bar.
+                            SliverPadding(
+                              padding: .only(
+                                bottom: _gridBottomPadding + bottomInset,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    if (search != null && showsResults)
+                      _SearchResults<C, T>(
+                        picker: picker,
+                        columns: _layout.columns,
+                        rowExtent: metrics.rowExtent,
+                        noResultsText: search.noResultsText,
+                      ),
+                  ],
                 ),
               ),
               // The tabs' shadow on the tiles scrolled under them. A gradient
               // rather than a box shadow: a soft drop shadow is lost on the dark
               // surface.
               Positioned(
-                top: metrics.tabsExtent,
+                top: headerExtent,
                 left: 0,
                 right: 0,
                 height: _shadowExtent,
                 child: IgnorePointer(
                   child: AnimatedOpacity(
-                    opacity: _scrolledUnder ? 1 : 0,
+                    opacity: _scrolledUnder && !showsResults ? 1 : 0,
                     duration: const Duration(milliseconds: 150)
                         .autoReduceMotion(context),
                     child: DecoratedBox(
@@ -428,31 +554,256 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
                 top: 0,
                 left: 0,
                 right: 0,
-                height: metrics.tabsExtent,
+                height: headerExtent,
                 child: ColoredBox(
                   color: context.vineColors.surfaceContainerHigh,
-                  child: Align(
-                    alignment: .bottomCenter,
-                    child: VideoEditorCategoryTabs(
-                      controller: tabController,
-                      labels: [
-                        for (var tab = 0; tab < tabs.count; tab++)
-                          picker.categoryLabel(
-                            context,
-                            categories[tabs.sectionOf(tab)],
-                          ),
-                      ],
-                      tabHeight: metrics.tabHeight,
-                      highlightHeight: metrics.highlightHeight,
-                      onTap: (index) => _scrollGridTo(index, animate: true),
+                  child: switch (search) {
+                    null => Align(alignment: .bottomCenter, child: tabBar),
+                    _ when isSearchOpen => _SearchField<T>(
+                      hintText: search.hintText,
+                      focusNode: _searchFocusNode,
                     ),
-                  ),
+                    _ => Row(
+                      crossAxisAlignment: .end,
+                      children: [
+                        // Level with the tab labels, above the padding the
+                        // tabs keep below them.
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: 4,
+                            bottom: _tabIndicatorWeight,
+                          ),
+                          child: SizedBox(
+                            height: metrics.tabHeight,
+                            child: Center(
+                              child: _PickerHeaderButton(
+                                icon: .search,
+                                label: search.hintText,
+                                onPressed: _openSearch,
+                              ),
+                            ),
+                          ),
+                        ),
+                        Expanded(child: tabBar),
+                      ],
+                    ),
+                  },
                 ),
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// The items the picker's search finds, in one grid laid out like the
+/// sections' rows, or [noResultsText] when it finds none.
+class _SearchResults<C, T> extends StatefulWidget {
+  const _SearchResults({
+    required this.picker,
+    required this.columns,
+    required this.rowExtent,
+    required this.noResultsText,
+  });
+
+  final VideoEditorCategoryPicker<C, T> picker;
+  final int columns;
+  final double rowExtent;
+  final String noResultsText;
+
+  @override
+  State<_SearchResults<C, T>> createState() => _SearchResultsState<C, T>();
+}
+
+class _SearchResultsState<C, T> extends State<_SearchResults<C, T>> {
+  final _controller = ScrollController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final picker = widget.picker;
+    final results = context.select(
+      (VideoEditorPickerSearchCubit<T> cubit) => cubit.state.results,
+    );
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    return BlocListener<
+      VideoEditorPickerSearchCubit<T>,
+      VideoEditorPickerSearchState<T>
+    >(
+      listenWhen: (previous, current) => previous.query != current.query,
+      // Every new query starts from its best match.
+      listener: (context, state) {
+        if (_controller.hasClients) _controller.jumpTo(0);
+      },
+      child: results.isEmpty
+          ? _NoResults(text: widget.noResultsText)
+          : CustomScrollView(
+              controller: _controller,
+              keyboardDismissBehavior: .onDrag,
+              slivers: [
+                SliverPadding(
+                  // The last row can scroll clear of the navigation bar, or
+                  // the keyboard.
+                  padding: .fromLTRB(
+                    _gridPadding,
+                    _resultsTopPadding,
+                    _gridPadding,
+                    _gridBottomPadding + bottomInset,
+                  ),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: widget.columns,
+                      mainAxisExtent: widget.rowExtent,
+                      mainAxisSpacing: _rowSpacing,
+                      crossAxisSpacing: _columnSpacing,
+                    ),
+                    itemCount: results.length,
+                    itemBuilder: (context, index) {
+                      final item = results[index];
+                      final isSelected = picker.isSelected(item);
+                      return _RevealWhenSelected(
+                        isSelected: isSelected,
+                        mayReveal: true,
+                        child: picker.tileBuilder(context, item, isSelected),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+/// Says the search found nothing, centred in the part of the grid the
+/// navigation bar or the keyboard leaves visible.
+class _NoResults extends StatelessWidget {
+  const _NoResults({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: .only(bottom: MediaQuery.viewPaddingOf(context).bottom),
+      child: Center(
+        child: Padding(
+          padding: const .symmetric(horizontal: 24),
+          child: Text(
+            text,
+            style: VineTheme.bodyMediumFont(
+              color: context.vineColors.onSurfaceMuted,
+            ),
+            textAlign: .center,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The search field, in place of the tabs, after a button that closes the
+/// search and puts the tabs back.
+class _SearchField<T> extends StatefulWidget {
+  const _SearchField({required this.hintText, required this.focusNode});
+
+  final String hintText;
+  final FocusNode focusNode;
+
+  @override
+  State<_SearchField<T>> createState() => _SearchFieldState<T>();
+}
+
+class _SearchFieldState<T> extends State<_SearchField<T>> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // What was typed before the picker last gave way to a pick's settings.
+    _controller = TextEditingController(
+      text: context.read<VideoEditorPickerSearchCubit<T>>().state.query,
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _search(String query) =>
+      context.read<VideoEditorPickerSearchCubit<T>>().search(query);
+
+  void _close() {
+    widget.focusNode.unfocus();
+    context.read<VideoEditorPickerSearchCubit<T>>().closeSearch();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        4,
+        _searchFieldMargin,
+        _gridPadding,
+        _searchFieldMargin,
+      ),
+      child: Row(
+        spacing: 4,
+        children: [
+          _PickerHeaderButton(
+            icon: .caretLeft,
+            label: context.l10n.videoEditorPickerSearchClose,
+            onPressed: _close,
+          ),
+          Expanded(
+            child: DivineSearchBar(
+              controller: _controller,
+              focusNode: widget.focusNode,
+              hintText: widget.hintText,
+              onChanged: _search,
+              suffixIcon: SearchClearButton(
+                controller: _controller,
+                onCleared: () => _search(''),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A bare icon button in the picker's header, tinted like the tab labels
+/// beside it.
+class _PickerHeaderButton extends StatelessWidget {
+  const _PickerHeaderButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final DivineIconName icon;
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DivineIconButton(
+      icon: icon,
+      size: .small,
+      backgroundColor: VineTheme.transparent,
+      foregroundColor: context.vineColors.onSurfaceVariant,
+      semanticLabel: label,
+      onPressed: onPressed,
     );
   }
 }
@@ -501,6 +852,11 @@ class _PickerMetrics {
   final double rowExtent;
 
   double get tabsExtent => tabHeight + _tabIndicatorWeight;
+
+  /// The header while the search is open: the search field in the tabs'
+  /// place, with room around it.
+  double get searchExtent =>
+      max(tabsExtent, _searchFieldHeight + 2 * _searchFieldMargin);
 
   /// The height of the title over the section at [index].
   double headerExtentOf(int index) =>

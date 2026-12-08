@@ -8218,6 +8218,26 @@
   "@videoEditorFilterCategoryTints": {
     "description": "Name of a group in the colour filter picker of the video editor: filters that lay one strong colour, such as red or blue, over the whole picture."
   },
+  "videoEditorEffectSearchHint": "Search effects",
+  "@videoEditorEffectSearchHint": {
+    "description": "Placeholder of the search field of the video editor's effects picker, and the label of the button before the picker's category tabs that opens it."
+  },
+  "videoEditorEffectSearchNoResults": "No effects found. Try another word.",
+  "@videoEditorEffectSearchNoResults": {
+    "description": "Shown in the video editor's effects picker when the text typed into its search field matches no effect."
+  },
+  "videoEditorFilterSearchHint": "Search filters",
+  "@videoEditorFilterSearchHint": {
+    "description": "Placeholder of the search field of the video editor's colour filter picker, and the label of the button before the picker's category tabs that opens it."
+  },
+  "videoEditorFilterSearchNoResults": "No filters found. Try another word.",
+  "@videoEditorFilterSearchNoResults": {
+    "description": "Shown in the video editor's colour filter picker when the text typed into its search field matches no filter."
+  },
+  "videoEditorPickerSearchClose": "Close search",
+  "@videoEditorPickerSearchClose": {
+    "description": "Label of the button before the search field of the video editor's effects and colour filter pickers. It closes the search and shows the category tabs again."
+  },
   "videoEditorFilterSettingsOpen": "Filter settings",
   "@videoEditorFilterSettingsOpen": {
     "description": "Label and tooltip of the button under the opacity slider of the video editor's colour filter editor that shows the picked filter's settings in place of the filter picker."

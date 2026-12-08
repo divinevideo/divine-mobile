@@ -9878,6 +9878,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ティント';
 
   @override
+  String get videoEditorEffectSearchHint => 'エフェクトを検索';
+
+  @override
+  String get videoEditorEffectSearchNoResults => 'エフェクトが見つかりません。別の言葉を試してください。';
+
+  @override
+  String get videoEditorFilterSearchHint => 'フィルターを検索';
+
+  @override
+  String get videoEditorFilterSearchNoResults => 'フィルターが見つかりません。別の言葉を試してください。';
+
+  @override
+  String get videoEditorPickerSearchClose => '検索を閉じる';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'フィルター設定';
 
   @override

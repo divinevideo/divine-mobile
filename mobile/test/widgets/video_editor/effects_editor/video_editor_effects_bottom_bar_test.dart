@@ -131,12 +131,16 @@ void main() {
     bool isFavoritesTabHighlighted(WidgetTester tester) =>
         highlightedTab(tester) == 0;
 
+    /// The shadow is the fading gradient; the search button fades too.
     bool tabsCastShadow(WidgetTester tester) =>
         tester
             .widget<AnimatedOpacity>(
               find.descendant(
                 of: find.byType(VideoEditorEffectsBottomBar),
-                matching: find.byType(AnimatedOpacity),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is AnimatedOpacity && widget.child is DecoratedBox,
+                ),
               ),
             )
             .opacity ==
@@ -396,6 +400,89 @@ void main() {
 
       await tester.tap(tile(l10n.videoEditorEffectCrt));
       expect(cubit.state.selectedType?.builtIn, VideoEffectType.crt);
+    });
+
+    group('search', () {
+      /// The tiles the grid shows, by name.
+      List<String> shownTiles(WidgetTester tester) => [
+        for (final tile in tester.widgetList<VideoEditorCategoryPickerTile>(
+          find.descendant(
+            of: find.byType(SliverGrid),
+            matching: find.byType(VideoEditorCategoryPickerTile),
+          ),
+        ))
+          tile.label,
+      ];
+
+      Future<void> search(WidgetTester tester, String query) async {
+        await tester.tap(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIconButton &&
+                widget.semanticLabel == l10n.videoEditorEffectSearchHint,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(DivineSearchBar),
+            matching: find.byType(TextField),
+          ),
+          query,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('finds an effect by its name, misspelled, and picks it', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        await search(tester, 'kaleidoskop');
+        expect(shownTiles(tester), [l10n.videoEditorEffectKaleidoscope]);
+
+        await tester.tap(tile(l10n.videoEditorEffectKaleidoscope));
+        expect(
+          cubit.state.selectedType?.builtIn,
+          VideoEffectType.kaleidoscope,
+        );
+      });
+
+      testWidgets("finds a category's effects by its name, in picker "
+          'order', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        final context = tester.element(
+          find.byType(VideoEditorEffectsBottomBar),
+        );
+        final outros = [
+          for (final type in EditorEffectCategory.outro.types)
+            videoEffectLabel(context, type),
+        ];
+
+        await search(tester, l10n.videoEditorEffectCategoryOutro);
+
+        final shown = shownTiles(tester);
+        expect(shown, isNotEmpty);
+        expect(shown, outros.take(shown.length));
+      });
+
+      testWidgets('finds an effect once, though it is also a favorite', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        const kaleidoscope = EditorEffectType.builtIn(
+          VideoEffectType.kaleidoscope,
+        );
+        await shortcuts.toggleFavorite(kaleidoscope);
+        await tester.pumpWidget(buildWidget());
+        expect(shortcuts.state.favorites, [kaleidoscope]);
+
+        await search(tester, 'kaleidoscope');
+
+        expect(shownTiles(tester), [l10n.videoEditorEffectKaleidoscope]);
+      });
     });
 
     group('a picked effect', () {

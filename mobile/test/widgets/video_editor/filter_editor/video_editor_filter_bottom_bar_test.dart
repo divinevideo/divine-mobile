@@ -3,6 +3,7 @@
 
 import 'dart:math';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -339,6 +340,161 @@ void main() {
 
         expect(highlighted(tester), EditorFilterCategory.tints);
         expect(tile(ruby.name), findsOneWidget);
+      });
+    });
+
+    group('search', () {
+      Finder headerButton(String label) => find.byWidgetPredicate(
+        (widget) => widget is DivineIconButton && widget.semanticLabel == label,
+      );
+
+      Finder field() => find.descendant(
+        of: find.byType(DivineSearchBar),
+        matching: find.byType(TextField),
+      );
+
+      /// The tiles the grid shows, by name.
+      List<String> shownTiles(WidgetTester tester) => [
+        for (final tile in tester.widgetList<VideoEditorCategoryPickerTile>(
+          find.descendant(
+            of: find.byType(SliverGrid),
+            matching: find.byType(VideoEditorCategoryPickerTile),
+          ),
+        ))
+          tile.label,
+      ];
+
+      Future<void> openSearch(WidgetTester tester) async {
+        await tester.tap(headerButton(l10n.videoEditorFilterSearchHint));
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> search(WidgetTester tester, String query) async {
+        await tester.enterText(field(), query);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('the search button opens a focused field in place of the '
+          'tabs, and the grid keeps every category until something is typed', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        await openSearch(tester);
+
+        expect(find.byType(TabBar), findsNothing);
+        expect(field(), findsOneWidget);
+        expect(tester.testTextInput.isVisible, isTrue);
+        // On stage, so not hidden behind what a search found.
+        expect(
+          find.descendant(
+            of: find.byType(SliverToBoxAdapter),
+            matching: find.text(
+              categoryLabels[EditorFilterCategory.natural]!,
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('shows only the filter a misspelled name finds', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await openSearch(tester);
+
+        await search(tester, 'clarendn');
+
+        expect(shownTiles(tester), [PresetFilters.clarendon.name]);
+        expect(find.byType(SliverToBoxAdapter), findsNothing);
+      });
+
+      testWidgets("finds a category's filters by its name", (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await openSearch(tester);
+
+        await search(tester, l10n.videoEditorFilterCategoryTints);
+
+        expect(shownTiles(tester), [
+          for (final filter in EditorFilterCategory.tints.filters) filter.name,
+        ]);
+      });
+
+      testWidgets('says so when nothing matches', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await openSearch(tester);
+
+        await search(tester, 'zzzzzz');
+
+        expect(
+          find.text(l10n.videoEditorFilterSearchNoResults),
+          findsOneWidget,
+        );
+        expect(shownTiles(tester), isEmpty);
+      });
+
+      testWidgets('tapping a filter it found picks it, and keeps the search', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await openSearch(tester);
+        await search(tester, 'ruby');
+
+        await tester.tap(tile('Ruby'));
+        await tester.pumpAndSettle();
+
+        expect(bloc.state.selectedFilter?.name, 'Ruby');
+        expect(
+          tester.getSemantics(find.bySemanticsLabel('Ruby')),
+          isSemantics(isSelected: true, isButton: true),
+        );
+        expect(shownTiles(tester), ['Ruby']);
+      });
+
+      testWidgets('closing the search puts the tabs back, and the grid where '
+          'it was left', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await scrollGridBy(tester, -300);
+        double gridOffset() =>
+            tester.widget<CustomScrollView>(grid()).controller!.offset;
+        final scrolled = gridOffset();
+        final category = highlighted(tester);
+        expect(scrolled, greaterThan(0));
+
+        await openSearch(tester);
+        await search(tester, 'ruby');
+        await tester.tap(headerButton(l10n.videoEditorPickerSearchClose));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(DivineSearchBar), findsNothing);
+        expect(find.byType(TabBar), findsOneWidget);
+        expect(highlighted(tester), category);
+        expect(gridOffset(), scrolled);
+        expect(tester.testTextInput.isVisible, isFalse);
+      });
+
+      testWidgets("outlasts a picked filter's settings", (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await openSearch(tester);
+        await search(tester, 'crema');
+        await tester.tap(tile('Crema'));
+        await tester.pumpAndSettle();
+
+        bloc.add(const VideoEditorFilterSettingsToggled(open: true));
+        await tester.pumpAndSettle();
+        expect(find.byType(VideoEditorFilterSettingsPanel), findsOneWidget);
+        bloc.add(const VideoEditorFilterSettingsToggled(open: false));
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<TextField>(field()).controller?.text, 'crema');
+        expect(shownTiles(tester), ['Crema']);
       });
     });
 

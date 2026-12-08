@@ -10625,6 +10625,23 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'రంగులు';
 
   @override
+  String get videoEditorEffectSearchHint => 'ఎఫెక్ట్‌లను శోధించండి';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'ఎఫెక్ట్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'ఫిల్టర్‌లను శోధించండి';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'ఫిల్టర్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'శోధనను మూసివేయండి';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'ఫిల్టర్ సెట్టింగ్‌లు';
 
   @override

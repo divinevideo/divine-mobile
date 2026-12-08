@@ -10361,6 +10361,23 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Warna';
 
   @override
+  String get videoEditorEffectSearchHint => 'Cari kesan';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Tiada kesan ditemui. Cuba perkataan lain.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Cari penapis';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Tiada penapis ditemui. Cuba perkataan lain.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Tutup carian';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Tetapan tapis';
 
   @override

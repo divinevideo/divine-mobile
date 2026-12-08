@@ -472,6 +472,16 @@ class _BottomActionsState extends State<_BottomActions> {
   /// stops the taller effects and filter bars from snapping down first.
   SubEditorType? _lastOpened;
 
+  /// Whether focus is in the bar, as in the search field of the effects or
+  /// filter picker.
+  bool _hasFocus = false;
+
+  /// Whether the effects or filter bar rides on the keyboard: from when its
+  /// search field raises the keyboard until the keyboard is all the way down
+  /// again, so the bar sinks with it rather than dropping behind it. Not for
+  /// a keyboard raised elsewhere, as by a sheet's field over the editor.
+  bool _ridesKeyboard = false;
+
   @override
   Widget build(BuildContext context) {
     final systemNavigationBarHeight = MediaQuery.viewPaddingOf(context).bottom;
@@ -479,47 +489,77 @@ class _BottomActionsState extends State<_BottomActions> {
       (VideoEditorMainBloc b) => b.state.openSubEditor,
     );
     _lastOpened = openSubEditor ?? _lastOpened;
+    final barHeight = switch (_lastOpened) {
+      SubEditorType.effects => VideoEditorEffectsBottomBar.heightOf(context),
+      SubEditorType.filter => VideoEditorFilterBottomBar.heightOf(context),
+      // The Color and Curve sections are taller than a slider.
+      SubEditorType.tune => VideoEditorTuneBottomBar.heightOf(context),
+      _ => VideoEditorConstants.bottomBarHeight,
+    };
+    final isPickerBar =
+        _lastOpened == SubEditorType.effects ||
+        _lastOpened == SubEditorType.filter;
+    var bottomInset = systemNavigationBarHeight;
+    if (isPickerBar && (_hasFocus || _ridesKeyboard)) {
+      final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
+      // Follows focus and the keyboard anew on every build.
+      _ridesKeyboard = keyboardHeight > 0;
+      // The picker's grid scrolls on behind the keyboard, as it does behind
+      // the navigation bar, but never so far up that the bar would not fit
+      // the window.
+      bottomInset = math.min(
+        math.max(systemNavigationBarHeight, keyboardHeight),
+        math.max(
+          systemNavigationBarHeight,
+          MediaQuery.sizeOf(context).height -
+              MediaQuery.viewPaddingOf(context).top -
+              barHeight,
+        ),
+      );
+    }
 
+    final mediaQuery = MediaQuery.of(context);
     return SizedBox(
-      height:
-          systemNavigationBarHeight +
-          switch (_lastOpened) {
-            SubEditorType.effects => VideoEditorEffectsBottomBar.heightOf(
-              context,
-            ),
-            SubEditorType.filter => VideoEditorFilterBottomBar.heightOf(
-              context,
-            ),
-            // The Color and Curve sections are taller than a slider.
-            SubEditorType.tune => VideoEditorTuneBottomBar.heightOf(context),
-            _ => VideoEditorConstants.bottomBarHeight,
-          },
-      child: switch (openSubEditor) {
-        // Draw-Bar
-        SubEditorType.draw => const VideoEditorDrawBottomBar(
-          key: ValueKey('Draw-Editor-Bottom-Bar'),
-        ),
-        // Filter-Bar: reaches under the system navigation bar, where its
-        // grid scrolls on.
-        SubEditorType.filter => const VideoEditorFilterBottomBar(
-          key: ValueKey('Filter-Editor-Bottom-Bar'),
-        ),
-        // Tune-Bar
-        SubEditorType.tune => Padding(
-          padding: .only(bottom: systemNavigationBarHeight),
-          child: const VideoEditorTuneBottomBar(
-            key: ValueKey('Tune-Editor-Bottom-Bar'),
+      height: bottomInset + barHeight,
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
+        // The bars read the keyboard they ride on as more of the navigation
+        // bar they reach under.
+        child: MediaQuery(
+          data: mediaQuery.copyWith(
+            viewPadding: mediaQuery.viewPadding.copyWith(bottom: bottomInset),
+            viewInsets: mediaQuery.viewInsets.copyWith(bottom: 0),
           ),
+          child: switch (openSubEditor) {
+            // Draw-Bar
+            SubEditorType.draw => const VideoEditorDrawBottomBar(
+              key: ValueKey('Draw-Editor-Bottom-Bar'),
+            ),
+            // Filter-Bar: reaches under the system navigation bar, where its
+            // grid scrolls on.
+            SubEditorType.filter => const VideoEditorFilterBottomBar(
+              key: ValueKey('Filter-Editor-Bottom-Bar'),
+            ),
+            // Tune-Bar
+            SubEditorType.tune => Padding(
+              padding: .only(bottom: systemNavigationBarHeight),
+              child: const VideoEditorTuneBottomBar(
+                key: ValueKey('Tune-Editor-Bottom-Bar'),
+              ),
+            ),
+            // Effects-Bar: reaches under the system navigation bar, where its
+            // grid scrolls on.
+            SubEditorType.effects => const VideoEditorEffectsBottomBar(
+              key: ValueKey('Effects-Editor-Bottom-Bar'),
+            ),
+            // Nothing open: the bar is collapsed, or collapsing after its
+            // sub-editor closed (see _lastOpened).
+            _ => const SizedBox.shrink(),
+          },
         ),
-        // Effects-Bar: reaches under the system navigation bar, where its
-        // grid scrolls on.
-        SubEditorType.effects => const VideoEditorEffectsBottomBar(
-          key: ValueKey('Effects-Editor-Bottom-Bar'),
-        ),
-        // Nothing open: the bar is collapsed, or collapsing after its
-        // sub-editor closed (see _lastOpened).
-        _ => const SizedBox.shrink(),
-      },
+      ),
     );
   }
 }
