@@ -19,7 +19,10 @@ import pro_video_editor
 /// No stock Core Image filter draws these effects, and runtime-compiled Core
 /// Image Metal kernels need an A13 or later, so ``ShaderVideoEffectKernel``
 /// runs a plain Metal compute shader on the frame instead, as
-/// `DropsVideoEffect` does. Plain Metal compiles on every device.
+/// `DropsVideoEffect` does. Plain Metal compiles on every device. The export
+/// runs that kernel inside Core Image; the preview encodes the same kernel
+/// straight into Metal through ``encode(_:on:)``, which skips the copies Core
+/// Image makes around every effect (see `MetalVideoFrameEffect`).
 ///
 /// Each subclass's kernel is the Android effect's fragment shader of the same
 /// name, line for line, and the picker tile's `shaders/<name>.frag`.
@@ -28,7 +31,7 @@ import pro_video_editor
 /// them as further textures after ``textures()``, newest first, each at
 /// ``historyScale`` of the frame's size. One the clip has not played far
 /// enough back for yet is the current frame, as on Android.
-class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
+class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
   /// The intensity a new effect starts at, as in the Dart editor.
   static let defaultIntensity = 0.7
 
@@ -164,6 +167,58 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     -> CIImage
   {
     draw(image, history: history, effectTimeUs: effectTimeUs)
+  }
+
+  /// The textures the passes write, kept between frames for the preview.
+  private var passTextures: [MTLTexture] = []
+
+  /// Encodes the kernel and its passes for the editor preview, binding the
+  /// same textures and values ``render(_:history:timeUs:effectTimeUs:)``
+  /// hands it through Core Image.
+  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) -> Bool {
+    guard let values = values(effectTimeUs: frame.effectTimeUs) else { return false }
+    var extras: [MTLTexture] = []
+    for image in textures() {
+      guard let texture = frame.texture(image) else { return false }
+      extras.append(texture)
+    }
+    extras += historyOffsetsUs.indices.map { k in
+      (k < frame.history.count ? frame.history[k] : nil) ?? frame.source
+    }
+    let width = frame.source.width
+    let height = frame.source.height
+    let extent = CGRect(x: 0, y: 0, width: width, height: height)
+    do {
+      try ShaderVideoEffectKernel.encode(
+        function: function, code: source, settings: values,
+        extent: extent, outputOrigin: .zero, inputRegion: extent,
+        source: frame.source, target: frame.target, extras: extras,
+        passes: passes(width: width, height: height),
+        passTexture: { [self] index, pass in
+          try passTexture(index, pass, device: commandBuffer.device)
+        },
+        on: commandBuffer)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private func passTexture(
+    _ index: Int, _ pass: ShaderVideoEffectKernel.Pass, device: MTLDevice
+  ) throws -> MTLTexture {
+    if index < passTextures.count, passTextures[index].width == pass.width,
+      passTextures[index].height == pass.height
+    {
+      return passTextures[index]
+    }
+    let texture = try ShaderVideoEffectKernel.makePassTexture(pass, device: device)
+    if index < passTextures.count {
+      passTextures[index] = texture
+    } else {
+      passTextures.append(texture)
+    }
+    return texture
   }
 
   private func draw(_ image: CIImage, history: [CIImage?], effectTimeUs: Int64) -> CIImage {
@@ -406,37 +461,66 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
       guard let texture = extra.metalTexture else { throw Failure.noMetal }
       return texture
     }
+    let functions = arguments?[passesKey] as? [String] ?? []
+    let sizes = arguments?[passSizesKey] as? [CIVector] ?? []
+    let passes = zip(functions, sizes).map {
+      Pass(function: $0, width: Int($1.x), height: Int($1.y))
+    }
+    try encode(
+      function: function, code: code, settings: settings,
+      extent: extent, outputOrigin: output.region.origin, inputRegion: input.region,
+      source: source, target: target, extras: extras, passes: passes,
+      passTexture: { _, pass in try makePassTexture(pass, device: commandBuffer.device) },
+      on: commandBuffer)
+  }
 
+  /// A texture for `pass` to write and the kernels after it to read.
+  static func makePassTexture(_ pass: Pass, device: MTLDevice) throws -> MTLTexture {
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba8Unorm, width: pass.width, height: pass.height, mipmapped: false)
+    descriptor.usage = [.shaderRead, .shaderWrite]
+    descriptor.storageMode = .private
+    guard let texture = device.makeTexture(descriptor: descriptor) else {
+      throw Failure.noTexture
+    }
+    return texture
+  }
+
+  /// Encodes `function` from `code`, after `passes`, over `source` into
+  /// `target`, with `extras` bound after them. `extent` is the frame's,
+  /// `inputRegion` the part of it `source` holds and `outputOrigin` where
+  /// `target` starts. Encodes nothing when a kernel fails to build.
+  static func encode(
+    function: String, code: String, settings: [Double],
+    extent: CGRect, outputOrigin: CGPoint, inputRegion: CGRect,
+    source: MTLTexture, target: MTLTexture, extras: [MTLTexture], passes: [Pass],
+    passTexture: (Int, Pass) throws -> MTLTexture,
+    on commandBuffer: MTLCommandBuffer
+  ) throws {
     var values: [Float] = [
       Float(extent.minX), Float(extent.minY), Float(extent.width), Float(extent.height),
-      Float(output.region.minX), Float(output.region.minY),
-      Float(input.region.minX), Float(input.region.minY),
-      Float(input.region.width), Float(input.region.height), 0, 0,
+      Float(outputOrigin.x), Float(outputOrigin.y),
+      Float(inputRegion.minX), Float(inputRegion.minY),
+      Float(inputRegion.width), Float(inputRegion.height), 0, 0,
     ]
     values += settings.map(Float.init)
     values += [Float](repeating: 0, count: (4 - values.count % 4) % 4)
 
     let device = commandBuffer.device
-    let functions = arguments?[passesKey] as? [String] ?? []
-    let sizes = arguments?[passSizesKey] as? [CIVector] ?? []
-    var passes: [MTLTexture] = []
-    for (passFunction, size) in zip(functions, sizes) {
-      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-        pixelFormat: .rgba8Unorm, width: Int(size.x), height: Int(size.y), mipmapped: false)
-      descriptor.usage = [.shaderRead, .shaderWrite]
-      descriptor.storageMode = .private
-      guard let texture = device.makeTexture(descriptor: descriptor) else {
-        throw Failure.noTexture
-      }
-      try dispatch(
-        pipeline(for: device, function: passFunction, source: code), on: commandBuffer,
-        textures: [source, texture] + extras + passes, values: &values)
-      passes.append(texture)
+    let passPipelines = try passes.map {
+      try pipeline(for: device, function: $0.function, source: code)
     }
-
-    try dispatch(
-      pipeline(for: device, function: function, source: code), on: commandBuffer,
-      textures: [source, target] + extras + passes, values: &values)
+    let main = try pipeline(for: device, function: function, source: code)
+    var written: [MTLTexture] = []
+    for (index, (pass, passPipeline)) in zip(passes, passPipelines).enumerated() {
+      let texture = try passTexture(index, pass)
+      dispatch(
+        passPipeline, on: commandBuffer,
+        textures: [source, texture] + extras + written, values: &values)
+      written.append(texture)
+    }
+    dispatch(
+      main, on: commandBuffer, textures: [source, target] + extras + written, values: &values)
   }
 
   /// Runs `pipeline` once for each pixel of `textures[1]`, its output, with

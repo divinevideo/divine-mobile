@@ -1,0 +1,173 @@
+import CoreImage
+import CoreVideo
+import Foundation
+import Metal
+
+/// A frame effect that can also draw itself straight into Metal textures.
+///
+/// While every active effect on a frame is one and none is limited to a
+/// shape, the preview draws them all in one Metal command buffer instead of
+/// through Core Image. Core Image copies the frame into an intermediate
+/// texture of its own around every effect and allocates those textures anew
+/// for each frame, on the main thread; with a few effects that work kept the
+/// preview well below the video's frame rate and doubled the editor's power
+/// draw. The export still draws through Core Image.
+public protocol MetalVideoFrameEffect: VideoFrameEffect {
+  /// Encodes the effect over `frame.source` into `frame.target` on
+  /// `commandBuffer`. Returns `false`, having encoded nothing, to leave the
+  /// frame as it is, as ``VideoFrameEffect/render(_:history:timeUs:effectTimeUs:)``
+  /// returns its image unchanged.
+  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) -> Bool
+}
+
+/// What a ``MetalVideoFrameEffect`` draws from and into.
+///
+/// Every texture holds its picture top row first, the whole frame from its
+/// origin, as a Core Image processor kernel receives it.
+public struct MetalVideoFrame {
+  /// The frame so far, with the effects before this one drawn on it.
+  public let source: MTLTexture
+  /// Where the effect writes, the size of `source`.
+  public let target: MTLTexture
+  /// One texture per ``VideoFrameEffect/historyOffsetsUs``, `nil` where the
+  /// clip has not played that far back yet. Each is the earlier frame as it
+  /// was kept, at the size ``VideoFrameEffect/historyScale`` asks for.
+  public let history: [MTLTexture?]
+  public let timeUs: Int64
+  public let effectTimeUs: Int64
+  /// A texture holding `image`, such as a glyph atlas the effect reads, or
+  /// `nil` when it cannot be drawn. Drawn on first use and kept while the
+  /// effects keep asking for it.
+  public let texture: (CIImage) -> MTLTexture?
+}
+
+/// Draws a chain of ``MetalVideoFrameEffect``s over a video frame in one
+/// command buffer, through two textures it keeps between frames.
+final class MetalFrameEffectRenderer {
+  enum Outcome {
+    /// The effects are drawn into the output buffer.
+    case drawn
+    /// No effect changed the frame; the output buffer holds nothing.
+    case unchanged
+    /// Metal could not draw the frame; Core Image has to.
+    case failed
+  }
+
+  struct Step {
+    let effect: MetalVideoFrameEffect
+    let history: [CVPixelBuffer?]
+    let timeUs: Int64
+    let effectTimeUs: Int64
+  }
+
+  private let device: MTLDevice
+  private let queue: MTLCommandQueue
+  private let cache: CVMetalTextureCache
+  /// Draws an image into a buffer, as the Core Image path draws frames.
+  private let render: (CIImage, CVPixelBuffer) -> Void
+  /// The two textures the effects take turns reading and writing.
+  private var scratch: [MTLTexture] = []
+  /// The images effects asked to read, drawn into buffers, by identity.
+  private var images: [ObjectIdentifier: (image: CIImage, buffer: CVPixelBuffer)] = [:]
+
+  init?(device: MTLDevice, render: @escaping (CIImage, CVPixelBuffer) -> Void) {
+    guard let queue = device.makeCommandQueue() else { return nil }
+    var cache: CVMetalTextureCache?
+    CVMetalTextureCacheCreate(nil, nil, device, nil, &cache)
+    guard let cache else { return nil }
+    self.device = device
+    self.queue = queue
+    self.cache = cache
+    self.render = render
+  }
+
+  /// Draws `steps` over `buffer`, both BGRA, into `output`, and waits until
+  /// the GPU is done, as Core Image's render does.
+  func draw(_ steps: [Step], over buffer: CVPixelBuffer, into output: CVPixelBuffer) -> Outcome {
+    // The Metal textures read the buffers only while these live.
+    var wrapped: [CVMetalTexture] = []
+    var usedImages = Set<ObjectIdentifier>()
+    defer {
+      images = images.filter { usedImages.contains($0.key) }
+      CVMetalTextureCacheFlush(cache, 0)
+    }
+    func texture(_ buffer: CVPixelBuffer) -> MTLTexture? {
+      var made: CVMetalTexture?
+      CVMetalTextureCacheCreateTextureFromImage(
+        nil, cache, buffer, nil, .bgra8Unorm,
+        CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &made)
+      guard let made, let texture = CVMetalTextureGetTexture(made) else { return nil }
+      wrapped.append(made)
+      return texture
+    }
+    func imageTexture(_ image: CIImage) -> MTLTexture? {
+      usedImages.insert(ObjectIdentifier(image))
+      return self.buffer(holding: image).flatMap(texture)
+    }
+
+    guard let source = texture(buffer), let target = texture(output),
+      prepareScratch(width: source.width, height: source.height),
+      let commandBuffer = queue.makeCommandBuffer()
+    else { return .failed }
+
+    var current = source
+    for step in steps {
+      let into = scratch[0] === current ? scratch[1] : scratch[0]
+      let frame = MetalVideoFrame(
+        source: current,
+        target: into,
+        history: step.history.map { $0.flatMap(texture) },
+        timeUs: step.timeUs,
+        effectTimeUs: step.effectTimeUs,
+        texture: imageTexture)
+      if step.effect.encode(frame, on: commandBuffer) {
+        current = into
+      }
+    }
+    guard current !== source else { return .unchanged }
+    guard let blit = commandBuffer.makeBlitCommandEncoder() else { return .failed }
+    blit.copy(from: current, to: target)
+    blit.endEncoding()
+    commandBuffer.commit()
+    commandBuffer.waitUntilCompleted()
+    return commandBuffer.status == .completed ? .drawn : .failed
+  }
+
+  private func prepareScratch(width: Int, height: Int) -> Bool {
+    if let first = scratch.first, first.width == width, first.height == height { return true }
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+    descriptor.usage = [.shaderRead, .shaderWrite]
+    descriptor.storageMode = .private
+    guard let first = device.makeTexture(descriptor: descriptor),
+      let second = device.makeTexture(descriptor: descriptor)
+    else { return false }
+    scratch = [first, second]
+    return true
+  }
+
+  /// A BGRA buffer holding `image` from its origin, drawn the first time it
+  /// is asked for.
+  private func buffer(holding image: CIImage) -> CVPixelBuffer? {
+    let key = ObjectIdentifier(image)
+    if let kept = images[key], kept.image === image { return kept.buffer }
+    let extent = image.extent
+    guard !extent.isEmpty, !extent.isInfinite else { return nil }
+    let attributes: [String: Any] = [
+      kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any],
+      kCVPixelBufferMetalCompatibilityKey as String: true,
+    ]
+    var buffer: CVPixelBuffer?
+    guard
+      CVPixelBufferCreate(
+        nil, Int(extent.width), Int(extent.height), kCVPixelFormatType_32BGRA,
+        attributes as CFDictionary, &buffer) == kCVReturnSuccess,
+      let buffer
+    else { return nil }
+    render(
+      image.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY)),
+      buffer)
+    images[key] = (image, buffer)
+    return buffer
+  }
+}
