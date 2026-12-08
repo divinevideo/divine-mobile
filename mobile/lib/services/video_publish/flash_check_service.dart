@@ -30,8 +30,9 @@ class FlashCheckService {
     : _readFrames = readFrames ?? ProVideoEditor.instance.getColorFrameStream;
 
   /// The box frames are scaled into: 128 pixels across for any video up to
-  /// twice as tall as wide. On a phone a pixel then covers about a tenth of
-  /// a degree of sight, which averages away the fine patterns WCAG exempts.
+  /// twice as tall as wide. The detector's spots are a share of this width,
+  /// so a small frame keeps the check cheap: finer detail is averaged into
+  /// the spots either way.
   static const analysisSize = Size(128, 256);
 
   final ColorFrameReader _readFrames;

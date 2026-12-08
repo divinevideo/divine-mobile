@@ -9,11 +9,10 @@ import 'package:flash_detector/src/flash_thresholds.dart';
 ///
 /// Each frame is RGB, three bytes a pixel, gamma-encoded like sRGB, as the
 /// video is displayed. Hand in every frame: a flicker that alternates frame
-/// by frame vanishes when frames are skipped. Frames should be small, about
-/// 128 pixels across for a phone video: a pixel then covers about a tenth of
-/// a degree of the viewer's sight, so the fine patterns WCAG exempts, such as
-/// a flickering checkerboard of tiny squares, are averaged away before they
-/// get here.
+/// by frame vanishes when frames are skipped. Frames can be small, about 128
+/// pixels across for a phone video: the spots below are a share of the
+/// frame's width, so a larger frame is averaged into the same spots and only
+/// costs more to read.
 ///
 /// The pixels are averaged in linear light in square spots
 /// [FlashThresholds.spotWidthShare] of the frame wide, so fine detail that
