@@ -329,10 +329,11 @@ void main() {
             id: id,
             pubkey: testPubkeyFromSeed(1),
             createdAt: 1,
-            title: 'Example Sound',
-            creatorName: 'Example Creator',
+            title: 'Example Sound, live "take"',
+            creatorName: 'Doe, Jane',
             licenseName: 'CC BY 4.0',
             licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+            sourceUrl: 'https://sounds.example.com/track,part',
           ),
         );
         final credits = await repository.resolve([id]);
@@ -361,6 +362,24 @@ void main() {
         expect(credit.size!.width, 624);
         expect(credit.size!.height, greaterThan(40));
         expect(credit.offset!.dy, greaterThan(800));
+        final visiblePixels = credit.image.byteArray!;
+        final expectedEditor = _RecordingEditor();
+        ProVideoEditor.instance = expectedEditor;
+        await renderer.render(
+          request([
+            clip(
+              1,
+              includeAudio: true,
+              soundCredits: const [
+                '♪ Example Sound, live "take" – Doe, Jane https://sounds.example.com/track,part, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited)',
+              ],
+            ),
+          ]),
+        );
+        expect(
+          expectedEditor.tasks.single.imageLayers!.last.image.byteArray,
+          orderedEquals(visiblePixels),
+        );
       },
     );
 
