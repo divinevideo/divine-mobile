@@ -80,6 +80,7 @@ void main() {
         () => mockNostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       ).thenAnswer(
         (_) async => QueryResult(
@@ -91,6 +92,15 @@ void main() {
           ],
           endedBy: QueryEnd.complete,
           answeredNetworkRelayCount: 1,
+          sentTo: const ['wss://relay.example'],
+          confirmedExhaustive: true,
+          relays: const [
+            QueryRelaySummary(
+              url: 'wss://relay.example',
+              oldestCreatedAt: 0,
+              capped: false,
+            ),
+          ],
         ),
       );
 
@@ -124,6 +134,7 @@ void main() {
           onEose: any(named: 'onEose'),
           onStoredEventsStart: any(named: 'onStoredEventsStart'),
           onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => StreamController<Event>.broadcast().stream);
       moderationLabelService = ModerationLabelService(

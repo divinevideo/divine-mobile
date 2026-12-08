@@ -70,10 +70,18 @@ Policy version 2 requires:
    Warn uses an opaque localized warning and explicit reveal; Show renders the
    image. Unknown categories and bare warnings require at least Warn, even when Other is set to Show. Reveals reset on metadata,
    filter, label, account and age-policy changes. Persisted settings, all intended
-   labeler histories and the matching live-tail stored-events phase must be ready.
+   labeler histories and matching per-relay live-tail coverage must be ready.
    Every required relay must have caught up without cap evidence, and all
-   delivered callbacks must be applied first; initial EOSE alone is insufficient.
-   Timestamp-bucket gaps and failed saved-filter reads keep media hidden.
+   delivered callbacks must be applied first. CLOSED, rejected authentication,
+   socket replacement and unanswered requests invalidate coverage; an old EOSE
+   cannot certify a resent request. The shared live mirror has no aggregate
+   500-event cap, so existing feed warnings are retained as well as preview labels.
+   History paging keeps every returned warning and uses per-relay network cursors;
+   timestamp-bucket gaps, ignored cursors and failed saved-filter reads keep media
+   hidden. A new serving relay requires a complete history walk for its cohort.
+   Replay expires after two minutes even during silence and starts coalesced
+   history recovery with cancellable retries bounded from two seconds to one
+   minute. Every rebuilt tail uses a fresh subscription identity.
    Followed labelers additionally need an observable, account-bound confirmed
    membership snapshot; optimistic changes cannot remove warning trust. A dropped
    or reconciling tail hides media immediately, including after a late stale EOSE.

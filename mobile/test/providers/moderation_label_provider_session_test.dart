@@ -94,6 +94,7 @@ void main() {
         () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       );
     });
@@ -112,12 +113,15 @@ void main() {
         () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       ).thenAnswer(
         (_) async => const QueryResult(
           events: [],
           endedBy: QueryEnd.complete,
           answeredNetworkRelayCount: 1,
+          sentTo: ['wss://relay.example'],
+          confirmedExhaustive: true,
         ),
       );
       when(
@@ -127,6 +131,7 @@ void main() {
           onEose: any(named: 'onEose'),
           onStoredEventsStart: any(named: 'onStoredEventsStart'),
           onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => labelTail.stream);
       when(() => followRepository.followingPubkeys).thenReturn(const []);
@@ -151,6 +156,7 @@ void main() {
         () => nostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       ).called(1);
     });
@@ -180,12 +186,14 @@ void main() {
           () => activeClient.readEvents(
             any(),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
           ),
         );
         verifyNever(
           () => staleReadyClient.readEvents(
             any(),
             requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
           ),
         );
       },

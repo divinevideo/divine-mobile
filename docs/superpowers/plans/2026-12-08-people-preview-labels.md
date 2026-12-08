@@ -75,3 +75,25 @@ Final: Ruling: no creator-owner exception is added because the recommendations r
 The paired backend review added strict adult warning spellings. Regression tests reproduced uncovered age-restriction handling for `#adult`, `#NSFW` and `age-restricted`. The preview policy now applies canonical adult-category preferences to the known aliases and the existing combined adult playback restriction to generic age restrictions. Every source, protected-minor transitions, and mixed adult-category preferences are covered. Unknown warning categories retain their Warn floor.
 
 No deferred minor findings. Validation evidence and final tested commits are recorded in the PRs. The existing flags remain disabled; this task does not deploy, merge or approve a release.
+
+
+## External review follow-up
+
+The subsequent review at client head `3b81658488117942c44b6d44527be8d1855c1483`
+identified five remaining coverage and recovery gaps. This focused fix pass:
+
+- Removes the shared tail's aggregate 500-event limit, retaining later feed warnings.
+- Exposes immutable per-relay coverage and invalidates it on CLOSED, authentication,
+  disconnect and request revisions; outstanding terminal responses cannot certify
+  a newer request. Delivered callbacks must finish applying before readiness.
+- Allows an empty reconnect EOSE to complete its own current generation.
+- Retains untrimmed history pages and chooses the next cursor from each relay's
+  network summary. Saturated seconds remain incomplete; ignored cursors stop
+  without losing collected warnings.
+- Recovers expired replay and newly required relay history automatically with
+  bounded coalesced retries, preserving known warnings throughout recovery.
+
+Regression coverage includes 501 stored warnings, partial and late CLOSED,
+authentication response ordering, empty reconnect, silent replay expiry, new relay
+cohorts, unequal relay page caps, ignored cursors and fresh tail identities.
+Current validation and final tested commit are recorded in the PR after checks.

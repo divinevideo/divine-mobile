@@ -132,6 +132,7 @@ void main() {
     late List<int> ends;
     late List<Map<String, int?>> capped;
     late int starts;
+    late List<SubscriptionCoverage> coverage;
 
     setUp(() {
       nostr = Nostr(LocalNostrSigner(_signerKey), [], tempRelay);
@@ -139,6 +140,7 @@ void main() {
       ends = [];
       capped = [];
       starts = 0;
+      coverage = [];
     });
 
     String subscribe() => nostr.subscribe(
@@ -148,12 +150,419 @@ void main() {
         },
       ],
       (Event event) => delivered.add(event.content),
+      onCoverageChanged: coverage.add,
       onStoredEventsStart: () => starts++,
       onStoredEventsEnd: (end) {
         ends.add(end.deliveredEventCount);
         capped.add(end.possiblyCappedRelays);
       },
     );
+
+    group('request coverage', () {
+      test(
+        'keeps final and late refusals visible alongside complete relays',
+        () async {
+          final a = _Relay('wss://a.example');
+          final b = _Relay('wss://b.example');
+          await nostr.relayPool.add(a);
+          await nostr.relayPool.add(b);
+          final id = subscribe();
+          await pumpEventQueue();
+          await a.deliver(['EOSE', id]);
+          await b.deliver(['CLOSED', id, 'restricted: refused']);
+          expect(ends, [0]);
+          expect(
+            coverage.last.relays[a.url]!.state,
+            SubscriptionRelayCoverageState.complete,
+          );
+          expect(
+            coverage.last.relays[b.url]!.state,
+            SubscriptionRelayCoverageState.closed,
+          );
+          expect(() => coverage.last.relays.clear(), throwsUnsupportedError);
+          await a.deliver(['CLOSED', id, 'error: stopped']);
+          expect(
+            coverage.last.relays[a.url]!.state,
+            SubscriptionRelayCoverageState.closed,
+          );
+        },
+      );
+
+      test(
+        'invalidates reconnect before replay and accepts empty EOSE',
+        () async {
+          final relay = _Relay('wss://a.example');
+          await nostr.relayPool.add(relay);
+          final id = subscribe();
+          await pumpEventQueue();
+          await relay.deliver(['EOSE', id]);
+          final first = coverage.last.relays[relay.url]!;
+          relay.drop();
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.disconnected,
+          );
+          await relay.reconnect();
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.pending,
+          );
+          expect(
+            coverage.last.relays[relay.url]!.connectionGeneration,
+            isNot(first.connectionGeneration),
+          );
+          await relay.deliver(['EOSE', id]);
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.complete,
+          );
+          nostr.unsubscribe(id);
+          final count = coverage.length;
+          await relay.deliver(['EOSE', id]);
+          expect(coverage, hasLength(count));
+        },
+      );
+
+      test(
+        'AUTH rejection blocks coverage until fresh replay answers',
+        () async {
+          final relay = _Relay('wss://a.example');
+          await nostr.relayPool.add(relay);
+          final id = subscribe();
+          await pumpEventQueue();
+          await relay.deliver(['EOSE', id]);
+          final revision = coverage.last.relays[relay.url]!.requestRevision;
+          await relay.deliver(['AUTH', 'first']);
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.authBlocked,
+          );
+          await relay.deliver([
+            'OK',
+            relay.authEventId,
+            false,
+            'restricted: refused',
+          ]);
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.authBlocked,
+          );
+          await relay.deliver(['AUTH', 'second']);
+          await relay.deliver(['OK', relay.authEventId, true, '']);
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.pending,
+          );
+          expect(
+            coverage.last.relays[relay.url]!.requestRevision,
+            greaterThan(revision),
+          );
+          await relay.deliver(['EOSE', id]);
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.complete,
+          );
+        },
+      );
+
+      for (final coverageOnly in [false, true]) {
+        for (final hasEvent in [false, true]) {
+          test(
+            'AUTH resend waits for every same-socket answer (coverageOnly=$coverageOnly, hasEvent=$hasEvent)',
+            () async {
+              final relay = _Relay('wss://a.example')
+                ..info = RelayInfo(
+                  '',
+                  '',
+                  '',
+                  '',
+                  const [],
+                  '',
+                  '',
+                  maxLimit: 1,
+                );
+              await nostr.relayPool.add(relay);
+              final id = coverageOnly
+                  ? nostr.subscribe(
+                      [
+                        {
+                          'kinds': [1059],
+                        },
+                      ],
+                      (Event _) {},
+                      onCoverageChanged: coverage.add,
+                    )
+                  : subscribe();
+              await pumpEventQueue();
+              await relay.deliver(['AUTH', 'challenge']);
+              await relay.deliver(['OK', relay.authEventId, true, '']);
+              await relay.deliver(['EOSE', id]);
+              expect(
+                ends,
+                isEmpty,
+                reason: 'the second request answer is still owed',
+              );
+              expect(
+                coverage.last.relays[relay.url]!.state,
+                SubscriptionRelayCoverageState.pending,
+                reason: 'first delayed EOSE cannot certify the AUTH resend',
+              );
+              if (hasEvent) await relay.deliver(['EVENT', id, _event(100)]);
+              await relay.deliver(['EOSE', id]);
+              expect(
+                coverage.last.relays[relay.url]!.state,
+                hasEvent
+                    ? SubscriptionRelayCoverageState.possiblyCapped
+                    : SubscriptionRelayCoverageState.complete,
+                reason:
+                    'events between terminal answers still count toward the cap',
+              );
+              expect(coverage.last.deliveredEventCount, hasEvent ? 1 : 0);
+            },
+          );
+        }
+      }
+
+      test('CLOSED settles AUTH debt but never certifies coverage', () async {
+        final relay = _Relay('wss://a.example');
+        await nostr.relayPool.add(relay);
+        final id = nostr.subscribe(
+          [
+            {
+              'kinds': [1059],
+            },
+          ],
+          (Event _) {},
+          onCoverageChanged: coverage.add,
+        );
+        await pumpEventQueue();
+        await relay.deliver(['AUTH', 'challenge']);
+        await relay.deliver(['CLOSED', id, 'auth-required: sign in']);
+        expect(
+          coverage.last.relays[relay.url]!.state,
+          SubscriptionRelayCoverageState.authBlocked,
+        );
+        await relay.deliver(['OK', relay.authEventId, true, '']);
+        expect(
+          coverage.last.relays[relay.url]!.state,
+          SubscriptionRelayCoverageState.pending,
+        );
+        await relay.deliver(['EOSE', id]);
+        expect(
+          coverage.last.relays[relay.url]!.state,
+          SubscriptionRelayCoverageState.complete,
+        );
+      });
+
+      for (final reconnect in [true, false]) {
+        test(
+          'queued answers cannot complete a later request (reconnect=$reconnect)',
+          () async {
+            final relay = _Relay('wss://a.example');
+            final stranger = _Relay('wss://stranger.example');
+            final worker = _HeldVerifyWorker();
+            nostr.relayPool.eventVerifyWorker = worker;
+            await nostr.relayPool.add(relay);
+            await nostr.relayPool.add(stranger);
+            final id = nostr.subscribe(
+              [
+                {
+                  'kinds': [1059],
+                },
+              ],
+              (Event _) {},
+              targetRelays: [relay.url],
+              onCoverageChanged: coverage.add,
+            );
+            await pumpEventQueue();
+            final frames = [
+              relay.deliver(['EVENT', id, _event(100)]),
+              relay.deliver(['EOSE', id]),
+            ];
+            await pumpEventQueue();
+            expect(
+              coverage.last.relays[relay.url]!.state,
+              SubscriptionRelayCoverageState.pending,
+            );
+            if (reconnect) {
+              relay.drop();
+              await relay.reconnect();
+            } else {
+              await relay.deliver(['AUTH', 'challenge']);
+              await relay.deliver(['OK', relay.authEventId, true, '']);
+            }
+            worker.release.complete();
+            await Future.wait(frames);
+            await stranger.deliver(['EOSE', id]);
+            expect(coverage.last.relays.keys, [relay.url]);
+            expect(
+              coverage.last.relays[relay.url]!.state,
+              SubscriptionRelayCoverageState.pending,
+            );
+            await relay.deliver([
+              'EOSE',
+              id,
+              ['finish'],
+            ]);
+            expect(
+              coverage.last.relays[relay.url]!.state,
+              SubscriptionRelayCoverageState.complete,
+            );
+            expect(coverage.last.deliveredEventCount, 1);
+          },
+        );
+      }
+
+      test(
+        'an obsolete queued CLOSED does not discard the replayed request',
+        () async {
+          final relay = _Relay('wss://a.example');
+          final worker = _HeldVerifyWorker();
+          nostr.relayPool.eventVerifyWorker = worker;
+          await nostr.relayPool.add(relay);
+          final id = subscribe();
+          await pumpEventQueue();
+          final frames = [
+            relay.deliver(['EVENT', id, _event(100)]),
+            relay.deliver(['CLOSED', id, 'restricted: old']),
+          ];
+          await pumpEventQueue();
+          relay.drop();
+          await relay.reconnect();
+          worker.release.complete();
+          await Future.wait(frames);
+          expect(relay.hasSubscriptionById(id), isTrue);
+          await relay.deliver([
+            'EOSE',
+            id,
+            ['finish'],
+          ]);
+          expect(
+            coverage.last.relays[relay.url]!.state,
+            SubscriptionRelayCoverageState.complete,
+          );
+        },
+      );
+
+      test(
+        'known max_limit classifies only the current stored answer',
+        () async {
+          final a = _Relay('wss://a.example')
+            ..info = RelayInfo('', '', '', '', const [], '', '', maxLimit: 1);
+          final b = _Relay('wss://b.example')
+            ..info = RelayInfo('', '', '', '', const [], '', '', maxLimit: 2);
+          await nostr.relayPool.add(a);
+          await nostr.relayPool.add(b);
+          final id = subscribe();
+          await pumpEventQueue();
+          await a.deliver(['EVENT', id, _event(100)]);
+          await b.deliver(['EVENT', id, _event(100)]);
+          await a.deliver(['EOSE', id]);
+          await b.deliver(['EOSE', id]);
+          expect(
+            coverage.last.relays[a.url]!.state,
+            SubscriptionRelayCoverageState.possiblyCapped,
+          );
+          expect(
+            coverage.last.relays[b.url]!.state,
+            SubscriptionRelayCoverageState.complete,
+          );
+          await b.deliver(['EVENT', id, _event(99)]);
+          await b.deliver(['EOSE', id]);
+          expect(
+            coverage.last.relays[b.url]!.state,
+            SubscriptionRelayCoverageState.complete,
+            reason: 'live rows do not change the stored answer',
+          );
+          nostr.relayPool.remove(a.url);
+          expect(
+            coverage.last.relays[a.url]!.state,
+            SubscriptionRelayCoverageState.disconnected,
+          );
+        },
+      );
+
+      for (final rejected in [true, false]) {
+        test(
+          'unusable frames remain incomplete despite finish (rejected=$rejected)',
+          () async {
+            final relay = _Relay('wss://a.example');
+            await nostr.relayPool.add(relay);
+            final id = subscribe();
+            await pumpEventQueue();
+            final frame = rejected
+                ? <String, dynamic>{}
+                : (Event(
+                    getPublicKey(_signerKey),
+                    1,
+                    [],
+                    'outside',
+                    createdAt: 100,
+                  )..sign(_signerKey)).toJson();
+            await relay.deliver(['EVENT', id, frame]);
+            await relay.deliver([
+              'EOSE',
+              id,
+              ['finish'],
+            ]);
+            expect(
+              coverage.last.relays[relay.url]!.state,
+              SubscriptionRelayCoverageState.possiblyCapped,
+            );
+            expect(coverage.last.deliveredEventCount, 0);
+          },
+        );
+      }
+
+      test(
+        'a late partial CLOSED invalidates an already ended stored phase',
+        () async {
+          final a = _Relay('wss://a.example');
+          final b = _Relay('wss://b.example');
+          await nostr.relayPool.add(a);
+          await nostr.relayPool.add(b);
+          final id = subscribe();
+          await pumpEventQueue();
+          await a.deliver(['EOSE', id]);
+          await b.deliver(['EOSE', id]);
+          expect(ends, [0]);
+          await a.deliver(['CLOSED', id, 'error: stopped']);
+          expect(
+            coverage.last.relays[a.url]!.state,
+            SubscriptionRelayCoverageState.closed,
+          );
+          expect(
+            coverage.last.relays[b.url]!.state,
+            SubscriptionRelayCoverageState.complete,
+          );
+        },
+      );
+
+      for (final hints in [
+        <String>[],
+        ['more'],
+        ['finish'],
+      ]) {
+        test(
+          'unknown limit with hints $hints classifies independently',
+          () async {
+            final relay = _Relay('wss://a.example');
+            await nostr.relayPool.add(relay);
+            final id = subscribe();
+            await pumpEventQueue();
+            await relay.deliver(['EVENT', id, _event(100)]);
+            await relay.deliver(['EOSE', id, hints]);
+            expect(
+              coverage.last.relays[relay.url]!.state,
+              hints.contains('finish')
+                  ? SubscriptionRelayCoverageState.complete
+                  : SubscriptionRelayCoverageState.possiblyCapped,
+            );
+            expect(coverage.last.deliveredEventCount, 1);
+          },
+        );
+      }
+    });
 
     test('ends once every connected relay has answered, ignoring a relay '
         'that never connected', () async {

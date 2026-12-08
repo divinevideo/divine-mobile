@@ -206,6 +206,56 @@ int _newestFirst(_Held a, _Held b) {
 }
 
 void main() {
+  group('public page saturation evidence', () {
+    test(
+      'a capped relay above the cursor ends without saturation evidence',
+      () {
+        final inconsistent =
+            _afterSettledPage(100, [_relay(_first, oldest: 101, capped: true)])
+                as EndPagedRead;
+        expect(inconsistent.isComplete, isFalse);
+        expect(inconsistent.saturatedAt, isNull);
+      },
+    );
+
+    test(
+      'inconsistent capped relay prevents saturation regardless of relay order',
+      () {
+        for (final summaries in [
+          [
+            _relay(_first, oldest: 100, capped: true),
+            _relay(_second, oldest: 101, capped: true),
+          ],
+          [
+            _relay(_second, oldest: 101, capped: true),
+            _relay(_first, oldest: 100, capped: true),
+          ],
+        ]) {
+          final inconsistent =
+              _afterSettledPage(100, summaries) as EndPagedRead;
+          expect(inconsistent.isComplete, isFalse);
+          expect(inconsistent.saturatedAt, isNull);
+        }
+      },
+    );
+
+    test('marks only a settled capped cursor second as saturated', () {
+      final saturated =
+          _afterSettledPage(100, [_relay(_first, oldest: 100, capped: true)])
+              as EndPagedRead;
+      expect(saturated.isComplete, isFalse);
+      expect(saturated.saturatedAt, 100);
+      final refused =
+          _afterSettledPage(
+                100,
+                [_relay(_first, oldest: 100, capped: true)],
+                cappedWithoutEvents: [_second],
+              )
+              as EndPagedRead;
+      expect(refused.saturatedAt, isNull);
+    });
+  });
+
   group('nextPagedReadStep', () {
     group('on a page that did not settle', () {
       test('ends the walk incomplete', () {

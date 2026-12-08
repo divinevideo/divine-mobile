@@ -40,12 +40,27 @@ class _MockNostrClient extends Mock implements NostrClient {
     Duration? silentRelayTimeout,
     int? maxCollectedEvents,
     int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
   }) async {
     final old = await queryEventsDetailed(
       filters,
       requireAllRelaysSettled: requireAllRelaysSettled,
     );
+    final capped = old.events.length >= (filters.single.limit ?? 500);
     return QueryResult(
+      relays: [
+        if (old.events.isNotEmpty)
+          QueryRelaySummary(
+            url: 'wss://relay.example',
+            oldestCreatedAt: old.events
+                .map((e) => e.createdAt)
+                .reduce((a, b) => a < b ? a : b),
+            capped: capped,
+          ),
+      ],
+      sentTo: old.noRelays ? const [] : const ['wss://relay.example'],
+      confirmedExhaustive: !old.noRelays && !old.timedOut && !capped,
+      possiblyCapped: capped,
       events: old.events,
       endedBy: old.noRelays
           ? QueryEnd.noRelay
@@ -149,6 +164,7 @@ void main() {
         onEose: any(named: 'onEose'),
         onStoredEventsStart: any(named: 'onStoredEventsStart'),
         onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+        onCoverageChanged: any(named: 'onCoverageChanged'),
       ),
     ).thenAnswer((_) => defaultTail.stream);
     service = ModerationLabelService(
@@ -191,6 +207,14 @@ void main() {
     );
 
     test('uses the injected moderation pubkey resolver', () async {
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+      );
       final service = buildService(
         canQueryRelays: true,
         pubkeyResolver: ModerationPubkeyResolver(
@@ -1097,6 +1121,7 @@ void main() {
               onEose: any(named: 'onEose'),
               onStoredEventsStart: any(named: 'onStoredEventsStart'),
               onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+              onCoverageChanged: any(named: 'onCoverageChanged'),
             ),
           ).thenAnswer((call) {
             tails.addAll(
@@ -1186,6 +1211,7 @@ void main() {
               onEose: any(named: 'onEose'),
               onStoredEventsStart: any(named: 'onStoredEventsStart'),
               onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+              onCoverageChanged: any(named: 'onCoverageChanged'),
             ),
           ).thenAnswer((invocation) {
             final filters =
@@ -2490,6 +2516,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) {
           late final StreamController<Event> tail;
@@ -2525,6 +2552,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).captured;
         expect(captured, hasLength(1));
@@ -2554,6 +2582,7 @@ void main() {
           onEose: any(named: 'onEose'),
           onStoredEventsStart: any(named: 'onStoredEventsStart'),
           onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) {
         late final StreamController<Event> tail;
@@ -2585,6 +2614,7 @@ void main() {
           onEose: any(named: 'onEose'),
           onStoredEventsStart: any(named: 'onStoredEventsStart'),
           onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).captured;
       final lastFilter = (captured.last as List<Filter>).single;
@@ -2639,6 +2669,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2673,6 +2704,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2702,6 +2734,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2752,6 +2785,7 @@ void main() {
           onEose: any(named: 'onEose'),
           onStoredEventsStart: any(named: 'onStoredEventsStart'),
           onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => tail.stream);
 
@@ -2807,6 +2841,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -2850,6 +2885,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) {
           calls++;
@@ -2910,6 +2946,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) {
           calls++;
@@ -2962,6 +2999,7 @@ void main() {
           onEose: any(named: 'onEose'),
           onStoredEventsStart: any(named: 'onStoredEventsStart'),
           onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => tail.stream);
 
@@ -3006,6 +3044,7 @@ void main() {
             onEose: any(named: 'onEose'),
             onStoredEventsStart: any(named: 'onStoredEventsStart'),
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
           ),
         ).thenAnswer((_) => tail.stream);
 
@@ -3053,6 +3092,17 @@ void main() {
   // moderation-key refresh still waiting on its lookup saves the labeler
   // subscriptions directly, and must not write the next account's keys.
   group('account switch (#8313)', () {
+    setUp(() {
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+      );
+    });
+
     ModerationLabelService outgoingWithLookup(Nip05PubkeyLookup lookup) =>
         ModerationLabelService(
           nostrClient: mockNostrClient,

@@ -1,5 +1,7 @@
 // ABOUTME: Typed labels and metadata shared by moderation readers.
 
+import 'dart:convert';
+
 /// A content-warning label applied by a labeler to a target event or pubkey.
 class ModerationLabel {
   const ModerationLabel({
@@ -12,6 +14,29 @@ class ModerationLabel {
     this.source,
     this.isVerified = false,
   });
+
+  /// Whether two rows describe the same warning, independent of event replay.
+  bool hasSameWarningAs(ModerationLabel other) =>
+      (
+        labelerPubkey,
+        labelValue,
+        targetEventId,
+        targetAddressableId,
+        targetPubkey,
+        confidence,
+        source,
+        isVerified,
+      ) ==
+      (
+        other.labelerPubkey,
+        other.labelValue,
+        other.targetEventId,
+        other.targetAddressableId,
+        other.targetPubkey,
+        other.confidence,
+        other.source,
+        other.isVerified,
+      );
 
   /// Pubkey of the labeler who applied this label.
   final String labelerPubkey;
@@ -64,6 +89,20 @@ class ModerationLabelMetadata {
     this.isVerified = false,
   });
 
+  /// Parses optional NIP-32 metadata, ignoring malformed metadata as before.
+  static ModerationLabelMetadata? tryParse(String json) {
+    try {
+      final data = jsonDecode(json) as Map<String, dynamic>;
+      return ModerationLabelMetadata(
+        confidence: (data['confidence'] as num?)?.toDouble(),
+        source: data['source'] as String?,
+        isVerified: data['verified'] as bool? ?? false,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   final double? confidence;
   final String? source;
   final bool isVerified;
@@ -79,6 +118,20 @@ class PendingModerationLabel {
   final String value;
   final String? namespace;
   final ModerationLabelMetadata? metadata;
+
+  static String? normalizeNamespace(String value) {
+    final normalized = value.trim().toLowerCase();
+    return normalized.isEmpty ? null : normalized;
+  }
+
+  bool isContentWarning(Set<String> namespaces) {
+    const warning = 'content-warning';
+    if (namespace == warning) return true;
+    // An unmarked label is only unambiguous with one warning namespace.
+    return namespace == null &&
+        namespaces.length == 1 &&
+        namespaces.single == warning;
+  }
 
   ModerationLabel toModerationLabel({
     required String labelerPubkey,

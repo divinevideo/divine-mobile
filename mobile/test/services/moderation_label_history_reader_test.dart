@@ -1,9 +1,15 @@
-// ABOUTME: Tests history coverage with explicit network cap evidence.
-// ABOUTME: A full timestamp bucket preserves partial warnings but never proves completeness.
+// ABOUTME: Tests history coverage with explicit per-relay network evidence.
+// ABOUTME: Unreachable timestamp buckets preserve warnings without enabling previews.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/services/moderation_label_history_reader.dart';
+
+const _relayA = 'wss://a.example';
+const _relayB = 'wss://b.example';
+const _relayC = 'wss://c.example';
 
 class _Event extends Fake implements Event {
   _Event(this.id, this.createdAt);
@@ -13,21 +19,191 @@ class _Event extends Fake implements Event {
   final int createdAt;
 }
 
+QueryRelaySummary _summary(
+  String url,
+  List<Event> events, {
+  bool capped = false,
+}) => QueryRelaySummary(
+  url: url,
+  oldestCreatedAt: events
+      .map((event) => event.createdAt)
+      .reduce(
+        (a, b) => a < b ? a : b,
+      ),
+  capped: capped,
+);
+
+QueryResult _page(
+  List<Event> events, {
+  bool capped = false,
+  bool finish = false,
+  List<QueryRelaySummary>? relays,
+  List<String> sentTo = const [_relayA],
+  List<String> cappedWithoutEvents = const [],
+  int unsent = 0,
+  int unanswered = 0,
+  int? answered,
+  Map<String, String> refused = const {},
+}) => QueryResult(
+  events: events,
+  endedBy: QueryEnd.complete,
+  answeredNetworkRelayCount: answered ?? sentTo.length,
+  unsentNetworkRelayCount: unsent,
+  unansweredRelayCount: unanswered,
+  closedRelayReasons: refused,
+  possiblyCapped: capped,
+  confirmedExhaustive: finish,
+  relays:
+      relays ??
+      [if (events.isNotEmpty) _summary(_relayA, events, capped: capped)],
+  sentTo: sentTo,
+  cappedWithoutEvents: cappedWithoutEvents,
+);
+
 void main() {
   group('ModerationLabelHistoryReader.read', () {
     final pubkey = '11' * 32;
-    QueryResult page(List<Event> events, {bool capped = false}) => QueryResult(
-      events: events,
-      endedBy: QueryEnd.complete,
-      answeredNetworkRelayCount: 1,
-      possiblyCapped: capped,
-    );
+
+    test('a slower relay cannot skip a capped relay history', () async {
+      final recent = [
+        for (final timestamp in [110, 109, 108, 107, 106])
+          _Event(timestamp.toRadixString(16).padLeft(64, '0'), timestamp),
+      ];
+      final old = _Event('ff' * 32, 50);
+      final cursors = <int?>[];
+      final reader = ModerationLabelHistoryReader(
+        pageSize: 500,
+        maxPages: 10,
+        budget: const Duration(seconds: 5),
+        readPage: (filters) async {
+          final until = filters.single.until;
+          cursors.add(until);
+          final fromRecent = recent
+              .where((event) => until == null || event.createdAt <= until)
+              .take(2)
+              .toList();
+          final fromOld = [if (until == null || old.createdAt <= until) old];
+          final capped = fromRecent.length == 2;
+          return _page(
+            [...fromRecent, ...fromOld],
+            capped: capped,
+            sentTo: [_relayA, _relayB],
+            relays: [
+              if (fromRecent.isNotEmpty)
+                _summary(_relayA, fromRecent, capped: capped),
+              if (fromOld.isNotEmpty) _summary(_relayB, fromOld),
+            ],
+          );
+        },
+      );
+      final result = await reader.read(pubkey, isCurrent: () => true);
+      expect(cursors, [null, 109, 108, 107, 106, 105, 50, 49]);
+      expect(result.events, containsAll([...recent, old]));
+      expect(result.events, hasLength(6));
+      expect(result.coveredRelays, {_relayA, _relayB});
+      expect(result.stop, LabelerHistoryStop.complete);
+      expect(result.completeForPreview, isTrue);
+    });
+
+    test('an ignored cursor retains warnings and stops incomplete', () async {
+      final newer = _Event('aa' * 32, 100);
+      final boundary = _Event('bb' * 32, 90);
+      final cursors = <int?>[];
+      final reader = ModerationLabelHistoryReader(
+        pageSize: 2,
+        maxPages: 10,
+        budget: const Duration(seconds: 5),
+        readPage: (filters) async {
+          cursors.add(filters.single.until);
+          return _page([newer, boundary], capped: true);
+        },
+      );
+      final result = await reader.read(pubkey, isCurrent: () => true);
+      expect(cursors, [null, 90]);
+      expect(result.events, [newer, boundary]);
+      expect(result.coveredRelays, isEmpty);
+      expect(result.stop, LabelerHistoryStop.incomplete);
+    });
+
     test(
-      'a relay cap smaller than the requested page is not a short-page proof',
+      'cached timestamps cannot pull the network cursor backwards',
+      () async {
+        final a = _Event('aa' * 32, 110);
+        final b = _Event('bb' * 32, 109);
+        final cached = _Event('cc' * 32, 1);
+        final cursors = <int?>[];
+        final reader = ModerationLabelHistoryReader(
+          pageSize: 500,
+          maxPages: 10,
+          budget: const Duration(seconds: 5),
+          readPage: (filters) async {
+            cursors.add(filters.single.until);
+            return filters.single.until == null
+                ? _page(
+                    [a, b, cached],
+                    capped: true,
+                    relays: [
+                      _summary(_relayA, [a, b], capped: true),
+                    ],
+                  )
+                : _page([cached], finish: true, relays: []);
+          },
+        );
+        final result = await reader.read(pubkey, isCurrent: () => true);
+        expect(cursors, [null, 109]);
+        expect(result.events, [a, b, cached]);
+        expect(result.stop, LabelerHistoryStop.complete);
+        expect(result.completeForPreview, isTrue);
+      },
+    );
+
+    test(
+      'a capped timestamp bucket keeps older warnings and a preview gap',
+      () async {
+        final a = _Event('aa' * 32, 110);
+        final b = _Event('bb' * 32, 110);
+        final old = _Event('cc' * 32, 50);
+        final cursors = <int?>[];
+        final reader = ModerationLabelHistoryReader(
+          pageSize: 500,
+          maxPages: 10,
+          budget: const Duration(seconds: 5),
+          readPage: (filters) async {
+            final until = filters.single.until;
+            cursors.add(until);
+            return until == 109
+                ? _page(
+                    [old],
+                    finish: true,
+                    sentTo: [_relayA, _relayB],
+                    relays: [
+                      _summary(_relayB, [old]),
+                    ],
+                  )
+                : _page(
+                    [a, b, old],
+                    capped: true,
+                    sentTo: [_relayA, _relayB],
+                    relays: [
+                      _summary(_relayA, [a, b], capped: true),
+                      _summary(_relayB, [old]),
+                    ],
+                  );
+          },
+        );
+        final result = await reader.read(pubkey, isCurrent: () => true);
+        expect(cursors, [null, 110, 109]);
+        expect(result.events, [a, b, old]);
+        expect(result.stop, LabelerHistoryStop.complete);
+        expect(result.completeForPreview, isFalse);
+      },
+    );
+
+    test(
+      'a short EOSE page repeats its boundary before proving exhaustion',
       () async {
         final a = _Event('aa' * 32, 3);
         final b = _Event('bb' * 32, 2);
-        final c = _Event('cc' * 32, 1);
         final cursors = <int?>[];
         final reader = ModerationLabelHistoryReader(
           pageSize: 500,
@@ -37,72 +213,22 @@ void main() {
             final until = filters.single.until;
             cursors.add(until);
             return until == null
-                ? page([a, b], capped: true)
+                ? _page([a, b])
                 : until == 2
-                ? page([b, c], capped: true)
-                : page([c]);
+                ? _page([b])
+                : _page([]);
           },
         );
         final result = await reader.read(pubkey, isCurrent: () => true);
         expect(cursors, [null, 2, 1]);
-        expect(result.events.map((e) => e.id), [a.id, b.id, c.id]);
+        expect(result.events, [a, b]);
         expect(result.stop, LabelerHistoryStop.complete);
         expect(result.completeForPreview, isTrue);
       },
     );
-    test(
-      'an unpageable second keeps partial warnings and records the gap',
-      () async {
-        final a = _Event('aa' * 32, 2);
-        final b = _Event('bb' * 32, 2);
-        final c = _Event('cc' * 32, 1);
-        final reader = ModerationLabelHistoryReader(
-          pageSize: 2,
-          maxPages: 10,
-          budget: const Duration(seconds: 5),
-          readPage: (filters) async =>
-              filters.single.until == 1 ? page([c]) : page([a, b]),
-        );
-        final result = await reader.read(pubkey, isCurrent: () => true);
-        expect(result.events, [a, b, c]);
-        expect(result.stop, LabelerHistoryStop.complete);
-        expect(result.completeForPreview, isFalse);
-      },
-    );
-    test('a full exhaustive page still pages, because the client trims merged '
-        'results to the filter limit', () async {
-      final a = _Event('aa' * 32, 3);
-      final b = _Event('bb' * 32, 2);
-      final c = _Event('cc' * 32, 1);
-      final cursors = <int?>[];
-      QueryResult exhaustive(List<Event> events) => QueryResult(
-        events: events,
-        endedBy: QueryEnd.complete,
-        answeredNetworkRelayCount: 1,
-        confirmedExhaustive: true,
-      );
-      final reader = ModerationLabelHistoryReader(
-        pageSize: 2,
-        maxPages: 10,
-        budget: const Duration(seconds: 5),
-        readPage: (filters) async {
-          final until = filters.single.until;
-          cursors.add(until);
-          return until == null
-              ? exhaustive([a, b])
-              : until == 2
-              ? exhaustive([b, c])
-              : exhaustive([c]);
-        },
-      );
-      final result = await reader.read(pubkey, isCurrent: () => true);
-      expect(cursors, [null, 2, 1]);
-      expect(result.events.map((e) => e.id), [a.id, b.id, c.id]);
-      expect(result.stop, LabelerHistoryStop.complete);
-      expect(result.completeForPreview, isTrue);
-    });
 
-    test('an exhaustive short page ends the history', () async {
+    test('an explicit finish ends even a full preserved page', () async {
+      final events = [_Event('aa' * 32, 2), _Event('bb' * 32, 1)];
       var reads = 0;
       final reader = ModerationLabelHistoryReader(
         pageSize: 2,
@@ -110,45 +236,149 @@ void main() {
         budget: const Duration(seconds: 5),
         readPage: (_) async {
           reads++;
-          return QueryResult(
-            events: [_Event('aa' * 32, 2)],
-            endedBy: QueryEnd.complete,
-            answeredNetworkRelayCount: 1,
-            confirmedExhaustive: true,
-          );
+          return _page(events, finish: true);
         },
       );
       final result = await reader.read(pubkey, isCurrent: () => true);
       expect(reads, 1);
+      expect(result.events, events);
       expect(result.stop, LabelerHistoryStop.complete);
       expect(result.completeForPreview, isTrue);
     });
 
     test(
-      'a silent, unsent or capped-empty relay never establishes empty history',
+      'missing network evidence cannot establish history completeness',
       () async {
-        for (final result in [
-          const QueryResult(events: [], endedBy: QueryEnd.deadline),
-          const QueryResult(
-            events: [],
+        final cached = _Event('aa' * 32, 1);
+        final outcomes = [
+          QueryResult(events: [cached], endedBy: QueryEnd.deadline),
+          QueryResult(
+            events: [cached],
             endedBy: QueryEnd.complete,
             answeredNetworkRelayCount: 1,
-            unsentNetworkRelayCount: 1,
+            confirmedExhaustive: true,
           ),
-          page([], capped: true),
-        ]) {
+          _page([cached], finish: true, unsent: 1),
+          _page([cached], finish: true, unanswered: 1),
+          _page([cached], finish: true, answered: 0),
+          _page([cached], finish: true, refused: {_relayB: 'blocked'}),
+          _page(
+            [cached],
+            finish: true,
+            capped: true,
+            cappedWithoutEvents: [_relayB],
+          ),
+          _page([], capped: true, relays: []),
+        ];
+        for (final outcome in outcomes) {
           final reader = ModerationLabelHistoryReader(
             pageSize: 2,
             maxPages: 10,
             budget: const Duration(seconds: 5),
-            readPage: (_) async => result,
+            readPage: (_) async => outcome,
           );
-          expect(
-            (await reader.read(pubkey, isCurrent: () => true)).stop,
-            LabelerHistoryStop.incomplete,
-          );
+          final result = await reader.read(pubkey, isCurrent: () => true);
+          expect(result.stop, LabelerHistoryStop.incomplete);
+          expect(result.coveredRelays, isEmpty);
+          expect(result.events, outcome.events);
         }
       },
     );
+
+    test(
+      'later relay coverage gaps do not skip timestamps or mark loaded',
+      () async {
+        final a = _Event('aa' * 32, 110);
+        final b = _Event('bb' * 32, 110);
+        final outcomes = [
+          _page([a, b], capped: true, unsent: 1),
+          _page([a, b], capped: true, refused: {_relayB: 'restricted'}),
+          _page([a, b], capped: true, sentTo: [_relayB]),
+          _page([a, b], capped: true, sentTo: [_relayA, _relayB, _relayC]),
+          _page(
+            [a, b],
+            capped: true,
+            cappedWithoutEvents: [_relayB],
+          ),
+        ];
+        for (final outcome in outcomes) {
+          final cursors = <int?>[];
+          final reader = ModerationLabelHistoryReader(
+            pageSize: 2,
+            maxPages: 10,
+            budget: const Duration(seconds: 5),
+            readPage: (filters) async {
+              cursors.add(filters.single.until);
+              return filters.single.until == null
+                  ? _page(
+                      [a, b],
+                      capped: true,
+                      sentTo: [_relayA, _relayB],
+                    )
+                  : outcome;
+            },
+          );
+          final result = await reader.read(pubkey, isCurrent: () => true);
+          expect(cursors, [null, 110]);
+          expect(result.events, [a, b]);
+          expect(result.stop, LabelerHistoryStop.incomplete);
+          expect(result.coveredRelays, isEmpty);
+          // A relay participation failure is retryable, never a license to skip
+          // the boundary as though saturation were the only coverage gap.
+          expect(result.completeForPreview, isTrue);
+        }
+      },
+    );
+
+    test(
+      'cancellation stops between pages while retaining received warnings',
+      () async {
+        final event = _Event('aa' * 32, 2);
+        final pending = Completer<QueryResult>();
+        var current = true;
+        var reads = 0;
+        final reader = ModerationLabelHistoryReader(
+          pageSize: 2,
+          maxPages: 10,
+          budget: const Duration(seconds: 5),
+          readPage: (_) {
+            reads++;
+            return pending.future;
+          },
+        );
+        final reading = reader.read(pubkey, isCurrent: () => current);
+        current = false;
+        pending.complete(_page([event], capped: true));
+        final result = await reading;
+        expect(reads, 1);
+        expect(result.events, [event]);
+        expect(result.stop, LabelerHistoryStop.cancelled);
+        expect(result.coveredRelays, isEmpty);
+      },
+    );
+
+    test('page and elapsed budgets keep history retryable', () async {
+      final event = _Event('aa' * 32, 2);
+      for (final config in [
+        (pages: 1, budget: const Duration(seconds: 5)),
+        (pages: 10, budget: Duration.zero),
+      ]) {
+        var reads = 0;
+        final reader = ModerationLabelHistoryReader(
+          pageSize: 2,
+          maxPages: config.pages,
+          budget: config.budget,
+          readPage: (_) async {
+            reads++;
+            return _page([event], capped: true);
+          },
+        );
+        final result = await reader.read(pubkey, isCurrent: () => true);
+        expect(reads, 1);
+        expect(result.events, [event]);
+        expect(result.stop, LabelerHistoryStop.incomplete);
+        expect(result.coveredRelays, isEmpty);
+      }
+    });
   });
 }

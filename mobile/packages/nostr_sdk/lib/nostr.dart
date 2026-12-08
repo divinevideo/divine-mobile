@@ -21,7 +21,7 @@ import 'relay/relay_type.dart';
 import 'relay/signature_verification_policy.dart';
 import 'relay/web_socket_connection_manager.dart';
 import 'signer/nostr_signer.dart';
-import 'src/relay/paged_read_cursor.dart';
+import 'relay/paged_read_cursor.dart';
 import 'subscription.dart';
 import 'utils/string_util.dart';
 
@@ -354,6 +354,7 @@ class Nostr {
     void Function(String reason)? onClosed,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     return _pool.subscribe(
       filters,
@@ -367,6 +368,7 @@ class Nostr {
       onClosed: onClosed,
       onStoredEventsStart: onStoredEventsStart,
       onStoredEventsEnd: onStoredEventsEnd,
+      onCoverageChanged: onCoverageChanged,
     );
   }
 
@@ -857,6 +859,7 @@ class Nostr {
         ),
       );
       final outcome = await ended.future;
+      final sentTo = endedAtDeadline ? null : (await fanout).sentTo;
       return (
         result: QueryResult(
           events: eventBox.all(),
@@ -866,6 +869,9 @@ class Nostr {
           unansweredRelayCount: outcome.unansweredRelayCount,
           rateLimitedRelayCount: outcome.rateLimitedRelayCount,
           closedRelayReasons: outcome.closedRelayReasons,
+          relays: outcome.relays,
+          cappedWithoutEvents: outcome.cappedWithoutEvents,
+          sentTo: sentTo,
           possiblyCapped: collectionLimited || outcome.possiblyCapped,
           hasCapEvidence: collectionLimited || outcome.hasCapEvidence,
           confirmedExhaustive:
@@ -876,7 +882,7 @@ class Nostr {
         cappedWithoutEvents: outcome.cappedWithoutEvents,
         // The pool completes a read only once its fan-out has finished, so
         // this does not wait on a relay.
-        sentTo: endedAtDeadline ? null : (await fanout).sentTo,
+        sentTo: sentTo,
       );
     } finally {
       deadlineTimer.cancel();

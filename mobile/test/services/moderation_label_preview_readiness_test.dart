@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -29,19 +30,38 @@ class _Client extends Mock implements NostrClient {
     Duration? silentRelayTimeout,
     int? maxCollectedEvents,
     int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
   }) async {
     final old = await queryEventsDetailed(
       filters,
       requireAllRelaysSettled: requireAllRelaysSettled,
     );
+    final capped = old.events.length >= (filters.single.limit ?? 500);
+    final queried = relayStatuses.keys.toList();
     return QueryResult(
+      relays: [
+        if (old.events.isNotEmpty)
+          for (final url in queried)
+            QueryRelaySummary(
+              url: url,
+              oldestCreatedAt: old.events
+                  .map((e) => e.createdAt)
+                  .reduce(
+                    (a, b) => a < b ? a : b,
+                  ),
+              capped: capped,
+            ),
+      ],
+      sentTo: old.noRelays ? const [] : queried,
+      confirmedExhaustive: !old.noRelays && !old.timedOut && !capped,
+      possiblyCapped: capped,
       events: old.events,
       endedBy: old.noRelays
           ? QueryEnd.noRelay
           : old.timedOut
           ? QueryEnd.deadline
           : QueryEnd.complete,
-      answeredNetworkRelayCount: old.noRelays ? 0 : 1,
+      answeredNetworkRelayCount: old.noRelays ? 0 : queried.length,
     );
   }
 }
@@ -74,11 +94,54 @@ void main() {
     late _Client client;
     late ModerationLabelService service;
     late List<StreamController<Event>> tails;
+    late List<List<Filter>> tailFilters;
+    late List<String?> requestedTailIds;
     late List<void Function()> eoses;
     late List<void Function()> starts;
     late List<void Function(StoredEventsEnd)> ends;
+    late List<void Function(StoredEventsEnd)> rawEnds;
+    late List<void Function(SubscriptionCoverage)?> coverageCallbacks;
     late StreamController<Map<String, RelayConnectionStatus>> statuses;
     Map<String, RelayConnectionStatus> statusValue = {};
+    var coverageGeneration = 1;
+    void reportCoverage({
+      Map<String, SubscriptionRelayCoverageState>? states,
+      int delivered = 0,
+      int? generation,
+    }) {
+      coverageCallbacks.last?.call(
+        SubscriptionCoverage(
+          deliveredEventCount: delivered,
+          relays:
+              (states ??
+                      {
+                        for (final url in statusValue.keys)
+                          url: SubscriptionRelayCoverageState.complete,
+                      })
+                  .map(
+                    (url, state) => MapEntry(
+                      url,
+                      SubscriptionRelayCoverage(
+                        connectionGeneration: generation ?? coverageGeneration,
+                        requestRevision: 0,
+                        state: state,
+                      ),
+                    ),
+                  ),
+        ),
+      );
+    }
+
+    ModerationLabelService buildService(SharedPreferences preferences) =>
+        ModerationLabelService(
+          nostrClient: client,
+          authService: _Auth(),
+          sharedPreferences: preferences,
+          pubkeyResolver: ModerationPubkeyResolver(
+            lookupPubkey: (_) async =>
+                ModerationLabelService.fallbackModerationPubkeyHex,
+          ),
+        );
     void completeTail() {
       eoses.last();
       ends.last(const StoredEventsEnd(deliveredEventCount: 0));
@@ -89,9 +152,14 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       client = _Client();
       tails = [];
+      tailFilters = [];
+      requestedTailIds = [];
       eoses = [];
       starts = [];
       ends = [];
+      rawEnds = [];
+      coverageCallbacks = [];
+      coverageGeneration = 1;
       statuses = StreamController<Map<String, RelayConnectionStatus>>.broadcast(
         sync: true,
       );
@@ -103,6 +171,7 @@ void main() {
       when(() => client.relayStatuses).thenAnswer((_) => statusValue);
       when(() => client.relayStatusStream).thenAnswer((_) => statuses.stream);
       when(() => client.connectedRelayCount).thenReturn(1);
+      when(() => client.retryDisconnectedRelays()).thenAnswer((_) async {});
       when(
         () => client.queryEventsDetailed(
           any(),
@@ -118,29 +187,57 @@ void main() {
           onEose: any(named: 'onEose'),
           onStoredEventsStart: any(named: 'onStoredEventsStart'),
           onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((call) {
+        tailFilters.add(call.positionalArguments.first as List<Filter>);
+        requestedTailIds.add(call.namedArguments[#subscriptionId] as String?);
         eoses.add(call.namedArguments[#onEose] as void Function());
-        starts.add(
-          call.namedArguments[#onStoredEventsStart] as void Function(),
+        final start =
+            call.namedArguments[#onStoredEventsStart] as void Function();
+        starts.add(() {
+          reportCoverage(
+            states: {
+              for (final url in statusValue.keys)
+                url: SubscriptionRelayCoverageState.pending,
+            },
+          );
+          start();
+        });
+        coverageCallbacks.add(
+          call.namedArguments[#onCoverageChanged]
+              as void Function(SubscriptionCoverage)?,
         );
-        ends.add(
-          call.namedArguments[#onStoredEventsEnd]
-              as void Function(StoredEventsEnd),
+        final end =
+            call.namedArguments[#onStoredEventsEnd]
+                as void Function(StoredEventsEnd);
+        rawEnds.add(end);
+        // This fixture reports independent coverage after the stored phase.
+        // rawEnds remains available to prove the old callback is insufficient.
+        ends.add((value) {
+          end(value);
+          reportCoverage(
+            delivered: value.deliveredEventCount,
+            states: {
+              for (final url in statusValue.keys)
+                url: value.possiblyCappedRelays.containsKey(url)
+                    ? SubscriptionRelayCoverageState.possiblyCapped
+                    : SubscriptionRelayCoverageState.complete,
+            },
+          );
+        });
+        final tail = StreamController<Event>(
+          onCancel: () {
+            // Keep cancellation acknowledgment in the requesting fake zone.
+            final cancelled = Completer<void>();
+            scheduleMicrotask(cancelled.complete);
+            return cancelled.future;
+          },
         );
-        final tail = StreamController<Event>.broadcast();
         tails.add(tail);
         return tail.stream;
       });
-      service = ModerationLabelService(
-        nostrClient: client,
-        authService: _Auth(),
-        sharedPreferences: await SharedPreferences.getInstance(),
-        pubkeyResolver: ModerationPubkeyResolver(
-          lookupPubkey: (_) async =>
-              ModerationLabelService.fallbackModerationPubkeyHex,
-        ),
-      );
+      service = buildService(await SharedPreferences.getInstance());
     });
     tearDown(() async {
       service.dispose();
@@ -149,12 +246,292 @@ void main() {
         await tail.close();
       }
     });
-    test('initial EOSE alone cannot attest complete stored events', () async {
+    test(
+      'the shared mirror retains warnings beyond 500 stored events',
+      () async {
+        await service.initialize();
+        final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+        final labels = List.generate(
+          501,
+          (index) => _Label(
+            eventId: index.toRadixString(16).padLeft(64, '0'),
+            stamp: now + 500 - index,
+            value: index == 500 ? 'nudity' : 'spoiler',
+          ),
+        );
+        final limit = tailFilters.single.single.limit;
+        labels.take(limit ?? labels.length).forEach(tails.single.add);
+        await pumpEventQueue();
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue),
+          contains('nudity'),
+        );
+        expect(limit, isNull);
+      },
+    );
+    test('rebuilt tails delegate fresh wire identities to the SDK', () async {
+      await service.initialize();
+      expect(requestedTailIds.single, isNull);
+    });
+    test('legacy stored callbacks cannot attest relay coverage', () async {
       await service.initialize();
       eoses.last();
+      rawEnds.last(const StoredEventsEnd(deliveredEventCount: 0));
       expect(service.previewLabelsReady(), isFalse);
-      ends.last(const StoredEventsEnd(deliveredEventCount: 0));
+      reportCoverage();
       expect(service.previewLabelsReady(), isTrue);
+    });
+    test('a refused required relay never counts as covered', () async {
+      statusValue['wss://other.example'] = RelayConnectionStatus.connected(
+        'wss://other.example',
+      );
+      await service.initialize();
+      eoses.last();
+      rawEnds.last(const StoredEventsEnd(deliveredEventCount: 0));
+      reportCoverage(
+        states: {
+          'wss://relay.example': SubscriptionRelayCoverageState.complete,
+          'wss://other.example': SubscriptionRelayCoverageState.closed,
+        },
+      );
+      expect(service.previewLabelsReady(), isFalse);
+    });
+    test('a late relay refusal retires ready previews', () async {
+      await service.initialize();
+      completeTail();
+      expect(service.previewLabelsReady(), isTrue);
+      reportCoverage(
+        states: {
+          'wss://relay.example': SubscriptionRelayCoverageState.closed,
+        },
+      );
+      expect(service.previewLabelsReady(), isFalse);
+    });
+    test('an empty reconnect EOSE restores complete coverage', () async {
+      await service.initialize();
+      completeTail();
+      expect(service.previewLabelsReady(), isTrue);
+      statusValue = {
+        'wss://relay.example': RelayConnectionStatus.disconnected(
+          'wss://relay.example',
+        ),
+      };
+      statuses.add(statusValue);
+      expect(service.previewLabelsReady(), isFalse);
+      reportCoverage(
+        states: {
+          'wss://relay.example': SubscriptionRelayCoverageState.pending,
+        },
+        generation: 2,
+      );
+      statusValue = {
+        'wss://relay.example': RelayConnectionStatus.connected(
+          'wss://relay.example',
+        ),
+      };
+      statuses.add(statusValue);
+      expect(service.previewLabelsReady(), isFalse);
+      eoses.last();
+      reportCoverage(generation: 2);
+      expect(service.previewLabelsReady(), isTrue);
+    });
+    test(
+      'lagging socket status cannot retire a newer completed request',
+      () async {
+        await service.initialize();
+        completeTail();
+        expect(service.previewLabelsReady(), isTrue);
+        reportCoverage(
+          states: {
+            'wss://relay.example': SubscriptionRelayCoverageState.pending,
+          },
+          generation: 2,
+        );
+        reportCoverage(generation: 2);
+        statuses.add({
+          'wss://relay.example': RelayConnectionStatus.disconnected(
+            'wss://relay.example',
+          ),
+        });
+        expect(service.previewLabelsReady(), isFalse);
+        statuses.add(statusValue);
+        expect(service.previewLabelsReady(), isTrue);
+      },
+    );
+    test('coverage waits until queued labels have applied', () async {
+      await service.initialize();
+      reportCoverage(delivered: 1);
+      expect(service.previewLabelsReady(), isFalse);
+      tails.last.add(_Label());
+      await pumpEventQueue();
+      expect(service.getContentWarnings('cd' * 32), isNotEmpty);
+      expect(service.previewLabelsReady(), isTrue);
+    });
+    test('expired replay automatically reloads history without dropping known warnings', () async {
+      service.dispose();
+      final preferences = await SharedPreferences.getInstance();
+      fakeAsync((async) {
+        service = buildService(preferences);
+        final pending =
+            <Completer<({List<Event> events, bool timedOut, bool noRelays})>>[];
+        var initial = true;
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((_) {
+          if (initial) {
+            initial = false;
+            return Future.value((
+              events: <Event>[],
+              timedOut: false,
+              noRelays: false,
+            ));
+          }
+          final page =
+              Completer<({List<Event> events, bool timedOut, bool noRelays})>();
+          pending.add(page);
+          return page.future;
+        });
+        unawaited(service.initialize());
+        async.flushMicrotasks();
+        completeTail();
+        expect(service.previewLabelsReady(), isTrue);
+        final start = clock.now().millisecondsSinceEpoch ~/ 1000;
+        final first = _Label(
+          eventId: '11' * 32,
+          stamp: start + 600,
+          value: 'spoiler',
+        );
+        final older = _Label(
+          eventId: '22' * 32,
+          stamp: start + 60,
+          value: 'nudity',
+        );
+        final extra = _Label(
+          eventId: '33' * 32,
+          stamp: start + 90,
+          value: 'violence',
+        );
+        starts.last();
+        tails.last.add(first);
+        async.flushMicrotasks();
+        async.elapse(
+          ModerationLabelService.defaultTailReplayMaxDuration +
+              const Duration(seconds: 1),
+        );
+        tails.last.add(older);
+        ends.last(const StoredEventsEnd(deliveredEventCount: 2));
+        async.flushMicrotasks();
+        expect(service.previewLabelsReady(), isFalse);
+        async.elapse(const Duration(seconds: 2));
+        async.flushMicrotasks();
+        expect(pending, hasLength(1));
+        pending.single.complete((
+          events: <Event>[extra],
+          timedOut: true,
+          noRelays: false,
+        ));
+        async.flushMicrotasks();
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue),
+          containsAll(['spoiler', 'nudity', 'violence']),
+        );
+        expect(service.previewLabelsReady(), isFalse);
+        async.elapse(const Duration(seconds: 4));
+        async.flushMicrotasks();
+        expect(pending, hasLength(2));
+        pending.last.complete((
+          events: <Event>[first, older, extra],
+          timedOut: false,
+          noRelays: false,
+        ));
+        async.flushMicrotasks();
+        async.elapse(Duration.zero);
+        async.flushMicrotasks();
+        expect(tails, hasLength(2));
+        final replay = [first, older, extra]
+            .where((event) => event.createdAt >= tailFilters.last.single.since!)
+            .toList();
+        replay.forEach(tails.last.add);
+        ends.last(StoredEventsEnd(deliveredEventCount: replay.length));
+        async.flushMicrotasks();
+        expect(service.getContentWarnings('cd' * 32), hasLength(3));
+        expect(service.previewLabelsReady(), isTrue);
+      });
+    });
+    test(
+      'a newly required relay needs its full history before previews recover',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences);
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return (events: <Event>[], timedOut: false, noRelays: false);
+          });
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          completeTail();
+          expect(service.previewLabelsReady(), isTrue);
+          expect(reads, 1);
+          statusValue['wss://other.example'] = RelayConnectionStatus.connected(
+            'wss://other.example',
+          );
+          statuses.add(statusValue);
+          reportCoverage();
+          expect(service.previewLabelsReady(), isFalse);
+          async.elapse(const Duration(seconds: 2));
+          async.flushMicrotasks();
+          expect(reads, 2);
+          completeTail();
+          expect(service.previewLabelsReady(), isTrue);
+        });
+      },
+    );
+    test('a silent replay reaches its deadline and refreshes without another event', () async {
+      service.dispose();
+      final preferences = await SharedPreferences.getInstance();
+      fakeAsync((async) {
+        service = buildService(preferences);
+        var reads = 0;
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((_) async {
+          reads++;
+          return (events: <Event>[], timedOut: false, noRelays: false);
+        });
+        unawaited(service.initialize());
+        async.flushMicrotasks();
+        completeTail();
+        expect(reads, 1);
+        expect(service.previewLabelsReady(), isTrue);
+        starts.last();
+        expect(service.previewLabelsReady(), isFalse);
+        async.elapse(
+          ModerationLabelService.defaultTailReplayMaxDuration +
+              const Duration(seconds: 2),
+        );
+        async.flushMicrotasks();
+        expect(reads, 2);
+        completeTail();
+        expect(service.previewLabelsReady(), isTrue);
+      });
     });
     test('a saturated historical second remains preview-incomplete', () async {
       final page = List<Event>.generate(
@@ -223,8 +600,14 @@ void main() {
             ),
           });
           expect(service.previewLabelsReady(), isFalse);
-          ends.last(const StoredEventsEnd(deliveredEventCount: 0));
+          rawEnds.last(const StoredEventsEnd(deliveredEventCount: 0));
           expect(service.previewLabelsReady(), isFalse);
+          coverageGeneration = 2;
+          reportCoverage(
+            states: {
+              'wss://relay.example': SubscriptionRelayCoverageState.pending,
+            },
+          );
           statuses.add(statusValue);
           expect(service.previewLabelsReady(), isFalse);
           final start = testTime.millisecondsSinceEpoch ~/ 1000;

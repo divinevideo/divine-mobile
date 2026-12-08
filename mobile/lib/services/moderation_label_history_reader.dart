@@ -3,6 +3,7 @@
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:nostr_sdk/relay/paged_read_cursor.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/constants/nostr_event_kinds.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -11,6 +12,8 @@ enum LabelerHistoryStop { complete, incomplete, cancelled }
 
 typedef LabelerHistoryResult = ({
   List<Event> events,
+  // The first page's network cohort, retained only after a completed walk.
+  Set<String> coveredRelays,
   bool completeForPreview,
   bool timedOut,
   bool noRelays,
@@ -37,6 +40,8 @@ class ModerationLabelHistoryReader {
     final collected = <Event>[];
     final seenIds = <String>{};
     int? until;
+    List<String>? firstSentTo;
+    var previousRelays = <QueryRelaySummary>[];
     var pages = 0;
     var completeForPreview = true;
     final elapsed = Stopwatch()..start();
@@ -48,6 +53,7 @@ class ModerationLabelHistoryReader {
       if (!isCurrent()) {
         return (
           events: collected,
+          coveredRelays: <String>{},
           completeForPreview: completeForPreview,
           timedOut: false,
           noRelays: false,
@@ -69,6 +75,7 @@ class ModerationLabelHistoryReader {
         );
         return (
           events: collected,
+          coveredRelays: <String>{},
           completeForPreview: completeForPreview,
           timedOut: false,
           noRelays: false,
@@ -91,6 +98,7 @@ class ModerationLabelHistoryReader {
         );
         return (
           events: collected,
+          coveredRelays: <String>{},
           completeForPreview: completeForPreview,
           timedOut: false,
           noRelays: false,
@@ -109,121 +117,86 @@ class ModerationLabelHistoryReader {
         ),
       ]);
 
-      final page = result.events;
+      // Cached warnings remain useful even when network coverage is partial.
+      // Only the pool's per-relay summaries may determine the network cursor.
+      for (final event in result.events) {
+        if (seenIds.add(event.id)) collected.add(event);
+      }
+
+      final sentTo = result.sentTo;
+      final ignoredCursor =
+          until != null &&
+          result.events.any((event) => event.createdAt > until!);
       final incomplete =
+          ignoredCursor ||
           !result.isComplete ||
           result.unsentNetworkRelayCount > 0 ||
           result.unansweredRelayCount > 0 ||
-          result.answeredNetworkRelayCount == 0;
-      // An incomplete page cannot promise there is more history; treat it as
-      // terminal (below) rather than a full page to page past.
-      // A full page is never proof of the end: the client trims merged relay
-      // and cache rows to the filter limit while keeping the relays' own
-      // exhaustive flag.
-      final morePossible =
-          !incomplete &&
-          (page.length >= _labelerHistoryPageSize ||
-              (!result.confirmedExhaustive && result.possiblyCapped));
-
-      // Collect this page's events — even an incomplete one, whose events carry
-      // cached rows still worth applying (matching the pre-paging behaviour of
-      // applying `result.events` regardless of `timedOut` / `noRelays`). The
-      // single-page common case never inspects event ids: dedup only matters
-      // once a second page can re-return the inclusive `until` boundary event.
-      var newThisPage = 0;
-      for (final event in page) {
-        if (seenIds.isEmpty && !morePossible) {
-          collected.add(event);
-          continue;
-        }
-        if (seenIds.add(event.id)) {
-          collected.add(event);
-          newThisPage++;
-        }
-      }
-
-      // A page nobody fully answered ends the walk. Hand back what we have so
-      // the caller applies it (cached rows are still worth showing) and retries.
+          result.answeredNetworkRelayCount == 0 ||
+          result.rateLimitedRelayCount > 0 ||
+          result.closedRelayReasons.isNotEmpty ||
+          sentTo == null ||
+          sentTo.isEmpty;
       if (incomplete) {
         return (
           events: collected,
+          coveredRelays: <String>{},
           completeForPreview: completeForPreview,
           timedOut: result.endedBy != QueryEnd.noRelay,
           noRelays: result.endedBy == QueryEnd.noRelay,
           stop: LabelerHistoryStop.incomplete,
         );
       }
-      if (morePossible && page.isEmpty) {
-        return (
-          events: collected,
-          completeForPreview: false,
-          timedOut: false,
-          noRelays: false,
-          stop: LabelerHistoryStop.incomplete,
-        );
-      }
-      // A short page means the relay has no older labels — history is complete.
-      if (!morePossible) break;
 
-      // `until` is inclusive, so the oldest event reappears on the next page and
-      // is dropped by `seenIds`. Paging past the boundary this way is lossless
-      // across created_at ties, where an `oldest - 1` cursor would skip events
-      // that share the boundary second.
-      final oldest = page.fold<int>(
-        page.first.createdAt,
-        (lowest, event) => event.createdAt < lowest ? event.createdAt : lowest,
+      firstSentTo ??= sentTo;
+      final step = nextPagedReadStep(
+        cursor: until,
+        since: null,
+        relays: result.relays,
+        previousRelays: previousRelays,
+        sentTo: sentTo,
+        firstSentTo: firstSentTo,
+        settled: result.isComplete,
+        confirmedExhaustive: result.confirmedExhaustive,
+        possiblyCapped: result.possiblyCapped,
+        cappedWithoutEvents: result.cappedWithoutEvents,
       );
-
-      if (newThisPage == 0) {
-        // Nothing new came back and the cursor is stuck. If the whole page sits
-        // on a single second equal to the cursor, that second alone holds a
-        // full page of labels — step one second past it to reach any older
-        // history, since a NIP filter has no sub-second cursor to page within
-        // it. Only the un-pageable remainder at that exact second (labels beyond
-        // a page sharing one created_at) is dropped. Any other empty result
-        // means the relay is ignoring `until` (the page carries events newer
-        // than the cursor), so stop rather than spin.
-        if (until != null && page.every((event) => event.createdAt == until)) {
-          // Losing labels is a moderation-safety event, so say so rather than
-          // let it be invisible in a bug report.
+      previousRelays = result.relays;
+      switch (step) {
+        case ReadPageAt():
+          until = step.until;
+        case EndPagedRead(isComplete: true):
+          return (
+            events: collected,
+            coveredRelays: Set<String>.unmodifiable(firstSentTo),
+            completeForPreview: completeForPreview,
+            timedOut: false,
+            noRelays: false,
+            stop: LabelerHistoryStop.complete,
+          );
+        case EndPagedRead(:final saturatedAt?):
+          // A timestamp-only filter cannot retrieve the rest of this bucket.
+          // Keep walking older history for warnings, but never let a later
+          // exhausted page erase the gap for preview eligibility.
           Log.warning(
-            'Labeler ${pubkeyForLogs(pubkey)} has a full page of labels at '
-            'created_at $until; a NIP filter has no sub-second cursor, so '
-            'paging past that second drops any label beyond the first '
-            '$_labelerHistoryPageSize sharing it',
+            'Labeler ${pubkeyForLogs(pubkey)} has a capped page at '
+            'created_at $saturatedAt; paging past that second may omit labels '
+            'sharing it',
             name: 'ModerationLabelService',
             category: LogCategory.system,
           );
           completeForPreview = false;
-          until = until - 1;
-          continue;
-        }
-        Log.warning(
-          'Labeler history paging stopped because a relay ignored the until '
-          'cursor for ${pubkeyForLogs(pubkey)}; applying '
-          '${collected.length} event(s) and leaving it unloaded so a later '
-          'attempt retries',
-          name: 'ModerationLabelService',
-          category: LogCategory.system,
-        );
-        return (
-          events: collected,
-          completeForPreview: completeForPreview,
-          timedOut: false,
-          noRelays: false,
-          stop: LabelerHistoryStop.incomplete,
-        );
+          until = saturatedAt - 1;
+        case EndPagedRead():
+          return (
+            events: collected,
+            coveredRelays: <String>{},
+            completeForPreview: completeForPreview,
+            timedOut: false,
+            noRelays: false,
+            stop: LabelerHistoryStop.incomplete,
+          );
       }
-
-      until = oldest;
     }
-
-    return (
-      events: collected,
-      completeForPreview: completeForPreview,
-      timedOut: false,
-      noRelays: false,
-      stop: LabelerHistoryStop.complete,
-    );
   }
 }
