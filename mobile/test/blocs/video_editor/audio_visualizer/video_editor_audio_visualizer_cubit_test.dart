@@ -73,6 +73,40 @@ void main() {
       await cubit.close();
     });
 
+    test("reads a sound that fades out as loud as the export's before where "
+        'it stops', () async {
+      final fading = music.copyWith(
+        fadeOutDuration: const Duration(seconds: 3),
+      );
+      final clips = [mutedClip.copyWith(duration: const Duration(seconds: 10))];
+      final exported = await audioEnergiesOnExport(
+        sounds: [fading],
+        clips: clips,
+        videoEnd: VideoEditorConstants.maxDuration,
+        localPathFor: (url) async => url,
+        resolver: VideoEditorAudioLevelResolver(
+          extractAudio: (configs) async => drumLoopWav(configs),
+        ),
+      );
+
+      final reads = <AudioExtractConfigs>[];
+      final cubit = buildCubit(reads: reads)
+        ..syncSources(sounds: [fading], clips: clips)
+        ..setActive(isActive: true);
+      final energies = (await settled(cubit)).energies!;
+
+      final before = energies.sublist(0, exported!.length);
+      for (var i = 0; i < exported.length; i++) {
+        expect(before[i], closeTo(exported[i], 1e-6), reason: 'energy $i');
+      }
+      expect(
+        energies.skip(exported.length).any((energy) => energy > 0),
+        isTrue,
+      );
+      expect(reads, hasLength(1));
+      await cubit.close();
+    });
+
     test('reads nothing until a visualizer is on the canvas', () async {
       final reads = <AudioExtractConfigs>[];
       final cubit = buildCubit(reads: reads)

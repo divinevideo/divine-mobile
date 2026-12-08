@@ -18,19 +18,34 @@ enum VideoEditorAudioLevelStatus {
   failed,
 }
 
-/// What plays in the video: the parts of sound the visualizers follow, on a
-/// video ending at [videoEnd].
+/// What plays in the video: the parts of sound the visualizers follow.
+///
+/// Up to [exportEnd] they follow [exportParts], as the export reads them, so a
+/// sound that fades out where the export stops fades there too; past it,
+/// [parts]. While the clips end before the export would stop, both are the
+/// same.
 class VideoEditorAudioLevelInput extends Equatable {
   const VideoEditorAudioLevelInput({
     required this.parts,
     required this.videoEnd,
+    required this.exportParts,
+    required this.exportEnd,
   });
 
+  /// What plays through every clip.
   final List<AudioLevelPart> parts;
+
+  /// Where the clips end, as the preview plays them.
   final Duration videoEnd;
 
+  /// What plays in the export: the sounds of [parts], cut where it stops.
+  final List<AudioLevelPart> exportParts;
+
+  /// Where the exported video ends and loops.
+  final Duration exportEnd;
+
   @override
-  List<Object?> get props => [parts, videoEnd];
+  List<Object?> get props => [parts, videoEnd, exportParts, exportEnd];
 }
 
 class VideoEditorAudioVisualizerState extends Equatable {
