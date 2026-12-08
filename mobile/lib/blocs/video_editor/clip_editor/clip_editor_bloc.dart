@@ -3536,7 +3536,12 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
       );
       return clip;
     }
-    final sources = clip.sourcesWithChromaKey(baked.chromaKey);
+    // A received clip is footage of its own file: the baked file was checked
+    // on import, but which footage it was keyed from is only the sender's
+    // word, so it signs as its own source.
+    final sources = clip.isImportedClip
+        ? null
+        : clip.sourcesWithChromaKey(baked.chromaKey);
     return clip.copyWith(
       video: EditorVideo.file(baked.videoPath),
       chromaKey: baked.chromaKey,
