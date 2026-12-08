@@ -655,17 +655,32 @@ definitions:
         # fetches to this exact tag, even if GitHub Latest changes mid-run.
         # Keep the config beside the original so relative media paths work.
         ZAPSTORE_CONFIG=$(mktemp "$CM_BUILD_DIR/.zapstore-publish.XXXXXX")
-        trap 'rm -f "$ZAPSTORE_CONFIG"' EXIT
+        trap 'rm -f "$ZAPSTORE_CONFIG" "$ZAPSTORE_CONFIG.apk" "$ZAPSTORE_CONFIG.md"' EXIT
+        set --
+        if [ -n "${ZAPSTORE_CATCH_UP_VERSION:-}" ]; then
+          # Sign this checked copy instead of letting zsp download the asset
+          # again after the trusted-digest check. Local sources use its mirror.
+          gh release download "$TAG" --repo "$CM_REPO_SLUG" \
+            --pattern app-arm64-v8a-release.apk --output "$ZAPSTORE_CONFIG.apk"
+          printf '%s  %s\n' "$ZAPSTORE_CATCH_UP_ARM64_SHA256" "$ZAPSTORE_CONFIG.apk" | shasum -a 256 -c -
+          gh release view "$TAG" --repo "$CM_REPO_SLUG" --json body --jq .body > "$ZAPSTORE_CONFIG.md"
+          # A prior attempt may have published only the asset event.
+          set -- --overwrite-release
+        fi
         ruby -ryaml -e '
           config = YAML.safe_load(File.read(ARGV.fetch(0)))
           config["release_filter"] = "^#{Regexp.escape(ARGV.fetch(1))}$"
-          automated = %w[APPROVED_BUILD_NUMBER ZAPSTORE_CATCH_UP_VERSION].any? { |name| !ENV.fetch(name, "").empty? }
-          if automated
+          if !ENV.fetch("ZAPSTORE_CATCH_UP_VERSION", "").empty?
+            config["release_source"] = "#{ARGV.fetch(2)}.apk"
+            config["release_notes"] = "#{ARGV.fetch(2)}.md"
+            config.delete("release_filter")
+            config.delete("match")
+          elsif !ENV.fetch("APPROVED_BUILD_NUMBER", "").empty?
             config["match"] = "^#{Regexp.escape("app-arm64-v8a-release.apk")}$"
           end
           File.write(ARGV.fetch(2), YAML.dump(config))
         ' zapstore.yaml "$TAG" "$ZAPSTORE_CONFIG"
-        # --check proves the arm64 asset resolves before anything is signed.
+        # --check proves the selected APK resolves before anything is signed.
         "$ZSP_BIN" publish --check "$ZAPSTORE_CONFIG"
         # Only stable GitHub releases are eligible for Zapstore.
         # --skip-certificate-linking: linking the keystore to the identity is a
@@ -673,7 +688,7 @@ definitions:
         # separately.
         SIGN_WITH="$ZAPSTORE_NSEC" GITHUB_TOKEN="$GITHUB_TOKEN" \
           "$ZSP_BIN" publish "$ZAPSTORE_CONFIG" --quiet --skip-preview \
-          --skip-certificate-linking
+          --skip-certificate-linking "$@"
         if [ -n "${APPROVED_BUILD_NUMBER:-}" ]; then
           printf '%s\n%s\n' "$TAG" "$CM_BUILD_ID" > "$CM_BUILD_DIR/mobile/build/distribution/zapstore-succeeded"
         fi

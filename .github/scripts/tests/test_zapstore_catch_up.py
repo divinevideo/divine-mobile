@@ -921,6 +921,39 @@ class TrustedDigestTest(unittest.TestCase):
         latest = self.latest(ledger, "1.0.29", self.LEGACY_TAG_SHA, self.LEGACY_ARM64)
         self.assertFalse(latest["verified"])
 
+    def assert_candidate_survives_failed_catch_up_evidence(self, ledger):
+        latest = self.latest(ledger, "1.0.29", self.LEGACY_TAG_SHA, self.LEGACY_ARM64)
+        self.assertEqual(latest["version"], "1.0.29")
+        self.assertFalse(latest["verified"])
+        snap = CatchUpCannotBlockGitHubTest().candidate_snapshot()
+        latest["published_at"] = 0
+        snap["direct"]["github"] = latest
+        plan = plan_tick(snap, {}, LEVELS)
+        self.assertEqual([a["kind"] for a in plan["actions"]], ["android-distribution"])
+        self.assertEqual(catch_ups(plan), [])
+
+    def test_unreadable_catch_up_ledger_does_not_block_a_github_candidate(self):
+        from release_train.ledger import LedgerError
+        from unittest.mock import patch
+
+        ledger = self.ledger(manifest=(860, self.LEGACY_TAG_SHA, self.LEGACY_ARM64))
+        with patch.object(ledger, "read_json", side_effect=LedgerError("unreadable record")):
+            self.assert_candidate_survives_failed_catch_up_evidence(ledger)
+
+    def test_malformed_catch_up_apk_entries_do_not_block_a_github_candidate(self):
+        from unittest.mock import patch
+
+        for malformed in (None, "apk", 42, []):
+            ledger = self.ledger(manifest=(860, self.LEGACY_TAG_SHA, self.LEGACY_ARM64))
+            original_read = ledger.read_json
+
+            def read(path):
+                record = original_read(path)
+                return record | {"apks": [malformed]} if path.startswith("artifacts/") else record
+
+            with self.subTest(entry=malformed), patch.object(ledger, "read_json", side_effect=read):
+                self.assert_candidate_survives_failed_catch_up_evidence(ledger)
+
     def test_github_latest_rejects_tag_not_on_main(self):
         from unittest.mock import patch
         from release_train import runner
@@ -1166,7 +1199,7 @@ class CatchUpWorkflowTest(unittest.TestCase):
         return next(step["script"] for step in config["workflows"]["zapstore-publish"]["scripts"]
                     if step["name"] == "Publish to Zapstore")
 
-    def test_catch_up_signs_only_the_exact_arm64_asset_of_the_exact_tag(self):
+    def test_candidate_signs_only_the_exact_arm64_asset_of_the_exact_tag(self):
         preparation = self.signing_script().split('cd "$CM_BUILD_DIR"', 1)[1].split(
             '"$ZSP_BIN" publish --check', 1)[0]
         inspect = 'ruby -ryaml -rjson -e \'puts JSON.generate(YAML.safe_load_file(ARGV[0]))\' "$ZAPSTORE_CONFIG"'
@@ -1175,7 +1208,7 @@ class CatchUpWorkflowTest(unittest.TestCase):
             (root / "zapstore.yaml").write_text('match: ".*arm64.*\\\\.apk$"\n')
             result = subprocess.run(["bash", "-c", "set -euo pipefail\n" + preparation + inspect],
                 cwd=root, env={"PATH": os.environ["PATH"], "CM_BUILD_DIR": str(root),
-                               "TAG": "1.0.29", "ZAPSTORE_CATCH_UP_VERSION": "1.0.29"},
+                               "TAG": "1.0.29", "APPROVED_BUILD_NUMBER": "123"},
                 capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             config = json.loads(result.stdout)

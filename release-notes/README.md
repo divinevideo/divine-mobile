@@ -143,7 +143,15 @@ were retained qualifies only through `LEGACY_ZAPSTORE_RELEASES` in
 release cannot make anything signable. Before the signer runs, Codemagic
 repeats that check against the ledger and verifies that the release is stable,
 still Latest, tagged at the dispatched commit and serving the trusted arm64
-digest. Nothing is rebuilt or uploaded. This catch-up recovers train-built
+digest. It then downloads the exact arm64 asset, checks its bytes against that
+trusted digest, and passes the same local file and GitHub release notes to
+`zsp`. Catch-up uses `--overwrite-release` so an asset event left by a failed
+attempt cannot prevent publishing the missing release event. The signed
+catch-up asset uses the Zapstore mirror as its download URL; GitHub's original
+release remains available separately. No APK is rebuilt or uploaded to GitHub.
+Unreadable ledger evidence or a malformed retained APK entry disables catch-up
+verification without hiding the observed GitHub version or stopping newer
+GitHub candidates. This catch-up recovers train-built
 releases, and the reviewed legacy releases, whose Zapstore step did not
 complete. It does not cover a manually promoted beta: until that release is
 published to Zapstore by hand (see below), every run reports that GitHub Latest

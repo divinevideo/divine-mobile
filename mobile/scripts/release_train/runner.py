@@ -1191,6 +1191,8 @@ class Runtime:
             trusted = trusted_arm64(self.ledger, tag, sha)
             if assets.get(APK_NAMES[0]) != "sha256:" + trusted:
                 problems.append("its arm64 APK differs from the trusted digest")
+        except LedgerError:
+            problems.append("its retained APK evidence could not be read")
         except ProviderError as error:
             problems.append(str(error))
         # Catch-up dispatches the trusted digest, never GitHub's own metadata.
