@@ -482,6 +482,23 @@ void main() {
         expect(tester.testTextInput.isVisible, isTrue);
       });
 
+      testWidgets('a drag that comes back to where it began leaves the '
+          'keyboard up', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await openSearch(tester);
+
+        final gesture = await tester.startGesture(tester.getCenter(grid()));
+        await gesture.moveBy(const Offset(0, -100));
+        await tester.pump();
+        await gesture.moveBy(const Offset(0, 100));
+        await tester.pump();
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(tester.testTextInput.isVisible, isTrue);
+      });
+
       testWidgets('shows only the filter a misspelled name finds', (
         tester,
       ) async {

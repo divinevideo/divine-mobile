@@ -230,7 +230,9 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
   );
 
   /// The finger that last touched the grid, and where, until it lifts: if it
-  /// lifts without having moved, it tapped, and the keyboard goes down.
+  /// lifts without having moved, it tapped, and the keyboard goes down. The
+  /// start is forgotten once the finger moves, so a drag that comes back to
+  /// where it began is no tap.
   int? _gridPointer;
   Offset? _gridPointerStart;
 
@@ -372,6 +374,14 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
     if (_gridPointer != null) return;
     _gridPointer = event.pointer;
     _gridPointerStart = event.position;
+  }
+
+  void _onGridPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _gridPointer) return;
+    final start = _gridPointerStart;
+    if (start != null && (event.position - start).distance >= kTouchSlop) {
+      _gridPointerStart = null;
+    }
   }
 
   void _onGridPointerUp(PointerUpEvent event) {
@@ -587,6 +597,7 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
             : TextFieldTapRegion(
                 child: Listener(
                   onPointerDown: _onGridPointerDown,
+                  onPointerMove: _onGridPointerMove,
                   onPointerUp: _onGridPointerUp,
                   onPointerCancel: _onGridPointerCancel,
                   child: grid,
