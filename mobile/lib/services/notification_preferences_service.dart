@@ -741,7 +741,10 @@ class NotificationPreferencesService {
     if (restricted && !published.revokedFound) {
       // A restricted account can clear active tickets independently of the
       // revocation list, which the push service may still hold.
-      if (published.active.isEmpty) return _TicketOutcome.unchanged;
+      if (published.active.isEmpty) {
+        _recordTicketClear(tracked, () => eligibilityCurrent(true));
+        return _TicketOutcome.unchanged;
+      }
       return _publishTicketClear(pubkey, isCurrent);
     }
     await dmTickets.absorbRevoked(pubkey, published.revokedAt);
@@ -756,7 +759,10 @@ class NotificationPreferencesService {
       if (!restricted) {
         return _ticketFailed(pubkey, 'its local ticket state is not known yet');
       }
-      if (published.active.isEmpty) return _TicketOutcome.unchanged;
+      if (published.active.isEmpty) {
+        _recordTicketClear(tracked, () => eligibilityCurrent(true));
+        return _TicketOutcome.unchanged;
+      }
       return _publishTicketClear(pubkey, isCurrent);
     }
     bool workCurrent() => local.isCurrent() && eligibilityCurrent(restricted);
@@ -904,12 +910,24 @@ class NotificationPreferencesService {
       state: 'restriction-clear',
     ));
     if (!clearCurrent()) return _ticketWorkChanged(pubkey);
-    _deliveredTicketStates[pubkey] = (
-      state: covered,
-      observed: covered,
-      isCurrent: clearCurrent,
-    );
+    _recordTicketClear(covered, clearCurrent);
     return _TicketOutcome.published;
+  }
+
+  // A clear covers only the empty active list, never local revocations that
+  // its payload omits. Remember the input separately to avoid duplicate reads.
+  void _recordTicketClear(DmTicketHashes observed, bool Function() isCurrent) {
+    _deliveredTicketStates[observed.owner] = (
+      state: (
+        owner: observed.owner,
+        active: <String>{},
+        revoked: <String>{},
+        withheld: observed.withheld,
+        restricted: true,
+      ),
+      observed: observed,
+      isCurrent: isCurrent,
+    );
   }
 
   /// Runs [publish] after any publication already running for [pubkey], so

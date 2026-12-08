@@ -1215,6 +1215,86 @@ void main() {
       });
     });
 
+    for (final localKnown in [false, true]) {
+      test('remembers an existing empty active list with local state '
+          'known=$localKnown', () {
+        fakeAsync((async) {
+          relay.publish((active: <String>{}, revoked: null));
+          final local = device(active: {'h1'}, revoked: {'t1'})
+            ..known = localKnown
+            ..staleRead = (
+              active: <String>{},
+              latestRevoked: <String>{},
+              revoked: <String>{},
+              revokedAt: <String, int>{},
+              found: true,
+              activeFound: true,
+              revokedFound: !localKnown,
+            );
+          service(local);
+          emit(local, restricted: true);
+          async.elapse(const Duration(seconds: 6));
+          expect(local.reads, equals(1));
+
+          emit(local, restricted: true);
+          async.elapse(const Duration(seconds: 6));
+          expect(local.reads, equals(1));
+
+          local.readable = false;
+          emit(local, restricted: true);
+          async.elapse(const Duration(minutes: 1));
+          expect(local.reads, equals(1));
+          expect(relay.events, hasLength(1));
+        });
+      });
+    }
+
+    for (final existingClear in [false, true]) {
+      test(
+        'does not count omitted revocations as delivered after '
+        '${existingClear ? 'reading' : 'publishing'} an empty active list',
+        () {
+          fakeAsync((async) {
+            state.data['notifications/directMessagesEnabled'] = false;
+            registrationEnabled = false;
+            relay.publish((active: {'h1'}, revoked: {'t1'}));
+            final local = device(revoked: {'t2'});
+            if (existingClear) {
+              relay.publish((active: <String>{}, revoked: null));
+              local.staleRead = (
+                active: <String>{},
+                latestRevoked: <String>{},
+                revoked: <String>{},
+                revokedAt: <String, int>{},
+                found: true,
+                activeFound: true,
+                revokedFound: false,
+              );
+            } else {
+              local.readable = false;
+            }
+            service(local);
+            emit(local, restricted: true);
+            async.elapse(const Duration(seconds: 6));
+            expect(relay.latest.active, isEmpty);
+            expect(relay.lastPublished!.revoked, isNull);
+            expect(relay.latest.revoked, ['t1']);
+
+            local
+              ..readable = true
+              ..staleRead = null;
+            emit(local);
+            async.elapse(const Duration(minutes: 1));
+
+            expect(relay.latest.active, isEmpty);
+            expect(relay.lastPublished!.revoked, {'t1', 't2'});
+            expect(relay.latest.revoked, ['t1', 't2']);
+            expect(consentPublishes, isEmpty);
+          });
+        },
+      );
+    }
+
     test('does not publish while the published state cannot be read, and '
         'retries', () {
       fakeAsync((async) {
