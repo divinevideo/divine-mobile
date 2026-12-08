@@ -107,8 +107,9 @@ is not permission to rebuild or replace its existing downloads.
 Scheduled Android candidates retain the original ARM APKs, their SHA-256
 hashes and the validated source-bound notes during the original build. A
 candidate qualifies for direct distribution on its own gates: Mobile CI
-passed on its exact source on `main`, its provenance is complete and its
-original APKs were retained. Google Play review and publication state are
+passed on its exact source on `main`, its original build finished, its
+provenance is complete and its original APKs were retained. Google Play
+review and publication state are
 not consulted. Play rejected every update from 19 November 2026 on a console
 declaration form unrelated to the APK, and coupling direct downloads to Play
 left GitHub and Zapstore stale for weeks. A Play rejection, Play hold or
