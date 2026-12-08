@@ -1076,6 +1076,23 @@ void main() {
       },
     );
 
+    test('a failed queued step does not stop later sync work', () async {
+      final prefs = await createPrefs({'blocklist_active_pubkey': ourPubkey});
+      var authChecks = 0;
+      when(() => mockSigner.isAuthenticated).thenAnswer((_) {
+        if (authChecks++ == 0) throw StateError('signer torn down');
+        return true;
+      });
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      await repo.syncBlockListsInBackground(mockClient, mockSigner, ourPubkey);
+
+      await expectLater(repo.blockUser(targetA), throwsStateError);
+
+      expect(await repo.refreshOwnMuteList(), isTrue);
+      expect(repo.isBlocked(targetA), isTrue);
+    });
+
     test(
       'publishableBlockedPubkeysForAccount gates stale cache until reconciled',
       () async {

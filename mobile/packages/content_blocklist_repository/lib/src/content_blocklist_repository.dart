@@ -832,7 +832,9 @@ class ContentBlocklistRepository {
   /// edits and retries cannot interleave across relay awaits.
   Future<T> _enqueueSyncWork<T>(Future<T> Function() work) {
     final next = _publishQueue.then((_) => work());
-    _publishQueue = next.then<void>((_) {});
+    // The caller receives the failure; the queue must not, or every later
+    // refresh and publish would complete with it without running.
+    _publishQueue = next.then<void>((_) {}, onError: (Object _) {});
     return next;
   }
 
