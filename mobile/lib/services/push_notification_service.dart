@@ -78,6 +78,7 @@ class PushNotificationService {
     required Future<String?> Function() getToken,
     FutureOr<bool> Function()? isCurrent,
     PushDeviceMetadata? deviceMetadata,
+    bool supportsYearInReview = false,
     int Function()? timeZoneOffsetMinutes,
     Future<String?> Function()? timeZoneIdentifier,
     DateTime Function()? now,
@@ -91,6 +92,7 @@ class PushNotificationService {
        _getToken = getToken,
        _isCurrent = isCurrent,
        _deviceMetadata = deviceMetadata,
+       _supportsYearInReview = supportsYearInReview,
        _timeZoneOffsetMinutes =
            timeZoneOffsetMinutes ?? _deviceTimeZoneOffsetMinutes,
        _timeZoneIdentifier = timeZoneIdentifier ?? _deviceTimeZoneIdentifier,
@@ -105,6 +107,7 @@ class PushNotificationService {
   final Future<String?> Function() _getToken;
   final FutureOr<bool> Function()? _isCurrent;
   final PushDeviceMetadata? _deviceMetadata;
+  final bool _supportsYearInReview;
   final int Function() _timeZoneOffsetMinutes;
   final Future<String?> Function() _timeZoneIdentifier;
   final DateTime Function() _now;
@@ -829,7 +832,10 @@ class PushNotificationService {
     final plaintext = jsonEncode({
       'token': token,
       'timezoneOffsetMinutes': timezone.offset,
-      'campaignTargetTypes': NotificationWireValues.campaignTargetTypes,
+      'campaignTargetTypes': [
+        ...NotificationWireValues.campaignTargetTypes,
+        if (_supportsYearInReview) NotificationWireValues.yearInReview,
+      ],
       ...?_deviceMetadata?.toJson(),
       if (_deviceMetadata?.supportsDirectMessageRouting ?? false)
         'directMessageRouting': true,

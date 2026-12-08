@@ -9,8 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
+import 'package:openvine/notifications/view/notifications_page.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
@@ -84,6 +86,34 @@ void main() {
   tearDown(() => containerB.dispose());
 
   group('routeNotificationTap', () {
+    test('a 2026 recap campaign opens the private recap route', () async {
+      addTearDown(containerA.dispose);
+      await routeBackgroundPushTap(
+        {
+          ...campaignTap,
+          NotificationPayloadKeys.tapTargetType: 'year_in_review',
+          NotificationPayloadKeys.tapTargetValue: '2026',
+        },
+        liveContainer: () => containerA,
+      );
+      verify(() => routerA.go(RoutePaths.yearInReview)).called(1);
+    });
+
+    test('a recap campaign cannot choose another route', () async {
+      addTearDown(containerA.dispose);
+      await routeBackgroundPushTap(
+        {
+          ...campaignTap,
+          NotificationPayloadKeys.tapTargetType: 'year_in_review',
+          NotificationPayloadKeys.tapTargetValue: destination,
+        },
+        liveContainer: () => containerA,
+      );
+      verifyNever(() => routerA.go(destination));
+      verifyNever(() => routerA.go(RoutePaths.yearInReview));
+      verify(() => routerA.go(NotificationsPage.pathForIndex())).called(1);
+    });
+
     for (final source in NotificationOpenSource.values) {
       test('shared tap router records ${source.wireValue}', () async {
         final sink = _RecordingSink();
