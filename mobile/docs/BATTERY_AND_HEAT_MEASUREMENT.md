@@ -45,7 +45,7 @@ adb shell settings put system screen_brightness 100
 | Battery current | `service call batteryproperties 1 i32 2` | `BATTERY_PROPERTY_CURRENT_NOW` in µA, negative while discharging. `/sys/class/power_supply/battery/current_now` needs root. On the Galaxy S26, `dumpsys battery` also prints a `current now`, but it updates only about every 30 s. |
 | Temperatures | `dumpsys thermalservice` | The HAL rows give each sensor's temperature and `mStatus` (0 = not throttling); the S26 reports `SKIN`, `AP` and `BAT`, among others. The framework `Thermal Status` is the highest status of the `SKIN` sensors only, so 0 there does not rule out a throttled CPU or GPU. Check every row's `mStatus` before calling a run unthrottled. |
 | GPU load | `/sys/kernel/gpu/gpu_busy` | Percent busy. This is the Exynos path; other chips expose GPU load elsewhere or not at all. |
-| Display rate | `dumpsys display` | `mActiveRenderFrameRate` is the rate at which SurfaceFlinger takes frames, a divisor of the active mode's rate. `mActiveModeId` names the mode, and its `fps` is listed under `mSupportedModes`. A render rate of 120 means the panel runs at 120 Hz. A lower render rate means fewer frames are taken, not that the panel itself switched down. |
+| Display rate | `dumpsys display` | `mActiveRenderFrameRate` is the rate at which SurfaceFlinger takes frames, a divisor of the active mode's rate. `mActiveModeId` names the mode, and its `fps` is listed under `mSupportedModes`. On the S26, a render rate of 120 means the panel runs at 120 Hz; phones with adaptive refresh can vary the panel rate within one mode. A lower render rate means fewer frames are taken, not that the panel itself switched down. |
 | Frames | `dumpsys SurfaceFlinger --timestats` | Composed frames and frames per layer. Enable and clear it at the start of every window, because it can switch itself off, and dump it at the end. |
 | CPU | `/proc/<pid>/stat`, `/proc/<pid>/task/*/stat`, `/proc/stat` | In the per-process and per-thread files, fields 14 + 15 (user + system time) in ticks of 1/100 s. Per thread it shows which Flutter thread does the work (`1.ui`, `1.raster`). `/proc/stat` has a different layout: its first `cpu` line holds the whole phone's ticks per state. |
 
@@ -62,7 +62,7 @@ while true; do
   T=$(date +%s)
   I=$(service call batteryproperties 1 i32 2 | awk 'NR==2 {print $3, $5}')
   TEMP=$(dumpsys thermalservice | sed -n '/Current temperatures from HAL/,/Current cooling/p' \
-    | grep -oE "mValue=[0-9.]+, mType=[0-9]+, mName=[^,]+, mStatus=[0-9]+" \
+    | grep -oE "mValue=[^,]+, mType=-?[0-9]+, mName=[^,]+, mStatus=[0-9]+" \
     | awk -F'[=,]' '{printf "%s=%s/%s ", $6, $2, $8}')
   GPU=$(cat /sys/kernel/gpu/gpu_busy)
   DISP=$(dumpsys display)
@@ -149,7 +149,7 @@ xcrun xctrace export --input main.trace \
 
 | Table | Notes |
 |---|---|
-| `ProcessSubsystemPowerImpact` | Energy Impact per process, split into CPU, GPU, display and networking. Each row has a `start` and a `duration`: take the mean of the app's rows in a window, weighted by `duration`. |
+| `ProcessSubsystemPowerImpact` | Energy Impact per process, split into CPU, GPU, display and networking. Each row has a `start` and a `duration`: take the mean of the app's rows in a window, weighting each row by the part of its `duration` that falls inside the window. |
 | `displayed-surfaces-per-second` | Surfaces shown per second: 0 on a static screen, ~30 while a 30 fps video plays, and 60 on a 60 Hz iPhone when the app redraws on every refresh. |
 | `sysmon-process` | App CPU % and physical memory footprint. |
 | `device-thermal-state-intervals` | Thermal state: Nominal, Fair, Serious or Critical. |
