@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -20,6 +21,9 @@ const _testSigningToken = 'test-signing-token';
 class _MockC2pa extends Mock implements C2pa {}
 
 class _MockManifestBuilder extends Mock implements ManifestBuilder {}
+
+Future<ClipProvenanceResult> _verified(String path) async =>
+    const ClipProvenanceResult(ClipProvenanceStatus.verified);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,6 +54,7 @@ void main() {
       service = C2paSigningService(
         signingToken: _testSigningToken,
         c2pa: mockC2pa,
+        checkSource: _verified,
       );
       tempDir = Directory.systemTemp.createTempSync('c2pa_resign_test_');
     });
@@ -697,6 +702,74 @@ void main() {
     });
 
     group('signEditInPlace', () {
+      group('checks who signed each source video', () {
+        late List<String> checked;
+
+        Future<C2paSigningResult> signWith(ClipProvenanceStatus status) {
+          checked = [];
+          final checkedService = C2paSigningService(
+            signingToken: _testSigningToken,
+            c2pa: mockC2pa,
+            checkSource: (path) async {
+              checked.add(path);
+              return ClipProvenanceResult(status);
+            },
+          );
+          final output = writeFile('edit.mp4', const [1]);
+          final source = writeFile('source.mp4', const [2]);
+          return checkedService.signEditInPlace(
+            outputPath: output.path,
+            sources: [C2paEditSource(path: source.path)],
+          );
+        }
+
+        setUp(stubSourcesAttested);
+
+        test('refuses a source that a ProofSign signer did not make', () async {
+          final result = await signWith(ClipProvenanceStatus.untrustedSigner);
+
+          expect(result.success, isFalse);
+          expect(
+            result.failureReason,
+            C2paSigningFailureReason.sourceUnattested,
+          );
+          expect(checked, ['${tempDir.path}/source.mp4']);
+          verifyNever(() => mockC2pa.createBuilder(any()));
+        });
+
+        test('refuses a source whose manifest does not validate', () async {
+          final result = await signWith(ClipProvenanceStatus.invalid);
+
+          expect(
+            result.failureReason,
+            C2paSigningFailureReason.sourceUnattested,
+          );
+          verifyNever(() => mockC2pa.createBuilder(any()));
+        });
+
+        test(
+          'signs nothing, for a later try, when the check cannot run',
+          () async {
+            final result = await signWith(ClipProvenanceStatus.unavailable);
+
+            expect(result.success, isFalse);
+            expect(
+              result.failureReason,
+              C2paSigningFailureReason.sourceUnverifiable,
+            );
+            verifyNever(() => mockC2pa.createBuilder(any()));
+          },
+        );
+
+        test('signs against an edit of the app that holds an image', () async {
+          stubBuilder(signedBytes: const [7]);
+
+          final result = await signWith(ClipProvenanceStatus.notCameraCapture);
+
+          expect(result.success, isTrue);
+        });
+      });
+
       test('signs several videos as a composite of their captures', () async {
         stubSourcesAttested();
         final builder = stubBuilder(signedBytes: const [7, 7, 7]);

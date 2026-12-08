@@ -8,6 +8,8 @@ import 'package:c2pa_flutter/c2pa.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/services/c2pa_identity_manifest_service.dart';
+import 'package:openvine/services/c2pa_trust_anchor_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -33,9 +35,15 @@ abstract class C2paEditActions {
 enum C2paSigningFailureReason {
   inputMissing,
 
-  /// A video the output was made from carries no manifest, so the output's
-  /// history cannot be shown and nothing is signed.
+  /// A video the output was made from carries no manifest, or one no
+  /// ProofSign signer made, so the output's history cannot be shown and
+  /// nothing is signed.
   sourceUnattested,
+
+  /// Whether a video the output was made from carries a ProofSign manifest
+  /// could not be checked, for example offline without the trust anchors.
+  /// Nothing is signed; signing again later can succeed.
+  sourceUnverifiable,
 
   /// Signing produced no usable output: nothing was written, the file it
   /// wrote was empty, or that file carries no readable active C2PA manifest.
@@ -88,6 +96,10 @@ class C2paSigningResult {
   final ManifestStoreInfo? manifest;
 }
 
+/// Checks whose credentials a source video carries, as
+/// [ClipProvenanceVerifier.verify] does.
+typedef C2paSourceCheck = Future<ClipProvenanceResult> Function(String path);
+
 /// Service for signing videos with C2PA content credentials.
 ///
 /// C2PA (Coalition for Content Provenance and Authenticity) embeds
@@ -99,10 +111,12 @@ class C2paSigningService {
     C2paIdentityManifestService? manifestService,
     Duration? signingTimeout,
     String? signingToken,
+    C2paSourceCheck? checkSource,
   }) : _c2pa = c2pa ?? C2pa(),
        _manifestService = manifestService ?? C2paIdentityManifestService(),
        _signingTimeout = signingTimeout ?? defaultSigningTimeout,
-       _signingToken = signingToken ?? signingServerToken;
+       _signingToken = signingToken ?? signingServerToken,
+       _checkSource = checkSource;
 
   final C2pa _c2pa;
   final C2paIdentityManifestService _manifestService;
@@ -110,6 +124,15 @@ class C2paSigningService {
 
   /// ProofSign bearer token; defaults to [signingServerToken].
   final String _signingToken;
+
+  /// Checks each video an edit is signed against (see [signEditInPlace]);
+  /// [_defaultSourceVerifier] when null.
+  final C2paSourceCheck? _checkSource;
+
+  /// The check every service shares unless given its own, so the trust
+  /// anchors are fetched once for all of them.
+  static final ClipProvenanceVerifier _defaultSourceVerifier =
+      ClipProvenanceVerifier(trustAnchors: C2paTrustAnchorService());
 
   /// ProofSign rejects every request without a token, yet each attempt still
   /// pays its network round trips, so a token-less build does not try at all.
@@ -395,11 +418,14 @@ class C2paSigningService {
   /// Either way, each video's own manifest is embedded with it, so a verifier
   /// can follow the history back to the recordings.
   ///
-  /// Every video source must carry a manifest that validates, apart from its
-  /// signer not being among this app's (empty) trust anchors; when one does
-  /// not, nothing is signed and the result is
+  /// Every video source must carry a valid manifest that a ProofSign signer
+  /// made, so the app vouches only for footage it recorded or edited itself;
+  /// anyone can sign a capture claim with a self-made certificate. When one
+  /// does not, nothing is signed and the result is
   /// [C2paSigningFailureReason.sourceUnattested], so no history is
-  /// fabricated. Images and sounds are added as `componentOf`
+  /// fabricated; when the check cannot run, nothing is signed either and the
+  /// result is [C2paSigningFailureReason.sourceUnverifiable]. Images and
+  /// sounds are added as `componentOf`
   /// ingredients, with their own manifest when they have one and as a plain
   /// declaration when they do not.
   ///
@@ -475,6 +501,8 @@ class C2paSigningService {
               failureReason: C2paSigningFailureReason.sourceUnattested,
             );
           }
+          final unsigned = await _unsignedBySourceCheck(source, outputPath);
+          if (unsigned != null) return unsigned;
           videos.add(source);
           onlyCaptures = onlyCaptures && _namesOnlyCaptures(manifest!);
         } else if (hasManifest) {
@@ -687,6 +715,43 @@ class C2paSigningService {
         C2paSourceKind.video => _videoMimeType,
       },
     };
+  }
+
+  /// The result of leaving [outputPath] unsigned when [source] carries no
+  /// valid ProofSign manifest or that cannot be checked, or null when it
+  /// carries one.
+  ///
+  /// [ClipProvenanceStatus.notCameraCapture] passes: an edit the app signed
+  /// with an image in it names more than captures, and what counts here is
+  /// only that a ProofSign signer made the manifest.
+  Future<C2paSigningResult?> _unsignedBySourceCheck(
+    C2paEditSource source,
+    String outputPath,
+  ) async {
+    final check = _checkSource ?? _defaultSourceVerifier.verify;
+    final result = await check(source.path);
+    final reason = switch (result.status) {
+      ClipProvenanceStatus.verified ||
+      ClipProvenanceStatus.notCameraCapture => null,
+      ClipProvenanceStatus.unavailable =>
+        C2paSigningFailureReason.sourceUnverifiable,
+      ClipProvenanceStatus.noCredentials ||
+      ClipProvenanceStatus.untrustedSigner ||
+      ClipProvenanceStatus.invalid => C2paSigningFailureReason.sourceUnattested,
+    };
+    if (reason == null) return null;
+    Log.info(
+      'Not signing "$outputPath": source "${source.path}" is '
+      '${result.status.name}',
+      name: 'C2paSigningService',
+      category: LogCategory.video,
+    );
+    return C2paSigningResult(
+      signedFilePath: outputPath,
+      success: false,
+      error: 'A source video is ${result.status.name}',
+      failureReason: reason,
+    );
   }
 
   /// Why [manifest] does not establish that signing worked, or null when it
