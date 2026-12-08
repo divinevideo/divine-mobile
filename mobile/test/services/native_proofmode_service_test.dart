@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:c2pa_flutter/c2pa.dart';
 import 'package:flutter/foundation.dart';
@@ -830,6 +832,37 @@ void main() {
     });
 
     group('signOwnPhotos', () {
+      test('signs up to four photos at a time', () async {
+        final photos = [
+          for (var i = 0; i < 6; i++)
+            File('${directory.path}/still-$i.jpg')..writeAsBytesSync([i, 9]),
+        ];
+        for (final photo in photos) {
+          await prove(photo);
+        }
+        final gate = Completer<void>();
+        final allStarted = Completer<void>();
+        c2paService
+          ..photoGate = gate
+          ..onPhotoStarted = () {
+            if (c2paService.photosInFlight == 4 && !allStarted.isCompleted) {
+              allStarted.complete();
+            }
+          };
+
+        final signing = NativeProofModeService.signOwnPhotos([
+          for (final photo in photos) photo.path,
+        ]);
+        await allStarted.future.timeout(const Duration(seconds: 5));
+        await pumpEventQueue();
+        expect(c2paService.photosInFlight, 4);
+        gate.complete();
+
+        expect(await signing, isEmpty);
+        expect(c2paService.signedPhotos, hasLength(photos.length));
+        expect(c2paService.maxPhotosInFlight, 4);
+      });
+
       test('never signs a still whose signing as an edit failed', () async {
         c2paService.editFailure = C2paSigningFailureReason.network;
 
@@ -1244,6 +1277,12 @@ class _EditC2paSigningService extends C2paSigningService {
   final signedPhotos = <(String, NostrCreatorBindingAssertion?)>[];
   C2paSigningFailureReason? editFailure;
   bool photoSigningFails = false;
+
+  /// Holds every photo signing until it completes.
+  Completer<void>? photoGate;
+  int photosInFlight = 0;
+  int maxPhotosInFlight = 0;
+  void Function()? onPhotoStarted;
   int signVideoInPlaceCallCount = 0;
 
   @override
@@ -1251,6 +1290,11 @@ class _EditC2paSigningService extends C2paSigningService {
     required String photoPath,
     NostrCreatorBindingAssertion? creatorBindingAssertion,
   }) async {
+    photosInFlight++;
+    maxPhotosInFlight = max(maxPhotosInFlight, photosInFlight);
+    onPhotoStarted?.call();
+    await photoGate?.future;
+    photosInFlight--;
     if (photoSigningFails) {
       return C2paSigningResult(signedFilePath: photoPath, success: false);
     }
