@@ -18,6 +18,42 @@ import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    when(() => queryEvents(any())).thenAnswer((_) async => []);
+    // Existing fixtures describe the network answer; adapt them to the
+    // exhaustive current-version boundary used by the repository.
+    when(
+      () => readCurrentVersion(
+        kind: any(named: 'kind'),
+        pubkey: any(named: 'pubkey'),
+      ),
+    ).thenAnswer((call) async {
+      final author = call.namedArguments[#pubkey] as String;
+      final kind = call.namedArguments[#kind] as int;
+      final result = await queryEventsDetailed(
+        [
+          Filter(authors: [author], kinds: [kind]),
+        ],
+        relayTypes: RelayType.network,
+        useCache: false,
+        requireAllRelaysSettled: true,
+      );
+      if (result.timedOut || result.noRelays) {
+        return CurrentVersionFailed(noRelay: result.noRelays);
+      }
+      final events =
+          result.events
+              .where((e) => e.pubkey == author && e.kind == kind)
+              .toList()
+            ..sort(
+              (a, b) => a.createdAt == b.createdAt
+                  ? a.id.compareTo(b.id)
+                  : b.createdAt.compareTo(a.createdAt),
+            );
+      final found = events.firstOrNull ?? _relayVersions[author];
+      return found == null
+          ? const CurrentVersionAbsent()
+          : CurrentVersionFound(found);
+    });
     when(
       () => subscribe(
         any(),
@@ -32,12 +68,26 @@ class _MockNostrClient extends Mock implements NostrClient {
           call.namedArguments[#onStoredEventsEnd]
               as void Function(StoredEventsEnd);
       endStoredEvents(const StoredEventsEnd(deliveredEventCount: 0));
-      return subscribe(call.positionalArguments.single as List<Filter>);
+      return subscribe(call.positionalArguments.single as List<Filter>).map((
+        event,
+      ) {
+        if (event.kind == 10000) {
+          final previous = _relayVersions[event.pubkey];
+          if (previous == null ||
+              event.createdAt > previous.createdAt ||
+              (event.createdAt == previous.createdAt &&
+                  event.id.compareTo(previous.id) < 0)) {
+            _relayVersions[event.pubkey] = event;
+          }
+        }
+        return event;
+      });
     });
   }
 
   late void Function() startStoredEvents;
   late void Function(StoredEventsEnd) endStoredEvents;
+  final _relayVersions = <String, Event>{};
 }
 
 class _MockBlockListSigner extends Mock implements BlockListSigner {}
@@ -197,6 +247,265 @@ void main() {
     tearDown(() async {
       await ownListStream.close();
     });
+
+    test(
+      'all configured relays must answer before a cached block is lifted',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        });
+        // The connected relay has an older list; another configured relay
+        // holding the confirmed block did not answer the exhaustive read.
+        stubMuteRead(events: [buildOwnMuteList()]);
+        when(
+          () => mockClient.readCurrentVersion(kind: 10000, pubkey: ourPubkey),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: false));
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+
+        expect(await repo.refreshOwnMuteList(), isFalse);
+        expect(repo.isBlocked(targetA), isTrue);
+        expect(repo.hasReconciledOwnListForAccount(ourPubkey), isFalse);
+      },
+    );
+
+    test(
+      'all configured relays must answer before publishing a replacement',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        });
+        stubMuteRead(events: [buildOwnMuteList()]);
+        when(
+          () => mockClient.readCurrentVersion(kind: 10000, pubkey: ourPubkey),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: false));
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        expect(await repo.blockUser(targetB), isFalse);
+        expect(repo.isBlocked(targetA), isTrue);
+        expect(repo.isBlocked(targetB), isTrue);
+        verifyNever(() => mockClient.publishEventAwaitOk(any()));
+      },
+    );
+
+    test('an unconfirmed live list cannot lift a cached block', () async {
+      final prefs = await createPrefs({
+        'blocklist_active_pubkey': ourPubkey,
+        'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+      });
+      when(
+        () => mockClient.readCurrentVersion(kind: 10000, pubkey: ourPubkey),
+      ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: false));
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+
+      ownListStream.add(buildOwnMuteList());
+      await pumpEventQueue();
+
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(repo.hasReconciledOwnListForAccount(ourPubkey), isFalse);
+    });
+
+    test(
+      'a failed migration completed by a normal ACK never revives an unblock',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'block_list_migrated_to_mute_list.$ourPubkey': false,
+          'block_list_retired.$ourPubkey': false,
+        });
+        final legacy = Event(
+          ourPubkey,
+          30000,
+          [
+            ['d', 'block'],
+            ['p', targetA],
+          ],
+          '',
+          createdAt: 1000,
+        );
+        when(
+          () => mockClient.queryEvents(any()),
+        ).thenAnswer((_) async => [legacy]);
+        var attempts = 0;
+        stubSigningAndPublishing(
+          onPublish: (event) async {
+            if (++attempts > 1) return accepted(event);
+            return PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {'wss://relay.test': 'retry'},
+              noResponseFrom: const [],
+            );
+          },
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+        expect(attempts, 1);
+        expect(
+          prefs.getBool('block_list_migrated_to_mute_list.$ourPubkey'),
+          isFalse,
+        );
+
+        expect(await repo.refreshOwnMuteList(), isTrue);
+        expect(
+          prefs.getBool('block_list_migrated_to_mute_list.$ourPubkey'),
+          isTrue,
+        );
+        expect(await repo.unblockUser(targetA), isTrue);
+        repo.dispose();
+
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        await restarted.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+        expect(restarted.isBlocked(targetA), isFalse);
+      },
+    );
+
+    test(
+      'migration waits for every configured relay before journaling '
+      'legacy entries',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'block_list_migrated_to_mute_list.$ourPubkey': false,
+          'block_list_retired.$ourPubkey': false,
+        });
+        when(() => mockClient.queryEvents(any())).thenAnswer(
+          (_) async => [
+            Event(
+              ourPubkey,
+              30000,
+              [
+                ['d', 'block'],
+                ['p', targetA],
+              ],
+              '',
+              createdAt: 1000,
+            ),
+          ],
+        );
+        when(
+          () => mockClient.readCurrentVersion(kind: 10000, pubkey: ourPubkey),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: false));
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+
+        expect(repo.isBlocked(targetA), isFalse);
+        expect(
+          prefs.getBool('block_list_migrated_to_mute_list.$ourPubkey'),
+          isFalse,
+        );
+        verifyNever(() => mockClient.publishEventAwaitOk(any()));
+      },
+    );
+
+    test(
+      'migration completion is durable before its pending blocks retire',
+      () async {
+        final storage = <String, Object>{
+          'blocklist_active_pubkey': ourPubkey,
+          'block_list_migrated_to_mute_list.$ourPubkey': false,
+          'block_list_retired.$ourPubkey': false,
+        };
+        final prefs = _MockPrefs();
+        when(
+          () => prefs.getString(any()),
+        ).thenAnswer((call) => storage[call.positionalArguments[0]] as String?);
+        when(
+          () => prefs.getBool(any()),
+        ).thenAnswer((call) => storage[call.positionalArguments[0]] as bool?);
+        when(() => prefs.setString(any(), any())).thenAnswer((call) async {
+          storage[call.positionalArguments[0] as String] =
+              call.positionalArguments[1] as String;
+          return true;
+        });
+        var allowCompletion = false;
+        when(() => prefs.setBool(any(), any())).thenAnswer((call) async {
+          if (!allowCompletion) return false;
+          storage[call.positionalArguments[0] as String] =
+              call.positionalArguments[1] as bool;
+          return true;
+        });
+        when(() => mockClient.queryEvents(any())).thenAnswer(
+          (_) async => [
+            Event(
+              ourPubkey,
+              30000,
+              [
+                ['d', 'block'],
+                ['p', targetA],
+              ],
+              '',
+              createdAt: 1000,
+            ),
+          ],
+        );
+        var attempts = 0;
+        stubSigningAndPublishing(
+          onPublish: (event) async {
+            if (++attempts > 1) return accepted(event);
+            return PublishOutcome(
+              eventId: event.id,
+              acceptedBy: const [],
+              rejectedBy: const {'wss://relay.test': 'retry'},
+              noResponseFrom: const [],
+            );
+          },
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+        await repo.refreshOwnMuteList();
+
+        expect(attempts, 2);
+        expect(
+          jsonDecode(storage['pending_blocks.$ourPubkey']! as String) as Map,
+          contains(targetA),
+        );
+        expect(storage['block_list_migrated_to_mute_list.$ourPubkey'], isFalse);
+
+        allowCompletion = true;
+        await repo.refreshOwnMuteList();
+        expect(attempts, 3);
+        expect(storage['block_list_migrated_to_mute_list.$ourPubkey'], isTrue);
+        expect(
+          jsonDecode(storage['pending_blocks.$ourPubkey']! as String),
+          isEmpty,
+        );
+      },
+    );
 
     test(
       'drops a remotely unblocked cached entry without republishing kind 10000',

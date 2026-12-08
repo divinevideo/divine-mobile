@@ -171,6 +171,10 @@ class ContentBlocklistRepository {
   // yet confirmed, as pubkey -> intent-recorded-at in Unix seconds (#10812).
   final Map<String, int> _pendingBlocks = <String, int>{};
 
+  // Retained after a failed migration publish so a later ACK or exhaustive
+  // confirmation can finish the cutover before retiring its intents.
+  Set<String>? _legacyMigrationTargets;
+
   // Monotonic per-intent revision counters so a delayed publish ACK only
   // retires the exact edit revision it published and never clears a newer
   // local block/unblock made while the publish was in flight.
@@ -350,6 +354,7 @@ class ContentBlocklistRepository {
       _muteListPublishPending = false;
       _pendingUnblocks.clear();
       _pendingBlocks.clear();
+      _legacyMigrationTargets = null;
       _pendingUnblockRevisions.clear();
       _pendingBlockRevisions.clear();
       _ownMuteListReconciled = false;
@@ -1018,6 +1023,17 @@ class ContentBlocklistRepository {
           latest?.id == event.id || _isNewerReplaceableEvent(event, latest);
       if (outcome.acceptedByAny && stillLatest) {
         final publishedPubkeys = _extractPubkeyTags(event, owner);
+        final migrationRecorded = await _confirmLegacyMigration(
+          owner,
+          publishedPubkeys,
+          capturedPendingUnblocks,
+        );
+        if (!migrationRecorded ||
+            !_isStillActiveAccount(owner) ||
+            !identical(_nostrClient, nostrClient) ||
+            !identical(_signer, signer)) {
+          return false;
+        }
         var pendingBlocksChanged = false;
         for (final pubkey in capturedPendingBlocks) {
           if (_pendingBlockRevisions[pubkey] ==
@@ -1095,41 +1111,29 @@ class ContentBlocklistRepository {
   /// Re-read our own latest kind 10000, and report whether the answer was
   /// conclusive.
   ///
-  /// Returns `false` when no relay settled the query -- a timeout, or a
-  /// fan-out no relay took. That is not the same as "this account has no mute
-  /// list", and the difference is load-bearing: kind 10000 is replaceable, so
-  /// a caller that publishes on an unread answer deletes whatever only the
-  /// unread event held. A *settled* answer of zero events is conclusive and
-  /// returns `true`, so a first-ever block still publishes.
-  ///
-  /// [NostrClient.queryEvents] cannot express this -- it drops `timedOut` and
-  /// `noRelays` -- which is why the detailed form is used here, with
-  /// `requireAllRelaysSettled` so a relay abandoned by the settle window
-  /// arrives as a timeout rather than as an empty answer.
+  /// Every configured relay must answer before pruning or publishing. The
+  /// current-version reader retries missing relays over fresh connections,
+  /// verifies signatures and applies the NIP-01 replaceable-event ordering.
+  /// A failed read keeps local protection and explicit edits pending; an
+  /// absent list still permits the first block to publish.
   Future<bool> _refreshLatestOwnMuteList(
     NostrClient nostrClient, {
     required String ownerPubkey,
   }) async {
     final ourPubkey = ownerPubkey;
 
-    final result = await nostrClient.queryEventsDetailed(
-      [
-        Filter(authors: [ourPubkey], kinds: const [10000]),
-      ],
-      relayTypes: RelayType.network,
-      useCache: false,
-      requireAllRelaysSettled: true,
+    final result = await nostrClient.readCurrentVersion(
+      kind: 10000,
+      pubkey: ourPubkey,
     );
-    if (result.timedOut ||
-        result.noRelays ||
+    if (result is CurrentVersionFailed ||
         !_isStillActiveAccount(ourPubkey) ||
         !identical(_nostrClient, nostrClient)) {
       return false;
     }
 
     var newest = _latestOwnMuteListEvent;
-    for (final event in result.events) {
-      if (event.pubkey != ourPubkey) continue;
+    if (result case CurrentVersionFound(:final event)) {
       if (_isNewerReplaceableEvent(event, newest)) {
         newest = event;
       }
@@ -1148,10 +1152,55 @@ class ContentBlocklistRepository {
     }
 
     if (newest != null && newest != _latestOwnMuteListEvent) {
+      if (!await _confirmLegacyMigration(
+        ourPubkey,
+        _extractPubkeyTags(newest, ourPubkey),
+        _pendingUnblocks.keys.toSet(),
+      )) {
+        return false;
+      }
+      if (!_isStillActiveAccount(ourPubkey) ||
+          !identical(_nostrClient, nostrClient)) {
+        return false;
+      }
       _applyOwnMuteListEvent(newest);
     }
 
     return true;
+  }
+
+  Future<bool> _confirmLegacyMigration(
+    String owner,
+    Set<String> published,
+    Set<String> unblocked,
+  ) async {
+    final targets = _legacyMigrationTargets;
+    final prefs = _prefs;
+    if (targets == null || prefs == null) return true;
+    if (!targets.every(
+      (key) => published.contains(key) || unblocked.contains(key),
+    )) {
+      return true;
+    }
+    try {
+      if (!await prefs.setBool(
+        '$_blockListMigratedPrefsKeyBase.$owner',
+        true,
+      )) {
+        throw StateError('The platform refused the migration completion write');
+      }
+      if (_isStillActiveAccount(owner)) _legacyMigrationTargets = null;
+      return true;
+    } on Object catch (error, stackTrace) {
+      Log.error(
+        'Failed to record legacy block-list migration; keeping edits pending',
+        name: 'ContentBlocklistRepository',
+        category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
   }
 
   /// Refreshes this account's own kind-10000 mute list from relays, applies
@@ -1325,10 +1374,9 @@ class ContentBlocklistRepository {
   /// tombstoning a replaceable event by id resurrects the version before it.
   ///
   /// Nothing is erased before it reaches the mute list. The gate is the
-  /// migration's own per-account flag, which is set only once a relay
-  /// accepted the merged mute list — in-memory membership is not evidence
-  /// the entries ever left the device, and treating it as such would erase
-  /// blocks whose migrate publish had failed.
+  /// migration's own per-account flag, set by an accepted replacement or an
+  /// exhaustive read confirming the migration's entries. In-memory membership
+  /// alone is not evidence that the entries ever left the device.
   ///
   /// A legacy pubkey missing from the runtime blocklist is likewise *not*
   /// treated as a straggler to carry back over. After a confirmed migration
@@ -2163,9 +2211,10 @@ class ContentBlocklistRepository {
   /// replaced blindly).
   ///
   /// Guarded by a per-account SharedPreferences flag so it runs at most once
-  /// per account. The flag is only set after the republish is accepted, so a
-  /// failed publish retries on the next launch. Requires persistence; it is a
-  /// no-op without prefs (the one-time guarantee can't be tracked otherwise).
+  /// per account. Any later ACK or exhaustive read covering the migration's
+  /// entries records completion before retiring the journal; a failed direct
+  /// publish can therefore recover through the normal retry path. Requires
+  /// persistence; it is a no-op without prefs.
   Future<void> _migrateLegacyBlockListToMuteList(
     NostrClient nostrClient,
     BlockListSigner signer,
@@ -2198,15 +2247,11 @@ class ContentBlocklistRepository {
       //    list we could not see -- step 4 republishes the whole event, and
       //    the completion flag below stays unset so the next launch retries
       //    (#6750).
-      final muteRead = await nostrClient.queryEventsDetailed(
-        [
-          Filter(authors: [ourPubkey], kinds: const [10000]),
-        ],
-        relayTypes: RelayType.network,
-        useCache: false,
-        requireAllRelaysSettled: true,
+      final muteRead = await nostrClient.readCurrentVersion(
+        kind: 10000,
+        pubkey: ourPubkey,
       );
-      if (muteRead.timedOut || muteRead.noRelays) {
+      if (muteRead is CurrentVersionFailed) {
         Log.warning(
           'Deferring legacy block-list migration - could not confirm the '
           'current kind 10000 mute list; retrying next launch',
@@ -2215,13 +2260,11 @@ class ContentBlocklistRepository {
         );
         return;
       }
-      Event? newestMuteList;
-      for (final event in muteRead.events) {
-        if (event.pubkey != ourPubkey) continue;
-        if (_isNewerReplaceableEvent(event, newestMuteList)) {
-          newestMuteList = event;
-        }
-      }
+      final newestMuteList = switch (muteRead) {
+        CurrentVersionFound(:final event) => event,
+        CurrentVersionAbsent() => null,
+        CurrentVersionFailed() => throw StateError('Unreachable failed read'),
+      };
 
       if (!_isStillActiveAccount(ourPubkey)) return;
 
@@ -2231,6 +2274,7 @@ class ContentBlocklistRepository {
       final legacyBlocks = relayBlocks.difference(
         _pendingUnblocks.keys.toSet(),
       );
+      (_legacyMigrationTargets ??= <String>{}).addAll(legacyBlocks);
       final newlyBlocked = legacyBlocks.difference(_runtimeBlocklist);
       _runtimeBlocklist.addAll(legacyBlocks);
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -2242,6 +2286,13 @@ class ContentBlocklistRepository {
       if (!_isStillActiveAccount(ourPubkey)) return;
       if (newestMuteList != null &&
           !_hasNewerReplayedOwnMuteListThan(newestMuteList)) {
+        if (!await _confirmLegacyMigration(
+          ourPubkey,
+          _extractPubkeyTags(newestMuteList, ourPubkey),
+          _pendingUnblocks.keys.toSet(),
+        )) {
+          return;
+        }
         _applyOwnMuteListEvent(newestMuteList);
       }
       await _saveBlockedUsers();
@@ -2258,8 +2309,6 @@ class ContentBlocklistRepository {
         );
         return;
       }
-
-      await prefs.setBool(flagKey, true);
 
       for (final pubkey in newlyBlocked) {
         _emitChange(BlocklistChange(pubkey: pubkey, op: BlocklistOp.blocked));
@@ -2384,12 +2433,17 @@ class ContentBlocklistRepository {
         _hasNewerReplayedOwnMuteListThan(event)) {
       return;
     }
-    _applyOwnMuteListEvent(event, reconcile: true);
+    // A live delivery is a version floor, not proof that every configured
+    // relay answered. Confirm it before removing local protection or allowing
+    // secondary reconcilers to publish changes.
+    if (_isNewerReplaceableEvent(event, _newestReplayedOwnMuteList)) {
+      _newestReplayedOwnMuteList = event;
+    }
+    unawaited(refreshOwnMuteList());
   }
 
   void _applyOwnMuteListEvent(
     Event event, {
-    bool reconcile = false,
     bool pruneLocalBlocks = true,
     bool confirmPendingIntents = true,
   }) {
@@ -2407,7 +2461,6 @@ class ContentBlocklistRepository {
     _ownMuteListReconciled = true;
 
     final relayMuted = _extractPubkeyTags(event, ourPubkey);
-    var needsRepublish = false;
     // Pending unblocks are durable user intent. Until an own list arrives
     // without the tag, no relay echo may re-adopt it as a mute. Deriving the
     // protection here covers refreshes, retries, live subscriptions,
@@ -2429,14 +2482,6 @@ class ContentBlocklistRepository {
         }
         unawaited(_savePendingUnblocks());
       }
-      if (reconcile && _pendingUnblocks.isNotEmpty) {
-        Log.info(
-          'Own mute list still carries an account we unblocked; republishing',
-          name: 'ContentBlocklistRepository',
-          category: LogCategory.system,
-        );
-        needsRepublish = true;
-      }
     }
 
     // Explicit pending blocks are durable local user intent (#10812). Retire
@@ -2455,14 +2500,6 @@ class ContentBlocklistRepository {
           _pendingBlockRevisions.remove(pubkey);
         }
         unawaited(_savePendingBlocks());
-      }
-      if (reconcile && _pendingBlocks.isNotEmpty) {
-        Log.info(
-          'Own mute list is missing pending local blocks; republishing',
-          name: 'ContentBlocklistRepository',
-          category: LogCategory.system,
-        );
-        needsRepublish = true;
       }
     }
 
@@ -2488,11 +2525,6 @@ class ContentBlocklistRepository {
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
       );
-    }
-
-    if (needsRepublish) {
-      _muteListPublishPending = true;
-      unawaited(retryPendingMuteListPublish());
     }
 
     // Entries we blocked in-app are republished onto this same list; keep

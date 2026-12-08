@@ -17,6 +17,42 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    when(() => queryEvents(any())).thenAnswer((_) async => []);
+    // Existing fixtures describe the network answer; adapt them to the
+    // exhaustive current-version boundary used by the repository.
+    when(
+      () => readCurrentVersion(
+        kind: any(named: 'kind'),
+        pubkey: any(named: 'pubkey'),
+      ),
+    ).thenAnswer((call) async {
+      final author = call.namedArguments[#pubkey] as String;
+      final kind = call.namedArguments[#kind] as int;
+      final result = await queryEventsDetailed(
+        [
+          Filter(authors: [author], kinds: [kind]),
+        ],
+        relayTypes: RelayType.network,
+        useCache: false,
+        requireAllRelaysSettled: true,
+      );
+      if (result.timedOut || result.noRelays) {
+        return CurrentVersionFailed(noRelay: result.noRelays);
+      }
+      final events =
+          result.events
+              .where((e) => e.pubkey == author && e.kind == kind)
+              .toList()
+            ..sort(
+              (a, b) => a.createdAt == b.createdAt
+                  ? a.id.compareTo(b.id)
+                  : b.createdAt.compareTo(a.createdAt),
+            );
+      final found = events.firstOrNull ?? _relayVersions[author];
+      return found == null
+          ? const CurrentVersionAbsent()
+          : CurrentVersionFound(found);
+    });
     when(
       () => subscribe(
         any(),
@@ -29,7 +65,20 @@ class _MockNostrClient extends Mock implements NostrClient {
           call.namedArguments[#onStoredEventsEnd]
               as void Function(StoredEventsEnd);
       end(const StoredEventsEnd(deliveredEventCount: 0));
-      return subscribe(call.positionalArguments.single as List<Filter>);
+      return subscribe(call.positionalArguments.single as List<Filter>).map((
+        event,
+      ) {
+        if (event.kind == 10000) {
+          final previous = _relayVersions[event.pubkey];
+          if (previous == null ||
+              event.createdAt > previous.createdAt ||
+              (event.createdAt == previous.createdAt &&
+                  event.id.compareTo(previous.id) < 0)) {
+            _relayVersions[event.pubkey] = event;
+          }
+        }
+        return event;
+      });
     });
 
     // Reuse the per-test publish fixtures for kind 10000. The other kind
@@ -68,6 +117,7 @@ class _MockNostrClient extends Mock implements NostrClient {
       );
     });
   }
+  final _relayVersions = <String, Event>{};
 }
 
 class _MockBlockListSigner extends Mock implements BlockListSigner {}

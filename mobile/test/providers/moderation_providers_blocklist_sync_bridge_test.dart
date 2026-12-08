@@ -8,7 +8,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
-import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -160,18 +159,9 @@ void main() {
           () => client.subscribe(any()),
         ).thenAnswer((_) => const Stream<Event>.empty());
         when(
-          () => client.queryEventsDetailed(
-            any(),
-            relayTypes: RelayType.network,
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          ),
+          () => client.readCurrentVersion(kind: 10000, pubkey: incomingPubkey),
         ).thenAnswer(
-          (_) async => (
-            events: <Event>[],
-            timedOut: false,
-            noRelays: false,
-          ),
+          (_) async => const CurrentVersionAbsent(),
         );
 
         final authService = _MockAuthService();
@@ -207,12 +197,7 @@ void main() {
 
         // Startup triggers one conclusive own-list refresh.
         verify(
-          () => client.queryEventsDetailed(
-            any(),
-            relayTypes: RelayType.network,
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
+          () => client.readCurrentVersion(kind: 10000, pubkey: incomingPubkey),
         ).called(1);
 
         // Returning to foreground refreshes the own list.
@@ -220,12 +205,7 @@ void main() {
         container.read(appForegroundProvider.notifier).setForeground(true);
         await pumpEventQueue();
         verify(
-          () => client.queryEventsDetailed(
-            any(),
-            relayTypes: RelayType.network,
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
+          () => client.readCurrentVersion(kind: 10000, pubkey: incomingPubkey),
         ).called(1);
 
         // Relay reconnect (offline -> online) refreshes the own list.
@@ -234,12 +214,7 @@ void main() {
         connectionStatus.updateRelayStatuses({'wss://relay.test': true});
         await pumpEventQueue();
         verify(
-          () => client.queryEventsDetailed(
-            any(),
-            relayTypes: RelayType.network,
-            useCache: false,
-            requireAllRelaysSettled: true,
-          ),
+          () => client.readCurrentVersion(kind: 10000, pubkey: incomingPubkey),
         ).called(1);
       },
     );
