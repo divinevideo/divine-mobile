@@ -31,6 +31,25 @@ class _IsolateNamingEncryption extends FileEncryption {
 const _videoUrl = 'https://media.divine.video/testciphertexthash';
 final String _messageId = 'a' * 64;
 
+/// A file OpenSSL encrypted under a 16-byte nonce, the `nonce16` vector of
+/// `packages/nostr_sdk/test/nip17/fixtures/aes_gcm.vectors.json`.
+const _openSslKey =
+    'f47afbce6eaca65cc6b19723cc6a8234ef22773dc7ffee2ba230615c900919d2';
+const _openSslNonce = 'bd05b47a84b9a158d7b0a13b7d272b0b';
+const _openSslPlaintext =
+    'a8534301dfb1c33af3bb22d7af705e7aeba3205207b53c23c7d146fd2e905ee9'
+    'a4589d9bb0c881445b79f363d8b652ac82e6b8be46767163894b56fc1590acd2'
+    'f2e3cf04cdf7';
+const _openSslCiphertext =
+    '81bf1acc5a56664fd6c12ea5fc7d74d0e72bf44cb3815a0f7ae796f8960f344b'
+    '837620518014d55564648f932c7f14260f93717460c8e446555d132b914fb75f'
+    'b1b7241fc6f2e7801f8e4b6323b641b13734e2476aea';
+
+Uint8List _bytes(String hex) => Uint8List.fromList([
+  for (var i = 0; i < hex.length; i += 2)
+    int.parse(hex.substring(i, i + 2), radix: 16),
+]);
+
 DmMessage _videoMessage({
   required String fileHash,
   String? key,
@@ -120,6 +139,23 @@ void main() {
     );
 
     test(
+      'decrypts a file OpenSSL encrypted under a 16-byte nonce',
+      () async {
+        final ciphertext = _bytes(_openSslCiphertext);
+        stubDownload(ciphertext);
+        final message = _videoMessage(
+          fileHash: HashUtil.sha256Hash(ciphertext),
+          key: _openSslKey,
+          nonce: _openSslNonce,
+        );
+
+        final decrypted = await DmVideoDecryptor(dio: dio).decrypt(message);
+
+        expect(decrypted, equals(_bytes(_openSslPlaintext)));
+      },
+    );
+
+    test(
       'checks and decrypts off the calling isolate, so a long video cannot '
       'freeze the UI',
       () async {
@@ -198,33 +234,34 @@ void main() {
       },
     );
 
-    test(
-      'refuses a nonce of the wrong size before any request, without naming '
-      'it',
-      () async {
-        final shortNonce = '0e' * 16;
-        final message = _videoMessage(fileHash: 'ab' * 32, nonce: shortNonce);
+    for (final length in [8, 11, 13, 15, 17, 24, 32]) {
+      test(
+        'refuses a $length-byte nonce before any request, without naming it',
+        () async {
+          final nonce = '0e' * length;
+          final message = _videoMessage(fileHash: 'ab' * 32, nonce: nonce);
 
-        await expectLater(
-          DmVideoDecryptor(dio: dio).decrypt(message),
-          throwsA(
-            isA<DmVideoUnavailableException>().having(
-              (error) => error.toString(),
-              'description',
-              isNot(contains(shortNonce)),
+          await expectLater(
+            DmVideoDecryptor(dio: dio).decrypt(message),
+            throwsA(
+              isA<DmVideoUnavailableException>().having(
+                (error) => error.toString(),
+                'description',
+                isNot(contains(nonce)),
+              ),
             ),
-          ),
-        );
-        verifyNever(
-          () => dio.get<List<int>>(
-            any(),
-            options: any(named: 'options'),
-            cancelToken: any(named: 'cancelToken'),
-            onReceiveProgress: any(named: 'onReceiveProgress'),
-          ),
-        );
-      },
-    );
+          );
+          verifyNever(
+            () => dio.get<List<int>>(
+              any(),
+              options: any(named: 'options'),
+              cancelToken: any(named: 'cancelToken'),
+              onReceiveProgress: any(named: 'onReceiveProgress'),
+            ),
+          );
+        },
+      );
+    }
 
     test('rejects a non-video message before making any request', () async {
       final message = _videoMessage(
