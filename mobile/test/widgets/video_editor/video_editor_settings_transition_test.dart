@@ -1,8 +1,10 @@
 // ABOUTME: Tests for VideoEditorSettingsTransition: the switch between a
 // ABOUTME: sub-editor's picker and its settings, and the settings' cascade.
 
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 
 void main() {
@@ -150,6 +152,29 @@ void main() {
         expect(pickerTaps, 1);
       });
 
+      testWidgets('leaves the side it is leaving out of semantics', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildWidget(showsSettings: false));
+        expect(find.semantics.byLabel('Item 0'), findsOne);
+
+        await tester.pumpWidget(buildWidget(showsSettings: true));
+        // The motion starts the frame after the settings are built.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(find.text('Item 0'), findsOneWidget);
+        expect(find.semantics.byLabel('Item 0'), findsNothing);
+
+        await tester.pumpAndSettle();
+        final header = find.semantics.byLabel(RegExp('Header'));
+        expect(header, findsOne);
+        await tester.pumpWidget(buildWidget(showsSettings: false));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 40));
+        expect(find.text('Header'), findsOneWidget);
+        expect(header, findsNothing);
+      });
+
       testWidgets('keeps the keyboard focus to the side the switch is heading '
           'to', (tester) async {
         await tester.pumpWidget(buildWidget(showsSettings: false));
@@ -212,6 +237,22 @@ void main() {
         expect(pickerController.offset, 200);
       });
 
+      testWidgets('keeps its speed when toggled back halfway', (tester) async {
+        await tester.pumpWidget(buildWidget(showsSettings: false));
+        await tester.pumpWidget(buildWidget(showsSettings: true));
+        // The motion starts the frame after the settings are built.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        final before = opacityOf(tester, 'Header');
+
+        await tester.pumpWidget(buildWidget(showsSettings: false));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 10));
+
+        // Still on its way in, slowing down before it turns round.
+        expect(opacityOf(tester, 'Header'), greaterThan(before));
+      });
+
       testWidgets('switches at once under reduced motion', (tester) async {
         await tester.pumpWidget(
           buildWidget(showsSettings: false, reduceMotion: true),
@@ -255,6 +296,35 @@ void main() {
 
         expect(opacityOf(tester, 'Header'), 1);
         expect(opacityOf(tester, 'Card'), 1);
+      });
+
+      testWidgets('brings in the header, then each card of a '
+          '$VideoEditorSettingsPanel', (tester) async {
+        Widget buildPanel({required bool showsSettings}) => MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: VideoEditorSettingsTransition(
+              showsSettings: showsSettings,
+              picker: const SizedBox.expand(),
+              settings: VideoEditorSettingsPanel(
+                title: 'Title',
+                onBack: () {},
+                children: const [Text('First'), Text('Second')],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpWidget(buildPanel(showsSettings: false));
+
+        await tester.pumpWidget(buildPanel(showsSettings: true));
+        // The motion starts the frame after the settings are built.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+
+        final first = opacityOf(tester, 'First');
+        expect(first, lessThan(opacityOf(tester, 'Title')));
+        expect(opacityOf(tester, 'Second'), lessThan(first));
       });
 
       testWidgets('shows its part as it is outside a transition', (
