@@ -34,8 +34,8 @@ function publicKey(value) {
 function relayUrls(values) {
   const urls = values?.map((value) => new URL(value));
   if (!urls?.length || urls.some((url) =>
-    url.protocol !== 'wss:' || url.username || url.password || url.hash)) {
-    throw Error('Provide approved wss inbox URLs with no embedded credentials.');
+    url.protocol !== 'wss:' || url.username || url.password || url.search || url.hash)) {
+    throw Error('Provide approved wss inbox URLs with no query or embedded credentials.');
   }
   return [...new Set(urls.map((url) => url.href))].sort();
 }
@@ -143,7 +143,12 @@ async function main() {
     pointer = await parseBunkerInput(bunker);
     if (!pointer) throw Error('The Divine HQ remote signer configuration is invalid.');
     pool = new SimplePool();
-    remote = new BunkerSigner(Buffer.from(clientKey, 'hex'), pointer, { pool });
+    remote = new BunkerSigner(Buffer.from(clientKey, 'hex'), pointer, {
+      pool,
+      // The signer must be pre-authorized. Without this callback the library
+      // prints the signer's auth URL, which can carry a login token.
+      onauth: () => {},
+    });
     await signerCall(() => remote.connect());
     const sender = await signerCall(() => remote.getPublicKey());
     if (sender !== hqPubkey) throw Error('Use the approved Divine HQ signer.');

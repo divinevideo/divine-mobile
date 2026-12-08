@@ -192,6 +192,8 @@ export function deliveryAdapters({ signer, pushOrigin, pushToken, request = fetc
       try {
         await Promise.any(relays.map(async (url) => {
           const relay = new Relay(url);
+          // The library prints relay NOTICE text with the URL by default.
+          relay.onnotice = () => {};
           // Publish waits for the NIP-01 OK for this exact event.
           try {
             await relay.connect();
