@@ -398,6 +398,31 @@ void main() {
         expect(baked.chromaKey.key.backgroundColor, const Color(0xFF3366FF));
       });
 
+      test('keeps whether the baked file signs as an edit', () {
+        DetachedClipBakedChromaKey roundTrip({required bool signsAsEdit}) {
+          final record = DetachedClipBakedChromaKey(
+            videoPath: '/old/clip-1_keyed.mp4',
+            sourcePath: '/old/clip-1.mp4',
+            chromaKey: const ClipChromaKey(key: ChromaKey.greenScreen()),
+            signsAsEdit: signsAsEdit,
+          );
+          return DetachedClipBakedChromaKey.fromJson(
+            record.toJson(),
+            '/docs',
+          )!;
+        }
+
+        expect(roundTrip(signsAsEdit: true).signsAsEdit, isTrue);
+        expect(roundTrip(signsAsEdit: false).signsAsEdit, isFalse);
+        expect(
+          DetachedClipLayerData.fromMeta(
+            meta,
+            '/docs',
+          )!.bakedChromaKey!.signsAsEdit,
+          isFalse,
+        );
+      });
+
       test('reads none from a layer that never had one', () {
         final plain = DetachedClipLayerData(
           clip: _clip(),

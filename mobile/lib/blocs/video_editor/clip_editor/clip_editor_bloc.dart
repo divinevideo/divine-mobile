@@ -3174,6 +3174,12 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         sourcePath: source,
         chromaKey: key,
         thumbnailPath: clip.thumbnailPath,
+        signsAsEdit:
+            clip.derivedFrom != null &&
+            const ListEquality<C2paEditSource>().equals(
+              clip.derivedFrom,
+              clip.sourcesWithChromaKey(key),
+            ),
       ),
     );
   }
@@ -3536,10 +3542,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
       );
       return clip;
     }
-    // A received clip is footage of its own file: the baked file was checked
-    // on import, but which footage it was keyed from is only the sender's
-    // word, so it signs as its own source.
-    final sources = clip.importedSource || clip.isImportedClip
+    // A key that came with a received clip is footage of its own file: the
+    // baked file was checked on import, but which footage it was keyed from
+    // is only the sender's word. A key baked on this device signs as the
+    // edit it was.
+    final received =
+        (clip.importedSource || clip.isImportedClip) && !baked.signsAsEdit;
+    final sources = received
         ? null
         : clip.sourcesWithChromaKey(baked.chromaKey);
     return clip.copyWith(

@@ -14,6 +14,7 @@ import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -669,7 +670,10 @@ class DraftTransferService {
               ..remove(proofManifestsKey)
               ..remove('recordingSha256')
               ..remove('galleryBackup')
-              ..remove('assetRecoveryAttempts');
+              ..remove('assetRecoveryAttempts')
+              // Only the device that baked a key can say it signed the keyed
+              // file as an edit.
+              ..remove(detachedClipBakedChromaKeySignsAsEditKey);
             for (final key in _editSourceKeys) {
               final sources = result.remove(key);
               if (dropMedia == null || sources is! List) continue;

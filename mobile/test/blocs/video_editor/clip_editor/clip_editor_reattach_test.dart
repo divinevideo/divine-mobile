@@ -298,16 +298,19 @@ void main() {
         derivedFrom: [C2paEditSource(path: sourcePath)],
       );
 
-      DetachedClipBakedChromaKey baked() => DetachedClipBakedChromaKey(
-        videoPath: bakedPath,
-        sourcePath: sourcePath,
-        chromaKey: key,
-        thumbnailPath: '${documents.path}/b_keyed_poster.jpg',
-      );
+      DetachedClipBakedChromaKey baked({bool signsAsEdit = false}) =>
+          DetachedClipBakedChromaKey(
+            videoPath: bakedPath,
+            sourcePath: sourcePath,
+            chromaKey: key,
+            thumbnailPath: '${documents.path}/b_keyed_poster.jpg',
+            signsAsEdit: signsAsEdit,
+          );
 
       Future<DivineVideoClip> reattach({
         DivineVideoClip? clip,
         ClipChromaKey? chromaKey = key,
+        bool signsAsEdit = false,
       }) async {
         final bloc = seeded([_clip('a')]);
         await bloc.stream.first;
@@ -317,7 +320,7 @@ void main() {
             clip: clip ?? unkeyed(),
             playhead: const Duration(seconds: 2),
             chromaKey: chromaKey,
-            bakedChromaKey: baked(),
+            bakedChromaKey: baked(signsAsEdit: signsAsEdit),
           ),
         );
         final state = await bloc.stream.first;
@@ -354,6 +357,19 @@ void main() {
           expect(clip.signingSources, [C2paEditSource(path: bakedPath)]);
         });
       }
+
+      test('signs a key baked here on a received clip as the edit it '
+          'was', () async {
+        // The recipient keyed the clip on this device, so the baked file is
+        // their render of the footage the layer plays.
+        final clip = await reattach(
+          clip: unkeyed().copyWith(importedSource: true),
+          signsAsEdit: true,
+        );
+
+        expect(clip.video?.file?.path, bakedPath);
+        expect(clip.derivedFrom, [C2paEditSource(path: sourcePath)]);
+      });
 
       test('brings back the baked key when the live one was changed', () async {
         final clip = await reattach(

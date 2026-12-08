@@ -25,6 +25,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
@@ -970,6 +971,47 @@ void main() {
               .map((file) => file.readAsBytesSync());
           expect(left.any((bytes) => listEquals(bytes, swapBytes)), isFalse);
           expect(left.any((bytes) => listEquals(bytes, posterBytes)), isFalse);
+        });
+
+        test('forgets that the sender signed a baked key as an edit', () async {
+          final (:manifest, :media) = await exported();
+          final clipJson = firstClip(manifest);
+          (manifest['project'] as Map)['editorStateHistory'] = {
+            'history': [
+              {
+                'meta': {
+                  detachedClipLayerBakedChromaKeyKey: {
+                    'video': clipJson['filePath'],
+                    'source': clipJson['filePath'],
+                    'chromaKey': <String, dynamic>{},
+                    detachedClipBakedChromaKeySignsAsEditKey: true,
+                  },
+                },
+              },
+            ],
+          };
+
+          final draft =
+              await DraftTransferService(
+                documentsPath: directory.path,
+                verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+              ).importDraft(
+                messageId: '6' * 64,
+                senderPubkey: _sender,
+                storage: recipientStorage,
+                download: () async => pack(manifest, media),
+                stillWanted: () => true,
+              );
+
+          final step = (draft.editorStateHistory['history'] as List).single;
+          final record =
+              ((step as Map)['meta'] as Map)[detachedClipLayerBakedChromaKeyKey]
+                  as Map;
+          expect(record['video'], isNotNull);
+          expect(
+            record.containsKey(detachedClipBakedChromaKeySignsAsEditKey),
+            isFalse,
+          );
         });
 
         test('stops checking once the import is cancelled', () async {
