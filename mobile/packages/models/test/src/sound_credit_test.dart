@@ -75,12 +75,11 @@ void main() {
         final sound = _sound(
           title: 'Known\nSound https://untrusted.example/title',
           creatorName: 'Known Creator https://untrusted.example/creator',
-          licenseName: null,
-          licenseUrl: null,
+          licenseName: 'Free\nlicense https://untrusted.example/license',
         );
         expect(
           soundCreditLine(sound, includeOptionalAttribution: true),
-          '♪ Known Sound – Known Creator (edited)',
+          '♪ Known Sound – Known Creator, Free license $_ccBy (edited)',
         );
         expect(
           soundCreditLine(
