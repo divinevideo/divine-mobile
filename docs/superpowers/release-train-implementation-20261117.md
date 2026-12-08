@@ -22,10 +22,14 @@ TestFlight waiting period. New betas never replace an in-flight store review.
 
 At the `production` Android level the coordinator also observes GitHub/Zapstore
 distribution. Native candidates retain their original ARM APK digests and notes
-in `artifacts/android-downloads/<number>.json`. Only the newest actually
-published Play production candidate, verified against source CI and retained
-identity, qualifies. A pending/rejected/partial Play observation cannot authorize
-publication. Missing historical evidence is reported; do not rebuild it.
+in `artifacts/android-downloads/<number>.json`. A scheduled candidate qualifies
+on its own gates — Mobile CI passed on its exact source on `main`, its original
+build finished, and its provenance and original APKs were retained — after a
+6-hour soak and a 48-hour cadence, without consulting Google Play review or
+publication state. A Play rejection, Play hold, or unreadable Play state still
+stops Play promotions and new scheduled Android builds, but does not block
+direct distribution of already-retained candidates or Zapstore catch-up. Missing
+historical evidence is reported; do not rebuild it.
 
 The coordinator records an immutable, short-lived approval observation and a
 durable `android-distribution` operation before dispatching the existing
@@ -44,10 +48,15 @@ publication; it does not independently attest every downstream relay/cache.
 The next observation reconciles provider status and the exact receipt. A
 dispatch response alone does not mean distribution completed. Confirmed terminal
 failures permit at most three automatic attempts with the same original files;
-unknown acceptance, conflicting jobs/receipts and exhausted retries create an
-`android-distribution` hold without changing native attempt counts or store
-cadence. Existing Android store holds also stop new distribution. Dry runs
-propose the handoff without writes; the Android kill switch still controls it.
+unknown acceptance, conflicting jobs, a finished job whose completion receipt is
+missing and exhausted retries create an `android-distribution` hold without
+changing native attempt counts or store cadence. A receipt that conflicts with
+its build creates no hold: it makes that build's evidence unreadable (see below). Play store holds (`android`) do not stop direct distribution of
+already-retained candidates (though they still stop Play promotions and new
+scheduled Android builds). Zapstore catch-up has its own `zapstore-catch-up` hold. GitHub candidate publishing continues during that hold once no catch-up job may still be signing. If Codemagic cannot read a journaled job's status, the train names the build and waits for the next successful lookup before dispatching another signer. A candidate job publishes to GitHub and then signs for Zapstore, so a Zapstore failure inside it counts against that candidate's attempts.
+Acknowledging a distribution or catch-up hold closes the held attempt. Below three attempts, an eligible release can be retried. Catch-up only retries GitHub Latest, and a finished upload whose event reappears needs no retry. At three attempts, the train stops retrying that identity so newer releases can proceed. A plain acknowledgement leaves any Zapstore lag alert active while the download remains unconfirmed.
+
+To recover a held or previously acknowledged catch-up by hand, follow the [Zapstore publication runbook](../../release-notes/README.md#automated-android-github-and-zapstore-publication). An unreadable candidate evidence record blocks distribution only when it outranks the candidate or carries a pending retry. Reconciliation waits for the record to become readable. Dry runs propose the handoff without writes, and the Android kill switch still controls it.
 
 ## Credentials and configuration
 
@@ -326,8 +335,12 @@ build-recorded digest before upload; expired bytes stop the queue and are never
 replaced by a rebuild of that identity. Preserve Codemagic artifact retention
 longer than pending-review intervals.
 
-Set iOS to `build` to stop public/store submissions; set Android to `build` on a
-rejection email to stop production promotions. `off` stops new work. Lowering a
+Set iOS to `build` to stop public/store submissions. A Play rejection needs no
+level change: while Play reports it, the train stops Play promotion and new
+scheduled Android builds on its own and keeps publishing direct downloads.
+Setting Android to `build` stops Play promotion and also GitHub/Zapstore
+distribution, Zapstore catch-up and the direct-download lag alert; use it only to
+stop every Android channel. `off` stops new work. Lowering a
 level cannot recall a submission already accepted by a store; use the owning
 store console when an accepted release must be stopped.
 
