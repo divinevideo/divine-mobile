@@ -23,6 +23,10 @@ enum DraftClipConversionStatus {
   /// The clip is in the library.
   converted,
 
+  /// The clip is in the library, without the flashing effects the draft had:
+  /// a library clip leaves them out.
+  convertedWithoutFlashingEffects,
+
   /// The conversion failed for a reason the user cannot act on.
   failed,
 
@@ -146,8 +150,11 @@ class DraftClipConversionCubit extends Cubit<DraftClipConversionStatus>
         name: _logName,
         category: LogCategory.video,
       );
+      final leftOutFlashingEffects = unsaved.leftOutFlashingEffects;
       unsaved = null;
-      return DraftClipConversionStatus.converted;
+      return leftOutFlashingEffects
+          ? DraftClipConversionStatus.convertedWithoutFlashingEffects
+          : DraftClipConversionStatus.converted;
     } on DraftOverlayRestoreException catch (error, stackTrace) {
       addError(error, stackTrace);
       return DraftClipConversionStatus.overlaysUnavailable;

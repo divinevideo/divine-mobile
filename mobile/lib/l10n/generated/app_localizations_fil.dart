@@ -7546,6 +7546,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'Naging clip na ang draft';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'Naging clip na ang draft nang wala ang mga kumikislap na effect nito. Idagdag ulit ang mga ito kapag nasa video na ang clip.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Hindi na-convert ang draft';
 
@@ -11287,6 +11291,10 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Na-save sa library ang clip';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'Na-save ang clip nang wala ang mga kumikislap na effect nito. Idagdag ulit ang mga ito kapag nasa video na ang clip.';
 
   @override
   String get videoEditorClipSaveFailed => 'Hindi na-save ang clip';

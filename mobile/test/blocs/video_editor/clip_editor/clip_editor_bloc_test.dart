@@ -18,6 +18,7 @@ import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/audio_extraction_service.dart';
 import 'package:openvine/services/video_editor/chroma_key_bake_service.dart';
@@ -4583,6 +4584,70 @@ void main() {
           expect(bloc.state.savingClipToLibraryClipId, isNull);
         },
       );
+
+      group('flashing effects', () {
+        /// Plasma from 3s to 4s of the editor timeline: over clip 'b' (2s-6s)
+        /// only, never over clip 'a' (0s-2s).
+        const plasmaAt3to4 = EditorOverlaySnapshot(
+          customEffects: [
+            CustomVideoEffect(
+              id: plasmaVideoEffectId,
+              startTime: Duration(seconds: 3),
+              endTime: Duration(seconds: 4),
+            ),
+          ],
+        );
+
+        blocTest<ClipEditorBloc, ClipEditorState>(
+          'reports them left out when one was over the saved clip',
+          build: () => buildBloc(
+            flattenClipForLibrary: _fakeFlattenClipForLibrary,
+            saveClipToLibrary: recordSave,
+          ),
+          seed: () => ClipEditorState(clips: twoClips),
+          act: (bloc) => bloc.add(
+            const ClipEditorSaveClipToLibraryRequested(
+              clipId: 'b',
+              overlays: plasmaAt3to4,
+            ),
+          ),
+          verify: (bloc) {
+            expect(
+              bloc.state.lastClipLibrarySave,
+              isA<ClipLibrarySaveSuccess>().having(
+                (s) => s.leftOutFlashingEffects,
+                'leftOutFlashingEffects',
+                isTrue,
+              ),
+            );
+          },
+        );
+
+        blocTest<ClipEditorBloc, ClipEditorState>(
+          'reports none left out when they were only over another clip',
+          build: () => buildBloc(
+            flattenClipForLibrary: _fakeFlattenClipForLibrary,
+            saveClipToLibrary: recordSave,
+          ),
+          seed: () => ClipEditorState(clips: twoClips),
+          act: (bloc) => bloc.add(
+            const ClipEditorSaveClipToLibraryRequested(
+              clipId: 'a',
+              overlays: plasmaAt3to4,
+            ),
+          ),
+          verify: (bloc) {
+            expect(
+              bloc.state.lastClipLibrarySave,
+              isA<ClipLibrarySaveSuccess>().having(
+                (s) => s.leftOutFlashingEffects,
+                'leftOutFlashingEffects',
+                isFalse,
+              ),
+            );
+          },
+        );
+      });
 
       group('extracted sound', () {
         late DivineVideoClip? renderedClip;

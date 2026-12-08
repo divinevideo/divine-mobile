@@ -7579,6 +7579,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Borrador convertido en clip';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'Borrador convertido en clip sin sus efectos parpadeantes. Agregalos de nuevo cuando el clip esté en un video.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'No se pudo convertir el borrador';
 
@@ -11320,6 +11324,10 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Clip guardado en la biblioteca';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'Clip guardado sin sus efectos parpadeantes. Agregalos de nuevo cuando el clip esté en un video.';
 
   @override
   String get videoEditorClipSaveFailed => 'No se pudo guardar el clip';

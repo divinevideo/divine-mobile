@@ -7497,6 +7497,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Utkastet har gjorts om till ett klipp';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'Utkastet har gjorts om till ett klipp utan sina blinkande effekter. Lägg till dem igen när klippet är i en video.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Det gick inte att göra om utkastet';
 
@@ -11209,6 +11213,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Klipp sparat i bibliotek';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'Klipp sparat utan sina blinkande effekter. Lägg till dem igen när klippet är i en video.';
 
   @override
   String get videoEditorClipSaveFailed => 'Det gick inte att spara klipp';

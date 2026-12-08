@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -1044,6 +1045,13 @@ class _ClipLibrarySaveResultListener extends StatelessWidget {
     if (result == null) return;
 
     switch (result) {
+      case ClipLibrarySaveSuccess(leftOutFlashingEffects: true):
+        ScaffoldMessenger.of(context).showSnackBar(
+          DivineSnackbarContainer.snackBar(
+            context.l10n.videoEditorClipSavedWithoutFlashingEffects,
+            duration: VideoEditorConstants.twoSentenceSnackBarDuration,
+          ),
+        );
       case ClipLibrarySaveSuccess():
         ScaffoldMessenger.of(context).showSnackBar(
           DivineSnackbarContainer.snackBar(

@@ -7683,6 +7683,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Ciorna a fost transformată în clip';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'Ciorna a fost transformată în clip fără efectele intermitente. Adaugă-le din nou după ce clipul e într-un videoclip.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Nu s-a putut transforma ciorna';
 
@@ -11437,6 +11441,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Clip salvat în bibliotecă';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'Clip salvat fără efectele intermitente. Adaugă-le din nou după ce clipul e într-un videoclip.';
 
   @override
   String get videoEditorClipSaveFailed => 'Nu s-a putut salva clipul';

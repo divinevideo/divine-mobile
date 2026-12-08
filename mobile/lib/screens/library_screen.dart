@@ -838,7 +838,11 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
               curr != DraftClipConversionStatus.idle &&
               curr != DraftClipConversionStatus.converting,
           listener: (context, status) {
-            if (status == DraftClipConversionStatus.converted) {
+            final converted =
+                status == DraftClipConversionStatus.converted ||
+                status ==
+                    DraftClipConversionStatus.convertedWithoutFlashingEffects;
+            if (converted) {
               clipsBloc.add(const ClipsLibraryClipsChanged());
             }
             final l10n = context.l10n;
@@ -847,6 +851,8 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
               label: switch (status) {
                 DraftClipConversionStatus.converted =>
                   l10n.libraryDraftConvertedToClipSnackbar,
+                DraftClipConversionStatus.convertedWithoutFlashingEffects =>
+                  l10n.libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar,
                 DraftClipConversionStatus.overlaysUnavailable =>
                   l10n.libraryDraftConvertOverlaysUnavailable,
                 DraftClipConversionStatus.lowStorage =>
@@ -856,7 +862,7 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
                 DraftClipConversionStatus.failed =>
                   l10n.libraryDraftConvertToClipFailedSnackbar,
               },
-              error: status != DraftClipConversionStatus.converted,
+              error: !converted,
             );
           },
         ),

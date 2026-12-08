@@ -21,10 +21,12 @@ import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
 
-/// A newly rendered draft clip and the source thumbnail it might borrow.
+/// A newly rendered draft clip, the source thumbnail it might borrow, and
+/// whether the draft's flashing effects were left out of it.
 typedef DraftLibraryRender = ({
   DivineVideoClip clip,
   String? sourceThumbnailPath,
+  bool leftOutFlashingEffects,
 });
 
 /// Service for saving a single timeline clip to the persistent clip library.
@@ -150,7 +152,9 @@ class VideoEditorClipLibrarySaveService {
   /// and sounds like the draft. Flashing effects are left out and flash
   /// transitions become dissolves, as in [flattenClipForLibrary] and the
   /// merge: a library clip keeps no record of what is baked into it, so a
-  /// video reusing it could not carry the Flashing Lights warning.
+  /// video reusing it could not carry the Flashing Lights warning. The
+  /// result's `leftOutFlashingEffects` says whether the draft had any, so the
+  /// user can be told.
   ///
   /// [renderId] keys the native progress/cancel stream. Pending recorded
   /// chroma keys are baked through [bakeCapturedChromaKey] first.
@@ -178,9 +182,8 @@ class VideoEditorClipLibrarySaveService {
       category: LogCategory.video,
     );
 
-    final parameters = _withoutFlashingEffects(
-      await renderParameters.buildForDraft(draft),
-    );
+    final draftParameters = await renderParameters.buildForDraft(draft);
+    final parameters = _withoutFlashingEffects(draftParameters);
     final clips = VideoEditorMergeService.withoutFlashTransitions(
       bakeCapturedChromaKey == null
           ? draft.clips
@@ -224,7 +227,11 @@ class VideoEditorClipLibrarySaveService {
     );
     // The bake can give the source clip a new thumbnail before rendering.
     // The rendered clip can borrow that thumbnail when extraction fails.
-    return (clip: clip, sourceThumbnailPath: clips.first.thumbnailPath);
+    return (
+      clip: clip,
+      sourceThumbnailPath: clips.first.thumbnailPath,
+      leftOutFlashingEffects: _hasFlashingEffects(draftParameters),
+    );
   }
 
   /// [parameters] without the flashing effects (see [isFlashingVideoEffect]
@@ -244,6 +251,13 @@ class VideoEditorClipLibrarySaveService {
     ];
     if (kept.length == raw.length) return parameters;
     return parameters.copyWith(meta: {...parameters.meta, key: kept});
+  }
+
+  /// Whether [parameters] carry a flashing effect that
+  /// [_withoutFlashingEffects] would leave out.
+  static bool _hasFlashingEffects(CompleteParameters? parameters) {
+    final raw = parameters?.meta[VideoEditorConstants.effectsStateHistoryKey];
+    return raw is List && raw.any(_isFlashingEffectEntry);
   }
 
   static bool _isFlashingEffectEntry(Object? entry) {
