@@ -308,9 +308,12 @@ void main() {
       expect(
         form.reasons,
         ContentFilterReason.values.where(
-          (reason) => reason != ContentFilterReason.underageUser,
+          (reason) =>
+              reason != ContentFilterReason.impersonation &&
+              reason != ContentFilterReason.underageUser,
         ),
       );
+      expect(find.text(l10n.reportReasonImpersonation), findsNothing);
       expect(find.text(l10n.reportReasonUnderageUser), findsNothing);
 
       await tester.tap(find.text(l10n.reportReasonSpam));
