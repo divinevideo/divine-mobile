@@ -910,6 +910,61 @@ void main() {
     );
 
     test(
+      'legacy migration does not re-block an account with a pending unblock',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'pending_unblocks.$ourPubkey': jsonEncode({targetA: 1000}),
+          'block_list_migrated_to_mute_list.$ourPubkey': false,
+          'block_list_retired.$ourPubkey': false,
+        });
+        final legacyList = Event(
+          ourPubkey,
+          30000,
+          [
+            ['d', 'block'],
+            ['p', targetA],
+          ],
+          '',
+          createdAt: 1500,
+        )..sig = 'signature';
+        when(() => mockClient.queryEvents(any())).thenAnswer((call) async {
+          final filters = call.positionalArguments.single as List<Filter>;
+          final kinds = filters.first.kinds ?? const <int>[];
+          return kinds.contains(30000) ? [legacyList] : <Event>[];
+        });
+        when(() => mockClient.publishEvent(any())).thenAnswer(
+          (call) async =>
+              PublishSuccess(event: call.positionalArguments.single as Event),
+        );
+        stubMuteRead(events: [buildOwnMuteList(createdAt: 1000)]);
+        final sent = <Event>[];
+        stubSigningAndPublishing(
+          onPublish: (event) async {
+            sent.add(event);
+            return accepted(event);
+          },
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+
+        expect(
+          prefs.getBool('block_list_migrated_to_mute_list.$ourPubkey'),
+          isTrue,
+        );
+        expect(repo.isBlocked(targetA), isFalse);
+        expect(sent.last.tags, isNot(contains(equals(['p', targetA]))));
+      },
+    );
+
+    test(
       'relay confirmation during a toggle cannot leave the old intent',
       () async {
         final storage = <String, String>{
