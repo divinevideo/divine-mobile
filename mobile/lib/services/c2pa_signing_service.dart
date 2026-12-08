@@ -477,13 +477,13 @@ class C2paSigningService {
   /// The output is recorded as what it is rather than as a fresh camera
   /// capture. Made from one video, it is an edit of that video: the source is
   /// its `parentOf` ingredient, [actions] record what was done, and C2PA adds
-  /// a `c2pa.opened` action for the source. Made from one photo and nothing
-  /// else, it is an edit of that photo, which is checked like a video
-  /// source. Made from several videos, it is a
-  /// composite: it is `c2pa.created` and every video is a `componentOf`
-  /// ingredient. Its source type is `compositeCapture` when every history it
-  /// embeds names nothing but captures, and the plain `composite` otherwise,
-  /// so footage another tool generated is never relabelled as captured.
+  /// a `c2pa.opened` action for the source. Made from one signed photo and
+  /// no video, it is an edit of that photo, which is checked like a video
+  /// source. Made from several videos, it is a composite: it is
+  /// `c2pa.created` and every video is a `componentOf` ingredient. Its source
+  /// type is `compositeCapture` when every history it embeds names nothing
+  /// but captures, and the plain `composite` otherwise, so footage another
+  /// tool generated is never relabelled as captured.
   /// Either way, each video's own manifest is embedded with it, so a verifier
   /// can follow the history back to the recordings.
   ///
@@ -587,9 +587,10 @@ class C2paSigningService {
           );
         }
       }
-      // Made from one photo alone, such as a still turned on its side or a
-      // photo held as a still video, the output is an edit of that photo,
-      // which then has to be a capture this app signed, like a video source.
+      // With one signed photo and no video among the sources, such as a still
+      // turned on its side or a photo held as a still video, the output is an
+      // edit of that photo, which has to be a capture this app signed, like a
+      // video source.
       if (videos.isEmpty &&
           attested.length == 1 &&
           attested.single.kind == C2paSourceKind.image) {

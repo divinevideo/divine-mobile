@@ -38,9 +38,9 @@ class DraftTransferService {
   /// it is sent (see [signForTransfer]), binding each file to the sender's
   /// account only; leave them out where this device or build cannot sign.
   ///
-  /// [verifier] checks the files a received draft's editor could swap in as
-  /// a clip's video (see [importDraft]); leave it out where this platform
-  /// cannot read C2PA, which keeps none of them.
+  /// [verifier] checks every picture and video of a received draft (see
+  /// [importDraft]); leave it out where this platform cannot read C2PA,
+  /// which refuses the draft.
   DraftTransferService({
     required this.documentsPath,
     ClipProvenanceVerifier? verifier,
@@ -333,10 +333,16 @@ class DraftTransferService {
   /// Downloads only on request. Reopening the same message returns the
   /// recipient's existing copy, including any edits made since importing.
   ///
-  /// A received clip counts as footage of its own file. A file its editor
-  /// could swap in as the clip's video (see [ClipSwapFile]) is kept only
-  /// when it carries valid credentials of its own, as for a restored library
-  /// backup; otherwise the edit stays and only undoing it is lost.
+  /// A received clip counts as footage of its own file. Every picture and
+  /// video the draft carries must have valid credentials of its own, as for a
+  /// restored library backup. A file the editor could swap in as a clip's
+  /// video (see [ClipSwapFile]) that has none is left out, and the edit stays
+  /// with only undoing it lost; any other such file takes the clip or layer
+  /// that uses it along (see [_withOnlyProvenMedia]).
+  ///
+  /// Throws a [StateError] when a check cannot run, so the import can be
+  /// tried again, and a [FormatException] when a file without credentials is
+  /// still needed or this platform cannot check.
   Future<DivineVideoDraft> importDraft({
     required String messageId,
     required String senderPubkey,
