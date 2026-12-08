@@ -267,17 +267,22 @@ class VideoEditorProviderState {
   final Set<ContentLabel> contentWarnings;
 
   /// Content warnings the edit makes mandatory, which the creator cannot turn
-  /// off: flashing lights while the video has a flashing effect or its final
-  /// render flashes beyond WCAG 2.3.1.
+  /// off: flashing lights when the final render's flash check found it
+  /// flashing beyond WCAG 2.3.1, or, until the render holds a current check,
+  /// while the video has a flashing effect.
   Set<ContentLabel> get requiredContentWarnings => {
     ...effectContentWarnings,
     ...measuredContentWarnings,
   };
 
   /// Content warnings the video's effects make mandatory: flashing lights
-  /// while it has a flashing effect.
+  /// while it has a flashing effect and [finalRenderedClip] holds no current
+  /// flash check. Once it does, the measurement decides instead; see
+  /// [hasCurrentFlashCheck].
   Set<ContentLabel> get effectContentWarnings =>
-      editorEditingParameters?.requiredContentWarnings ?? const {};
+      hasCurrentFlashCheck(finalRenderedClip)
+      ? const {}
+      : editorEditingParameters?.requiredContentWarnings ?? const {};
 
   /// Content warnings the measurement of [finalRenderedClip] makes
   /// mandatory: flashing lights when its flash check found it flashing

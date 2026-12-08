@@ -106,19 +106,43 @@ void main() {
         });
       });
 
-      test('adds flashing lights next to what the effects require', () {
+      final strobe = {
+        'meta': {
+          VideoEditorConstants.effectsStateHistoryKey: [
+            const VideoEffect.strobe().toMap(),
+          ],
+        },
+      };
+
+      test('adds flashing lights when the check flagged a render with a '
+          'flashing effect', () {
         final flashing = measured(
           const ClipFlashCheck(kind: FlashKind.general),
-          editorEditingParameters: {
-            'meta': {
-              VideoEditorConstants.effectsStateHistoryKey: [
-                const VideoEffect.strobe().toMap(),
-              ],
-            },
-          },
+          editorEditingParameters: strobe,
         );
 
         expect(flashing.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('drops the warning of a flashing effect once the render '
+          'measures within the limits', () {
+        final weak = measured(
+          const ClipFlashCheck(),
+          editorEditingParameters: strobe,
+        );
+
+        expect(weak.requiredContentWarnings, isEmpty);
+        expect(weak.effectiveContentWarnings, {ContentLabel.nudity});
+      });
+
+      test('keeps the warning of a flashing effect next to a check by an '
+          'older version', () {
+        final stale = measured(
+          const ClipFlashCheck(version: 0),
+          editorEditingParameters: strobe,
+        );
+
+        expect(stale.requiredContentWarnings, {ContentLabel.flashingLights});
       });
 
       test('adds nothing for a render within the limits', () {

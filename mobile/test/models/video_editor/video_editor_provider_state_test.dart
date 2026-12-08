@@ -9,7 +9,8 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
-import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show EditorVideo, VideoEffect;
 
 void main() {
   AudioEvent sound({bool allowsDerivatives = true}) => AudioEvent(
@@ -251,6 +252,45 @@ void main() {
       final state = VideoEditorProviderState(finalRenderedClip: render(null));
 
       expect(state.measuredContentWarnings, isEmpty);
+    });
+
+    group('with a flashing effect', () {
+      final strobe = CompleteParameters.fromMap(<String, dynamic>{}).copyWith(
+        meta: {
+          VideoEditorConstants.effectsStateHistoryKey: [
+            const VideoEffect.strobe().toMap(),
+          ],
+        },
+      );
+
+      test('requires flashing lights until the render is measured', () {
+        final state = VideoEditorProviderState(
+          editorEditingParameters: strobe,
+          finalRenderedClip: render(null),
+        );
+
+        expect(state.effectContentWarnings, {ContentLabel.flashingLights});
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('requires nothing once the render measures within the limits', () {
+        final state = VideoEditorProviderState(
+          editorEditingParameters: strobe,
+          finalRenderedClip: render(const ClipFlashCheck()),
+        );
+
+        expect(state.effectContentWarnings, isEmpty);
+        expect(state.requiredContentWarnings, isEmpty);
+      });
+
+      test('requires flashing lights next to a check by an older version', () {
+        final state = VideoEditorProviderState(
+          editorEditingParameters: strobe,
+          finalRenderedClip: render(const ClipFlashCheck(version: 0)),
+        );
+
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
     });
   });
 }
