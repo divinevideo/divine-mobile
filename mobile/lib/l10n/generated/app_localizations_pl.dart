@@ -10593,6 +10593,23 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Odcienie';
 
   @override
+  String get videoEditorEffectSearchHint => 'Szukaj efektów';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Nie znaleziono efektów. Spróbuj innego słowa.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Szukaj filtrów';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Nie znaleziono filtrów. Spróbuj innego słowa.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Zamknij wyszukiwanie';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Ustawienia filtra';
 
   @override

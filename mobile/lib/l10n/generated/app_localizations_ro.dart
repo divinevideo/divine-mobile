@@ -10584,6 +10584,23 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Nuanțe';
 
   @override
+  String get videoEditorEffectSearchHint => 'Caută efecte';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Nu am găsit efecte. Încearcă alt cuvânt.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Caută filtre';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Nu am găsit filtre. Încearcă alt cuvânt.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Închide căutarea';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Setări filtru';
 
   @override

@@ -10388,6 +10388,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ألوان';
 
   @override
+  String get videoEditorEffectSearchHint => 'البحث في التأثيرات';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'لم نعثر على تأثيرات. جرّب كلمة أخرى.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'البحث في الفلاتر';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'لم نعثر على فلاتر. جرّب كلمة أخرى.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'إغلاق البحث';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'إعدادات الفلتر';
 
   @override

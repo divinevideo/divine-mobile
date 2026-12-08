@@ -17427,6 +17427,36 @@ abstract class AppLocalizations {
   /// **'Tints'**
   String get videoEditorFilterCategoryTints;
 
+  /// Placeholder of the search field of the video editor's effects picker, and the label of the button before the picker's category tabs that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Search effects'**
+  String get videoEditorEffectSearchHint;
+
+  /// Shown in the video editor's effects picker when the text typed into its search field matches no effect.
+  ///
+  /// In en, this message translates to:
+  /// **'No effects found. Try another word.'**
+  String get videoEditorEffectSearchNoResults;
+
+  /// Placeholder of the search field of the video editor's colour filter picker, and the label of the button before the picker's category tabs that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Search filters'**
+  String get videoEditorFilterSearchHint;
+
+  /// Shown in the video editor's colour filter picker when the text typed into its search field matches no filter.
+  ///
+  /// In en, this message translates to:
+  /// **'No filters found. Try another word.'**
+  String get videoEditorFilterSearchNoResults;
+
+  /// Label of the button before the search field of the video editor's effects and colour filter pickers. It closes the search and shows the category tabs again.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get videoEditorPickerSearchClose;
+
   /// Label and tooltip of the button under the opacity slider of the video editor's colour filter editor that shows the picked filter's settings in place of the filter picker.
   ///
   /// In en, this message translates to:

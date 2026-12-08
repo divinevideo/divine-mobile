@@ -10364,6 +10364,23 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'رنگ';
 
   @override
+  String get videoEditorEffectSearchHint => 'ایفیکٹس تلاش کریں';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'کوئی ایفیکٹ نہیں ملا۔ کوئی اور لفظ آزمائیں۔';
+
+  @override
+  String get videoEditorFilterSearchHint => 'فلٹرز تلاش کریں';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'کوئی فلٹر نہیں ملا۔ کوئی اور لفظ آزمائیں۔';
+
+  @override
+  String get videoEditorPickerSearchClose => 'تلاش بند کریں';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'فلٹر کی ترتیبات';
 
   @override

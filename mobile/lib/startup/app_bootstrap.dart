@@ -21,6 +21,7 @@ import 'package:openvine/app/divine_app.dart';
 import 'package:openvine/bootstrap/editor_font_licenses.dart';
 import 'package:openvine/bootstrap/fluent_emoji_licenses.dart';
 import 'package:openvine/bootstrap/font_licenses.dart';
+import 'package:openvine/bootstrap/js_levenshtein_licenses.dart';
 import 'package:openvine/bootstrap/shorebird_licenses.dart';
 import 'package:openvine/config/screenshot_mode.dart';
 import 'package:openvine/features/app/startup/startup_phase.dart';
@@ -211,6 +212,10 @@ Future<void> startOpenVineApp({
   // The info stickers' emoji images are app assets, outside the generated
   // NOTICES too.
   registerFluentEmojiLicenses();
+
+  // The editor's local search ports js-levenshtein, source the generated
+  // NOTICES do not cover either.
+  registerJsLevenshteinLicenses();
 
   // Keep the native splash visible until startup auth reaches a terminal
   // state. The release watcher is installed after the ProviderContainer exists

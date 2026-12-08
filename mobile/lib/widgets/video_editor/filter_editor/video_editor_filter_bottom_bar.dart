@@ -8,9 +8,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_filter_category.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/utils/local_search.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
@@ -23,6 +25,9 @@ import 'package:pro_image_editor/pro_image_editor.dart';
 /// picked filter's settings are open (see
 /// [VideoEditorFilterState.showsSettings]), the
 /// [VideoEditorFilterSettingsPanel] takes the picker's place.
+///
+/// The filters can be searched by name, or by their category's name; see
+/// [VideoEditorCategoryPickerSearch].
 ///
 /// Each tile shows its filter on the first clip's thumbnail, over the tune
 /// adjustments and blur already applied.
@@ -47,47 +52,67 @@ class VideoEditorFilterBottomBar extends ConsumerWidget {
     );
     final scope = VideoEditorScope.of(context);
     final stateManager = scope.editor?.stateManager;
-    return VideoEditorSettingsTransition(
-      showsSettings: showsSettings,
-      settings: const VideoEditorFilterSettingsPanel(),
-      picker: VideoEditorCategoryPicker<EditorFilterCategory, FilterModel>(
-        sections: _sections,
-        categoryLabel: _categoryLabel,
-        initialCategory: selectedName == null
-            ? null
-            : editorFilterCategoryOf(selectedName),
-        isSelected: (filter) => filter.name == selectedName,
-        tileBuilder: (context, filter, isSelected) =>
-            VideoEditorCategoryPickerTile(
-              label: filter.name,
-              isSelected: isSelected,
-              // The filter editor previews the pick through the overlay
-              // controls, which follow the bloc.
-              onTap: () => context.read<VideoEditorFilterBloc>().add(
-                VideoEditorFilterSelected(filter),
+    // Above the transition, so a search outlasts a pick's settings.
+    return BlocProvider(
+      create: (_) => VideoEditorPickerSearchCubit<FilterModel>(),
+      child: VideoEditorSettingsTransition(
+        showsSettings: showsSettings,
+        settings: const VideoEditorFilterSettingsPanel(),
+        picker: VideoEditorCategoryPicker<EditorFilterCategory, FilterModel>(
+          sections: _sections,
+          categoryLabel: _categoryLabel,
+          initialCategory: selectedName == null
+              ? null
+              : editorFilterCategoryOf(selectedName),
+          isSelected: (filter) => filter.name == selectedName,
+          tileBuilder: (context, filter, isSelected) =>
+              VideoEditorCategoryPickerTile(
+                label: filter.name,
+                isSelected: isSelected,
+                // The filter editor previews the pick through the overlay
+                // controls, which follow the bloc.
+                onTap: () => context.read<VideoEditorFilterBloc>().add(
+                  VideoEditorFilterSelected(filter),
+                ),
+                preview: thumbnailPath == null || thumbnailPath.isEmpty
+                    ? const SizedBox.expand()
+                    : FilteredWidget(
+                        // Also the size the thumbnail is decoded at.
+                        width: VideoEditorCategoryPickerTile.previewSize,
+                        height: VideoEditorCategoryPickerTile.previewSize,
+                        enableCachedSize: true,
+                        // A preview needs none of the editor's
+                        // configurations.
+                        configs: const ProImageEditorConfigs(),
+                        filters: filter.filters,
+                        tuneAdjustments:
+                            stateManager?.activeTuneAdjustments ?? [],
+                        blurFactor: stateManager?.activeBlur ?? 0,
+                        fit: .cover,
+                        image: EditorImage(file: File(thumbnailPath)),
+                      ),
               ),
-              preview: thumbnailPath == null || thumbnailPath.isEmpty
-                  ? const SizedBox.expand()
-                  : FilteredWidget(
-                      // Also the size the thumbnail is decoded at.
-                      width: VideoEditorCategoryPickerTile.previewSize,
-                      height: VideoEditorCategoryPickerTile.previewSize,
-                      enableCachedSize: true,
-                      // A preview needs none of the editor's
-                      // configurations.
-                      configs: const ProImageEditorConfigs(),
-                      filters: filter.filters,
-                      tuneAdjustments:
-                          stateManager?.activeTuneAdjustments ?? [],
-                      blurFactor: stateManager?.activeBlur ?? 0,
-                      fit: .cover,
-                      image: EditorImage(file: File(thumbnailPath)),
-                    ),
-            ),
+          search: VideoEditorCategoryPickerSearch(
+            entries: _searchEntries(context),
+            hintText: context.l10n.videoEditorFilterSearchHint,
+            noResultsText: context.l10n.videoEditorFilterSearchNoResults,
+          ),
+        ),
       ),
     );
   }
 }
+
+/// Every filter, findable by its name and its category's.
+List<LocalSearchEntry<FilterModel>> _searchEntries(BuildContext context) => [
+  for (final MapEntry(key: category, value: filters) in _sections.entries)
+    for (final filter in filters)
+      LocalSearchEntry(
+        item: filter,
+        name: filter.name,
+        keywords: [_categoryLabel(context, category)],
+      ),
+];
 
 /// The filters of each category, in picker order.
 final Map<EditorFilterCategory, List<FilterModel>> _sections = {

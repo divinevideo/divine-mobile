@@ -9901,6 +9901,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorFilterCategoryTints => '틴트';
 
   @override
+  String get videoEditorEffectSearchHint => '효과 검색';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      '효과를 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get videoEditorFilterSearchHint => '필터 검색';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      '필터를 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get videoEditorPickerSearchClose => '검색 닫기';
+
+  @override
   String get videoEditorFilterSettingsOpen => '필터 설정';
 
   @override

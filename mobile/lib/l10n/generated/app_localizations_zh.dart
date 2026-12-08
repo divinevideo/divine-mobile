@@ -9789,6 +9789,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorFilterCategoryTints => '色调';
 
   @override
+  String get videoEditorEffectSearchHint => '搜索特效';
+
+  @override
+  String get videoEditorEffectSearchNoResults => '未找到特效。试试其他词语。';
+
+  @override
+  String get videoEditorFilterSearchHint => '搜索滤镜';
+
+  @override
+  String get videoEditorFilterSearchNoResults => '未找到滤镜。试试其他词语。';
+
+  @override
+  String get videoEditorPickerSearchClose => '关闭搜索';
+
+  @override
   String get videoEditorFilterSettingsOpen => '滤镜设置';
 
   @override

@@ -10269,6 +10269,23 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Rona';
 
   @override
+  String get videoEditorEffectSearchHint => 'Cari efek';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Efek tidak ditemukan. Coba kata lain.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Cari filter';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Filter tidak ditemukan. Coba kata lain.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Tutup pencarian';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Pengaturan filter';
 
   @override

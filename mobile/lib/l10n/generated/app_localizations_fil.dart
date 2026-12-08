@@ -10432,6 +10432,23 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Mga kulay';
 
   @override
+  String get videoEditorEffectSearchHint => 'Maghanap ng mga effect';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Walang nahanap na effect. Subukan ang ibang salita.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Maghanap ng mga filter';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Walang nahanap na filter. Subukan ang ibang salita.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Isara ang paghahanap';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Mga setting ng filter';
 
   @override

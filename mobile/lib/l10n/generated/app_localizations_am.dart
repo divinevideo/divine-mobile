@@ -10135,6 +10135,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ቀለሞች';
 
   @override
+  String get videoEditorEffectSearchHint => 'ተፅዕኖዎችን ፈልግ';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'ምንም ተፅዕኖዎች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get videoEditorFilterSearchHint => 'ማጣሪያዎችን ፈልግ';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'ምንም ማጣሪያዎች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get videoEditorPickerSearchClose => 'ፍለጋን ዝጋ';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'የማጣሪያ ቅንብሮች';
 
   @override
