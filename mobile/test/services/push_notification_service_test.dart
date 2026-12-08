@@ -1977,6 +1977,21 @@ void main() {
           },
         );
 
+        test('reports whether relay history holds a revoked list', () async {
+          decrypts('revoked', '{"dmTicketRevokedHashes":["t1"]}');
+          decrypts('clear', '{"dmTicketHashes":[]}');
+          final service = buildService();
+
+          answerQuery([published('clear', 300)]);
+          final clearOnly = (await service.fetchPublishedTicketState())!;
+          expect(clearOnly.activeFound, isTrue);
+          expect(clearOnly.revokedFound, isFalse);
+
+          answerQuery([published('revoked', 200), published('clear', 300)]);
+          final both = (await service.fetchPublishedTicketState())!;
+          expect(both.revokedFound, isTrue);
+        });
+
         test('pages back past more than a page of consent-only publishes to '
             'the newest ticket-bearing one', () async {
           answerQuery([
