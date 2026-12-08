@@ -466,9 +466,10 @@ class StorageManagementService {
   /// Walks the documents root one level deep: subdirectories other than the
   /// caches [cacheUsage] covers are the user's content wholesale (sounds,
   /// voice-overs, extracted audio), and each top-level file is either owned
-  /// by a row, protected, too fresh to judge, not media — all content — or an
-  /// orphan. Throws when the reference check itself fails, because a scan
-  /// that cannot ask the database must not report anything as reclaimable.
+  /// by a row, protected, too fresh to judge, not media — all content — an
+  /// unclaimed camera recording, or an orphan. Throws when the reference
+  /// check itself fails, because a scan that cannot ask the database must not
+  /// report anything as reclaimable.
   Future<DocumentsUsage> documentsUsage() async {
     final scan = await _scanDocuments();
     return DocumentsUsage(
