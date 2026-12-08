@@ -336,18 +336,24 @@ void main() {
         expect(clip.derivedFrom, [C2paEditSource(path: sourcePath)]);
       });
 
-      test('signs a received clip against the baked file alone', () async {
-        final clip = await reattach(
-          clip: unkeyed().copyWith(
-            importedSource: true,
-            clearDerivedFrom: true,
-          ),
-        );
+      for (final id in ['b', 'clip_b', 'merged_b']) {
+        test('signs a received clip with id $id against the baked file '
+            'alone', () async {
+          // A received draft keeps the sender's clip ids, which a camera
+          // recording or a merge starts with its own prefix.
+          final clip = await reattach(
+            clip: unkeyed().copyWith(
+              id: id,
+              importedSource: true,
+              clearDerivedFrom: true,
+            ),
+          );
 
-        expect(clip.video?.file?.path, bakedPath);
-        expect(clip.derivedFrom, isNull);
-        expect(clip.signingSources, [C2paEditSource(path: bakedPath)]);
-      });
+          expect(clip.video?.file?.path, bakedPath);
+          expect(clip.derivedFrom, isNull);
+          expect(clip.signingSources, [C2paEditSource(path: bakedPath)]);
+        });
+      }
 
       test('brings back the baked key when the live one was changed', () async {
         final clip = await reattach(
