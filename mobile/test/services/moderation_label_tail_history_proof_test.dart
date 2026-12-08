@@ -90,9 +90,10 @@ class _Client extends Mock implements NostrClient {
   });
   final int? maxLimit;
   final bool advertiseLimit;
-  final bool historyFinishHints;
+  bool historyFinishHints;
   final int? advertisedMaxLimit;
   final bool liveFinishHints;
+  String historyRelay = _url;
   int? get knownLimit => advertiseLimit ? advertisedMaxLimit ?? maxLimit : null;
   final events = <Event>[];
   final tails = <_Tail>[];
@@ -184,13 +185,13 @@ class _Client extends Mock implements NostrClient {
       events: page,
       endedBy: QueryEnd.complete,
       answeredNetworkRelayCount: 1,
-      sentTo: const [_url],
+      sentTo: [historyRelay],
       possiblyCapped: capped,
       confirmedExhaustive: finish,
       relays: [
         if (page.isNotEmpty)
           QueryRelaySummary(
-            url: _url,
+            url: historyRelay,
             oldestCreatedAt: page.last.createdAt,
             capped: capped,
             boundaryComplete: !capped && finish,
@@ -284,6 +285,169 @@ void _dispose(_Client client, ModerationLabelService service, FakeAsync async) {
 
 void main() {
   group('history coverage on a continuous live tail', () {
+    for (final finish in [false, true]) {
+      test(
+        'initialize-only singleton bounds history recovery with finish=$finish',
+        () async {
+          SharedPreferences.setMockInitialValues({});
+          final preferences = await SharedPreferences.getInstance();
+          fakeAsync((async) {
+            final client = _Client(maxLimit: 5000, historyFinishHints: finish);
+            client.events.add(
+              _Label(1, clock.now().millisecondsSinceEpoch ~/ 1000),
+            );
+            final service = _service(client, preferences);
+            unawaited(service.initialize());
+            async.flushMicrotasks();
+            final request = client.tails.single;
+
+            // No preview consumer is needed to reproduce background recovery.
+            async.elapse(const Duration(minutes: 30));
+            expect(client.fullHistoryStarts, 2);
+            expect(client.tails, [request]);
+            expect(service.getContentWarnings(_target), isNotEmpty);
+            for (var minute = 0; minute < 30; minute++) {
+              expect(service.previewLabelsReady(), finish);
+              async.elapse(const Duration(minutes: 1));
+            }
+            expect(client.fullHistoryStarts, 2);
+            expect(client.tails, [request]);
+            _dispose(client, service, async);
+          });
+        },
+      );
+    }
+
+    test('a new request retries a previously uncertifiable history', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      fakeAsync((async) {
+        final client = _Client(maxLimit: 5000, historyFinishHints: false);
+        client.events.add(
+          _Label(1, clock.now().millisecondsSinceEpoch ~/ 1000),
+        );
+        final service = _service(client, preferences);
+        unawaited(service.initialize());
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 30));
+        expect(client.fullHistoryStarts, 2);
+        expect(service.previewLabelsReady(), isFalse);
+        final request = client.tails.single;
+
+        request.generation++;
+        request.report();
+        async.elapse(const Duration(minutes: 30));
+        expect(client.fullHistoryStarts, 3);
+        expect(service.previewLabelsReady(), isFalse);
+        expect(service.getContentWarnings(_target), isNotEmpty);
+
+        // A later request can gain stronger evidence; the previous result
+        // must not latch this author out of future recovery.
+        client.historyFinishHints = true;
+        request.generation++;
+        request.report();
+        async.elapse(const Duration(minutes: 30));
+        expect(client.fullHistoryStarts, 4);
+        expect(service.previewLabelsReady(), isTrue);
+        expect(client.tails, [request]);
+        _dispose(client, service, async);
+      });
+    });
+
+    test(
+      'a request change during an uncertifiable walk retries once',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          final gate = Completer<void>();
+          final client = _Client(maxLimit: 5000, historyFinishHints: false)
+            ..historyGate = gate;
+          client.events.add(
+            _Label(1, clock.now().millisecondsSinceEpoch ~/ 1000),
+          );
+          final service = _service(client, preferences);
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 122));
+          expect(client.fullHistoryStarts, 2);
+          final request = client.tails.single;
+          request.generation++;
+          request.report();
+          // Let the new request's deadline expire while the old read is held.
+          async.elapse(const Duration(seconds: 122));
+          expect(client.fullHistoryStarts, 2);
+          gate.complete();
+          async.flushMicrotasks();
+          async.elapse(const Duration(minutes: 30));
+          expect(client.fullHistoryStarts, 3);
+          expect(service.previewLabelsReady(), isFalse);
+          expect(service.getContentWarnings(_target), isNotEmpty);
+          expect(client.tails, [request]);
+          _dispose(client, service, async);
+        });
+      },
+    );
+
+    test('an uncertifiable walk retries a missing relay cohort', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      fakeAsync((async) {
+        final client = _Client(maxLimit: 5000, historyFinishHints: false);
+        client.events.add(
+          _Label(1, clock.now().millisecondsSinceEpoch ~/ 1000),
+        );
+        final service = _service(client, preferences);
+        unawaited(service.initialize());
+        async.flushMicrotasks();
+        final request = client.tails.single;
+        client.historyRelay = 'wss://previous.example';
+        async.elapse(const Duration(seconds: 122));
+        expect(client.fullHistoryStarts, 2);
+        expect(service.previewLabelsReady(), isFalse);
+        async.elapse(const Duration(seconds: 4));
+        expect(client.fullHistoryStarts, 3);
+        client.historyRelay = _url;
+        async.elapse(const Duration(minutes: 30));
+        expect(client.fullHistoryStarts, 4);
+        expect(service.previewLabelsReady(), isFalse);
+        expect(service.getContentWarnings(_target), isNotEmpty);
+        expect(client.tails, [request]);
+        _dispose(client, service, async);
+      });
+    });
+
+    test('transient history failures back off before recovering', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      fakeAsync((async) {
+        final client = _Client(maxLimit: 5000)..historyFailures = 3;
+        client.events.add(
+          _Label(1, clock.now().millisecondsSinceEpoch ~/ 1000),
+        );
+        final service = _service(client, preferences);
+        unawaited(service.initialize());
+        async.flushMicrotasks();
+        final request = client.tails.single;
+        async.elapse(const Duration(seconds: 122));
+        expect(client.fullHistoryStarts, 2);
+        expect(service.previewLabelsReady(), isFalse);
+        expect(service.getContentWarnings(_target), isNotEmpty);
+        for (final delay in [4, 8, 16]) {
+          final previous = client.fullHistoryStarts;
+          async.elapse(Duration(seconds: delay - 1));
+          expect(client.fullHistoryStarts, previous);
+          async.elapse(const Duration(seconds: 1));
+          expect(client.fullHistoryStarts, previous + 1);
+        }
+        expect(service.previewLabelsReady(), isTrue);
+        async.elapse(const Duration(minutes: 30));
+        expect(client.fullHistoryStarts, 5);
+        expect(client.tails, [request]);
+        _dispose(client, service, async);
+      });
+    });
+
     for (final finish in [false, true]) {
       test(
         'unknown singleton requires explicit history finish=$finish',

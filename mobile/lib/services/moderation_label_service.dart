@@ -606,11 +606,7 @@ class ModerationLabelService {
         if (wanted(key)) await _ensureLabelerLoaded(key, refresh: true);
       }
     });
-    return pubkeys
-        .where(
-          (key) => wanted(key) && _previewIncompleteHistories.contains(key),
-        )
-        .toSet();
+    return pubkeys.where(wanted).where(_recoveringHistories.contains).toSet();
   }
 
   Future<LabelerHistoryResult> _loadLabelerHistory(
@@ -699,25 +695,31 @@ class ModerationLabelService {
       if (result.completeForPreview &&
           result.coveredRelays.containsAll(_previewRequiredRelays)) {
         _previewIncompleteHistories.remove(pubkey);
-        _recoveringHistories.remove(pubkey);
       } else {
         _previewIncompleteHistories.add(pubkey);
       }
+      // Uncertifiable boundaries keep previews held after a completed walk,
+      // without retrying that same successful read forever.
+      _recoveringHistories.remove(pubkey);
       _loadedLabelers.add(pubkey);
-      final bridged =
-          refreshing &&
-          result.completeForPreview &&
-          _tailHistoryProof.confirmHistory(
-            pubkey,
-            historyProof,
-            result.coveredRelays,
-          );
-      final changedRequest = refreshing && historyProof != null && !bridged;
+      final retainedRequest = refreshing && historyProof != null;
+      if (retainedRequest && result.completeForPreview) {
+        _tailHistoryProof.confirmHistory(
+          pubkey,
+          historyProof,
+          result.coveredRelays,
+        );
+      }
+      // Only a new epoch or cohort needs another completed history walk.
+      final changedRequest =
+          retainedRequest &&
+          (historyProof != _tailHistoryProof.beginHistory() ||
+              !result.coveredRelays.containsAll(_previewRequiredRelays));
       if (changedRequest) {
         _previewIncompleteHistories.add(pubkey);
         _recoveringHistories.add(pubkey);
       }
-      if (bridged || changedRequest) {
+      if (retainedRequest) {
         _updateTailCoverage(_tailGeneration);
         _publishPreviewChange();
       } else {
