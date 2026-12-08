@@ -193,6 +193,41 @@ void main() {
     }
 
     test(
+      'keeps a resolved credit whose licence wording differs only in a word '
+      'starting with http',
+      () async {
+        const existing =
+            '♪ Known Sound – Known Creator, Attribution https-only '
+            'https://creativecommons.org/licenses/by/4.0/ (edited)';
+        const resolved =
+            '♫ “Known Sound – Known Creator” — “Attribution http-only '
+            'https://creativecommons.org/licenses/by/4.0/” (edited)';
+        final renders = <YearInReviewRenderRequest>[];
+        final cubit = await _loaded(
+          lookup: (id) async => AudioEvent(
+            id: id,
+            pubkey: testPubkeyFromSeed(1),
+            createdAt: 1,
+            title: 'Known Sound',
+            creatorName: 'Known Creator',
+            licenseName: 'Attribution http-only',
+            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          ),
+          render: (request) async {
+            renders.add(request);
+            return YearInReviewRender(file: File('/not-created.mp4'));
+          },
+        );
+        await cubit.render(
+          _request([
+            _clip(_id, credits: [existing]),
+          ]),
+        );
+        expect(renders.single.clips.single.soundCredits, [existing, resolved]);
+      },
+    );
+
+    test(
       'oversized attribution retains the original reference and audio',
       () async {
         final renders = <YearInReviewRenderRequest>[];
