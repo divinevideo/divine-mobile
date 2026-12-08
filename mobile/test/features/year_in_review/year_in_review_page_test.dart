@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -28,6 +29,7 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:permissions_service/permissions_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart' show FixedNostrSession;
 import '../../helpers/test_pubkeys.dart';
@@ -83,11 +85,14 @@ class _Recorder {
   final renders = <YearInReviewRenderRequest>[];
   final publishes = <({String title, String caption})>[];
 
-  YearInReviewCubit cubit(YearInReviewRecap recap) {
+  YearInReviewCubit cubit(
+    YearInReviewRecap recap, {
+    Future<YearInReviewRecap> Function()? load,
+  }) {
     final repository = _MockYearInReviewRepository();
     when(
       () => repository.load(owner: _owner, year: YearInReviewCubit.year),
-    ).thenAnswer((_) async => recap);
+    ).thenAnswer((_) async => load == null ? recap : load());
     return YearInReviewCubit(
       owner: _owner,
       repository: repository,
@@ -140,6 +145,7 @@ Future<void> _pumpView(
   Nip05VerificationStatus verification = Nip05VerificationStatus.pending,
   GallerySaveService? gallerySaveService,
   PermissionsService? permissionsService,
+  Locale locale = const Locale('en'),
 }) async {
   // Tall enough that every ListView child is built without scrolling.
   tester.view.physicalSize = const Size(1080, 4000);
@@ -172,6 +178,7 @@ Future<void> _pumpView(
           permissionsServiceProvider.overrideWithValue(permissionsService),
       ],
       child: MaterialApp(
+        locale: locale,
         theme: VineTheme.theme,
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -208,6 +215,35 @@ void main() {
   });
 
   group(YearInReviewView, () {
+    testWidgets(
+      'an API-only load failure offers Retry instead of a stats-only export',
+      (
+        tester,
+      ) async {
+        var attempts = 0;
+        final recorder = _Recorder();
+        final cubit = recorder.cubit(
+          _recap([]),
+          load: () async {
+            attempts++;
+            if (attempts == 1) throw const VideoApiReadUnavailableException();
+            return _recap([]);
+          },
+        );
+        await _pumpView(tester, cubit);
+        expect(find.text(_l10n.commonRetry), findsOneWidget);
+        expect(find.text(_l10n.yearInReviewPreview), findsNothing);
+        expect(attempts, 1);
+
+        await _tapButton(tester, _l10n.commonRetry);
+
+        expect(attempts, 2);
+        expect(find.text(_l10n.commonRetry), findsNothing);
+        expect(find.text(_l10n.yearInReviewPreview), findsOneWidget);
+        expect(cubit.state.recap?.videos, isEmpty);
+      },
+    );
+
     group('render request', () {
       testWidgets(
         'resolves a legacy sound reference through the recap request',
@@ -356,6 +392,42 @@ void main() {
         },
       );
 
+      testWidgets(
+        'uses the RTL estimate message on the page and exported card',
+        (
+          tester,
+        ) async {
+          final recorder = _Recorder();
+          final recap = YearInReviewRecap(
+            lastDay: DateTime.utc(2026, 11, 30),
+            posts: 12,
+            uniqueViewers: 400,
+            comments: 15,
+            likes: 103,
+            videos: [_video(1)],
+          );
+          final arabic = lookupAppLocalizations(const Locale('ar'));
+          final estimated = arabic.yearInReviewApproximateValue(
+            NumberFormat.decimalPattern('ar').format(400),
+          );
+          await _pumpView(
+            tester,
+            recorder.cubit(recap),
+            locale: const Locale('ar'),
+          );
+          expect(
+            find.text('$estimated · ${arabic.analyticsUniqueViewers}'),
+            findsOneWidget,
+          );
+          await tester.tap(
+            find.widgetWithText(DivineButton, arabic.yearInReviewPreview),
+          );
+          await tester.pump();
+          await tester.pump();
+          expect(recorder.renders.single.stats[1].value, estimated);
+        },
+      );
+
       testWidgets('puts loops first, then likes and comments on each clip', (
         tester,
       ) async {
@@ -449,7 +521,7 @@ void main() {
         Nip05VerificationStatus.pending,
         Nip05VerificationStatus.failed,
       ]) {
-        testWidgets('identifies the creator by npub while the NIP-05 claim is '
+        testWidgets('omits the cover identifier while the NIP-05 claim is '
             '${status.name}', (tester) async {
           final recorder = _Recorder();
           await _pumpView(
@@ -463,7 +535,7 @@ void main() {
 
           expect(
             recorder.renders.single.creatorIdentifier,
-            equals(syntheticTestNpub),
+            isEmpty,
           );
         });
       }

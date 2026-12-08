@@ -36,7 +36,6 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/nip98_auth_service.dart' show HttpMethod;
 import 'package:openvine/services/nip98_http_client.dart';
 import 'package:openvine/utils/detached_future.dart';
-import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/share_sheet.dart';
 import 'package:openvine/widgets/gallery_permission_sheet.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
@@ -239,9 +238,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
             Nip05VerificationStatus.verified;
     final creatorName =
         profile?.bestDisplayName ?? UserProfile.defaultDisplayNameFor(owner);
-    final creatorIdentifier =
-        (verified ? profile?.displayNip05 : null) ??
-        NostrKeyUtils.encodePubKey(owner);
+    final creatorIdentifier = verified ? profile?.displayNip05 ?? '' : '';
 
     return BlocBuilder<YearInReviewCubit, YearInReviewState>(
       builder: (context, state) {
@@ -455,7 +452,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
       ),
       if (recap.uniqueViewers case final viewers?)
         YearInReviewRenderStat(
-          value: '≈${format.format(viewers)}',
+          value: l10n.yearInReviewApproximateValue(format.format(viewers)),
           label: since != null
               ? l10n.yearInReviewViewersSince(_date(context, since))
               : l10n.analyticsUniqueViewers,
