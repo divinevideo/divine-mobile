@@ -3010,7 +3010,7 @@ class CameraController: NSObject {
     private func checkAndEnableAutoFlash() {
         guard isAutoFlashMode else { return }
         // Manual exposure fixes ISO and shutter, which the dark check reads.
-        guard pictureManualExposure == nil else {
+        guard appliedManualExposure == nil else {
             DivineCameraLog.shared.debug("DivineCamera: Auto flash: off while exposure is manual")
             return
         }
@@ -3329,11 +3329,16 @@ class CameraController: NSObject {
             max(Float(exposureOffset), device.minExposureTargetBias),
             device.maxExposureTargetBias
         )
+        // A choice this device cannot apply stays dormant, and the device runs
+        // the automatic controls the page shows for it.
+        let runsManualExposure =
+            manualExposureSetting.applied(on: manualExposureRanges(of: device)) != nil
+        let runsManualFocus = appliedManualFocusPosition(on: device) != nil
         pictureExposureLocked = exposureLocked &&
-            pictureManualExposure == nil &&
+            !runsManualExposure &&
             device.isExposureModeSupported(.locked)
         pictureFocusLocked = focusLocked &&
-            pictureManualFocusPosition == nil &&
+            !runsManualFocus &&
             isFocusLockSupported(device)
         pictureWhiteBalanceMode =
             availableWhiteBalanceModes(for: device).contains(whiteBalanceMode)
@@ -3345,8 +3350,7 @@ class CameraController: NSObject {
             pictureManualWhiteBalance == nil &&
             device.isWhiteBalanceModeSupported(.locked)
         // A pending tap timer would put held values back on auto.
-        if pictureFocusLocked || pictureExposureLocked ||
-            pictureManualFocusPosition != nil || pictureManualExposure != nil {
+        if pictureFocusLocked || pictureExposureLocked || runsManualFocus || runsManualExposure {
             focusAutoCancelWorkItem?.cancel()
             focusAutoCancelWorkItem = nil
         }
@@ -3398,7 +3402,8 @@ class CameraController: NSObject {
         guard device.isLowLightBoostSupported else { return }
         // The boost lengthens auto exposure; manual exposure has none.
         device.automaticallyEnablesLowLightBoostWhenAvailable =
-            lowLightBoostRequested && !isDualCameraEnabled && pictureManualExposure == nil
+            lowLightBoostRequested && !isDualCameraEnabled &&
+            manualExposureSetting.applied(on: manualExposureRanges(of: device)) == nil
         guard lowLightBoostObservedDevice !== device else { return }
         lowLightBoostObservedDevice = device
         lowLightBoostObservation = device.observe(\.isLowLightBoostEnabled, options: [.new]) { device, _ in
@@ -3489,6 +3494,16 @@ class CameraController: NSObject {
         #endif
     }
 
+    /// The manual exposure the bound device runs, or nil under auto
+    /// exposure: a device without custom exposure leaves the choice dormant.
+    private var appliedManualExposure: ManualExposure? {
+        #if os(iOS)
+        return videoDevice.flatMap { manualExposureSetting.applied(on: manualExposureRanges(of: $0)) }
+        #else
+        return nil
+        #endif
+    }
+
     private static func describe(_ exposure: ManualExposure?) -> String {
         guard let exposure else { return "auto" }
         return "ISO \(exposure.iso) \(ManualExposureSetting.microseconds(exposure.duration))us"
@@ -3506,11 +3521,20 @@ class CameraController: NSObject {
     /// Manual exposure keeps it neutral: the bias does not move a custom
     /// exposure, only the exposure offset the device reports.
     private func exposureBias(for device: AVCaptureDevice) -> Float {
-        guard pictureManualExposure == nil else { return 0 }
+        guard manualExposureSetting.applied(on: manualExposureRanges(of: device)) == nil else {
+            return 0
+        }
         return min(
             max(pictureExposureOffset, device.minExposureTargetBias),
             device.maxExposureTargetBias
         )
+    }
+
+    /// The lens position [device] holds, or nil under autofocus: a device
+    /// that cannot hold one leaves the choice dormant.
+    private func appliedManualFocusPosition(on device: AVCaptureDevice) -> Float? {
+        guard device.isLockingFocusWithCustomLensPositionSupported else { return nil }
+        return pictureManualFocusPosition
     }
 
     /// The longest exposure [format] allows in manual mode: its own longest,
@@ -3588,8 +3612,7 @@ class CameraController: NSObject {
                       device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
             }
-            if let position = pictureManualFocusPosition,
-               device.isLockingFocusWithCustomLensPositionSupported {
+            if let position = appliedManualFocusPosition(on: device) {
                 device.setFocusModeLocked(lensPosition: position, completionHandler: nil)
             } else if holdsLocks, pictureFocusLocked, isFocusLockSupported(device) {
                 device.focusMode = .locked
@@ -5095,7 +5118,7 @@ class CameraController: NSObject {
     private func photoFlashMode(for output: AVCapturePhotoOutput) -> AVCaptureDevice.FlashMode {
         // Manual exposure turns auto flash off, for stills as for video.
         let requestedMode: AVCaptureDevice.FlashMode =
-            currentFlashMode == .auto && pictureManualExposure != nil
+            currentFlashMode == .auto && appliedManualExposure != nil
             ? .off
             : currentFlashMode
         let supportedModes = output.supportedFlashModes

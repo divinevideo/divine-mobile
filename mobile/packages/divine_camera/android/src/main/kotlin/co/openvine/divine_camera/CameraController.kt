@@ -2482,7 +2482,7 @@ class CameraController(
     private fun checkAndEnableAutoFlash() {
         if (!isAutoFlashMode) return
         // Manual exposure fixes the ISO and exposure time the dark check reads.
-        if (pictureManualExposure != null) {
+        if (appliedManualExposure(camera) != null) {
             DivineCameraLog.d(TAG, "Auto flash: off while exposure is manual")
             return
         }
@@ -2660,7 +2660,7 @@ class CameraController(
     ): MutableMap<String, Any?>? {
         val cam = camera ?: return null
         val info = Camera2CameraInfo.from(cam.cameraInfo)
-        val focusWasLocked = pictureFocusLocked || pictureManualFocusPosition != null
+        val focusWasLocked = pictureFocusLocked || appliedManualFocusPosition(info) != null
 
         manualExposureSetting.write(
             manualExposure,
@@ -2672,11 +2672,13 @@ class CameraController(
                 ?: requestedManualFocusPosition(it, info)
         }
         pictureExposureOffset = appliedExposureOffset(exposureOffset, cam.cameraInfo.exposureState)
+        // A choice this lens cannot apply stays dormant, and the lens runs the
+        // automatic controls the page shows for it.
         pictureExposureLocked = exposureLocked &&
-            pictureManualExposure == null &&
+            manualExposureSetting.appliedOn(manualExposureRanges(info)) == null &&
             isAeLockAvailable(info)
         pictureFocusLocked = focusLocked &&
-            pictureManualFocusPosition == null &&
+            appliedManualFocusPosition(info) == null &&
             isFocusLockAvailable(cam)
         // A preset the bound lens lacks is kept: that lens runs auto, and the
         // preset returns with a lens that has it, so a write made on it (a
@@ -2851,7 +2853,7 @@ class CameraController(
         val runsTwoCameras = isDualCameraEnabled || secondaryPreview != null
         // The boost lengthens auto exposure; manual exposure has none.
         val wanted = lowLightBoostRequested && !isTorchLit && !runsTwoCameras &&
-            pictureManualExposure == null
+            appliedManualExposure(cam) == null
         logIfFailed(cam.cameraControl.enableLowLightBoostAsync(wanted), "low-light boost")
     }
 
@@ -2921,8 +2923,7 @@ class CameraController(
                     holdsLocks && pictureExposureLocked
                 )
             }
-            val manualFocusPosition = pictureManualFocusPosition
-                ?.takeIf { isManualFocusAvailable(info) }
+            val manualFocusPosition = appliedManualFocusPosition(info)
             if (manualFocusPosition != null) {
                 options
                     .setCaptureRequestOption(
@@ -3098,6 +3099,25 @@ class CameraController(
             info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE) != null &&
             info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE) != null
     }
+
+    /**
+     * The manual exposure [cam] runs, or null when it runs auto exposure: a
+     * lens without a manual sensor leaves the choice dormant.
+     */
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun appliedManualExposure(cam: Camera?): ManualExposure? {
+        val bound = cam ?: return null
+        return manualExposureSetting.appliedOn(
+            manualExposureRanges(Camera2CameraInfo.from(bound.cameraInfo))
+        )
+    }
+
+    /**
+     * The lens position [info]'s camera holds, or null when it runs
+     * autofocus: a lens that cannot hold one leaves the choice dormant.
+     */
+    private fun appliedManualFocusPosition(info: Camera2CameraInfo): Float? =
+        pictureManualFocusPosition?.takeIf { isManualFocusAvailable(info) }
 
     /** Whether [info]'s camera holds a focus distance with autofocus off. */
     @SuppressLint("UnsafeOptInUsageError")
@@ -3809,7 +3829,7 @@ class CameraController(
         } ?: WHITE_BALANCE_AUTO
         val fixedWhiteBalance = appliedMode != WHITE_BALANCE_AUTO || pictureWhiteBalanceLocked
         // Manual exposure turns auto flash off, for stills as for video.
-        val manualExposure = pictureManualExposure != null
+        val manualExposure = appliedManualExposure(camera) != null
         return if (currentFlashMode == ImageCapture.FLASH_MODE_AUTO &&
             (fixedWhiteBalance || manualExposure)
         ) {
