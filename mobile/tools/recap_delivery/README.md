@@ -12,7 +12,8 @@ to its creator at render time. Fill the relay lists from verified NIP-17 inbox
 resolution for the creator and Divine HQ. Set `dmEligible` to true only after
 the creator passes Divine's DM eligibility rules, including protected-minor
 restrictions. The tool requires all of these fields and checks the hash before
-it can send. An unreadable inbox holds the delivery.
+it can send. Delivery waits for relay acceptance; creator readability depends
+on the upstream verified inbox resolution.
 
 ## Approval lifetime
 
@@ -27,9 +28,10 @@ DM send policy continues to apply to messages sent through the app.
 Each invocation still requires explicit `dmEligible: true`, the approved
 recipient and matching MP4 hash. A different recipient or MP4 requires a new
 approved manifest and a separate delivery job. Keep using the existing job
-directory for retries so completed stages are not sent again. Verified inbox
-relay destinations may be refreshed without changing the approved creator
-or media.
+directory for retries so stages recorded as finished are not sent again. If a
+process exits after a service accepts an action but before its progress marker
+is saved, the action can run again. Verified inbox relay destinations may be
+refreshed without changing the approved creator or media.
 
 ```json
 {
