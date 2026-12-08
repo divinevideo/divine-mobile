@@ -3649,6 +3649,9 @@
   "videoMetadataContentWarningLabel": "Peringatan Konten",
   "videoMetadataContentWarningSelectAllThatApply": "Pilih semua yang berlaku untuk kontenmu",
   "videoMetadataContentWarningRequiredByEffect": "Tetap aktif: videomu punya efek berkedip",
+  "videoMetadataContentWarningRequiredByFlashing": "Tetap aktif: videomu berkedip cepat",
+  "videoMetadataFlashingNoticeTitle": "Kami menambahkan peringatan cahaya berkedip",
+  "videoMetadataFlashingNoticeMessage": "Videomu berkedip cukup cepat untuk memengaruhi orang yang sensitif terhadap cahaya berkedip.",
   "videoMetadataCreatorCannotBeReferencedSnackbar": "Kreator ini tidak dapat direferensikan.",
   "videoMetadataDeleteTagHint": "Hapus tag {tag}",
   "@videoMetadataDeleteTagHint": {

@@ -1,0 +1,28 @@
+# ABOUTME: CI workflow for the flash_detector package.
+# ABOUTME: Runs tests, formatting, and analysis only when flash_detector files change.
+
+name: Flash Detector CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/packages/flash_detector/**"
+      - ".github/workflows/flash_detector.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "mobile/packages/flash_detector/**"
+      - ".github/workflows/flash_detector.yaml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
+    with:
+      run_bloc_lint: true
+      working_directory: "mobile/packages/flash_detector"
+      flutter_version: "3.47.9"

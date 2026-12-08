@@ -13036,6 +13036,17 @@ class AppLocalizationsJa extends AppLocalizations {
       'オンのままです：動画に点滅エフェクトがあります';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'オンのままです：動画が速く点滅しています';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle => '点滅する光の警告を追加しました';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'この動画は、点滅する光に敏感な人に影響を与えるおそれがあるほど速く点滅しています。';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       '他のユーザーがこの動画の音声を保存して再利用できるようにします。';
 

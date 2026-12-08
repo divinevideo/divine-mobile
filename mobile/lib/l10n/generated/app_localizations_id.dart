@@ -13557,6 +13557,18 @@ class AppLocalizationsId extends AppLocalizations {
       'Tetap aktif: videomu punya efek berkedip';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Tetap aktif: videomu berkedip cepat';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Kami menambahkan peringatan cahaya berkedip';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Videomu berkedip cukup cepat untuk memengaruhi orang yang sensitif terhadap cahaya berkedip.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Izinkan orang lain menyimpan dan menggunakan kembali audio video ini.';
 

@@ -13662,6 +13662,18 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kekal aktif: video anda ada kesan berkelip';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Kekal aktif: video anda berkelip dengan pantas';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Kami telah menambah amaran cahaya berkelip';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Video anda berkelip cukup pantas untuk menjejaskan orang yang sensitif terhadap cahaya berkelip.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Benarkan orang lain menyimpan dan menggunakan semula audio video ini.';
 

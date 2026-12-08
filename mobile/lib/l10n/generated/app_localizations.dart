@@ -23164,6 +23164,24 @@ abstract class AppLocalizations {
   /// **'Stays on: your video has a flashing effect'**
   String get videoMetadataContentWarningRequiredByEffect;
 
+  /// Note under the Flashing Lights content warning, which is locked on because the flash check measured the video about to be posted flashing faster than three times a second over a large area, whether from an effect or from what was filmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays on: your video flashes rapidly'**
+  String get videoMetadataContentWarningRequiredByFlashing;
+
+  /// Title of the notice on Post details once the flash check found the video flashing beyond the photosensitivity limits and added the Flashing Lights content warning.
+  ///
+  /// In en, this message translates to:
+  /// **'We added a flashing lights warning'**
+  String get videoMetadataFlashingNoticeTitle;
+
+  /// Body of the notice on Post details once the flash check added the Flashing Lights content warning. 'Sensitive to flashing light' means photosensitive, for example people with photosensitive epilepsy.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video flashes fast enough to affect people who are sensitive to flashing light.'**
+  String get videoMetadataFlashingNoticeMessage;
+
   /// No description provided for @videoMetadataAudioReuseSubtitle.
   ///
   /// In en, this message translates to:

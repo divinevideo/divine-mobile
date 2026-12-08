@@ -3642,6 +3642,9 @@
   "videoMetadataContentWarningLabel": "تحذير المحتوى",
   "videoMetadataContentWarningSelectAllThatApply": "اختر كل ما ينطبق على محتواك",
   "videoMetadataContentWarningRequiredByEffect": "يبقى مفعّلًا: يحتوي الفيديو على تأثير وامض",
+  "videoMetadataContentWarningRequiredByFlashing": "يبقى مفعّلًا: الفيديو يومض بسرعة",
+  "videoMetadataFlashingNoticeTitle": "تمت إضافة تحذير الأضواء الوامضة",
+  "videoMetadataFlashingNoticeMessage": "يومض الفيديو بسرعة قد تؤثر على الأشخاص الحساسين للضوء الوامض.",
   "videoMetadataCreatorCannotBeReferencedSnackbar": "لا يمكن الإشارة إلى هذا المبدع.",
   "videoMetadataDeleteTagHint": "حذف الوسم {tag}",
   "@videoMetadataDeleteTagHint": {

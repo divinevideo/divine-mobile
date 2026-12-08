@@ -32,6 +32,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/creator_sync_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/email_confirmation_providers.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/install_source_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -260,6 +261,7 @@ VideoPublishService createBackgroundPublishService(
           .read(clipManagerProvider.notifier)
           .bakeCapturedChromaKey,
     ).renderDraft,
+    checkFlashes: ref.read(flashCheckServiceProvider).measureDraft,
     uploadManager: ref.read(uploadManagerProvider),
     authService: ref.read(authServiceProvider),
     videoEventPublisher: ref.read(videoEventPublisherProvider),

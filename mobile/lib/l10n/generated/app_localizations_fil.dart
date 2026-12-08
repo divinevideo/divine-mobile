@@ -13763,6 +13763,18 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mananatiling naka-on: may kumikislap na effect ang video mo';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Mananatiling naka-on: mabilis kumislap ang video mo';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Nagdagdag kami ng babala sa kumikislap na ilaw';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Sapat ang bilis ng pagkislap ng video mo para maapektuhan ang mga taong sensitibo sa kumikislap na ilaw.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Hayaan ang iba na i-save at gamitin ulit ang audio ng video na ito.';
 

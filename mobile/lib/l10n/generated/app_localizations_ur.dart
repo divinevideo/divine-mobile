@@ -13663,6 +13663,18 @@ class AppLocalizationsUr extends AppLocalizations {
       'آن رہے گا: آپ کی ویڈیو میں ٹمٹماتا ایفیکٹ ہے';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'آن رہے گا: آپ کی ویڈیو تیزی سے ٹمٹماتی ہے';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'ہم نے چمکتی روشنیوں کی وارننگ شامل کر دی ہے';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'آپ کی ویڈیو اتنی تیزی سے ٹمٹماتی ہے کہ یہ چمکتی روشنی کے لیے حساس لوگوں کو متاثر کر سکتی ہے۔';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'دوسروں کو اس ویڈیو کی آڈیو محفوظ اور دوبارہ استعمال کرنے دیں۔';
 

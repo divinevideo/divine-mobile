@@ -13722,6 +13722,18 @@ class AppLocalizationsNl extends AppLocalizations {
       'Blijft aan: je video heeft een knipperend effect';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Blijft aan: je video knippert snel';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'We hebben een waarschuwing voor flitsende lichten toegevoegd';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Je video knippert zo snel dat mensen die gevoelig zijn voor flitsend licht er last van kunnen krijgen.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Laat anderen de audio van deze video opslaan en hergebruiken.';
 

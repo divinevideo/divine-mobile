@@ -3649,6 +3649,9 @@
   "videoMetadataContentWarningLabel": "İçerik Uyarısı",
   "videoMetadataContentWarningSelectAllThatApply": "İçeriğinize uyanların hepsini seçin",
   "videoMetadataContentWarningRequiredByEffect": "Açık kalır: videonda yanıp sönen bir efekt var",
+  "videoMetadataContentWarningRequiredByFlashing": "Açık kalır: videon hızlı yanıp sönüyor",
+  "videoMetadataFlashingNoticeTitle": "Yanıp sönen ışık uyarısı ekledik",
+  "videoMetadataFlashingNoticeMessage": "Videon, yanıp sönen ışığa duyarlı kişileri etkileyebilecek kadar hızlı yanıp sönüyor.",
   "videoMetadataCreatorCannotBeReferencedSnackbar": "Bu içerik üreticisi referans alınamaz.",
   "videoMetadataDeleteTagHint": "{tag} etiketini sil",
   "@videoMetadataDeleteTagHint": {

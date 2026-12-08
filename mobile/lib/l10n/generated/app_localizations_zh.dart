@@ -12890,6 +12890,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoMetadataContentWarningRequiredByEffect => '保持开启：你的视频含有闪烁效果';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing => '保持开启：你的视频闪烁很快';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle => '我们已添加闪烁灯光警告';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage => '你的视频闪烁速度较快，可能会影响对闪烁光线敏感的人。';
+
+  @override
   String get videoMetadataAudioReuseSubtitle => '让其他人保存并二次使用这个视频的音频。';
 
   @override

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/models/c2pa_edit_source.dart';
@@ -10,6 +11,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
@@ -1512,6 +1514,55 @@ void main() {
           expect(legacy('merged_1').isImportedClip, isFalse);
         });
       });
+    });
+  });
+
+  group('DivineVideoClip.flashCheck', () {
+    const flagged = ClipFlashCheck(kind: FlashKind.general);
+
+    test('survives a JSON round trip', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+      final stored = jsonDecode(jsonEncode(measured.toJson()));
+
+      expect(
+        DivineVideoClip.fromJson(
+          stored as Map<String, dynamic>,
+          '/videos',
+        ).flashCheck,
+        flagged,
+      );
+    });
+
+    test('is left out of the JSON of an unmeasured clip', () {
+      expect(
+        clip('/videos/render.mp4').toJson(),
+        isNot(contains('flashCheck')),
+      );
+    });
+
+    test('stays with the render when its cover changes', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+
+      expect(
+        measured.copyWith(thumbnailPath: '/videos/cover.jpg').flashCheck,
+        flagged,
+      );
+    });
+
+    test('is dropped with a new video, which has not been measured', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+
+      final replaced = measured.copyWith(
+        video: editor.EditorVideo.file(File('/videos/other.mp4')),
+      );
+
+      expect(replaced.flashCheck, isNull);
+    });
+
+    test('is dropped by clearFlashCheck', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+
+      expect(measured.copyWith(clearFlashCheck: true).flashCheck, isNull);
     });
   });
 }

@@ -1,25 +1,35 @@
 // ABOUTME: The content warnings a draft is published with: the creator's own
-// ABOUTME: picks plus the ones its video effects make mandatory.
+// ABOUTME: picks plus the ones its effects or its flash check make mandatory.
 
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 
 /// Content warnings derived from what a draft's edit contains.
 extension DraftContentWarnings on DivineVideoDraft {
-  /// The content warnings the draft's video effects make mandatory, read
-  /// from the same editor metadata the render uses; see
-  /// [requiredContentLabelsForEffects].
+  /// The content warnings the draft makes mandatory.
+  ///
+  /// Once its final render holds a current flash check, that measurement
+  /// decides (see [measuredContentWarningsFor]). Until then, and when the
+  /// check failed, its video effects decide as well, read from the same
+  /// editor metadata the render uses (see [requiredContentLabelsForEffects]);
+  /// see [hasCurrentFlashCheck] for why.
   Set<ContentLabel> get requiredContentWarnings {
+    final measured = measuredContentWarningsFor(finalRenderedClip);
+    if (hasCurrentFlashCheck(finalRenderedClip)) return measured;
     final meta = editorEditingParameters['meta'];
-    if (meta is! Map) return const {};
+    if (meta is! Map) return measured;
     final effects = meta[VideoEditorConstants.effectsStateHistoryKey];
-    return requiredContentLabelsForEffects(
-      videoEffectsFromMeta(effects),
-      customEffects: customVideoEffectsFromMeta(effects),
-    );
+    return {
+      ...requiredContentLabelsForEffects(
+        videoEffectsFromMeta(effects),
+        customEffects: customVideoEffectsFromMeta(effects),
+      ),
+      ...measured,
+    };
   }
 
   /// The content warnings to publish: [contentWarnings], the creator's own
@@ -29,3 +39,22 @@ extension DraftContentWarnings on DivineVideoDraft {
     ...requiredContentWarnings,
   };
 }
+
+/// Whether the final render [render] holds a flash check from the current
+/// detector, so the measurement alone decides the flashing lights warning.
+///
+/// The measurement replaces the flashing effects because it sees what they
+/// actually do to the picture: a weak strobe stays far below WCAG 2.3.1 and
+/// needs no warning. The effects still decide while the check runs and when
+/// it failed, so a flashing effect never posts without a warning only
+/// because the decoder gave up.
+bool hasCurrentFlashCheck(DivineVideoClip? render) =>
+    render?.flashCheck?.isCurrent ?? false;
+
+/// The content warnings the flash check of the final render [render] makes
+/// mandatory: flashing lights when it found the video flashing beyond WCAG
+/// 2.3.1, whether from an effect or from what was filmed.
+Set<ContentLabel> measuredContentWarningsFor(DivineVideoClip? render) =>
+    (render?.flashCheck?.flashes ?? false)
+    ? const {ContentLabel.flashingLights}
+    : const {};

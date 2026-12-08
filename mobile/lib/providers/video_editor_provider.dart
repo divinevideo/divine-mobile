@@ -43,6 +43,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/editor_background_work.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
@@ -58,10 +59,12 @@ import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Debug-only escape hatch to exercise the "regenerate or post without
@@ -246,6 +249,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
   int _renderGeneration = 0;
   Future<void>? _activeRenderFuture;
+
+  /// The flash check of [_flashCheckVideo] while it runs; see
+  /// [_startFlashCheck].
+  Future<void>? _flashCheck;
+  EditorVideo? _flashCheckVideo;
 
   /// Whether Post details is waiting on the final render: set when a render
   /// is started for it, cleared when the user leaves it ([cancelRenderVideo])
@@ -1834,6 +1842,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     _finalRenderAwaited = true;
     if (state.finalRenderedClip != null) {
       setProcessing(false);
+      // A render restored from a draft may predate the flash check.
+      _startFlashCheck();
       return Future<void>.value();
     }
 
@@ -1976,6 +1986,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         finalRenderedClip: finalRenderedClip,
         proofManifestJson: proofManifestJson,
       );
+      _startFlashCheck();
       await autosaveChanges();
     } on VideoRenderFailedException catch (error) {
       // A newer render owns the processing flag now — leave it alone.
@@ -2137,6 +2148,60 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
   }
 
+  /// Measures whether the final render flashes beyond WCAG 2.3.1 and keeps
+  /// the result on it, so the creator sees the flashing lights warning it
+  /// requires before posting.
+  ///
+  /// Runs in the background while the creator fills in the details, unless
+  /// the render already carries a current check or is being measured. A
+  /// newer render, an edit, a reset or disposal stops it. A failure is only
+  /// logged: publishing measures a render that has no check.
+  void _startFlashCheck() {
+    if (!ref.mounted) return;
+    final render = state.finalRenderedClip;
+    final video = render?.video;
+    if (render == null || video == null) return;
+    if (render.flashCheck?.isCurrent ?? false) return;
+    if (identical(_flashCheckVideo, video)) return;
+
+    final service = ref.read(flashCheckServiceProvider);
+    bool isStale() =>
+        !ref.mounted || !identical(state.finalRenderedClip?.video, video);
+    late final Future<void> future;
+    future = _runFlashCheck(service, video, isStale).whenComplete(() {
+      if (identical(_flashCheck, future)) {
+        _flashCheck = null;
+        _flashCheckVideo = null;
+      }
+    });
+    _flashCheck = future;
+    _flashCheckVideo = video;
+  }
+
+  Future<void> _runFlashCheck(
+    FlashCheckService service,
+    EditorVideo video,
+    bool Function() isStale,
+  ) async {
+    try {
+      final check = await service.check(video, isCancelled: isStale);
+      if (check == null || isStale()) return;
+      final render = state.finalRenderedClip!;
+      state = state.copyWith(
+        finalRenderedClip: render.copyWith(flashCheck: check),
+      );
+    } catch (error, stackTrace) {
+      Log.warning(
+        '⚡ Flash check of the final render failed; publishing measures '
+        'it again',
+        name: 'VideoEditorNotifier',
+        category: .video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
   /// Cancel an ongoing video render operation.
   ///
   /// Called when the user leaves Post details, so a later change no longer
@@ -2251,6 +2316,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
 
     await createRequestedSeries();
+    // A flash check still running is waited for rather than run again by
+    // publishing, which measures a render that has no check yet.
+    if (_flashCheck case final flashCheck?) await flashCheck;
     if (!context.mounted) return;
 
     Log.info(

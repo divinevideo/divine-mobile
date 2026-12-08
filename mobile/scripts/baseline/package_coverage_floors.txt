@@ -39,6 +39,7 @@ divine_video_player 100
 dm_repository 93
 feed_repository 64
 feed_tuning_repository 100
+flash_detector 100
 follow_repository 100
 funnelcake_api_client 44
 hashtag_repository 30
