@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 // The merged runner shares rootBundle with widget tests, whose cached futures
 // can belong to a fake-async zone that has already stopped.
 class _ManifestBundle extends CachingAssetBundle {
@@ -42,7 +44,7 @@ void main() {
   group('yearInReviewBundledSoundId', () {
     VideoEvent video(String? audioEventId) => VideoEvent(
       id: 'a' * 64,
-      pubkey: 'b' * 64,
+      pubkey: testPubkeyFromSeed(1),
       createdAt: 1,
       content: '',
       timestamp: DateTime.utc(2026),
