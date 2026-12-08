@@ -98,7 +98,10 @@ class C2paSigningResult {
 
 /// Checks whose credentials a source video carries, as
 /// [ClipProvenanceVerifier.verify] does.
-typedef C2paSourceCheck = Future<ClipProvenanceResult> Function(String path);
+typedef C2paSourceCheck = Future<ClipProvenanceResult> Function(
+  String path, {
+  required bool unsettledSignerIsUnavailable,
+});
 
 /// Service for signing videos with C2PA content credentials.
 ///
@@ -730,13 +733,11 @@ class C2paSigningService {
   ) async {
     // A signer the cached anchors reject that a failed refresh could not
     // settle stays retryable, so a later attempt against fresh anchors signs.
-    final check =
-        _checkSource ??
-        (path) => _defaultSourceVerifier.verify(
-          path,
-          unsettledSignerIsUnavailable: true,
-        );
-    final result = await check(source.path);
+    final check = _checkSource ?? _defaultSourceVerifier.verify;
+    final result = await check(
+      source.path,
+      unsettledSignerIsUnavailable: true,
+    );
     final reason = switch (result.status) {
       ClipProvenanceStatus.verified ||
       ClipProvenanceStatus.notCameraCapture => null,

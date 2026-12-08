@@ -1279,8 +1279,10 @@ void main() {
         final draft = DivineVideoDraft.create(
           id: 'received-draft',
           clips: [
+            // A derived id, which `isImportedClip` does not count as
+            // imported, so only `importedSource` keeps this from signing.
             editedClip(
-              'reversed',
+              'merged_1',
               reversed,
               derivedFrom: [C2paEditSource(path: received.path)],
               importedSource: true,

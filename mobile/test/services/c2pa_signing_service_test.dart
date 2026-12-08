@@ -22,8 +22,10 @@ class _MockC2pa extends Mock implements C2pa {}
 
 class _MockManifestBuilder extends Mock implements ManifestBuilder {}
 
-Future<ClipProvenanceResult> _verified(String path) async =>
-    const ClipProvenanceResult(ClipProvenanceStatus.verified);
+Future<ClipProvenanceResult> _verified(
+  String path, {
+  required bool unsettledSignerIsUnavailable,
+}) async => const ClipProvenanceResult(ClipProvenanceStatus.verified);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -704,14 +706,17 @@ void main() {
     group('signEditInPlace', () {
       group('checks who signed each source video', () {
         late List<String> checked;
+        late List<bool> unsettledAsUnavailable;
 
         Future<C2paSigningResult> signWith(ClipProvenanceStatus status) {
           checked = [];
+          unsettledAsUnavailable = [];
           final checkedService = C2paSigningService(
             signingToken: _testSigningToken,
             c2pa: mockC2pa,
-            checkSource: (path) async {
+            checkSource: (path, {required unsettledSignerIsUnavailable}) async {
               checked.add(path);
+              unsettledAsUnavailable.add(unsettledSignerIsUnavailable);
               return ClipProvenanceResult(status);
             },
           );
@@ -758,6 +763,18 @@ void main() {
               C2paSigningFailureReason.sourceUnverifiable,
             );
             verifyNever(() => mockC2pa.createBuilder(any()));
+          },
+        );
+
+        test(
+          'asks for a signer the anchors cannot settle to count as '
+          'unchecked, so the edit stays retryable',
+          () async {
+            stubBuilder(signedBytes: const [7]);
+
+            await signWith(ClipProvenanceStatus.verified);
+
+            expect(unsettledAsUnavailable, [isTrue]);
           },
         );
 
