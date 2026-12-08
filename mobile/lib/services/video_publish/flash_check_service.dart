@@ -21,8 +21,9 @@ typedef ColorFrameReader = Stream<ColorFrame> Function(ColorFrameConfigs);
 /// filmed, or a clip from the library.
 ///
 /// Every frame is decoded down to [analysisSize] and checked by a
-/// [FlashDetector] in a worker isolate. Reading stops once the worker reports
-/// a frame that exceeds a threshold.
+/// [FlashDetector] in a worker isolate, across the point where the video loops
+/// too. Reading stops once the worker reports a frame that exceeds a
+/// threshold.
 class FlashCheckService {
   /// Creates a [FlashCheckService]; [readFrames] defaults to the platform's
   /// color frame stream.
@@ -220,6 +221,8 @@ void _runFlashWorker(SendPort out) {
         out.send(const _Flagged());
       }
     } else {
+      // Posts play in a loop.
+      detector.closeLoop();
       out.send(detector.result);
       inbox.close();
     }

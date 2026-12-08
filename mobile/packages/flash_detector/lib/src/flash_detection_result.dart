@@ -25,7 +25,8 @@ class FlashDetectionResult {
   final FlashKind? kind;
 
   /// The time of the frame at which the flashing first exceeded [kind]'s
-  /// threshold, or null when it never did.
+  /// threshold, or null when it never did. Past the last frame when only the
+  /// loop did, see [FlashDetector.closeLoop].
   final Duration? flaggedAt;
 
   /// How many frames were handed in, including any after the threshold was

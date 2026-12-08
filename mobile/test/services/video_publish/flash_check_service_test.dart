@@ -50,6 +50,19 @@ void main() {
         expect(await service.check(video), const ClipFlashCheck());
       });
 
+      test('flags a short clip that flashes too often as it loops', () async {
+        final service = FlashCheckService(
+          readFrames: (_) => Stream.fromIterable([
+            for (var i = 0; i < 6; i++) frame(i, i < 3 ? 255 : 0),
+          ]),
+        );
+
+        expect(
+          await service.check(video),
+          const ClipFlashCheck(kind: FlashKind.general),
+        );
+      });
+
       test('passes a video without frames', () async {
         final service = FlashCheckService(
           readFrames: (_) => const Stream.empty(),

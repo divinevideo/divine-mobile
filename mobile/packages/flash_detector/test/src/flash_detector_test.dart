@@ -362,6 +362,141 @@ void main() {
       });
     });
 
+    // Each would go unflagged if its limit were looser than WCAG 2.3.1's.
+    group('just past a limit', () {
+      test('flags a strobe at 3.3 Hz', () {
+        final result = _check(60, (f, x, y) => _strobe(f, 3.3));
+        expect(result.kind, FlashKind.general);
+      });
+
+      test('flags a flicker whose darker picture is a luminance of 0.75', () {
+        final result = _check(
+          60,
+          (f, x, y) => _on(f, 5) ? _white : const [224, 224, 224],
+        );
+        expect(result.kind, FlashKind.general);
+      });
+
+      test('flags a red flicker of a little more than 20', () {
+        // Linear red of 0.20 and 0.12, (R - G - B) * 320 of 64 and 38.
+        final result = _check(
+          60,
+          (f, x, y) => _on(f, 5) ? const [124, 0, 0] : const [97, 0, 0],
+        );
+        expect(result.kind, FlashKind.red);
+      });
+
+      test('flags a red of 85 percent switching with a grey as bright', () {
+        final result = _check(
+          60,
+          (f, x, y) => _on(f, 5) ? const [203, 64, 64] : const [114, 114, 114],
+        );
+        expect(result.kind, FlashKind.red);
+      });
+    });
+
+    group('loop point', () {
+      /// A clip of one-pixel frames, 30 a second, white where [isOn].
+      FlashDetector clip(int frameCount, bool Function(int frame) isOn) {
+        final detector = FlashDetector();
+        for (var f = 0; f < frameCount; f++) {
+          detector.addFrame(
+            rgb: Uint8List.fromList(isOn(f) ? _white : _black),
+            width: 1,
+            height: 1,
+            time: Duration(microseconds: (f * 1000000 / 30).round()),
+          );
+        }
+        return detector;
+      }
+
+      /// Two flashes, three frames each, starting [at] a frame.
+      bool twoFlashes(int frame, {required int at}) {
+        final since = frame - at;
+        return since >= 0 && since < 12 && since % 6 < 3;
+      }
+
+      test('flags flashes at the end and the start that add up', () {
+        final detector = clip(
+          180,
+          (f) => twoFlashes(f, at: 3) || twoFlashes(f, at: 165),
+        );
+        expect(detector.result.exceedsThreshold, isFalse);
+
+        detector.closeLoop();
+
+        expect(detector.result.kind, FlashKind.general);
+        expect(
+          detector.result.flaggedAt,
+          greaterThan(const Duration(seconds: 6)),
+        );
+        expect(detector.result.frameCount, 180);
+      });
+
+      test('leaves flashes a second apart across the loop point alone', () {
+        final detector = clip(
+          180,
+          (f) => twoFlashes(f, at: 20) || twoFlashes(f, at: 150),
+        )..closeLoop();
+
+        expect(detector.result.exceedsThreshold, isFalse);
+        expect(detector.result.frameCount, 180);
+      });
+
+      test('flags a clip too short to flash four times in one pass', () {
+        final detector = clip(6, (f) => f < 3);
+        expect(detector.result.exceedsThreshold, isFalse);
+
+        detector.closeLoop();
+
+        expect(detector.result.kind, FlashKind.general);
+      });
+
+      test('leaves a short clip that loops three flashes a second alone', () {
+        final detector = clip(10, (f) => f < 5)..closeLoop();
+
+        expect(detector.result.exceedsThreshold, isFalse);
+        expect(detector.result.frameCount, 10);
+      });
+
+      test('keeps the first flagged frame', () {
+        final detector = clip(60, (f) => f % 6 < 3);
+        final flaggedAt = detector.result.flaggedAt;
+
+        detector.closeLoop();
+
+        expect(flaggedAt, isNotNull);
+        expect(detector.result.flaggedAt, flaggedAt);
+        expect(detector.result.frameCount, 60);
+      });
+
+      test('finds nothing in a single frame or none', () {
+        for (final frameCount in [0, 1]) {
+          final detector = clip(frameCount, (_) => true)..closeLoop();
+
+          expect(detector.result.exceedsThreshold, isFalse);
+          expect(detector.result.frameCount, frameCount);
+        }
+      });
+
+      test('takes no frames and changes nothing once closed', () {
+        final detector = clip(6, (f) => f < 3)..closeLoop();
+        final flaggedAt = detector.result.flaggedAt;
+
+        expect(
+          () => detector.addFrame(
+            rgb: Uint8List(3),
+            width: 1,
+            height: 1,
+            time: const Duration(seconds: 9),
+          ),
+          throwsStateError,
+        );
+        detector.closeLoop();
+        expect(detector.result.flaggedAt, flaggedAt);
+      });
+    });
+
     group('result', () {
       test('stays at the first flagged frame', () {
         final detector = FlashDetector();

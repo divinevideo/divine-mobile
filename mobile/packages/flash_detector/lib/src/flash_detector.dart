@@ -33,6 +33,10 @@ import 'package:flash_detector/src/flash_thresholds.dart';
 /// than [FlashThresholds.maxFlashesPerSecond] flashes, pairs of changes,
 /// within the last second.
 ///
+/// A video that plays in a loop is checked as it loops, as WCAG asks for
+/// short clips: [closeLoop] plays its opening second again after the last
+/// frame.
+///
 /// ```dart
 /// final detector = FlashDetector();
 /// for (final frame in frames) {
@@ -44,6 +48,7 @@ import 'package:flash_detector/src/flash_thresholds.dart';
 ///   );
 ///   if (detector.result.exceedsThreshold) break;
 /// }
+/// detector.closeLoop();
 /// ```
 class FlashDetector {
   /// Creates a [FlashDetector] that holds frames to [thresholds].
@@ -53,6 +58,12 @@ class FlashDetector {
   final FlashThresholds thresholds;
 
   final _times = <int>[];
+
+  // The spots of the frames in the video's first second, which follow the
+  // last frame when it loops; their times are the first of [_times].
+  final _opening =
+      <({Float32List luminance, Float32List red, Uint8List saturatedRed})>[];
+  int? _frameCount;
   _Frames? _frames;
   late final _SpotChanges _generalSpots;
   late final _SpotChanges _redSpots;
@@ -67,7 +78,7 @@ class FlashDetector {
   FlashDetectionResult get result => FlashDetectionResult(
     kind: _kind,
     flaggedAt: _flaggedAt,
-    frameCount: _times.length,
+    frameCount: _frameCount ?? _times.length,
   );
 
   /// Checks the next frame: [rgb] holds [width] × [height] pixels, three
@@ -75,13 +86,15 @@ class FlashDetector {
   /// previous frame's.
   ///
   /// Throws an [ArgumentError] when the frame differs in size from the first
-  /// one, holds too few bytes, or does not come after the previous frame.
+  /// one, holds too few bytes, or does not come after the previous frame, and
+  /// a [StateError] after [closeLoop].
   void addFrame({
     required Uint8List rgb,
     required int width,
     required int height,
     required Duration time,
   }) {
+    if (_frameCount != null) throw StateError('The loop is closed');
     final frames = _frames ??= _start(width, height);
     if (width != frames.width || height != frames.height) {
       throw ArgumentError(
@@ -98,46 +111,93 @@ class FlashDetector {
     if (_times.isNotEmpty && micros <= _times.last) {
       throw ArgumentError('Frame at $time does not follow the previous one');
     }
+    if (_kind != null) {
+      _times.add(micros);
+      return;
+    }
+    frames.read(rgb);
+    if (_times.isEmpty || micros - _times.first < _second) {
+      _opening.add((
+        luminance: Float32List.fromList(frames.luminance),
+        red: Float32List.fromList(frames.red),
+        saturatedRed: Uint8List.fromList(frames.saturatedRed),
+      ));
+    }
+    _follow(
+      luminance: frames.luminance,
+      red: frames.red,
+      saturatedRed: frames.saturatedRed,
+      micros: micros,
+    );
+  }
+
+  /// Checks the loop point, once the last frame is in: the frames keep
+  /// playing from the first one for another second, over and over for a video
+  /// shorter than that. Flashes at the end and at the start add up there.
+  ///
+  /// [FlashDetectionResult.flaggedAt] is then past the last frame, and
+  /// [FlashDetectionResult.frameCount] does not count the repeated frames.
+  void closeLoop() {
+    if (_frameCount != null) return;
+    final frameCount = _frameCount = _times.length;
+    // A single frame never changes.
+    if (frameCount < 2) return;
+    final first = _times.first;
+    final last = _times.last;
+    // The last frame stays up as long as the one before it did.
+    final loop = last - first + (last - _times[frameCount - 2]);
+    final end = first + loop + _second;
+    for (var pass = loop; first + pass < end; pass += loop) {
+      for (final (i, spots) in _opening.indexed) {
+        final micros = _times[i] + pass;
+        if (_kind != null || micros >= end) return;
+        _follow(
+          luminance: spots.luminance,
+          red: spots.red,
+          saturatedRed: spots.saturatedRed,
+          micros: micros,
+        );
+      }
+    }
+  }
+
+  /// Follows the spots of the next frame, at [micros].
+  void _follow({
+    required Float32List luminance,
+    required Float32List red,
+    required Uint8List saturatedRed,
+    required int micros,
+  }) {
     final frame = _times.length;
     _times.add(micros);
-    if (_kind != null) return;
-
-    frames.read(rgb);
-    _generalSpots.update(values: frames.luminance, marks: null, frame: frame);
-    _redSpots.update(
-      values: frames.red,
-      marks: frames.saturatedRed,
-      frame: frame,
-    );
+    _generalSpots.update(values: luminance, marks: null, frame: frame);
+    _redSpots.update(values: red, marks: saturatedRed, frame: frame);
     // Field changes after this time are less than a second (minus the
     // tolerance) before the current frame.
-    final since =
-        micros -
-        const Duration(seconds: 1).inMicroseconds +
-        thresholds.timingTolerance.inMicroseconds;
+    final since = micros - _second + thresholds.timingTolerance.inMicroseconds;
     final together = micros - thresholds.changeSpread.inMicroseconds;
-    final general = _generalFields.update(
+    final generalFlash = _generalFields.update(
       _generalSpots,
       frame: frame,
       times: _times,
       since: since,
       together: together,
     );
-    final red = _redFields.update(
+    final redFlash = _redFields.update(
       _redSpots,
       frame: frame,
       times: _times,
       since: since,
       together: together,
     );
-    if (general) {
+    if (generalFlash) {
       _kind = FlashKind.general;
-    } else if (red) {
+    } else if (redFlash) {
       _kind = FlashKind.red;
     } else {
       return;
     }
-    _flaggedAt = time;
+    _flaggedAt = Duration(microseconds: micros);
   }
 
   _Frames _start(int width, int height) {
@@ -421,6 +481,8 @@ class _FieldChanges {
     return any;
   }
 }
+
+const int _second = Duration.microsecondsPerSecond;
 
 /// sRGB-encoded byte to linear light, 0 to 1.
 final Float32List _linear = Float32List.fromList([
