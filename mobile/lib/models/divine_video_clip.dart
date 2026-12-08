@@ -497,8 +497,14 @@ class DivineVideoClip {
     if (key == null || source == null) return signingSources;
     final sources = derivedFrom;
     if (sources == null) return [C2paEditSource(path: source)];
-    final backdrop = key.backdropSources;
-    return sources.where((source) => !backdrop.contains(source)).toList();
+    // A key lists its backdrop after the footage (see [sourcesWithChromaKey]).
+    // Only that entry goes: footage that is also its own backdrop stays.
+    final footage = [...sources];
+    for (final backdrop in key.backdropSources) {
+      final index = footage.lastIndexOf(backdrop);
+      if (index >= 0) footage.removeAt(index);
+    }
+    return footage;
   }
 
   /// What this clip is made from once [key] is baked into it: the unkeyed

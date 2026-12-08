@@ -1304,6 +1304,20 @@ void main() {
       expect(keyed.sourcesWithChromaKey(transparent), const [recording]);
     });
 
+    test('keeps footage that is also its own backdrop', () {
+      const ownBackdrop = ClipChromaKey(
+        key: editor.ChromaKey.greenScreen(),
+        backgroundVideoPath: '/videos/recording.mp4',
+      );
+      final keyed = clip('/videos/keyed.mp4').copyWith(
+        chromaKey: ownBackdrop,
+        chromaKeySourcePath: '/videos/recording.mp4',
+        derivedFrom: const [recording, recording],
+      );
+
+      expect(keyed.unkeyedSources, const [recording]);
+    });
+
     test('falls back to the pre-key file for a key baked before sources', () {
       final legacy = clip('/videos/keyed.mp4').copyWith(
         chromaKey: beachKey,
