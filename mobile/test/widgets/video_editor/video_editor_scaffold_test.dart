@@ -691,6 +691,38 @@ void main() {
       );
 
       testWidgets(
+        'keeps the preview from making room for the keyboard a second time, '
+        'which left the filter preview no height at all',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetViewInsets);
+          final mainBloc = VideoEditorMainBloc();
+          addTearDown(mainBloc.close);
+          await tester.pumpWidget(
+            buildWidget(isLoading: true, mainBlocOverride: mainBloc),
+          );
+          await tester.pump();
+          double previewKeyboardInset() => MediaQuery.viewInsetsOf(
+            tester.element(find.byType(BrandedLoadingScaffold)),
+          ).bottom;
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          await tester.pump();
+          // Without a tool bar, the keyboard is the canvas's to answer.
+          expect(previewKeyboardInset(), 300);
+
+          mainBloc.add(
+            const VideoEditorMainOpenSubEditor(SubEditorType.filter),
+          );
+          // The loading scaffold spins forever, so settle by hand.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          expect(previewKeyboardInset(), 0);
+        },
+      );
+
+      testWidgets(
         'rides above the keyboard its search field raises and sinks with it, '
         'but stays down for a keyboard raised elsewhere',
         (tester) async {

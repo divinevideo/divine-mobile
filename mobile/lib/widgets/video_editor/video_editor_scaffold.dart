@@ -133,20 +133,22 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = Stack(
-      key: _previewKey,
-      fit: .expand,
-      clipBehavior: .none,
-      children: [
-        if (widget.isLoading)
-          const BrandedLoadingScaffold()
-        else
-          const VideoEditorCanvas(),
+    final preview = _PreviewBehindToolBarKeyboard(
+      child: Stack(
+        key: _previewKey,
+        fit: .expand,
+        clipBehavior: .none,
+        children: [
+          if (widget.isLoading)
+            const BrandedLoadingScaffold()
+          else
+            const VideoEditorCanvas(),
 
-        const VideoEditorCaptionPreviewOverlay(),
+          const VideoEditorCaptionPreviewOverlay(),
 
-        const _OverlayControls(),
-      ],
+          const _OverlayControls(),
+        ],
+      ),
     );
     if (!context.adaptiveLayout.isWideLandscape) {
       return StatusBarColumnSafeArea(
@@ -185,6 +187,33 @@ class _ScaffoldBodyState extends State<_ScaffoldBody> {
           );
         },
       ),
+    );
+  }
+}
+
+/// Keeps the preview from making room for the keyboard while a tool bar
+/// takes the timeline's place.
+///
+/// The bar already rides over the keyboard its search field raises (see
+/// [_BottomActions]), which leaves the preview only what is above it. The
+/// filter and tune editors of pro_image_editor are routes over the preview
+/// whose scaffold would shrink them by the whole keyboard height again, so
+/// the filter's preview vanished while its search was typed in.
+class _PreviewBehindToolBarKeyboard extends StatelessWidget {
+  const _PreviewBehindToolBarKeyboard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasToolBar = context.select(
+      (VideoEditorMainBloc bloc) =>
+          _TimelineSectionState._shouldHide(bloc.state.openSubEditor),
+    );
+    return MediaQuery.removeViewInsets(
+      context: context,
+      removeBottom: hasToolBar,
+      child: child,
     );
   }
 }
