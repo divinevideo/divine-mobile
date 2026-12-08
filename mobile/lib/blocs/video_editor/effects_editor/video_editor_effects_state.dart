@@ -122,8 +122,8 @@ class VideoEditorEffectsState extends Equatable {
   /// Where finding [beats] stands.
   final VideoEditorBeatStatus beatStatus;
 
-  /// Where the video ends and loops, on the editor timeline, which an outro
-  /// is placed against; `null` before the editor said.
+  /// Where the exported video ends and loops, on the editor timeline, which
+  /// an outro is placed against; `null` before the editor said.
   final Duration? timelineEnd;
 
   /// Whether the picked effect fires on the beat.
