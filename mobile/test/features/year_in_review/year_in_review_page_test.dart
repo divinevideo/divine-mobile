@@ -300,21 +300,25 @@ void main() {
           );
           await _pumpView(tester, recorder.cubit(recap));
 
-          const viewerLabel = 'People who watched since Oct 1, 2026';
+          final viewerLabel = _l10n.yearInReviewViewersSince('Oct 1, 2026');
+          final rankingLabel = _l10n.yearInReviewTopVideos(1);
           expect(find.text('≈400 · $viewerLabel'), findsOneWidget);
-          expect(find.text('My most-liked video'), findsOneWidget);
+          expect(find.text(rankingLabel), findsOneWidget);
           await _makeRecap(tester);
 
           final request = recorder.renders.single;
-          expect(request.rankingLabel, 'My most-liked video');
-          expect(request.periodLabel, 'Through Nov 30, 2026');
+          expect(request.rankingLabel, rankingLabel);
+          expect(
+            request.periodLabel,
+            _l10n.yearInReviewThrough('Nov 30, 2026'),
+          );
           expect(
             [for (final stat in request.stats) (stat.value, stat.label)],
             [
-              ('12', 'Videos I posted'),
+              ('12', _l10n.yearInReviewPosts),
               ('≈400', viewerLabel),
-              ('103', 'Likes'),
-              ('15', 'Comments'),
+              ('103', _l10n.analyticsLikes),
+              ('15', _l10n.analyticsComments),
             ],
           );
         },
@@ -397,7 +401,7 @@ void main() {
         await _makeRecap(tester);
 
         final request = recorder.renders.single;
-        expect(request.rankingLabel, 'My 3 most-liked videos');
+        expect(request.rankingLabel, _l10n.yearInReviewTopVideos(3));
         final clips = request.clips;
         expect(
           [for (final clip in clips) (clip.title, clip.url.toString())],
