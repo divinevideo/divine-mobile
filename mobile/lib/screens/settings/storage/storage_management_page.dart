@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,12 +97,12 @@ class StorageManagementView extends StatelessWidget {
               padding: EdgeInsets.only(
                 bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
               ),
-              children: const [
-                _UsageOverview(),
-                _BrokenClipsTile(),
-                _VideoCacheTile(),
-                _LibraryBackupTile(),
-                _FixProblemsTile(),
+              children: [
+                const _UsageOverview(),
+                const _BrokenClipsTile(),
+                const _VideoCacheTile(),
+                if (_libraryBackupSupported) const _LibraryBackupTile(),
+                const _FixProblemsTile(),
               ],
             ),
           ),
@@ -560,6 +561,13 @@ class _VideoCacheTile extends StatelessWidget {
     );
   }
 }
+
+/// Whether this build can save and open backup files: only the Android and
+/// iOS apps answer `LibraryBackupFiles`.
+bool get _libraryBackupSupported =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
 
 /// Opens the screen that backs up the clips and drafts to one file and
 /// restores them. The figures refresh on return, since a restore adds clips.

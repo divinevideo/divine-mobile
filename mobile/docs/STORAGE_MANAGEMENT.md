@@ -31,8 +31,9 @@ Below it sit one button and four rows. *Free up space* runs Clear cache and
 Remove leftover files together, after one confirmation that names the total. A
 row warns about broken clips, found by a check that runs when the screen opens,
 and only appears when there are some. *Video cache* opens the size setting,
-*Back up or restore* opens the library backup, and *Fix problems* opens the
-library check, the removal of unclaimed recordings and Reset app data.
+*Back up or restore* (Android and iOS only) opens the library backup, and
+*Fix problems* opens the library check, the removal of unclaimed recordings and
+Reset app data.
 
 ## Actions
 
