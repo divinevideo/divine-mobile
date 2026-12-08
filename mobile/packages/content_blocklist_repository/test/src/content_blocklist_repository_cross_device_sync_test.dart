@@ -531,6 +531,40 @@ void main() {
     );
 
     test(
+      'a same-second lower id wins even when it arrives after the higher id',
+      () async {
+        final prefs = await createPrefs({'blocklist_active_pubkey': ourPubkey});
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+
+        ownListStream.add(
+          buildOwnMuteList(
+            createdAt: 4000,
+            id:
+                'ffffffffffffffffffffffffffffffff'
+                'ffffffffffffffffffffffffffffffff',
+          ),
+        );
+        await pumpEventQueue();
+        expect(repo.isMutedByUs(targetB), isFalse);
+
+        // Same second, lower id: replaces the list it arrived after.
+        ownListStream.add(
+          buildOwnMuteList(
+            pubkeys: [targetB],
+            createdAt: 4000,
+            id:
+                '00000000000000000000000000000000'
+                '0000000000000000000000000000000a',
+          ),
+        );
+        await pumpEventQueue();
+        expect(repo.isMutedByUs(targetB), isTrue);
+      },
+    );
+
+    test(
       'retains legacy cached blocks locally while relays are unavailable, '
       'and drops them without republishing once a relay event omits them',
       () async {
