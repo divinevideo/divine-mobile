@@ -132,9 +132,9 @@ final pushNotificationServiceProvider = Provider<PushNotificationService?>((
     notificationService: notificationService,
     environmentConfig: envConfig,
     getToken: firebaseMessaging.getToken,
-    readSupportsYearInReview: () =>
-        _buildSupportsYearInReview &&
-        ref.read(isFeatureEnabledProvider(FeatureFlag.yearInReview)),
+    readSupportsYearInReview: _buildSupportsYearInReview
+        ? () => ref.read(isFeatureEnabledProvider(FeatureFlag.yearInReview))
+        : null,
     deviceMetadata: PushDeviceMetadata.resolve(
       platform: defaultTargetPlatform,
       source: ref.watch(installSourceProvider),
