@@ -830,6 +830,40 @@ void main() {
     });
 
     group('signOwnPhotos', () {
+      test('never signs a still whose signing as an edit failed', () async {
+        c2paService.editFailure = C2paSigningFailureReason.network;
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (
+            path: photo.path,
+            sources: const [C2paEditSource(path: '/clips/footage.mp4')],
+          ),
+        ]);
+        await NativeProofModeService.signOwnPhotos([photo.path]);
+
+        expect(c2paService.editSources, hasLength(1));
+        expect(pending, equals({photo.path}));
+        expect(provenPaths, isEmpty);
+        expect(c2paService.signedPhotos, isEmpty);
+      });
+
+      test(
+        'leaves a still made from unattested sources unsigned for good',
+        () async {
+          c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
+
+          final pending = await NativeProofModeService.signEditSteps([
+            (
+              path: photo.path,
+              sources: const [C2paEditSource(path: '/clips/footage.mp4')],
+            ),
+          ]);
+
+          expect(pending, isEmpty);
+          expect(provenPaths, isEmpty);
+        },
+      );
+
       test('signs a proven photo once as a capture', () async {
         await prove(photo);
 

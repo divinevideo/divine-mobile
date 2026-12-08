@@ -270,6 +270,19 @@ class NativeProofModeService {
           name: 'VideoRecorderProofService',
           category: LogCategory.video,
         );
+        // A ProofMode proof marks a photo as one the camera took (see
+        // [signOwnPhotos]), so a still that is an edit never gets one.
+        if (derivedFrom != null &&
+            C2paSigningService.photoMimeTypeFor(videoFile.path) != null) {
+          if (c2paResult.failureReason !=
+              C2paSigningFailureReason.sourceUnattested) {
+            return null;
+          }
+          return NativeProofData(
+            videoHash: await generateSha256FileHash(videoFile.path),
+            unattestedSources: true,
+          );
+        }
       }
 
       // Signing already read this back off the signed file to decide whether
