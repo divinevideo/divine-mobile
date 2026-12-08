@@ -979,11 +979,26 @@ class ContentBlocklistRepository {
               createdAt: replacementCreatedAt,
             );
 
-      if (event == null ||
-          event.pubkey != owner ||
-          _hasNewerReplayedOwnMuteListThan(source) ||
-          !identical(source, _latestOwnMuteListEvent) ||
-          !_isStillActiveAccount(owner) ||
+      if (event == null || event.pubkey != owner) {
+        Log.warning(
+          'Withholding mute list publish - the signer returned no event '
+          'for this account',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+        return false;
+      }
+      if (_hasNewerReplayedOwnMuteListThan(source) ||
+          !identical(source, _latestOwnMuteListEvent)) {
+        Log.info(
+          'Withholding mute list publish ${event.id} - a newer own list '
+          'arrived while signing; local edits stay pending',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+        return false;
+      }
+      if (!_isStillActiveAccount(owner) ||
           !identical(_signer, signer) ||
           !identical(_nostrClient, nostrClient)) {
         return false;
@@ -1047,17 +1062,29 @@ class ContentBlocklistRepository {
         return true;
       }
 
+      if (outcome.acceptedByAny) {
+        Log.info(
+          'Mute list ${event.id} was accepted, but a newer own list '
+          'superseded it; local edits stay pending',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+        );
+        return false;
+      }
+
       Log.warning(
-        'Failed to publish mute list event to relays',
+        'Failed to publish mute list ${event.id}: ${outcome.summary}',
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
       );
       return false;
-    } on Object catch (e) {
+    } on Object catch (e, stackTrace) {
       Log.error(
-        'Error publishing mute list to Nostr: $e',
+        'Error publishing mute list to Nostr',
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
+        error: e,
+        stackTrace: stackTrace,
       );
       return false;
     }
@@ -1108,7 +1135,15 @@ class ContentBlocklistRepository {
 
     // A relay can finish this one-shot read, then deliver a newer version
     // on its live subscription while another relay is still settling.
-    if (_hasNewerReplayedOwnMuteListThan(newest)) return false;
+    if (_hasNewerReplayedOwnMuteListThan(newest)) {
+      Log.warning(
+        'Own mute list read is older than a version a relay replayed; '
+        'treating it as unconfirmed until a read reaches that version',
+        name: 'ContentBlocklistRepository',
+        category: LogCategory.system,
+      );
+      return false;
+    }
 
     if (newest != null && newest != _latestOwnMuteListEvent) {
       _applyOwnMuteListEvent(newest);
@@ -1154,11 +1189,13 @@ class ContentBlocklistRepository {
           );
         }
         return settled;
-      } on Object catch (e) {
+      } on Object catch (e, stackTrace) {
         Log.warning(
-          'Failed to refresh own mute list: $e',
+          'Failed to refresh own mute list',
           name: 'ContentBlocklistRepository',
           category: LogCategory.system,
+          error: e,
+          stackTrace: stackTrace,
         );
         return false;
       }
