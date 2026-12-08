@@ -733,7 +733,9 @@ class ZapstoreRelayTest(unittest.TestCase):
         self.assertEqual(result["has"], {"1.0.29": False, "1.0.30": False})
 
     def test_exact_version_query_survives_a_truncated_newest_first_answer(self):
-        result, socket = self.read([release_event("1.0.15")], exact=[release_event("1.0.29")])
+        result, socket = self.read([release_event("1.0.15")],
+                                   exact=[release_event("1.0.29", created_at=37)])
+        self.assertEqual((result["version"], result["created_at"]), ("1.0.29", 37))
         self.assertEqual(result["has"], {"1.0.29": True})
         latest, exact = [r for r in socket.requests() if r[0] == "REQ"]
         self.assertEqual(latest[0:2], ["REQ", "divine-latest"])

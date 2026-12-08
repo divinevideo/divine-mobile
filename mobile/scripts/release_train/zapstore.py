@@ -264,15 +264,16 @@ def observe(versions=(), connect=_connect, publisher=PUBLISHER):
                 found[release] = event.get("created_at")
         if not found:
             raise ProviderError("Zapstore relay returned no signed Divine release")
-        newest = max(found)
         wanted = sorted(set(versions))
-        present = {text for _, text in found}
         if wanted:
             # Exact lookups do not depend on the relay's newest-first limit.
-            present |= {release[1] for event in _query(ws, "divine-exact", {
+            for event in _query(ws, "divine-exact", {
                 "kinds": [RELEASE_KIND], "authors": [publisher],
-                "#d": [f"{APP_ID}@{v}" for v in wanted]})
-                if (release := release_of(event))}
+                "#d": [f"{APP_ID}@{v}" for v in wanted]}):
+                if release := release_of(event):
+                    found.setdefault(release, event.get("created_at"))
+        newest = max(found)
+        present = {text for _, text in found}
         return {"version": newest[1], "created_at": found[newest],
                 "has": {v: v in present for v in wanted}}
     except (OSError, ValueError, UnicodeDecodeError, TypeError, RecursionError):
