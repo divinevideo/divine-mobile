@@ -442,13 +442,20 @@ class DraftTransferService {
 
     final nonce = const Uuid().v4();
     final destinations = <int, String>{};
-    // Files only a list of edit sources named, which earlier versions sent.
-    // They are left behind with the list.
+    // Files only a list of edit sources named, which earlier versions sent,
+    // and posters, which no one signs and the app draws again. They are left
+    // behind with the field that named them.
     final dropped = <int>{};
+    final audioFiles = <int>{};
     final restored = _rewriteMedia(
       _projectFields(project),
       (value, {required audio, required optional}) {
         final index = indexOf(value);
+        if (optional) {
+          dropped.add(index);
+          return null;
+        }
+        if (audio) audioFiles.add(index);
         final name = 'shared_${nonce}_$index${entries[index].extension}';
         final relative = audio ? p.join(extractedClipAudioDirName, name) : name;
         if (destinations.putIfAbsent(index, () => relative) != relative) {
@@ -475,9 +482,13 @@ class DraftTransferService {
           Uint8List.sublistView(bundle, entry.start, entry.end),
         );
       }
-      final kept = await _withoutUnprovenSwaps(
+      final kept = await _withOnlyProvenMedia(
         restored,
         written: written,
+        checked: {
+          for (final MapEntry(:key, :value) in destinations.entries)
+            if (!audioFiles.contains(key)) value,
+        },
         nonce: nonce,
         stillWanted: stillWanted,
       );
@@ -515,22 +526,32 @@ class DraftTransferService {
     }
   }
 
-  /// [project] without the files the editor could swap in that carry no
-  /// valid credentials of their own (see [withoutSwapFiles]), or that are
-  /// not among the [written] files of this import. Each file it wrote that
-  /// the result no longer names, such as the poster of a dropped record, is
-  /// deleted; it stays in [written], so a failed import retries the delete.
+  /// [project] with only media that carries valid credentials of its own.
   ///
-  /// The footage a clip's chroma key was applied to also needs the keyed
-  /// video that clip plays to carry them, as in a restored library backup: a
-  /// keyed clip can be signed as an edit of that footage (see
-  /// [DivineVideoClip.unkeyedSources]). That pairing belongs to one clip, so
-  /// only that clip loses its footage; another that shares it keeps it. A
-  /// footage record with no key beside it, which this app never writes, is
-  /// dropped too.
-  Future<Map<String, dynamic>> _withoutUnprovenSwaps(
+  /// Every file in [checked], each picture and video the import wrote, is
+  /// verified. One that fails goes, with what uses it:
+  ///
+  /// * A file the editor could swap in (see [withoutSwapFiles]) only loses
+  ///   that field or record, and so does the footage a clip's chroma key was
+  ///   applied to unless the keyed video that clip plays is proven too, as in
+  ///   a restored library backup: a keyed clip can be signed as an edit of
+  ///   that footage (see [DivineVideoClip.unkeyedSources]). That pairing
+  ///   belongs to one clip, so only that clip loses its footage. A footage
+  ///   record with no key beside it, which this app never writes, is dropped
+  ///   too.
+  /// * Any other file takes the clip or editor layer that names it along.
+  ///
+  /// Pictures the editor history carries as raw bytes are dropped as well:
+  /// no file holds them, so nothing can prove where they came from. Where
+  /// this platform cannot check, nothing is proven.
+  ///
+  /// Throws a [FormatException] when a failed file is still named somewhere
+  /// else. Each file the import wrote that the result no longer names is
+  /// deleted; it stays in [written], so a failed import retries the delete.
+  Future<Map<String, dynamic>> _withOnlyProvenMedia(
     Map<String, dynamic> project, {
     required List<File> written,
+    required Set<String> checked,
     required String nonce,
     required bool Function() stillWanted,
   }) async {
@@ -544,6 +565,13 @@ class DraftTransferService {
       final file = ownFiles[path];
       return verdicts[path] = file != null && await _hasOwnCredentials(file);
     }
+
+    final ownName = RegExp('shared_${RegExp.escape(nonce)}_(\\d+)');
+    String? ownKey(String name) => ownName.firstMatch(name)?[0];
+    final unproven = <String>{
+      for (final name in checked)
+        if (!await proven(name)) ?ownKey(name),
+    };
 
     final refused = <String>{};
     for (final name in swapFileNamesIn(project)) {
@@ -571,16 +599,59 @@ class DraftTransferService {
                 ..remove('chromaKeySourcePath');
             })!
             as Map<String, dynamic>;
-    if (refused.isEmpty && unpaired == 0) return project;
-    Log.info(
-      'Leaving out ${refused.length} files a received draft could swap in, '
-      'and the footage of $unpaired keyed clips, which carry no valid '
-      'credentials',
-      name: 'DraftTransferService',
-      category: LogCategory.video,
-    );
+
+    bool namesUnproven(Object? json) {
+      var found = false;
+      _forEachString(json, (value) {
+        found =
+            found ||
+            ownName
+                .allMatches(value)
+                .any((match) => unproven.contains(match[0]));
+      });
+      return found;
+    }
+
+    var removed = 0;
+    kept =
+        rewriteJsonMaps(kept, (map) {
+              Map<String, dynamic>? copy;
+              for (final MapEntry(:key, :value) in map.entries) {
+                // A layer the editor history keeps once under its id.
+                if (_isRawPictureList(key, value) ||
+                    (value is Map &&
+                        _usesMedia(value) &&
+                        namesUnproven(value))) {
+                  (copy ??= Map<String, dynamic>.from(map)).remove(key);
+                  removed++;
+                  continue;
+                }
+                if (value is! List) continue;
+                final remaining = [
+                  for (final item in value)
+                    if (!_usesMedia(item) || !namesUnproven(item)) item,
+                ];
+                if (remaining.length == value.length) continue;
+                removed += value.length - remaining.length;
+                (copy ??= Map<String, dynamic>.from(map))[key! as String] =
+                    remaining;
+              }
+              return copy;
+            })!
+            as Map<String, dynamic>;
+    if (namesUnproven(kept)) {
+      throw const FormatException('Unproven media');
+    }
+    if (refused.isNotEmpty || unpaired > 0 || removed > 0) {
+      Log.info(
+        'Left out of a received draft, for carrying no valid credentials: '
+        '${refused.length} files the editor could swap in, the footage of '
+        '$unpaired keyed clips, and $removed clips, layers and pictures',
+        name: 'DraftTransferService',
+        category: LogCategory.video,
+      );
+    }
     // One walk of the draft, however many files the import wrote.
-    final ownName = RegExp('shared_${RegExp.escape(nonce)}_(\\d+)');
     final mentioned = <String>{};
     _forEachString(kept, (value) {
       for (final match in ownName.allMatches(value)) {
@@ -589,12 +660,31 @@ class DraftTransferService {
     });
     await _deleteFiles([
       for (final file in written)
-        if (ownName.firstMatch(p.basename(file.path)) case final match?
-            when !mentioned.contains(match[0]))
+        if (ownKey(p.basename(file.path)) case final key?
+            when !mentioned.contains(key))
           file,
     ]);
     return kept;
   }
+
+  /// Whether [item], an entry of a list, is something a draft can do
+  /// without that names media: a clip, or an editor layer. A file name in a
+  /// clip's `retainedSourcePaths` counts too.
+  static bool _usesMedia(Object? item) => switch (item) {
+    String() => true,
+    final Map<Object?, Object?> map =>
+      _isClipJson(map) || (map['id'] is String && map['type'] is String),
+    _ => false,
+  };
+
+  /// Whether [value], under [key] in the editor history, is the editor's
+  /// list of widgets it captured as pictures: `widgetRecords`, or
+  /// `stickers` in its older format.
+  static bool _isRawPictureList(Object? key, Object? value) =>
+      key == 'widgetRecords' ||
+      (key == 'stickers' &&
+          value is List &&
+          value.every((item) => item is List));
 
   /// Whether [raw] loads as a clip's chroma key, as
   /// [DivineVideoClip.fromJson] reads it: a key it cannot read is dropped

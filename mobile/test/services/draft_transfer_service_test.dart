@@ -125,7 +125,11 @@ void main() {
     );
     senderStorage = storage(_sender);
     recipientStorage = storage(_recipient);
-    transfer = DraftTransferService(documentsPath: directory.path);
+    // Every file passes unless a test says otherwise.
+    transfer = DraftTransferService(
+      documentsPath: directory.path,
+      verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+    );
     addTearDown(() async {
       await database.close();
       PathProviderPlatform.instance = previous;
@@ -951,17 +955,24 @@ void main() {
         test('drops one whose credentials cannot be checked', () async {
           final clip = await importWith(
             await withSwapFile(),
-            verifier: _FakeVerifier((_) => ClipProvenanceStatus.unavailable),
+            verifier: _FakeVerifier(
+              (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                  ? ClipProvenanceStatus.unavailable
+                  : ClipProvenanceStatus.verified,
+            ),
           );
 
           expect(clip.forwardVideoPath, isNull);
           expect(restoredSwapFile(), isFalse);
         });
 
-        test('keeps none where this platform cannot check', () async {
-          final clip = await importWith(await withSwapFile());
+        test('imports nothing where this platform cannot check', () async {
+          await expectLater(
+            importWith(await withSwapFile()),
+            throwsFormatException,
+          );
 
-          expect(clip.forwardVideoPath, isNull);
+          expect(await recipientStorage.getDraftCount(), 0);
           expect(restoredSwapFile(), isFalse);
         });
 
@@ -1087,14 +1098,14 @@ void main() {
             final clip = await importWith(
               await withSwapFile(field: 'chromaKeySourcePath', keyed: true),
               verifier: _FakeVerifier(
-                (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
-                    ? ClipProvenanceStatus.verified
-                    : ClipProvenanceStatus.noCredentials,
+                (path) => listEquals(File(path).readAsBytesSync(), [1, 2, 3])
+                    ? ClipProvenanceStatus.noCredentials
+                    : ClipProvenanceStatus.verified,
               ),
             );
 
-            expect(clip.chromaKeySourcePath, isNull);
-            expect(clip.hasResolvableVideoFile, isTrue);
+            // The keyed clip goes with its video, and its footage with it.
+            expect(clip.id, 'stop-motion');
             expect(restoredSwapFile(), isFalse);
           });
 
@@ -1161,10 +1172,13 @@ void main() {
                   stillWanted: () => true,
                 );
 
+            // The clip whose keyed video carries none goes; the other keeps
+            // the footage they share.
             final kept = draft.clips.first;
-            final other = draft.clips.last;
-            expect(other.id, 'camera-again');
-            expect(other.chromaKeySourcePath, isNull);
+            expect(draft.clips.map((clip) => clip.id), [
+              'camera',
+              'stop-motion',
+            ]);
             expect(kept.chromaKeySourcePath, isNotNull);
             expect(
               File(kept.chromaKeySourcePath!).readAsBytesSync(),
@@ -1172,20 +1186,193 @@ void main() {
             );
           });
         });
+      });
 
-        test('keeps the file when the clip plays it too', () async {
+      group('keeps only media that carries valid credentials', () {
+        const cameraBytes = [1, 2, 3];
+        const stillBytes = [4, 5];
+        const extraBytes = [8, 8, 8];
+
+        /// A verifier that rejects the files holding [refused].
+        ClipProvenanceVerifier rejecting(List<int> refused) => _FakeVerifier(
+          (path) => listEquals(File(path).readAsBytesSync(), refused)
+              ? ClipProvenanceStatus.noCredentials
+              : ClipProvenanceStatus.verified,
+        );
+
+        Future<DivineVideoDraft> importWith(
+          Uint8List bundle,
+          ClipProvenanceVerifier verifier,
+        ) =>
+            DraftTransferService(
+              documentsPath: directory.path,
+              verifier: verifier,
+            ).importDraft(
+              messageId: '7' * 64,
+              senderPubkey: _sender,
+              storage: recipientStorage,
+              download: () async => bundle,
+              stillWanted: () => true,
+            );
+
+        bool restored(List<int> bytes) => directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => p.basename(file.path).startsWith('shared_'))
+            .any((file) => listEquals(file.readAsBytesSync(), bytes));
+
+        /// [manifest] and [media] with one more file of [bytes], and that
+        /// file's media reference.
+        ({Map<String, dynamic> manifest, Uint8List media, String reference})
+        withFile(
+          Map<String, dynamic> manifest,
+          Uint8List media,
+          List<int> bytes, {
+          String extension = '.mp4',
+        }) {
+          final files = manifest['files'] as List
+            ..add({'extension': extension, 'size': bytes.length});
+          return (
+            manifest: manifest,
+            media: Uint8List.fromList([...media, ...bytes]),
+            reference: '@${files.length - 1}',
+          );
+        }
+
+        test('drops a clip whose video carries none, and its file', () async {
           final (:manifest, :media) = await exported();
-          final clipJson = firstClip(manifest);
-          clipJson['forwardVideoPath'] = clipJson['filePath'];
 
-          final clip = await importWith(
+          final draft = await importWith(
             pack(manifest, media),
-            verifier: _FakeVerifier((_) => ClipProvenanceStatus.noCredentials),
+            rejecting(cameraBytes),
           );
 
-          expect(clip.forwardVideoPath, isNull);
-          expect(clip.hasResolvableVideoFile, isTrue);
+          expect(draft.clips.map((clip) => clip.id), ['stop-motion']);
+          expect(restored(cameraBytes), isFalse);
         });
+
+        test('drops a clip whose stills carry none', () async {
+          final (:manifest, :media) = await exported();
+
+          final draft = await importWith(
+            pack(manifest, media),
+            rejecting(stillBytes),
+          );
+
+          expect(draft.clips.map((clip) => clip.id), ['camera']);
+          expect(restored(stillBytes), isFalse);
+        });
+
+        test('refuses a draft none of whose clips carries any', () async {
+          final (:manifest, :media) = await exported();
+
+          await expectLater(
+            importWith(
+              pack(manifest, media),
+              _FakeVerifier((_) => ClipProvenanceStatus.noCredentials),
+            ),
+            throwsFormatException,
+          );
+
+          expect(await recipientStorage.getDraftCount(), 0);
+          expect(restored(cameraBytes), isFalse);
+          expect(restored(stillBytes), isFalse);
+        });
+
+        test('drops posters without checking them', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withFile(
+            base.manifest,
+            base.media,
+            extraBytes,
+            extension: '.jpg',
+          );
+          firstClip(manifest)['thumbnailPath'] = reference;
+          final checked = <List<int>>[];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            _FakeVerifier((path) {
+              checked.add(File(path).readAsBytesSync());
+              return ClipProvenanceStatus.verified;
+            }),
+          );
+
+          expect(draft.clips.first.thumbnailPath, isNull);
+          expect(restored(extraBytes), isFalse);
+          expect(
+            checked.any((bytes) => listEquals(bytes, extraBytes)),
+            isFalse,
+          );
+        });
+
+        test('drops an editor layer whose picture carries none', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withFile(
+            base.manifest,
+            base.media,
+            extraBytes,
+            extension: '.png',
+          );
+          final history =
+              (manifest['project'] as Map)['editorStateHistory'] as Map;
+          history['extraLayers'] = [
+            {'id': 'picture', 'type': 'image', 'image': reference},
+            {'id': 'caption', 'type': 'text', 'text': 'Hi'},
+          ];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            rejecting(extraBytes),
+          );
+
+          expect(
+            (draft.editorStateHistory['extraLayers'] as List).map(
+              (layer) => (layer as Map)['id'],
+            ),
+            ['caption'],
+          );
+          expect(restored(extraBytes), isFalse);
+        });
+
+        test('drops the pictures the editor history keeps as bytes', () async {
+          final (:manifest, :media) = await exported();
+          final history =
+              (manifest['project'] as Map)['editorStateHistory'] as Map;
+          history['widgetRecords'] = [
+            [137, 80, 78, 71],
+          ];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+
+          expect(draft.editorStateHistory, isNot(contains('widgetRecords')));
+        });
+
+        test(
+          'refuses a draft that names a file without them where nothing '
+          'can go',
+          () async {
+            final base = await exported();
+            final (:manifest, :media, :reference) = withFile(
+              base.manifest,
+              base.media,
+              extraBytes,
+            );
+            final history =
+                (manifest['project'] as Map)['editorStateHistory'] as Map;
+            history['backdrop'] = {'path': reference};
+
+            await expectLater(
+              importWith(pack(manifest, media), rejecting(extraBytes)),
+              throwsFormatException,
+            );
+            expect(await recipientStorage.getDraftCount(), 0);
+            expect(restored(extraBytes), isFalse);
+          },
+        );
       });
 
       test(
