@@ -19,6 +19,7 @@ import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/permissions_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
@@ -102,6 +104,7 @@ class _YearInReviewSession extends ConsumerWidget {
     final auth = ref.watch(nip98AuthServiceProvider);
     final authService = ref.watch(authServiceProvider);
     final videos = ref.watch(videosRepositoryProvider);
+    final sounds = ref.watch(soundsRepositoryProvider);
     final http = ref.watch(_recapHttpClientProvider);
     final uploadManager = ref.watch(uploadManagerProvider);
     final eventPublisher = ref.watch(videoEventPublisherProvider);
@@ -115,6 +118,7 @@ class _YearInReviewSession extends ConsumerWidget {
           auth,
           authService,
           videos,
+          sounds,
           http,
           uploadManager,
           eventPublisher,
@@ -155,6 +159,9 @@ class _YearInReviewSession extends ConsumerWidget {
           render: renderer.render,
           cancelRender: renderer.cancel,
           loadManifestSounds: loadYearInReviewManifestSounds,
+          soundCreditsRepository: YearInReviewSoundCreditsRepository(
+            loadSound: sounds.fetchSoundById,
+          ),
           publish: (file, title, caption, recap) => publisher.publish(
             file: file,
             ownerPubkey: owner,
@@ -527,6 +534,7 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
               includeAudio: true,
               soundCredits: yearInReviewSoundCredits(video),
               bundledSoundId: yearInReviewBundledSoundId(video),
+              soundEventId: yearInReviewSoundEventId(video),
               stats: _includeStats ? _clipStats(context, video) : const [],
             ),
       ],

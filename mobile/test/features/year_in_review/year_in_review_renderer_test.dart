@@ -11,10 +11,12 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:media_cache/media_cache.dart';
+import 'package:models/models.dart' show AudioEvent;
 import 'package:nostr_sdk/nostr_sdk.dart' show Nip19;
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -318,28 +320,49 @@ void main() {
       },
     );
 
-    test('bakes retained source credits into the shared video', () async {
-      await renderer.render(
-        request([
-          YearInReviewRenderClip(
-            url: Uri.https('media.example.com', '/1.mp4'),
-            title: 'No. 1',
-            includeAudio: true,
-            soundCredits: const [
-              '♪ Example Sound – Example Creator, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited)',
-            ],
+    test(
+      'bakes resolved source credits into the shared video without muting it',
+      () async {
+        final id = 'e' * 64;
+        final repository = YearInReviewSoundCreditsRepository(
+          loadSound: (id) async => AudioEvent(
+            id: id,
+            pubkey: testPubkeyFromSeed(1),
+            createdAt: 1,
+            title: 'Example Sound',
+            creatorName: 'Example Creator',
+            licenseName: 'CC BY 4.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
           ),
-        ]),
-      );
-      final overlays = editor.tasks.single.imageLayers!;
-      expect(overlays, hasLength(2));
-      final credit = overlays.last;
-      expect(credit.startTime, const Duration(seconds: 15));
-      expect(credit.endTime, const Duration(seconds: 21));
-      expect(credit.size!.width, 624);
-      expect(credit.size!.height, greaterThan(40));
-      expect(credit.offset!.dy, greaterThan(800));
-    });
+        );
+        final credits = await repository.resolve([id]);
+        final result = await renderer.render(
+          request([
+            YearInReviewRenderClip(
+              url: Uri.https('media.example.com', '/1.mp4'),
+              title: 'No. 1',
+              includeAudio: true,
+              soundEventId: id,
+              soundCredits: ['nostr:${Nip19.encodeNoteId(id)}', credits[id]!],
+            ),
+          ]),
+        );
+        expect(result.soundCredits, [
+          'nostr:${Nip19.encodeNoteId(id)}',
+          credits[id]!,
+        ]);
+        final source = editor.tasks.single.composition!.layers.single.clips[1];
+        expect(source.volume, 1.0);
+        final overlays = editor.tasks.single.imageLayers!;
+        expect(overlays, hasLength(2));
+        final credit = overlays.last;
+        expect(credit.startTime, const Duration(seconds: 15));
+        expect(credit.endTime, const Duration(seconds: 21));
+        expect(credit.size!.width, 624);
+        expect(credit.size!.height, greaterThan(40));
+        expect(credit.offset!.dy, greaterThan(800));
+      },
+    );
 
     test('cancels the native export and removes partial files', () async {
       editor.holdRender = true;

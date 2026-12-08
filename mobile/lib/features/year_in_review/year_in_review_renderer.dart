@@ -43,6 +43,7 @@ final class YearInReviewRenderClip {
     this.stats = const [],
     this.soundCredits = const [],
     this.bundledSoundId,
+    this.soundEventId,
   });
 
   final Uri url;
@@ -52,6 +53,9 @@ final class YearInReviewRenderClip {
   /// credit can be added before rendering.
   final String? bundledSoundId;
 
+  /// A legacy sound event whose human credit may need resolving.
+  final String? soundEventId;
+
   /// This clip with [soundCredits] replaced.
   YearInReviewRenderClip withSoundCredits(List<String> soundCredits) =>
       YearInReviewRenderClip(
@@ -59,8 +63,9 @@ final class YearInReviewRenderClip {
         title: title,
         includeAudio: includeAudio,
         stats: stats,
-        soundCredits: soundCredits,
+        soundCredits: List.unmodifiable(soundCredits),
         bundledSoundId: bundledSoundId,
+        soundEventId: soundEventId,
       );
 
   /// Localized per-video metrics, ordered by importance.

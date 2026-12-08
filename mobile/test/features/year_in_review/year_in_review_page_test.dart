@@ -18,6 +18,7 @@ import 'package:openvine/features/year_in_review/year_in_review_cubit.dart';
 import 'package:openvine/features/year_in_review/year_in_review_page.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -74,7 +75,9 @@ UserProfile _profile({String? nip05}) => UserProfile(
 
 /// Records what the view hands to the cubit's injected render and publish.
 class _Recorder {
-  _Recorder({this.omittedClips = 0});
+  _Recorder({this.omittedClips = 0, this.sounds = const {}});
+
+  final Map<String, AudioEvent> sounds;
 
   final int omittedClips;
   final renders = <YearInReviewRenderRequest>[];
@@ -105,6 +108,9 @@ class _Recorder {
       },
       cancelRender: () async {},
       loadManifestSounds: () async => {_yay.id: _yay},
+      soundCreditsRepository: YearInReviewSoundCreditsRepository(
+        loadSound: (id) async => sounds[id],
+      ),
       publish: (file, title, caption, recap) async {
         publishes.add((title: title, caption: caption));
         return Uri.parse('https://divine.video/video/recap');
@@ -203,6 +209,32 @@ void main() {
 
   group(YearInReviewView, () {
     group('render request', () {
+      testWidgets(
+        'resolves a legacy sound reference through the recap request',
+        (tester) async {
+          final id = 'e' * 64;
+          final video = _video(1, audioEventId: id);
+          final sound = AudioEvent(
+            id: id,
+            pubkey: _owner,
+            createdAt: 1,
+            creatorName: 'Known Creator',
+          );
+          final recorder = _Recorder(sounds: {id: sound});
+          await _pumpView(tester, recorder.cubit(_recap([video])));
+
+          await _makeRecap(tester);
+
+          final clip = recorder.renders.single.clips.single;
+          expect(clip.soundEventId, id);
+          expect(clip.includeAudio, isTrue);
+          expect(clip.soundCredits, [
+            'nostr:${Nip19.encodeNoteId(id)}',
+            '♪ Known Creator (edited)',
+          ]);
+        },
+      );
+
       testWidgets(
         'keeps every clip audible and credits bundled manifest sounds',
         (tester) async {
