@@ -664,9 +664,10 @@ class TransitionTimelineMap {
   final bool _stopsWhereExportStops;
 
   /// Where flash transitions start to flash on the exported video, in order,
-  /// after [clampTransitions] has spaced them; one past the loop point never
-  /// shows and is left out. Flashing video effects count these too, so the
-  /// video stays within three flashes a second.
+  /// after [clampTransitions] has spaced them; one past where the export
+  /// loops never shows in it and is left out, also on a map
+  /// [throughAllClips]. Flashing video effects count these too, so the
+  /// exported video stays within three flashes a second.
   final List<Duration> flashes;
 
   final List<_Blend> _blends;
