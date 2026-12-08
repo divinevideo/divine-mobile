@@ -95,9 +95,9 @@ String? soundCreditLine(
     _httpsLink(sound.sourceUrl ?? external?.sourceUrl),
   ].whereType<String>().where((part) => part.isNotEmpty).join(' ');
   final terms = [
-    sound.licenseName ?? external?.license.name,
+    _withoutLinks(sound.licenseName ?? external?.license.name),
     _creativeCommonsLink(sound.licenseUrl ?? external?.license.url),
-  ].map(_oneLine).whereType<String>().join(' ');
+  ].whereType<String>().join(' ');
   final credit = [work, terms].where((part) => part.isNotEmpty).join(', ');
   if (includeOptionalAttribution && credit.isEmpty) return null;
   return '$soundCreditPrefix$credit $soundCreditEditedMark';
