@@ -147,13 +147,25 @@ class LibraryBackupService {
     'assetRecoveryAttempts',
   ];
 
-  /// Fields a restore does not take from the file, because late signing
-  /// trusts them: a file without a manifest whose hash matches a
-  /// `recordingSha256` is signed as the app's own camera capture. Anyone who
-  /// holds the account's key can edit a backup, so a restored hash would let
-  /// any video be signed that way. A restore only brings back videos that
-  /// carry credentials, so none of them needs signing late.
-  static const List<String> _untrustedFields = ['recordingSha256'];
+  /// Fields a restore does not take from the file, because signing trusts
+  /// them. Anyone who holds the account's key can edit a backup.
+  ///
+  /// * A file without a manifest whose hash matches a `recordingSha256` is
+  ///   signed as the app's own camera capture, so a restored hash would let
+  ///   any video be signed that way.
+  /// * An edit is signed as made from a clip's `derivedFrom` (and from a
+  ///   stabilization's, boomerang's or loop alignment's `sourceDerivedFrom`),
+  ///   so a restored list could pair another creator's signed video with the
+  ///   restorer's own capture and take that creator's credit.
+  ///
+  /// A restore only brings back videos that carry credentials, so none of
+  /// them needs signing late, and a restored clip counts as footage of its
+  /// own file, as a clip received in a draft does.
+  static const List<String> _untrustedFields = [
+    'recordingSha256',
+    'derivedFrom',
+    'sourceDerivedFrom',
+  ];
 
   final ClipLibraryService _clipLibrary;
   final DraftStorageService _draftStorage;

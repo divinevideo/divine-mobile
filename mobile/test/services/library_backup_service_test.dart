@@ -918,14 +918,31 @@ void main() {
         );
       });
 
-      test('takes no recording hash from the backup, at any depth', () async {
+      test('takes no recording hash from the backup', () async {
+        // Every clip of these tests carries one.
+        await deviceA.clips.saveClip(_clip(deviceA, 'recording'));
+
+        await transfer();
+
+        final restored = (await deviceB.clips.getClipById('recording'))!;
+        expect(restored.recordingSha256, isNull);
+      });
+
+      test('takes no edit sources from the backup, at any depth', () async {
         final source = deviceA.write('source.mp4', const [5, 5, 5]);
         await deviceA.clips.saveClip(
           _clip(deviceA, 'edit').copyWith(
-            derivedFrom: [
-              C2paEditSource(
-                path: source.path,
-                recordingSha256: _recordingHash,
+            derivedFrom: [C2paEditSource(path: source.path)],
+            boomerang: ClipBoomerang(
+              sourcePath: deviceA.write('bounce.mp4', const [2]).path,
+              sourceDuration: const Duration(seconds: 3),
+              sourceDerivedFrom: [C2paEditSource(path: source.path)],
+            ),
+            stopMotionFrames: [
+              StopMotionClipFrame(
+                path: deviceA.write('turned.jpg', const [6]).path,
+                duration: const Duration(milliseconds: 83),
+                derivedFrom: [C2paEditSource(path: source.path)],
               ),
             ],
           ),
@@ -934,8 +951,14 @@ void main() {
         await transfer();
 
         final restored = (await deviceB.clips.getClipById('edit'))!;
-        expect(restored.derivedFrom, hasLength(1));
-        expect(restored.derivedFrom!.single.recordingSha256, isNull);
+        expect(restored.derivedFrom, isNull);
+        expect(restored.boomerang, isNotNull);
+        expect(restored.boomerang!.sourceDerivedFrom, isNull);
+        expect(restored.stopMotionFrames!.single.derivedFrom, isNull);
+        expect(
+          restored.ownedFilePaths,
+          isNot(contains(endsWith('source.mp4'))),
+        );
       });
 
       group('credentials', () {
@@ -1479,7 +1502,7 @@ void main() {
           await deviceB.clips.hardDelete('clip');
 
           expect(restored.thumbnailPath, isNull);
-          expect(restored.derivedFrom!.single.path, isNot(equals(mine.path)));
+          expect(restored.derivedFrom, isNull);
           expect(mine.readAsBytesSync(), equals(const [6]));
           expect(picture.readAsBytesSync(), equals(const [6]));
         });
