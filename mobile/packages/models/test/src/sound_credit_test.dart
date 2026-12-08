@@ -52,6 +52,51 @@ void main() {
       );
     });
 
+    test(
+      'can credit a known creator without inventing missing licence data',
+      () {
+        final creatorOnly = _sound(
+          title: null,
+          creatorName: 'Known Creator',
+          licenseName: null,
+          licenseUrl: null,
+        );
+        expect(soundCreditLine(creatorOnly), isNull);
+        expect(
+          soundCreditLine(creatorOnly, includeOptionalAttribution: true),
+          '♪ Known Creator (edited)',
+        );
+      },
+    );
+
+    test(
+      'optional attribution uses the same link and whitespace sanitization',
+      () {
+        final sound = _sound(
+          title: 'Known\nSound https://untrusted.example/title',
+          creatorName: 'Known Creator https://untrusted.example/creator',
+          licenseName: null,
+          licenseUrl: null,
+        );
+        expect(
+          soundCreditLine(sound, includeOptionalAttribution: true),
+          '♪ Known Sound – Known Creator (edited)',
+        );
+        expect(
+          soundCreditLine(
+            _sound(
+              title: null,
+              creatorName: null,
+              licenseName: null,
+              licenseUrl: null,
+            ),
+            includeOptionalAttribution: true,
+          ),
+          isNull,
+        );
+      },
+    );
+
     test('credits a shipped sound by its source, linking where it lives', () {
       final shipped = AudioEvent.fromBundledSound(
         VineSound(

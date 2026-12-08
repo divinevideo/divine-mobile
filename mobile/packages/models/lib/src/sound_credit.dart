@@ -68,6 +68,10 @@ class SoundCredit {
 /// The line crediting [sound] in a video's content, or `null` when its
 /// licence asks for no credit.
 ///
+/// [includeOptionalAttribution] also preserves available metadata when no
+/// attribution licence is stated, without inventing a creator or licence.
+/// Empty metadata still returns `null`.
+///
 /// `♪ <title> – <creator> <source link>, <licence> <licence link> (edited)`,
 /// leaving out what the sound does not say.
 ///
@@ -75,8 +79,11 @@ class SoundCredit {
 /// own manifest or the sound proxy, never from a Nostr event: the poster
 /// signs it without seeing it, and a published sound is reached through the
 /// video's `e … audio` reference anyway.
-String? soundCreditLine(AudioEvent sound) {
-  if (!sound.requiresAttribution) return null;
+String? soundCreditLine(
+  AudioEvent sound, {
+  bool includeOptionalAttribution = false,
+}) {
+  if (!sound.requiresAttribution && !includeOptionalAttribution) return null;
   final external = sound.externalSource;
   final work = [
     [
@@ -92,6 +99,7 @@ String? soundCreditLine(AudioEvent sound) {
     _creativeCommonsLink(sound.licenseUrl ?? external?.license.url),
   ].map(_oneLine).whereType<String>().join(' ');
   final credit = [work, terms].where((part) => part.isNotEmpty).join(', ');
+  if (includeOptionalAttribution && credit.isEmpty) return null;
   return '$soundCreditPrefix$credit $soundCreditEditedMark';
 }
 
