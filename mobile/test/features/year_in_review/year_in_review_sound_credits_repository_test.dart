@@ -48,8 +48,12 @@ void main() {
       final credits = await repository.resolve([_id, _id.toUpperCase(), _id]);
 
       expect(calls, [_id]);
-      expect(credits, {_id: _line});
-      expect(() => credits[_other] = _line, throwsUnsupportedError);
+      expect(credits.keys, [_id]);
+      expect(credits[_id], _line);
+      expect(
+        () => credits[_other] = credits[_id]!,
+        throwsUnsupportedError,
+      );
     });
 
     test(
@@ -64,9 +68,9 @@ void main() {
           ),
         );
 
-        expect(await repository.resolve([_id]), {
-          _id: '♫ “Known Creator” (edited)',
-        });
+        final credits = await repository.resolve([_id]);
+        expect(credits.keys, [_id]);
+        expect(credits[_id], '♫ “Known Creator” (edited)');
       },
     );
 
@@ -86,6 +90,57 @@ void main() {
       },
     );
 
+    test(
+      'strips line-reordering characters and caps each label',
+      () async {
+        final repository = YearInReviewSoundCreditsRepository(
+          loadSound: (id) async => AudioEvent(
+            id: id,
+            pubkey: testPubkeyFromSeed(1),
+            createdAt: 1,
+            title: 'Night\u202EtfihS\u2069 Song\u0007',
+            creatorName: 'x' * 150,
+            licenseName: 'CC BY 4.0',
+          ),
+        );
+
+        final line = (await repository.resolve([_id]))[_id]!;
+
+        expect(line, contains('Night tfihS Song – '));
+        expect(line, isNot(matches(RegExp('[\u202E\u2069\u0007]'))));
+        expect(
+          line,
+          contains(
+            '${'x' * (YearInReviewSoundCreditsRepository.maxLabelLength - 1)}…',
+          ),
+        );
+        expect(
+          line,
+          isNot(
+            contains('x' * YearInReviewSoundCreditsRepository.maxLabelLength),
+          ),
+        );
+      },
+    );
+
+    test(
+      'keeps the event reference when the credit is still too long',
+      () async {
+        final repository = YearInReviewSoundCreditsRepository(
+          loadSound: (id) async => AudioEvent(
+            id: id,
+            pubkey: testPubkeyFromSeed(1),
+            createdAt: 1,
+            title: 't' * 100,
+            creatorName: 'c' * 100,
+            licenseName: 'l' * 100,
+          ),
+        );
+
+        expect(await repository.resolve([_id]), isEmpty);
+      },
+    );
+
     test('a failing lookup leaves other available credits intact', () async {
       final repository = YearInReviewSoundCreditsRepository(
         loadSound: (id) async {
@@ -94,7 +149,9 @@ void main() {
         },
       );
 
-      expect(await repository.resolve([_id, _other]), {_id: _line});
+      final credits = await repository.resolve([_id, _other]);
+      expect(credits.keys, [_id]);
+      expect(credits[_id], _line);
     });
 
     test('timeouts bound a lookup and ignore a late answer', () {
