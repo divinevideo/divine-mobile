@@ -10,6 +10,20 @@ void main() {
   final second = '22' * 32;
 
   group('ModerationLabelReplayWindow', () {
+    test('resume progress never exceeds the event receipt time', () {
+      final now = DateTime.utc(2026, 12, 8);
+      final receivedAt = now.millisecondsSinceEpoch ~/ 1000;
+      withClock(Clock.fixed(now), () {
+        final replay = ModerationLabelReplayWindow(
+          tolerance: const Duration(minutes: 5),
+          maxDuration: const Duration(minutes: 2),
+          onExpired: () {},
+        );
+        expect(replay.observedWatermark(receivedAt + 600), receivedAt);
+        expect(replay.observedWatermark(receivedAt - 60), receivedAt - 60);
+        replay.dispose();
+      });
+    });
     test('a replay expires after two minutes without another event', () {
       fakeAsync((async) {
         var expirations = 0;

@@ -160,6 +160,7 @@ class ModerationLabelHistoryReader {
         confirmedExhaustive: result.confirmedExhaustive,
         possiblyCapped: result.possiblyCapped,
         cappedWithoutEvents: result.cappedWithoutEvents,
+        requireBoundaryEvidence: true,
       );
       previousRelays = result.relays;
       switch (step) {

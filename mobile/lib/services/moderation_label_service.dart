@@ -863,10 +863,11 @@ class ModerationLabelService {
     final floor = _tailAdmissionFloor(event.pubkey, watermark);
     // History can advance the watermark while this actual REQ stays active.
     if (event.createdAt < _tailRequestedSince) return;
-    if (event.createdAt > watermark) {
-      _tailWatermark[event.pubkey] = event.createdAt;
+    final observedAt = _tailReplay.observedWatermark(event.createdAt);
+    if (observedAt > watermark) {
+      _tailWatermark[event.pubkey] = observedAt;
       // Seen ids live as long as the floor that can still admit them.
-      final floor = _tailAdmissionFloor(event.pubkey, event.createdAt);
+      final floor = _tailAdmissionFloor(event.pubkey, observedAt);
       _appliedLabelEventIds[event.pubkey]?.removeWhere((_, createdAt) {
         return createdAt < floor;
       });

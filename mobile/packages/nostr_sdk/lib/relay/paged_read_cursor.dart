@@ -63,6 +63,9 @@ final class EndPagedRead extends PagedReadStep {
 /// * With no relay to go by, or with the next page below [since], where
 ///   nothing can match, the walk ends, complete unless a relay may be
 ///   capped.
+/// [requireBoundaryEvidence] opts a safety-sensitive caller into rejecting a
+/// nonempty stalled second without per-relay positive boundary evidence. Earlier
+/// page sizes do not prove a later request's effective capacity is unchanged.
 PagedReadStep nextPagedReadStep({
   required int? cursor,
   required int? since,
@@ -74,6 +77,7 @@ PagedReadStep nextPagedReadStep({
   required bool confirmedExhaustive,
   required bool possiblyCapped,
   required List<String> cappedWithoutEvents,
+  bool requireBoundaryEvidence = false,
 }) {
   if (!settled) return const EndPagedRead(isComplete: false);
   if (previousRelays.any((relay) => !sentTo.contains(relay.url))) {
@@ -96,7 +100,8 @@ PagedReadStep nextPagedReadStep({
   for (final relay in relays) {
     var reach = relay.oldestCreatedAt;
     if (cursor != null && reach >= cursor) {
-      if (relay.capped) {
+      if (relay.capped ||
+          (requireBoundaryEvidence && !relay.boundaryComplete)) {
         return EndPagedRead(isComplete: false, saturatedAt: cursor);
       }
       reach = cursor - 1;

@@ -319,6 +319,7 @@ void main() {
           url: 'wss://page.example',
           oldestCreatedAt: 100,
           capped: true,
+          boundaryComplete: true,
         );
         final page = QueryResult(
           events: notes,
@@ -350,6 +351,7 @@ void main() {
         );
         expect(preserved.events, hasLength(3));
         expect(preserved.relays, [summary]);
+        expect(preserved.relays.single.boundaryComplete, isTrue);
         expect(preserved.cappedWithoutEvents, ['wss://empty.example']);
         expect(preserved.sentTo, ['wss://page.example']);
         await client.dispose();

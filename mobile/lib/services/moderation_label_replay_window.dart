@@ -54,6 +54,12 @@ class ModerationLabelReplayWindow {
     return floor < 0 ? 0 : floor;
   }
 
+  /// Future creation times cannot advance the boundary observed at receipt.
+  int observedWatermark(int createdAt) {
+    final receivedAt = clock.now().millisecondsSinceEpoch ~/ 1000;
+    return createdAt < receivedAt ? createdAt : receivedAt;
+  }
+
   /// A stored batch can end before its queued events have all been applied.
   void endIfApplied({required int applied, int? expected}) {
     if (expected != null && applied >= expected) finish();

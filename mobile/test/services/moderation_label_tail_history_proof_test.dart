@@ -79,8 +79,14 @@ class _Tail {
 }
 
 class _Client extends Mock implements NostrClient {
-  _Client({required this.maxLimit});
+  _Client({
+    required this.maxLimit,
+    this.advertiseLimit = true,
+    this.historyFinishHints = true,
+  });
   final int? maxLimit;
+  final bool advertiseLimit;
+  final bool historyFinishHints;
   final events = <Event>[];
   final tails = <_Tail>[];
   final replaySizes = <int>[];
@@ -147,8 +153,16 @@ class _Client extends Mock implements NostrClient {
     final limit = maxLimit != null && maxLimit! < filter.limit!
         ? maxLimit!
         : filter.limit!;
-    final page = matching(filter).take(limit).toList();
-    final capped = page.length >= limit;
+    final eligible = matching(filter);
+    final page = eligible.take(limit).toList();
+    // This scripted relay emits NIP-67 finish only when configured and it
+    // actually returned every match. A short plain EOSE never implies finish.
+    final finish = historyFinishHints && page.length == eligible.length;
+    final knownLimit = advertiseLimit ? maxLimit : null;
+    final judgedLimit = knownLimit != null && knownLimit < filter.limit!
+        ? knownLimit
+        : filter.limit!;
+    final capped = !finish && page.length >= judgedLimit;
     if (!capped) {
       historyDurations.add(clock.now().difference(_historyStartedAt[author]!));
     }
@@ -166,13 +180,14 @@ class _Client extends Mock implements NostrClient {
       answeredNetworkRelayCount: 1,
       sentTo: const [_url],
       possiblyCapped: capped,
-      confirmedExhaustive: !capped,
+      confirmedExhaustive: finish,
       relays: [
         if (page.isNotEmpty)
           QueryRelaySummary(
             url: _url,
             oldestCreatedAt: page.last.createdAt,
             capped: capped,
+            boundaryComplete: !capped && (knownLimit != null || finish),
           ),
       ],
     );
@@ -232,12 +247,17 @@ class _Client extends Mock implements NostrClient {
 
 ModerationLabelService _service(
   _Client client,
-  SharedPreferences preferences,
-) => ModerationLabelService(
+  SharedPreferences preferences, {
+  Duration? reconnectDelay,
+}) => ModerationLabelService(
   nostrClient: client,
   authService: _Auth(),
   sharedPreferences: preferences,
   labelerHistoryPageSize: 5,
+  tailReconnectDelay:
+      reconnectDelay ?? ModerationLabelService.defaultTailReconnectDelay,
+  tailMaxReconnectDelay:
+      reconnectDelay ?? ModerationLabelService.defaultTailMaxReconnectDelay,
   pubkeyResolver: ModerationPubkeyResolver(
     lookupPubkey: (_) async =>
         ModerationLabelService.fallbackModerationPubkeyHex,
@@ -255,6 +275,120 @@ void _dispose(_Client client, ModerationLabelService service, FakeAsync async) {
 
 void main() {
   group('history coverage on a continuous live tail', () {
+    for (final finish in [false, true]) {
+      test(
+        'unknown singleton requires explicit history finish=$finish',
+        () async {
+          SharedPreferences.setMockInitialValues({});
+          final preferences = await SharedPreferences.getInstance();
+          fakeAsync((async) {
+            final client = _Client(maxLimit: null, historyFinishHints: finish);
+            client.events.add(
+              _Label(1, clock.now().millisecondsSinceEpoch ~/ 1000),
+            );
+            final service = _service(client, preferences);
+            unawaited(service.initialize());
+            async.flushMicrotasks();
+            async.elapse(const Duration(minutes: 3));
+            final ready = service.previewLabelsReady();
+            expect(service.getContentWarnings(_target), isNotEmpty);
+            _dispose(client, service, async);
+            expect(ready, finish);
+          });
+        },
+      );
+    }
+    for (final gap in [
+      const Duration(seconds: 2),
+      const Duration(minutes: 20),
+    ]) {
+      test(
+        'future timestamps cannot move reconnect past warnings after $gap',
+        () async {
+          SharedPreferences.setMockInitialValues({});
+          final preferences = await SharedPreferences.getInstance();
+          fakeAsync((async) {
+            final client = _Client(maxLimit: 100, historyFinishHints: false);
+            final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+            client.events.add(_Label(1, now));
+            final service = _service(client, preferences, reconnectDelay: gap);
+            unawaited(service.initialize());
+            async.flushMicrotasks();
+            expect(service.previewLabelsReady(), isTrue);
+            client.receive(_Label(2, now + 600));
+            async.flushMicrotasks();
+            unawaited(client.tails.single.stream.close());
+            async.flushMicrotasks();
+            final gapWarning = _Label(3, now + 1, value: 'nudity');
+            client.events.add(gapWarning);
+            async.elapse(gap);
+            async.flushMicrotasks();
+            final freshWarning = _Label(
+              4,
+              clock.now().millisecondsSinceEpoch ~/ 1000,
+              value: 'profanity',
+            );
+            client.receive(freshWarning);
+            async.flushMicrotasks();
+            final since = client.tails.last.filter.since!;
+            final warnings = service
+                .getContentWarnings(_target)
+                .map((label) => label.labelValue)
+                .toList();
+            final ready = service.previewLabelsReady();
+            _dispose(client, service, async);
+            expect(since, lessThanOrEqualTo(gapWarning.createdAt));
+            expect(warnings, containsAll(['nudity', 'profanity']));
+            expect(ready, isTrue);
+          });
+        },
+      );
+    }
+
+    for (final hiddenCap in [1, 2]) {
+      test(
+        'unknown hidden cap $hiddenCap cannot certify a same-second gap',
+        () async {
+          SharedPreferences.setMockInitialValues({});
+          final preferences = await SharedPreferences.getInstance();
+          fakeAsync((async) {
+            final client = _Client(
+              maxLimit: hiddenCap,
+              advertiseLimit: false,
+              historyFinishHints: false,
+            );
+            final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+            for (var index = 0; index <= hiddenCap; index++) {
+              client.events.add(
+                _Label(
+                  index + 1,
+                  now - 20,
+                  value: index == hiddenCap ? 'nudity' : 'spoiler',
+                ),
+              );
+            }
+            final service = _service(client, preferences);
+            unawaited(service.initialize());
+            async.flushMicrotasks();
+            async.elapse(const Duration(minutes: 3));
+            final ready = service.previewLabelsReady();
+            final warnings = service.getContentWarnings(_target);
+            _dispose(client, service, async);
+            expect(warnings, isNotEmpty);
+            expect(
+              warnings.any((label) => label.labelValue == 'nudity'),
+              isFalse,
+            );
+            expect(
+              ready,
+              isFalse,
+              reason: 'short plain EOSE is not proof that a timestamp bucket is complete',
+            );
+          });
+        },
+      );
+    }
+
     for (final authorCount in [4, 7, 16]) {
       test(
         '$authorCount healthy serial histories preserve cohort progress',

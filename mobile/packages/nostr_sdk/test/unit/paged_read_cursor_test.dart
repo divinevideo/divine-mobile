@@ -206,6 +206,40 @@ int _newestFirst(_Held a, _Held b) {
 }
 
 void main() {
+  group('strict timestamp-boundary evidence', () {
+    for (final complete in [false, true]) {
+      test('strict opt-in uses per-relay evidence=$complete', () {
+        final summary = QueryRelaySummary(
+          url: _first,
+          oldestCreatedAt: 100,
+          capped: false,
+          boundaryComplete: complete,
+        );
+        PagedReadStep step(bool strict) => nextPagedReadStep(
+          cursor: 100,
+          since: null,
+          relays: [summary],
+          previousRelays: [_relay(_first, oldest: 100)],
+          sentTo: [_first],
+          firstSentTo: [_first],
+          settled: true,
+          confirmedExhaustive: false,
+          possiblyCapped: false,
+          cappedWithoutEvents: [],
+          requireBoundaryEvidence: strict,
+        );
+        expect(
+          step(false),
+          _readsAt(99),
+          reason: 'generic cursor policy is unchanged',
+        );
+        expect(step(true), complete ? _readsAt(99) : _ends(complete: false));
+        if (!complete) {
+          expect((step(true) as EndPagedRead).saturatedAt, 100);
+        }
+      });
+    }
+  });
   group('public page saturation evidence', () {
     test(
       'a capped relay above the cursor ends without saturation evidence',

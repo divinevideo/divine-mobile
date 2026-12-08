@@ -107,4 +107,10 @@ class RelayAnswerTally {
     }
     return false;
   }
+
+  /// Stronger boundary evidence than merely not reaching the requested limit.
+  bool hasCompleteBoundary(Relay relay, List<Filter> filters) =>
+      !hints.contains('auth') &&
+      !mayBeCapped(relay, filters) &&
+      (hints.contains(finishHint) || relay.info?.maxLimit != null);
 }

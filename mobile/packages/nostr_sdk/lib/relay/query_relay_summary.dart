@@ -7,6 +7,7 @@ class QueryRelaySummary {
     required this.url,
     required this.oldestCreatedAt,
     required this.capped,
+    this.boundaryComplete = false,
   });
 
   /// The relay's url.
@@ -19,4 +20,9 @@ class QueryRelaySummary {
   /// Whether the relay may have stopped at its result-size limit rather than
   /// run out of matching events; see `QueryResult.possiblyCapped`.
   final bool capped;
+
+  /// Whether a same-second boundary has positive completion evidence.
+  /// A short plain EOSE with no advertised limit is insufficient. This follows
+  /// the SDK's existing advertised-limit contract or an explicit NIP-67 finish.
+  final bool boundaryComplete;
 }

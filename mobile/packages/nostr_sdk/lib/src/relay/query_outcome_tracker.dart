@@ -252,6 +252,9 @@ class QueryOutcomeTracker {
               url: tally.relay.url,
               oldestCreatedAt: oldest,
               capped: _isCapped(tally),
+              boundaryComplete:
+                  tally.terminalFrame == _TerminalFrame.eose &&
+                  tally.hasCompleteBoundary(tally.relay, _filters),
             ),
       ],
       // No event means no summary above, so nothing else would report that

@@ -235,6 +235,40 @@ void main() {
       }
     }
 
+    for (final scenario in [
+      (maximum: null, hints: <String>[], boundary: false, capped: false),
+      (maximum: 10, hints: <String>[], boundary: true, capped: false),
+      (maximum: 2, hints: <String>[], boundary: false, capped: true),
+      (maximum: null, hints: ['finish'], boundary: true, capped: false),
+      (maximum: null, hints: ['finish', 'more'], boundary: false, capped: true),
+    ]) {
+      test(
+        'boundary evidence max=${scenario.maximum} hints=${scenario.hints}',
+        () async {
+          final relay = await addRelay(
+            'wss://relay.example',
+            maxLimit: scenario.maximum,
+          );
+          final outcome = await startQuery([
+            {
+              'kinds': [1],
+              'limit': 5,
+            },
+          ]);
+          await sendEventsAt(relay, [100, 100]);
+          await relay.deliver(['EOSE', _queryId, scenario.hints]);
+          final result = await outcome.future;
+          expect(result.relays.single.boundaryComplete, scenario.boundary);
+          expect(result.possiblyCapped, scenario.capped);
+          expect(
+            result.confirmedExhaustive,
+            scenario.hints.contains('finish') &&
+                !scenario.hints.contains('more'),
+          );
+        },
+      );
+    }
+
     group('endedBy', () {
       test('is complete when every relay sends EOSE', () async {
         final first = await addRelay('wss://first.example');
@@ -1751,7 +1785,7 @@ void main() {
       });
 
       test('come with the outcome reportQueryDeadline returns', () async {
-        final relay = await addRelay('wss://streams.example');
+        final relay = await addRelay('wss://streams.example', maxLimit: 10);
         await startQuery([
           {
             'kinds': [1],
@@ -1761,6 +1795,11 @@ void main() {
         await sendEventsAt(relay, [103, 102]);
 
         final atDeadline = nostr.relayPool.reportQueryDeadline(_queryId);
+        expect(
+          atDeadline?.relays.single.boundaryComplete,
+          isFalse,
+          reason: 'an advertised cap without EOSE is no completed boundary',
+        );
         nostr.relayPool.unsubscribe(_queryId);
 
         expect(atDeadline?.relays, [

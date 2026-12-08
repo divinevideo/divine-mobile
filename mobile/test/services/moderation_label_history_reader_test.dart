@@ -31,6 +31,7 @@ QueryRelaySummary _summary(
         (a, b) => a < b ? a : b,
       ),
   capped: capped,
+  boundaryComplete: !capped,
 );
 
 QueryResult _page(
