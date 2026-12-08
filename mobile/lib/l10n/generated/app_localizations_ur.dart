@@ -739,6 +739,11 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName کو بیج دیں';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName کو فہرست میں شامل کریں';
   }
@@ -2232,6 +2237,93 @@ class AppLocalizationsUr extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'قسط $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'اقساط';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'قسط $episode، دیکھی گئی';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'قسط $episode، چل رہی ہے';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'قسط $episode، ابھی نہیں دیکھی گئی';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'قسط $episode، نئی';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'قسط $episode، دستیاب نہیں';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted اقساط',
+      one: '$formatted قسط',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'سیریز کا صفحہ';
+
+  @override
+  String get seriesSheetPlaying => 'چل رہی ہے';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'تمام اقساط دکھائیں';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'قسط $episode سے شروع؟';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'قسط $first سے شروع کریں';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'قسط $episode آنے پر اطلاع حاصل کریں';
+  }
+
+  @override
+  String get seriesShelfTitle => 'سیریز';
+
+  @override
+  String get seriesShelfSeeAll => 'سب دیکھیں';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total میں سے قسط $episode تک';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'ابھی کوئی سیریز نہیں';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5509,6 +5601,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'ناپسندیدہ یا بار بار کا مواد';
+
+  @override
+  String get reportReasonImpersonation => 'کسی اور کی نقالی';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'خود کو کوئی اور ظاہر کرنا';
 
   @override
   String get reportReasonHarassment => 'ہراسانی، دھتکار، یا دھمکیاں';
@@ -9893,6 +9991,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'وقت کا خم';
 
   @override
+  String get videoEditorEffectCloneTrail => 'کلون کا نشان';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'ٹیپ ریوائنڈ';
+
+  @override
   String get videoEditorEffectDatamosh => 'ڈیٹاموش';
 
   @override
@@ -10384,6 +10488,31 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'موسیقی شامل کریں یا کسی کلپ کی آواز آن کریں';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'آواز کے ساتھ چلیں';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'بند';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'سب';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'بیس';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'درمیانی';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'اونچی';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'آواز سنی جا رہی ہے…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'آواز پڑھی نہیں جا سکی، اس لیے ایفیکٹ یکساں رہے گا';
 
   @override
   String get videoEditorEffectSettingsOpen => 'ایفیکٹ کی ترتیبات';
@@ -14040,6 +14169,15 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'دیں';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'دے دیا';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'بیج دے دیا گیا';
+
+  @override
   String get profileBadgeAwardedBy => 'دینے والا';
 
   @override
@@ -15194,84 +15332,136 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsStorageTitle => 'اسٹوریج';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'کیش شدہ میڈیا';
+  String get settingsStorageUsedByDivine => 'Divine کا استعمال';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'کیش شدہ فیڈ ویڈیوز، تھمب نیلز اور عارضی رینڈرز۔ انہیں صاف کرنا محفوظ ہے — ضرورت پڑنے پر یہ دوبارہ ڈاؤن لوڈ یا بن جائیں گے۔';
+  String get settingsStorageCacheLegend => 'کیش';
+
+  @override
+  String get settingsStorageOtherLegend => 'دیگر ایپس اور سسٹم';
+
+  @override
+  String get settingsStorageFreeLegend => 'خالی جگہ';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'جگہ خالی کریں';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size خالی کریں';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size خالی کریں؟';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'یہ کیش شدہ ویڈیوز، تھمب نیلز اور وہ فائلیں حذف کر دے گا جو اب کوئی کلپ یا ڈرافٹ استعمال نہیں کرتا۔ آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'خالی کریں';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size خالی ہو گئی';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'ویڈیو کیش';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'آپ جو ویڈیوز دیکھتے ہیں وہ کچھ دیر کے لیے محفوظ رہتی ہیں تاکہ اگلی بار فوراً چلیں۔';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'خودکار، زیادہ سے زیادہ $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'زیادہ سے زیادہ $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'مسائل حل کریں';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'اپنی کلپس چیک کریں یا ایپ ڈیٹا ری سیٹ کریں';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count کلپس چل نہیں سکتیں',
+      one: '$count کلپ چل نہیں سکتی',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ریکارڈنگز آپ کی لائبریری میں نہیں ہیں',
+      one: '$count ریکارڈنگ آپ کی لائبریری میں نہیں ہے',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size استعمال میں۔ حذف کرنے کے لیے ٹیپ کریں۔';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ریکارڈنگز حذف کریں؟',
+      one: '$count ریکارڈنگ حذف کریں؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'کوئی کلپ یا ڈرافٹ یہ ریکارڈنگز استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیوز ہیں۔ حذف کرنے سے $size خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔',
+      one:
+          'کوئی کلپ یا ڈرافٹ یہ ریکارڈنگ استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیو ہے۔ حذف کرنے سے $size خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'ریکارڈنگز حذف ہو گئیں';
+
+  @override
+  String get settingsStorageChecking => 'چیک ہو رہا ہے…';
 
   @override
   String get settingsStorageMeasuring => 'ناپا جا رہا ہے…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size استعمال میں';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'کیش صاف کریں';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'کیش شدہ میڈیا صاف کریں؟';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'اس سے $size جگہ خالی ہوگی۔ آپ کی کلپ لائبریری متاثر نہیں ہوگی۔';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'صاف کریں';
-
-  @override
-  String get settingsStorageCleared => 'کیش صاف ہو گئی';
-
-  @override
   String get settingsStorageContentSectionTitle => 'آپ کی کلپس اور ڈرافٹس';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'آپ کی بنائی ہوئی ریکارڈنگز، ڈرافٹس اور آوازیں۔ کیش صاف کرنے سے ان پر کوئی اثر نہیں پڑتا — یہاں جگہ خالی کرنے کے لیے اپنی لائبریری سے کلپس حذف کریں۔';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'کوئی بچی ہوئی فائل نہیں';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count بچی ہوئی فائلیں، $size',
-      one: '$count بچی ہوئی فائل، $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'بچی ہوئی فائلیں ہٹائیں';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'بچی ہوئی فائلیں ہٹائیں؟';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'اس سے $count فائلیں حذف ہو جائیں گی جنہیں اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور $size خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔',
-      one:
-          'اس سے $count فائل حذف ہو جائے گی جسے اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور $size خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'بچی ہوئی فائلیں ہٹا دی گئیں';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'کلپ لائبریری';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15282,14 +15472,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'کوئی ٹوٹی ہوئی کلپ نہیں ملی';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'ٹوٹی ہوئی کلپس ملی ہیں: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'ٹوٹی ہوئی کلپس ہٹائیں';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'ٹوٹی ہوئی کلپس ہٹا دی گئیں';
@@ -15324,9 +15506,6 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'ٹوٹی ہوئی کلپس ہٹائیں؟';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'انسٹالیشن کی مرمت';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18223,4 +18402,165 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => 'تھیم تاریک موڈ روشن موڈ رنگ';
+
+  @override
+  String get libraryBackupTitle => 'لائبریری کا بیک اپ';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'اپنے کلپس اور مسودے کسی دوسرے آلے پر منتقل کریں۔ ان کی مواد اسناد بھی ساتھ جائیں گی۔';
+
+  @override
+  String get settingsStorageBackupButton => 'بیک اپ یا بحال کریں';
+
+  @override
+  String get libraryBackupIntro =>
+      'اپنی کلپس اور مسودے ایک فائل میں محفوظ کریں، پھر اسے کسی دوسرے آلے پر بحال کریں۔ مواد اسناد آپ کی کلپس کے ساتھ رہتی ہیں۔';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'فائل خفیہ کاری شدہ ہے۔ اسے صرف آپ کا اکاؤنٹ کھول سکتا ہے۔';
+
+  @override
+  String get libraryBackupBackUpButton => 'لائبریری کا بیک اپ لیں';
+
+  @override
+  String get libraryBackupRestoreButton => 'بیک اپ سے بحال کریں';
+
+  @override
+  String get libraryBackupPreparing => 'آپ کی لائبریری تیار کی جا رہی ہے…';
+
+  @override
+  String get libraryBackupWriting => 'بیک اپ محفوظ ہو رہا ہے…';
+
+  @override
+  String get libraryBackupReading => 'بیک اپ کھل رہا ہے…';
+
+  @override
+  String get libraryBackupRestoring => 'لائبریری بحال ہو رہی ہے…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$total میں سے $done';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'مکمل ہونے تک Divine کو کھلا رکھیں۔';
+
+  @override
+  String get libraryBackupSavedTitle => 'بیک اپ محفوظ ہو گیا';
+
+  @override
+  String get libraryBackupRestoredTitle => 'لائبریری بحال ہو گئی';
+
+  @override
+  String get libraryBackupSizeLabel => 'سائز';
+
+  @override
+  String get libraryBackupLeftOutTitle =>
+      'کچھ کلپس بیک اپ میں شامل نہیں ہوں گی';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'بیک اپ میں صرف وہ کلپس شامل ہوتی ہیں جن کے پاس مواد اسناد ہوں، اور وہ مسودے جن کی سب کلپس کے پاس یہ اسناد ہوں، تاکہ ہر بحال شدہ چیز یہ ثابت کرتی رہے کہ وہ Divine سے بنائی گئی۔ یہ شامل نہیں ہو سکتیں:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'چھوڑی گئی کلپس';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'باقی کا بیک اپ لیں';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'ابھی کچھ بھی بیک اپ میں شامل نہیں ہو سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'اس کی ویڈیو فائل اب اس آلے پر موجود نہیں۔';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'اس کی مواد اسناد ابھی شامل نہیں ہو سکیں، شاید آپ آف لائن ہیں۔ اسے شامل کرنے کے لیے بعد میں دوبارہ بیک اپ لیں۔';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Divine کا یہ ورژن مواد اسناد شامل نہیں کر سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'اسٹاپ موشن کلپس تصاویر سے بنتی ہیں، اور تصاویر مواد اسناد نہیں رکھ سکتیں۔';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'اس کے پاس مواد اسناد نہیں ہیں، اور Divine انہیں بعد میں شامل نہیں کر سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'اس کی مواد اسناد اس بات کی تصدیق نہیں کرتیں کہ یہ Divine سے بنائی گئی۔';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'چھوڑے گئے مسودے';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'اس کی ایک کلپ اب اس آلے پر موجود نہیں۔';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'اس کی ایک کلپ میں مواد اسناد ابھی شامل نہیں ہو سکیں، شاید آپ آف لائن ہیں۔ اسے شامل کرنے کے لیے بعد میں دوبارہ بیک اپ لیں۔';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'اس کی ایک کلپ کے پاس مواد اسناد نہیں ہیں، اور Divine انہیں بعد میں شامل نہیں کر سکتا۔';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'اس کی ایک کلپ کی مواد اسناد اس بات کی تصدیق نہیں کرتیں کہ وہ Divine سے بنائی گئی۔';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'اس آلے پر پہلے سے موجود';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'چھوڑ دیا گیا، پڑھا نہیں جا سکا';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'چھوڑ دیا گیا، درست مواد اسناد نہیں ہیں';
+
+  @override
+  String get libraryBackupDoneButton => 'ہو گیا';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'آپ کا اکاؤنٹ ابھی تیار نہیں ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'ابھی بیک اپ کے لیے کچھ نہیں ہے۔';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'آپ کے اکاؤنٹ کی کلید تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'مواد کی اسناد کی جانچ نہیں ہو سکی۔ انٹرنیٹ سے جڑیں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'یہ بیک اپ کسی دوسرے اکاؤنٹ کا ہے۔ اسے بحال کرنے کے لیے اسی اکاؤنٹ سے سائن ان کریں۔';
+
+  @override
+  String get libraryBackupNotABackup => 'یہ فائل Divine کا بیک اپ نہیں ہے۔';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'یہ بیک اپ Divine کے نئے ورژن کا ہے۔ ایپ اپ ڈیٹ کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get libraryBackupDamaged =>
+      'یہ بیک اپ خراب ہے۔ کچھ بھی بحال نہیں ہوا۔';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔';
 }

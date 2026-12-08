@@ -12,21 +12,35 @@ as important — what each one deliberately leaves alone. The screen is
 | Root | What sits there | Who reclaims it |
 |---|---|---|
 | Temporary (`getTemporaryDirectory`) | Feed video cache, image cache, the working renders Clear cache matches by name (`TempRenderPatterns`: `trimmed_*`, `cropped_*`, `normalized_*`, `speed_*`, `merged_*`, `merged_audio_*`, `watermarked_*`, `extracted_audio_*`, `strip_*`), the `speed_clips/` cache, the `divine_player_*` scratch directories and unfinished `sound_recordings/`. Split-screen speed intermediates (`split_layout_<clipId>_*.mp4`) and the `voice_effect_audition/` directory are normally cleaned up by their owners, but an interrupted operation can leave them behind; Clear cache does not match them | Clear cache (the named files and directories); Reset app data |
-| Documents (`getApplicationDocumentsDirectory`) | Recordings, imports, `divine_<micros>.mp4` renders, finished split-screen layouts (`split_layout_<micros>.mp4`), stop-motion stills, thumbnails, ghost frames, chroma-key and transform outputs, the sound library (`library_audio_imports/`), voice-overs (`voice_over_recordings/`), extracted clip audio (`extracted_clip_audio/`), plus the regenerable `transition_seams/` and `transition_frames/` previews | Remove leftover files (unreferenced media); Clear cache (the two preview directories); deleting clips and drafts |
+| Documents (`getApplicationDocumentsDirectory`) | Recordings, imports, `divine_<micros>.mp4` renders, finished split-screen layouts (`split_layout_<micros>.mp4`), stop-motion stills, thumbnails, ghost frames, chroma-key and transform outputs, the sound library (`library_audio_imports/`), voice-overs (`voice_over_recordings/`), extracted clip audio (`extracted_clip_audio/`), plus the regenerable `transition_seams/` and `transition_frames/` previews | Remove leftover files (unreferenced media other than recordings); Delete unclaimed recordings; Clear cache (the two preview directories); deleting clips and drafts |
 | Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the disposable `cache_sync` database and hashtag/people-list boxes | Reset app data (everything except the durable database and boxes) |
 | Caches (`getApplicationCacheDirectory`) | Platform cache directory; on Android the same directory as Temporary | Reset app data |
 
-The screen shows two "in use" figures so the split is visible: **Cached
-media** is what the app can re-download or regenerate, and **Your clips and
-drafts** is what it cannot. Before #7641 only the first figure existed, so an
-install the OS reported at tens of gigabytes could show a couple of gigabytes
-in the app with nothing to do about the rest.
+The screen opens on what Divine uses in total, split in a bar and its legend:
+**Your clips and drafts** is what the app cannot re-create, including camera
+recordings no row points at, and **Cache** is what *Free up space* removes —
+the caches plus the leftover files below. Before
+#7641 only the cache figure existed, so an install the OS reported at tens of
+gigabytes could show a couple of gigabytes in the app with nothing to do about
+the rest. On Android and iOS the bar spans the whole phone, adding **Other
+apps and system** and the empty **Free space** from `DeviceStorageService`;
+Divine's parts keep a minimum width so they stay visible on a large disk. Web
+and desktop report no disk figures and show Divine's two parts alone.
+
+Below it sit one button and three rows, four with the `libraryBackup` flag
+on. *Free up space* runs Clear cache and Remove leftover files together, after
+one confirmation that names the total. A row warns about broken clips, found
+by a check that runs when the screen opens, and only appears when there are
+some. *Video cache* opens the size setting, *Back up or restore* (flag only)
+opens the library backup, and *Fix problems* opens the library check, the
+removal of unclaimed recordings and Reset app data.
 
 ## Actions
 
 ### Clear cache
 
-`StorageManagementService.clearCaches()` — routine, safe to run any time.
+`StorageManagementService.clearCaches()` — routine, safe to run any time. The
+first half of *Free up space*.
 
 Removes:
 
@@ -42,13 +56,14 @@ Removes:
 
 Leaves alone: a temp render that is the input of a pending upload (protected
 by path); everything else under the documents directory; Application Support;
-the database; preferences. The reported "in use" size is exactly the set this
-action deletes, so the number goes to zero afterwards unless something is
-protected.
+the database; preferences. The **Cache** figure is exactly the set this
+action and Remove leftover files delete, so it goes to zero afterwards unless
+something is protected.
 
 ### Remove leftover files
 
-`StorageManagementService.removeOrphanedFiles()` — the sweep for renders that
+`StorageManagementService.removeOrphanedFiles()` — the second half of *Free up
+space*, skipped when the measurement found nothing to remove. The sweep for renders that
 were abandoned, interrupted, or failed and left a full-size file nothing points
 at. Such a file is invisible in the Library and absent from every draft, so
 this is the only place it can be reclaimed short of reinstalling.
@@ -79,27 +94,47 @@ A file is removed when **all** of these hold:
    writes its output before any row exists for it, and the camera holds a
    fresh recording in memory until the session is saved — the modification
    time is what keeps an in-flight render safe.
+7. It is not a camera recording: a take (`VID_*.mp4`, matched by
+   `ClipRecoveryService.isRecordingFileName`) or the second camera's file of a
+   dual-camera take (`VID_*_second.mp4`). Those are counted apart as
+   unclaimed recordings; see [Delete unclaimed recordings](#delete-unclaimed-recordings).
 
 References are re-checked at the moment of deletion, not at the moment the
 number was shown, so a file that gained a row in between is kept.
 
-What it will remove that you might not expect: a camera recording (`VID_*`)
-whose row was lost. From the user's side that recording was already gone —
-nothing in the app could show it — but Developer Options → Clip recovery can
-rebuild rows for exactly those files, so run that first when a support case
-is about a missing library rather than a full disk.
+A camera recording (`VID_*`) whose row was lost is *not* removed here. From
+the user's side that recording is already gone, since nothing in the app can
+show it, but Developer Options → Clip recovery can rebuild rows for the takes.
+Until #11853 this sweep removed them too, and once it became half of a one-tap
+*Free up space* that meant permanently deleting recordings the app could still
+recover. The second camera's file of a dual-camera take is kept as well:
+Clip recovery does not restore it, but it is original footage like the take.
+
+### Delete unclaimed recordings
+
+`StorageManagementService.removeUnclaimedRecordings()`, under *Fix problems*.
+The row appears only when the documents scan finds camera recordings that pass
+every rule of [Remove leftover files](#remove-leftover-files) except the last:
+old enough, unprotected, and named by no clip, draft or pending upload. The
+confirmation names the count and the size, says the recordings are still the
+user's videos, and is marked destructive, because nothing brings them back
+afterwards. References are re-checked at the moment of deletion, as for the
+leftover files. When a support case is about a missing library rather than a
+full disk, run Clip recovery instead.
 
 ### Remove broken clips
 
 `findBrokenClips()` / `removeBrokenClips()` — the mirror image of the sweep:
-library rows whose media is gone. Removes the rows (and, through the library's
+library rows whose media is gone. Checked when the screen opens and again
+from *Fix problems*; either place offers the removal. Removes the rows (and, through the library's
 hard delete, any files they still own). Scoped to the signed-in account. A
 stop-motion set with at least one readable still is salvageable and is not
 reported.
 
 ### Reset app data
 
-`CacheRecoveryService.clearAllCaches()` — the repair for a corrupted install.
+`CacheRecoveryService.clearAllCaches()` — the repair for a corrupted install,
+under *Fix problems*.
 Wipes the disposable Hive boxes, the disposable `personal_events` table,
 Application Support minus the durable database directory and the durable
 boxes, the whole temporary directory, and the cache directory. Signs the user
@@ -120,8 +155,10 @@ cannot be refetched from a relay does not belong in that box.
 1. Developer Options → Storage Footprint walks all four roots and lists the
    largest entries per root (`StorageManagementService.measureFootprint`).
    Ask for that output first; it says which root the bytes are in.
-2. Documents root, files with no row → Remove leftover files. That includes
-   `VID_*.mp4.old` twins, which the startup janitor also removes.
+2. Documents root, files with no row → Free up space (Remove leftover files). That includes
+   `VID_*.mp4.old` twins, which the startup janitor also removes. Camera
+   recordings with no row are the exception: Clip recovery restores the takes,
+   and *Fix problems* deletes them, second-camera files included, on request.
 3. Documents root, files with rows → the user's library; delete clips.
 4. Documents subdirectories → sounds and voice-overs are content; the two
    `transition_*` directories are cache.
@@ -171,7 +208,7 @@ Independent of the screen, these sweeps run on their own:
   clear — a reading can grow the budgets but not shrink them below their
   current size, only down to their ceilings. The budget is applied after the
   startup sweep, when the user changes the setting, when Settings → Storage's
-  *Clear cache* empties and re-measures both caches (the image-cache clears on
+  *Free up space* empties and re-measures both caches (the image-cache clears on
   sign-out and the 18+ toggle, and the Developer Options format switch,
   re-measure without re-reading the disk), and on return to the foreground at
   most every five minutes. The player limit
@@ -182,8 +219,8 @@ Independent of the screen, these sweeps run on their own:
   keep following the disk. On Android each applied budget is recorded as
   coarse labels (disk tier, free-space band, mode, video-budget band) on
   Firebase Analytics user properties and Crashlytics keys. iOS reads disk
-  space under required reason E174.1, which forbids sending it, or anything
-  derived from it, off the device: there only the mode is recorded, bug
+  space under required reasons E174.1 and 85F4.1 (shown on this screen), which
+  forbid sending it, or anything derived from it, off the device: there only the mode is recorded, bug
   reports omit the video and image budgets, and log lines carry no budget or
   disk figures (`diskSpaceMayLeaveDevice`; macOS is gated the same way).
 

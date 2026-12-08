@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:dm_repository/src/compute.dart';
 import 'package:dm_repository/src/dm_batch_send_budget.dart';
+import 'package:dm_repository/src/dm_notify.dart';
 import 'package:dm_repository/src/dm_send_budget.dart';
 import 'package:dm_repository/src/dm_send_policy.dart';
 import 'package:dm_repository/src/gift_wrap_build_worker.dart';
@@ -122,7 +123,7 @@ class NIP17MessageService {
        _nostrService = nostrService,
        _sendPolicy = sendPolicy ?? allowAllDmSendPolicy,
        _isOffline = isOffline ?? _alwaysOnline,
-       _giftWrapBuilder = giftWrapBuilder ?? GiftWrapUtil.getGiftWrapEvent,
+       _giftWrapBuilder = giftWrapBuilder,
        _isolateGiftWrapBatchBuilder =
            isolateGiftWrapBatchBuilder ?? _computeGiftWrapBatch;
 
@@ -131,7 +132,7 @@ class NIP17MessageService {
   final NostrClient _nostrService;
   final DmSendPolicy _sendPolicy;
   final OfflineProbe _isOffline;
-  final GiftWrapBuilder _giftWrapBuilder;
+  final GiftWrapBuilder? _giftWrapBuilder;
   final IsolateGiftWrapBatchBuilder _isolateGiftWrapBatchBuilder;
 
   /// Default connectivity probe: assumes the device is online. Kept as a
@@ -160,6 +161,31 @@ class NIP17MessageService {
   /// settles a send without [sendRumor] makes the same checks through this.
   /// A send policy that throws, other than by timing out, propagates.
   Future<NIP17SendResult?> preSendRefusal(String recipientPubkey) async {
+    final refusal = await _policyRefusal(recipientPubkey);
+    if (refusal != null) return refusal;
+    // Fail fast when the device has no connectivity. A publish while offline
+    // only buffers the frame to a relay socket still stale-`connected`
+    // (airplane mode is not detected synchronously — the WebSocket flips to
+    // disconnected only on an async OS close or a missed native pong),
+    // so the OK-confirm path in [sendRumor] would misread it as a soft "frame
+    // written, OK lost" send and keep the bubble looking sent. With no
+    // connectivity the send definitively did not happen: return a hard
+    // failure so the durable queue marks the row failed (red bubble) and the
+    // reconnect sweep re-drives it. See #6046.
+    if (await _isOfflineSafely()) {
+      Log.info(
+        'NIP-17 send skipped: device reports no connectivity',
+        category: LogCategory.system,
+      );
+      return const NIP17SendResult.failure(
+        'Message not sent: device offline',
+        reachedNoRelay: true,
+      );
+    }
+    return null;
+  }
+
+  Future<NIP17SendResult?> _policyRefusal(String recipientPubkey) async {
     // Send gate (#176): sendRumor, the lowest recipient-delivering primitive,
     // calls this, so every publisher — direct send, group fan-out, drain
     // replay, reactions, file — is covered at one seam. The injected policy
@@ -204,25 +230,6 @@ class NIP17MessageService {
       );
     }
 
-    // Fail fast when the device has no connectivity. A publish while offline
-    // only buffers the frame to a relay socket still stale-`connected`
-    // (airplane mode is not detected synchronously — the WebSocket flips to
-    // disconnected only on an async OS close or a missed native pong),
-    // so the OK-confirm path in [sendRumor] would misread it as a soft "frame
-    // written, OK lost" send and keep the bubble looking sent. With no
-    // connectivity the send definitively did not happen: return a hard
-    // failure so the durable queue marks the row failed (red bubble) and the
-    // reconnect sweep re-drives it. See #6046.
-    if (await _isOfflineSafely()) {
-      Log.info(
-        'NIP-17 send skipped: device reports no connectivity',
-        category: LogCategory.system,
-      );
-      return const NIP17SendResult.failure(
-        'Message not sent: device offline',
-        reachedNoRelay: true,
-      );
-    }
     return null;
   }
 
@@ -271,6 +278,28 @@ class NIP17MessageService {
     required Nostr nostr,
     required Event rumorEvent,
     required String receiverPublicKey,
+    bool Function()? canContinue,
+  }) async => (await _buildWrapWithProof(
+    nostr: nostr,
+    rumorEvent: rumorEvent,
+    receiverPublicKey: receiverPublicKey,
+    canContinue: canContinue,
+  )).$1;
+
+  /// [_buildWrap], also signing the notify request [notify] asks for with the
+  /// wrap's ephemeral key inside the build. Returns `(wrap, request)`.
+  ///
+  /// With a proof asked for, the main-isolate build goes through
+  /// [GiftWrapUtil.getGiftWrapEventWithCompanion] rather than the injected
+  /// [GiftWrapBuilder], which has no way to hand back the proof.
+  Future<(Event?, DmNotifyRequest?)> _buildWrapWithProof({
+    required Nostr nostr,
+    required Event rumorEvent,
+    required String receiverPublicKey,
+    bool Function()? canContinue,
+    DmNotifySpec? notify,
+    bool Function()? canNotify,
+    Future<bool> Function()? mayRebuild,
   }) async {
     final signer = _signer;
     if (signer is IsolateDecryptSigner && signer.canDecryptInIsolate) {
@@ -281,11 +310,13 @@ class NIP17MessageService {
             privateKeyHex: hex,
             rumorJson: rumorEvent.toJson(),
             receiverPublicKeys: [receiverPublicKey],
+            recipientNotify: notify,
           ),
         );
         final result = results.single;
         if (result.isSuccess) {
-          return Event.fromJson(result.giftWrap!);
+          final wrap = Event.fromJson(result.giftWrap!);
+          return (wrap, _requestFrom(wrap, result));
         }
         Log.warning(
           'Isolate gift-wrap build returned failure for rumor '
@@ -293,7 +324,7 @@ class NIP17MessageService {
           'isolate because it would repeat the same local crypto',
           category: LogCategory.system,
         );
-        return null;
+        return (null, null);
       } on Object catch (e, stackTrace) {
         Log.error(
           'Isolate gift-wrap build threw for rumor ${rumorEvent.id}: $e',
@@ -303,8 +334,53 @@ class NIP17MessageService {
         );
         // Fall through to the main-isolate builder below.
       }
+      if (mayRebuild != null && !await mayRebuild()) return (null, null);
     }
-    return _giftWrapBuilder(nostr, rumorEvent, receiverPublicKey);
+    if (canContinue?.call() == false) return (null, null);
+    if (notify == null) {
+      final wrap = _giftWrapBuilder != null
+          ? await _giftWrapBuilder(nostr, rumorEvent, receiverPublicKey)
+          : await GiftWrapUtil.getGiftWrapEvent(
+              nostr,
+              rumorEvent,
+              receiverPublicKey,
+              canContinue: canContinue,
+            );
+      return (wrap, null);
+    }
+    final built = await GiftWrapUtil.getGiftWrapEventWithCompanion(
+      nostr,
+      rumorEvent,
+      receiverPublicKey,
+      canContinue: canContinue,
+      companion: (wrap) => (canNotify?.call() ?? true)
+          ? dmNotifyProofTemplate(giftWrap: wrap, spec: notify)
+          : null,
+    );
+    if (built == null) return (null, null);
+    final proof = built.companion;
+    return (
+      built.wrap,
+      proof == null
+          ? null
+          : DmNotifyRequest.signed(
+              wrap: built.wrap,
+              proof: proof,
+              body: dmNotifyBody(wrapId: built.wrap.id, ticket: notify.ticket),
+            ),
+    );
+  }
+
+  /// The notify request a build worker returned for [wrap], or `null`.
+  static DmNotifyRequest? _requestFrom(Event wrap, BuiltGiftWrapResult result) {
+    final proof = result.notifyProof;
+    final body = result.notifyBody;
+    if (proof == null || body == null) return null;
+    return DmNotifyRequest.signed(
+      wrap: wrap,
+      proof: Event.fromJson(proof),
+      body: body,
+    );
   }
 
   /// Rumor kinds keycast's `nip17_wrap_batch` accepts. NIP-17 also blesses
@@ -349,10 +425,14 @@ class NIP17MessageService {
   /// heap; the threat model for this copy is identical to the attacker who
   /// can already read the heap. The isolate is short-lived and the key does
   /// not persist beyond the call.
-  Future<(Event?, Event?)> _buildBothWraps({
+  Future<(Event?, Event?, DmNotifyRequest?)> _buildBothWraps({
     required Nostr nostr,
     required Event rumorEvent,
     required String recipientPubkey,
+    DmNotifySpec? notify,
+    bool Function()? canNotify,
+    Future<bool> Function()? mayRebuild,
+    bool Function()? canContinue,
   }) async {
     final signer = _signer;
     if (signer is IsolateDecryptSigner && signer.canDecryptInIsolate) {
@@ -363,6 +443,7 @@ class NIP17MessageService {
             privateKeyHex: hex,
             rumorJson: rumorEvent.toJson(),
             receiverPublicKeys: [recipientPubkey, _senderPublicKey],
+            recipientNotify: notify,
           ),
         );
         if (results.length == 2) {
@@ -386,9 +467,13 @@ class NIP17MessageService {
               category: LogCategory.system,
             );
           }
+          final recipientWrap = r.isSuccess
+              ? Event.fromJson(r.giftWrap!)
+              : null;
           return (
-            r.isSuccess ? Event.fromJson(r.giftWrap!) : null,
+            recipientWrap,
             s.isSuccess ? Event.fromJson(s.giftWrap!) : null,
+            recipientWrap == null ? null : _requestFrom(recipientWrap, r),
           );
         }
         Log.debug(
@@ -405,6 +490,7 @@ class NIP17MessageService {
           stackTrace: stackTrace,
         );
       }
+      if (mayRebuild != null && !await mayRebuild()) return (null, null, null);
     } else if (signer case final GiftWrapBatchWrapper wrapper
         when !_serverWrapBatchUnsupported &&
             _serverWrapBatchKinds.contains(rumorEvent.kind)) {
@@ -418,25 +504,36 @@ class NIP17MessageService {
       // in-process at zero round trips — reaching for the network there would
       // be a regression, not a speed-up. A failed recipient *slot* does not
       // reach here at all; it ends the send above (#8534).
+      //
+      // When [notify] asks for an alert, a backend that takes alert targets
+      // signs the recipient wrap's notify proof before discarding that wrap's
+      // ephemeral key. An older one answers `invalid_recipient`: Keycast's
+      // signer asks again with the plain pubkey and sends no targets for the
+      // rest of the session, and the wrap goes out with no alert.
       final wraps = await _buildBothWrapsOnServer(
         wrapper: wrapper,
         rumorEvent: rumorEvent,
         recipientPubkey: recipientPubkey,
+        notify: notify,
       );
       if (wraps != null) return wraps;
+      if (mayRebuild != null && !await mayRebuild()) return (null, null, null);
     }
     // No batch path applied, or one was abandoned before producing slots:
     // build only the recipient wrap. The self-wrap is built lazily by
     // _publishSelfWrap after the recipient publish confirms delivery — avoids
     // an extra signing round-trip for remote signers when the publish fails.
-    return (
-      await _buildWrap(
-        nostr: nostr,
-        rumorEvent: rumorEvent,
-        receiverPublicKey: recipientPubkey,
-      ),
-      null,
+    if (canContinue?.call() == false) return (null, null, null);
+    final (wrap, request) = await _buildWrapWithProof(
+      nostr: nostr,
+      rumorEvent: rumorEvent,
+      receiverPublicKey: recipientPubkey,
+      canContinue: canContinue,
+      canNotify: canNotify,
+      mayRebuild: mayRebuild,
+      notify: (canNotify?.call() ?? true) ? notify : null,
     );
+    return (wrap, null, request);
   }
 
   /// One `nip17_wrap_batch` round trip building the recipient wrap and the
@@ -448,17 +545,30 @@ class NIP17MessageService {
   /// recipient's own slot failed. A self-slot failure is NOT a fallback — the
   /// recipient wrap is still good, and `_publishSelfWrap` rebuilds the self
   /// copy exactly as it does for a signer with no batch support at all.
-  Future<(Event?, Event?)?> _buildBothWrapsOnServer({
+  ///
+  /// With [notify], the backend is asked to sign the recipient wrap's notify
+  /// proof with that wrap's ephemeral key. The proof is taken only when
+  /// [DmNotifyRequest.fromBackendProof] accepts it; a missing or wrong proof
+  /// costs the alert, never the wrap.
+  Future<(Event?, Event?, DmNotifyRequest?)?> _buildBothWrapsOnServer({
     required GiftWrapBatchWrapper wrapper,
     required Event rumorEvent,
     required String recipientPubkey,
+    DmNotifySpec? notify,
   }) async {
     final List<GiftWrapSlot>? slots;
     try {
-      slots = await wrapper.nip17WrapBatch(rumorEvent.toJson(), [
-        recipientPubkey,
-        _senderPublicKey,
-      ]);
+      slots = await wrapper.nip17WrapBatch(
+        rumorEvent.toJson(),
+        [recipientPubkey, _senderPublicKey],
+        notify: {
+          if (notify != null)
+            recipientPubkey: GiftWrapNotifyTarget(
+              url: notify.url,
+              ticket: notify.ticket,
+            ),
+        },
+      );
     } on Object catch (e) {
       // Transient: a 5xx, an expired token, a timeout, or an ambiguous
       // policy refusal (#7337). Fall back for THIS send without latching —
@@ -466,7 +576,8 @@ class NIP17MessageService {
       // sendRumor classifies it as a hard failure, and a blip must not
       // cost the rest of the session its fast path.
       Log.warning(
-        'Server gift-wrap batch failed for rumor ${rumorEvent.id}: $e; '
+        'Server gift-wrap batch failed for rumor ${rumorEvent.id}: '
+        '${e.runtimeType}; '
         'falling back to the per-wrap signing path',
         category: LogCategory.system,
       );
@@ -492,14 +603,16 @@ class NIP17MessageService {
     if (!recipientSlot.isSuccess) {
       Log.warning(
         'Server gift-wrap batch: recipient slot failed '
-        '(${recipientSlot.error}); falling back to the per-wrap signing path',
+        '(${_safeServerWrapError(recipientSlot)}); '
+        'falling back to the per-wrap signing path',
         category: LogCategory.system,
       );
       return null;
     }
     if (!selfSlot.isSuccess) {
       Log.debug(
-        'Server gift-wrap batch: self-wrap slot failed (${selfSlot.error}); '
+        'Server gift-wrap batch: self-wrap slot failed '
+        '(${_safeServerWrapError(selfSlot)}); '
         '_publishSelfWrap will rebuild it',
         category: LogCategory.system,
       );
@@ -522,8 +635,41 @@ class NIP17MessageService {
     } else {
       selfWrap = null;
     }
-    return (recipientWrap, selfWrap);
+    final request = notify == null
+        ? null
+        : DmNotifyRequest.fromBackendProof(
+            wrap: recipientWrap,
+            proof: recipientSlot.notifyProof,
+            spec: notify,
+          );
+    if (notify != null && request == null) {
+      Log.debug(
+        'Server-built recipient wrap came back without a usable alert '
+        'proof; it is sent without an alert',
+        category: LogCategory.system,
+      );
+    }
+    return (recipientWrap, selfWrap, request);
   }
+
+  /// Server errors can quote a ticket from the request. Log known codes only:
+  /// Keycast's fixed per-recipient codes, and `invalid_slot`, which
+  /// keycast_flutter reports for a slot it cannot parse.
+  static String _safeServerWrapError(GiftWrapSlot slot) => switch (slot.error) {
+    final code?
+        when const {
+          'invalid_recipient',
+          'permission_denied',
+          'encrypt_failed',
+          'sign_failed',
+          'wrap_failed',
+          'authorization_invalid',
+          'internal',
+          'invalid_slot',
+        }.contains(code) =>
+      code,
+    _ => 'unknown_error',
+  };
 
   Event? _serverWrapFromSlot({
     required GiftWrapSlot slot,
@@ -553,7 +699,8 @@ class NIP17MessageService {
       // A slot that parsed as JSON but is not a usable event. Never publish a
       // half-understood wrap; take the path that builds one we control.
       Log.warning(
-        'Server gift-wrap batch returned an unusable $slotName event: $e; '
+        'Server gift-wrap batch returned an unusable $slotName event: '
+        '${e.runtimeType}; '
         'falling back to the per-wrap signing path',
         category: LogCategory.system,
       );
@@ -776,6 +923,25 @@ class NIP17MessageService {
   /// (#8441). Anything else is ignored and a new wrap is built. An attempt
   /// that a relay left unanswered, with no relay refusing the wrap for good,
   /// reports its wrap in `NIP17SendFailure.unconfirmedRecipientWrap`.
+  ///
+  /// [recipientNotify] asks for a notify request for the recipient wrap: its
+  /// exact body and a proof signed at build time with that wrap's ephemeral
+  /// key, which never leaves the build. A signer backend that builds the
+  /// wrap signs that proof itself, where the key stays; one that returns
+  /// none, or a proof that is not exactly that one, gets no request.
+  /// [recipientWrapNotifyRequest] is the
+  /// request kept with [recipientWrap], used as it is only when that wrap is
+  /// sent again. Only a message or file rumor to someone other than the
+  /// sender gets one.
+  ///
+  /// [sessionRefusal] checks the originating account after asynchronous
+  /// preflight and wrap building, before signing or publishing can proceed.
+  ///
+  /// When the recipient wrap has a request, [onRecipientNotify] receives it
+  /// just before the wrap is published, with whether [notifyRelayUrl]
+  /// answers `OK true` for it within [dmNotifyAckWindow]. That watch runs on
+  /// its own clock, so it can still see an `OK` after this send settled; it
+  /// ends false at once when the publish does not target [notifyRelayUrl].
   @useResult
   Future<NIP17SendResult> sendRumor({
     required Event rumorEvent,
@@ -788,13 +954,36 @@ class NIP17MessageService {
     Duration? selfWrapBuildTimeout = DmSendBudget.selfWrapBuild,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
-    NIP17SendResult? Function()? publishRefusal,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
+    NIP17SendResult? Function()? sessionRefusal,
+    NIP17SendResult? Function()? grantRefusal,
+    bool Function()? canNotify,
+    DmNotifySpec? recipientNotify,
+    DmNotifyRequest? recipientWrapNotifyRequest,
+    String? notifyRelayUrl,
+    void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
   }) async {
+    // Alerts are for messages and files to someone else: never reactions,
+    // deletions, ticket handoffs or the sender's own copy.
+    bool mayNotify() =>
+        (canNotify?.call() ?? true) &&
+        dmNotifyAppliesToKind(rumorEvent.kind) &&
+        recipientPubkey != _senderPublicKey;
+    NIP17SendResult? beforeDispatch() =>
+        sessionRefusal?.call() ?? grantRefusal?.call();
+    final canContinue = sessionRefusal == null && grantRefusal == null
+        ? null
+        : () => beforeDispatch() == null;
+    final ownCopyCurrent = sessionRefusal == null
+        ? null
+        : () => sessionRefusal() == null;
     final recipientWrapBound = recipientWrapBuildTimeout;
     final selfWrapBound = selfWrapBuildTimeout;
     try {
       // Send gate (#176) and offline fail-fast: see [preSendRefusal].
       final refusal = await preSendRefusal(recipientPubkey);
+      if (beforeDispatch() case final ended?) return ended;
       if (refusal != null) return refusal;
 
       Log.info(
@@ -834,6 +1023,12 @@ class NIP17MessageService {
         );
       }
 
+      if (beforeDispatch() case final ended?) return ended;
+      if (grantRefusal != null) {
+        final policy = await _policyRefusal(recipientPubkey);
+        if (beforeDispatch() case final ended?) return ended;
+        if (policy != null) return policy;
+      }
       Log.debug(
         'Wrapping kind ${rumorEvent.kind} rumor event',
         category: LogCategory.system,
@@ -852,19 +1047,34 @@ class NIP17MessageService {
       // publish has already landed and misclassifies a delivered message
       // (#6586). Timing out before any publish leaves nothing delivered, so the
       // durable queue can safely keep it retryable.
+      NIP17SendResult? fallbackRefusal;
+      Future<bool> mayRebuild() async {
+        fallbackRefusal = await _policyRefusal(recipientPubkey);
+        return fallbackRefusal == null && beforeDispatch() == null;
+      }
+
       var recipientWrapBuildTimedOut = false;
-      Future<(Event?, Event?)> buildWraps() {
+      Future<(Event?, Event?, DmNotifyRequest?)> buildWraps() {
         final build = _buildBothWraps(
+          mayRebuild: grantRefusal == null ? null : mayRebuild,
+          canNotify: canNotify,
+          canContinue: canContinue,
           nostr: nostr,
           rumorEvent: rumorEvent,
           recipientPubkey: recipientPubkey,
+          notify:
+              mayNotify() &&
+                  recipientNotify != null &&
+                  recipientNotify.recipientPubkey == recipientPubkey
+              ? recipientNotify
+              : null,
         );
         if (recipientWrapBound == null) return build;
         return build.timeout(
           recipientWrapBound,
           onTimeout: () {
             recipientWrapBuildTimedOut = true;
-            return (null, null);
+            return (null, null, null);
           },
         );
       }
@@ -877,9 +1087,19 @@ class NIP17MessageService {
         recipientPubkey,
       );
       final wraps = reusableWrap != null
-          ? (reusableWrap, null)
+          ? (
+              reusableWrap,
+              null,
+              mayNotify() &&
+                      (recipientWrapNotifyRequest?.belongsTo(reusableWrap) ??
+                          false)
+                  ? recipientWrapNotifyRequest
+                  : null,
+            )
           : await buildWraps();
-      final (giftWrapEvent, prebuiltSelfWrap) = wraps;
+      if (beforeDispatch() case final ended?) return ended;
+      if (fallbackRefusal case final refused?) return refused;
+      final (giftWrapEvent, prebuiltSelfWrap, notifyRequest) = wraps;
 
       if (giftWrapEvent == null) {
         return NIP17SendResult.failure(
@@ -900,29 +1120,47 @@ class NIP17MessageService {
       );
 
       // A local block or account change can arrive while the signer is busy.
-      final refused = publishRefusal?.call();
+      final policyCheck = publishRefusal?.call();
+      final refused = policyCheck is Future<NIP17SendResult?>
+          ? await policyCheck
+          : policyCheck;
+      if (beforeDispatch() case final ended?) return ended;
       if (refused != null) return refused;
+      if (grantRefusal != null) {
+        final policy = await _policyRefusal(recipientPubkey);
+        if (beforeDispatch() case final ended?) return ended;
+        if (policy != null) return policy;
+      }
+
+      if (notifyRequest != null && onRecipientNotify != null && mayNotify()) {
+        onRecipientNotify(
+          notifyRequest,
+          _watchNotifyRelay(
+            wrapId: giftWrapEvent.id,
+            notifyRelayUrl: notifyRelayUrl,
+            targetRelays: targetRelays,
+          ),
+        );
+        if (beforeDispatch() case final ended?) return ended;
+      }
 
       // Publish the recipient's gift wrap. Route it to the recipient's
       // NIP-17 kind-10050 DM inbox relays when known (so non-diVine users
       // who only read their own inbox relays actually receive it); fall
-      // back to the default pool otherwise. The no-targetRelays call shape
-      // is kept identical to preserve existing behavior.
+      // back to the default pool otherwise. The transport retains the check
+      // with the frame through socket setup and any later resend.
       if (awaitRecipientOk) {
         // OK-confirm path (reactions): require the relay's NIP-20 OK before
         // reporting delivery, but keep this device's own durability
         // independent of it.
-        final outcome = (targetRelays != null && targetRelays.isNotEmpty)
-            ? await _nostrService.publishEventAwaitOk(
-                giftWrapEvent,
-                targetRelays: targetRelays,
-                timeout: _recipientOkConfirmTimeout,
-              )
-            : await _nostrService.publishEventAwaitOk(
-                giftWrapEvent,
-                timeout: _recipientOkConfirmTimeout,
-              );
+        final outcome = await _nostrService.publishEventAwaitOk(
+          giftWrapEvent,
+          targetRelays: targetRelays?.isNotEmpty == true ? targetRelays : null,
+          timeout: _recipientOkConfirmTimeout,
+          canPublish: canContinue,
+        );
 
+        if (sessionRefusal?.call() case final ended?) return ended;
         // Classify the outcome BEFORE deciding on the self-wrap. Only an OK on
         // the intended route is delivery: a filtered explicit target falls
         // back to the client's pool. Otherwise:
@@ -941,6 +1179,9 @@ class NIP17MessageService {
               intended.isEmpty ||
               intended.contains(normalizeRelayUrl(url) ?? url),
         );
+        if (!recipientAccepted) {
+          if (grantRefusal?.call() case final refused?) return refused;
+        }
         final rejected = outcome.rejectedBy.isNotEmpty;
         final reachedNoRelay =
             outcome.acceptedBy.isEmpty &&
@@ -988,6 +1229,7 @@ class NIP17MessageService {
             (recipientAccepted ||
                 (softUnconfirmed && selfWrapOnSoftUnconfirmed)) &&
             await _publishSelfWrapUnlessDeferred(
+              canContinue: ownCopyCurrent,
               nostr: nostr,
               rumorEvent: rumorEvent,
               wrapBuildTimeout: selfWrapBound,
@@ -1064,14 +1306,15 @@ class NIP17MessageService {
 
       // Frame-accept path (messages): a WebSocket-accepted frame counts as
       // sent, and the self-wrap runs only after the recipient publish lands.
-      final sentEvent = (targetRelays != null && targetRelays.isNotEmpty)
-          ? await _nostrService.publishEvent(
-              giftWrapEvent,
-              targetRelays: targetRelays,
-            )
-          : await _nostrService.publishEvent(giftWrapEvent);
+      final sentEvent = await _nostrService.publishEvent(
+        giftWrapEvent,
+        targetRelays: targetRelays?.isNotEmpty == true ? targetRelays : null,
+        canPublish: canContinue,
+      );
 
+      if (sessionRefusal?.call() case final ended?) return ended;
       if (sentEvent is! PublishSuccess) {
+        if (grantRefusal?.call() case final refused?) return refused;
         const errorMsg = 'Message publish failed to relays';
         Log.error(
           '$errorMsg (rumor=${rumorEvent.id}, '
@@ -1090,6 +1333,7 @@ class NIP17MessageService {
       // double-deliver, so the recovery path uses [publishSelfWrap]
       // to retry only the missing self-wrap.
       final selfWrapPublished = await _publishSelfWrapUnlessDeferred(
+        canContinue: ownCopyCurrent,
         nostr: nostr,
         rumorEvent: rumorEvent,
         wrapBuildTimeout: selfWrapBound,
@@ -1206,6 +1450,9 @@ class NIP17MessageService {
   /// wrap: the copy [sendRumor] hands to its `onSelfWrapDue` callback, so a
   /// remote signer is not asked to sign the same copy twice.
   ///
+  /// [sessionRefusal] checks the account and any grant in the original rumor
+  /// before each signer or relay call. A publish already accepted still counts.
+  ///
   /// Returns [NIP17SendResult.success] on a successful self-wrap
   /// publish (the `messageEventId` slot carries the rumor id since no
   /// new recipient-wrap event id is produced on this path) or
@@ -1218,12 +1465,16 @@ class NIP17MessageService {
     required Event rumorEvent,
     List<String>? targetRelays,
     Event? prebuiltSelfWrap,
+    NIP17SendResult? Function()? sessionRefusal,
   }) async {
     try {
       // Same fail-fast as sendRumor: a frame buffered to a stale-`connected`
       // socket while offline would count as PublishSuccess and mark the
       // self-wrap `sent` even though it never left the device.
-      if (await _isOfflineSafely()) {
+      if (sessionRefusal?.call() case final ended?) return ended;
+      final offline = await _isOfflineSafely();
+      if (sessionRefusal?.call() case final ended?) return ended;
+      if (offline) {
         Log.info(
           'Self-wrap skipped: device reports no connectivity',
           category: LogCategory.system,
@@ -1241,14 +1492,21 @@ class NIP17MessageService {
 
       final nostr = Nostr(_signer, [], _dummyRelayGenerator);
       await nostr.refreshPublicKey();
+      if (sessionRefusal?.call() case final ended?) return ended;
 
       final published = await _publishSelfWrap(
+        canContinue: sessionRefusal == null
+            ? null
+            : () => sessionRefusal() == null,
         nostr: nostr,
         rumorEvent: rumorEvent,
         wrapBuildTimeout: DmSendBudget.selfWrapUncappedBuild,
         prebuiltSelfWrap: _ownCopyOrNull(prebuiltSelfWrap),
         targetRelays: targetRelays,
       );
+      if (published != _SelfWrapPublish.published) {
+        if (sessionRefusal?.call() case final ended?) return ended;
+      }
       return switch (published) {
         _SelfWrapPublish.published => NIP17SendResult.success(
           rumorEventId: rumorEvent.id,
@@ -1264,6 +1522,7 @@ class NIP17MessageService {
         ),
       };
     } on Object catch (e, stackTrace) {
+      if (sessionRefusal?.call() case final ended?) return ended;
       Log.error(
         'Failed to publish self-wrap on its own: $e',
         category: LogCategory.system,
@@ -1294,6 +1553,30 @@ class NIP17MessageService {
     return null;
   }
 
+  /// Whether [notifyRelayUrl] answers `OK true` for [wrapId] within
+  /// [dmNotifyAckWindow]: `false` at once when it is unset or outside the
+  /// publish's [targetRelays].
+  Future<bool> _watchNotifyRelay({
+    required String wrapId,
+    required String? notifyRelayUrl,
+    required List<String>? targetRelays,
+  }) {
+    if (notifyRelayUrl == null) return Future.value(false);
+    final notifyRelay = normalizeRelayUrl(notifyRelayUrl) ?? notifyRelayUrl;
+    final targeted =
+        targetRelays == null ||
+        targetRelays.isEmpty ||
+        targetRelays.any(
+          (url) => (normalizeRelayUrl(url) ?? url) == notifyRelay,
+        );
+    if (!targeted) return Future.value(false);
+    return _nostrService.watchRelayAcceptance(
+      wrapId,
+      relayUrl: notifyRelay,
+      within: dmNotifyAckWindow,
+    );
+  }
+
   /// [wrap] when it is a gift wrap addressed to [recipientPubkey], so it can be
   /// sent again; `null` (and a log line) for anything else.
   Event? _reusableRecipientWrap(Event? wrap, String recipientPubkey) {
@@ -1322,6 +1605,7 @@ class NIP17MessageService {
     required Event? prebuiltSelfWrap,
     required List<String>? targetRelays,
     required void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    bool Function()? canContinue,
   }) async {
     if (onSelfWrapDue != null) {
       onSelfWrapDue(prebuiltSelfWrap);
@@ -1332,6 +1616,7 @@ class NIP17MessageService {
       return false;
     }
     final published = await _publishSelfWrap(
+      canContinue: canContinue,
       nostr: nostr,
       rumorEvent: rumorEvent,
       wrapBuildTimeout: wrapBuildTimeout,
@@ -1358,6 +1643,7 @@ class NIP17MessageService {
     required Nostr nostr,
     required Event rumorEvent,
     required Duration? wrapBuildTimeout,
+    bool Function()? canContinue,
     Event? prebuiltSelfWrap,
     List<String>? targetRelays,
   }) async {
@@ -1386,6 +1672,7 @@ class NIP17MessageService {
         selfWrapEvent = prebuiltSelfWrap;
       } else {
         final build = _buildWrap(
+          canContinue: canContinue,
           nostr: nostr,
           rumorEvent: rumorEvent,
           receiverPublicKey: _senderPublicKey,
@@ -1394,6 +1681,7 @@ class NIP17MessageService {
             ? await build
             : await build.timeout(wrapBuildTimeout, onTimeout: () => null);
       }
+      if (canContinue?.call() == false) return _SelfWrapPublish.failed;
       if (selfWrapEvent == null) {
         Log.warning(
           'Self-wrap creation returned null — the sender will not see '
@@ -1415,14 +1703,13 @@ class NIP17MessageService {
           : null;
       PublishResult published;
       try {
-        published =
-            await (destination == null
-                    ? _nostrService.publishEvent(selfWrapEvent)
-                    : _nostrService.publishEvent(
-                        selfWrapEvent,
-                        targetRelays: destination,
-                      ))
-                .timeout(_selfWrapPublishTimeout);
+        published = await _nostrService
+            .publishEvent(
+              selfWrapEvent,
+              targetRelays: destination,
+              canPublish: canContinue,
+            )
+            .timeout(_selfWrapPublishTimeout);
       } on TimeoutException {
         published = const PublishFailed();
       }
@@ -1545,6 +1832,9 @@ class NIP17MessageService {
   /// retry passes the first attempt's, so the same content and tags give the
   /// same rumor id and the recipient keeps one copy (A′ in
   /// `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  ///
+  /// [publishRefusal] can cancel delivery after wrapping, before the first
+  /// publish starts.
   @useResult
   Future<NIP17SendResult> sendPrivateMessage({
     required String recipientPubkey,
@@ -1556,6 +1846,14 @@ class NIP17MessageService {
     List<String>? selfWrapTargetRelays,
     bool awaitRecipientOk = false,
     bool selfWrapOnSoftUnconfirmed = true,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
+    NIP17SendResult? Function()? sessionRefusal,
+    NIP17SendResult? Function()? grantRefusal,
+    bool Function()? canNotify,
+    DmNotifySpec? recipientNotify,
+    String? notifyRelayUrl,
+    void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
   }) async {
     final rumor = buildRumor(
       recipientPubkey: recipientPubkey,
@@ -1571,6 +1869,13 @@ class NIP17MessageService {
       selfWrapTargetRelays: selfWrapTargetRelays,
       awaitRecipientOk: awaitRecipientOk,
       selfWrapOnSoftUnconfirmed: selfWrapOnSoftUnconfirmed,
+      sessionRefusal: sessionRefusal,
+      grantRefusal: grantRefusal,
+      publishRefusal: publishRefusal,
+      canNotify: canNotify,
+      recipientNotify: recipientNotify,
+      notifyRelayUrl: notifyRelayUrl,
+      onRecipientNotify: onRecipientNotify,
       // No caller of this method owns an outgoing_dms row, so a bounded
       // pre-publish Amber approval would return retryablePending with nowhere
       // to retry from. Preserve the pre-PR uncapped recipient-build contract.

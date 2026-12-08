@@ -155,7 +155,8 @@ vec3 tap(vec2 q) {
 /**
  * How far an effect has faded in or out at a moment of its window, from 0
  * (none of it) to 1 (all of it), read from the `fadeInUs`, `fadeOutUs` and
- * `durationUs` params the Dart editor adds to an effect that fades (#11690).
+ * `durationUs` params the Dart editor adds to an effect that fades (#11690),
+ * times how loud the sound it follows is (#11693).
  *
  * The effect's strength rises along an ease-in-out curve over the first
  * `fadeInUs` of its window and falls back over the last `fadeOutUs` of its
@@ -163,11 +164,31 @@ vec3 tap(vec2 q) {
  * until they meet. Without a window length a fade out is dropped, and
  * without any fade it stays at 1. The Swift `EffectFade` and
  * pro_video_editor's built-in effects ramp along the same curve.
+ *
+ * An effect that follows the sound also gets `soundLevels`, the share of its
+ * strength the sound leaves it from 0 to 1, one every `soundLevelStepUs` of
+ * its window from its start, and is scaled by them on a straight line
+ * between two; past the last one it keeps the last.
  */
-class EffectFade(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
+class EffectFade(
+    fadeInUs: Double,
+    fadeOutUs: Double,
+    durationUs: Double,
+    soundLevels: FloatArray? = null,
+    soundLevelStepUs: Double = 0.0,
+) {
     private val inUs: Double
     private val outUs: Double
     private val durationUs: Double = if (durationUs.isFinite()) durationUs.coerceAtLeast(0.0) else 0.0
+    private val levels: FloatArray? =
+        if (soundLevels != null && soundLevels.isNotEmpty() && soundLevelStepUs.isFinite() &&
+            soundLevelStepUs > 0.0
+        ) {
+            soundLevels
+        } else {
+            null
+        }
+    private val levelStepUs = soundLevelStepUs
 
     init {
         var fadeIn = if (fadeInUs.isFinite()) fadeInUs.coerceAtLeast(0.0) else 0.0
@@ -184,7 +205,7 @@ class EffectFade(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
     }
 
     /** Whether the effect always shows at full strength. */
-    val isNone: Boolean get() = inUs <= 0.0 && outUs <= 0.0
+    val isNone: Boolean get() = inUs <= 0.0 && outUs <= 0.0 && levels == null
 
     /** The share of the effect's strength [effectTimeUs] after its window started. */
     fun at(effectTimeUs: Long): Float {
@@ -194,18 +215,44 @@ class EffectFade(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
         if (inUs > 0.0) x = minOf(x, t / inUs)
         if (outUs > 0.0) x = minOf(x, (durationUs - t) / outUs)
         x = x.coerceIn(0.0, 1.0)
-        return (x * x * (3.0 - 2.0 * x)).toFloat()
+        return (x * x * (3.0 - 2.0 * x) * levelAt(t)).toFloat()
+    }
+
+    /** How loud the sound the effect follows is [t] µs into its window; 1 without one. */
+    private fun levelAt(t: Double): Double {
+        val levels = levels ?: return 1.0
+        val position = (t / levelStepUs).coerceIn(0.0, (levels.size - 1).toDouble())
+        val index = position.toInt()
+        val next = minOf(index + 1, levels.size - 1)
+        val level = levels[index] + (levels[next] - levels[index]) * (position - index)
+        return level.coerceIn(0.0, 1.0)
     }
 
     companion object {
         const val FADE_IN_PARAM = "fadeInUs"
         const val FADE_OUT_PARAM = "fadeOutUs"
         const val DURATION_PARAM = "durationUs"
+        const val SOUND_LEVELS_PARAM = "soundLevels"
+        const val SOUND_LEVEL_STEP_PARAM = "soundLevelStepUs"
 
         /** The fade in [params]; one that [isNone] when they hold none. */
         fun of(params: Map<String, Any?>): EffectFade {
             fun number(key: String) = (params[key] as? Number)?.toDouble() ?: 0.0
-            return EffectFade(number(FADE_IN_PARAM), number(FADE_OUT_PARAM), number(DURATION_PARAM))
+            return EffectFade(
+                number(FADE_IN_PARAM),
+                number(FADE_OUT_PARAM),
+                number(DURATION_PARAM),
+                levelsOf(params[SOUND_LEVELS_PARAM]),
+                number(SOUND_LEVEL_STEP_PARAM),
+            )
+        }
+
+        /** The levels a channel sends: a list of numbers, or a typed array of them. */
+        private fun levelsOf(value: Any?): FloatArray? = when (value) {
+            is FloatArray -> value
+            is DoubleArray -> FloatArray(value.size) { value[it].toFloat() }
+            is List<*> -> FloatArray(value.size) { (value[it] as? Number)?.toFloat() ?: 0f }
+            else -> null
         }
     }
 }

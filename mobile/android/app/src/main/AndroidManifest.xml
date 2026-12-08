@@ -248,6 +248,8 @@
                 <!-- Shared people lists: /people-lists/{pubkey}/{listId}, the web
                      address Share sends, and the in-app /people-lists/{listId}?owner= -->
                 <data android:pathPattern="/people-lists/.*"/>
+                <!-- Creator's series grid: /series/{pubkey} -->
+                <data android:pathPattern="/series/.*"/>
                 <data android:pathPrefix="/reset-password"/>
                 <data android:pathPrefix="/verify-email"/>
             </intent-filter>

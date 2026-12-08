@@ -708,6 +708,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Trao huy hiệu cho $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Thêm $displayName vào danh sách';
   }
@@ -2198,6 +2203,93 @@ class AppLocalizationsVi extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Tập $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Các tập';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Tập $episode, đã xem';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Tập $episode, đang phát';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Tập $episode, chưa xem';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Tập $episode, mới';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Tập $episode, không khả dụng';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted tập',
+      one: '$formatted tập',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Trang loạt video';
+
+  @override
+  String get seriesSheetPlaying => 'Đang phát';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Xem tất cả các tập';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Bắt đầu từ tập $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Xem từ tập $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Nhận thông báo khi tập $episode ra mắt';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Loạt video';
+
+  @override
+  String get seriesShelfSeeAll => 'Xem tất cả';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Đã xem đến tập $episode/$total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Chưa có loạt video nào';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5456,6 +5548,12 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get reportReasonSpamSubtitle =>
       'Nội dung không mong muốn hoặc lặp lại';
+
+  @override
+  String get reportReasonImpersonation => 'Mạo danh';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Giả vờ là người khác';
 
   @override
   String get reportReasonHarassment => 'Quấy rối, bắt nạt hoặc đe dọa';
@@ -9846,6 +9944,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Bẻ cong thời gian';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Vệt nhân bản';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Tua lại băng';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
@@ -10335,6 +10439,31 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Thêm nhạc hoặc bật âm thanh của một clip';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Theo âm thanh';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Tắt';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Tất cả';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Trầm';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Trung';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Cao';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Đang nghe âm thanh…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Không đọc được âm thanh nên hiệu ứng giữ nguyên';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Cài đặt hiệu ứng';
@@ -13984,6 +14113,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Trao';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Đã trao';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Đã trao huy hiệu';
+
+  @override
   String get profileBadgeAwardedBy => 'Trao bởi';
 
   @override
@@ -15139,84 +15277,118 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsStorageTitle => 'Dung lượng';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media đã lưu đệm';
+  String get settingsStorageUsedByDivine => 'Divine đang dùng';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Video bảng tin, ảnh thu nhỏ và bản kết xuất tạm đã lưu đệm. Xóa chúng là an toàn — chúng sẽ được tải lại hoặc tạo lại khi cần.';
+  String get settingsStorageCacheLegend => 'Bộ nhớ đệm';
+
+  @override
+  String get settingsStorageOtherLegend => 'Ứng dụng khác và hệ thống';
+
+  @override
+  String get settingsStorageFreeLegend => 'Dung lượng trống';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Giải phóng dung lượng';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Giải phóng $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Clip và bản nháp của bạn vẫn được giữ.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Giải phóng $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Thao tác này xóa video đã lưu đệm, hình thu nhỏ và các tệp không còn được clip hay bản nháp nào sử dụng. Clip và bản nháp của bạn vẫn được giữ.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Giải phóng';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Đã giải phóng $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Bộ nhớ đệm video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Video bạn xem được lưu một thời gian để lần sau phát ngay.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Tự động, tối đa $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Tối đa $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Khắc phục sự cố';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Kiểm tra clip hoặc đặt lại dữ liệu ứng dụng';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count clip không phát được';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Thiếu tệp video. Nhấn để xóa.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count bản ghi không có trong thư viện của bạn';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return 'Đang dùng $size. Nhấn để xóa.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return 'Xóa $count bản ghi?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Không clip hay bản nháp nào dùng các bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng $size. Không thể hoàn tác.',
+      one:
+          'Không clip hay bản nháp nào dùng bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng $size. Không thể hoàn tác.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Đã xóa bản ghi';
+
+  @override
+  String get settingsStorageChecking => 'Đang kiểm tra…';
 
   @override
   String get settingsStorageMeasuring => 'Đang đo…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return 'Đang dùng $size';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Xóa bộ nhớ đệm';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Xóa media đã lưu đệm?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Thao tác này giải phóng $size. Thư viện clip của bạn không bị ảnh hưởng.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Xóa';
-
-  @override
-  String get settingsStorageCleared => 'Đã xóa bộ nhớ đệm';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Clip và bản nháp của bạn';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Bản ghi, bản nháp và âm thanh bạn đã tạo. Xóa bộ nhớ đệm không bao giờ đụng đến chúng — xóa clip khỏi thư viện để giải phóng dung lượng ở đây.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Không có tệp còn sót lại';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count tệp còn sót lại, $size',
-      one: '$count tệp còn sót lại, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Xóa tệp còn sót lại';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Xóa tệp còn sót lại?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Thao tác này xóa $count tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng $size. Không thể hoàn tác.',
-      one:
-          'Thao tác này xóa $count tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng $size. Không thể hoàn tác.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Đã xóa các tệp còn sót lại';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Thư viện clip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15227,14 +15399,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Không tìm thấy clip hỏng';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Tìm thấy clip hỏng: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Xóa clip hỏng';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Đã xóa clip hỏng';
@@ -15268,9 +15432,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => 'Xóa các clip hỏng?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Sửa bản cài đặt';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18164,4 +18325,165 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'chủ đề chế độ tối chế độ sáng màu sắc';
+
+  @override
+  String get libraryBackupTitle => 'Sao lưu thư viện';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Chuyển clip và bản nháp của bạn sang thiết bị khác. Chứng nhận nội dung đi kèm theo.';
+
+  @override
+  String get settingsStorageBackupButton => 'Sao lưu hoặc khôi phục';
+
+  @override
+  String get libraryBackupIntro =>
+      'Lưu clip và bản nháp của bạn vào một tệp, rồi khôi phục trên thiết bị khác. Chứng nhận nội dung vẫn đi cùng clip của bạn.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Tệp được mã hóa. Chỉ tài khoản của bạn mới mở được.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Sao lưu thư viện';
+
+  @override
+  String get libraryBackupRestoreButton => 'Khôi phục từ bản sao lưu';
+
+  @override
+  String get libraryBackupPreparing => 'Đang chuẩn bị thư viện của bạn…';
+
+  @override
+  String get libraryBackupWriting => 'Đang lưu bản sao lưu…';
+
+  @override
+  String get libraryBackupReading => 'Đang mở bản sao lưu…';
+
+  @override
+  String get libraryBackupRestoring => 'Đang khôi phục thư viện…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Hãy giữ Divine mở cho đến khi xong.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Đã lưu bản sao lưu';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Đã khôi phục thư viện';
+
+  @override
+  String get libraryBackupSizeLabel => 'Dung lượng';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Một số clip sẽ không được đưa vào';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Bản sao lưu chỉ chứa clip có chứng nhận nội dung và bản nháp có mọi clip đều có chứng nhận, để mọi thứ được khôi phục vẫn chứng minh được là quay bằng Divine. Những mục này không thể đưa vào:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Clip không được đưa vào';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Sao lưu phần còn lại';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Chưa có gì có thể đưa vào bản sao lưu.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Tệp video của clip không còn trên thiết bị này.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Chưa thể thêm chứng nhận nội dung lúc này, có thể vì bạn đang ngoại tuyến. Hãy sao lưu lại sau để đưa clip vào.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Phiên bản Divine này không thể thêm chứng nhận nội dung.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Clip stop-motion được tạo từ ảnh, mà ảnh thì không thể mang chứng nhận nội dung.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Clip không có chứng nhận nội dung, và Divine không thể thêm sau.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Chứng nhận nội dung của clip không xác nhận được là quay bằng Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Bản nháp không được đưa vào';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Một clip trong bản nháp không còn trên thiết bị này.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Chưa thể thêm chứng nhận nội dung cho một clip trong bản nháp lúc này, có thể vì bạn đang ngoại tuyến. Hãy sao lưu lại sau để đưa bản nháp vào.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Một clip trong bản nháp không có chứng nhận nội dung, và Divine không thể thêm sau.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Chứng nhận nội dung của một clip trong bản nháp không xác nhận được là quay bằng Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Đã có trên thiết bị này';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Bị bỏ qua, không đọc được';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Bị bỏ qua, không có chứng nhận nội dung hợp lệ';
+
+  @override
+  String get libraryBackupDoneButton => 'Xong';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Tài khoản của bạn chưa sẵn sàng. Hãy thử lại sau giây lát.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Chưa có gì để sao lưu.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Không truy cập được khóa của tài khoản bạn. Hãy kiểm tra kết nối và thử lại.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Không kiểm tra được chứng nhận nội dung. Hãy kết nối internet và thử lại.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Bản sao lưu này thuộc về tài khoản khác. Hãy đăng nhập bằng tài khoản đó để khôi phục.';
+
+  @override
+  String get libraryBackupNotABackup =>
+      'Tệp này không phải bản sao lưu của Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Bản sao lưu này từ phiên bản Divine mới hơn. Hãy cập nhật ứng dụng rồi thử lại.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Bản sao lưu này bị hỏng. Không có gì được khôi phục.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.';
 }

@@ -82,6 +82,10 @@ String? deepLinkRouterPath(DeepLink deepLink) {
       );
     case DeepLinkType.peopleList:
       return peopleListDeepLinkToRouterPath(deepLink);
+    case DeepLinkType.series:
+      final creator = deepLink.listPubkey;
+      if (creator == null || creator.isEmpty) return null;
+      return RoutePaths.creatorSeriesFor(creator);
     // savedVideos only arrives over divine://, and the callers that can see it
     // — customSchemeToRouterPath and the deep-link coordinator — route it
     // themselves.
@@ -124,18 +128,32 @@ String? customSchemeToRouterPath(Uri uri) {
   // covers both the paths DeepLinkService models (/search/* becomes
   // /search-results/:query) and deeper ones it does not (/video/:id/likers),
   // which fall through to the path verbatim.
+  // queryParametersAll keeps a repeated key, so the https parser can reject
+  // an ambiguous owner. Reading it decodes, which throws on bad escapes.
+  final Map<String, List<String>> query;
+  try {
+    query = uri.queryParametersAll;
+  } on FormatException {
+    return null;
+  }
   final canonical = Uri(
     scheme: 'https',
     host: 'divine.video',
     pathSegments: segments,
-    queryParameters: uri.queryParameters.isEmpty ? null : uri.queryParameters,
+    queryParameters: query.isEmpty ? null : query,
   );
-  final mapped = deepLinkRouterPath(
-    DeepLinkService.parseDeepLink(canonical.toString()),
-  );
-  // Challenge routes require a fully validated naddr even in test builds.
-  // Do not send malformed or unrelated addressable kinds to the raw fallback.
-  if (segments.first == 'challenges') return mapped;
+  final canonicalLink = DeepLinkService.parseDeepLink(canonical.toString());
+  final mapped = deepLinkRouterPath(canonicalLink);
+  // Challenge and series routes require a validated identifier; do not send
+  // malformed or unrelated links to the raw fallback.
+  if (segments.first == 'challenges' || segments.first == 'series') {
+    return mapped;
+  }
+  // A people-list path the https parser rejects names the viewer's own list
+  // or one of its editors, which a link from another app must not open.
+  if (segments.first == 'people-lists') {
+    return mapped ?? _invalidPeopleListRoute(canonical, canonicalLink);
+  }
   if (mapped != null) return mapped;
   return canonical.hasQuery
       ? '${canonical.path}?${canonical.query}'
@@ -185,6 +203,7 @@ String? universalLinkToRouterPath(Uri uri) {
     case DeepLinkType.search:
     case DeepLinkType.list:
     case DeepLinkType.peopleList:
+    case DeepLinkType.series:
     case DeepLinkType.shortLink:
       return route;
   }

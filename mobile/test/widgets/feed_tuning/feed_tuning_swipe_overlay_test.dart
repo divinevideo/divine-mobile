@@ -1,10 +1,12 @@
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/router/back_swipe_page.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -317,6 +319,55 @@ void main() {
       expect(find.byType(FeedTuningSwipeOverlay), findsOneWidget);
     });
 
+    testWidgets(
+      'iOS center swipe tunes without closing a page swiped back from anywhere',
+      (tester) async {
+        final (:tuned, :closed) = await pumpBackSwipePageOverlay(tester);
+
+        // Far enough across that the back swipe alone would close the page.
+        await tester.dragFrom(const Offset(200, 300), const Offset(500, 0));
+        await tester.pumpAndSettle();
+
+        expect(tuned, [FeedTuningDirection.more]);
+        expect(closed(), isFalse);
+        expect(find.byType(FeedTuningSwipeOverlay), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'iOS edge swipe closes a page swiped back from anywhere without tuning',
+      (tester) async {
+        final (:tuned, :closed) = await pumpBackSwipePageOverlay(tester);
+
+        await tester.dragFrom(const Offset(5, 300), const Offset(500, 0));
+        await tester.pumpAndSettle();
+
+        expect(tuned, isEmpty);
+        expect(closed(), isTrue);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'macOS mouse edge drag closes a page swiped back from anywhere without '
+      'tuning',
+      (tester) async {
+        final (:tuned, :closed) = await pumpBackSwipePageOverlay(tester);
+
+        await tester.dragFrom(
+          const Offset(5, 300),
+          const Offset(500, 0),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+
+        expect(tuned, isEmpty);
+        expect(closed(), isTrue);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+
     testWidgets('iOS RTL back swipe pops without tuning', (tester) async {
       final tuned = await pumpPushedOverlay(
         tester,
@@ -553,6 +604,40 @@ Future<List<FeedTuningDirection>> pumpFullscreenRootOverlay(
     ),
   );
   return tuned;
+}
+
+/// The overlay on a [BackSwipePage] opened over another page.
+Future<({List<FeedTuningDirection> tuned, ValueGetter<bool> closed})>
+pumpBackSwipePageOverlay(WidgetTester tester) async {
+  final tuned = <FeedTuningDirection>[];
+  var closed = false;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(platform: defaultTargetPlatform),
+      localizationsDelegates: appLocalizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Navigator(
+        pages: [
+          const MaterialPage<void>(child: Text('home')),
+          BackSwipePage(
+            child: Scaffold(
+              body: FeedTuningSwipeOverlay(
+                onTuned: tuned.add,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ],
+        onDidRemovePage: (page) {
+          if (page is BackSwipePage) closed = true;
+        },
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  expect(find.byType(FeedTuningSwipeOverlay), findsOneWidget);
+
+  return (tuned: tuned, closed: () => closed);
 }
 
 Future<List<FeedTuningDirection>> pumpPushedOverlay(

@@ -40,7 +40,6 @@ packages/follow_repository/lib/src/follow_repository.dart	3 # fixed site: settle
 packages/models/lib/src/curation_set.dart	? # review: CurationSet.toNostrEvent builds its eventKind (30005 by default) from the model's fields; nothing in lib calls it
 packages/nostr_sdk/lib/nip51/follow_set.dart	30000 # review: vendored SDK FollowSet.toEventMap builds kind 30000 from its own fields; nothing in lib calls it
 packages/nostr_sdk/lib/nip65/nip65.dart	10002 # review: vendored SDK NIP65.save publishes kind 10002 from the relays it is given with no base read; nothing in lib calls it
-packages/people_lists_repository/lib/src/notify_subscriptions_repository_impl.dart	30000 # fixed site: notify-subscriptions kind 30000 list rebuilt from a requireAllRelaysSettled read and refused when incomplete
 packages/people_lists_repository/lib/src/people_lists_repository_impl.dart	30000 # fixed site: settled read, migrate to readCurrentVersion (#11317)
 packages/profile_repository/lib/src/identity_claims_repository.dart	10011 # open: #11248 (identity claims)
 packages/profile_repository/lib/src/profile_repository.dart	0 # fixed site: settled read, migrate to readCurrentVersion (#11317)

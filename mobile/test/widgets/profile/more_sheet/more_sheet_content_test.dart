@@ -6,8 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
+import 'package:openvine/widgets/profile/more_sheet/more_sheet_result.dart';
 
 import '../../../helpers/test_provider_overrides.dart';
+
+const _pubkey =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
 void main() {
   group(MoreSheetContent, () {
@@ -104,6 +108,48 @@ void main() {
           findsOneWidget,
           reason: 'no progress has been made, so nothing may have swapped',
         );
+      });
+    });
+
+    group('award badge', () {
+      testWidgets('pops with ${MoreSheetResult.awardBadge}', (tester) async {
+        MoreSheetResult? result;
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    result = await Navigator.of(context).push(
+                      MaterialPageRoute<MoreSheetResult>(
+                        builder: (_) => const Scaffold(
+                          body: MoreSheetContent(
+                            userIdHex: _pubkey,
+                            displayName: 'Ada',
+                            isFollowing: false,
+                            isBlocked: false,
+                            showAwardBadge: true,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(MoreSheetContent)),
+        );
+        await tester.tap(find.text(l10n.profileAwardBadgeDisplayName('Ada')));
+        await tester.pumpAndSettle();
+
+        expect(result, equals(MoreSheetResult.awardBadge));
       });
     });
 

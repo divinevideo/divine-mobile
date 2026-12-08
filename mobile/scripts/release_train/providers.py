@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import json
 import re
 import subprocess
@@ -75,7 +76,11 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as error:
         status = error.code
-        raw = error.read(100000)
+        try:
+            raw = error.read(100000)
+        except (OSError, http.client.HTTPException):
+            # A cut-off error body still has a status; diagnose without it.
+            raw = b""
         error.close()
         diagnostic = None
         try:
@@ -115,7 +120,7 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             f"Provider request failed (HTTP {status}); inspect credentials, agreements, metadata or rate limits",
             diagnostic=diagnostic,
         ) from None
-    except (OSError, ValueError, urllib.error.URLError) as error:
+    except (OSError, ValueError, urllib.error.URLError, http.client.HTTPException) as error:
         timed_out = isinstance(error, TimeoutError) or isinstance(
             getattr(error, "reason", None), TimeoutError
         )

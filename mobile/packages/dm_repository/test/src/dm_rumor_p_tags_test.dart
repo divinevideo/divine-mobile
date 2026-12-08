@@ -3,6 +3,7 @@
 // ABOUTME: for everyone, and that rumors queued in the earlier shape still go
 // ABOUTME: out unchanged.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
@@ -49,7 +50,15 @@ class _WireRecordingMessageService extends NIP17MessageService {
     Duration? selfWrapBuildTimeout,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
-    NIP17SendResult? Function()? publishRefusal,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
+    NIP17SendResult? Function()? sessionRefusal,
+    NIP17SendResult? Function()? grantRefusal,
+    bool Function()? canNotify,
+    DmNotifySpec? recipientNotify,
+    DmNotifyRequest? recipientWrapNotifyRequest,
+    String? notifyRelayUrl,
+    void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
   }) async {
     wire.add((rumor: rumorEvent, recipient: recipientPubkey));
     return NIP17SendResult.success(

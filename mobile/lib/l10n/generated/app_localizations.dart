@@ -1219,6 +1219,12 @@ abstract class AppLocalizations {
   /// **'Report {displayName}'**
   String profileReportDisplayName(String displayName);
 
+  /// Profile menu action that opens the list of the viewer's own badges to award one to this person.
+  ///
+  /// In en, this message translates to:
+  /// **'Award {displayName} a badge'**
+  String profileAwardBadgeDisplayName(String displayName);
+
   /// No description provided for @profileAddToListDisplayName.
   ///
   /// In en, this message translates to:
@@ -3760,6 +3766,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Episode {episode}'**
   String videoSeriesEpisodeBadgeSemanticLabel(String episode);
+
+  /// Screen reader label of the strip of a series' episodes under the player.
+  ///
+  /// In en, this message translates to:
+  /// **'Episodes'**
+  String get seriesStripLabel;
+
+  /// Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, watched'**
+  String seriesStripEpisodeWatched(String episode);
+
+  /// Screen reader label of the episode playing now, in the strip under a series' player; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, playing'**
+  String seriesStripEpisodePlaying(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, not watched yet'**
+  String seriesStripEpisodeNotWatched(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that came out since the viewer last watched the series and that they have not watched; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, new'**
+  String seriesStripEpisodeNew(String episode);
+
+  /// Screen reader label of an episode in the strip under a series' player that cannot be played, because it has not loaded or was removed; episode is an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode {episode}, not available'**
+  String seriesStripEpisodeUnavailable(String episode);
+
+  /// How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{formatted} episode} other{{formatted} episodes}}'**
+  String seriesSheetEpisodeCount(int count, String formatted);
+
+  /// Under the title of a series' episodes sheet: its episode count, then its creator, such as '12 episodes · valentinaaa'.
+  ///
+  /// In en, this message translates to:
+  /// **'{episodes} · {author}'**
+  String seriesSheetSummary(String episodes, String author);
+
+  /// Under an episode's title in a series' episodes sheet: the day it came out, then its loop count, such as 'Nov 4 · 98.4k loops'.
+  ///
+  /// In en, this message translates to:
+  /// **'{date} · {loops}'**
+  String seriesSheetEpisodeMeta(String date, String loops);
+
+  /// Link in a series' episodes sheet that leaves the player for the series' page with its grid of episodes.
+  ///
+  /// In en, this message translates to:
+  /// **'Series page'**
+  String get seriesSheetSeriesPage;
+
+  /// Beside the episode playing now, in a series' episodes sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get seriesSheetPlaying;
+
+  /// Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all episodes'**
+  String get seriesStripShowAllEpisodes;
+
+  /// Message of the one-time banner above a series' episode strip when the viewer opens the series on a later episode without having watched any earlier one; episode is the already formatted number of the episode they landed on.
+  ///
+  /// In en, this message translates to:
+  /// **'Jumping in at Ep {episode}?'**
+  String seriesStartNudgeMessage(String episode);
+
+  /// Action of the banner offering to start a series from its first episode; first is the already formatted number 1.
+  ///
+  /// In en, this message translates to:
+  /// **'Start from Ep {first}'**
+  String seriesStartNudgeAction(String first);
+
+  /// Screen reader label of the bell tile after the last episode in a series' strip; tapping it follows the series, and screen readers also announce whether it is on. episode is the already formatted number of the next episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Get notified when episode {episode} drops'**
+  String seriesStripNotifyNextEpisode(String episode);
+
+  /// Heading of the shelf of a creator's series on their profile, above their videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get seriesShelfTitle;
+
+  /// Link at the end of the heading of the series shelf on a creator's profile that opens every series they made on its own screen.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get seriesShelfSeeAll;
+
+  /// Under a series on a creator's profile: the furthest episode the viewer watched and how many episodes the series has, such as 'Up to Ep 4 of 12'. episode and total are already formatted numbers; Ep abbreviates Episode.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to Ep {episode} of {total}'**
+  String seriesShelfProgress(String episode, String total);
+
+  /// Shown on the screen of every series a creator made when they have made none.
+  ///
+  /// In en, this message translates to:
+  /// **'No series yet'**
+  String get seriesShelfEmpty;
 
   /// Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again.
   ///
@@ -9220,6 +9340,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unwanted or repetitive content'**
   String get reportReasonSpamSubtitle;
+
+  /// Report reason for an account pretending to be another person.
+  ///
+  /// In en, this message translates to:
+  /// **'Impersonation'**
+  String get reportReasonImpersonation;
+
+  /// Explanation of the impersonation report reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Pretending to be someone else'**
+  String get reportReasonImpersonationSubtitle;
 
   /// No description provided for @reportReasonHarassment.
   ///
@@ -16557,6 +16689,18 @@ abstract class AppLocalizations {
   /// **'Time Warp'**
   String get videoEditorEffectTimeWarp;
 
+  /// Name of a video effect: solid copies of whatever moves follow it a moment apart, so a person walking leaves a row of clones of themselves behind. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Clone Trail'**
+  String get videoEditorEffectCloneTrail;
+
+  /// Name of a video effect: the picture runs backwards fast with the wobble and the rolling lines of an old video tape being rewound. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Tape Rewind'**
+  String get videoEditorEffectTapeRewind;
+
   /// Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch.
   ///
   /// In en, this message translates to:
@@ -17469,7 +17613,7 @@ abstract class AppLocalizations {
   /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.'**
   String get videoEditorEffectsFlashingNotDuplicated;
 
-  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
+  /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp, clone trail, tape rewind) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
   ///
   /// In en, this message translates to:
   /// **'One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.'**
@@ -17499,11 +17643,59 @@ abstract class AppLocalizations {
   /// **'No steady beat in this sound'**
   String get videoEditorEffectsOnBeatNoBeat;
 
-  /// Shown under the 'On the beat' switch when nothing in the video makes a sound: no music was added and every clip is muted.
+  /// Shown under the 'On the beat' switch, and under the 'Follow the sound' choices, when nothing in the video makes a sound: no music was added and every clip is muted.
   ///
   /// In en, this message translates to:
   /// **'Add music or turn a clip\'s sound on'**
   String get videoEditorEffectsOnBeatNoSound;
+
+  /// Label over the choices in the video effects editor's settings that make the picked effect grow and shrink with how loud the video's sound is: off, all of it, or only its bass, mids or highs. Keep it short.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the sound'**
+  String get videoEditorEffectsFollowSound;
+
+  /// Choice under 'Follow the sound': the effect keeps its strength and ignores the sound. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get videoEditorEffectsFollowSoundOff;
+
+  /// Choice under 'Follow the sound': the effect follows how loud everything in the video's sound is. One short word.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get videoEditorEffectsFollowSoundWhole;
+
+  /// Choice under 'Follow the sound': the effect follows only the low sounds, kick drums and bass lines. One short word, as audio equalizers name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass'**
+  String get videoEditorEffectsFollowSoundBass;
+
+  /// Choice under 'Follow the sound': the effect follows only the middle sounds, voices, guitars and snares. One short word, as audio equalizers name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Mids'**
+  String get videoEditorEffectsFollowSoundMids;
+
+  /// Choice under 'Follow the sound': the effect follows only the high sounds, hi-hats and cymbals. One short word, as audio equalizers name it.
+  ///
+  /// In en, this message translates to:
+  /// **'Highs'**
+  String get videoEditorEffectsFollowSoundHighs;
+
+  /// Shown under the 'Follow the sound' choices while the app reads how loud the video's sound is.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening to the sound…'**
+  String get videoEditorEffectsFollowSoundListening;
+
+  /// Shown under the 'Follow the sound' choices when the video's sound could not be read: the effect then shows at its full strength all the time.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the sound, so the effect stays steady'**
+  String get videoEditorEffectsFollowSoundFailed;
 
   /// Label and tooltip of the button under the intensity slider of the video effects editor that shows the picked effect's settings in place of the effects picker.
   ///
@@ -19653,13 +19845,13 @@ abstract class AppLocalizations {
   /// **'Difference'**
   String get videoEditorBlendModeDifference;
 
-  /// Caption of the button in the timeline controls of a clip, or of a layer (text, sticker, drawing or a clip detached onto the canvas), and title of the screen it opens, where the item is shown only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside "Color mask" (videoEditorChromaKeyLabel), which hides a color instead: translate "mask" the same way that key does. Keep it short — it sits under a 52dp icon.
+  /// Caption of the button in the timeline controls of a clip, of a layer (text, sticker, drawing or a clip detached onto the canvas) or of a video effect, and title of the screen it opens, where the item is shown, or the effect applied, only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside "Color mask" (videoEditorChromaKeyLabel), which hides a color instead: translate "mask" the same way that key does. Keep it short — it sits under a 52dp icon.
   ///
   /// In en, this message translates to:
   /// **'Shape mask'**
   String get videoEditorShapeMaskLabel;
 
-  /// Accessibility label for the Shape mask button in the timeline controls of a clip or a layer.
+  /// Accessibility label for the Shape mask button in the timeline controls of a clip, a layer or a video effect.
   ///
   /// In en, this message translates to:
   /// **'Show the selected item inside a shape'**
@@ -23800,6 +23992,24 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{Award badge} =1{Award to 1 person} other{Award to {count} people}}'**
   String badgeAwardSubmitAction(int count);
 
+  /// Button on one badge row that awards that badge to the person whose profile the viewer came from.
+  ///
+  /// In en, this message translates to:
+  /// **'Award'**
+  String get badgeAwardToProfileAction;
+
+  /// Disabled button on a badge row when that person already holds the badge from the viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Awarded'**
+  String get badgeAwardToProfileAwarded;
+
+  /// Snackbar shown after a badge was awarded to one person from their profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Badge awarded'**
+  String get badgeAwardToProfileSuccess;
+
   /// No description provided for @profileBadgeAwardedBy.
   ///
   /// In en, this message translates to:
@@ -25648,17 +25858,155 @@ abstract class AppLocalizations {
   /// **'Storage'**
   String get settingsStorageTitle;
 
-  /// Section header for the clearable media caches on the Storage screen.
+  /// Caption above the total amount of phone storage the app uses, on the Storage settings screen.
   ///
   /// In en, this message translates to:
-  /// **'Cached media'**
-  String get settingsStorageCacheSectionTitle;
+  /// **'Used by Divine'**
+  String get settingsStorageUsedByDivine;
 
-  /// Explains what the cached-media section clears and that it is safe.
+  /// Legend label for the part of the storage bar that Free up space can clear: cached videos, thumbnails and leftover files.
   ///
   /// In en, this message translates to:
-  /// **'Cached feed videos, thumbnails and temporary renders. Clearing them is safe — they\'re re-downloaded or regenerated when needed.'**
-  String get settingsStorageCacheDescription;
+  /// **'Cache'**
+  String get settingsStorageCacheLegend;
+
+  /// Legend label for the part of the storage bar the rest of the phone uses: other apps and the operating system.
+  ///
+  /// In en, this message translates to:
+  /// **'Other apps and system'**
+  String get settingsStorageOtherLegend;
+
+  /// Legend label for the empty part of the storage bar: the phone's free storage space.
+  ///
+  /// In en, this message translates to:
+  /// **'Free space'**
+  String get settingsStorageFreeLegend;
+
+  /// Name of the action that clears the cache and leftover files. Shown on the button while nothing is measured yet or there is nothing to free, and in settings search.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up space'**
+  String get settingsStorageFreeUpSpace;
+
+  /// Button that clears the cache and leftover files. {size} is how much it frees, like 2.3 GB.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up {size}'**
+  String settingsStorageFreeUpButton(String size);
+
+  /// Reassurance under the Free up button that the user's own content is not touched.
+  ///
+  /// In en, this message translates to:
+  /// **'Your clips and drafts stay.'**
+  String get settingsStorageFreeUpHint;
+
+  /// Title of the confirmation before freeing up space. {size} is how much it frees.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up {size}?'**
+  String settingsStorageFreeUpConfirmTitle(String size);
+
+  /// Body of the confirmation before freeing up space.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes cached videos, thumbnails and files no clip or draft uses anymore. Your clips and drafts stay.'**
+  String get settingsStorageFreeUpConfirmMessage;
+
+  /// Confirm button in the Free up space confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up'**
+  String get settingsStorageFreeUpConfirmAction;
+
+  /// Snackbar after freeing up space. {size} is how much was freed.
+  ///
+  /// In en, this message translates to:
+  /// **'Freed up {size}'**
+  String settingsStorageFreedUp(String size);
+
+  /// Row and screen title for the setting that limits how much space downloaded feed videos may use.
+  ///
+  /// In en, this message translates to:
+  /// **'Video cache'**
+  String get settingsStorageVideoCacheTitle;
+
+  /// Short explanation at the top of the Video cache screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watch are kept for a while so they start right away next time.'**
+  String get settingsStorageVideoCacheDescription;
+
+  /// Subtitle of the Video cache row when the size is chosen automatically. {size} is the current limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic, up to {size}'**
+  String settingsStorageVideoCacheAutomatic(String size);
+
+  /// Subtitle of the Video cache row when the user picked a fixed limit. {size} is that limit.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {size}'**
+  String settingsStorageVideoCacheFixed(String size);
+
+  /// Row and screen title for the troubleshooting tools: checking the clip library and resetting app data.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix problems'**
+  String get settingsStorageFixProblemsTitle;
+
+  /// Subtitle of the Fix problems row on the Storage screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your clips or reset app data'**
+  String get settingsStorageFixProblemsSubtitle;
+
+  /// Warning row title when clips in the library have lost their video file.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} clip can\'t be played} other{{count} clips can\'t be played}}'**
+  String settingsStorageBrokenClipsTitle(int count);
+
+  /// Subtitle of the warning row for clips that lost their video file. Tapping the row offers to remove them.
+  ///
+  /// In en, this message translates to:
+  /// **'The video file is missing. Tap to remove.'**
+  String get settingsStorageBrokenClipsSubtitle;
+
+  /// Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} recording isn\'t in your library} other{{count} recordings aren\'t in your library}}'**
+  String settingsStorageUnclaimedRecordingsTitle(int count);
+
+  /// Subtitle of that row: how much space the recordings take up, and that tapping deletes them.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} in use. Tap to delete.'**
+  String settingsStorageUnclaimedRecordingsSubtitle(String size);
+
+  /// Title of the confirmation sheet before deleting the camera recordings no clip or draft uses.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete {count} recording?} other{Delete {count} recordings?}}'**
+  String settingsStorageRemoveRecordingsConfirmTitle(int count);
+
+  /// Body of that confirmation sheet. Says the recordings are still the user's videos, how much space deleting them frees, and that it is permanent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No clip or draft uses this recording, but it\'s still your video. Deleting it frees up {size}. This can\'t be undone.} other{No clip or draft uses these recordings, but they\'re still your videos. Deleting them frees up {size}. This can\'t be undone.}}'**
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size);
+
+  /// Accessibility announcement after the recordings no clip or draft uses are deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Recordings deleted'**
+  String get settingsStorageRecordingsRemoved;
+
+  /// Shown while the clip library is being checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking…'**
+  String get settingsStorageChecking;
 
   /// Placeholder shown while the cache size is being computed.
   ///
@@ -25666,95 +26014,11 @@ abstract class AppLocalizations {
   /// **'Measuring…'**
   String get settingsStorageMeasuring;
 
-  /// Shows how much disk a Storage section currently uses. Rendered once under 'Cached media' and once under 'Your clips and drafts'.
-  ///
-  /// In en, this message translates to:
-  /// **'{size} in use'**
-  String settingsStorageCacheInUse(String size);
-
-  /// Button that clears the media caches.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear cache'**
-  String get settingsStorageClearButton;
-
-  /// Title of the confirmation sheet before clearing caches.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear cached media?'**
-  String get settingsStorageClearConfirmTitle;
-
-  /// Body of the clear-cache confirmation sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'This frees up {size}. Your clip library is not affected.'**
-  String settingsStorageClearConfirmMessage(String size);
-
-  /// Confirm button that performs the cache clear.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear'**
-  String get settingsStorageClearConfirmAction;
-
-  /// Accessibility announcement after the cache is cleared.
-  ///
-  /// In en, this message translates to:
-  /// **'Cache cleared'**
-  String get settingsStorageCleared;
-
-  /// Section header on the Storage screen for the user's own recordings, drafts and sounds — the content the app cannot re-create.
+  /// Legend label on the Storage screen's bar for the user's own recordings, drafts and sounds — the content the app cannot re-create, including recordings no clip uses.
   ///
   /// In en, this message translates to:
   /// **'Your clips and drafts'**
   String get settingsStorageContentSectionTitle;
-
-  /// Explains what the 'Your clips and drafts' size covers and how to reduce it.
-  ///
-  /// In en, this message translates to:
-  /// **'Recordings, drafts and sounds you made. Clearing the cache never touches these — delete clips from your library to free up space here.'**
-  String get settingsStorageContentDescription;
-
-  /// Shown when every media file on disk is still used by a clip, draft or upload.
-  ///
-  /// In en, this message translates to:
-  /// **'No leftover files'**
-  String get settingsStorageNoOrphanedFiles;
-
-  /// How many media files no clip, draft or upload uses anymore, and how much space they take. Example: '3 leftover files, 120 MB'.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{{count} leftover file, {size}} other{{count} leftover files, {size}}}'**
-  String settingsStorageOrphanedFilesFound(int count, String size);
-
-  /// Button that deletes the media files no clip, draft or upload uses anymore.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove leftover files'**
-  String get settingsStorageRemoveOrphanedButton;
-
-  /// Title of the confirmation sheet before deleting leftover media files.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove leftover files?'**
-  String get settingsStorageRemoveOrphanedConfirmTitle;
-
-  /// Body of the confirmation sheet before deleting leftover media files. Explains what is deleted, how much space it frees, and that it is permanent.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{This deletes {count} file that no clip, draft or upload uses anymore, freeing up {size}. It can\'t be undone.} other{This deletes {count} files that no clip, draft or upload uses anymore, freeing up {size}. This can\'t be undone.}}'**
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size);
-
-  /// Accessibility announcement after the leftover media files are deleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Leftover files removed'**
-  String get settingsStorageOrphanedFilesRemoved;
-
-  /// Section header for the clip-library audit on the Storage screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Clip library'**
-  String get settingsStorageLibrarySectionTitle;
 
   /// Explains what the clip-library check does.
   ///
@@ -25773,18 +26037,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No broken clips found'**
   String get settingsStorageLibraryHealthy;
-
-  /// Shows how many broken clips the scan found.
-  ///
-  /// In en, this message translates to:
-  /// **'Broken clips found: {count}'**
-  String settingsStorageBrokenClipsFound(int count);
-
-  /// Button that removes the broken clips found by the scan.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove broken clips'**
-  String get settingsStorageRemoveBrokenButton;
 
   /// Accessibility announcement after broken clips are removed.
   ///
@@ -25839,12 +26091,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove broken clips?'**
   String get settingsStorageRemoveBrokenConfirmTitle;
-
-  /// Section header for the last-resort local-data reset on the Storage screen.
-  ///
-  /// In en, this message translates to:
-  /// **'Repair install'**
-  String get settingsStorageRepairSectionTitle;
 
   /// Explains when to reach for the repair reset and what survives it.
   ///
@@ -26236,7 +26482,7 @@ abstract class AppLocalizations {
   /// **'Terms of Use'**
   String get supporterTermsOfUse;
 
-  /// Auto-renewal disclosure shown under the supporter plan buttons on iOS. Store policy requires telling people the plan renews until cancelled and where to cancel; App Review rejects in-app text that names Google Play.
+  /// Auto-renewal disclosure shown under the supporter plan buttons on iOS and macOS. Store policy requires telling people the plan renews until cancelled and where to cancel; App Review rejects in-app text that names Google Play.
   ///
   /// In en, this message translates to:
   /// **'Plans renew automatically at the price shown until you cancel. Cancel anytime in your App Store subscription settings, at least 24 hours before the next renewal.'**
@@ -30547,6 +30793,276 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'theme dark mode light mode colors'**
   String get settingsSearchAppearanceKeywords;
+
+  /// Title of the library backup screen, and of its section on the Storage settings screen. The backup holds every clip and draft in one encrypted file.
+  ///
+  /// In en, this message translates to:
+  /// **'Library backup'**
+  String get libraryBackupTitle;
+
+  /// Explains the library backup section on the Storage settings screen. 'Content credentials' is the C2PA provenance record of a clip; use the same term as videoMetadataC2paMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move your clips and drafts to another device. Their content credentials go with them.'**
+  String get settingsStorageBackupDescription;
+
+  /// Button on the Storage settings screen that opens the library backup screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up or restore'**
+  String get settingsStorageBackupButton;
+
+  /// Intro on the library backup screen. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save your clips and drafts to one file, then restore it on another device. Content credentials stay with your clips.'**
+  String get libraryBackupIntro;
+
+  /// Shown under the intro: the backup file is encrypted to the signed-in account.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is encrypted. Only your account can open it.'**
+  String get libraryBackupEncryptionNote;
+
+  /// Starts writing a backup of every clip and draft to a file the user picks.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up library'**
+  String get libraryBackupBackUpButton;
+
+  /// Starts restoring clips and drafts from a backup file the user picks.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get libraryBackupRestoreButton;
+
+  /// Status while the app gathers what goes into the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your library ready…'**
+  String get libraryBackupPreparing;
+
+  /// Status while the backup file is written.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving backup…'**
+  String get libraryBackupWriting;
+
+  /// Status while the picked backup file is opened and its key unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening backup…'**
+  String get libraryBackupReading;
+
+  /// Status while clips and drafts are read from the backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring library…'**
+  String get libraryBackupRestoring;
+
+  /// Progress under the status, for example '120 MB of 1.4 GB'.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String libraryBackupProgress(String done, String total);
+
+  /// Shown while a backup or restore runs: leaving the app can pause it.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Divine open until it\'s done.'**
+  String get libraryBackupKeepOpen;
+
+  /// Shown when the backup file was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get libraryBackupSavedTitle;
+
+  /// Shown when a restore finished.
+  ///
+  /// In en, this message translates to:
+  /// **'Library restored'**
+  String get libraryBackupRestoredTitle;
+
+  /// Label beside the size of the saved backup file.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get libraryBackupSizeLabel;
+
+  /// Title above the clips a library backup leaves out because they lack content credentials (C2PA) or their footage.
+  ///
+  /// In en, this message translates to:
+  /// **'Some clips stay out'**
+  String get libraryBackupLeftOutTitle;
+
+  /// Explains why clips are left out of a library backup; the list of those clips follows. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A backup only holds clips with content credentials, and drafts whose clips all have them, so everything it brings back is still proven to be shot with Divine. These can\'t go in:'**
+  String get libraryBackupLeftOutIntro;
+
+  /// Label beside the number of clips a library backup left out.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips left out'**
+  String get libraryBackupLeftOutLabel;
+
+  /// Continues the library backup without the clips listed as left out.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up the rest'**
+  String get libraryBackupBackUpRestButton;
+
+  /// Shown instead of the continue button when no clip and no draft can go into a library backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can go into a backup yet.'**
+  String get libraryBackupNothingLeft;
+
+  /// Why one clip is left out of a library backup: its video file is gone from the device.
+  ///
+  /// In en, this message translates to:
+  /// **'Its video file is no longer on this device.'**
+  String get libraryBackupLeftOutMissingFootage;
+
+  /// Why one clip is left out of a library backup: adding its content credentials failed for now, for example offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Its content credentials couldn\'t be added just now, maybe because you\'re offline. Back up again later to include it.'**
+  String get libraryBackupLeftOutSigningUnavailable;
+
+  /// Why one clip is left out of a library backup: this build of the app cannot sign clips.
+  ///
+  /// In en, this message translates to:
+  /// **'This version of Divine can\'t add content credentials.'**
+  String get libraryBackupLeftOutSigningUnsupported;
+
+  /// Why one clip is left out of a library backup: stop-motion clips are made from photos without content credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop-motion clips are made from photos, which can\'t carry content credentials.'**
+  String get libraryBackupLeftOutStopMotion;
+
+  /// Why one clip is left out of a library backup: it has no content credentials and none can be added, for example footage the app did not record.
+  ///
+  /// In en, this message translates to:
+  /// **'It has no content credentials, and Divine can\'t add them afterwards.'**
+  String get libraryBackupLeftOutNoProof;
+
+  /// Why one clip is left out of a library backup: its credentials do not prove it was shot with Divine, for example because the file changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Its content credentials don\'t confirm it was shot with Divine.'**
+  String get libraryBackupLeftOutNotVerified;
+
+  /// Label beside the number of drafts a library backup left out because one of their clips cannot go in.
+  ///
+  /// In en, this message translates to:
+  /// **'Drafts left out'**
+  String get libraryBackupLeftOutDraftsLabel;
+
+  /// Why one draft is left out of a library backup: the video file of one of its clips is gone from the device.
+  ///
+  /// In en, this message translates to:
+  /// **'One of its clips is no longer on this device.'**
+  String get libraryBackupLeftOutDraftMissingFootage;
+
+  /// Why one draft is left out of a library backup: adding content credentials to one of its clips failed for now, for example offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Content credentials couldn\'t be added to one of its clips just now, maybe because you\'re offline. Back up again later to include it.'**
+  String get libraryBackupLeftOutDraftSigningUnavailable;
+
+  /// Why one draft is left out of a library backup: one of its clips has no content credentials and none can be added.
+  ///
+  /// In en, this message translates to:
+  /// **'One of its clips has no content credentials, and Divine can\'t add them afterwards.'**
+  String get libraryBackupLeftOutDraftNoProof;
+
+  /// Why one draft is left out of a library backup: the credentials of one of its clips do not prove it was shot with Divine.
+  ///
+  /// In en, this message translates to:
+  /// **'The content credentials of one of its clips don\'t confirm it was shot with Divine.'**
+  String get libraryBackupLeftOutDraftNotVerified;
+
+  /// Label beside the number of clips and drafts a restore left out because this device already has them.
+  ///
+  /// In en, this message translates to:
+  /// **'Already on this device'**
+  String get libraryBackupAlreadyHereLabel;
+
+  /// Label beside the number of clips and drafts a restore left out because their record in the backup could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped, couldn\'t be read'**
+  String get libraryBackupUnreadableLabel;
+
+  /// Label beside the number of clips and drafts a restore left out because their videos carry no valid content credentials, so the backup could have been changed after it was made.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped, no valid content credentials'**
+  String get libraryBackupUnprovenLabel;
+
+  /// Closes the result of a backup or restore and returns to the start of the screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get libraryBackupDoneButton;
+
+  /// Shown on the library backup screen while the signed-in account cannot yet lock or unlock a backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account isn\'t ready yet. Try again in a moment.'**
+  String get libraryBackupUnavailable;
+
+  /// Shown when the user starts a backup but has no clips or drafts.
+  ///
+  /// In en, this message translates to:
+  /// **'There\'s nothing to back up yet.'**
+  String get libraryBackupNothingToBackUp;
+
+  /// Shown when the account's signer could not lock or unlock the backup key, for example a remote signer that is offline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach your account\'s key. Check your connection and try again.'**
+  String get libraryBackupSignerFailed;
+
+  /// Shown when a restore stopped because the app could not check the content credentials of the backup's videos, usually because it is offline. Nothing unchecked was restored; online, the same file can be restored again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check the content credentials. Connect to the internet and try again.'**
+  String get libraryBackupCheckUnavailable;
+
+  /// Shown when the picked backup was made by another account.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup belongs to another account. Sign in with that account to restore it.'**
+  String get libraryBackupWrongAccount;
+
+  /// Shown when the picked file is not a Divine backup.
+  ///
+  /// In en, this message translates to:
+  /// **'This file isn\'t a Divine backup.'**
+  String get libraryBackupNotABackup;
+
+  /// Shown when the backup was written by a newer app version with a format this version cannot read.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is from a newer version of Divine. Update the app and try again.'**
+  String get libraryBackupNewerVersion;
+
+  /// Shown when the backup file is damaged or was changed. Nothing is added to the library in that case.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is damaged. Nothing was restored.'**
+  String get libraryBackupDamaged;
+
+  /// Shown when reading or writing the backup file failed, for example because the device is full.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read or write the file. Check there\'s enough space and try again.'**
+  String get libraryBackupStorageFailed;
 }
 
 class _AppLocalizationsDelegate

@@ -676,6 +676,11 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName adlı kullanıcıya rozet ver';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName kişisini listeye ekle';
   }
@@ -2167,6 +2172,93 @@ class AppLocalizationsTr extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return '$episode. bölüm';
   }
+
+  @override
+  String get seriesStripLabel => 'Bölümler';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '$episode. bölüm, izlendi';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '$episode. bölüm, oynatılıyor';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '$episode. bölüm, henüz izlenmedi';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '$episode. bölüm, yeni';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '$episode. bölüm, kullanılamıyor';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted bölüm',
+      one: '$formatted bölüm',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seri sayfası';
+
+  @override
+  String get seriesSheetPlaying => 'Oynatılıyor';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tüm bölümleri göster';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return '$episode. bölümden mi başlıyorsun?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '$first. bölümden başla';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '$episode. bölüm çıkınca bildirim al';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Seriler';
+
+  @override
+  String get seriesShelfSeeAll => 'Tümünü gör';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total bölümün $episode. bölümüne kadar';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Henüz seri yok';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5441,6 +5533,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'İstenmeyen veya tekrarlayan içerik';
+
+  @override
+  String get reportReasonImpersonation => 'Başkasının kimliğine bürünme';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Başka biriymiş gibi davranma';
 
   @override
   String get reportReasonHarassment => 'Taciz, Zorbalık veya Tehdit';
@@ -9811,6 +9910,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zaman Bükme';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Klon İzi';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Kaset Geri Sarma';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
@@ -10299,6 +10404,31 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Müzik ekle ya da bir klibin sesini aç';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Sesi takip et';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Kapalı';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Tümü';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Orta';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Tiz';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Ses dinleniyor…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Ses okunamadı, bu yüzden efekt sabit kalıyor';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Efekt ayarları';
@@ -13946,6 +14076,15 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Ver';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Verildi';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Rozet verildi';
+
+  @override
   String get profileBadgeAwardedBy => 'Veren';
 
   @override
@@ -15125,84 +15264,117 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsStorageTitle => 'Depolama';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Önbelleğe alınan medya';
+  String get settingsStorageUsedByDivine => 'Divine\'ın kullandığı';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Önbelleğe alınan akış videoları, küçük resimler ve geçici işlemeler. Bunları temizlemek güvenlidir – gerektiğinde yeniden indirilir veya oluşturulur.';
+  String get settingsStorageCacheLegend => 'Önbellek';
+
+  @override
+  String get settingsStorageOtherLegend => 'Diğer uygulamalar ve sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Boş alan';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Yer aç';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size boşalt';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Kliplerin ve taslakların kalır.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size boşaltılsın mı?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Bu işlem önbellekteki videoları, küçük resimleri ve artık hiçbir klibin ya da taslağın kullanmadığı dosyaları siler. Kliplerin ve taslakların kalır.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Boşalt';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size boşaltıldı';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Video önbelleği';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'İzlediğin videolar bir süre saklanır, böylece bir dahaki sefere hemen başlar.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Otomatik, en fazla $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'En fazla $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Sorunları gider';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Kliplerini kontrol et veya uygulama verilerini sıfırla';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count klip oynatılamıyor';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Video dosyası eksik. Kaldırmak için dokun.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count kayıt kütüphanende yok';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size kullanımda. Silmek için dokun.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '$count kayıt silinsin mi?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Hiçbir klip ya da taslak bu kayıtları kullanmıyor ama hâlâ senin videoların. Silmek $size yer açar. Bu geri alınamaz.',
+      one:
+          'Hiçbir klip ya da taslak bu kaydı kullanmıyor ama hâlâ senin videon. Silmek $size yer açar. Bu geri alınamaz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Kayıtlar silindi';
+
+  @override
+  String get settingsStorageChecking => 'Kontrol ediliyor…';
 
   @override
   String get settingsStorageMeasuring => 'Hesaplanıyor…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size kullanımda';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Önbelleği temizle';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'Önbelleğe alınan medya temizlensin mi?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Bu, $size yer açar. Klip kitaplığın etkilenmez.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Temizle';
-
-  @override
-  String get settingsStorageCleared => 'Önbellek temizlendi';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Kliplerin ve taslakların';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Yaptığın kayıtlar, taslaklar ve sesler. Önbelleği temizlemek bunlara hiç dokunmaz; burada yer açmak için kitaplığından klip sil.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Artık dosya yok';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count artık dosya, $size',
-      one: '$count artık dosya, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Artık dosyaları kaldır';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Artık dosyalar kaldırılsın mı?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Bu, hiçbir klibin, taslağın veya yüklemenin artık kullanmadığı $count dosyayı siler ve $size yer açar. Geri alınamaz.',
-      one:
-          'Bu, hiçbir klibin, taslağın veya yüklemenin artık kullanmadığı $count dosyayı siler ve $size yer açar. Geri alınamaz.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Artık dosyalar kaldırıldı';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Klip kitaplığı';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15213,14 +15385,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Bozuk klip bulunamadı';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Bulunan bozuk klipler: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Bozuk klipleri kaldır';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Bozuk klipler kaldırıldı';
@@ -15255,9 +15419,6 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Bozuk klipler kaldırılsın mı?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Kurulumu onar';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18146,4 +18307,163 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema karanlık mod aydınlık mod renkler';
+
+  @override
+  String get libraryBackupTitle => 'Kitaplık yedeği';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Kliplerini ve taslaklarını başka bir cihaza taşı. İçerik kimlik bilgileri de onlarla gelir.';
+
+  @override
+  String get settingsStorageBackupButton => 'Yedekle veya geri yükle';
+
+  @override
+  String get libraryBackupIntro =>
+      'Kliplerini ve taslaklarını tek bir dosyaya kaydet, sonra başka bir cihazda geri yükle. İçerik kimlik bilgileri kliplerinde kalır.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Dosya şifrelidir. Onu yalnızca senin hesabın açabilir.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Kitaplığı yedekle';
+
+  @override
+  String get libraryBackupRestoreButton => 'Yedekten geri yükle';
+
+  @override
+  String get libraryBackupPreparing => 'Kitaplığın hazırlanıyor…';
+
+  @override
+  String get libraryBackupWriting => 'Yedek kaydediliyor…';
+
+  @override
+  String get libraryBackupReading => 'Yedek açılıyor…';
+
+  @override
+  String get libraryBackupRestoring => 'Kitaplık geri yükleniyor…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Bitene kadar Divine\'ı açık tut.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Yedek kaydedildi';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Kitaplık geri yüklendi';
+
+  @override
+  String get libraryBackupSizeLabel => 'Boyut';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Bazı klipler dışarıda kalıyor';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Bir yedek yalnızca içerik kimlik bilgileri olan klipleri ve tüm kliplerinde bu bilgiler olan taslakları içerir; böylece geri yüklenen her şey Divine ile çekildiğini kanıtlamaya devam eder. Bunlar yedeğe giremez:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Dışarıda kalan klipler';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Kalanını yedekle';
+
+  @override
+  String get libraryBackupNothingLeft => 'Henüz hiçbir şey yedeğe giremiyor.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Video dosyası artık bu cihazda değil.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'İçerik kimlik bilgileri şu an eklenemedi, belki çevrimdışı olduğun için. Eklemek için daha sonra tekrar yedekle.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Divine\'ın bu sürümü içerik kimlik bilgisi ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stop motion klipler fotoğraflardan oluşur ve fotoğraflar içerik kimlik bilgisi taşıyamaz.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'İçerik kimlik bilgileri yok ve Divine bunları sonradan ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'İçerik kimlik bilgileri, Divine ile çekildiğini doğrulamıyor.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Dışarıda kalan taslaklar';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Kliplerinden biri artık bu cihazda değil.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Kliplerinden birine içerik kimlik bilgileri şu an eklenemedi, belki çevrimdışı olduğun için. Eklemek için daha sonra tekrar yedekle.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Kliplerinden birinin içerik kimlik bilgileri yok ve Divine bunları sonradan ekleyemez.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Kliplerinden birinin içerik kimlik bilgileri, Divine ile çekildiğini doğrulamıyor.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Bu cihazda zaten var';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Atlandı, okunamadı';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Atlandı, geçerli içerik kimlik bilgileri yok';
+
+  @override
+  String get libraryBackupDoneButton => 'Tamam';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Hesabın henüz hazır değil. Birazdan tekrar dene.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Henüz yedeklenecek bir şey yok.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Hesabının anahtarına ulaşılamadı. Bağlantını kontrol et ve tekrar dene.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'İçerik kimlik bilgileri kontrol edilemedi. İnternete bağlan ve tekrar dene.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Bu yedek başka bir hesaba ait. Geri yüklemek için o hesapla giriş yap.';
+
+  @override
+  String get libraryBackupNotABackup => 'Bu dosya bir Divine yedeği değil.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Bu yedek, Divine\'ın daha yeni bir sürümünden. Uygulamayı güncelle ve tekrar dene.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Bu yedek bozuk. Hiçbir şey geri yüklenmedi.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene.';
 }

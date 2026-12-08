@@ -11,11 +11,9 @@ import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/new_videos_feed_provider.dart';
 import 'package:openvine/providers/popular_videos_feed_provider.dart';
-import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/state/video_feed_state.dart';
-import 'package:rxdart/rxdart.dart';
 
 /// Identifies one of the global, keepAlive Riverpod feed providers that
 /// [RiverpodFeedRepository] can resolve directly.
@@ -47,10 +45,6 @@ class RiverpodFeedRepository implements FeedRepository {
   RiverpodFeedRepository(this._ref);
 
   final Ref _ref;
-
-  /// One replayable bridge per global feed, created lazily on first watch and
-  /// disposed with the (keepAlive) provider.
-  final Map<_GlobalFeed, _GlobalFeedBridge> _bridges = {};
 
   late final StaticFeedRepository _static = StaticFeedRepository(
     // Static snapshots bypass each feed provider's `build()` filter, so apply
@@ -104,68 +98,58 @@ class RiverpodFeedRepository implements FeedRepository {
     return controller.stream;
   }
 
-  _GlobalFeedBridge _bridge(_GlobalFeed feed) {
-    return _bridges.putIfAbsent(feed, () {
-      final bridge = _GlobalFeedBridge();
-      void onState(AsyncValue<VideoFeedState> next) {
-        // `value`, not `asData?.value`: a dependency-driven reload emits
-        // AsyncLoading *carrying the previous value*, for which `asData` is
-        // null. The tabs keep rendering tappable tiles through that window
-        // (`hasValue && value != null` — see NewVideosTab.build), so dropping
-        // it here left the bridge with no value at all. A tap landing in that
-        // window created an unseeded BehaviorSubject, which replays nothing,
-        // so the fullscreen feed sat on its loading placeholder until the
-        // reload finished instead of showing the list the grid was already
-        // showing. Matching the tabs' own predicate closes the window. #6949
-        final feedState = next.value;
-        if (feedState == null) {
-          if (feed == _GlobalFeed.newCreators && next.isLoading) {
-            bridge.update(videos: const [], hasMore: false);
-          }
-          return;
-        }
-        bridge.update(
-          videos: feedState.videos,
-          hasMore: feedState.hasMoreContent,
-        );
+  /// Dart stream consumers are invisible to Riverpod's listener graph. Use a
+  /// container subscription for each playback listener so derived feeds keep
+  /// publishing pages while the launching route (and this provider) is paused.
+  /// Every subscription starts with the current provider state and releases
+  /// its provider listener on cancellation.
+  Stream<VideoFeedState> _watchGlobalFeed(_GlobalFeed feed) => Stream.multi((
+    controller,
+  ) {
+    void onState(AsyncValue<VideoFeedState> next) {
+      // A dependency reload may carry the previous value, which is still what
+      // the grid renders. Preserve it while the replacement page loads.
+      final feedState = next.value;
+      if (feedState != null) {
+        controller.add(feedState);
+      } else if (feed == _GlobalFeed.newCreators && next.isLoading) {
+        controller.add(const VideoFeedState(videos: [], hasMoreContent: false));
       }
+    }
 
-      // Each feed provider has a distinct generated type, so the listen is
-      // wired per-feed rather than through a shared provider-typed helper.
-      final subscription = switch (feed) {
-        _GlobalFeed.forYou => _ref.listen(
-          forYouFeedProvider,
-          (_, next) => onState(next),
-          fireImmediately: true,
-        ),
-        _GlobalFeed.popular => _ref.listen(
-          popularVideosFeedProvider,
-          (_, next) => onState(next),
-          fireImmediately: true,
-        ),
-        _GlobalFeed.classicVines => _ref.listen(
-          visibleClassicVinesFeedProvider,
-          (_, next) => onState(next),
-          fireImmediately: true,
-        ),
-        _GlobalFeed.newVideos => _ref.listen(
-          newVideosFeedProvider(PublicationFeed.latest),
-          (_, next) => onState(next),
-          fireImmediately: true,
-        ),
-        _GlobalFeed.newCreators => _ref.listen(
-          newCreatorsVisibleFeedProvider,
-          (_, next) => onState(next),
-          fireImmediately: true,
-        ),
-      };
-      _ref.onDispose(() {
-        subscription.close();
-        bridge.dispose();
-      });
-      return bridge;
-    });
-  }
+    final subscription = switch (feed) {
+      _GlobalFeed.forYou => _ref.container.listen(
+        forYouFeedProvider,
+        (_, next) => onState(next),
+        fireImmediately: true,
+      ),
+      _GlobalFeed.popular => _ref.container.listen(
+        popularVideosFeedProvider,
+        (_, next) => onState(next),
+        fireImmediately: true,
+      ),
+      _GlobalFeed.classicVines => _ref.container.listen(
+        visibleClassicVinesFeedProvider,
+        (_, next) => onState(next),
+        fireImmediately: true,
+      ),
+      _GlobalFeed.newVideos => _ref.container.listen(
+        newVideosFeedProvider(PublicationFeed.latest),
+        (_, next) => onState(next),
+        fireImmediately: true,
+      ),
+      _GlobalFeed.newCreators => _ref.container.listen(
+        newCreatorsVisibleFeedProvider,
+        (_, next) => onState(next),
+        fireImmediately: true,
+      ),
+    };
+    final removeDisposeListener = _ref.onDispose(controller.close);
+    controller.onCancel = () {
+      subscription.close();
+      removeDisposeListener();
+    };
+  });
 
   Future<void> _loadMoreFor(_GlobalFeed feed) => switch (feed) {
     _GlobalFeed.forYou => _ref.read(forYouFeedProvider.notifier).loadMore(),
@@ -188,7 +172,11 @@ class RiverpodFeedRepository implements FeedRepository {
     if (_isStatic(source)) return _static.watchView(source);
     if (source is ExploreViewSource) return _watchExplore();
     final feed = _globalFeedFor(source);
-    if (feed != null) return _bridge(feed).videosStream;
+    if (feed != null) {
+      return _watchGlobalFeed(feed).map(
+        (state) => List<VideoEvent>.unmodifiable(state.videos),
+      );
+    }
     throw UnsupportedError(
       'RiverpodFeedRepository cannot resolve $source globally; scoped sources '
       'must be wrapped in a StreamFeedRepository at the call site.',
@@ -216,44 +204,12 @@ class RiverpodFeedRepository implements FeedRepository {
       return Stream<bool>.value(false);
     }
     final feed = _globalFeedFor(source);
-    if (feed != null) return _bridge(feed).hasMoreStream;
+    if (feed != null) {
+      return _watchGlobalFeed(feed).map((state) => state.hasMoreContent);
+    }
     throw UnsupportedError(
       'RiverpodFeedRepository cannot resolve $source globally; scoped sources '
       'must be wrapped in a StreamFeedRepository at the call site.',
-    );
-  }
-}
-
-/// Replayable bridge mirroring a single feed provider's latest state.
-///
-/// Uses [BehaviorSubject] so a fullscreen route that subscribes after the feed
-/// has already loaded still receives the current list immediately.
-class _GlobalFeedBridge {
-  final BehaviorSubject<List<VideoEvent>> _videos =
-      BehaviorSubject<List<VideoEvent>>();
-  final BehaviorSubject<bool> _hasMore = BehaviorSubject<bool>();
-
-  Stream<List<VideoEvent>> get videosStream => _videos.stream;
-
-  Stream<bool> get hasMoreStream => _hasMore.stream;
-
-  void update({required List<VideoEvent> videos, required bool hasMore}) {
-    _videos.add(List<VideoEvent>.unmodifiable(videos));
-    _hasMore.add(hasMore);
-  }
-
-  void dispose() {
-    // close() fails only by throwing synchronously (during an addStream), so
-    // each subject is guarded on its own and still closes if the other throws.
-    runProviderDetached(
-      Future.sync(_videos.close),
-      'close global feed bridge videos stream',
-      logName: 'RiverpodFeedRepository',
-    );
-    runProviderDetached(
-      Future.sync(_hasMore.close),
-      'close global feed bridge hasMore stream',
-      logName: 'RiverpodFeedRepository',
     );
   }
 }

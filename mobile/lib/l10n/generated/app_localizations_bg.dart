@@ -746,6 +746,11 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Раздай знак на $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Добави $displayName към списък';
   }
@@ -2262,6 +2267,93 @@ class AppLocalizationsBg extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Епизод $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Епизоди';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Епизод $episode, гледан';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Епизод $episode, възпроизвежда се';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Епизод $episode, още не е гледан';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Епизод $episode, нов';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Епизод $episode, не е наличен';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted епизода',
+      one: '$formatted епизод',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Страница на поредицата';
+
+  @override
+  String get seriesSheetPlaying => 'Възпроизвежда се';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Покажи всички епизоди';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Започваш от епизод $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Започни от епизод $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Получи известие, когато излезе епизод $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Поредици';
+
+  @override
+  String get seriesShelfSeeAll => 'Виж всички';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'До епизод $episode от $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Още няма поредици';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5554,6 +5646,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'Нежелано или повтарящо се съдържание';
+
+  @override
+  String get reportReasonImpersonation => 'Представяне за друг човек';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Преструва се на някой друг';
 
   @override
   String get reportReasonHarassment => 'Тормоз, малтретиране или заплахи';
@@ -9983,6 +10081,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Изкривено време';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Следа от клонинги';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Превъртане на касета';
+
+  @override
   String get videoEditorEffectDatamosh => 'Датамош';
 
   @override
@@ -10474,6 +10578,31 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Добави музика или включи звука на клип';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Следвай звука';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Изкл.';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Всичко';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Баси';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Средни';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Високи';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Слушане на звука…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Звукът не можа да бъде прочетен, затова ефектът остава същият';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Настройки на ефекта';
@@ -14157,6 +14286,15 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Раздай';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Раздаден';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Знакът е раздаден';
+
+  @override
   String get profileBadgeAwardedBy => 'Раздаден от';
 
   @override
@@ -15340,87 +15478,135 @@ class AppLocalizationsBg extends AppLocalizations {
   String get settingsStorageTitle => 'Хранилище';
 
   @override
-  String get settingsStorageCacheSectionTitle =>
-      'Кеширани мултимедийни файлове';
+  String get settingsStorageUsedByDivine => 'Използвано от Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Кеширани видеа от емисията, миниатюри и временни рендери. Изчистването им е безопасно – изтеглят се или се генерират отново при нужда.';
+  String get settingsStorageCacheLegend => 'Кеш';
+
+  @override
+  String get settingsStorageOtherLegend => 'Други приложения и система';
+
+  @override
+  String get settingsStorageFreeLegend => 'Свободно място';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Освободи място';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Освободи $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Твоите клипове и чернови остават.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Да се освободят $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Това изтрива кеширани видеа, миниатюри и файлове, които вече не се използват от клип или чернова. Твоите клипове и чернови остават.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Освободи';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Освободени $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Видео кеш';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Видеата, които гледаш, се пазят известно време, за да тръгват веднага следващия път.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Автоматично, до $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'До $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Отстраняване на проблеми';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Провери клиповете си или нулирай данните';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count клипа не могат да се пуснат',
+      one: '$count клип не може да се пусне',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Видеофайлът липсва. Докосни, за да го премахнеш.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count записа не са в библиотеката ти',
+      one: '$count запис не е в библиотеката ти',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size се използват. Докосни, за да изтриеш.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Да се изтрият ли $count записа?',
+      one: 'Да се изтрие ли $count запис?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Нито един клип или чернова не използва тези записи, но те все още са твои видеа. Изтриването им освобождава $size. Това не може да се отмени.',
+      one:
+          'Нито един клип или чернова не използва този запис, но той все още е твое видео. Изтриването му освобождава $size. Това не може да се отмени.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Записите са изтрити';
+
+  @override
+  String get settingsStorageChecking => 'Проверка…';
 
   @override
   String get settingsStorageMeasuring => 'Изчисляване…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size се използват';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Изчисти кеша';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'Да се изчистят ли кешираните файлове?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Това освобождава $size. Библиотеката ви с клипове не се засяга.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Изчисти';
-
-  @override
-  String get settingsStorageCleared => 'Кешът е изчистен';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Твоите клипове и чернови';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Записи, чернови и звуци, които си направил(а). Изчистването на кеша никога не ги пипа – изтрий клипове от библиотеката си, за да освободиш място тук.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Няма останали файлове';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count останали файла, $size',
-      one: '$count останал файл, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Премахни останалите файлове';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Да се премахнат ли останалите файлове?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Това изтрива $count файла, които вече не се използват от никой клип, чернова или качване, и освобождава $size. Не може да се отмени.',
-      one:
-          'Това изтрива $count файл, който вече не се използва от никой клип, чернова или качване, и освобождава $size. Не може да се отмени.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Останалите файлове са премахнати';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Библиотека с клипове';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15432,15 +15618,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'Не са намерени повредени клипове';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Намерени повредени клипове: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton =>
-      'Премахни повредените клипове';
 
   @override
   String get settingsStorageBrokenClipsRemoved =>
@@ -15476,9 +15653,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Премахване на повредените клипове?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Поправяне на инсталацията';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18381,4 +18555,165 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'тема тъмен режим светъл режим цветове';
+
+  @override
+  String get libraryBackupTitle => 'Резервно копие на библиотеката';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Премести клиповете и черновите си на друго устройство. Удостоверенията за съдържанието идват с тях.';
+
+  @override
+  String get settingsStorageBackupButton => 'Създай или възстанови копие';
+
+  @override
+  String get libraryBackupIntro =>
+      'Запази клиповете и черновите си в един файл, а после го възстанови на друго устройство. Удостоверенията за съдържанието остават с клиповете ти.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Файлът е шифрован. Само твоят профил може да го отвори.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Създай копие на библиотеката';
+
+  @override
+  String get libraryBackupRestoreButton => 'Възстанови от копие';
+
+  @override
+  String get libraryBackupPreparing => 'Подготвяме библиотеката ти…';
+
+  @override
+  String get libraryBackupWriting => 'Записване на копието…';
+
+  @override
+  String get libraryBackupReading => 'Отваряне на копието…';
+
+  @override
+  String get libraryBackupRestoring => 'Възстановяване на библиотеката…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done от $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Остави Divine отворено, докато приключи.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Копието е запазено';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Библиотеката е възстановена';
+
+  @override
+  String get libraryBackupSizeLabel => 'Размер';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Някои клипове остават извън копието';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Копието съдържа само клипове с удостоверения за съдържанието и чернови, чиито клипове ги имат всички, за да доказва всичко възстановено, че е заснето с Divine. Тези не могат да влязат:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Пропуснати клипове';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Създай копие на останалото';
+
+  @override
+  String get libraryBackupNothingLeft => 'Още нищо не може да влезе в копие.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Видеофайлът му вече не е на това устройство.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Удостоверенията за съдържанието му не можаха да се добавят сега, може би защото си офлайн. Създай копие отново по-късно, за да го включиш.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Тази версия на Divine не може да добавя удостоверения за съдържанието.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Стоп моушън клиповете са направени от снимки, които не могат да носят удостоверения за съдържанието.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Няма удостоверения за съдържанието и Divine не може да ги добави по-късно.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Удостоверенията му за съдържанието не потвърждават, че е заснет с Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Пропуснати чернови';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Един от клиповете ѝ вече не е на това устройство.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Удостоверенията за съдържанието на един от клиповете ѝ не можаха да се добавят сега, може би защото си офлайн. Създай копие отново по-късно, за да я включиш.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Един от клиповете ѝ няма удостоверения за съдържанието и Divine не може да ги добави по-късно.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Удостоверенията за съдържанието на един от клиповете ѝ не потвърждават, че е заснет с Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Вече са на това устройство';
+
+  @override
+  String get libraryBackupUnreadableLabel =>
+      'Пропуснати, не могат да се прочетат';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Пропуснати, без валидни удостоверения за съдържанието';
+
+  @override
+  String get libraryBackupDoneButton => 'Готово';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Профилът ти още не е готов. Опитай пак след малко.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Още няма какво да се архивира.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Ключът на профила ти е недостъпен. Провери връзката си и опитай пак.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Удостоверенията за съдържанието не можаха да бъдат проверени. Свържи се с интернет и опитай пак.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Това копие е на друг профил. Влез с този профил, за да го възстановиш.';
+
+  @override
+  String get libraryBackupNotABackup => 'Този файл не е копие от Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Това копие е от по-нова версия на Divine. Обнови приложението и опитай пак.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Това копие е повредено. Нищо не е възстановено.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Файлът не може да се прочете или запише. Провери дали има достатъчно място и опитай пак.';
 }

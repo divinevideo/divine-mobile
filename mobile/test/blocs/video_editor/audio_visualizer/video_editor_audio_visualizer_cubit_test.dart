@@ -9,6 +9,7 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -95,6 +96,39 @@ void main() {
       expect(state.energies!.any((energy) => energy > 0), isTrue);
       expect(reads, hasLength(1));
       await cubit.close();
+    });
+
+    test('reads the sound for an effect that follows it, and hands the '
+        'effects its levels once read', () async {
+      final reads = <AudioExtractConfigs>[];
+      final cubit = buildCubit(reads: reads)
+        ..syncSources(sounds: [music], clips: [mutedClip]);
+      expect(cubit.state.effectSoundLevels, isNull);
+
+      cubit.setNeededByEffects(isNeeded: true);
+      expect(cubit.state.effectSoundLevels, isNull);
+      final state = await settled(cubit);
+
+      expect(state.status, equals(VideoEditorAudioLevelStatus.ready));
+      expect(reads, hasLength(1));
+      expect(state.effectSoundLevels?.energies, same(state.energies));
+      await cubit.close();
+    });
+
+    test('hands the effects no levels when the sound cannot be read, and '
+        'silent ones when nothing plays', () async {
+      final unreadable = buildCubit(failure: PlatformException(code: 'gone'))
+        ..syncSources(sounds: [music], clips: [mutedClip])
+        ..setNeededByEffects(isNeeded: true);
+      final silent = buildCubit()
+        ..syncSources(sounds: const [], clips: [mutedClip])
+        ..setNeededByEffects(isNeeded: true);
+
+      expect((await settled(unreadable)).effectSoundLevels, isNull);
+      final levels = (await settled(silent)).effectSoundLevels!;
+      expect(levels.at(EffectSoundBand.whole, Duration.zero), 0);
+      await unreadable.close();
+      await silent.close();
     });
 
     test('keeps what it read when the same sound is synced again', () async {

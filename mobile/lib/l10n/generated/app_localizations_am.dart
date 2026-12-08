@@ -727,6 +727,11 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'ለ$displayName ባጅ ስጥ';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayNameን ወደ ዝርዝር ጨምር';
   }
@@ -2179,6 +2184,93 @@ class AppLocalizationsAm extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'ክፍል $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'ክፍሎች';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'ክፍል $episode፣ የታየ';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'ክፍል $episode፣ እየተጫወተ ነው';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'ክፍል $episode፣ ገና ያልታየ';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'ክፍል $episode፣ አዲስ';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'ክፍል $episode፣ አይገኝም';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted ክፍሎች',
+      one: '$formatted ክፍል',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'የተከታታዩ ገጽ';
+
+  @override
+  String get seriesSheetPlaying => 'እየተጫወተ ነው';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'ሁሉንም ክፍሎች አሳይ';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'ከክፍል $episode ይጀምራሉ?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'ከክፍል $first ይጀምሩ';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'ክፍል $episode ሲወጣ ማሳወቂያ ያግኙ';
+  }
+
+  @override
+  String get seriesShelfTitle => 'ተከታታዮች';
+
+  @override
+  String get seriesShelfSeeAll => 'ሁሉንም ይመልከቱ';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'እስከ ክፍል $episode ከ$total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'እስካሁን ተከታታይ የለም';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5366,6 +5458,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'ያልተፈለገ ወይም ተደጋጋሚ ይዘት';
+
+  @override
+  String get reportReasonImpersonation => 'ሌላ ሰው መምሰል';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'ሌላ ሰው እንደሆነ ማስመሰል';
 
   @override
   String get reportReasonHarassment => 'ማስፈራራት፣ ማስፈራራት ወይም ማስፈራራት';
@@ -9667,6 +9765,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'የጊዜ መጣመም';
 
   @override
+  String get videoEditorEffectCloneTrail => 'የቅጂዎች ዱካ';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'ቴፕ ወደኋላ';
+
+  @override
   String get videoEditorEffectDatamosh => 'ዳታሞሽ';
 
   @override
@@ -10154,6 +10258,31 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectsOnBeatNoSound => 'ሙዚቃ ያክሉ ወይም የአንድ ክሊፕ ድምፅ ያብሩ';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'ድምፁን ተከተል';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'ጠፍቷል';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'ሁሉም';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'ባስ';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'መካከለኛ';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'ከፍተኛ';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'ድምፁን በማዳመጥ ላይ…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'ድምፁን ማንበብ አልተቻለም፣ ስለዚህ ውጤቱ እንደነበረ ይቆያል';
 
   @override
   String get videoEditorEffectSettingsOpen => 'የኢፌክት ቅንብሮች';
@@ -13716,6 +13845,15 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'ስጥ';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'ተሰጥቷል';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'ባጁ ተሰጥቷል';
+
+  @override
   String get profileBadgeAwardedBy => 'የሰጠው';
 
   @override
@@ -14849,82 +14987,135 @@ class AppLocalizationsAm extends AppLocalizations {
   String get settingsStorageTitle => 'ማከማቻ';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'የተሸጎጠ ሚዲያ';
+  String get settingsStorageUsedByDivine => 'Divine የሚጠቀመው';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'የተሸጎጡ የፊድ ቪዲዮዎች፣ ድንክዬዎች እና ጊዜያዊ ሬንደሮች። ማጽዳት ደህና ነው — ሲያስፈልግ እንደገና ይወርዳሉ ወይም ይፈጠራሉ።';
+  String get settingsStorageCacheLegend => 'መሸጎጫ';
+
+  @override
+  String get settingsStorageOtherLegend => 'ሌሎች መተግበሪያዎችና ሲስተም';
+
+  @override
+  String get settingsStorageFreeLegend => 'ነፃ ቦታ';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'ቦታ አስለቅቅ';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size አስለቅቅ';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'የእርስዎ ክሊፖችና ረቂቆች ይቆያሉ።';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size ይለቀቅ?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'ይህ የተሸጎጡ ቪዲዮዎችን፣ ድንክዬዎችን እና ማንኛውም ክሊፕ ወይም ረቂቅ የማይጠቀምባቸውን ፋይሎች ያስወግዳል። የእርስዎ ክሊፖችና ረቂቆች ይቆያሉ።';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'አስለቅቅ';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size ተለቋል';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'የቪዲዮ መሸጎጫ';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'የሚመለከቷቸው ቪዲዮዎች በሚቀጥለው ጊዜ ወዲያውኑ እንዲጀምሩ ለተወሰነ ጊዜ ይቀመጣሉ።';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'ራስ-ሰር፣ እስከ $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'እስከ $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'ችግሮችን ፍታ';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'ክሊፖችዎን ይፈትሹ ወይም የመተግበሪያ ውሂብን ዳግም ያስጀምሩ';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክሊፖች መጫወት አይችሉም',
+      one: '$count ክሊፕ መጫወት አይችልም',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'የቪዲዮ ፋይሉ የለም። ለማስወገድ መታ ያድርጉ።';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች በቤተ-መጻሕፍትዎ ውስጥ የሉም',
+      one: '$count ቅጂ በቤተ-መጻሕፍትዎ ውስጥ የለም',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ጥቅም ላይ ውሏል። ለመሰረዝ መታ ያድርጉ።';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች ይሰረዙ?',
+      one: '$count ቅጂ ይሰረዝ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'እነዚህን ቅጂዎች ምንም ክሊፕ ወይም ረቂቅ አይጠቀማቸውም፣ ግን አሁንም የእርስዎ ቪዲዮዎች ናቸው። መሰረዛቸው $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+      one:
+          'ይህን ቅጂ ምንም ክሊፕ ወይም ረቂቅ አይጠቀመውም፣ ግን አሁንም የእርስዎ ቪዲዮ ነው። መሰረዙ $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'ቅጂዎቹ ተሰርዘዋል';
+
+  @override
+  String get settingsStorageChecking => 'በመፈተሽ ላይ…';
 
   @override
   String get settingsStorageMeasuring => 'በማስላት ላይ…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size ጥቅም ላይ ውሏል';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'መሸጎጫ አጽዳ';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'የተሸጎጠውን ሚዲያ ማጽዳት?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'ይህ $size ነጻ ያደርጋል። የክሊፕ ቤተ-መጻሕፍትህ አይነካም።';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'አጽዳ';
-
-  @override
-  String get settingsStorageCleared => 'መሸጎጫ ጸድቷል';
-
-  @override
   String get settingsStorageContentSectionTitle => 'የእርስዎ ክሊፖችና ረቂቆች';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'እርስዎ የሠሯቸው ቅጂዎች፣ ረቂቆችና ድምጾች። መሸጎጫን ማጽዳት እነዚህን በፍጹም አይነካም — እዚህ ቦታ ለማስለቀቅ ከቤተ-መጻሕፍትዎ ክሊፖችን ይሰርዙ።';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'የተረፉ ፋይሎች የሉም';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count የተረፉ ፋይሎች፣ $size',
-      one: '$count የተረፈ ፋይል፣ $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'የተረፉ ፋይሎችን ያስወግዱ';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => 'የተረፉ ፋይሎች ይወገዱ?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'ይህ በማንኛውም ክሊፕ፣ ረቂቅ ወይም ስቀላ የማይጠቀምባቸውን $count ፋይሎች ይሰርዛል እና $size ያስለቅቃል። መመለስ አይቻልም።',
-      one:
-          'ይህ በማንኛውም ክሊፕ፣ ረቂቅ ወይም ስቀላ የማይጠቀምበትን $count ፋይል ይሰርዛል እና $size ያስለቅቃል። መመለስ አይቻልም።',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'የተረፉ ፋይሎች ተወግደዋል';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'የክሊፕ ቤተ-መጻሕፍት';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -14935,14 +15126,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'የተበላሹ ክሊፖች አልተገኙም';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'የተገኙ የተበላሹ ክሊፖች፦ $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'የተበላሹ ክሊፖችን አስወግድ';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'የተበላሹ ክሊፖች ተወግደዋል';
@@ -14976,9 +15159,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => 'የተበላሹ ክሊፖችን ማስወገድ?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'ጭነትን ጠግን';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -17789,4 +17969,161 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => 'ገጽታ ጨለማ ሁነታ ብርሃን ሁነታ ቀለሞች';
+
+  @override
+  String get libraryBackupTitle => 'የቤተ-መጻሕፍት ምትኬ';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'ክሊፖችዎን እና ረቂቆችዎን ወደ ሌላ መሣሪያ ያዛውሩ። የይዘት መታወቂያዎቻቸው አብረዋቸው ይሄዳሉ።';
+
+  @override
+  String get settingsStorageBackupButton => 'ምትኬ ማስቀመጥ ወይም መመለስ';
+
+  @override
+  String get libraryBackupIntro =>
+      'ክሊፖችዎን እና ረቂቆችዎን በአንድ ፋይል ያስቀምጡ፣ ከዚያ በሌላ መሣሪያ ላይ ይመልሱት። የይዘት መታወቂያዎች ከክሊፖችዎ ጋር ይቆያሉ።';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'ፋይሉ የተመሰጠረ ነው። ሊከፍተው የሚችለው የእርስዎ መለያ ብቻ ነው።';
+
+  @override
+  String get libraryBackupBackUpButton => 'የቤተ-መጻሕፍት ምትኬ ማስቀመጥ';
+
+  @override
+  String get libraryBackupRestoreButton => 'ከምትኬ መመለስ';
+
+  @override
+  String get libraryBackupPreparing => 'ቤተ-መጻሕፍትዎ እየተዘጋጀ ነው…';
+
+  @override
+  String get libraryBackupWriting => 'ምትኬው እየተቀመጠ ነው…';
+
+  @override
+  String get libraryBackupReading => 'ምትኬው እየተከፈተ ነው…';
+
+  @override
+  String get libraryBackupRestoring => 'ቤተ-መጻሕፍቱ እየተመለሰ ነው…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done ከ$total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'እስኪጠናቀቅ ድረስ Divineን ክፍት ያድርጉ።';
+
+  @override
+  String get libraryBackupSavedTitle => 'ምትኬው ተቀምጧል';
+
+  @override
+  String get libraryBackupRestoredTitle => 'ቤተ-መጻሕፍቱ ተመልሷል';
+
+  @override
+  String get libraryBackupSizeLabel => 'መጠን';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'አንዳንድ ክሊፖች በምትኬው ውስጥ አይካተቱም';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'ምትኬ የሚይዘው የይዘት መታወቂያ ያላቸውን ክሊፖች እና ሁሉም ክሊፖቻቸው መታወቂያ ያላቸውን ረቂቆች ብቻ ነው፤ ይህም የሚመለሰው ሁሉ በDivine መቀረጹን ማረጋገጡን እንዲቀጥል ነው። እነዚህ ሊካተቱ አይችሉም፦';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'የተተዉ ክሊፖች';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'የቀሩትን ምትኬ ማስቀመጥ';
+
+  @override
+  String get libraryBackupNothingLeft => 'እስካሁን ምትኬ ውስጥ ሊገባ የሚችል ነገር የለም።';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'የቪዲዮ ፋይሉ ከእንግዲህ በዚህ መሣሪያ ላይ የለም።';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'የይዘት መታወቂያዎቹ አሁን ሊታከሉ አልቻሉም፣ ምናልባት ከመስመር ውጭ ስለሆኑ ሊሆን ይችላል። ለማካተት ቆይተው እንደገና ምትኬ ያስቀምጡ።';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'ይህ የDivine ስሪት የይዘት መታወቂያዎችን ማከል አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'የስቶፕ ሞሽን ክሊፖች ከፎቶዎች የተሠሩ ናቸው፣ ፎቶዎች ደግሞ የይዘት መታወቂያ መያዝ አይችሉም።';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'የይዘት መታወቂያ የለውም፣ Divineም በኋላ ሊያክለው አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'የይዘት መታወቂያዎቹ በDivine መቀረጹን አያረጋግጡም።';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'የተተዉ ረቂቆች';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'ከክሊፖቹ አንዱ ከእንግዲህ በዚህ መሣሪያ ላይ የለም።';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'ለአንዱ ክሊፑ የይዘት መታወቂያዎች አሁን ሊታከሉ አልቻሉም፣ ምናልባት ከመስመር ውጭ ስለሆኑ ሊሆን ይችላል። ለማካተት ቆይተው እንደገና ምትኬ ያስቀምጡ።';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'ከክሊፖቹ አንዱ የይዘት መታወቂያ የለውም፣ Divineም በኋላ ሊያክለው አይችልም።';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'የአንዱ ክሊፑ የይዘት መታወቂያዎች በDivine መቀረጹን አያረጋግጡም።';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'በዚህ መሣሪያ ላይ አስቀድሞ አለ';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'ተዘሏል፣ ሊነበብ አልቻለም';
+
+  @override
+  String get libraryBackupUnprovenLabel => 'ተዘሏል፣ ትክክለኛ የይዘት መታወቂያ የለውም';
+
+  @override
+  String get libraryBackupDoneButton => 'ተጠናቋል';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'መለያዎ ገና ዝግጁ አይደለም። ከትንሽ ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'እስካሁን ምትኬ የሚቀመጥለት ነገር የለም።';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'የመለያዎን ቁልፍ ማግኘት አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'የይዘት መታወቂያዎችን ማረጋገጥ አልተቻለም። ከበይነመረብ ጋር ይገናኙና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'ይህ ምትኬ የሌላ መለያ ነው። ለመመለስ በዚያ መለያ ይግቡ።';
+
+  @override
+  String get libraryBackupNotABackup => 'ይህ ፋይል የDivine ምትኬ አይደለም።';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'ይህ ምትኬ ከአዲስ የDivine ስሪት የመጣ ነው። መተግበሪያውን ያዘምኑና እንደገና ይሞክሩ።';
+
+  @override
+  String get libraryBackupDamaged => 'ይህ ምትኬ ተበላሽቷል። ምንም ነገር አልተመለሰም።';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።';
 }

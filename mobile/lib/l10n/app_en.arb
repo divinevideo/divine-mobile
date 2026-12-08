@@ -542,6 +542,15 @@
       }
     }
   },
+  "profileAwardBadgeDisplayName": "Award {displayName} a badge",
+  "@profileAwardBadgeDisplayName": {
+    "description": "Profile menu action that opens the list of the viewer's own badges to award one to this person.",
+    "placeholders": {
+      "displayName": {
+        "type": "String"
+      }
+    }
+  },
   "profileAddToListDisplayName": "Add {displayName} to a list",
   "@profileAddToListDisplayName": {
     "placeholders": {
@@ -1669,6 +1678,154 @@
         "type": "String"
       }
     }
+  },
+  "seriesStripLabel": "Episodes",
+  "@seriesStripLabel": {
+    "description": "Screen reader label of the strip of a series' episodes under the player."
+  },
+  "seriesStripEpisodeWatched": "Episode {episode}, watched",
+  "@seriesStripEpisodeWatched": {
+    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodePlaying": "Episode {episode}, playing",
+  "@seriesStripEpisodePlaying": {
+    "description": "Screen reader label of the episode playing now, in the strip under a series' player; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeNotWatched": "Episode {episode}, not watched yet",
+  "@seriesStripEpisodeNotWatched": {
+    "description": "Screen reader label of an episode in the strip under a series' player that the viewer has not watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeNew": "Episode {episode}, new",
+  "@seriesStripEpisodeNew": {
+    "description": "Screen reader label of an episode in the strip under a series' player that came out since the viewer last watched the series and that they have not watched; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripEpisodeUnavailable": "Episode {episode}, not available",
+  "@seriesStripEpisodeUnavailable": {
+    "description": "Screen reader label of an episode in the strip under a series' player that cannot be played, because it has not loaded or was removed; episode is an already formatted number.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} episode} other{{formatted} episodes}}",
+  "@seriesSheetEpisodeCount": {
+    "description": "How many episodes a series has: before its creator's name in the series' episodes sheet, and under a series on a creator's profile when the viewer has watched none of it. formatted is count as an already formatted number.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "formatted": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetSummary": "{episodes} · {author}",
+  "@seriesSheetSummary": {
+    "description": "Under the title of a series' episodes sheet: its episode count, then its creator, such as '12 episodes · valentinaaa'.",
+    "placeholders": {
+      "episodes": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "@seriesSheetEpisodeMeta": {
+    "description": "Under an episode's title in a series' episodes sheet: the day it came out, then its loop count, such as 'Nov 4 · 98.4k loops'.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "loops": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesSheetSeriesPage": "Series page",
+  "@seriesSheetSeriesPage": {
+    "description": "Link in a series' episodes sheet that leaves the player for the series' page with its grid of episodes."
+  },
+  "seriesSheetPlaying": "Playing",
+  "@seriesSheetPlaying": {
+    "description": "Beside the episode playing now, in a series' episodes sheet."
+  },
+  "seriesStripShowAllEpisodes": "Show all episodes",
+  "@seriesStripShowAllEpisodes": {
+    "description": "Screen reader action on the strip of a series' episodes under the player: opens the sheet that lists every episode, which sighted users open by dragging the strip up."
+  },
+  "seriesStartNudgeMessage": "Jumping in at Ep {episode}?",
+  "@seriesStartNudgeMessage": {
+    "description": "Message of the one-time banner above a series' episode strip when the viewer opens the series on a later episode without having watched any earlier one; episode is the already formatted number of the episode they landed on.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStartNudgeAction": "Start from Ep {first}",
+  "@seriesStartNudgeAction": {
+    "description": "Action of the banner offering to start a series from its first episode; first is the already formatted number 1.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesStripNotifyNextEpisode": "Get notified when episode {episode} drops",
+  "@seriesStripNotifyNextEpisode": {
+    "description": "Screen reader label of the bell tile after the last episode in a series' strip; tapping it follows the series, and screen readers also announce whether it is on. episode is the already formatted number of the next episode.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesShelfTitle": "Series",
+  "@seriesShelfTitle": {
+    "description": "Heading of the shelf of a creator's series on their profile, above their videos."
+  },
+  "seriesShelfSeeAll": "See all",
+  "@seriesShelfSeeAll": {
+    "description": "Link at the end of the heading of the series shelf on a creator's profile that opens every series they made on its own screen."
+  },
+  "seriesShelfProgress": "Up to Ep {episode} of {total}",
+  "@seriesShelfProgress": {
+    "description": "Under a series on a creator's profile: the furthest episode the viewer watched and how many episodes the series has, such as 'Up to Ep 4 of 12'. episode and total are already formatted numbers; Ep abbreviates Episode.",
+    "placeholders": {
+      "episode": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesShelfEmpty": "No series yet",
+  "@seriesShelfEmpty": {
+    "description": "Shown on the screen of every series a creator made when they have made none."
   },
   "videoSeriesNotCreated": "Couldn't create your series. Check your connection and try again.",
   "@videoSeriesNotCreated": {
@@ -4035,6 +4192,14 @@
   },
   "reportReasonSpam": "Spam or Unwanted Content",
   "reportReasonSpamSubtitle": "Unwanted or repetitive content",
+  "reportReasonImpersonation": "Impersonation",
+  "reportReasonImpersonationSubtitle": "Pretending to be someone else",
+  "@reportReasonImpersonation": {
+    "description": "Report reason for an account pretending to be another person."
+  },
+  "@reportReasonImpersonationSubtitle": {
+    "description": "Explanation of the impersonation report reason."
+  },
   "reportReasonHarassment": "Harassment, Bullying, or Threats",
   "reportReasonHarassmentSubtitle": "Harmful and unwanted replies or mentions",
   "reportReasonViolence": "Violent or Extremist Content",
@@ -7553,6 +7718,14 @@
   "@videoEditorEffectTimeWarp": {
     "description": "Name of a video effect: each band of the picture, from top to bottom, comes from a slightly earlier moment, so moving people bend and stretch."
   },
+  "videoEditorEffectCloneTrail": "Clone Trail",
+  "@videoEditorEffectCloneTrail": {
+    "description": "Name of a video effect: solid copies of whatever moves follow it a moment apart, so a person walking leaves a row of clones of themselves behind. Keep it short."
+  },
+  "videoEditorEffectTapeRewind": "Tape Rewind",
+  "@videoEditorEffectTapeRewind": {
+    "description": "Name of a video effect: the picture runs backwards fast with the wobble and the rolling lines of an old video tape being rewound. Keep it short."
+  },
   "videoEditorEffectDatamosh": "Datamosh",
   "@videoEditorEffectDatamosh": {
     "description": "Name of a video effect imitating broken video compression ('datamosh', a glitch-art technique): instead of the picture being refreshed, parts of an earlier moment are dragged along with the movement, so the picture smears into what comes next. Keep it short; the English term is often kept as is, like Glitch."
@@ -8195,7 +8368,7 @@
   },
   "videoEditorEffectsTimeReplaced": "One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.",
   "@videoEditorEffectsTimeReplaced": {
-    "description": "Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime."
+    "description": "Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp, clone trail, tape rewind) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime."
   },
   "videoEditorEffectsTimeNotDuplicated": "One Time effect or Datamosh at a time. Two together would look different once exported.",
   "@videoEditorEffectsTimeNotDuplicated": {
@@ -8215,7 +8388,39 @@
   },
   "videoEditorEffectsOnBeatNoSound": "Add music or turn a clip's sound on",
   "@videoEditorEffectsOnBeatNoSound": {
-    "description": "Shown under the 'On the beat' switch when nothing in the video makes a sound: no music was added and every clip is muted."
+    "description": "Shown under the 'On the beat' switch, and under the 'Follow the sound' choices, when nothing in the video makes a sound: no music was added and every clip is muted."
+  },
+  "videoEditorEffectsFollowSound": "Follow the sound",
+  "@videoEditorEffectsFollowSound": {
+    "description": "Label over the choices in the video effects editor's settings that make the picked effect grow and shrink with how loud the video's sound is: off, all of it, or only its bass, mids or highs. Keep it short."
+  },
+  "videoEditorEffectsFollowSoundOff": "Off",
+  "@videoEditorEffectsFollowSoundOff": {
+    "description": "Choice under 'Follow the sound': the effect keeps its strength and ignores the sound. One short word."
+  },
+  "videoEditorEffectsFollowSoundWhole": "All",
+  "@videoEditorEffectsFollowSoundWhole": {
+    "description": "Choice under 'Follow the sound': the effect follows how loud everything in the video's sound is. One short word."
+  },
+  "videoEditorEffectsFollowSoundBass": "Bass",
+  "@videoEditorEffectsFollowSoundBass": {
+    "description": "Choice under 'Follow the sound': the effect follows only the low sounds, kick drums and bass lines. One short word, as audio equalizers name it."
+  },
+  "videoEditorEffectsFollowSoundMids": "Mids",
+  "@videoEditorEffectsFollowSoundMids": {
+    "description": "Choice under 'Follow the sound': the effect follows only the middle sounds, voices, guitars and snares. One short word, as audio equalizers name it."
+  },
+  "videoEditorEffectsFollowSoundHighs": "Highs",
+  "@videoEditorEffectsFollowSoundHighs": {
+    "description": "Choice under 'Follow the sound': the effect follows only the high sounds, hi-hats and cymbals. One short word, as audio equalizers name it."
+  },
+  "videoEditorEffectsFollowSoundListening": "Listening to the sound…",
+  "@videoEditorEffectsFollowSoundListening": {
+    "description": "Shown under the 'Follow the sound' choices while the app reads how loud the video's sound is."
+  },
+  "videoEditorEffectsFollowSoundFailed": "Couldn't read the sound, so the effect stays steady",
+  "@videoEditorEffectsFollowSoundFailed": {
+    "description": "Shown under the 'Follow the sound' choices when the video's sound could not be read: the effect then shows at its full strength all the time."
   },
   "videoEditorEffectSettingsOpen": "Effect settings",
   "@videoEditorEffectSettingsOpen": {
@@ -9229,11 +9434,11 @@
   },
   "videoEditorShapeMaskLabel": "Shape mask",
   "@videoEditorShapeMaskLabel": {
-    "description": "Caption of the button in the timeline controls of a clip, or of a layer (text, sticker, drawing or a clip detached onto the canvas), and title of the screen it opens, where the item is shown only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside \"Color mask\" (videoEditorChromaKeyLabel), which hides a color instead: translate \"mask\" the same way that key does. Keep it short — it sits under a 52dp icon."
+    "description": "Caption of the button in the timeline controls of a clip, of a layer (text, sticker, drawing or a clip detached onto the canvas) or of a video effect, and title of the screen it opens, where the item is shown, or the effect applied, only inside a shape (circle, rectangle, heart) or faded out through a soft straight edge. Named to sit beside \"Color mask\" (videoEditorChromaKeyLabel), which hides a color instead: translate \"mask\" the same way that key does. Keep it short — it sits under a 52dp icon."
   },
   "videoEditorShapeMaskSemanticLabel": "Show the selected item inside a shape",
   "@videoEditorShapeMaskSemanticLabel": {
-    "description": "Accessibility label for the Shape mask button in the timeline controls of a clip or a layer."
+    "description": "Accessibility label for the Shape mask button in the timeline controls of a clip, a layer or a video effect."
   },
   "videoEditorShapeMaskHint": "Drag to move the shape. Pinch to resize or turn it, or drag a handle to stretch it.",
   "@videoEditorShapeMaskHint": {
@@ -11787,6 +11992,18 @@
       }
     }
   },
+  "badgeAwardToProfileAction": "Award",
+  "@badgeAwardToProfileAction": {
+    "description": "Button on one badge row that awards that badge to the person whose profile the viewer came from."
+  },
+  "badgeAwardToProfileAwarded": "Awarded",
+  "@badgeAwardToProfileAwarded": {
+    "description": "Disabled button on a badge row when that person already holds the badge from the viewer."
+  },
+  "badgeAwardToProfileSuccess": "Badge awarded",
+  "@badgeAwardToProfileSuccess": {
+    "description": "Snackbar shown after a badge was awarded to one person from their profile."
+  },
   "profileBadgeAwardedBy": "Awarded by",
   "profileBadgeRecipients": "Recipients",
   "profileBadgeMoreRecipients": "+{count} more",
@@ -12563,105 +12780,173 @@
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
   },
-  "settingsStorageCacheSectionTitle": "Cached media",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
+  "settingsStorageUsedByDivine": "Used by Divine",
+  "@settingsStorageUsedByDivine": {
+    "description": "Caption above the total amount of phone storage the app uses, on the Storage settings screen."
   },
-  "settingsStorageCacheDescription": "Cached feed videos, thumbnails and temporary renders. Clearing them is safe — they're re-downloaded or regenerated when needed.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
+  "settingsStorageCacheLegend": "Cache",
+  "@settingsStorageCacheLegend": {
+    "description": "Legend label for the part of the storage bar that Free up space can clear: cached videos, thumbnails and leftover files."
+  },
+  "settingsStorageOtherLegend": "Other apps and system",
+  "@settingsStorageOtherLegend": {
+    "description": "Legend label for the part of the storage bar the rest of the phone uses: other apps and the operating system."
+  },
+  "settingsStorageFreeLegend": "Free space",
+  "@settingsStorageFreeLegend": {
+    "description": "Legend label for the empty part of the storage bar: the phone's free storage space."
+  },
+  "settingsStorageFreeUpSpace": "Free up space",
+  "@settingsStorageFreeUpSpace": {
+    "description": "Name of the action that clears the cache and leftover files. Shown on the button while nothing is measured yet or there is nothing to free, and in settings search."
+  },
+  "settingsStorageFreeUpButton": "Free up {size}",
+  "@settingsStorageFreeUpButton": {
+    "description": "Button that clears the cache and leftover files. {size} is how much it frees, like 2.3 GB.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageFreeUpHint": "Your clips and drafts stay.",
+  "@settingsStorageFreeUpHint": {
+    "description": "Reassurance under the Free up button that the user's own content is not touched."
+  },
+  "settingsStorageFreeUpConfirmTitle": "Free up {size}?",
+  "@settingsStorageFreeUpConfirmTitle": {
+    "description": "Title of the confirmation before freeing up space. {size} is how much it frees.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageFreeUpConfirmMessage": "This removes cached videos, thumbnails and files no clip or draft uses anymore. Your clips and drafts stay.",
+  "@settingsStorageFreeUpConfirmMessage": {
+    "description": "Body of the confirmation before freeing up space."
+  },
+  "settingsStorageFreeUpConfirmAction": "Free up",
+  "@settingsStorageFreeUpConfirmAction": {
+    "description": "Confirm button in the Free up space confirmation."
+  },
+  "settingsStorageFreedUp": "Freed up {size}",
+  "@settingsStorageFreedUp": {
+    "description": "Snackbar after freeing up space. {size} is how much was freed.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageVideoCacheTitle": "Video cache",
+  "@settingsStorageVideoCacheTitle": {
+    "description": "Row and screen title for the setting that limits how much space downloaded feed videos may use."
+  },
+  "settingsStorageVideoCacheDescription": "Videos you watch are kept for a while so they start right away next time.",
+  "@settingsStorageVideoCacheDescription": {
+    "description": "Short explanation at the top of the Video cache screen."
+  },
+  "settingsStorageVideoCacheAutomatic": "Automatic, up to {size}",
+  "@settingsStorageVideoCacheAutomatic": {
+    "description": "Subtitle of the Video cache row when the size is chosen automatically. {size} is the current limit.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageVideoCacheFixed": "Up to {size}",
+  "@settingsStorageVideoCacheFixed": {
+    "description": "Subtitle of the Video cache row when the user picked a fixed limit. {size} is that limit.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "2.3 GB"
+      }
+    }
+  },
+  "settingsStorageFixProblemsTitle": "Fix problems",
+  "@settingsStorageFixProblemsTitle": {
+    "description": "Row and screen title for the troubleshooting tools: checking the clip library and resetting app data."
+  },
+  "settingsStorageFixProblemsSubtitle": "Check your clips or reset app data",
+  "@settingsStorageFixProblemsSubtitle": {
+    "description": "Subtitle of the Fix problems row on the Storage screen."
+  },
+  "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} clip can't be played} other{{count} clips can't be played}}",
+  "@settingsStorageBrokenClipsTitle": {
+    "description": "Warning row title when clips in the library have lost their video file.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageBrokenClipsSubtitle": "The video file is missing. Tap to remove.",
+  "@settingsStorageBrokenClipsSubtitle": {
+    "description": "Subtitle of the warning row for clips that lost their video file. Tapping the row offers to remove them."
+  },
+  "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} recording isn't in your library} other{{count} recordings aren't in your library}}",
+  "@settingsStorageUnclaimedRecordingsTitle": {
+    "description": "Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} in use. Tap to delete.",
+  "@settingsStorageUnclaimedRecordingsSubtitle": {
+    "description": "Subtitle of that row: how much space the recordings take up, and that tapping deletes them.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "120 MB"
+      }
+    }
+  },
+  "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{Delete {count} recording?} other{Delete {count} recordings?}}",
+  "@settingsStorageRemoveRecordingsConfirmTitle": {
+    "description": "Title of the confirmation sheet before deleting the camera recordings no clip or draft uses.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{No clip or draft uses this recording, but it's still your video. Deleting it frees up {size}. This can't be undone.} other{No clip or draft uses these recordings, but they're still your videos. Deleting them frees up {size}. This can't be undone.}}",
+  "@settingsStorageRemoveRecordingsConfirmMessage": {
+    "description": "Body of that confirmation sheet. Says the recordings are still the user's videos, how much space deleting them frees, and that it is permanent.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String",
+        "example": "120 MB"
+      }
+    }
+  },
+  "settingsStorageRecordingsRemoved": "Recordings deleted",
+  "@settingsStorageRecordingsRemoved": {
+    "description": "Accessibility announcement after the recordings no clip or draft uses are deleted."
+  },
+  "settingsStorageChecking": "Checking…",
+  "@settingsStorageChecking": {
+    "description": "Shown while the clip library is being checked."
   },
   "settingsStorageMeasuring": "Measuring…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size} in use",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk a Storage section currently uses. Rendered once under 'Cached media' and once under 'Your clips and drafts'.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "Clear cache",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "Clear cached media?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "This frees up {size}. Your clip library is not affected.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "Clear",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "Cache cleared",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "Your clips and drafts",
   "@settingsStorageContentSectionTitle": {
-    "description": "Section header on the Storage screen for the user's own recordings, drafts and sounds — the content the app cannot re-create."
-  },
-  "settingsStorageContentDescription": "Recordings, drafts and sounds you made. Clearing the cache never touches these — delete clips from your library to free up space here.",
-  "@settingsStorageContentDescription": {
-    "description": "Explains what the 'Your clips and drafts' size covers and how to reduce it."
-  },
-  "settingsStorageNoOrphanedFiles": "No leftover files",
-  "@settingsStorageNoOrphanedFiles": {
-    "description": "Shown when every media file on disk is still used by a clip, draft or upload."
-  },
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} leftover file, {size}} other{{count} leftover files, {size}}}",
-  "@settingsStorageOrphanedFilesFound": {
-    "description": "How many media files no clip, draft or upload uses anymore, and how much space they take. Example: '3 leftover files, 120 MB'.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String",
-        "example": "120 MB"
-      }
-    }
-  },
-  "settingsStorageRemoveOrphanedButton": "Remove leftover files",
-  "@settingsStorageRemoveOrphanedButton": {
-    "description": "Button that deletes the media files no clip, draft or upload uses anymore."
-  },
-  "settingsStorageRemoveOrphanedConfirmTitle": "Remove leftover files?",
-  "@settingsStorageRemoveOrphanedConfirmTitle": {
-    "description": "Title of the confirmation sheet before deleting leftover media files."
-  },
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{This deletes {count} file that no clip, draft or upload uses anymore, freeing up {size}. It can't be undone.} other{This deletes {count} files that no clip, draft or upload uses anymore, freeing up {size}. This can't be undone.}}",
-  "@settingsStorageRemoveOrphanedConfirmMessage": {
-    "description": "Body of the confirmation sheet before deleting leftover media files. Explains what is deleted, how much space it frees, and that it is permanent.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String",
-        "example": "120 MB"
-      }
-    }
-  },
-  "settingsStorageOrphanedFilesRemoved": "Leftover files removed",
-  "@settingsStorageOrphanedFilesRemoved": {
-    "description": "Accessibility announcement after the leftover media files are deleted."
-  },
-  "settingsStorageLibrarySectionTitle": "Clip library",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
+    "description": "Legend label on the Storage screen's bar for the user's own recordings, drafts and sounds — the content the app cannot re-create, including recordings no clip uses."
   },
   "settingsStorageLibraryDescription": "Check for broken clips whose video file is missing.",
   "@settingsStorageLibraryDescription": {
@@ -12674,19 +12959,6 @@
   "settingsStorageLibraryHealthy": "No broken clips found",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "Broken clips found: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "Remove broken clips",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "Broken clips removed",
   "@settingsStorageBrokenClipsRemoved": {
@@ -12734,10 +13006,6 @@
   "settingsStorageRemoveBrokenConfirmTitle": "Remove broken clips?",
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
-  },
-  "settingsStorageRepairSectionTitle": "Repair install",
-  "@settingsStorageRepairSectionTitle": {
-    "description": "Section header for the last-resort local-data reset on the Storage screen."
   },
   "settingsStorageRepairDescription": "If the app keeps crashing or acting strange, resetting its local data usually fixes it. Your clips and drafts stay.",
   "@settingsStorageRepairDescription": {
@@ -12996,7 +13264,7 @@
   },
   "supporterAutoRenewNoticeAppStore": "Plans renew automatically at the price shown until you cancel. Cancel anytime in your App Store subscription settings, at least 24 hours before the next renewal.",
   "@supporterAutoRenewNoticeAppStore": {
-    "description": "Auto-renewal disclosure shown under the supporter plan buttons on iOS. Store policy requires telling people the plan renews until cancelled and where to cancel; App Review rejects in-app text that names Google Play."
+    "description": "Auto-renewal disclosure shown under the supporter plan buttons on iOS and macOS. Store policy requires telling people the plan renews until cancelled and where to cancel; App Review rejects in-app text that names Google Play."
   },
   "supporterAutoRenewNoticeGooglePlay": "Plans renew automatically at the price shown until you cancel. Cancel anytime in your Google Play subscription settings, at least 24 hours before the next renewal.",
   "@supporterAutoRenewNoticeGooglePlay": {
@@ -16031,5 +16299,195 @@
   "settingsSearchAppearanceKeywords": "theme dark mode light mode colors",
   "@settingsSearchAppearanceKeywords": {
     "description": "Search-only synonyms for Appearance. Translate likely words people type for themes and dark/light modes; never display this list as a sentence."
+  },
+  "libraryBackupTitle": "Library backup",
+  "@libraryBackupTitle": {
+    "description": "Title of the library backup screen, and of its section on the Storage settings screen. The backup holds every clip and draft in one encrypted file."
+  },
+  "settingsStorageBackupDescription": "Move your clips and drafts to another device. Their content credentials go with them.",
+  "@settingsStorageBackupDescription": {
+    "description": "Explains the library backup section on the Storage settings screen. 'Content credentials' is the C2PA provenance record of a clip; use the same term as videoMetadataC2paMissingTitle."
+  },
+  "settingsStorageBackupButton": "Back up or restore",
+  "@settingsStorageBackupButton": {
+    "description": "Button on the Storage settings screen that opens the library backup screen."
+  },
+  "libraryBackupIntro": "Save your clips and drafts to one file, then restore it on another device. Content credentials stay with your clips.",
+  "@libraryBackupIntro": {
+    "description": "Intro on the library backup screen. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle."
+  },
+  "libraryBackupEncryptionNote": "The file is encrypted. Only your account can open it.",
+  "@libraryBackupEncryptionNote": {
+    "description": "Shown under the intro: the backup file is encrypted to the signed-in account."
+  },
+  "libraryBackupBackUpButton": "Back up library",
+  "@libraryBackupBackUpButton": {
+    "description": "Starts writing a backup of every clip and draft to a file the user picks."
+  },
+  "libraryBackupRestoreButton": "Restore from backup",
+  "@libraryBackupRestoreButton": {
+    "description": "Starts restoring clips and drafts from a backup file the user picks."
+  },
+  "libraryBackupPreparing": "Getting your library ready…",
+  "@libraryBackupPreparing": {
+    "description": "Status while the app gathers what goes into the backup."
+  },
+  "libraryBackupWriting": "Saving backup…",
+  "@libraryBackupWriting": {
+    "description": "Status while the backup file is written."
+  },
+  "libraryBackupReading": "Opening backup…",
+  "@libraryBackupReading": {
+    "description": "Status while the picked backup file is opened and its key unlocked."
+  },
+  "libraryBackupRestoring": "Restoring library…",
+  "@libraryBackupRestoring": {
+    "description": "Status while clips and drafts are read from the backup."
+  },
+  "libraryBackupProgress": "{done} of {total}",
+  "@libraryBackupProgress": {
+    "description": "Progress under the status, for example '120 MB of 1.4 GB'.",
+    "placeholders": {
+      "done": {
+        "type": "String",
+        "example": "120 MB"
+      },
+      "total": {
+        "type": "String",
+        "example": "1.4 GB"
+      }
+    }
+  },
+  "libraryBackupKeepOpen": "Keep Divine open until it's done.",
+  "@libraryBackupKeepOpen": {
+    "description": "Shown while a backup or restore runs: leaving the app can pause it."
+  },
+  "libraryBackupSavedTitle": "Backup saved",
+  "@libraryBackupSavedTitle": {
+    "description": "Shown when the backup file was saved."
+  },
+  "libraryBackupRestoredTitle": "Library restored",
+  "@libraryBackupRestoredTitle": {
+    "description": "Shown when a restore finished."
+  },
+  "libraryBackupSizeLabel": "Size",
+  "@libraryBackupSizeLabel": {
+    "description": "Label beside the size of the saved backup file."
+  },
+  "libraryBackupLeftOutTitle": "Some clips stay out",
+  "@libraryBackupLeftOutTitle": {
+    "description": "Title above the clips a library backup leaves out because they lack content credentials (C2PA) or their footage."
+  },
+  "libraryBackupLeftOutIntro": "A backup only holds clips with content credentials, and drafts whose clips all have them, so everything it brings back is still proven to be shot with Divine. These can't go in:",
+  "@libraryBackupLeftOutIntro": {
+    "description": "Explains why clips are left out of a library backup; the list of those clips follows. 'Content credentials' is the C2PA provenance record; use the same term as videoMetadataC2paMissingTitle."
+  },
+  "libraryBackupLeftOutLabel": "Clips left out",
+  "@libraryBackupLeftOutLabel": {
+    "description": "Label beside the number of clips a library backup left out."
+  },
+  "libraryBackupBackUpRestButton": "Back up the rest",
+  "@libraryBackupBackUpRestButton": {
+    "description": "Continues the library backup without the clips listed as left out."
+  },
+  "libraryBackupNothingLeft": "Nothing can go into a backup yet.",
+  "@libraryBackupNothingLeft": {
+    "description": "Shown instead of the continue button when no clip and no draft can go into a library backup."
+  },
+  "libraryBackupLeftOutMissingFootage": "Its video file is no longer on this device.",
+  "@libraryBackupLeftOutMissingFootage": {
+    "description": "Why one clip is left out of a library backup: its video file is gone from the device."
+  },
+  "libraryBackupLeftOutSigningUnavailable": "Its content credentials couldn't be added just now, maybe because you're offline. Back up again later to include it.",
+  "@libraryBackupLeftOutSigningUnavailable": {
+    "description": "Why one clip is left out of a library backup: adding its content credentials failed for now, for example offline."
+  },
+  "libraryBackupLeftOutSigningUnsupported": "This version of Divine can't add content credentials.",
+  "@libraryBackupLeftOutSigningUnsupported": {
+    "description": "Why one clip is left out of a library backup: this build of the app cannot sign clips."
+  },
+  "libraryBackupLeftOutStopMotion": "Stop-motion clips are made from photos, which can't carry content credentials.",
+  "@libraryBackupLeftOutStopMotion": {
+    "description": "Why one clip is left out of a library backup: stop-motion clips are made from photos without content credentials."
+  },
+  "libraryBackupLeftOutNoProof": "It has no content credentials, and Divine can't add them afterwards.",
+  "@libraryBackupLeftOutNoProof": {
+    "description": "Why one clip is left out of a library backup: it has no content credentials and none can be added, for example footage the app did not record."
+  },
+  "libraryBackupLeftOutNotVerified": "Its content credentials don't confirm it was shot with Divine.",
+  "@libraryBackupLeftOutNotVerified": {
+    "description": "Why one clip is left out of a library backup: its credentials do not prove it was shot with Divine, for example because the file changed."
+  },
+  "libraryBackupLeftOutDraftsLabel": "Drafts left out",
+  "@libraryBackupLeftOutDraftsLabel": {
+    "description": "Label beside the number of drafts a library backup left out because one of their clips cannot go in."
+  },
+  "libraryBackupLeftOutDraftMissingFootage": "One of its clips is no longer on this device.",
+  "@libraryBackupLeftOutDraftMissingFootage": {
+    "description": "Why one draft is left out of a library backup: the video file of one of its clips is gone from the device."
+  },
+  "libraryBackupLeftOutDraftSigningUnavailable": "Content credentials couldn't be added to one of its clips just now, maybe because you're offline. Back up again later to include it.",
+  "@libraryBackupLeftOutDraftSigningUnavailable": {
+    "description": "Why one draft is left out of a library backup: adding content credentials to one of its clips failed for now, for example offline."
+  },
+  "libraryBackupLeftOutDraftNoProof": "One of its clips has no content credentials, and Divine can't add them afterwards.",
+  "@libraryBackupLeftOutDraftNoProof": {
+    "description": "Why one draft is left out of a library backup: one of its clips has no content credentials and none can be added."
+  },
+  "libraryBackupLeftOutDraftNotVerified": "The content credentials of one of its clips don't confirm it was shot with Divine.",
+  "@libraryBackupLeftOutDraftNotVerified": {
+    "description": "Why one draft is left out of a library backup: the credentials of one of its clips do not prove it was shot with Divine."
+  },
+  "libraryBackupAlreadyHereLabel": "Already on this device",
+  "@libraryBackupAlreadyHereLabel": {
+    "description": "Label beside the number of clips and drafts a restore left out because this device already has them."
+  },
+  "libraryBackupUnreadableLabel": "Skipped, couldn't be read",
+  "@libraryBackupUnreadableLabel": {
+    "description": "Label beside the number of clips and drafts a restore left out because their record in the backup could not be read."
+  },
+  "libraryBackupUnprovenLabel": "Skipped, no valid content credentials",
+  "@libraryBackupUnprovenLabel": {
+    "description": "Label beside the number of clips and drafts a restore left out because their videos carry no valid content credentials, so the backup could have been changed after it was made."
+  },
+  "libraryBackupDoneButton": "Done",
+  "@libraryBackupDoneButton": {
+    "description": "Closes the result of a backup or restore and returns to the start of the screen."
+  },
+  "libraryBackupUnavailable": "Your account isn't ready yet. Try again in a moment.",
+  "@libraryBackupUnavailable": {
+    "description": "Shown on the library backup screen while the signed-in account cannot yet lock or unlock a backup."
+  },
+  "libraryBackupNothingToBackUp": "There's nothing to back up yet.",
+  "@libraryBackupNothingToBackUp": {
+    "description": "Shown when the user starts a backup but has no clips or drafts."
+  },
+  "libraryBackupSignerFailed": "Couldn't reach your account's key. Check your connection and try again.",
+  "@libraryBackupSignerFailed": {
+    "description": "Shown when the account's signer could not lock or unlock the backup key, for example a remote signer that is offline."
+  },
+  "libraryBackupCheckUnavailable": "Couldn't check the content credentials. Connect to the internet and try again.",
+  "@libraryBackupCheckUnavailable": {
+    "description": "Shown when a restore stopped because the app could not check the content credentials of the backup's videos, usually because it is offline. Nothing unchecked was restored; online, the same file can be restored again."
+  },
+  "libraryBackupWrongAccount": "This backup belongs to another account. Sign in with that account to restore it.",
+  "@libraryBackupWrongAccount": {
+    "description": "Shown when the picked backup was made by another account."
+  },
+  "libraryBackupNotABackup": "This file isn't a Divine backup.",
+  "@libraryBackupNotABackup": {
+    "description": "Shown when the picked file is not a Divine backup."
+  },
+  "libraryBackupNewerVersion": "This backup is from a newer version of Divine. Update the app and try again.",
+  "@libraryBackupNewerVersion": {
+    "description": "Shown when the backup was written by a newer app version with a format this version cannot read."
+  },
+  "libraryBackupDamaged": "This backup is damaged. Nothing was restored.",
+  "@libraryBackupDamaged": {
+    "description": "Shown when the backup file is damaged or was changed. Nothing is added to the library in that case."
+  },
+  "libraryBackupStorageFailed": "Couldn't read or write the file. Check there's enough space and try again.",
+  "@libraryBackupStorageFailed": {
+    "description": "Shown when reading or writing the backup file failed, for example because the device is full."
   }
 }

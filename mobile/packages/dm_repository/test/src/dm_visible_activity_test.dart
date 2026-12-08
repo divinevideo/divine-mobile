@@ -512,6 +512,7 @@ void main() {
 
           when(
             () => messageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),
@@ -570,6 +571,7 @@ void main() {
           // A group publishes the sender's one copy after its members (#11531).
           when(
             () => messageService.publishSelfWrap(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               targetRelays: any(named: 'targetRelays'),
               prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -586,6 +588,7 @@ void main() {
           var seededConcurrentWinner = false;
           when(
             () => messageService.sendRumor(
+              sessionRefusal: any(named: 'sessionRefusal'),
               rumorEvent: any(named: 'rumorEvent'),
               recipientPubkey: any(named: 'recipientPubkey'),
               targetRelays: any(named: 'targetRelays'),

@@ -1549,6 +1549,67 @@ void main() {
         },
       );
 
+      test(
+        'reopening recreates a missing dm_push_ticket_handoffs table',
+        () async {
+          final freshColumns = await _collectTableInfo(
+            database,
+            'dm_push_ticket_handoffs',
+          );
+          await database.customStatement(
+            'DROP TABLE dm_push_ticket_handoffs',
+          );
+
+          await database.close();
+          database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+
+          expect(
+            await _collectTableInfo(database, 'dm_push_ticket_handoffs'),
+            equals(freshColumns),
+          );
+          await database.dmPushTicketsDao.markHandoffCapable(
+            ownerPubkey: testPubkey,
+            peerPubkey: 'd' * 64,
+            capableAt: 100,
+          );
+          expect(
+            await database.dmPushTicketsDao.handoffsFor(testPubkey),
+            hasLength(1),
+          );
+        },
+      );
+
+      test('reopening recreates a missing dm_notify_requests table', () async {
+        final freshColumns = await _collectTableInfo(
+          database,
+          'dm_notify_requests',
+        );
+        await database.customStatement('DROP TABLE dm_notify_requests');
+
+        await database.close();
+        database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+
+        expect(
+          await _collectTableInfo(database, 'dm_notify_requests'),
+          equals(freshColumns),
+        );
+        await database.dmNotifyRequestsDao.keep(
+          ownerPubkey: testPubkey,
+          wrapId: 'repaired-wrap-id',
+          outgoingId: null,
+          requestBody: 'body',
+          proofJson: 'proof',
+          expiresAt: 1 << 40,
+        );
+        expect(
+          await database.dmNotifyRequestsDao.find(
+            testPubkey,
+            'repaired-wrap-id',
+          ),
+          isNotNull,
+        );
+      });
+
       test('schema parity — processed_gift_wraps fresh-install matches runtime '
           'CREATE-IF-NOT-EXISTS path', () async {
         final freshColumns = await _collectTableInfo(

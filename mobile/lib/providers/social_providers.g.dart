@@ -562,7 +562,7 @@ final class UserDataCleanupServiceProvider
 }
 
 String _$userDataCleanupServiceHash() =>
-    r'ea4fee50ee25a7192b5b3ec406137cf94f72ebfb';
+    r'4441d71ae1135abdef54a36952ab8882984a6db3';
 
 /// Hashtag service depends on Video event service
 

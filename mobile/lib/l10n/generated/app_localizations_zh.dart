@@ -671,6 +671,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '给 $displayName 颁发徽章';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '把 $displayName 加入列表';
   }
@@ -2075,6 +2080,93 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return '第 $episode 集';
   }
+
+  @override
+  String get seriesStripLabel => '剧集';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '第 $episode 集，已看';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '第 $episode 集，正在播放';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '第 $episode 集，还没看';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '第 $episode 集，新';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '第 $episode 集，无法播放';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted 集',
+      one: '$formatted 集',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => '系列页面';
+
+  @override
+  String get seriesSheetPlaying => '正在播放';
+
+  @override
+  String get seriesStripShowAllEpisodes => '显示全部剧集';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return '直接从第 $episode 集看？';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '从第 $first 集开始';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '第 $episode 集上线时通知我';
+  }
+
+  @override
+  String get seriesShelfTitle => '系列';
+
+  @override
+  String get seriesShelfSeeAll => '查看全部';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '已看到第 $episode 集，共 $total 集';
+  }
+
+  @override
+  String get seriesShelfEmpty => '还没有系列';
 
   @override
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
@@ -5147,6 +5239,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => '不受欢迎或重复的内容';
+
+  @override
+  String get reportReasonImpersonation => '冒充他人';
+
+  @override
+  String get reportReasonImpersonationSubtitle => '假装是其他人';
 
   @override
   String get reportReasonHarassment => '骚扰、霸凌或威胁';
@@ -9319,6 +9417,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '时空扭曲';
 
   @override
+  String get videoEditorEffectCloneTrail => '分身拖影';
+
+  @override
+  String get videoEditorEffectTapeRewind => '倒带';
+
+  @override
   String get videoEditorEffectDatamosh => '数据融化';
 
   @override
@@ -9805,6 +9909,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectsOnBeatNoSound => '添加音乐或打开某个片段的声音';
+
+  @override
+  String get videoEditorEffectsFollowSound => '随声音变化';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => '关闭';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => '全部';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => '低音';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => '中音';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => '高音';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => '正在分析声音…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed => '无法读取声音，效果将保持不变';
 
   @override
   String get videoEditorEffectSettingsOpen => '效果设置';
@@ -13238,6 +13366,15 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => '颁发';
+
+  @override
+  String get badgeAwardToProfileAwarded => '已颁发';
+
+  @override
+  String get badgeAwardToProfileSuccess => '徽章已颁发';
+
+  @override
   String get profileBadgeAwardedBy => '颁发者';
 
   @override
@@ -14321,80 +14458,112 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStorageTitle => '存储';
 
   @override
-  String get settingsStorageCacheSectionTitle => '缓存的媒体';
+  String get settingsStorageUsedByDivine => 'Divine 已使用';
 
   @override
-  String get settingsStorageCacheDescription =>
-      '缓存的信息流视频、缩略图和临时渲染文件。清除它们很安全——需要时会重新下载或生成。';
+  String get settingsStorageCacheLegend => '缓存';
+
+  @override
+  String get settingsStorageOtherLegend => '其他应用和系统';
+
+  @override
+  String get settingsStorageFreeLegend => '可用空间';
+
+  @override
+  String get settingsStorageFreeUpSpace => '释放空间';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '释放 $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => '你的片段和草稿会保留。';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '释放 $size？';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      '这会删除缓存的视频、缩略图，以及不再被任何片段或草稿使用的文件。你的片段和草稿会保留。';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => '释放';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '已释放 $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => '视频缓存';
+
+  @override
+  String get settingsStorageVideoCacheDescription => '你看过的视频会保存一段时间，下次可以立即播放。';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return '自动，最多 $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return '最多 $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => '解决问题';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle => '检查片段或重置应用数据';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count 个片段无法播放';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle => '视频文件丢失。点按即可移除。';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count 条录像不在你的片段库中';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '已用 $size。点按即可删除。';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '删除 $count 条录像？';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '没有片段或草稿在用这些录像，但它们仍是你的视频。删除后可腾出 $size。此操作无法撤销。',
+      one: '没有片段或草稿在用这条录像，但它仍是你的视频。删除后可腾出 $size。此操作无法撤销。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => '录像已删除';
+
+  @override
+  String get settingsStorageChecking => '正在检查…';
 
   @override
   String get settingsStorageMeasuring => '正在计算…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '已用 $size';
-  }
-
-  @override
-  String get settingsStorageClearButton => '清除缓存';
-
-  @override
-  String get settingsStorageClearConfirmTitle => '清除缓存的媒体？';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return '这能释放 $size。你的片段库不受影响。';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => '清除';
-
-  @override
-  String get settingsStorageCleared => '缓存已清除';
-
-  @override
   String get settingsStorageContentSectionTitle => '你的片段和草稿';
-
-  @override
-  String get settingsStorageContentDescription =>
-      '你制作的录像、草稿和声音。清除缓存从不会动它们——想在这里腾出空间，就从片段库里删除片段。';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => '没有残留文件';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个残留文件，$size',
-      one: '$count 个残留文件，$size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => '移除残留文件';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => '移除残留文件？';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '这会删除 $count 个已不被任何片段、草稿或上传使用的文件，释放 $size。无法撤销。',
-      one: '这会删除 $count 个已不被任何片段、草稿或上传使用的文件，释放 $size。无法撤销。',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => '残留文件已移除';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => '片段库';
 
   @override
   String get settingsStorageLibraryDescription => '检查视频文件丢失的损坏片段。';
@@ -14404,14 +14573,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => '没有发现损坏片段';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return '发现损坏片段：$count 个';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => '移除损坏片段';
 
   @override
   String get settingsStorageBrokenClipsRemoved => '损坏片段已移除';
@@ -14443,9 +14604,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => '移除损坏片段？';
-
-  @override
-  String get settingsStorageRepairSectionTitle => '修复安装';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -17185,4 +17343,147 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => '主题 深色模式 浅色模式 颜色';
+
+  @override
+  String get libraryBackupTitle => '素材库备份';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      '把你的片段和草稿转移到另一台设备，内容凭证也会一起带过去。';
+
+  @override
+  String get settingsStorageBackupButton => '备份或恢复';
+
+  @override
+  String get libraryBackupIntro =>
+      '把你的片段和草稿保存到一个文件里，然后在另一台设备上恢复。内容凭证会保留在你的片段上。';
+
+  @override
+  String get libraryBackupEncryptionNote => '文件已加密，只有你的账号能打开。';
+
+  @override
+  String get libraryBackupBackUpButton => '备份素材库';
+
+  @override
+  String get libraryBackupRestoreButton => '从备份恢复';
+
+  @override
+  String get libraryBackupPreparing => '正在准备你的素材库…';
+
+  @override
+  String get libraryBackupWriting => '正在保存备份…';
+
+  @override
+  String get libraryBackupReading => '正在打开备份…';
+
+  @override
+  String get libraryBackupRestoring => '正在恢复素材库…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => '完成前请保持 Divine 打开。';
+
+  @override
+  String get libraryBackupSavedTitle => '备份已保存';
+
+  @override
+  String get libraryBackupRestoredTitle => '素材库已恢复';
+
+  @override
+  String get libraryBackupSizeLabel => '大小';
+
+  @override
+  String get libraryBackupLeftOutTitle => '部分片段不会备份';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      '备份只包含带内容凭证的片段，以及所有片段都带凭证的草稿，这样恢复的一切仍能证明是用 Divine 拍摄的。以下内容无法加入：';
+
+  @override
+  String get libraryBackupLeftOutLabel => '未包含的片段';
+
+  @override
+  String get libraryBackupBackUpRestButton => '备份其余内容';
+
+  @override
+  String get libraryBackupNothingLeft => '目前还没有可以加入备份的内容。';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage => '它的视频文件已不在这台设备上。';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      '暂时无法添加内容凭证，可能是因为你处于离线状态。稍后再备份一次即可加入。';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported => '此版本的 Divine 无法添加内容凭证。';
+
+  @override
+  String get libraryBackupLeftOutStopMotion => '定格动画片段由照片组成，照片无法附带内容凭证。';
+
+  @override
+  String get libraryBackupLeftOutNoProof => '它没有内容凭证，Divine 也无法事后添加。';
+
+  @override
+  String get libraryBackupLeftOutNotVerified => '它的内容凭证无法确认是用 Divine 拍摄的。';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => '未包含的草稿';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage => '它的一个片段已不在这台设备上。';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      '暂时无法为它的一个片段添加内容凭证，可能是因为你处于离线状态。稍后再备份一次即可加入。';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof => '它的一个片段没有内容凭证，Divine 也无法事后添加。';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      '它的一个片段的内容凭证无法确认是用 Divine 拍摄的。';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => '已在这台设备上';
+
+  @override
+  String get libraryBackupUnreadableLabel => '已跳过（无法读取）';
+
+  @override
+  String get libraryBackupUnprovenLabel => '已跳过（没有有效的内容凭证）';
+
+  @override
+  String get libraryBackupDoneButton => '完成';
+
+  @override
+  String get libraryBackupUnavailable => '你的账号还没准备好，请稍后再试。';
+
+  @override
+  String get libraryBackupNothingToBackUp => '还没有可以备份的内容。';
+
+  @override
+  String get libraryBackupSignerFailed => '无法访问你账号的密钥。请检查网络连接后再试。';
+
+  @override
+  String get libraryBackupCheckUnavailable => '无法检查内容凭证。请连接网络后再试。';
+
+  @override
+  String get libraryBackupWrongAccount => '这个备份属于另一个账号。请用那个账号登录后再恢复。';
+
+  @override
+  String get libraryBackupNotABackup => '这个文件不是 Divine 备份。';
+
+  @override
+  String get libraryBackupNewerVersion => '这个备份来自更新版本的 Divine。请更新应用后再试。';
+
+  @override
+  String get libraryBackupDamaged => '这个备份已损坏，没有恢复任何内容。';
+
+  @override
+  String get libraryBackupStorageFailed => '无法读取或写入文件。请确认存储空间足够后再试。';
 }

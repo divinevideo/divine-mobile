@@ -706,6 +706,8 @@ void main() {
           l10n.videoEditorEffectMotionOnly,
           l10n.videoEditorEffectStutter,
           l10n.videoEditorEffectTimeWarp,
+          l10n.videoEditorEffectCloneTrail,
+          l10n.videoEditorEffectTapeRewind,
           l10n.videoEditorEffectDatamosh,
           l10n.videoEditorEffectPixelSort,
           l10n.videoEditorEffectEightBit,
@@ -1168,6 +1170,44 @@ void main() {
         isA<ShaderTile>()
             .having((tile) => tile.asset, 'asset', 'shaders/datamosh.frag')
             .having((tile) => tile.values.single, 'shift', greaterThan(0)),
+      );
+    });
+
+    // The clone trail tile's subject stands at 72% of the width, and its
+    // oldest clone six times the default five frames behind it.
+    test('walks six clones of the clone trail tile across the thumbnail, '
+        'all of them inside it, at the default spacing', () {
+      const type = EditorEffectType.cloneTrail;
+      final tile = shaderTileOf(type)!;
+      final [copies, shift, spacing] = tile.values;
+
+      expect(tile.asset, 'shaders/clone_trail.frag');
+      expect(copies, 6);
+      expect(
+        spacing,
+        effectSettingDefaultOf<double>(
+          type,
+          EffectSettingKeys.spacing,
+          fallback: -1,
+        ),
+      );
+      expect(shift, greaterThan(0));
+      expect(0.72 - copies * 5 * spacing * shift, greaterThan(0));
+    });
+
+    // The native TapeRewindSweep gives frame 1 of a window noise pattern 1
+    // and half the burst of the jump back.
+    test('draws the tape rewind tile a frame after it starts, with that '
+        "frame's noise and burst", () {
+      expect(
+        shaderTileOf(EditorEffectType.tapeRewind),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/tape_rewind.frag')
+            .having((tile) => tile.values, 'values', [
+              closeTo(1 / 30, 1e-9),
+              1.0,
+              0.5,
+            ]),
       );
     });
 

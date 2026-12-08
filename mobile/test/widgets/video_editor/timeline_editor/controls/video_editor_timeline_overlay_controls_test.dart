@@ -3419,6 +3419,84 @@ void main() {
           expect(effects.last.id, isNot('effect-1'));
         });
 
+        TimelineActionButton shapeMaskButton(WidgetTester tester) =>
+            tester.widget<TimelineActionButton>(
+              find.ancestor(
+                of: find.text(l10n.videoEditorShapeMaskLabel),
+                matching: find.byType(TimelineActionButton),
+              ),
+            );
+
+        const mask = pve.LayerShapeMask(
+          shape: pve.LayerShapeMaskShape.heart,
+          keyframes: [
+            pve.LayerShapeMaskKeyframe(
+              time: Duration(seconds: 3),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+
+        testWidgets(
+          'offers a shape mask, highlighted once the effect has one',
+          (
+            tester,
+          ) async {
+            when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+
+            await tester.pumpWidget(
+              buildWithEditor(item, mockEditor, mainBloc),
+            );
+            expect(
+              shapeMaskButton(tester).type,
+              TimelineActionButtonType.secondary,
+            );
+
+            when(() => mockStateManager.activeMeta).thenReturn({
+              VideoEditorConstants.effectsStateHistoryKey: [
+                glitch.withShapeMask(mask).toMap(),
+              ],
+            });
+            await tester.pumpWidget(
+              buildWithEditor(item.copyWith(), mockEditor, mainBloc),
+            );
+            expect(
+              shapeMaskButton(tester).type,
+              TimelineActionButtonType.primary,
+            );
+          },
+        );
+
+        testWidgets('split keeps the shape mask moving on the same frames', (
+          tester,
+        ) async {
+          when(() => mockStateManager.activeMeta).thenReturn({
+            VideoEditorConstants.effectsStateHistoryKey: [
+              glitch.withShapeMask(mask).toMap(),
+            ],
+          });
+          when(() => mainBloc.state).thenReturn(
+            const VideoEditorMainState(currentPosition: Duration(seconds: 3)),
+          );
+
+          await tester.pumpWidget(buildWithEditor(item, mockEditor, mainBloc));
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoEditorSplitSelectedClipSemanticLabel,
+            ),
+          );
+          await tester.pump();
+
+          // The keyframe sits at 4 s on the timeline: 3 s into the head, which
+          // starts at 1 s, and 1 s into the tail, which starts at 3 s.
+          expect(
+            committedEffects().map(
+              (e) => e.shapeMask!.keyframes.single.time,
+            ),
+            [const Duration(seconds: 3), const Duration(seconds: 1)],
+          );
+        });
+
         testWidgets('split keeps the fade in on the head and the fade out on '
             'the tail', (tester) async {
           final faded = glitch.withFades(

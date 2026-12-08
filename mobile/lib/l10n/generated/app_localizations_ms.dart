@@ -706,6 +706,11 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Berikan lencana kepada $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Tambah $displayName ke senarai';
   }
@@ -2210,6 +2215,93 @@ class AppLocalizationsMs extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Episod $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Episod';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episod $episode, sudah ditonton';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episod $episode, sedang dimainkan';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episod $episode, belum ditonton';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episod $episode, baharu';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episod $episode, tidak tersedia';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episod',
+      one: '$formatted episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Halaman siri';
+
+  @override
+  String get seriesSheetPlaying => 'Sedang dimainkan';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Tunjukkan semua episod';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Mula pada Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Mula dari Ep $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Dapatkan pemberitahuan apabila episod $episode keluar';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Siri';
+
+  @override
+  String get seriesShelfSeeAll => 'Lihat semua';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Sehingga Ep $episode daripada $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Belum ada siri';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5494,6 +5586,13 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get reportReasonSpamSubtitle =>
       'Kandungan tidak diingini atau berulang';
+
+  @override
+  String get reportReasonImpersonation => 'Penyamaran identiti';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Berpura-pura menjadi orang lain';
 
   @override
   String get reportReasonHarassment => 'Gangguan, Buli atau Ancaman';
@@ -9895,6 +9994,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Herotan Masa';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Jejak Klon';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Putar Balik Pita';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
@@ -10385,6 +10490,31 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Tambah muzik atau hidupkan bunyi klip';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Ikut bunyi';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Mati';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Semua';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bes';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Tengah';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Tinggi';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Mendengar bunyi…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Bunyi tidak dapat dibaca, jadi kesan kekal sama';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Tetapan kesan';
@@ -14040,6 +14170,15 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Berikan';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Sudah diberikan';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Lencana diberikan';
+
+  @override
   String get profileBadgeAwardedBy => 'Dianugerahkan oleh';
 
   @override
@@ -15194,83 +15333,117 @@ class AppLocalizationsMs extends AppLocalizations {
   String get settingsStorageTitle => 'Storan';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media cache';
+  String get settingsStorageUsedByDivine => 'Digunakan oleh Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Video suapan cache, lakaran kecil dan render sementara. Mengosongkannya adalah selamat — ia dimuat turun semula atau dijana semula apabila diperlukan.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Apl lain dan sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Ruang kosong';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Kosongkan ruang';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Kosongkan $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Klip dan draf anda kekal.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Kosongkan $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Ini memadam video cache, lakaran kecil dan fail yang tidak lagi digunakan oleh mana-mana klip atau draf. Klip dan draf anda kekal.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Kosongkan';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size dikosongkan';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Video yang anda tonton disimpan seketika supaya ia bermula serta-merta lain kali.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatik, sehingga $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Sehingga $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Selesaikan masalah';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Semak klip anda atau set semula data apl';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count klip tidak dapat dimainkan';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Fail video tiada. Ketik untuk mengalih keluar.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count rakaman tiada dalam pustaka anda';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size digunakan. Ketik untuk memadam.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return 'Padam $count rakaman?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Tiada klip atau draf yang menggunakan rakaman-rakaman ini, tetapi semuanya masih video anda. Memadamnya membebaskan $size. Ini tidak boleh dibuat asal.',
+      one:
+          'Tiada klip atau draf yang menggunakan rakaman ini, tetapi ia masih video anda. Memadamnya membebaskan $size. Ini tidak boleh dibuat asal.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Rakaman dipadam';
+
+  @override
+  String get settingsStorageChecking => 'Menyemak…';
 
   @override
   String get settingsStorageMeasuring => 'Mengukur…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size digunakan';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Kosongkan cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Kosongkan media cache?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Ini mengosongkan $size. Pustaka klip anda tidak terjejas.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Kosongkan';
-
-  @override
-  String get settingsStorageCleared => 'Cache dikosongkan';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Klip dan draf anda';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Rakaman, draf dan bunyi yang anda buat. Mengosongkan cache tidak pernah menyentuhnya — padam klip daripada pustaka anda untuk membebaskan ruang di sini.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Tiada fail tertinggal';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count fail tertinggal, $size',
-      one: '$count fail tertinggal, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Buang fail tertinggal';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Buang fail tertinggal?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Ini memadam $count fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan $size. Tidak boleh dibuat asal.',
-      one:
-          'Ini memadam $count fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan $size. Tidak boleh dibuat asal.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Fail tertinggal dibuang';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Pustaka klip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15281,14 +15454,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Tiada klip rosak ditemui';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Klip rosak ditemui: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Alih keluar klip rosak';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Klip rosak dialih keluar';
@@ -15323,9 +15488,6 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Alih keluar klip rosak?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Baiki pemasangan';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18225,4 +18387,166 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema mod gelap mod cerah warna';
+
+  @override
+  String get libraryBackupTitle => 'Sandaran pustaka';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Pindahkan klip dan draf anda ke peranti lain. Kelayakan kandungannya turut dibawa.';
+
+  @override
+  String get settingsStorageBackupButton => 'Sandarkan atau pulihkan';
+
+  @override
+  String get libraryBackupIntro =>
+      'Simpan klip dan draf anda dalam satu fail, kemudian pulihkannya pada peranti lain. Kelayakan kandungan kekal bersama klip anda.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Fail ini disulitkan. Hanya akaun anda yang boleh membukanya.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Sandarkan pustaka';
+
+  @override
+  String get libraryBackupRestoreButton => 'Pulihkan daripada sandaran';
+
+  @override
+  String get libraryBackupPreparing => 'Menyediakan pustaka anda…';
+
+  @override
+  String get libraryBackupWriting => 'Menyimpan sandaran…';
+
+  @override
+  String get libraryBackupReading => 'Membuka sandaran…';
+
+  @override
+  String get libraryBackupRestoring => 'Memulihkan pustaka…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done daripada $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Biarkan Divine terbuka sehingga selesai.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Sandaran disimpan';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Pustaka dipulihkan';
+
+  @override
+  String get libraryBackupSizeLabel => 'Saiz';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Sesetengah klip tidak disertakan';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Sandaran hanya menyimpan klip yang mempunyai kelayakan kandungan dan draf yang semua klipnya mempunyainya, supaya semua yang dipulihkan masih terbukti dirakam dengan Divine. Ini tidak boleh dimasukkan:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Klip yang ditinggalkan';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Sandarkan selebihnya';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Belum ada apa-apa yang boleh dimasukkan ke dalam sandaran.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Fail videonya sudah tiada pada peranti ini.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Kelayakan kandungannya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Versi Divine ini tidak dapat menambah kelayakan kandungan.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Klip stop-motion dibuat daripada foto, dan foto tidak boleh membawa kelayakan kandungan.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Klip ini tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Kelayakan kandungannya tidak mengesahkan bahawa klip ini dirakam dengan Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Draf yang ditinggalkan';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Salah satu klipnya sudah tiada pada peranti ini.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Kelayakan kandungan untuk salah satu klipnya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Salah satu klipnya tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Kelayakan kandungan salah satu klipnya tidak mengesahkan bahawa klip itu dirakam dengan Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Sudah ada pada peranti ini';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Dilangkau, tidak dapat dibaca';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Dilangkau, tiada kelayakan kandungan yang sah';
+
+  @override
+  String get libraryBackupDoneButton => 'Selesai';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Akaun anda belum sedia. Cuba lagi sebentar nanti.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'Belum ada apa-apa untuk disandarkan.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Kunci akaun anda tidak dapat dicapai. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Kelayakan kandungan tidak dapat disemak. Sambung ke internet dan cuba lagi.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Sandaran ini milik akaun lain. Log masuk dengan akaun itu untuk memulihkannya.';
+
+  @override
+  String get libraryBackupNotABackup => 'Fail ini bukan sandaran Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Sandaran ini rosak. Tiada apa-apa dipulihkan.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.';
 }

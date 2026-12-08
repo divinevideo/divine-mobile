@@ -727,6 +727,11 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Dela ut en badge till $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Lägg till $displayName i en lista';
   }
@@ -2228,6 +2233,93 @@ class AppLocalizationsSv extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Avsnitt $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Avsnitt';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Avsnitt $episode, sett';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Avsnitt $episode, spelas';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Avsnitt $episode, inte sett än';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Avsnitt $episode, nytt';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Avsnitt $episode, inte tillgängligt';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted avsnitt',
+      one: '$formatted avsnitt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seriesida';
+
+  @override
+  String get seriesSheetPlaying => 'Spelas';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Visa alla avsnitt';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Hoppar du in i avsnitt $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Börja från avsnitt $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Få en avisering när avsnitt $episode kommer';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serier';
+
+  @override
+  String get seriesShelfSeeAll => 'Visa alla';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Till avsnitt $episode av $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Inga serier än';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5493,6 +5585,13 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'Oönskat eller repetitivt innehåll';
+
+  @override
+  String get reportReasonImpersonation => 'Utger sig för någon annan';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Utger sig för att vara någon annan';
 
   @override
   String get reportReasonHarassment => 'Trakasserier, mobbning eller hot';
@@ -9893,6 +9992,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Tidsförvrängning';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Klonspår';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Bandspolning';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
@@ -10383,6 +10488,31 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Lägg till musik eller slå på ljudet i ett klipp';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Följ ljudet';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Av';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Allt';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Mellanregister';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Diskant';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Lyssnar på ljudet…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Ljudet gick inte att läsa, så effekten ligger kvar som den är';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Effektinställningar';
@@ -14048,6 +14178,15 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Dela ut';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Utdelad';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Badge utdelad';
+
+  @override
   String get profileBadgeAwardedBy => 'Utdelad av';
 
   @override
@@ -15217,84 +15356,135 @@ class AppLocalizationsSv extends AppLocalizations {
   String get settingsStorageTitle => 'Lagring';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Cachad media';
+  String get settingsStorageUsedByDivine => 'Används av Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Cachade flödesvideor, miniatyrer och tillfälliga renderingar. Att rensa dem är säkert – de laddas ner eller skapas igen vid behov.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Andra appar och system';
+
+  @override
+  String get settingsStorageFreeLegend => 'Ledigt utrymme';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Frigör utrymme';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Frigör $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Dina klipp och utkast finns kvar.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Frigöra $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Det här tar bort cachade videor, miniatyrer och filer som inget klipp eller utkast använder längre. Dina klipp och utkast finns kvar.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Frigör';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size frigjort';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Videocache';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Videor du tittar på sparas en stund så att de startar direkt nästa gång.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatiskt, upp till $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Upp till $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Åtgärda problem';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Kontrollera dina klipp eller återställ appdata';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count klipp kan inte spelas upp',
+      one: '$count klipp kan inte spelas upp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Videofilen saknas. Tryck för att ta bort.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count inspelningar finns inte i ditt bibliotek',
+      one: '$count inspelning finns inte i ditt bibliotek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size används. Tryck för att radera.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Radera $count inspelningar?',
+      one: 'Radera $count inspelning?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Inget klipp eller utkast använder de här inspelningarna, men de är fortfarande dina videor. Att radera dem frigör $size. Det går inte att ångra.',
+      one:
+          'Inget klipp eller utkast använder den här inspelningen, men den är fortfarande din video. Att radera den frigör $size. Det går inte att ångra.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Inspelningar raderade';
+
+  @override
+  String get settingsStorageChecking => 'Kontrollerar…';
 
   @override
   String get settingsStorageMeasuring => 'Beräknar…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size används';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Rensa cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Rensa cachad media?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Detta frigör $size. Ditt klippbibliotek påverkas inte.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Rensa';
-
-  @override
-  String get settingsStorageCleared => 'Cache rensad';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Dina klipp och utkast';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Inspelningar, utkast och ljud du har skapat. Att rensa cachen rör dem aldrig – radera klipp från ditt bibliotek för att frigöra plats här.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Inga kvarlämnade filer';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count kvarlämnade filer, $size',
-      one: '$count kvarlämnad fil, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Ta bort kvarlämnade filer';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Ta bort kvarlämnade filer?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Det raderar $count filer som inget klipp, utkast eller ingen uppladdning använder längre och frigör $size. Det går inte att ångra.',
-      one:
-          'Det raderar $count fil som inget klipp, utkast eller ingen uppladdning använder längre och frigör $size. Det går inte att ångra.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Kvarlämnade filer borttagna';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Klippbibliotek';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15305,14 +15495,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Inga trasiga klipp hittades';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Trasiga klipp hittade: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Ta bort trasiga klipp';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Trasiga klipp borttagna';
@@ -15347,9 +15529,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Ta bort trasiga klipp?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Reparera installationen';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18246,4 +18425,167 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema mörkt läge ljust läge färger';
+
+  @override
+  String get libraryBackupTitle => 'Säkerhetskopia av biblioteket';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Flytta dina klipp och utkast till en annan enhet. Deras innehållsuppgifter följer med.';
+
+  @override
+  String get settingsStorageBackupButton => 'Säkerhetskopiera eller återställ';
+
+  @override
+  String get libraryBackupIntro =>
+      'Spara dina klipp och utkast i en fil och återställ den på en annan enhet. Innehållsuppgifterna stannar kvar hos dina klipp.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Filen är krypterad. Bara ditt konto kan öppna den.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Säkerhetskopiera biblioteket';
+
+  @override
+  String get libraryBackupRestoreButton => 'Återställ från säkerhetskopia';
+
+  @override
+  String get libraryBackupPreparing => 'Förbereder ditt bibliotek…';
+
+  @override
+  String get libraryBackupWriting => 'Sparar säkerhetskopian…';
+
+  @override
+  String get libraryBackupReading => 'Öppnar säkerhetskopian…';
+
+  @override
+  String get libraryBackupRestoring => 'Återställer biblioteket…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done av $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Håll Divine öppen tills det är klart.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Säkerhetskopian sparades';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Biblioteket återställdes';
+
+  @override
+  String get libraryBackupSizeLabel => 'Storlek';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Några klipp lämnas utanför';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'En säkerhetskopia innehåller bara klipp med innehållsuppgifter och utkast där alla klipp har dem, så att allt den återställer fortfarande visar att det spelats in med Divine. De här kan inte komma med:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Utelämnade klipp';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Säkerhetskopiera resten';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Inget kan komma med i en säkerhetskopia än.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Dess videofil finns inte längre på den här enheten.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Dess innehållsuppgifter kunde inte läggas till just nu, kanske för att du är offline. Säkerhetskopiera igen senare för att ta med det.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Den här versionen av Divine kan inte lägga till innehållsuppgifter.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stop motion-klipp består av foton, och de kan inte bära innehållsuppgifter.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Det saknar innehållsuppgifter, och Divine kan inte lägga till dem i efterhand.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Dess innehållsuppgifter bekräftar inte att det spelats in med Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Utelämnade utkast';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Ett av dess klipp finns inte längre på den här enheten.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Innehållsuppgifter kunde inte läggas till i ett av dess klipp just nu, kanske för att du är offline. Säkerhetskopiera igen senare för att ta med det.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Ett av dess klipp saknar innehållsuppgifter, och Divine kan inte lägga till dem i efterhand.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Innehållsuppgifterna i ett av dess klipp bekräftar inte att det spelats in med Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Finns redan på den här enheten';
+
+  @override
+  String get libraryBackupUnreadableLabel =>
+      'Hoppades över, gick inte att läsa';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Hoppades över, saknar giltiga innehållsuppgifter';
+
+  @override
+  String get libraryBackupDoneButton => 'Klar';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Ditt konto är inte redo än. Försök igen om en stund.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'Det finns inget att säkerhetskopiera än.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Det gick inte att nå ditt kontos nyckel. Kontrollera anslutningen och försök igen.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Det gick inte att kontrollera innehållsuppgifterna. Anslut till internet och försök igen.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Den här säkerhetskopian hör till ett annat konto. Logga in med det kontot för att återställa den.';
+
+  @override
+  String get libraryBackupNotABackup =>
+      'Den här filen är ingen säkerhetskopia från Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Den här säkerhetskopian kommer från en nyare version av Divine. Uppdatera appen och försök igen.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Den här säkerhetskopian är skadad. Inget återställdes.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen.';
 }

@@ -1,6 +1,8 @@
 // ABOUTME: Tests for the Nostr private-key patterns and redactNostrPrivateKeys
 // ABOUTME: that the log sink and the export sanitizer share (#10385).
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -69,6 +71,132 @@ void main() {
       const text = 'Router redirect: location=/home/0';
 
       expect(redactNostrPrivateKeys(text), same(text));
+    });
+  });
+
+  group('redactDmPushTickets', () {
+    final ticket = 'ab' * 32;
+    final pubkey = 'cd' * 32;
+
+    test('removes a ticket in rumor JSON and keeps the other tags', () {
+      final json = '[["p","$pubkey"],["dm_push_ticket","$ticket"]]';
+
+      final redacted = redactDmPushTickets(json);
+
+      expect(redacted, isNot(contains(ticket)));
+      expect(redacted, contains(pubkey));
+      expect(redacted, contains('"dm_push_ticket","[REDACTED]"'));
+    });
+
+    test('removes a ticket escaped inside a database error parameter', () {
+      final parameters =
+          r'parameters: x, [[\"dm_push_ticket\",\"' + ticket + r'\"]]';
+
+      expect(redactDmPushTickets(parameters), isNot(contains(ticket)));
+    });
+
+    test('removes a ticket whose JSON was escaped twice', () {
+      // A rumor JSON string inside a JSON-encoded error inside a quoted
+      // database parameter: the separator grows to `\\\",\\\"`.
+      final twice = jsonEncode(
+        jsonEncode(
+          jsonEncode([
+            ['dm_push_ticket', ticket],
+          ]),
+        ),
+      );
+      expect(twice, contains(ticket));
+
+      expect(redactDmPushTickets(twice), isNot(contains(ticket)));
+    });
+
+    test("removes a ticket in a Dart list's toString", () {
+      final tags = [
+        ['p', pubkey],
+        ['dm_push_ticket', ticket],
+      ];
+
+      final redacted = redactDmPushTickets('$tags');
+
+      expect(redacted, isNot(contains(ticket)));
+      expect(redacted, contains(pubkey));
+    });
+
+    test('leaves a 64-hex value without the tag whole', () {
+      final text = 'event $ticket from $pubkey';
+
+      expect(redactDmPushTickets(text), same(text));
+    });
+
+    test('removes the ticket from a DM alert request body and keeps its '
+        'wrap id', () {
+      final wrapId = 'ef' * 32;
+      final body = '{"wrapId":"$wrapId","ticket":"$ticket"}';
+
+      expect(
+        redactDmPushTickets(body),
+        '{"wrapId":"$wrapId","ticket":"[REDACTED]"}',
+      );
+    });
+
+    test("removes the ticket from a signing request's notify object, spaced "
+        'or escaped', () {
+      final plain = jsonEncode({
+        'notify': {
+          'url': 'https://relay.example/api/dm/notify',
+          'ticket': ticket,
+        },
+      });
+      final spaced = '{"notify": {"url": "x", "ticket" : "$ticket"}}';
+      final once = jsonEncode(plain);
+      final twice = jsonEncode(once);
+      expect(once, contains(r'\"ticket\":\"'));
+
+      for (final text in [plain, spaced, once, twice]) {
+        expect(text, contains(ticket));
+        expect(
+          redactDmPushTickets(text),
+          isNot(contains(ticket)),
+          reason: text,
+        );
+      }
+    });
+
+    test("removes the ticket from a database row's and companion's "
+        'toString, and keeps the other fields', () {
+      final peer = 'd' * 64;
+      final row =
+          'DmPushTicketRow(ownerPubkey: ${'a' * 64}, peerPubkey: $peer, '
+          'direction: issued, ticket: $ticket, notifyUrl: null)';
+      final companion =
+          'DmPushTicketEntriesCompanion(peerPubkey: Value($peer), '
+          'ticket: Value($ticket))';
+
+      expect(redactDmPushTickets(row), isNot(contains(ticket)));
+      expect(redactDmPushTickets(row), contains(peer));
+      expect(redactDmPushTickets(companion), isNot(contains(ticket)));
+      expect(redactDmPushTickets(companion), contains('Value($peer)'));
+    });
+
+    test('leaves an event id under another key whole, even beside the word '
+        'ticket', () {
+      final eventId = '0f' * 32;
+      final text = '{"kind":"ticket","id":"$eventId"}';
+
+      expect(redactDmPushTickets(text), text);
+    });
+  });
+
+  group('redactLogSecrets', () {
+    test('removes both private keys and push tickets', () {
+      const nsec =
+          'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+      final ticket = '12' * 32;
+
+      final redacted = redactLogSecrets('$nsec ["dm_push_ticket","$ticket"]');
+
+      expect(redacted, isNot(contains('nsec1')));
+      expect(redacted, isNot(contains(ticket)));
     });
   });
 }

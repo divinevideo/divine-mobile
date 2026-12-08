@@ -195,15 +195,24 @@ void main() {
       await tester.pumpWidget(buildSubject());
       await tester.pumpAndSettle();
 
+      for (final reason in contentReportReasons) {
+        expect(find.text(l10n.reportReasonTitle(reason)), findsOneWidget);
+      }
+    });
+
+    testWidgets('does not offer impersonation on a video report', (
+      tester,
+    ) async {
+      await setLargeSurface(tester);
+
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
       expect(find.text(l10n.reportReasonSpam), findsOneWidget);
-      expect(find.text(l10n.reportReasonHarassment), findsOneWidget);
-      expect(find.text(l10n.reportReasonViolence), findsOneWidget);
-      expect(find.text(l10n.reportReasonSexualContent), findsOneWidget);
-      expect(find.text(l10n.reportReasonCopyright), findsOneWidget);
-      expect(find.text(l10n.reportReasonFalseInfo), findsOneWidget);
-      expect(find.text(l10n.reportReasonCsam), findsOneWidget);
-      expect(find.text(l10n.reportReasonAiGenerated), findsOneWidget);
-      expect(find.text(l10n.reportReasonOther), findsOneWidget);
+      expect(
+        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
+        findsNothing,
+      );
     });
 
     testWidgets('renders subtitle text for each reason', (tester) async {
@@ -229,8 +238,14 @@ void main() {
         reason: 'the note belongs to a reason, so none shows before one',
       );
 
-      const reasons = ContentFilterReason.values;
+      const reasons = contentReportReasons;
       for (final (index, reason) in reasons.indexed) {
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.reportReasonTitle(reason)),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.tap(find.text(l10n.reportReasonTitle(reason)));
         await tester.pumpAndSettle();
 
@@ -372,26 +387,6 @@ void main() {
         );
       },
     );
-
-    testWidgets('renders correct number of report reason options', (
-      tester,
-    ) async {
-      await setLargeSurface(tester);
-
-      await tester.pumpWidget(buildSubject());
-      await tester.pumpAndSettle();
-
-      // One card per ContentFilterReason value — each has a Semantics(button)
-      // wrapping it that we can count.
-      expect(
-        ContentFilterReason.values.length,
-        equals(11),
-        reason: 'Sanity-check: 11 report reasons defined',
-      );
-      // Verify all titles render by checking the last and first in the list.
-      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
-      expect(find.text(l10n.reportReasonOther), findsOneWidget);
-    });
   });
 
   group('$ReportContentDialog submission', () {
@@ -1091,6 +1086,12 @@ void main() {
     );
 
     Future<void> pick(WidgetTester tester, ContentFilterReason reason) async {
+      await scrollUntilTappable(
+        tester,
+        find.text(l10n.reportReasonTitle(reason)),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text(l10n.reportReasonTitle(reason)));
       await tester.pumpAndSettle();
     }
@@ -1131,7 +1132,7 @@ void main() {
       ),
     );
 
-    for (final reason in ContentFilterReason.values.where(
+    for (final reason in contentReportReasons.where(
       (reason) => reason != ContentFilterReason.other,
     )) {
       testWidgets('$reason with no note submits an empty note, not the '
@@ -1463,6 +1464,7 @@ void main() {
         expect(find.text(offered), findsOneWidget, reason: offered);
       }
       for (final withheld in [
+        l10n.reportReasonImpersonation,
         l10n.reportReasonCopyright,
         l10n.reportReasonAiGenerated,
         l10n.reportReasonUnderageUser,
@@ -2018,6 +2020,44 @@ void main() {
       await tester.tap(find.widgetWithText(DivineButton, l10n.reportSubmit));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('submits an impersonation report against the account', (
+      tester,
+    ) async {
+      await setLargeSurface(tester);
+      await tester.pumpWidget(buildUserReportSubject());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open Report'));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.reportReasonImpersonation), findsOneWidget);
+      expect(find.text(l10n.reportReasonImpersonationSubtitle), findsOneWidget);
+      await tester.tap(find.text(l10n.reportReasonImpersonation));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        'This account is pretending to be me.',
+      );
+      await tester.tap(find.widgetWithText(DivineButton, l10n.reportSubmit));
+      await tester.pumpAndSettle();
+
+      final captured = verify(
+        () => mockReportingService.reportUser(
+          userPubkey: testUserPubkey,
+          reason: captureAny(named: 'reason'),
+          details: 'This account is pretending to be me.',
+          moderationContent: any(named: 'moderationContent'),
+          moderationTags: captureAny(named: 'moderationTags'),
+        ),
+      ).captured;
+      expect(find.text(l10n.reportReceivedTitle), findsOneWidget);
+      expect(captured[0], ContentFilterReason.impersonation);
+      expect(captured[1], contains(equals(['report_type', 'impersonation'])));
+      expect(
+        captured[1],
+        contains(equals(['l', 'NS-impersonation', 'social.nos.ontology'])),
+      );
+    });
 
     testWidgets('DM omits sha256 even when a video was also supplied', (
       tester,
@@ -2613,6 +2653,18 @@ void main() {
       );
     });
 
+    testWidgets('a message report does not offer impersonation', (
+      tester,
+    ) async {
+      await openMessageReport(tester);
+
+      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
+      expect(
+        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
+        findsNothing,
+      );
+    });
+
     testWidgets('submitting without ticking sends neither a public event nor '
         'the message', (tester) async {
       await openMessageReport(tester);
@@ -2738,6 +2790,10 @@ void main() {
 
       expect(find.text(l10n.reportPrivateNotice), findsOneWidget);
       expect(includeMessage(), findsNothing);
+      expect(
+        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
+        findsOneWidget,
+      );
       await pickSpamAndSubmit(tester);
 
       expect(
@@ -2882,6 +2938,7 @@ void main() {
         expect(find.text(l10n.reportReasonUnderageUser), findsNothing);
         expect(find.text(l10n.reportReasonChildSafety), findsOneWidget);
         expect(find.text(l10n.reportReasonHarassment), findsOneWidget);
+        expect(find.text(l10n.reportReasonImpersonation), findsOneWidget);
       },
     );
 

@@ -771,6 +771,11 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Acordă o insignă pentru $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Adaugă $displayName la o listă';
   }
@@ -2287,6 +2292,94 @@ class AppLocalizationsRo extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Episodul $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Episoade';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episodul $episode, vizionat';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episodul $episode, în redare';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episodul $episode, nevizionat încă';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episodul $episode, nou';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episodul $episode, indisponibil';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted de episoade',
+      few: '$formatted episoade',
+      one: '$formatted episod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Pagina seriei';
+
+  @override
+  String get seriesSheetPlaying => 'Se redă';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Arată toate episoadele';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Începi cu episodul $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Începe cu ep. $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Primește o notificare când apare episodul $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serii';
+
+  @override
+  String get seriesShelfSeeAll => 'Vezi toate';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Până la ep. $episode din $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Încă nu există serii';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5648,6 +5741,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'Conținut nedorit sau repetitiv';
+
+  @override
+  String get reportReasonImpersonation => 'Uzurparea identității';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Se dă drept altcineva';
 
   @override
   String get reportReasonHarassment => 'Hărțuire, bullying sau amenințări';
@@ -10114,6 +10213,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Distorsiune temporală';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Dâră de clone';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Derulare casetă';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
@@ -10605,6 +10710,31 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Adaugă muzică sau pornește sunetul unui clip';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Urmează sunetul';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Dezactivat';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Tot';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Medii';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Înalte';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Se ascultă sunetul…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Sunetul nu a putut fi citit, așa că efectul rămâne la fel';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Setări efect';
@@ -14312,6 +14442,15 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Acordă';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Acordată';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Insignă acordată';
+
+  @override
   String get profileBadgeAwardedBy => 'Acordată de';
 
   @override
@@ -15505,87 +15644,140 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsStorageTitle => 'Stocare';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media din cache';
+  String get settingsStorageUsedByDivine => 'Folosit de Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Videoclipuri din feed, miniaturi și randări temporare din cache. Ștergerea lor este sigură – sunt descărcate sau regenerate din nou când e nevoie.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Alte aplicații și sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Spațiu liber';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Eliberează spațiu';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Eliberează $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Clipurile și schițele tale rămân.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Eliberezi $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Se șterg videoclipurile din cache, miniaturile și fișierele pe care nu le mai folosește niciun clip sau nicio schiță. Clipurile și schițele tale rămân.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Eliberează';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'S-au eliberat $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Videoclipurile pe care le vezi sunt păstrate o vreme ca să pornească imediat data viitoare.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automat, până la $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Până la $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Rezolvă probleme';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Verifică clipurile sau resetează datele aplicației';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de clipuri nu pot fi redate',
+      few: '$count clipuri nu pot fi redate',
+      one: '$count clip nu poate fi redat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Lipsește fișierul video. Atinge pentru a-l elimina.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de înregistrări nu sunt în biblioteca ta',
+      few: '$count înregistrări nu sunt în biblioteca ta',
+      one: '$count înregistrare nu e în biblioteca ta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size utilizați. Atinge pentru a șterge.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ștergi $count de înregistrări?',
+      few: 'Ștergi $count înregistrări?',
+      one: 'Ștergi $count înregistrare?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Niciun clip sau schiță nu folosește aceste înregistrări, dar sunt tot videoclipurile tale. Ștergerea eliberează $size. Nu poate fi anulată.',
+      few:
+          'Niciun clip sau schiță nu folosește aceste înregistrări, dar sunt tot videoclipurile tale. Ștergerea eliberează $size. Nu poate fi anulată.',
+      one:
+          'Niciun clip sau schiță nu folosește această înregistrare, dar e tot videoclipul tău. Ștergerea eliberează $size. Nu poate fi anulată.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Înregistrări șterse';
+
+  @override
+  String get settingsStorageChecking => 'Se verifică…';
 
   @override
   String get settingsStorageMeasuring => 'Se calculează…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size utilizați';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Golește cache-ul';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Golești media din cache?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Astfel eliberezi $size. Biblioteca ta de clipuri nu este afectată.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Golește';
-
-  @override
-  String get settingsStorageCleared => 'Cache golit';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Clipurile și schițele tale';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Înregistrări, schițe și sunete create de tine. Golirea cache-ului nu le atinge niciodată – șterge clipuri din bibliotecă pentru a elibera spațiu aici.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Niciun fișier rămas';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count de fișiere rămase, $size',
-      few: '$count fișiere rămase, $size',
-      one: '$count fișier rămas, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Elimină fișierele rămase';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Elimini fișierele rămase?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Se șterg $count de fișiere pe care niciun clip, schiță sau încărcare nu le mai folosește și se eliberează $size. Nu se poate anula.',
-      few:
-          'Se șterg $count fișiere pe care niciun clip, schiță sau încărcare nu le mai folosește și se eliberează $size. Nu se poate anula.',
-      one:
-          'Se șterge $count fișier pe care niciun clip, schiță sau încărcare nu îl mai folosește și se eliberează $size. Nu se poate anula.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Fișierele rămase au fost eliminate';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Bibliotecă de clipuri';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15597,15 +15789,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'Nu s-au găsit clipuri deteriorate';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Clipuri deteriorate găsite: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton =>
-      'Elimină clipurile deteriorate';
 
   @override
   String get settingsStorageBrokenClipsRemoved =>
@@ -15641,9 +15824,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Elimini clipurile deteriorate?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Repară instalarea';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18566,4 +18746,164 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'temă mod întunecat mod luminos culori';
+
+  @override
+  String get libraryBackupTitle => 'Copie de rezervă a bibliotecii';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Mută clipurile și ciornele pe alt dispozitiv. Acreditările de conținut merg cu ele.';
+
+  @override
+  String get settingsStorageBackupButton => 'Fă o copie sau restaurează';
+
+  @override
+  String get libraryBackupIntro =>
+      'Salvează clipurile și ciornele tale într-un singur fișier, apoi restaurează-l pe alt dispozitiv. Acreditările de conținut rămân cu clipurile tale.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Fișierul este criptat. Doar contul tău îl poate deschide.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Fă o copie a bibliotecii';
+
+  @override
+  String get libraryBackupRestoreButton => 'Restaurează dintr-o copie';
+
+  @override
+  String get libraryBackupPreparing => 'Îți pregătim biblioteca…';
+
+  @override
+  String get libraryBackupWriting => 'Se salvează copia…';
+
+  @override
+  String get libraryBackupReading => 'Se deschide copia…';
+
+  @override
+  String get libraryBackupRestoring => 'Se restaurează biblioteca…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done din $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Ține Divine deschis până se termină.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Copie salvată';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Bibliotecă restaurată';
+
+  @override
+  String get libraryBackupSizeLabel => 'Dimensiune';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Unele clipuri rămân pe dinafară';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'O copie de rezervă conține doar clipuri cu acreditări de conținut și ciorne ale căror clipuri le au toate, ca tot ce restaurează să dovedească în continuare că a fost filmat cu Divine. Acestea nu pot intra:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Clipuri lăsate deoparte';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Fă o copie a restului';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Încă nimic nu poate intra într-o copie.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Fișierul lui video nu mai este pe acest dispozitiv.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Acreditările lui de conținut nu au putut fi adăugate acum, poate pentru că ești offline. Fă din nou o copie mai târziu ca să-l incluzi.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Această versiune de Divine nu poate adăuga acreditări de conținut.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Clipurile stop-motion sunt făcute din fotografii, care nu pot purta acreditări de conținut.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Nu are acreditări de conținut, iar Divine nu le poate adăuga ulterior.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Acreditările lui de conținut nu confirmă că a fost filmat cu Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Ciorne lăsate deoparte';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Unul dintre clipurile ei nu mai este pe acest dispozitiv.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Acreditările de conținut ale unuia dintre clipurile ei nu au putut fi adăugate acum, poate pentru că ești offline. Fă din nou o copie mai târziu ca s-o incluzi.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Unul dintre clipurile ei nu are acreditări de conținut, iar Divine nu le poate adăuga ulterior.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Acreditările de conținut ale unuia dintre clipurile ei nu confirmă că a fost filmat cu Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Deja pe acest dispozitiv';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Sărite, nu au putut fi citite';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Sărite, fără acreditări de conținut valide';
+
+  @override
+  String get libraryBackupDoneButton => 'Gata';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Contul tău nu e încă pregătit. Încearcă din nou peste puțin timp.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Încă nu e nimic de salvat.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Cheia contului tău nu poate fi accesată. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Acreditările de conținut nu au putut fi verificate. Conectează-te la internet și încearcă din nou.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Această copie aparține altui cont. Conectează-te cu acel cont ca s-o restaurezi.';
+
+  @override
+  String get libraryBackupNotABackup => 'Acest fișier nu este o copie Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Această copie e dintr-o versiune mai nouă de Divine. Actualizează aplicația și încearcă din nou.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Această copie este deteriorată. Nu s-a restaurat nimic.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou.';
 }

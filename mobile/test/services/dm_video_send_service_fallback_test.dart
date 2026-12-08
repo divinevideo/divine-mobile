@@ -13,6 +13,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/dm_video_send_cancellation.dart';
 import 'package:openvine/services/dm_video_send_service.dart';
@@ -56,6 +57,8 @@ class _Repository extends Fake implements DmRepository {
     List<List<String>> extraTags = const [],
     int? createdAt,
     void Function(int createdAt)? onRumorCreatedAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
   }) async {
     publishedUrls.add(fileUrl);
     return NIP17SendResult.success(

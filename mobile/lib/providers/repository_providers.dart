@@ -15,7 +15,8 @@ import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:curation_repository/curation_repository.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, listEquals, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -33,7 +34,9 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -46,6 +49,7 @@ import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/followed_people_lists_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/profile_api_cache_provider.dart';
 import 'package:openvine/providers/profile_pins_signer_adapter.dart';
@@ -67,8 +71,10 @@ import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_default_signed_intent_store.dart';
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
 import 'package:openvine/services/curated_lists/curated_list_session_coordinator.dart';
+import 'package:openvine/services/dm_notify_http_client.dart';
 import 'package:openvine/services/hive_box_opener.dart';
 import 'package:openvine/services/immediate_completion_helper.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/notify_subscriptions_unfollow_cleanup.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/pending_action_service.dart';
@@ -305,12 +311,14 @@ FollowRepository followRepository(Ref ref) {
     isConnected: () => connectionStatus.isOnline,
     queueOfflineAction: pendingActionService != null
         ? ({required bool isFollow, required String pubkey}) async {
+            final type = isFollow
+                ? PendingActionType.follow
+                : PendingActionType.unfollow;
             await pendingActionService.queueAction(
-              type: isFollow
-                  ? PendingActionType.follow
-                  : PendingActionType.unfollow,
+              type: type,
               targetId: pubkey,
             );
+            return pendingActionService.hasPendingAction(pubkey, type);
           }
         : null,
   );
@@ -515,9 +523,9 @@ Future<void> curatedListThumbnailPolicyInitialized(Ref ref) async {
 /// Applies a service snapshot without retaining a retired account's rows.
 ///
 /// Policy changes keep this repository alive. A real account/client boundary
-/// can replace its dependencies before the service provider finishes rebuilding.
-/// Both immediate replay and loading/error transitions must exclude a retired
-/// service's cached data.
+/// can replace its dependencies before the service provider finishes
+/// rebuilding. Both immediate replay and loading/error transitions must exclude
+/// a retired service's cached data.
 @visibleForTesting
 void syncCuratedListRepositoryBridge(
   CuratedListRepository repository,
@@ -1183,6 +1191,163 @@ List<String> _cachedFollowingPubkeysForAccount(
   }
 }
 
+/// Private DM push tickets, shared by the DM repository, which attaches,
+/// stores and revokes them, and the push-preference publisher, which registers
+/// their hashes.
+///
+/// The block and mute source is the account's own DM-hidden set: it is `null`
+/// until the active account's lists are loaded, which keeps issuance and
+/// registration closed until then. Other people's lists do not remove a
+/// ticket. Following is known only for the signed-in account once its follow
+/// list loaded; before that nothing is revoked for an unfollow. A ticket is
+/// issued only while `FeatureFlag.dmPushTicketIssuance` is on, DM alerts are
+/// on and the account is not a confirmed protected minor. Handoffs read the same follow list, newest follow first,
+/// and whether each followed account follows back.
+final Provider<DmPushTickets> dmPushTicketsProvider = Provider<DmPushTickets>((
+  ref,
+) {
+  final db = ref.watch(databaseProvider);
+  // keepAlive and built only from SharedPreferences.
+  final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+  final publishBaseUrl = ref.watch(
+    currentEnvironmentProvider.select((env) => env.eventPublishBaseUrl),
+  );
+  bool isSignedIn(String owner) => _isSignedInAs(ref, owner);
+
+  return DmPushTickets(
+    restricted: (owner) =>
+        !isSignedIn(owner) || ref.read(isDmRestrictedProvider),
+    captureIssuanceConsent: (owner) {
+      if (!isSignedIn(owner)) return () => false;
+      final prefs = ref.read(notificationPreferencesServiceProvider);
+      final revision = prefs.dmTicketConsentRevision;
+      return () =>
+          _dmTicketIssuanceEnabled(ref, owner, publishBaseUrl) &&
+          identical(prefs, ref.read(notificationPreferencesServiceProvider)) &&
+          prefs.dmTicketConsentRevision == revision &&
+          prefs.dmTicketConsentCurrent(owner);
+    },
+    notifyUrl: Uri.parse('$publishBaseUrl$dmNotifyPath'),
+    dao: db.dmPushTicketsDao,
+    conversationsDao: db.conversationsDao,
+    outgoingDmsDao: db.outgoingDmsDao,
+    hiddenRevocationsManaged: true,
+    hiddenRevision: () => blocklist.dmHiddenRevision,
+    hiddenPeers: (owner) => blocklist
+        .dmHiddenPubkeysForAccount(owner)
+        ?.map((key) => key.toLowerCase())
+        .toSet(),
+    hiddenChanges: blocklist.stateStream,
+    // Issuing and handing over read the loaded list as it stands.
+    follows: (owner, peer) {
+      if (!isSignedIn(owner)) return null;
+      final follows = ref.read(followRepositoryProvider);
+      if (!follows.isInitialized) return null;
+      return follows.followingPubkeys.any((key) => key.toLowerCase() == peer);
+    },
+    // Revoking for an absence reads it only once a relay settled it and no
+    // follow or unfollow of the account's own is in flight: an absence from a
+    // truncated or optimistic list would revoke a ticket for good on every
+    // device. Unknown until then, and the check waits. A committed unfollow
+    // revokes without asking (see _watchPushTickets).
+    settledFollows: (owner, peer) {
+      if (!isSignedIn(owner)) return null;
+      final follows = ref.read(followRepositoryProvider);
+      if (!_isSettledFollowList(follows)) return null;
+      return follows.followingPubkeys.any((key) => key.toLowerCase() == peer);
+    },
+    followedPeers: (owner) {
+      if (!isSignedIn(owner)) return null;
+      final follows = ref.read(followRepositoryProvider);
+      if (!follows.isInitialized) return null;
+      // A follow is appended, so the newest is last.
+      return [
+        for (final key in follows.followingPubkeys.reversed)
+          (
+            pubkey: key.toLowerCase(),
+            mutual: follows.relationshipTo(key) == FollowRelationship.mutual,
+          ),
+      ];
+    },
+    mayIssue: (owner) =>
+        _mayIssueDmPushTickets(ref, owner, publishBaseUrl: publishBaseUrl),
+  );
+});
+
+/// Whether [owner] is the account signed in now; `false` once [ref] is
+/// disposed.
+bool _isSignedInAs(Ref ref, String owner) =>
+    ref.mounted &&
+    ref.read(nostrSessionProvider).signedInPubkey?.toLowerCase() == owner;
+
+bool _dmTicketIssuanceEnabled(Ref ref, String owner, String publishBaseUrl) {
+  if (!_isSignedInAs(ref, owner)) return false;
+  final flags = ref.read(featureFlagServiceProvider);
+  return flags.isLoaded &&
+      flags.isEnabled(FeatureFlag.dmPushTicketIssuance) &&
+      !ref.read(isDmRestrictedProvider) &&
+      ref.read(currentEnvironmentProvider).eventPublishBaseUrl ==
+          publishBaseUrl;
+}
+
+/// Whether [owner] may issue DM push tickets now: signed in, the issuance
+/// switch loaded and on, not a confirmed protected minor, DM alerts on, and
+/// the environment still the one whose endpoint [publishBaseUrl] names.
+Future<bool> _mayIssueDmPushTickets(
+  Ref ref,
+  String owner, {
+  required String publishBaseUrl,
+}) async {
+  // The kill switch: off, no ticket is issued or attached to a message.
+  // Not loaded yet counts as off; a ticket can go with the next message.
+  if (!_dmTicketIssuanceEnabled(ref, owner, publishBaseUrl)) return false;
+  final preferences = await ref
+      .read(notificationPreferencesServiceProvider)
+      .loadPreferences();
+  return preferences.directMessagesEnabled &&
+      _dmTicketIssuanceEnabled(ref, owner, publishBaseUrl);
+}
+
+/// Whether [follows]'s list is evidence enough to revoke a ticket for an
+/// account missing from it: loaded, settled by a relay (its kind 3, or a
+/// conclusive answer that there is none) rather than only by local or REST
+/// caches that may be truncated, and with no edit of the user's own still in
+/// flight or queued offline that may roll back.
+bool _isSettledFollowList(FollowRepository follows) =>
+    follows.isInitialized &&
+    follows.isFollowingSettledByRelay &&
+    !follows.hasPendingContactListChange;
+
+/// Destination whose drained hash feed and publication history belong together.
+final dmTicketRegistrationScopeProvider = Provider<DmTicketRegistrationScope>(
+  (ref) => ref.watch(
+    currentEnvironmentProvider.select(
+      (env) => (
+        relayUrl: env.relayUrl,
+        notifyUrl: Uri.parse('${env.eventPublishBaseUrl}$dmNotifyPath')
+            .toString(),
+        pushServicePubkey: env.pushServicePubkey,
+      ),
+    ),
+  ),
+);
+
+/// The DM push-ticket state of the account the DM repository serves, from
+/// the moment its initial DM history drain completes, for the push-preference
+/// publisher. Fed by [dmRepository], so reading it never builds a repository.
+///
+/// Replays the latest value: the publisher is created lazily, possibly after
+/// the repository emitted, and the state stream only emits again on a change.
+final Provider<BehaviorSubject<DmTicketFeed>> dmTicketHashFeedProvider =
+    Provider<BehaviorSubject<DmTicketFeed>>((
+      ref,
+    ) {
+      ref.watch(dmTicketRegistrationScopeProvider);
+      final feed = BehaviorSubject<DmTicketFeed>();
+      ref.onDispose(feed.close);
+      return feed;
+    });
+
 @Riverpod(keepAlive: true)
 DmRepository dmRepository(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
@@ -1202,9 +1367,32 @@ DmRepository dmRepository(Ref ref) {
   // keepAlive and built only from SharedPreferences, so this instance
   // outlives every DM repository and a replay never reads a disposed Ref.
   final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+  // Off until the relay's notify endpoint is live: with the flag off, or for
+  // a protected minor, no proof is signed, no ticket is read and no request
+  // is sent.
+  final container = ref.container;
+  final notifyClient = DmNotifyHttpClient();
+  ref.onDispose(notifyClient.close);
 
   final repository = DmRepository(
     nostrClient: nostrService,
+    pushTickets: ref.watch(dmPushTicketsProvider),
+    notify: dmNotifyConfigFor(
+      environment: ref.read(currentEnvironmentProvider),
+      client: notifyClient,
+      isFlagOn: () => featureFlagService.isEnabled(FeatureFlag.dmPushNotify),
+      isFlagLoaded: () => featureFlagService.isLoaded,
+      // Read through the container, as rsvpRepositoryProvider does: an
+      // instance a rebuild replaced can still be asked by work in flight.
+      isRestricted: () => container.read(isDmRestrictedProvider),
+    ),
+    notifyRequestsDao: db.dmNotifyRequestsDao,
+    // Off until other NIP-17 clients are checked to ignore the hidden
+    // handoff rumor. Unknown until the flags load, so queued handoffs wait
+    // rather than being dropped as switched off.
+    ticketHandoffsEnabled: () => featureFlagService.isLoaded
+        ? featureFlagService.isEnabled(FeatureFlag.dmPushTicketHandoff)
+        : null,
     isShareRecipientHidden: blocklist.shouldFilterFromFeeds,
     directMessagesDao: db.directMessagesDao,
     conversationsDao: db.conversationsDao,
@@ -1285,6 +1473,17 @@ DmRepository dmRepository(Ref ref) {
       );
     },
   );
+
+  final ticketOwner = repository.userPubkey.toLowerCase();
+  if (ticketOwner.isNotEmpty) {
+    _watchPushTickets(
+      ref,
+      owner: ticketOwner,
+      repository: repository,
+      tickets: ref.read(dmPushTicketsProvider),
+      blocklist: blocklist,
+    );
+  }
 
   ref.onDispose(() {
     runProviderDetached(
@@ -1556,3 +1755,337 @@ final challengeAppSessionProvider = FutureProvider<ChallengeAppSession?>((
         engine.canTarget(review.definition.pubkey, blocklist.currentState),
   );
 });
+
+/// Feeds [owner]'s ticket state to the push-preference publisher once its
+/// history drained, and revokes tickets on the transitions that end a contact's
+/// eligibility: a block or mute, and a committed unfollow of someone the
+/// account never messaged. Conversation removal is handled by the repository
+/// itself. From the same point on it hands tickets over to existing contacts
+/// and followed accounts, again whenever the follow list, the DM alert
+/// preference, the feature flags or the protected-minor status change, and
+/// revokes a handed-over ticket when its contact leaves the follow list and
+/// no longer qualifies another way.
+///
+/// Nothing else but a DM screen starts that first drain, so an account that
+/// never opens one would register no ticket and hand none over. While the
+/// account may issue tickets (the issuance switch and DM alerts on, not a
+/// protected minor), the first drain is started here, once, and that is
+/// checked again whenever one of them changes.
+void _watchPushTickets(
+  Ref ref, {
+  required String owner,
+  required DmRepository repository,
+  required DmPushTickets tickets,
+  required ContentBlocklistRepository blocklist,
+}) {
+  // A failing source is failed upkeep: the same guard decides what is
+  // logged and what is reported.
+  void onError(Object error, StackTrace stackTrace) => runProviderDetached(
+    guardPushTicketUpkeep(Future<void>.error(error, stackTrace)),
+    'watch DM push ticket sources',
+    logName: 'DmRepository',
+  );
+
+  // The v42 upgrade's ticket backfill is best-effort; say when it was
+  // skipped. Only its kind: a database error can quote a ticket.
+  final backfillIssue = ref.read(databaseProvider).pushTicketBackfillIssue;
+  if (backfillIssue != null) {
+    Log.warning(
+      'DM push tickets were not backfilled from stored messages: '
+      '$backfillIssue',
+      name: 'DmRepository',
+      category: LogCategory.system,
+    );
+  }
+
+  ProviderSubscription<FollowRepository>? followRepository;
+  StreamSubscription<String>? following;
+  StreamSubscription<List<String>>? followList;
+  StreamSubscription<void>? followSettled;
+  StreamSubscription<String>? followRollbacks;
+  StreamSubscription<List<String>>? pendingTextSends;
+  var disposed = false;
+  // A new session never completes a count an earlier one started.
+  tickets.resetUnfollowSweeps();
+
+  void recheckDeferred() => runProviderDetached(
+    guardPushTicketUpkeep(tickets.recheckDeferredRevocations(owner)),
+    'recheck deferred DM push ticket revocations',
+    logName: 'DmRepository',
+  );
+
+  final publishBaseUrl = ref
+      .read(currentEnvironmentProvider)
+      .eventPublishBaseUrl;
+  var drainStarted = false;
+  Future<void> startFirstDrain() async {
+    if (drainStarted ||
+        disposed ||
+        repository.hasCompletedHistoryRecoveryBefore) {
+      return;
+    }
+    if (!await _mayIssueDmPushTickets(
+      ref,
+      owner,
+      publishBaseUrl: publishBaseUrl,
+    )) {
+      return;
+    }
+    // Without credentials a drain does nothing; the session's ready build
+    // makes a repository that has them.
+    if (drainStarted || disposed || !repository.isInitialized) return;
+    drainStarted = true;
+    runProviderDetached(
+      repository.backfillHistoryIfNeeded(),
+      'restore DM history to register push tickets',
+      logName: 'DmRepository',
+    );
+  }
+
+  // Anything that can reopen a closed handoff gate: a closed gate plans
+  // nothing and sets no timer, so only these start the next run.
+  final gates = StreamController<void>.broadcast();
+  void openGate() {
+    if (!gates.isClosed) gates.add(null);
+    if (!drainStarted && !disposed) {
+      runProviderDetached(
+        startFirstDrain(),
+        'start the first DM history drain',
+        logName: 'DmRepository',
+      );
+    }
+  }
+
+  ProviderSubscription<bool>? restriction;
+  ProviderSubscription<FeatureFlagService>? flagSource;
+  FeatureFlagService? flags;
+  ProviderSubscription<NotificationPreferencesService>? preferenceSource;
+  StreamSubscription<void>? preferenceChanges;
+  // Each source is listened to, not read, so a rebuilt service is followed
+  // too, as the follow repository is below.
+  void watchAccountGates() {
+    if (restriction != null) return;
+    restriction = ref.listen<bool>(isDmRestrictedProvider, (_, _) {
+      openGate();
+    });
+    preferenceSource = ref.listen<NotificationPreferencesService>(
+      notificationPreferencesServiceProvider,
+      (_, service) {
+        unawaited(preferenceChanges?.cancel());
+        // Never null: it also covers writes to the legacy store, which the
+        // account store's own change stream does not see.
+        preferenceChanges = service.preferenceChanges.listen(
+          (_) => openGate(),
+          onError: onError,
+        );
+        openGate();
+      },
+      fireImmediately: true,
+    );
+  }
+
+  // While the issuance switch is off no gate can open, so before the first
+  // drain the account's own gates are only watched once it is on.
+  void switchChanged() {
+    final service = flags;
+    if (service != null &&
+        service.isLoaded &&
+        service.isEnabled(FeatureFlag.dmPushTicketIssuance)) {
+      watchAccountGates();
+    }
+    openGate();
+  }
+
+  void watchSwitch() {
+    if (flagSource != null) return;
+    flagSource = ref.listen<FeatureFlagService>(featureFlagServiceProvider, (
+      _,
+      service,
+    ) {
+      flags?.removeListener(switchChanged);
+      flags = service..addListener(switchChanged);
+      switchChanged();
+    }, fireImmediately: true);
+  }
+
+  void watchGates() {
+    watchSwitch();
+    watchAccountGates();
+  }
+
+  // Unfollows are watched from the end of the initial history drain on: an
+  // unfollow is only judged against the conversations that drain restores.
+  // A committed unfollow revokes at once. A follow that rolled back, like a
+  // removed conversation, revokes on one settled list: relay-proven, with no
+  // edit of the user's own in flight or queued. Only the automatic sweep,
+  // which nobody asked for, needs an account to be missing from two
+  // different settled lists in a row.
+  // The following list also shows optimistic edits and lists loaded from
+  // caches that may be truncated, and a revocation cannot be undone.
+  // A rebuilt follow repository is subscribed to again.
+  void watchUnfollows() {
+    if (followRepository != null || disposed) return;
+    watchGates();
+    pendingTextSends = ref
+        .read(databaseProvider)
+        .outgoingDmsDao
+        .watchAllForOwner(owner)
+        .map(
+          (rows) => rows
+              .where(DmPushTickets.isPendingTextSend)
+              .map((row) => row.id)
+              .toList(),
+        )
+        .distinct(listEquals)
+        .listen((_) => recheckDeferred(), onError: onError);
+    followRepository = ref.listen<FollowRepository>(followRepositoryProvider, (
+      _,
+      follows,
+    ) {
+      unawaited(following?.cancel());
+      unawaited(followList?.cancel());
+      unawaited(followSettled?.cancel());
+      unawaited(followRollbacks?.cancel());
+      // Started after the drain, like unfollows, so a contact is judged
+      // against the restored conversations and its own handoff self-copies.
+      // A list that settles without changing (a publish finishing, a relay
+      // confirming) runs it again too.
+      repository.startTicketHandoffs(
+        owner,
+        followChanges: Rx.merge<void>([
+          follows.followingStream.map((_) {}),
+          follows.settledChanges,
+        ]),
+        gateChanges: gates.stream,
+      );
+      // A follow that rolls back must not leave a stranger holding a ticket
+      // a handoff gave them, and no committed unfollow fires for it. Only
+      // settled lists count, and the sweep revokes on the second in a row.
+      // A list that was skipped while unsettled is swept once it settles; a
+      // settle that shows the list already swept counts for nothing.
+      List<String>? lastSwept;
+      void sweep() {
+        if (!_isSettledFollowList(follows)) return;
+        final list = follows.followingPubkeys;
+        recheckDeferred();
+        if (lastSwept != null && listEquals(lastSwept, list)) return;
+        lastSwept = list;
+        runProviderDetached(
+          guardPushTicketUpkeep(tickets.sweepUnfollowedHandoffs(owner, list)),
+          'revoke handed-over DM push tickets of accounts no longer followed',
+          logName: 'DmRepository',
+        );
+      }
+
+      followList = follows.followingStream.listen(
+        (_) => sweep(),
+        onError: onError,
+      );
+      followSettled = follows.settledChanges.listen(
+        (_) => sweep(),
+        onError: onError,
+      );
+      // A committed unfollow needs no list to confirm it: revoke at once.
+      following = follows.confirmedUnfollowStream.listen((unfollowed) {
+        runProviderDetached(
+          guardPushTicketUpkeep(
+            tickets.revokeUnlessQualified(
+              owner,
+              unfollowed.toLowerCase(),
+              followed: false,
+            ),
+          ),
+          "revoke an unfollowed contact's DM push ticket",
+          logName: 'DmRepository',
+        );
+      }, onError: onError);
+      // A follow that failed to publish was never a follow: withdraw what it
+      // granted. Judged on the settled list like any absence, but the
+      // rollback stands in for the second list, so the stranger does not
+      // keep the ticket until the follow list next changes.
+      followRollbacks = follows.rolledBackFollowStream.listen((rolledBack) {
+        runProviderDetached(
+          guardPushTicketUpkeep(
+            tickets.revokeAfterFollowRollback(owner, rolledBack.toLowerCase()),
+          ),
+          'revoke the DM push ticket of a contact whose follow rolled back',
+          logName: 'DmRepository',
+        );
+      }, onError: onError);
+    }, fireImmediately: true);
+  }
+
+  // Before the first drain, the gates decide when to start it.
+  if (!repository.hasCompletedHistoryRecoveryBefore) watchSwitch();
+
+  final feed = ref.watch(dmTicketHashFeedProvider);
+  final states =
+      DmTicketRegistration.afterHistoryDrain(
+        owner: owner,
+        historyDrained: repository.historyRecoveryStream
+            .map((_) => repository.hasCompletedHistoryRecoveryBefore)
+            .startWith(repository.hasCompletedHistoryRecoveryBefore),
+        states: tickets.watchState(owner),
+      ).listen((update) {
+        if (!feed.isClosed) feed.add(update);
+        watchUnfollows();
+      }, onError: onError);
+
+  void revokeHidden() => runProviderDetached(
+    guardPushTicketUpkeep(tickets.revokeHidden(owner)),
+    'revoke hidden DM push tickets',
+    logName: 'DmRepository',
+  );
+  revokeHidden();
+  final hidden = blocklist.stateStream.listen((_) {
+    revokeHidden();
+    // A revocation deferred while the block list was unknown.
+    recheckDeferred();
+  }, onError: onError);
+
+  ref.onDispose(() {
+    disposed = true;
+    unawaited(states.cancel());
+    unawaited(hidden.cancel());
+    followRepository?.close();
+    unawaited(following?.cancel());
+    unawaited(followList?.cancel());
+    unawaited(followSettled?.cancel());
+    unawaited(followRollbacks?.cancel());
+    unawaited(pendingTextSends?.cancel());
+    restriction?.close();
+    flagSource?.close();
+    flags?.removeListener(switchChanged);
+    preferenceSource?.close();
+    unawaited(preferenceChanges?.cancel());
+    unawaited(gates.close());
+  });
+}
+
+/// [upkeep] with any failure named by its type alone.
+///
+/// A ticket store failure is usually a database error, and a database error
+/// quotes the statement's parameters: bare ticket values the log redaction
+/// cannot recognise without their tag. So neither the error nor its message
+/// may reach a log or a crash report. An operational failure is logged with
+/// its stack trace and ends here. A programming error, as
+/// [asReportableError] classifies it, is rethrown as a [StateError] naming
+/// only its type, for the detached run awaiting this to log and report.
+@visibleForTesting
+Future<void> guardPushTicketUpkeep(Future<void> upkeep) async {
+  try {
+    await upkeep;
+  } on Object catch (error, stackTrace) {
+    final failure = 'DM push ticket upkeep failed: ${error.runtimeType}';
+    // Only the verdict is used: the wrapper it returns holds the error.
+    if (asReportableError(error, context: failure) != null) {
+      Error.throwWithStackTrace(StateError(failure), stackTrace);
+    }
+    Log.warning(
+      failure,
+      name: 'DmRepository',
+      category: LogCategory.system,
+      stackTrace: stackTrace,
+    );
+  }
+}

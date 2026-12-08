@@ -134,9 +134,16 @@ class CrashReportingService implements DeduplicatingCrashReporter {
           name: 'CrashReporting',
         );
 
-        // Send to Crashlytics
+        // Send to Crashlytics, without any secret the exception quotes.
+        final redacted = _withoutSecrets(errorDetails.exception);
         runDetached(
-          crashlytics.recordFlutterFatalError(errorDetails),
+          identical(redacted, errorDetails.exception)
+              ? crashlytics.recordFlutterFatalError(errorDetails)
+              : crashlytics.recordError(
+                  redacted,
+                  errorDetails.stack,
+                  fatal: true,
+                ),
           'record a fatal Flutter framework error',
           logName: 'CrashReporting',
           category: LogCategory.system,
@@ -150,7 +157,7 @@ class CrashReportingService implements DeduplicatingCrashReporter {
 
         // Send to Crashlytics
         runDetached(
-          crashlytics.recordError(error, stack, fatal: true),
+          crashlytics.recordError(_withoutSecrets(error), stack, fatal: true),
           'record a fatal asynchronous error',
           logName: 'CrashReporting',
           category: LogCategory.system,
@@ -345,9 +352,11 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     for (final entry in customKeys.entries) {
       unawaited(setCustomKey(entry.key, entry.value));
     }
+    final safeException = _withoutSecrets(exception);
+    final safeReason = reason == null ? null : redactLogSecrets(reason);
     return _dispatch(
       (crashlytics) =>
-          crashlytics.recordError(exception, stack, reason: reason),
+          crashlytics.recordError(safeException, stack, reason: safeReason),
       what: 'record error',
     );
   }
@@ -373,7 +382,10 @@ class CrashReportingService implements DeduplicatingCrashReporter {
   @override
   void log(String message) {
     unawaited(
-      _dispatch((crashlytics) => crashlytics.log(message), what: 'log message'),
+      _dispatch(
+        (crashlytics) => crashlytics.log(redactLogSecrets(message)),
+        what: 'log message',
+      ),
     );
   }
 
@@ -430,4 +442,27 @@ class CrashReportingService implements DeduplicatingCrashReporter {
     log('[INIT] $step');
     Log.info('Initialization: $step', name: 'CrashReporting');
   }
+}
+
+/// [error], or a stand-in with the same text minus every secret the log sink
+/// removes (Nostr private keys, DM push tickets) when its text quotes one.
+///
+/// Crashlytics reports an error by its `toString`, and a database error quotes
+/// its statement's parameters, so a failed DM write would otherwise send the
+/// push ticket in the rumor's tags to a third party.
+Object? _withoutSecrets(Object? error) {
+  if (error == null) return null;
+  final text = error.toString();
+  final redacted = redactLogSecrets(text);
+  return redacted == text ? error : _RedactedReportError(redacted);
+}
+
+/// An error whose text had a secret removed before it was reported.
+class _RedactedReportError implements Exception {
+  const _RedactedReportError(this._text);
+
+  final String _text;
+
+  @override
+  String toString() => _text;
 }

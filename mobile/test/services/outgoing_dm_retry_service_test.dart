@@ -2095,6 +2095,61 @@ void main() {
       );
 
       test(
+        'a ticket handoff whose recovery throws reports and logs only the '
+        "error's type, never the ticket its rumor carries",
+        () async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          final ticket = '7' * 64;
+          final row = OutgoingDm(
+            id: 'handoff-boom',
+            conversationId: DmPushTickets.handoffQueueConversationId(
+              _recipientPubkey,
+            ),
+            recipientPubkey: _recipientPubkey,
+            content: '',
+            createdAt: 1700000000,
+            rumorEventJson: '{}',
+            messageKind: 30078,
+            recipientWrapStatus: OutgoingWrapStatus.sent,
+            selfWrapStatus: OutgoingWrapStatus.failed,
+            queuedAt: DateTime.utc(2026),
+            ownerPubkey: _ownerPubkey,
+          );
+          when(
+            () => dao.getRetryableForOwner(
+              ownerPubkey: any(named: 'ownerPubkey'),
+              maxRetries: any(named: 'maxRetries'),
+            ),
+          ).thenAnswer((_) async => [row]);
+          // A bare ticket, a shape the log sink does not redact: only the
+          // service's own handling keeps it out of the log.
+          when(
+            () => dmRepository.recoverSelfWrap(rumorId: any(named: 'rumorId')),
+          ).thenThrow(Exception('failed on $ticket'));
+
+          final service = buildService(crashReporting: crashReporting);
+          await service.sweep();
+
+          final reported = verify(
+            () => crashReporting.recordError(
+              captureAny<dynamic>(),
+              any<StackTrace?>(),
+              reason:
+                  OutgoingDmRetryServiceReportableSites.perRowUnexpectedThrow,
+            ),
+          ).captured.single;
+          expect(reported, isA<StateError>());
+          expect('$reported', isNot(contains(ticket)));
+          final logs = (await LogCaptureService().getAllLogsAsText()).join(
+            '\n',
+          );
+          expect(logs, contains('recoverSelfWrap threw for handoff-boom'));
+          expect(logs, isNot(contains(ticket)));
+        },
+      );
+
+      test(
         'sweep-level throw reports to CrashReportingService',
         () async {
           when(

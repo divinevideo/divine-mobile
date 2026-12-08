@@ -740,6 +740,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName een badge uitreiken';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName aan een lijst toevoegen';
   }
@@ -2247,6 +2252,93 @@ class AppLocalizationsNl extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Aflevering $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Afleveringen';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Aflevering $episode, bekeken';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Aflevering $episode, speelt af';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Aflevering $episode, nog niet bekeken';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Aflevering $episode, nieuw';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Aflevering $episode, niet beschikbaar';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted afleveringen',
+      one: '$formatted aflevering',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Seriepagina';
+
+  @override
+  String get seriesSheetPlaying => 'Speelt af';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Alle afleveringen tonen';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Begin je bij aflevering $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Begin bij afl. $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Krijg een melding als aflevering $episode uitkomt';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Series';
+
+  @override
+  String get seriesShelfSeeAll => 'Alles bekijken';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Tot afl. $episode van $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Nog geen series';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5522,6 +5614,13 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'Ongewenste of repetitieve content';
+
+  @override
+  String get reportReasonImpersonation => 'Identiteitsmisbruik';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Doet zich voor als iemand anders';
 
   @override
   String get reportReasonHarassment => 'Intimidatie, pesten of bedreigingen';
@@ -9943,6 +10042,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Tijdvervorming';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Klonenspoor';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Band terugspoelen';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
@@ -10432,6 +10537,31 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Voeg muziek toe of zet het geluid van een clip aan';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Het geluid volgen';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Uit';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Alles';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Middentonen';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Hoge tonen';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Geluid beluisteren…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Het geluid kon niet worden gelezen, dus het effect blijft gelijk';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Effectinstellingen';
@@ -14104,6 +14234,15 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Uitreiken';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Uitgereikt';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Badge uitgereikt';
+
+  @override
   String get profileBadgeAwardedBy => 'Uitgereikt door';
 
   @override
@@ -15280,85 +15419,136 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsStorageTitle => 'Opslag';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media in cache';
+  String get settingsStorageUsedByDivine => 'Gebruikt door Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Feedvideo\'s, miniaturen en tijdelijke renders in cache. Wissen is veilig: ze worden opnieuw gedownload of gegenereerd wanneer nodig.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Andere apps en systeem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Vrije ruimte';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Ruimte vrijmaken';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size vrijmaken';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Je clips en concepten blijven bewaard.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size vrijmaken?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Hiermee worden gecachete video\'s, miniaturen en bestanden verwijderd die geen clip of concept meer gebruikt. Je clips en concepten blijven bewaard.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Vrijmaken';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size vrijgemaakt';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Videocache';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Video\'s die je bekijkt worden een tijdje bewaard, zodat ze de volgende keer meteen starten.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatisch, tot $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Tot $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Problemen oplossen';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Controleer je clips of reset app-gegevens';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips kunnen niet worden afgespeeld',
+      one: '$count clip kan niet worden afgespeeld',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Het videobestand ontbreekt. Tik om te verwijderen.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count opnames staan niet in je bibliotheek',
+      one: '$count opname staat niet in je bibliotheek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size in gebruik. Tik om te verwijderen.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count opnames verwijderen?',
+      one: '$count opname verwijderen?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Geen clip of concept gebruikt deze opnames, maar het zijn nog steeds je video\'s. Verwijderen maakt $size vrij. Dit kan niet ongedaan worden gemaakt.',
+      one:
+          'Geen clip of concept gebruikt deze opname, maar het is nog steeds je video. Verwijderen maakt $size vrij. Dit kan niet ongedaan worden gemaakt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Opnames verwijderd';
+
+  @override
+  String get settingsStorageChecking => 'Controleren…';
 
   @override
   String get settingsStorageMeasuring => 'Berekenen…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size in gebruik';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Cache wissen';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Media in cache wissen?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Dit maakt $size vrij. Je clipbibliotheek blijft ongemoeid.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Wissen';
-
-  @override
-  String get settingsStorageCleared => 'Cache gewist';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Je clips en concepten';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Opnames, concepten en geluiden die je hebt gemaakt. Cache wissen raakt ze nooit aan – verwijder clips uit je bibliotheek om hier ruimte vrij te maken.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Geen achtergebleven bestanden';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count achtergebleven bestanden, $size',
-      one: '$count achtergebleven bestand, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Achtergebleven bestanden verwijderen';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Achtergebleven bestanden verwijderen?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Dit verwijdert $count bestanden die geen clip, concept of upload meer gebruikt en maakt $size vrij. Dit kun je niet ongedaan maken.',
-      one:
-          'Dit verwijdert $count bestand dat geen clip, concept of upload meer gebruikt en maakt $size vrij. Dit kun je niet ongedaan maken.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Achtergebleven bestanden verwijderd';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Clipbibliotheek';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15369,14 +15559,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Geen kapotte clips gevonden';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Kapotte clips gevonden: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Kapotte clips verwijderen';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Kapotte clips verwijderd';
@@ -15411,9 +15593,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Kapotte clips verwijderen?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Installatie repareren';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18323,4 +18502,164 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'thema donkere modus lichte modus kleuren';
+
+  @override
+  String get libraryBackupTitle => 'Back-up van bibliotheek';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Zet je clips en concepten over naar een ander apparaat. Hun content credentials gaan mee.';
+
+  @override
+  String get settingsStorageBackupButton => 'Back-up maken of terugzetten';
+
+  @override
+  String get libraryBackupIntro =>
+      'Bewaar je clips en concepten in één bestand en zet het terug op een ander apparaat. De content credentials blijven bij je clips.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Het bestand is versleuteld. Alleen jouw account kan het openen.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Back-up van bibliotheek maken';
+
+  @override
+  String get libraryBackupRestoreButton => 'Terugzetten uit back-up';
+
+  @override
+  String get libraryBackupPreparing => 'Je bibliotheek wordt klaargezet…';
+
+  @override
+  String get libraryBackupWriting => 'Back-up opslaan…';
+
+  @override
+  String get libraryBackupReading => 'Back-up openen…';
+
+  @override
+  String get libraryBackupRestoring => 'Bibliotheek terugzetten…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done van $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Houd Divine open tot het klaar is.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Back-up opgeslagen';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Bibliotheek teruggezet';
+
+  @override
+  String get libraryBackupSizeLabel => 'Grootte';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Sommige clips blijven buiten';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Een back-up bevat alleen clips met content credentials en concepten waarvan alle clips ze hebben, zodat alles wat teruggezet wordt nog steeds bewijst dat het met Divine is gefilmd. Deze kunnen er niet in:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Weggelaten clips';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Back-up van de rest maken';
+
+  @override
+  String get libraryBackupNothingLeft => 'Nog niets kan in een back-up.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Het videobestand staat niet meer op dit apparaat.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'De content credentials konden nu niet worden toegevoegd, misschien omdat je offline bent. Maak later opnieuw een back-up om hem mee te nemen.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Deze versie van Divine kan geen content credentials toevoegen.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stopmotionclips bestaan uit foto\'s, en die kunnen geen content credentials dragen.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Hij heeft geen content credentials, en Divine kan ze achteraf niet toevoegen.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'De content credentials bevestigen niet dat hij met Divine is gefilmd.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Weggelaten concepten';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Een van de clips staat niet meer op dit apparaat.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'De content credentials van een van de clips konden nu niet worden toegevoegd, misschien omdat je offline bent. Maak later opnieuw een back-up om het concept mee te nemen.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Een van de clips heeft geen content credentials, en Divine kan ze achteraf niet toevoegen.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'De content credentials van een van de clips bevestigen niet dat hij met Divine is gefilmd.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Al op dit apparaat';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Overgeslagen, niet leesbaar';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Overgeslagen, geen geldige content credentials';
+
+  @override
+  String get libraryBackupDoneButton => 'Klaar';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Je account is nog niet klaar. Probeer het zo opnieuw.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'Er is nog niets om te back-uppen.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'De sleutel van je account is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'De content credentials konden niet worden gecontroleerd. Maak verbinding met internet en probeer het opnieuw.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Deze back-up hoort bij een ander account. Log in met dat account om hem terug te zetten.';
+
+  @override
+  String get libraryBackupNotABackup => 'Dit bestand is geen Divine-back-up.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Deze back-up komt uit een nieuwere versie van Divine. Werk de app bij en probeer het opnieuw.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Deze back-up is beschadigd. Er is niets teruggezet.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Het bestand kon niet worden gelezen of geschreven. Controleer of er genoeg ruimte is en probeer het opnieuw.';
 }

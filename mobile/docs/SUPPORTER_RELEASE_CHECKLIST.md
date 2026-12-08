@@ -7,17 +7,15 @@ ledger, and renewal events are not a count of distinct supporters.
 
 ## Before enabling purchases
 
-- Record the exact public iOS and Android version/build, source commit, and any
-  applicable Shorebird patch. Confirm each artifact contains the verification
+- Record the exact public iOS, macOS and Android version/build, source commit,
+  and any applicable Shorebird patch. Confirm each artifact contains the verification
   configuration guard and purchase recovery code. A fix merged to main is not
   evidence that a public binary contains it. Builds made without Shorebird need
   a new store release.
 - Verify `SUPPORTERS_API_BASE_URL` in the built artifact and authenticate `/v1/me`
   using the account's signer. The purchase path checks this before opening the
   store, but `/health` and `/v1/me` do not prove store-verifier credentials work.
-- Verify each offered product is approved and available in its store. The native
-  product list currently offers the monthly plan; do not advertise additional
-  plans before the app can deliver them.
+- Verify the monthly, annual, and founding annual products are approved and available in each store where they are offered. Advertise only plans the app can deliver.
 - Deploy and verify the supporter service's transient-claim retry and current
   snapshot replay behavior and the existing-owner restore endpoint before enabling the mobile recovery changes.
 - Keep sandbox/TestFlight/test purchases separate from paid production reporting.
@@ -28,8 +26,7 @@ ledger, and renewal events are not a count of distinct supporters.
 
 ## Device acceptance matrix
 
-Run these with store-backed builds on both supported purchase platforms. Unit
-and widget tests cover the failure modes but do not replace these checks.
+Run these with store-backed builds on iOS, macOS, and Android. On macOS, use a development-signed or TestFlight build with [Apple’s sandbox](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox). Verify that the Supporter plans load from App Store Connect, then test purchase and restore on the Mac.
 
 | Scenario | Required result |
 | --- | --- |
@@ -90,7 +87,4 @@ other advertised benefits need their own delivery and acceptance evidence; a
 server preference field alone does not deliver the benefit in the app. Align
 public copy with what the release actually provides before accepting payments.
 
-Open rollout only after the store report reconciliation, device matrix, shipped
-artifact provenance, and advertised-benefit checks are recorded. Keep the
-feature flag gated until those checks pass and the release owner approves the
-rollout. This checklist does not itself change production configuration.
+Open the store rollout after the release owner approves the recorded store report reconciliation, device matrix, shipped artifact provenance, and advertised-benefit checks.

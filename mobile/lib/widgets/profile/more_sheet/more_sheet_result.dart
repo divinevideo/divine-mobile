@@ -25,4 +25,7 @@ enum MoreSheetResult {
 
   /// User tapped get embed code (own profile only).
   embedCode,
+
+  /// User tapped award badge (another user's profile only).
+  awardBadge,
 }

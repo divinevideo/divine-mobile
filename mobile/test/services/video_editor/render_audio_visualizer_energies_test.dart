@@ -117,6 +117,25 @@ void main() {
       expect(tone.reads, isEmpty);
     });
 
+    test('reads the sound for an effect that follows it, without an audio '
+        'visualizer', () async {
+      final energies = await audioVisualizerEnergiesForRender(
+        capturedLayers: const [],
+        sounds: const [],
+        clips: [_clip('a')],
+        detached: const [],
+        maxOutputDuration: null,
+        audioFetcher: fetcher(),
+        tempFilePaths: tempFilePaths,
+        logName: 'test',
+        effectsFollowSound: true,
+        resolver: VideoEditorAudioLevelResolver(extractAudio: tone.call),
+      );
+
+      expect(tone.reads, hasLength(1));
+      expect(_energy(energies!, 60), greaterThan(0));
+    });
+
     test('follows a detached clip while its layer plays', () async {
       final detached = _clip('detached');
       final energies = await audioVisualizerEnergiesForRender(

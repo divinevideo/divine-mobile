@@ -9,6 +9,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
@@ -184,6 +185,8 @@ void main() {
         extraTags: any(named: 'extraTags'),
         createdAt: any(named: 'createdAt'),
         onRumorCreatedAt: any(named: 'onRumorCreatedAt'),
+        rumor: any(named: 'rumor'),
+        onRumorCreated: any(named: 'onRumorCreated'),
         onPhase: any(named: 'onPhase'),
         cancellation: any(named: 'cancellation'),
       );
@@ -684,6 +687,8 @@ void main() {
               extraTags: any(named: 'extraTags'),
               createdAt: any(named: 'createdAt'),
               onRumorCreatedAt: any(named: 'onRumorCreatedAt'),
+              rumor: any(named: 'rumor'),
+              onRumorCreated: any(named: 'onRumorCreated'),
               onPhase: any(named: 'onPhase'),
               cancellation: any(named: 'cancellation'),
             ),
@@ -2343,6 +2348,46 @@ void main() {
             givenCreatedAt = [];
             nextStamp = 1700000000;
           });
+
+          test(
+            'a retry retains the complete initial rumor including its ticket',
+            () async {
+              stubSends(const []);
+              final initial = Event(
+                'a' * 64,
+                15,
+                [
+                  ['p', 'd' * 64],
+                  ['dm_push_ticket', '1' * 64],
+                ],
+                'uploaded-file',
+                createdAt: 1700000000,
+              );
+              final givenRumors = <Event?>[];
+              whenPublishVideo().thenAnswer((invocation) async {
+                final rumor = invocation.namedArguments[#rumor] as Event?;
+                givenRumors.add(rumor);
+                (invocation.namedArguments[#onRumorCreated]
+                        as void Function(Event)?)
+                    ?.call(rumor ?? initial);
+                return givenRumors.length == 1
+                    ? const NIP17SendResult.failure('relay disconnected')
+                    : _success('rumor-retried');
+              });
+              outbox = createOutbox();
+              final events = recordConversation('c1');
+              sendVideo();
+              await pumpEventQueue();
+
+              outbox.retry(events.last.single.id);
+              await pumpEventQueue();
+
+              expect(givenRumors, hasLength(2));
+              expect(givenRumors.first, isNull);
+              expect(givenRumors.last, same(initial));
+              expect(events.last.single.phase, OutgoingVideoDmPhase.sent);
+            },
+          );
 
           test(
             'a retry publishes with the created_at of the first rumor',

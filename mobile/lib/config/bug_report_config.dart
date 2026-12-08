@@ -166,6 +166,7 @@ class BugReportConfig {
   static final List<RegExp> sensitivePatterns = [
     // Owned by unified_logger, whose log sink applies the same patterns.
     ...nostrPrivateKeyPatterns,
+    ...dmPushTicketPatterns,
     // Note: we do not redact 64-char hex strings because that would also
     // redact public event IDs and pubkeys. Hex-form private keys are an
     // accepted residual risk for diagnostic triage value.

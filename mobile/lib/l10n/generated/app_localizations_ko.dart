@@ -650,6 +650,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName에게 배지 주기';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName을(를) 목록에 추가';
   }
@@ -2073,6 +2078,92 @@ class AppLocalizationsKo extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return '$episode화';
   }
+
+  @override
+  String get seriesStripLabel => '에피소드';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return '$episode화, 시청함';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return '$episode화, 재생 중';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return '$episode화, 아직 안 봄';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return '$episode화, 새 에피소드';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return '$episode화, 볼 수 없음';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted화',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => '시리즈 페이지';
+
+  @override
+  String get seriesSheetPlaying => '재생 중';
+
+  @override
+  String get seriesStripShowAllEpisodes => '모든 에피소드 보기';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return '$episode화부터 보는 거예요?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return '$first화부터 보기';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return '$episode화가 나오면 알림 받기';
+  }
+
+  @override
+  String get seriesShelfTitle => '시리즈';
+
+  @override
+  String get seriesShelfSeeAll => '모두 보기';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$total화 중 $episode화까지';
+  }
+
+  @override
+  String get seriesShelfEmpty => '아직 시리즈가 없어요';
 
   @override
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
@@ -5200,6 +5291,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => '원치 않거나 반복되는 콘텐츠';
+
+  @override
+  String get reportReasonImpersonation => '사칭';
+
+  @override
+  String get reportReasonImpersonationSubtitle => '다른 사람인 척하는 계정';
 
   @override
   String get reportReasonHarassment => '괴롭힘, 따돌림, 협박';
@@ -9432,6 +9529,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeWarp => '타임 워프';
 
   @override
+  String get videoEditorEffectCloneTrail => '클론 트레일';
+
+  @override
+  String get videoEditorEffectTapeRewind => '테이프 되감기';
+
+  @override
   String get videoEditorEffectDatamosh => '데이터모시';
 
   @override
@@ -9919,6 +10022,30 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectsOnBeatNoSound => '음악을 추가하거나 클립 소리를 켜 주세요';
+
+  @override
+  String get videoEditorEffectsFollowSound => '소리에 반응';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => '끔';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => '전체';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => '저음';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => '중음';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => '고음';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => '소리를 듣는 중…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed => '소리를 읽지 못해서 효과가 그대로 유지돼요';
 
   @override
   String get videoEditorEffectSettingsOpen => '효과 설정';
@@ -13412,6 +13539,15 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => '주기';
+
+  @override
+  String get badgeAwardToProfileAwarded => '이미 준 배지';
+
+  @override
+  String get badgeAwardToProfileSuccess => '배지를 줬어요';
+
+  @override
   String get profileBadgeAwardedBy => '준 사람';
 
   @override
@@ -14522,81 +14658,115 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsStorageTitle => '저장공간';
 
   @override
-  String get settingsStorageCacheSectionTitle => '캐시된 미디어';
+  String get settingsStorageUsedByDivine => 'Divine 사용량';
 
   @override
-  String get settingsStorageCacheDescription =>
-      '캐시된 피드 동영상, 썸네일, 임시 렌더입니다. 삭제해도 안전하며 필요할 때 다시 다운로드되거나 생성됩니다.';
+  String get settingsStorageCacheLegend => '캐시';
+
+  @override
+  String get settingsStorageOtherLegend => '다른 앱 및 시스템';
+
+  @override
+  String get settingsStorageFreeLegend => '사용 가능한 공간';
+
+  @override
+  String get settingsStorageFreeUpSpace => '공간 확보';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size 확보';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => '클립과 초안은 그대로 유지됩니다.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size 확보하시겠습니까?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      '캐시된 동영상, 썸네일, 그리고 더 이상 어떤 클립이나 초안에서도 사용하지 않는 파일을 삭제합니다. 클립과 초안은 그대로 유지됩니다.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => '확보';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size 확보됨';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => '동영상 캐시';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      '시청한 동영상은 잠시 저장되어 다음에 바로 재생됩니다.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return '자동, 최대 $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return '최대 $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => '문제 해결';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle => '클립 확인 또는 앱 데이터 초기화';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '재생할 수 없는 클립 $count개';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle => '동영상 파일이 없습니다. 탭하여 삭제하세요.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '라이브러리에 없는 녹화 $count개';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size 사용 중. 탭하여 삭제하세요.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '녹화 $count개를 삭제할까요?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '이 녹화들을 쓰는 클립이나 초안은 없지만, 여전히 내 동영상이에요. 삭제하면 공간이 $size 늘어나요. 되돌릴 수 없어요.',
+      one:
+          '이 녹화를 쓰는 클립이나 초안은 없지만, 여전히 내 동영상이에요. 삭제하면 공간이 $size 늘어나요. 되돌릴 수 없어요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => '녹화를 삭제했어요';
+
+  @override
+  String get settingsStorageChecking => '확인 중…';
 
   @override
   String get settingsStorageMeasuring => '계산 중…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size 사용 중';
-  }
-
-  @override
-  String get settingsStorageClearButton => '캐시 지우기';
-
-  @override
-  String get settingsStorageClearConfirmTitle => '캐시된 미디어를 지울까요?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return '$size을(를) 확보합니다. 클립 라이브러리는 영향을 받지 않습니다.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => '지우기';
-
-  @override
-  String get settingsStorageCleared => '캐시를 지웠습니다';
-
-  @override
   String get settingsStorageContentSectionTitle => '내 클립과 초안';
-
-  @override
-  String get settingsStorageContentDescription =>
-      '직접 만든 녹화, 초안, 사운드예요. 캐시를 지워도 여기는 건드리지 않아요. 여기 공간을 비우려면 라이브러리에서 클립을 삭제하세요.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => '남은 파일 없음';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '남은 파일 $count개, $size',
-      one: '남은 파일 $count개, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => '남은 파일 제거';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => '남은 파일을 제거할까요?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          '어떤 클립, 초안, 업로드도 더 이상 쓰지 않는 파일 $count개를 삭제하고 $size를 비워요. 되돌릴 수 없어요.',
-      one: '어떤 클립, 초안, 업로드도 더 이상 쓰지 않는 파일 $count개를 삭제하고 $size를 비워요. 되돌릴 수 없어요.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => '남은 파일을 제거했어요';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => '클립 라이브러리';
 
   @override
   String get settingsStorageLibraryDescription => '동영상 파일이 없는 손상된 클립을 확인합니다.';
@@ -14606,14 +14776,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => '손상된 클립이 없습니다';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return '발견된 손상된 클립: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => '손상된 클립 제거';
 
   @override
   String get settingsStorageBrokenClipsRemoved => '손상된 클립을 제거했습니다';
@@ -14646,9 +14808,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => '손상된 클립을 제거할까요?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => '설치 복구';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -17415,4 +17574,158 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsSearchAppearanceKeywords => '테마 다크 모드 라이트 모드 색상';
+
+  @override
+  String get libraryBackupTitle => '라이브러리 백업';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      '클립과 임시 저장 항목을 다른 기기로 옮길 수 있어요. 콘텐츠 자격 증명도 함께 옮겨져요.';
+
+  @override
+  String get settingsStorageBackupButton => '백업 또는 복원';
+
+  @override
+  String get libraryBackupIntro =>
+      '클립과 임시 저장 항목을 하나의 파일로 저장한 뒤 다른 기기에서 복원하세요. 콘텐츠 자격 증명은 클립에 그대로 남아요.';
+
+  @override
+  String get libraryBackupEncryptionNote => '파일은 암호화돼요. 내 계정만 열 수 있어요.';
+
+  @override
+  String get libraryBackupBackUpButton => '라이브러리 백업';
+
+  @override
+  String get libraryBackupRestoreButton => '백업에서 복원';
+
+  @override
+  String get libraryBackupPreparing => '라이브러리를 준비하는 중…';
+
+  @override
+  String get libraryBackupWriting => '백업을 저장하는 중…';
+
+  @override
+  String get libraryBackupReading => '백업을 여는 중…';
+
+  @override
+  String get libraryBackupRestoring => '라이브러리를 복원하는 중…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done / $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => '끝날 때까지 Divine을 열어 두세요.';
+
+  @override
+  String get libraryBackupSavedTitle => '백업을 저장했어요';
+
+  @override
+  String get libraryBackupRestoredTitle => '라이브러리를 복원했어요';
+
+  @override
+  String get libraryBackupSizeLabel => '크기';
+
+  @override
+  String get libraryBackupLeftOutTitle => '일부 클립은 백업에서 빠져요';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      '백업에는 콘텐츠 자격 증명이 있는 클립과, 모든 클립에 자격 증명이 있는 임시 저장만 들어가요. 그래야 복원한 것도 Divine으로 촬영했다는 게 계속 증명돼요. 다음 항목은 넣을 수 없어요:';
+
+  @override
+  String get libraryBackupLeftOutLabel => '제외된 클립';
+
+  @override
+  String get libraryBackupBackUpRestButton => '나머지 백업';
+
+  @override
+  String get libraryBackupNothingLeft => '아직 백업에 넣을 수 있는 항목이 없어요.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage => '영상 파일이 더 이상 이 기기에 없어요.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      '지금은 콘텐츠 자격 증명을 추가할 수 없었어요. 오프라인 상태일 수 있어요. 나중에 다시 백업하면 포함할 수 있어요.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      '이 버전의 Divine은 콘텐츠 자격 증명을 추가할 수 없어요.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      '스톱모션 클립은 사진으로 만들어져서 콘텐츠 자격 증명을 담을 수 없어요.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      '콘텐츠 자격 증명이 없고, Divine이 나중에 추가할 수도 없어요.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      '콘텐츠 자격 증명으로 Divine에서 촬영했다는 걸 확인할 수 없어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => '제외된 임시 저장';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      '클립 중 하나가 더 이상 이 기기에 없어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      '지금은 클립 중 하나에 콘텐츠 자격 증명을 추가할 수 없었어요. 오프라인 상태일 수 있어요. 나중에 다시 백업하면 포함할 수 있어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      '클립 중 하나에 콘텐츠 자격 증명이 없고, Divine이 나중에 추가할 수도 없어요.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      '클립 중 하나의 콘텐츠 자격 증명으로 Divine에서 촬영했다는 걸 확인할 수 없어요.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => '이미 이 기기에 있음';
+
+  @override
+  String get libraryBackupUnreadableLabel => '건너뜀(읽을 수 없음)';
+
+  @override
+  String get libraryBackupUnprovenLabel => '건너뜀(유효한 콘텐츠 자격 증명 없음)';
+
+  @override
+  String get libraryBackupDoneButton => '완료';
+
+  @override
+  String get libraryBackupUnavailable => '계정이 아직 준비되지 않았어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupNothingToBackUp => '아직 백업할 항목이 없어요.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      '계정 키에 접근할 수 없어요. 연결을 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      '콘텐츠 자격 증명을 확인할 수 없어요. 인터넷에 연결하고 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      '이 백업은 다른 계정의 것이에요. 복원하려면 그 계정으로 로그인하세요.';
+
+  @override
+  String get libraryBackupNotABackup => '이 파일은 Divine 백업이 아니에요.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      '이 백업은 더 새로운 버전의 Divine에서 만들어졌어요. 앱을 업데이트하고 다시 시도해 주세요.';
+
+  @override
+  String get libraryBackupDamaged => '이 백업은 손상됐어요. 아무것도 복원되지 않았어요.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      '파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요.';
 }

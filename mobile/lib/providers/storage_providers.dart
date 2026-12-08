@@ -11,6 +11,7 @@ import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/cache_recovery_service.dart';
 import 'package:openvine/services/clip_recovery_service.dart';
+import 'package:openvine/services/device_storage_service.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
 import 'package:openvine/services/storage_management_service.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
@@ -79,3 +80,12 @@ final recoverAllCachesProvider = Provider<Future<bool> Function()>((ref) {
     clearPersonalEvents: personalEventCache.clearAllAccounts,
   );
 });
+
+/// Reads the phone's capacity and free space for the Storage screen's bar.
+///
+/// Lives here rather than at the call site so the Storage screen reaches the
+/// service layer through a provider instead of importing it directly.
+final readDeviceStorageProvider =
+    Provider<Future<DeviceStorageSpace?> Function()>(
+      (ref) => const DeviceStorageService().storageSpace,
+    );

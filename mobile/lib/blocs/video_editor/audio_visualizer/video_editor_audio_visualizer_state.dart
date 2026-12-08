@@ -41,6 +41,7 @@ class VideoEditorAudioVisualizerState extends Equatable {
     this.timelineMap,
     this.isActive = false,
     this.isPreviewing = false,
+    this.isNeededByEffects = false,
   });
 
   final VideoEditorAudioLevelStatus status;
@@ -64,8 +65,23 @@ class VideoEditorAudioVisualizerState extends Equatable {
   /// before a visualizer is on the canvas.
   final bool isPreviewing;
 
+  /// Whether an effect follows the sound, which needs it read.
+  final bool isNeededByEffects;
+
   /// Whether anything needs the sound read.
-  bool get needsSound => isActive || isPreviewing;
+  bool get needsSound => isActive || isPreviewing || isNeededByEffects;
+
+  /// How loud each part of the sound is, for the effects that follow it; see
+  /// [EffectSoundLevels]. `null` while the sound is not read, or could not
+  /// be, when such an effect keeps its strength; silent when nothing plays.
+  EffectSoundLevels? get effectSoundLevels => switch ((status, energies)) {
+    (
+      VideoEditorAudioLevelStatus.ready || VideoEditorAudioLevelStatus.noSound,
+      final energies?,
+    ) =>
+      EffectSoundLevels.of(energies),
+    _ => null,
+  };
 
   VideoEditorAudioVisualizerState copyWith({
     VideoEditorAudioLevelStatus? status,
@@ -74,6 +90,7 @@ class VideoEditorAudioVisualizerState extends Equatable {
     TransitionTimelineMap? timelineMap,
     bool? isActive,
     bool? isPreviewing,
+    bool? isNeededByEffects,
   }) => VideoEditorAudioVisualizerState(
     status: status ?? this.status,
     energies: energies ?? this.energies,
@@ -81,6 +98,7 @@ class VideoEditorAudioVisualizerState extends Equatable {
     timelineMap: timelineMap ?? this.timelineMap,
     isActive: isActive ?? this.isActive,
     isPreviewing: isPreviewing ?? this.isPreviewing,
+    isNeededByEffects: isNeededByEffects ?? this.isNeededByEffects,
   );
 
   @override
@@ -91,5 +109,6 @@ class VideoEditorAudioVisualizerState extends Equatable {
     timelineMap,
     isActive,
     isPreviewing,
+    isNeededByEffects,
   ];
 }

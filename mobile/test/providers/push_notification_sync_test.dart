@@ -366,6 +366,9 @@ void main() {
         authServiceProvider.overrideWithValue(authService),
         pushNotificationServiceProvider.overrideWithValue(pushService),
         notificationPreferencesStoreProvider.overrideWithValue(preferenceStore),
+        // These tests pin the dirty outbox and its retries. The push-ticket
+        // read-back and union are covered by the preferences service tests.
+        dmTicketRegistrationProvider.overrideWithValue(null),
         nostrSessionProvider.overrideWith(
           () =>
               nostrSession ??
@@ -787,6 +790,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -868,6 +872,7 @@ void main() {
           notificationPreferencesStoreProvider.overrideWithValue(
             preferenceStore,
           ),
+          dmTicketRegistrationProvider.overrideWithValue(null),
           notificationServiceProvider.overrideWithValue(
             _MockNotificationService(),
           ),
@@ -2180,6 +2185,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2274,6 +2280,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2379,6 +2386,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2531,6 +2539,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2667,6 +2676,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2768,6 +2778,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2815,6 +2826,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             notificationServiceProvider.overrideWithValue(
               _MockNotificationService(),
             ),
@@ -2862,6 +2874,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
               final readiness = ref.watch(nostrSessionProvider);
@@ -2930,6 +2943,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -2980,6 +2994,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
               final readiness = ref.watch(nostrSessionProvider);
@@ -3041,6 +3056,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -3099,6 +3115,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -3163,6 +3180,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWithValue(pushService),
           ],
@@ -3217,6 +3235,7 @@ void main() {
             notificationPreferencesStoreProvider.overrideWithValue(
               preferenceStore,
             ),
+            dmTicketRegistrationProvider.overrideWithValue(null),
             nostrSessionProvider.overrideWith(() => nostrSession),
             pushNotificationServiceProvider.overrideWith((ref) {
               final readiness = ref.watch(nostrSessionProvider);

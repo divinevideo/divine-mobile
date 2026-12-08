@@ -14,6 +14,7 @@ import 'package:openvine/features/feature_flags/providers/feature_flag_providers
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart'
     show ViewTrafficSource;
+import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/feed_mode_persistence_provider.dart';
@@ -26,6 +27,7 @@ import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/providers/startup_performance_provider.dart';
+import 'package:openvine/repositories/onboarding_tutorial_feed.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
@@ -121,6 +123,12 @@ class VideoFeedPage extends ConsumerWidget {
     // Stable for the app's lifetime and follows identity changes itself, so
     // a read here cannot go stale (#9341).
     final unavailabilityGate = ref.read(feedUnavailabilityGateProvider);
+    final tutorials = createOnboardingTutorialFeed(
+      videosRepository: () => ref.read(videosRepositoryProvider),
+      preferences: sharedPreferences,
+      viewerPubkey: viewerPubkey,
+      isUnavailable: unavailabilityGate.isVideoBroken,
+    );
 
     final persistence = ref
         .watch(feedModePersistenceRegistryProvider)
@@ -149,6 +157,12 @@ class VideoFeedPage extends ConsumerWidget {
             create: (context) =>
                 VideoFeedBloc(
                   videosRepository: videosRepository,
+                  decorateClassicPage: tutorials.prepare,
+                  classicsWarmupProgress: viewerPubkey == null
+                      ? null
+                      : ref
+                            .read(classicsWarmupWriterProvider(viewerPubkey))
+                            .progress,
                   removedIdsStream: videosRepository.removedVideoIds,
                   replacedVideosStream: videosRepository.replacedVideos,
                   removalRepositoryStream: ref.read(
@@ -163,6 +177,7 @@ class VideoFeedPage extends ConsumerWidget {
                           ref,
                           viewerPubkey,
                           isUnavailable: unavailabilityGate.isVideoBroken,
+                          decoratePage: tutorials.prepare,
                         )
                       : null,
                   createClassicSession: adaptiveClassicsEnabled
@@ -171,6 +186,7 @@ class VideoFeedPage extends ConsumerWidget {
                                 ref,
                                 viewerPubkey,
                                 isUnavailable: unavailabilityGate.isVideoBroken,
+                                decoratePage: tutorials.prepare,
                               )
                             : null
                       : null,
@@ -953,11 +969,13 @@ ClassicFeedSession _homeClassicSession(
   WidgetRef ref,
   String? viewerPubkey, {
   required bool Function(String videoId) isUnavailable,
+  required ClassicFeedPageDecorator decoratePage,
 }) {
   var analytics = ref.read(analyticsServiceProvider);
   bool isAdaptiveAllowed() =>
       ref.context.mounted && ref.read(adaptiveClassicsEnabledProvider);
   return ClassicFeedSession(
+    decoratePage: decoratePage,
     loadPage: (request) {
       final requestAnalytics = analytics;
       final contextId = requestAnalytics.privacyGeneration;

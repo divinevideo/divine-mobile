@@ -66,6 +66,24 @@ enum _HeldMemberStop {
   skipped,
 }
 
+/// Whether [row] is a hidden DM push ticket handoff. Its rumor carries the
+/// ticket, a secret an error raised while recovering it could quote.
+bool _isTicketHandoff(OutgoingDm row) => DmPushTickets.isHandoffQueueRow(row);
+
+/// [error] as a log line may show it: only its type for a ticket handoff.
+String _errorForLog(OutgoingDm row, Object error) =>
+    _isTicketHandoff(row) ? '${error.runtimeType}' : '$error';
+
+/// [error] as a log entry may carry it: nothing for a ticket handoff.
+Object? _errorObjectForLog(OutgoingDm row, Object error) =>
+    _isTicketHandoff(row) ? null : error;
+
+/// [error] as a crash report may carry it: only its type for a ticket
+/// handoff.
+Object _errorForReport(OutgoingDm row, Object error) => _isTicketHandoff(row)
+    ? StateError('DM push ticket handoff recovery failed: ${error.runtimeType}')
+    : error;
+
 /// Sweeps the durable `outgoing_dms` queue for rows whose recipient
 /// gift wrap landed but whose self-wrap did not, and re-publishes the
 /// missing self-wrap via [DmRepository.recoverSelfWrap].
@@ -444,7 +462,7 @@ class OutgoingDmRetryService {
               // Don't bump retry; abort this pass and let the next
               // foreground transition retry once auth is ready.
               Log.warning(
-                'repo not ready during sweep; aborting pass: $e',
+                'repo not ready during sweep; aborting pass: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
               );
@@ -454,7 +472,7 @@ class OutgoingDmRetryService {
               // getRetryableForOwner and dispatch. Terminal for this
               // row — don't bump retry.
               Log.warning(
-                'skipping row ${row.id}: $e',
+                'skipping row ${row.id}: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
               );
@@ -464,15 +482,15 @@ class OutgoingDmRetryService {
               // filter.
               await _dao.incrementRetry(row.id);
               Log.error(
-                'recoverSelfWrap threw for ${row.id}: $e',
+                'recoverSelfWrap threw for ${row.id}: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
-                error: e,
+                error: _errorObjectForLog(row, e),
                 stackTrace: stackTrace,
               );
               unawaited(
                 _crashReporting.recordError(
-                  e,
+                  _errorForReport(row, e),
                   stackTrace,
                   reason: OutgoingDmRetryServiceReportableSites
                       .perRowUnexpectedThrow,
@@ -526,24 +544,24 @@ class OutgoingDmRetryService {
             // missing / foreign owner) as part of its public surface.
             if (e is StateError) {
               Log.warning(
-                'repo not ready during sweep; aborting pass: $e',
+                'repo not ready during sweep; aborting pass: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
               );
               abortedNotReady = true;
             } else if (e is ArgumentError) {
               Log.warning(
-                'skipping row ${row.id}: $e',
+                'skipping row ${row.id}: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
               );
             } else {
               await _dao.incrementRetry(row.id);
               Log.error(
-                'recoverFullSend threw for ${row.id}: $e',
+                'recoverFullSend threw for ${row.id}: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
-                error: e,
+                error: _errorObjectForLog(row, e),
                 stackTrace: stackTrace,
               );
             }
@@ -661,7 +679,7 @@ class OutgoingDmRetryService {
           } on Object catch (e, stackTrace) {
             if (e is StateError) {
               Log.warning(
-                'repo not ready during interrupted-send sweep; aborting: $e',
+                'repo not ready during interrupted-send sweep; aborting: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
               );
@@ -669,22 +687,22 @@ class OutgoingDmRetryService {
               break;
             } else if (e is ArgumentError) {
               Log.warning(
-                'skipping interrupted row ${row.id}: $e',
+                'skipping interrupted row ${row.id}: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
               );
             } else {
               await _dao.incrementRetry(row.id);
               Log.error(
-                'recoverFullSend threw for interrupted ${row.id}: $e',
+                'recoverFullSend threw for interrupted ${row.id}: ${_errorForLog(row, e)}',
                 name: 'OutgoingDmRetryService',
                 category: LogCategory.system,
-                error: e,
+                error: _errorObjectForLog(row, e),
                 stackTrace: stackTrace,
               );
               unawaited(
                 _crashReporting.recordError(
-                  e,
+                  _errorForReport(row, e),
                   stackTrace,
                   reason: OutgoingDmRetryServiceReportableSites
                       .perRowUnexpectedThrow,

@@ -614,6 +614,7 @@ void main() {
         required Duration position,
         required bool isShortLoop,
         bool isEditingClipMotion = false,
+        bool isPlaying = false,
       }) async {
         final states = StreamController<VideoEditorMainState>.broadcast();
         addTearDown(states.close);
@@ -638,6 +639,7 @@ void main() {
             currentPosition: position,
             isShortLoop: isShortLoop,
             isEditingClipMotion: isEditingClipMotion,
+            isPlaying: isPlaying,
           ),
         );
         await tester.pump();
@@ -660,6 +662,21 @@ void main() {
 
         expect(settled, greaterThan(0));
         expect(onArrival, lessThan(settled));
+      });
+
+      testWidgets('jumps to the position while playing', (tester) async {
+        // Playback moves the position once per frame of the video; a glide
+        // between two of them would ask for a frame on every refresh.
+        final (onArrival, settled) = await followTo(
+          tester,
+          clip: _createTestClip(id: 'a', seconds: 6),
+          position: const Duration(seconds: 2),
+          isShortLoop: false,
+          isPlaying: true,
+        );
+
+        expect(settled, greaterThan(0));
+        expect(onArrival, settled);
       });
 
       testWidgets('jumps to the position on a short loop', (tester) async {

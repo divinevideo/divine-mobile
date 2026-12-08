@@ -163,6 +163,26 @@ class FrameEffectsTimelineTest {
     }
 
     @Test
+    fun `a mask piece holds from its start until the next one`() {
+        val pieces = listOf(piece(null), piece(1_000_000L), piece(2_500_000L))
+
+        assertEquals(0, maskPieceAt(pieces, 0L))
+        assertEquals(0, maskPieceAt(pieces, 999_999L))
+        assertEquals(1, maskPieceAt(pieces, 1_000_000L))
+        assertEquals(1, maskPieceAt(pieces, 2_499_999L))
+        assertEquals(2, maskPieceAt(pieces, 9_000_000L))
+    }
+
+    @Test
+    fun `the first mask piece also holds before it starts`() {
+        // A frame the pipeline runs ahead of the effect's start with.
+        val pieces = listOf(piece(1_000_000L), piece(2_000_000L))
+
+        assertEquals(0, maskPieceAt(pieces, 900_000L))
+        assertEquals(null, maskPieceAt(emptyList(), 900_000L))
+    }
+
+    @Test
     fun `a frame a few frames ahead of the playhead is trusted`() {
         assertTrue(isNearPlayhead(2_200_000L, playheadUs = 2_000_000L, timeline = looping))
     }
@@ -179,4 +199,7 @@ class FrameEffectsTimelineTest {
         assertTrue(isNearPlayhead(50_000L, playheadUs = 5_250_000L, timeline = looping))
         assertFalse(isNearPlayhead(50_000L, playheadUs = 5_250_000L, timeline = once))
     }
+
+    private fun piece(fromUs: Long?) =
+        FrameEffectsState.MaskPiece(fromUs = fromUs, shapeMask = mapOf("shape" to "ellipse"))
 }

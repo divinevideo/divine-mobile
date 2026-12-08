@@ -210,7 +210,8 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 
 /// How far an effect has faded in or out at a moment of its window, from 0
 /// (none of it) to 1 (all of it), read from the `fadeInUs`, `fadeOutUs` and
-/// `durationUs` params the Dart editor adds to an effect that fades (#11690).
+/// `durationUs` params the Dart editor adds to an effect that fades (#11690),
+/// times how loud the sound it follows is (#11693).
 ///
 /// The effect's strength rises along an ease-in-out curve over the first
 /// `fadeInUs` of its window and falls back over the last `fadeOutUs` of its
@@ -218,16 +219,28 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 /// until they meet. Without a window length a fade out is dropped, and
 /// without any fade it stays at 1. The Android `EffectFade` and
 /// pro_video_editor's built-in effects ramp along the same curve.
+///
+/// An effect that follows the sound also gets `soundLevels`, the share of its
+/// strength the sound leaves it from 0 to 1, one every `soundLevelStepUs` of
+/// its window from its start, and is scaled by them on a straight line
+/// between two; past the last one it keeps the last.
 struct EffectFade {
   static let fadeInParam = "fadeInUs"
   static let fadeOutParam = "fadeOutUs"
   static let durationParam = "durationUs"
+  static let soundLevelsParam = "soundLevels"
+  static let soundLevelStepParam = "soundLevelStepUs"
 
   private let inUs: Double
   private let outUs: Double
   private let durationUs: Double
+  private let levels: [Double]?
+  private let levelStepUs: Double
 
-  init(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
+  init(
+    fadeInUs: Double, fadeOutUs: Double, durationUs: Double,
+    soundLevels: [Double]? = nil, soundLevelStepUs: Double = 0
+  ) {
     var fadeIn = fadeInUs.isFinite ? max(0, fadeInUs) : 0
     var fadeOut = fadeOutUs.isFinite ? max(0, fadeOutUs) : 0
     let duration = durationUs.isFinite ? max(0, durationUs) : 0
@@ -241,6 +254,10 @@ struct EffectFade {
     inUs = fadeIn
     outUs = fadeOut
     self.durationUs = duration
+    let hasLevels =
+      soundLevels.map { !$0.isEmpty } == true && soundLevelStepUs.isFinite && soundLevelStepUs > 0
+    levels = hasLevels ? soundLevels : nil
+    levelStepUs = soundLevelStepUs
   }
 
   /// The fade in `params`; one that ``isNone`` when they hold none.
@@ -249,11 +266,18 @@ struct EffectFade {
     return EffectFade(
       fadeInUs: number(fadeInParam),
       fadeOutUs: number(fadeOutParam),
-      durationUs: number(durationParam))
+      durationUs: number(durationParam),
+      soundLevels: levels(params[soundLevelsParam]),
+      soundLevelStepUs: number(soundLevelStepParam))
+  }
+
+  /// The levels a channel sends, a list of numbers.
+  private static func levels(_ value: Any?) -> [Double]? {
+    (value as? [Any])?.map { ($0 as? NSNumber)?.doubleValue ?? 0 }
   }
 
   /// Whether the effect always shows at full strength.
-  var isNone: Bool { inUs <= 0 && outUs <= 0 }
+  var isNone: Bool { inUs <= 0 && outUs <= 0 && levels == nil }
 
   /// The share of the effect's strength `effectTimeUs` after its window
   /// started.
@@ -264,7 +288,18 @@ struct EffectFade {
     if inUs > 0 { x = min(x, t / inUs) }
     if outUs > 0 { x = min(x, (durationUs - t) / outUs) }
     x = min(1, max(0, x))
-    return x * x * (3 - 2 * x)
+    return x * x * (3 - 2 * x) * level(at: t)
+  }
+
+  /// How loud the sound the effect follows is `t` µs into its window; 1
+  /// without one.
+  private func level(at t: Double) -> Double {
+    guard let levels else { return 1 }
+    let position = min(Double(levels.count - 1), max(0, t / levelStepUs))
+    let index = Int(position)
+    let next = min(index + 1, levels.count - 1)
+    let level = levels[index] + (levels[next] - levels[index]) * (position - Double(index))
+    return min(1, max(0, level))
   }
 }
 

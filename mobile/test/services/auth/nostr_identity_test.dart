@@ -466,7 +466,11 @@ void main() {
       final mockKeycastRpc = _MockKeycastRpc();
       final slots = [const GiftWrapSlot.failure('encrypt_failed')];
       when(
-        () => mockKeycastRpc.nip17WrapBatch(any(), any()),
+        () => mockKeycastRpc.nip17WrapBatch(
+          any(),
+          any(),
+          notify: any(named: 'notify'),
+        ),
       ).thenAnswer((_) async => slots);
 
       final identity = KeycastNostrIdentity(
@@ -481,7 +485,44 @@ void main() {
       expect(result, same(slots));
       // Both params must reach the RPC unchanged: the server parses exactly
       // [rumorObject, [recipientHex...]].
-      verify(() => mockKeycastRpc.nip17WrapBatch(rumor, recipients)).called(1);
+      verify(
+        () => mockKeycastRpc.nip17WrapBatch(rumor, recipients, notify: {}),
+      ).called(1);
+    });
+
+    test('nip17WrapBatch hands the alert targets to KeycastRpc, so the '
+        'backend can sign their proofs', () async {
+      final mockKeycastRpc = _MockKeycastRpc();
+      when(
+        () => mockKeycastRpc.nip17WrapBatch(
+          any(),
+          any(),
+          notify: any(named: 'notify'),
+        ),
+      ).thenAnswer((_) async => const []);
+      final identity = KeycastNostrIdentity(
+        pubkey: testPublicKey,
+        rpcSigner: mockKeycastRpc,
+      );
+      const target = GiftWrapNotifyTarget(
+        url: 'https://relay.divine.video/api/dm/notify',
+        ticket: 'ticket',
+      );
+
+      await identity.nip17WrapBatch(
+        const {},
+        const ['peer', 'self'],
+        notify: const {'peer': target},
+      );
+
+      final captured = verify(
+        () => mockKeycastRpc.nip17WrapBatch(
+          any(),
+          any(),
+          notify: captureAny(named: 'notify'),
+        ),
+      ).captured;
+      expect(captured.single, equals(const {'peer': target}));
     });
 
     test('signCanonicalPayload prefers local signer when available', () async {

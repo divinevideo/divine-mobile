@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/router/universal_link_resolver.dart';
 import 'package:openvine/services/deep_link_service.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 const _divineAppId = 'GZCZBKH7MY.co.openvine.app';
 
 // Refresh fixtures with:
@@ -27,6 +29,7 @@ const _expectedClaimPatternsByHost = <String, List<String>>{
     '/search/*',
     '/invite/*',
     '/list/*',
+    '/people-lists/*',
     '/app/callback',
   ],
   'www.divine.video': [
@@ -36,6 +39,7 @@ const _expectedClaimPatternsByHost = <String, List<String>>{
     '/search/*',
     '/invite/*',
     '/list/*',
+    '/people-lists/*',
     '/app/callback',
   ],
   'login.divine.video': [
@@ -204,6 +208,10 @@ List<String> _representativePathsFor(String pattern) {
     '/list/*' => const [
       '/list/sample',
       '/list/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/sample',
+    ],
+    '/people-lists/*' => const [
+      '/people-lists/$syntheticTestPubkey/sample',
+      '/people-lists/sample?owner=$syntheticTestPubkey',
     ],
     _ when pattern.endsWith('/*') => [
       '${pattern.substring(0, pattern.length - 1)}sample',

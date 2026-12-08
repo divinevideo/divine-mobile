@@ -800,9 +800,13 @@ class NostrClient {
   /// - [PublishNoRelays] — no relays were connected even after retry.
   /// - [PublishFailed] — the relay pool was reachable but the SDK send
   ///   returned null (e.g. a serialisation error).
+  ///
+  /// When supplied, [canPublish] must still permit every socket write of
+  /// this EVENT, including a replay after authentication.
   Future<PublishResult> publishEvent(
     Event event, {
     List<String>? targetRelays,
+    bool Function()? canPublish,
   }) async {
     final effectiveTargets = _allowedRelays(targetRelays);
     await _prepareEventForPublish(event);
@@ -828,6 +832,7 @@ class NostrClient {
         : await _relayManager.recoverSuspendedPublishTargets(effectiveTargets);
     final sentEvent = await _nostr.sendEvent(
       event,
+      canPublish: canPublish,
       targetRelays: effectiveTargets,
       // A managed recovery owns that URL through the handshake. Opening a
       // second socket would race its relay AUTH bookkeeping.
@@ -909,11 +914,16 @@ class NostrClient {
   ///
   /// Ephemeral events (20000–29999) should use [publishEvent] because relays
   /// are not required to answer them with `OK`.
+  ///
+  /// [canPublish] is evaluated synchronously at the socket, including when
+  /// retrying the same signed EVENT after reconnect or authentication. A
+  /// transport that cannot evaluate it there leaves the frame unsent.
   Future<PublishOutcome> publishEventAwaitOk(
     Event event, {
     List<String>? targetRelays,
     Duration timeout = const Duration(seconds: 15),
     String? diagnosticTag,
+    bool Function()? canPublish,
   }) async {
     final effectiveTargets = _allowedRelays(targetRelays);
     await _prepareEventForPublish(event);
@@ -983,6 +993,7 @@ class NostrClient {
             targetRelays: effectiveTargets,
             tempRelays: effectiveTargets,
             timeout: sendTimeout,
+            canPublish: canPublish,
           ) ??
           PublishOutcome(
             eventId: event.id,
@@ -1011,6 +1022,27 @@ class NostrClient {
     statisticsObserver?.onEventSent();
 
     return outcome;
+  }
+
+  /// Completes `true` once [relayUrl] answers `OK true` for [eventId], and
+  /// `false` when [within] passes first, the client is disposed, or
+  /// [relayUrl] is not a valid relay URL.
+  ///
+  /// [publishEventAwaitOk] settles a short window after the first relay
+  /// answers, so a slower relay's acceptance can be missing from its outcome.
+  /// This watches one relay on its own clock. Arm it before publishing.
+  Future<bool> watchRelayAcceptance(
+    String eventId, {
+    required String relayUrl,
+    required Duration within,
+  }) {
+    final url = normalizeRelayUrl(relayUrl);
+    if (url == null || _isDisposed || _isClosing) return Future.value(false);
+    return _nostr.watchAcceptance(
+      eventId: eventId,
+      relayUrl: url,
+      within: within,
+    );
   }
 
   /// Queries events with health details for callers that must distinguish an
@@ -3047,7 +3079,7 @@ class NostrClient {
     return null;
   }
 
-  /// Sends a contact list
+  /// Sends a contact list and returns it once a relay accepts it.
   ///
   /// Successfully sent events are cached locally with 1-day expiry.
   Future<Event?> sendContactList(
@@ -3063,14 +3095,11 @@ class NostrClient {
       content,
     );
 
-    final result = await publishEvent(
+    final result = await publishEventAwaitOk(
       contactListEvent,
       targetRelays: targetRelays ?? tempRelays,
     );
-    if (result case PublishSuccess(:final event)) {
-      return event;
-    }
-    return null;
+    return result.acceptedByAny ? contactListEvent : null;
   }
 
   /// Known NIP-50 compatible search relays.

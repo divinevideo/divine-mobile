@@ -732,6 +732,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'امنح $displayName شارة';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'أضف $displayName إلى قائمة';
   }
@@ -2233,6 +2238,97 @@ class AppLocalizationsAr extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'الحلقة $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'الحلقات';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'الحلقة $episode، تمت مشاهدتها';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'الحلقة $episode، قيد التشغيل';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'الحلقة $episode، لم تتم مشاهدتها بعد';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'الحلقة $episode، جديدة';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'الحلقة $episode، غير متاحة';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted حلقة',
+      many: '$formatted حلقة',
+      few: '$formatted حلقات',
+      two: 'حلقتان',
+      one: 'حلقة واحدة',
+      zero: 'لا توجد حلقات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'صفحة السلسلة';
+
+  @override
+  String get seriesSheetPlaying => 'قيد التشغيل';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'عرض كل الحلقات';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'البدء من الحلقة $episode؟';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'البدء من الحلقة $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'تلقي إشعار عند صدور الحلقة $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'السلاسل';
+
+  @override
+  String get seriesShelfSeeAll => 'عرض الكل';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'حتى الحلقة $episode من $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'لا توجد سلاسل بعد';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5494,6 +5590,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'محتوى غير مرغوب فيه أو متكرر';
+
+  @override
+  String get reportReasonImpersonation => 'انتحال الهوية';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'التظاهر بأنه شخص آخر';
 
   @override
   String get reportReasonHarassment => 'تحرُّش أو تنمُّر أو تهديدات';
@@ -9913,6 +10015,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'التواء الزمن';
 
   @override
+  String get videoEditorEffectCloneTrail => 'أثر النسخ';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'ترجيع الشريط';
+
+  @override
   String get videoEditorEffectDatamosh => 'داتاموش';
 
   @override
@@ -10404,6 +10512,32 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'إضافة موسيقى أو تشغيل صوت أحد المقاطع';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'اتبع الصوت';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'إيقاف';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'الكل';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'الجهير';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'المتوسطات';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'الحادّة';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening =>
+      'جارٍ الاستماع إلى الصوت…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'تعذّرت قراءة الصوت، لذا سيبقى التأثير ثابتًا';
 
   @override
   String get videoEditorEffectSettingsOpen => 'إعدادات التأثير';
@@ -14046,6 +14180,15 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'امنح';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'تم منحها';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'تم منح الشارة';
+
+  @override
   String get profileBadgeAwardedBy => 'من منحها';
 
   @override
@@ -15229,93 +15372,155 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsStorageTitle => 'التخزين';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'الوسائط المخزّنة مؤقتًا';
+  String get settingsStorageUsedByDivine => 'مستخدم بواسطة Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'مقاطع فيديو الخلاصة والصور المصغّرة والمعالجات المؤقتة المخزّنة. حذفها آمن — تتم إعادة تنزيلها أو إنشاؤها عند الحاجة.';
+  String get settingsStorageCacheLegend => 'ذاكرة التخزين المؤقت';
+
+  @override
+  String get settingsStorageOtherLegend => 'التطبيقات الأخرى والنظام';
+
+  @override
+  String get settingsStorageFreeLegend => 'المساحة الفارغة';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'إخلاء مساحة';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'إخلاء $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'تبقى مقاطعك ومسوداتك كما هي.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'إخلاء $size؟';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'سيؤدي هذا إلى إزالة مقاطع الفيديو المخزّنة مؤقتًا والصور المصغّرة والملفات التي لم يعد يستخدمها أي مقطع أو مسودة. تبقى مقاطعك ومسوداتك كما هي.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'إخلاء';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'تم إخلاء $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'ذاكرة الفيديو المؤقتة';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'تُحفظ مقاطع الفيديو التي تشاهدها لفترة حتى تبدأ فورًا في المرة القادمة.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'تلقائي، حتى $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'حتى $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'حل المشكلات';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'افحص مقاطعك أو أعد ضبط بيانات التطبيق';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'يتعذر تشغيل $count مقطع',
+      many: 'يتعذر تشغيل $count مقطعًا',
+      few: 'يتعذر تشغيل $count مقاطع',
+      two: 'يتعذر تشغيل مقطعين',
+      one: 'يتعذر تشغيل مقطع واحد',
+      zero: 'لا توجد مقاطع يتعذر تشغيلها',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'ملف الفيديو مفقود. انقر لإزالته.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تسجيل ليست في مكتبتك',
+      many: '$count تسجيلًا ليست في مكتبتك',
+      few: '$count تسجيلات ليست في مكتبتك',
+      two: 'تسجيلان ليسا في مكتبتك',
+      one: 'تسجيل واحد ليس في مكتبتك',
+      zero: 'لا توجد تسجيلات خارج مكتبتك',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size قيد الاستخدام. انقر للحذف.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'حذف $count تسجيل؟',
+      many: 'حذف $count تسجيلًا؟',
+      few: 'حذف $count تسجيلات؟',
+      two: 'حذف تسجيلين؟',
+      one: 'حذف تسجيل واحد؟',
+      zero: 'حذف التسجيلات؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات، لكنها لا تزال من فيديوهاتك. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+      many:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات، لكنها لا تزال من فيديوهاتك. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+      few:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات، لكنها لا تزال من فيديوهاتك. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+      two:
+          'لا يستخدم أي مقطع أو مسودة هذين التسجيلين، لكنهما لا يزالان من فيديوهاتك. حذفهما يحرر $size، ولا يمكن التراجع عنه.',
+      one:
+          'لا يستخدم أي مقطع أو مسودة هذا التسجيل، لكنه لا يزال فيديو خاصًا بك. حذفه يحرر $size، ولا يمكن التراجع عنه.',
+      zero:
+          'لا يستخدم أي مقطع أو مسودة هذه التسجيلات. حذفها يحرر $size، ولا يمكن التراجع عنه.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'تم حذف التسجيلات';
+
+  @override
+  String get settingsStorageChecking => 'جارٍ الفحص…';
 
   @override
   String get settingsStorageMeasuring => 'جارٍ الحساب…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size قيد الاستخدام';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'مسح ذاكرة التخزين المؤقت';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'مسح الوسائط المخزّنة مؤقتًا؟';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'سيؤدي ذلك إلى تحرير $size. لن تتأثر مكتبة المقاطع لديك.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'مسح';
-
-  @override
-  String get settingsStorageCleared => 'تم مسح ذاكرة التخزين المؤقت';
-
-  @override
   String get settingsStorageContentSectionTitle => 'مقاطعك ومسوداتك';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'التسجيلات والمسودات والأصوات التي أنشأتها. مسح ذاكرة التخزين المؤقت لا يمسّها أبدًا — لتحرير مساحة هنا، يمكن حذف مقاطع من المكتبة.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'لا توجد ملفات متبقية';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count ملف متبقٍ، $size',
-      many: '$count ملفًا متبقيًا، $size',
-      few: '$count ملفات متبقية، $size',
-      two: 'ملفان متبقيان، $size',
-      one: 'ملف متبقٍ واحد، $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'إزالة الملفات المتبقية';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'إزالة الملفات المتبقية؟';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'سيؤدي ذلك إلى حذف $count ملف لم يعد يستخدمه أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      many:
-          'سيؤدي ذلك إلى حذف $count ملفًا لم يعد يستخدمها أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      few:
-          'سيؤدي ذلك إلى حذف $count ملفات لم يعد يستخدمها أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      two:
-          'سيؤدي ذلك إلى حذف ملفين لم يعد يستخدمهما أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-      one:
-          'سيؤدي ذلك إلى حذف ملف واحد لم يعد يستخدمه أي مقطع أو مسودة أو رفع، وتحرير $size. لا يمكن التراجع عن ذلك.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'تمت إزالة الملفات المتبقية';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'مكتبة المقاطع';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15326,14 +15531,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'لم يتم العثور على مقاطع تالفة';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'المقاطع التالفة التي تم العثور عليها: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'إزالة المقاطع التالفة';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'تمت إزالة المقاطع التالفة';
@@ -15369,9 +15566,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'إزالة المقاطع التالفة؟';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'إصلاح التثبيت';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18272,4 +18466,167 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'سمة مظهر وضع داكن وضع فاتح ألوان';
+
+  @override
+  String get libraryBackupTitle => 'النسخ الاحتياطي للمكتبة';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'نقل المقاطع والمسودات إلى جهاز آخر، مع الاحتفاظ ببيانات اعتماد المحتوى الخاصة بها.';
+
+  @override
+  String get settingsStorageBackupButton => 'النسخ الاحتياطي أو الاستعادة';
+
+  @override
+  String get libraryBackupIntro =>
+      'حفظ المقاطع والمسودات في ملف واحد، ثم استعادته على جهاز آخر. تبقى بيانات اعتماد المحتوى مع المقاطع.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'الملف مشفّر، ولا يمكن فتحه إلا من حسابك.';
+
+  @override
+  String get libraryBackupBackUpButton => 'نسخ المكتبة احتياطيًا';
+
+  @override
+  String get libraryBackupRestoreButton => 'الاستعادة من نسخة احتياطية';
+
+  @override
+  String get libraryBackupPreparing => 'جارٍ تجهيز المكتبة…';
+
+  @override
+  String get libraryBackupWriting => 'جارٍ حفظ النسخة الاحتياطية…';
+
+  @override
+  String get libraryBackupReading => 'جارٍ فتح النسخة الاحتياطية…';
+
+  @override
+  String get libraryBackupRestoring => 'جارٍ استعادة المكتبة…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done من $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'يُرجى إبقاء Divine مفتوحًا حتى الانتهاء.';
+
+  @override
+  String get libraryBackupSavedTitle => 'تم حفظ النسخة الاحتياطية';
+
+  @override
+  String get libraryBackupRestoredTitle => 'تمت استعادة المكتبة';
+
+  @override
+  String get libraryBackupSizeLabel => 'الحجم';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'بعض المقاطع لن تُضمَّن';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'لا تضم النسخة الاحتياطية إلا المقاطع التي تحمل بيانات اعتماد المحتوى والمسودات التي تحملها كل مقاطعها، كي يظل كل ما يُستعاد دليلًا على تصويره باستخدام Divine. لا يمكن تضمين ما يلي:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'مقاطع مستبعدة';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'نسخ الباقي احتياطيًا';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'لا يوجد بعد ما يمكن تضمينه في نسخة احتياطية.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'ملف الفيديو الخاص به لم يعد موجودًا على هذا الجهاز.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'تعذّرت إضافة بيانات اعتماد المحتوى الآن، ربما بسبب عدم الاتصال بالإنترنت. يمكن تضمينه عند النسخ الاحتياطي مرة أخرى لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'لا يمكن لهذا الإصدار من Divine إضافة بيانات اعتماد المحتوى.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'مقاطع الإيقاف الحركي مصنوعة من صور، والصور لا يمكنها أن تحمل بيانات اعتماد المحتوى.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'لا يحمل بيانات اعتماد المحتوى، ولا يمكن لـ Divine إضافتها لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'بيانات اعتماد المحتوى الخاصة به لا تؤكد تصويره باستخدام Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'مسودات مستبعدة';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'أحد مقاطعها لم يعد موجودًا على هذا الجهاز.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'تعذّرت إضافة بيانات اعتماد المحتوى إلى أحد مقاطعها الآن، ربما بسبب عدم الاتصال بالإنترنت. يمكن تضمينها عند النسخ الاحتياطي مرة أخرى لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'أحد مقاطعها لا يحمل بيانات اعتماد المحتوى، ولا يمكن لـ Divine إضافتها لاحقًا.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'بيانات اعتماد المحتوى لأحد مقاطعها لا تؤكد تصويره باستخدام Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'موجودة بالفعل على هذا الجهاز';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'تم التخطي لتعذّر القراءة';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'تم التخطي لعدم وجود بيانات اعتماد محتوى صالحة';
+
+  @override
+  String get libraryBackupDoneButton => 'تم';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'الحساب غير جاهز بعد. يُرجى المحاولة مرة أخرى بعد قليل.';
+
+  @override
+  String get libraryBackupNothingToBackUp =>
+      'لا يوجد ما يمكن نسخه احتياطيًا بعد.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'تعذّر الوصول إلى مفتاح الحساب. يُرجى التحقق من الاتصال والمحاولة مرة أخرى.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'تعذّر التحقق من بيانات اعتماد المحتوى. يُرجى الاتصال بالإنترنت والمحاولة مرة أخرى.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'هذه النسخة الاحتياطية تخص حسابًا آخر. لاستعادتها، يلزم تسجيل الدخول بذلك الحساب.';
+
+  @override
+  String get libraryBackupNotABackup =>
+      'هذا الملف ليس نسخة احتياطية من Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'هذه النسخة الاحتياطية من إصدار أحدث من Divine. يُرجى تحديث التطبيق والمحاولة مرة أخرى.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'هذه النسخة الاحتياطية تالفة، ولم تتم استعادة أي شيء.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.';
 }

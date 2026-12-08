@@ -764,6 +764,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Przyznaj odznakę użytkownikowi $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Dodaj $displayName do listy';
   }
@@ -2292,6 +2297,95 @@ class AppLocalizationsPl extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Odcinek $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Odcinki';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Odcinek $episode, obejrzany';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Odcinek $episode, odtwarzany';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Odcinek $episode, jeszcze nieobejrzany';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Odcinek $episode, nowy';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Odcinek $episode, niedostępny';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted odcinka',
+      many: '$formatted odcinków',
+      few: '$formatted odcinki',
+      one: '$formatted odcinek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Strona serii';
+
+  @override
+  String get seriesSheetPlaying => 'Odtwarzanie';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Pokaż wszystkie odcinki';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Zaczynasz od odcinka $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Zacznij od odc. $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Powiadom mnie, gdy wyjdzie odcinek $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serie';
+
+  @override
+  String get seriesShelfSeeAll => 'Zobacz wszystkie';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Do odc. $episode z $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Nie ma jeszcze serii';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5646,6 +5740,12 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get reportReasonSpamSubtitle =>
       'Niechciane lub powtarzające się treści';
+
+  @override
+  String get reportReasonImpersonation => 'Podszywanie się';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Udawanie kogoś innego';
 
   @override
   String get reportReasonHarassment => 'Nagabywanie, zniesławianie lub groźby';
@@ -10121,6 +10221,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'Zakrzywienie czasu';
 
   @override
+  String get videoEditorEffectCloneTrail => 'Smuga klonów';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Przewijanie taśmy';
+
+  @override
   String get videoEditorEffectDatamosh => 'Datamosh';
 
   @override
@@ -10612,6 +10718,31 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Dodaj muzykę albo włącz dźwięk klipu';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Podążaj za dźwiękiem';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Wyłączone';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Wszystko';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Basy';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Średnie';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Wysokie';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Słucham dźwięku…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Nie udało się odczytać dźwięku, więc efekt zostaje bez zmian';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Ustawienia efektu';
@@ -14310,6 +14441,15 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'Przyznaj';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Przyznano';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Odznaka przyznana';
+
+  @override
   String get profileBadgeAwardedBy => 'Przyznana przez';
 
   @override
@@ -15502,92 +15642,147 @@ class AppLocalizationsPl extends AppLocalizations {
   String get settingsStorageTitle => 'Pamięć';
 
   @override
-  String get settingsStorageCacheSectionTitle =>
-      'Multimedia w pamięci podręcznej';
+  String get settingsStorageUsedByDivine => 'Używane przez Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Filmy z kanału, miniatury i tymczasowe rendery w pamięci podręcznej. Ich wyczyszczenie jest bezpieczne – zostaną ponownie pobrane lub wygenerowane w razie potrzeby.';
+  String get settingsStorageCacheLegend => 'Pamięć podręczna';
+
+  @override
+  String get settingsStorageOtherLegend => 'Inne aplikacje i system';
+
+  @override
+  String get settingsStorageFreeLegend => 'Wolne miejsce';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Zwolnij miejsce';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Zwolnij $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Twoje klipy i wersje robocze zostaną.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Zwolnić $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Spowoduje to usunięcie filmów z pamięci podręcznej, miniatur i plików, których nie używa już żaden klip ani wersja robocza. Twoje klipy i wersje robocze zostaną.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Zwolnij';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Zwolniono $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Pamięć podręczna wideo';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Oglądane filmy są przez jakiś czas zapisywane, żeby następnym razem od razu się włączały.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatycznie, do $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Do $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Rozwiąż problemy';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Sprawdź klipy lub zresetuj dane aplikacji';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nie można odtworzyć $count klipu',
+      many: 'Nie można odtworzyć $count klipów',
+      few: 'Nie można odtworzyć $count klipów',
+      one: 'Nie można odtworzyć $count klipu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Brak pliku wideo. Stuknij, aby usunąć.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nagrania jest poza twoją biblioteką',
+      many: '$count nagrań jest poza twoją biblioteką',
+      few: '$count nagrania są poza twoją biblioteką',
+      one: '$count nagranie jest poza twoją biblioteką',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return 'Zajęte: $size. Stuknij, aby usunąć.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Usunąć $count nagrania?',
+      many: 'Usunąć $count nagrań?',
+      few: 'Usunąć $count nagrania?',
+      one: 'Usunąć $count nagranie?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      many:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      few:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      one:
+          'Żaden klip ani wersja robocza nie używa tego nagrania, ale to nadal twój film. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Nagrania usunięte';
+
+  @override
+  String get settingsStorageChecking => 'Sprawdzanie…';
 
   @override
   String get settingsStorageMeasuring => 'Obliczanie…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return 'Zajęte: $size';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Wyczyść pamięć podręczną';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'Wyczyścić multimedia z pamięci podręcznej?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'To zwolni $size. Twoja biblioteka klipów nie zostanie naruszona.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Wyczyść';
-
-  @override
-  String get settingsStorageCleared => 'Pamięć podręczna wyczyszczona';
-
-  @override
   String get settingsStorageContentSectionTitle =>
       'Twoje klipy i wersje robocze';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Nagrania, wersje robocze i dźwięki, które stworzyłeś(-aś). Czyszczenie pamięci podręcznej ich nie dotyka – usuń klipy z biblioteki, żeby zwolnić tu miejsce.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Brak pozostałych plików';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pozostałego pliku, $size',
-      many: '$count pozostałych plików, $size',
-      few: '$count pozostałe pliki, $size',
-      one: '$count pozostały plik, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Usuń pozostałe pliki';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Usunąć pozostałe pliki?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'To usunie $count pliku, którego nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-      many:
-          'To usunie $count plików, których nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-      few:
-          'To usunie $count pliki, których nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-      one:
-          'To usunie $count plik, którego nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Pozostałe pliki usunięte';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Biblioteka klipów';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15599,14 +15794,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'Nie znaleziono uszkodzonych klipów';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Znalezione uszkodzone klipy: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Usuń uszkodzone klipy';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Uszkodzone klipy usunięte';
@@ -15642,9 +15829,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Usunąć uszkodzone klipy?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Napraw instalację';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18586,4 +18770,165 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'motyw tryb ciemny tryb jasny kolory';
+
+  @override
+  String get libraryBackupTitle => 'Kopia zapasowa biblioteki';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Przenieś klipy i wersje robocze na inne urządzenie. Ich poświadczenia treści przejdą razem z nimi.';
+
+  @override
+  String get settingsStorageBackupButton => 'Utwórz lub przywróć kopię';
+
+  @override
+  String get libraryBackupIntro =>
+      'Zapisz swoje klipy i wersje robocze w jednym pliku, a potem przywróć go na innym urządzeniu. Poświadczenia treści zostają przy twoich klipach.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Plik jest zaszyfrowany. Otworzyć go może tylko twoje konto.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Utwórz kopię biblioteki';
+
+  @override
+  String get libraryBackupRestoreButton => 'Przywróć z kopii';
+
+  @override
+  String get libraryBackupPreparing => 'Przygotowuję twoją bibliotekę…';
+
+  @override
+  String get libraryBackupWriting => 'Zapisuję kopię…';
+
+  @override
+  String get libraryBackupReading => 'Otwieram kopię…';
+
+  @override
+  String get libraryBackupRestoring => 'Przywracam bibliotekę…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done z $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Nie zamykaj Divine, dopóki się nie skończy.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Kopia zapisana';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Biblioteka przywrócona';
+
+  @override
+  String get libraryBackupSizeLabel => 'Rozmiar';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Niektóre klipy zostają poza kopią';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Kopia zawiera tylko klipy z poświadczeniami treści i wersje robocze, których wszystkie klipy je mają, dzięki czemu wszystko, co przywraca, nadal dowodzi, że nagrano to w Divine. Te elementy nie mogą do niej trafić:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Pominięte klipy';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Utwórz kopię reszty';
+
+  @override
+  String get libraryBackupNothingLeft =>
+      'Nic nie może jeszcze trafić do kopii.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Jego plik wideo nie jest już na tym urządzeniu.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Nie udało się teraz dodać jego poświadczeń treści, może dlatego, że jesteś offline. Utwórz kopię później, żeby go uwzględnić.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Ta wersja Divine nie może dodawać poświadczeń treści.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Klipy poklatkowe składają się ze zdjęć, które nie mogą mieć poświadczeń treści.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Nie ma poświadczeń treści, a Divine nie może ich dodać później.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Jego poświadczenia treści nie potwierdzają, że nagrano go w Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Pominięte wersje robocze';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Jednego z jej klipów nie ma już na tym urządzeniu.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Nie udało się teraz dodać poświadczeń treści do jednego z jej klipów, może dlatego, że jesteś offline. Utwórz kopię później, żeby ją uwzględnić.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Jeden z jej klipów nie ma poświadczeń treści, a Divine nie może ich dodać później.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Poświadczenia treści jednego z jej klipów nie potwierdzają, że nagrano go w Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Już na tym urządzeniu';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Pominięte, nie dało się odczytać';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Pominięte, brak ważnych poświadczeń treści';
+
+  @override
+  String get libraryBackupDoneButton => 'Gotowe';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Twoje konto nie jest jeszcze gotowe. Spróbuj ponownie za chwilę.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Nie ma jeszcze czego kopiować.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Nie udało się dotrzeć do klucza twojego konta. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Nie udało się sprawdzić poświadczeń treści. Połącz się z internetem i spróbuj ponownie.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Ta kopia należy do innego konta. Zaloguj się na to konto, żeby ją przywrócić.';
+
+  @override
+  String get libraryBackupNotABackup => 'Ten plik nie jest kopią z Divine.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Ta kopia pochodzi z nowszej wersji Divine. Zaktualizuj aplikację i spróbuj ponownie.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Ta kopia jest uszkodzona. Nic nie zostało przywrócone.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Nie udało się odczytać ani zapisać pliku. Sprawdź, czy jest dość miejsca, i spróbuj ponownie.';
 }

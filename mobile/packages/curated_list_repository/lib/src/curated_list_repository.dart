@@ -74,8 +74,9 @@ const kListsHoldingVideoLimit = 50;
 const kSeriesListCacheTtl = Duration(seconds: 60);
 
 /// Thrown by [CuratedListRepository.discoverLists] when FunnelCake's list
-/// index did not answer and no relay answered either, so an empty gallery
-/// would claim there are no lists when none could be read.
+/// index did not answer and no relay answered either, and by
+/// [CuratedListRepository.fetchPublicSeriesBy] when no relay answered, so an
+/// empty answer would claim there are no lists when none could be read.
 class PublicCuratedListReadUnavailableException implements Exception {
   /// Creates a retryable failure for an unconfirmed relay read.
   const PublicCuratedListReadUnavailableException();
@@ -875,6 +876,44 @@ class CuratedListRepository {
 
   static String _seriesCacheKey(String seriesCoordinate) =>
       'global:series-list:v1:$seriesCoordinate';
+
+  /// The public series [authorPubkey] has published that have at least one
+  /// episode, the one published or changed most recently first, and series
+  /// changed at the same second in id order, however the relays sent them.
+  ///
+  /// Reads the author's lists from relays, keeps the newest revision of each,
+  /// and leaves out private lists and lists not marked as a series. Empty
+  /// when the author is blocked.
+  ///
+  /// Throws [PublicCuratedListReadUnavailableException] when no relay
+  /// answered and nothing arrived, so an empty answer always means the author
+  /// has no series.
+  Future<List<CuratedList>> fetchPublicSeriesBy(String authorPubkey) async {
+    final read = await _nostrClient.readEvents(
+      [
+        Filter(
+          kinds: [_curatedListKind],
+          authors: [authorPubkey],
+          limit: kPublicListsRelayWindow,
+        ),
+      ],
+      useCache: false,
+      timeout: kPublicCuratedListsRelayReadTimeout,
+    );
+    if (read.events.isEmpty && read.answeredNetworkRelayCount == 0) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    return _publicListsWithVideos(
+      [
+        for (final event in read.events)
+          if (event.pubkey == authorPubkey) event,
+      ],
+      where: (list) => list.isSeries && list.seriesEpisodes.isNotEmpty,
+    )..sort((a, b) {
+      final byDate = b.createdAt.compareTo(a.createdAt);
+      return byDate != 0 ? byDate : a.id.compareTo(b.id);
+    });
+  }
 
   /// The series at [seriesCoordinate] (`30005:<pubkey>:<d-tag>`) when it is a
   /// list marked as a series and [episodeCoordinate] is one of its

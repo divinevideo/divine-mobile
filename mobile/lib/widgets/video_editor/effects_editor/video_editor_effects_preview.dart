@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
@@ -18,7 +19,8 @@ import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectPreview;
 /// shorter than the editor timeline, so the playhead and every effect's window
 /// are mapped onto the output the same way the export maps them. Without that
 /// the glitch bursts and effect edges would drift from the file after every
-/// overlap.
+/// overlap. An effect that follows the sound grows and shrinks with how loud
+/// [VideoEditorAudioVisualizerCubit] says it is.
 class VideoEditorEffectsPreview extends StatefulWidget {
   const VideoEditorEffectsPreview({required this.child, super.key});
 
@@ -63,11 +65,19 @@ class _VideoEditorEffectsPreviewState extends State<VideoEditorEffectsPreview> {
       (VideoEditorEffectsCubit c) => c.state.previewEffects,
     );
     final beats = context.select((VideoEditorEffectsCubit c) => c.state.beats);
+    final soundLevels = context.select(
+      (VideoEditorAudioVisualizerCubit c) => c.state.effectSoundLevels,
+    );
     final clips = context.select((ClipEditorBloc b) => b.state.clips);
     final timelineMap = _timelineMap = TransitionTimelineMap.fromClips(clips);
     _onPlayTime();
     return VideoEffectPreview(
-      effects: videoEffectsOnOutput(effects, timelineMap, beats: beats),
+      effects: videoEffectsOnOutput(
+        effects,
+        timelineMap,
+        beats: beats,
+        soundLevels: soundLevels,
+      ),
       position: _outputPosition,
       // An effect without an end fades out where the video loops, as in the
       // export.

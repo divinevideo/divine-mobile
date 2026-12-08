@@ -622,6 +622,16 @@ const _smokeBurstTileSeconds = 0.3;
 /// three steps, as a share of the thumbnail's shorter side.
 const _datamoshTileShift = 0.06;
 
+/// How far the clone trail tile's subject walks to the right each frame, as a
+/// share of the thumbnail's width: a tenth of it between the default clones,
+/// five frames apart.
+const _cloneTrailTileShift = 0.02;
+
+/// The tape rewind tile's moment: the second frame of its first sweep, a
+/// thirtieth of a second in, with the noise pattern of that frame and the
+/// bands still half widened by the jump back.
+const _tapeRewindTileValues = <double>[1 / 30, 1.0, 0.5];
+
 /// The lightning tile: its first bolt at full brightness, with the picture
 /// half lit by the flash, as just after a strike.
 final List<double> _lightningTileValues = [0.45, 1.0, ...lightningBolt(0)];
@@ -671,9 +681,12 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// first colours with the ball or the fan where it starts; the Time effects
 /// stand the thumbnail in for their earlier frames, shifted as if the picture
 /// moved to the right by their last value, a share of its width each frame,
-/// and the datamosh stands it in for its reference, with the middle of the
-/// picture slid to the right as if it moved, so its blocks drag the pixels
-/// beside them along; the pixel sort sorts the thumbnail as natively;
+/// except the clone trail, which has a disc cut from the middle of the
+/// thumbnail walk to the right, its second value a share of the width each
+/// frame, and leave its clones behind, and the tape rewind, which draws its
+/// tape over the thumbnail a frame after it starts; the datamosh stands it in
+/// for its reference, with the middle of the picture slid to the right as if
+/// it moved, so its blocks drag the pixels beside them along; the pixel sort sorts the thumbnail as natively;
 /// lightning shows its first bolt (see [lightningBolt]) just after it strikes;
 /// the lens flare flares on the brightest spot of the thumbnail at full
 /// sensitivity, so a dim one shows it too; the police lights show the
@@ -725,6 +738,19 @@ ShaderTile? shaderTileOf(
   timeWarpVideoEffectId => (
     asset: 'shaders/time_warp.frag',
     values: const [7.0, 0.009, 0.0, -1.0, 1.0],
+  ),
+  // At full strength six clones follow the subject.
+  cloneTrailVideoEffectId => (
+    asset: 'shaders/clone_trail.frag',
+    values: [
+      6.0,
+      _cloneTrailTileShift,
+      ..._settingDefaults(type, const [EffectSettingKeys.spacing]),
+    ],
+  ),
+  tapeRewindVideoEffectId => (
+    asset: 'shaders/tape_rewind.frag',
+    values: _tapeRewindTileValues,
   ),
   datamoshVideoEffectId => (
     asset: 'shaders/datamosh.frag',
@@ -1615,6 +1641,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     motionOnlyVideoEffectId => context.l10n.videoEditorEffectMotionOnly,
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
     timeWarpVideoEffectId => context.l10n.videoEditorEffectTimeWarp,
+    cloneTrailVideoEffectId => context.l10n.videoEditorEffectCloneTrail,
+    tapeRewindVideoEffectId => context.l10n.videoEditorEffectTapeRewind,
     datamoshVideoEffectId => context.l10n.videoEditorEffectDatamosh,
     pixelSortVideoEffectId => context.l10n.videoEditorEffectPixelSort,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,

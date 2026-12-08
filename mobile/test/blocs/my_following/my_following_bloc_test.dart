@@ -46,7 +46,6 @@ void main() {
       // Default: nothing is blocked
       when(() => mockBlocklistRepository.isBlocked(any())).thenReturn(false);
       when(() => mockFollowRepository.followingPubkeys).thenReturn(const []);
-      when(() => mockFollowRepository.isInitialized).thenReturn(false);
       when(
         () => mockFollowRepository.followingStream,
       ).thenAnswer((_) => const Stream<List<String>>.empty());
@@ -136,21 +135,19 @@ void main() {
     group('MyFollowingListLoadRequested', () {
       group('stale cached snapshot', () {
         test(
-          'keeps the authoritative list when an initialized repository is '
-          'followed by a stale cached snapshot',
+          'keeps a pending follow and stops refreshing after an inconclusive load',
           () async {
             final followed = validPubkey('followed');
             when(
               () => mockFollowRepository.followingPubkeys,
             ).thenReturn([followed]);
-            when(() => mockFollowRepository.isInitialized).thenReturn(true);
-            // The 30 second cache entry survived a restart and predates the
-            // follow, so it serves an empty list before revalidating.
+            // A follow made before this bloc mounted is still local. The
+            // repository watcher preserves it when the refresh is inconclusive.
             when(() => mockFollowRepository.watchMyFollowingCached())
                 .thenAnswer(
                   (_) => Stream.value(
-                    const CacheResult.cached(
-                      FollowingSnapshot(pubkeys: <String>[], count: 0),
+                    CacheResult.cached(
+                      FollowingSnapshot(pubkeys: [followed], count: 1),
                     ),
                   ),
                 );
@@ -180,42 +177,42 @@ void main() {
                   'a stale cached snapshot must not show Follow for someone '
                   'already followed: tapping it would publish an unfollow',
             );
-            expect(bloc.state.isRefreshing, isTrue);
+            expect(bloc.state.isRefreshing, isFalse);
           },
         );
 
-        blocTest<MyFollowingBloc, MyFollowingState>(
-          'uses the cached list for first paint while the repository is not '
-          'initialized',
-          setUp: () {
-            when(() => mockFollowRepository.watchMyFollowingCached())
-                .thenAnswer(
-                  (_) => Stream.value(
-                    CacheResult.cached(
-                      FollowingSnapshot(
-                        pubkeys: [validPubkey('cached')],
-                        count: 1,
-                      ),
-                    ),
-                  ),
-                );
-          },
-          build: createBloc,
-          act: (bloc) => bloc.add(const MyFollowingListLoadRequested()),
-          verify: (bloc) {
-            expect(bloc.state.followingPubkeys, [validPubkey('cached')]);
+        test(
+          'shows cached data and keeps refreshing while the load is open',
+          () async {
+            final cached = validPubkey('cached');
+            final results = StreamController<CacheResult<FollowingSnapshot>>();
+            addTearDown(results.close);
+            when(
+              () => mockFollowRepository.watchMyFollowingCached(),
+            ).thenAnswer((_) => results.stream);
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+
+            bloc.add(const MyFollowingListLoadRequested());
+            results.add(
+              CacheResult.cached(
+                FollowingSnapshot(pubkeys: [cached], count: 1),
+              ),
+            );
+            await pumpEventQueue();
+
+            expect(bloc.state.followingPubkeys, [cached]);
             expect(bloc.state.isRefreshing, isTrue);
           },
         );
 
         test(
-          'takes the live list even when the repository is initialized',
+          'takes the repository watcher live list after refresh',
           () async {
             final followed = validPubkey('followed');
             when(
               () => mockFollowRepository.followingPubkeys,
             ).thenReturn(const []);
-            when(() => mockFollowRepository.isInitialized).thenReturn(true);
             when(() => mockFollowRepository.watchMyFollowingCached())
                 .thenAnswer(
                   (_) => Stream.value(
@@ -459,6 +456,28 @@ void main() {
             () => mockFollowRepository.followWithResult(validPubkey('user')),
           ).called(1);
           expect(analytics.eventNames, isEmpty);
+        },
+      );
+
+      blocTest<MyFollowingBloc, MyFollowingState>(
+        'shows no failure when the publish failed but the relays already '
+        'held the follow, which the repository reports as unchanged',
+        setUp: () {
+          when(() => mockFollowRepository.followWithResult(any()))
+              .thenAnswer((_) async => FollowOutcome.unchanged);
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(MyFollowingFollowRequested(validPubkey('user'))),
+        errors: () => isEmpty,
+        verify: (bloc) {
+          verify(
+            () => mockFollowRepository.followWithResult(validPubkey('user')),
+          ).called(1);
+          expect(
+            bloc.state.status,
+            isNot(equals(MyFollowingStatus.toggleFailure)),
+          );
         },
       );
 

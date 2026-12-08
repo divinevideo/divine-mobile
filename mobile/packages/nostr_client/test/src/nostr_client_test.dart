@@ -1261,6 +1261,43 @@ void main() {
         noResponseFrom: const [],
       );
 
+      test('forwards the live guard through the awaited publish', () async {
+        final event = _createTestEvent();
+        var current = true;
+        bool canPublish() => current;
+        final entered = Completer<bool Function()?>();
+        final release = Completer<void>();
+        when(
+          () => mockRelayManager.connectedRelays,
+        ).thenReturn(['wss://relay.test']);
+        when(
+          () => mockNostr.sendEventAwaitOk(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
+          ),
+        ).thenAnswer((call) async {
+          final guard = call.namedArguments[#canPublish] as bool Function()?;
+          entered.complete(guard);
+          await release.future;
+          return guard?.call() == true
+              ? accepted(event.id)
+              : rejected(event.id);
+        });
+        final sending = client.publishEventAwaitOk(
+          event,
+          canPublish: canPublish,
+        );
+        final deliveredGuard = await entered.future;
+        expect(deliveredGuard?.call(), isTrue);
+        current = false;
+        expect(deliveredGuard?.call(), isFalse);
+        release.complete();
+        expect((await sending).confirmed, isFalse);
+      });
+
       test('returns confirmed outcome when relay accepts the event', () async {
         final event = _createTestEvent();
         when(
@@ -5015,32 +5052,47 @@ void main() {
     });
 
     group('sendContactList', () {
-      setUp(stubNoSuspendedPublishTargets);
+      const relay = 'wss://relay.test';
+      setUp(() {
+        stubNoSuspendedPublishTargets();
+        when(() => mockRelayManager.connectedRelays).thenReturn([relay]);
+      });
+
+      void answerPublish({required bool accepted}) {
+        when(
+          () => mockNostr.sendEventAwaitOk(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (invocation) async => PublishOutcome(
+            eventId: (invocation.positionalArguments.single as Event).id,
+            acceptedBy: accepted ? const [relay] : const [],
+            rejectedBy: accepted ? const {} : const {relay: 'invalid: list'},
+            noResponseFrom: const [],
+          ),
+        );
+      }
 
       test('sends contact list successfully', () async {
         final contacts = ContactList();
         const content = '{"relay":"preferences"}';
-        final contactListEvent = _createTestEvent(kind: EventKind.contactList);
-
-        when(
-          () => mockNostr.sendEvent(
-            any(),
-            tempRelays: any(named: 'tempRelays'),
-            targetRelays: any(named: 'targetRelays'),
-          ),
-        ).thenAnswer((_) async => contactListEvent);
+        answerPublish(accepted: true);
 
         final result = await client.sendContactList(contacts, content);
 
-        expect(result, equals(contactListEvent));
         final captured =
             verify(
-                  () => mockNostr.sendEvent(
+                  () => mockNostr.sendEventAwaitOk(
                     captureAny(),
                     targetRelays: any(named: 'targetRelays'),
+                    timeout: any(named: 'timeout'),
                   ),
                 ).captured.single
                 as Event;
+        expect(result, same(captured));
         expect(captured.kind, EventKind.contactList);
         expect(captured.content, content);
         expect(
@@ -5054,15 +5106,7 @@ void main() {
         const content = '{"relay":"preferences"}';
         final tempRelays = ['wss://temp.example.com'];
         final targetRelays = ['wss://target.example.com'];
-        final contactListEvent = _createTestEvent(kind: EventKind.contactList);
-
-        when(
-          () => mockNostr.sendEvent(
-            any(),
-            tempRelays: any(named: 'tempRelays'),
-            targetRelays: any(named: 'targetRelays'),
-          ),
-        ).thenAnswer((_) async => contactListEvent);
+        answerPublish(accepted: true);
 
         await client.sendContactList(
           contacts,
@@ -5072,15 +5116,16 @@ void main() {
         );
 
         verify(
-          () => mockNostr.sendEvent(
+          () => mockNostr.sendEventAwaitOk(
             any(),
             tempRelays: targetRelays,
             targetRelays: targetRelays,
+            timeout: any(named: 'timeout'),
           ),
         ).called(1);
       });
 
-      test('returns null when sendContactList fails', () async {
+      test('returns null when the relay refuses the contact list', () async {
         final contacts = ContactList();
         const content = '{"relay":"preferences"}';
 
@@ -5090,7 +5135,10 @@ void main() {
             tempRelays: any(named: 'tempRelays'),
             targetRelays: any(named: 'targetRelays'),
           ),
-        ).thenAnswer((_) async => null);
+        ).thenAnswer(
+          (invocation) async => invocation.positionalArguments.single as Event,
+        );
+        answerPublish(accepted: false);
 
         final result = await client.sendContactList(contacts, content);
 

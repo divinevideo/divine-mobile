@@ -30,6 +30,8 @@ object TimeVideoEffects {
         register(MotionOnlyVideoEffect.ID) { MotionOnlyVideoEffect(it) }
         register(StutterVideoEffect.ID) { StutterVideoEffect(it) }
         register(TimeWarpVideoEffect.ID) { TimeWarpVideoEffect(it) }
+        register(CloneTrailVideoEffect.ID) { CloneTrailVideoEffect(it) }
+        register(TapeRewindVideoEffect.ID) { TapeRewindVideoEffect(it) }
         register(DatamoshVideoEffect.ID) { DatamoshVideoEffect(it) }
     }
 
@@ -553,5 +555,327 @@ class TimeWarpVideoEffect private constructor(
             append("  gl_FragColor = vec4(color, 1.0);\n")
             append("}\n")
         }
+    }
+}
+
+/**
+ * Clone trail: solid copies of the moving parts follow them at fixed
+ * intervals, so a person walking leaves a row of clones behind.
+ *
+ * Each copy is an earlier frame, drawn only where it stands out from the
+ * background: the median of the current frame and every earlier one, which a
+ * passing subject covers in fewer than half of them. The newer copies cover
+ * the older ones, and whatever stands out in the current frame covers them
+ * all, so the subject stays in front of its clones. The copies follow the
+ * subject rather than standing where it was: a renderer only gets frames a
+ * fixed time back, and a frozen copy would need one more for every frame it
+ * stands.
+ *
+ * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: from
+ * two copies up to six; see [copiesOf]), `spacing` (0.4–1.8: how far apart in
+ * time the copies lie, as a share of the default five frames; see
+ * [intervalOf]) and `sensitivity` (0–1: how small a difference from the
+ * background counts as a moving part; 0.5 by default, higher counts smaller
+ * ones). The copies are kept at half size, as the echo's are. Six of them at
+ * most nine frames apart reach 54 frames back, within what the preview keeps
+ * at any clip speed (see [TapeRewindSweep.stepOf]); the
+ * current frame is softened as much before it is compared with them, so its
+ * fine detail does not count as movement. `fadeInUs`, `fadeOutUs` and
+ * `durationUs` fade the copies in at the start of the effect's window and out
+ * at its end; see [EffectFade].
+ */
+class CloneTrailVideoEffect private constructor(
+    copies: Int,
+    interval: Int,
+    sensitivity: Float,
+    private val fade: EffectFade,
+) :
+    EarlierFramesShaderEffect(
+        fragmentShader(copies),
+        LongArray(copies) { TimeVideoEffects.frameOffsetUs((it + 1) * interval) },
+        historyScale = 0.5f,
+    ) {
+
+    constructor(params: Map<String, Any?>) : this(
+        copiesOf(ShaderVideoEffect.intensityOf(params)),
+        intervalOf(ShaderVideoEffect.numberOf(params, "spacing", 1f, 0.4f, 1.8f)),
+        ShaderVideoEffect.numberOf(params, "sensitivity", 0.5f, 0f, 1f),
+        EffectFade.of(params),
+    )
+
+    private val spread = MotionOnlyVideoEffect.spreadOf(sensitivity)
+
+    override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
+        shader.setFloat("uLow", 0.08f * spread)
+        shader.setFloat("uHigh", 0.2f * spread)
+        shader.setFloat("uShown", fade.at(effectTimeUs))
+    }
+
+    companion object {
+        /** The id the Dart `CustomVideoEffect` names. */
+        const val ID = "divine.cloneTrail"
+
+        /** How many copies an effect at [intensity] draws: 2 to 6. */
+        fun copiesOf(intensity: Float): Int = (2 + 4 * intensity).roundToInt().coerceIn(2, 6)
+
+        /**
+         * How many frames apart the copies lie at [spacing]: five frames
+         * times it, 2 to 9. Mirrors the Swift `CloneTrailVideoEffect.interval`.
+         */
+        fun intervalOf(spacing: Float): Int = (5 * spacing).roundToInt().coerceIn(2, 9)
+
+        // Each pass of the network puts the largest of the rest last, so
+        // after all of them `m0` to `m$last` run from darkest to brightest,
+        // each channel on its own.
+        private fun fragmentShader(copies: Int): String = buildString {
+            val samples = copies + 1
+            append(EarlierFramesShaderEffect.prelude(copies))
+            append("uniform float uLow;\n")
+            append("uniform float uHigh;\n")
+            append("uniform float uShown;\n")
+            append("\n")
+            append("// The frame as soft as the half-size earlier frames: the four taps between\n")
+            append("// its pixels weigh its 3x3 neighbourhood.\n")
+            append("vec3 soft(vec2 p) {\n")
+            append("  return 0.25 * (tap(p + vec2(-0.5, -0.5)) + tap(p + vec2(0.5, -0.5))\n")
+            append("      + tap(p + vec2(-0.5, 0.5)) + tap(p + vec2(0.5, 0.5)));\n")
+            append("}\n")
+            append("\n")
+            append("void order(inout vec3 a, inout vec3 b) {\n")
+            append("  vec3 low = min(a, b);\n")
+            append("  b = max(a, b);\n")
+            append("  a = low;\n")
+            append("}\n")
+            append("\n")
+            append("// How far c stands out from the background, 0 to 1.\n")
+            append("float stands(vec3 c, vec3 background) {\n")
+            append("  return smoothstep(uLow, uHigh, length(c - background));\n")
+            append("}\n")
+            append("\n")
+            append("void main() {\n")
+            append("  vec2 p = vTexCoord * uSize;\n")
+            append("  vec3 now = tap(p);\n")
+            append("  vec3 s = soft(p);\n")
+            for (k in 0 until copies) append("  vec3 c$k = texture2D(uEarlier$k, vTexCoord).rgb;\n")
+            append("  vec3 m0 = s;\n")
+            for (k in 0 until copies) append("  vec3 m${k + 1} = c$k;\n")
+            for (pass in 0 until samples - 1) {
+                for (j in 0 until samples - 1 - pass) append("  order(m$j, m${j + 1});\n")
+            }
+            append("  vec3 background = ${medianOf(samples)};\n")
+            append("  vec3 color = now;\n")
+            for (k in copies - 1 downTo 0) append("  color = mix(color, c$k, stands(c$k, background));\n")
+            append("  color = mix(color, now, stands(s, background));\n")
+            append("  gl_FragColor = vec4(mix(now, color, uShown), 1.0);\n")
+            append("}\n")
+        }
+
+        /** The median of `m0` to `m${samples - 1}`, sorted. */
+        private fun medianOf(samples: Int): String {
+            val middle = samples / 2
+            return if (samples % 2 == 1) "m$middle" else "0.5 * (m${middle - 1} + m$middle)"
+        }
+    }
+}
+
+/**
+ * Tape rewind: the picture runs backwards fast, with the tracking lines and
+ * the wobble of a tape searched backwards, in sweeps of
+ * [TapeRewindSweep.SWEEP_FRAMES] frames, each from just before the current
+ * frame back as far as the effect reaches.
+ *
+ * Each sweep reads [TapeRewindSweep.EARLIER_FRAMES] earlier frames in turn,
+ * each for two frames, each [TapeRewindSweep.stepOf] frames further back than
+ * the one before; see [TapeRewindSweep]. An earlier frame lies a fixed time
+ * behind the current one, so on the second frame of each pair the picture
+ * steps one frame forward before it jumps further back, the jitter of a tape
+ * searched backwards. A renderer only gets frames a fixed time back, and a
+ * rewind that never turned back would need one more for every frame it runs,
+ * so the sweep starts over from the present instead, with the tracking bands
+ * tearing wider over the jump. An earlier frame the clip has not played far
+ * enough back for yet is the current frame.
+ *
+ * The picture wobbles sideways, two tracking bands roll down it, tearing and
+ * snowing, and the bottom lines flicker as a tape head switching does; its
+ * colours smear sideways, wash out and lose their deepest blacks. The noise
+ * changes with every frame, the bands and the wobble with the time since the
+ * effect started, so the preview and the export look the same. Only the
+ * tearing widens over the jump: the bands darken and snow at their usual
+ * width, so the jump back never dims the picture. The flash budget that keeps
+ * the flashing effects under three flashes a second does not count this
+ * effect, which may overlap them.
+ *
+ * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how fast
+ * it rewinds, from 1.5 to 3 times as fast as the video plays, so how far
+ * back a sweep reaches, 35 to 56 frames). The earlier frames are kept at a
+ * quarter of their size, as soft as a tape's picture.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade the rewinding picture in over
+ * the playing one at the start of the effect's window and out at its end; see
+ * [EffectFade].
+ */
+class TapeRewindVideoEffect(params: Map<String, Any?>) : CustomVideoEffectRenderer(), VideoFrameEffect {
+
+    private val fade = EffectFade.of(params)
+
+    private val step = TapeRewindSweep.stepOf(ShaderVideoEffect.intensityOf(params))
+
+    override val historyOffsetsUs = LongArray(TapeRewindSweep.EARLIER_FRAMES) { TimeVideoEffects.frameOffsetUs((it + 1) * step) }
+
+    // A tape's picture is soft anyway.
+    override val historyScale = 0.25f
+
+    private val shader = CustomVideoEffectShader(FRAGMENT_SHADER)
+
+    override fun render(frame: CustomVideoEffectFrame) {
+        draw(frame.textureId, frame.width, frame.height, frame.history.map { it?.textureId }, frame.effectTimeUs)
+    }
+
+    override fun render(
+        frameTextureId: Int,
+        width: Int,
+        height: Int,
+        history: List<Int?>,
+        timeUs: Long,
+        effectTimeUs: Long,
+    ) {
+        draw(frameTextureId, width, height, history, effectTimeUs)
+    }
+
+    // The player calls the timed render; this draws the effect as it starts.
+    override fun render(frameTextureId: Int, width: Int, height: Int, history: List<Int?>) {
+        draw(frameTextureId, width, height, history, 0L)
+    }
+
+    private fun draw(frameTexture: Int, width: Int, height: Int, history: List<Int?>, effectTimeUs: Long) {
+        val frame = TapeRewindSweep.frameOf(effectTimeUs)
+        val shown = TapeRewindSweep.shownOf(frame)
+        shader.use()
+        shader.setTexture("uFrame", frameTexture, 0)
+        shader.setTexture("uTape", history.getOrNull(shown - 1) ?: frameTexture, 1)
+        shader.setFloats("uSize", floatArrayOf(width.toFloat(), height.toFloat()))
+        shader.setFloat("uShown", fade.at(effectTimeUs))
+        shader.setFloat("uTime", effectTimeUs.coerceAtLeast(0L) / 1_000_000f)
+        shader.setFloat("uNoise", (frame % TapeRewindSweep.NOISE_PATTERNS).toFloat())
+        shader.setFloat("uBurst", TapeRewindSweep.burstOf(frame))
+        shader.draw()
+    }
+
+    override fun release() {
+        shader.release()
+    }
+
+    companion object {
+        /** The id the Dart `CustomVideoEffect` names. */
+        const val ID = "divine.tapeRewind"
+
+        // `tracking` is how much of a band covers the row, widened as a sweep
+        // starts over, and `steady` how much of the band at its usual width
+        // does; `head` is how close the row lies to the bottom. A band tears
+        // the row sideways by its own `jitter`, and only at its usual width
+        // darkens it and snows on it, so the burst moves no brightness.
+        private val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
+uniform sampler2D uTape;
+uniform float uShown;
+uniform float uTime;
+uniform float uNoise;
+uniform float uBurst;
+
+float hash(vec2 q) {
+  vec3 r = fract(vec3(q.xyx) * 0.1031);
+  r += dot(r, r.yzx + 3.33);
+  return fract((r.x + r.y) * r.z);
+}
+
+vec3 tape(vec2 q) {
+  return texture2D(uTape, clamp(q, vec2(0.5), uSize - 0.5) / uSize).rgb;
+}
+
+// How much of a tracking band centred at the height c, reaching h above and
+// below it, covers the height v, both shares of the frame from its bottom; a
+// band that leaves the bottom comes in again at the top.
+float band(float v, float c, float h) {
+  return 1.0 - smoothstep(0.3 * h, h, abs(fract(v - c + 0.5) - 0.5));
+}
+
+void main() {
+  vec2 p = vTexCoord * uSize;
+  float v = p.y / uSize.y;
+  float row = floor(v * 240.0);
+  float h = 0.03 + 0.2 * uBurst;
+  float tracking = max(band(v, 0.3 - 0.45 * uTime, h), band(v, 0.8 - 0.7 * uTime, 0.6 * h));
+  float steady = max(band(v, 0.3 - 0.45 * uTime, 0.03), band(v, 0.8 - 0.7 * uTime, 0.018));
+  float head = 1.0 - smoothstep(0.0, 0.05, v);
+  float jitter = hash(vec2(row, uNoise)) - 0.5;
+  float wobble = 0.004 * sin(6.2831853 * (3.0 * v + 1.3 * uTime))
+      + 0.002 * sin(6.2831853 * (11.0 * v - 2.9 * uTime));
+  float shift = wobble + 0.003 * jitter + tracking * (0.02 + 0.06 * jitter)
+      + head * (0.02 + 0.04 * jitter);
+  float x = p.x + shift * uSize.x;
+  float smear = 0.0025 * uSize.x;
+  vec3 color = 0.25 * (tape(vec2(x - smear, p.y)) + 2.0 * tape(vec2(x, p.y))
+      + tape(vec2(x + smear, p.y)));
+  color.r = mix(color.r, tape(vec2(x - 3.0 * smear, p.y)).r, 0.5);
+  color.b = mix(color.b, tape(vec2(x + 3.0 * smear, p.y)).b, 0.5);
+  color = mix(color, vec3(dot(color, vec3(0.299, 0.587, 0.114))), 0.25);
+  color = color * 0.9 + 0.05;
+  color *= 1.0 - 0.3 * steady;
+  float specks = step(0.8, hash(vec2(floor(p.x / uSize.x * 160.0), row + 61.0 * uNoise)));
+  color = mix(color, vec3(0.95), 0.85 * specks * max(steady, 0.5 * head));
+  gl_FragColor = vec4(mix(tap(p), color, uShown), 1.0);
+}
+"""
+    }
+}
+
+/**
+ * Which earlier frame the tape rewind shows at a moment, and how much wider
+ * its bands tear over the jump back to the present. Mirrors the Swift `TapeRewindSweep`.
+ *
+ * A sweep lasts [SWEEP_FRAMES] frames from the start of the effect's window
+ * and reads the [EARLIER_FRAMES] earlier frames in turn, newest first, each
+ * for [HOLD] frames, so the picture runs back by `step - HOLD` frames every
+ * [HOLD] frames, stepping one frame forward within each pair.
+ */
+object TapeRewindSweep {
+    /** How many earlier frames a sweep shows. */
+    const val EARLIER_FRAMES = 7
+
+    /** How many frames each earlier frame shows for. */
+    const val HOLD = 2
+
+    /** How many frames a sweep lasts. */
+    const val SWEEP_FRAMES = EARLIER_FRAMES * HOLD
+
+    /** How many noise patterns the effect steps through, one a frame. */
+    const val NOISE_PATTERNS = 64L
+
+    /**
+     * How many frames further back each earlier frame lies than the one
+     * before at [intensity]: 5 to 8, so a sweep reaches 35 to 56 frames back.
+     * Mirrors the Swift `TapeRewindSweep.step`.
+     *
+     * The preview keeps 64 earlier frames, at least 30 ms of playback apart.
+     * Up to about 1.11x clip speed that is every frame of a 30 fps clip, 2.1 s
+     * of the clip, and the effect's reach grows with the speed: 56 frames at
+     * 1.11x still fit, 60 would not.
+     */
+    fun stepOf(intensity: Float): Int = (5 + 3 * intensity.coerceIn(0f, 1f)).roundToInt()
+
+    /**
+     * Which frame of the effect's window lies [effectTimeUs] after its start,
+     * rounded down with a millisecond to spare, as frame times are rounded
+     * down to the microsecond.
+     */
+    fun frameOf(effectTimeUs: Long): Long =
+        floor((effectTimeUs.coerceAtLeast(0L) + 1_000.0) / TimeVideoEffects.FRAME_US).toLong()
+
+    /** Which earlier frame [frame] of the window shows: 1, the newest, to [EARLIER_FRAMES]. */
+    fun shownOf(frame: Long): Int = (frame % SWEEP_FRAMES / HOLD).toInt() + 1
+
+    /** How much wider the bands tear on [frame] of the window: in full as a sweep starts, half on its next frame. */
+    fun burstOf(frame: Long): Float = when (frame % SWEEP_FRAMES) {
+        0L -> 1f
+        1L -> 0.5f
+        else -> 0f
     }
 }

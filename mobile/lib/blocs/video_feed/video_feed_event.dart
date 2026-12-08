@@ -8,6 +8,13 @@ sealed class VideoFeedEvent extends Equatable {
   const VideoFeedEvent();
 }
 
+final class _VideoFeedClassicsWarmupProgressed extends VideoFeedEvent {
+  const _VideoFeedClassicsWarmupProgressed();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// Start the video feed with a specific mode.
 ///
 /// Dispatched when the feed screen initializes. Triggers initial

@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/route_error_screen.dart';
@@ -17,6 +19,7 @@ import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/saved_videos_screen.dart';
+import 'package:openvine/screens/series/creator_series_screen.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -204,6 +207,19 @@ void main() {
           ).location,
           equals('/people-lists/new?initialPubkey=$syntheticOtherTestPubkey'),
         );
+      });
+
+      test("a creator's series location matches RoutePaths", () {
+        for (final creator in [
+          syntheticOtherTestPubkey,
+          syntheticOtherTestNpub,
+        ]) {
+          expect(
+            CreatorSeriesRouteData(pubkey: creator).location,
+            equals(RoutePaths.creatorSeriesFor(creator)),
+            reason: creator,
+          );
+        }
       });
 
       test('saved videos and discover lists keep their paths', () {
@@ -567,6 +583,99 @@ void main() {
           syntheticOtherTestPubkey,
         ),
       );
+    });
+  });
+
+  group('Creator series route', () {
+    setUp(() => _selected = null);
+
+    /// Pumps the lists routes beside a stand-in profile route, with series
+    /// playing in the series player when [seriesPlayer] is true.
+    Future<GoRouter> pumpRoute(
+      WidgetTester tester,
+      String location, {
+      bool seriesPlayer = true,
+    }) async {
+      final router = GoRouter(
+        initialLocation: location,
+        routes: [
+          for (final route in listsRoutes().cast<GoRoute>())
+            GoRoute(
+              path: route.path,
+              name: route.name,
+              redirect: route.redirect,
+              builder: (context, state) {
+                _selected = route.builder!(context, state);
+                return const Scaffold(body: Text('Selected route'));
+              },
+            ),
+          GoRoute(
+            path: RoutePaths.profileForNpub(':npub'),
+            builder: (_, state) =>
+                Text('profile:${state.pathParameters['npub']}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        testProviderScope(
+          additionalOverrides: [
+            isFeatureEnabledProvider(
+              FeatureFlag.seriesPlayer,
+            ).overrideWithValue(seriesPlayer),
+          ],
+          child: MaterialApp.router(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('rejects a creator that is not a key', (tester) async {
+      await pumpRoute(tester, '/series/hello');
+
+      expect(_selected, isA<RouteErrorScreen>());
+    });
+
+    testWidgets('resolves an npub creator to its hex key', (tester) async {
+      await pumpRoute(tester, '/series/$syntheticOtherTestNpub');
+
+      expect(
+        _selected,
+        isA<CreatorSeriesScreen>().having(
+          (screen) => screen.creatorPubkey,
+          'creatorPubkey',
+          syntheticOtherTestPubkey,
+        ),
+      );
+    });
+
+    testWidgets("lands on the creator's profile while series do not play in "
+        'the series player', (tester) async {
+      final router = await pumpRoute(
+        tester,
+        '/series/$syntheticOtherTestPubkey',
+        seriesPlayer: false,
+      );
+
+      expect(_selected, isNull);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        equals(RoutePaths.profileForNpub(syntheticOtherTestNpub)),
+      );
+      expect(find.text('profile:$syntheticOtherTestNpub'), findsOneWidget);
+    });
+
+    testWidgets('keeps its error for an invalid creator with the flag off', (
+      tester,
+    ) async {
+      await pumpRoute(tester, '/series/hello', seriesPlayer: false);
+
+      expect(_selected, isA<RouteErrorScreen>());
     });
   });
 }

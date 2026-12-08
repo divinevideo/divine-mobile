@@ -755,6 +755,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayNameకి బ్యాడ్జ్ ఇవ్వండి';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'జోడించండి \nజాబితాకు $displayName';
   }
@@ -2277,6 +2282,93 @@ class AppLocalizationsTe extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'ఎపిసోడ్ $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'ఎపిసోడ్‌లు';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'ఎపిసోడ్ $episode, చూశారు';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'ఎపిసోడ్ $episode, ప్లే అవుతోంది';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'ఎపిసోడ్ $episode, ఇంకా చూడలేదు';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'ఎపిసోడ్ $episode, కొత్తది';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'ఎపిసోడ్ $episode, అందుబాటులో లేదు';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted ఎపిసోడ్‌లు',
+      one: '$formatted ఎపిసోడ్',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'సిరీస్ పేజీ';
+
+  @override
+  String get seriesSheetPlaying => 'ప్లే అవుతోంది';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'అన్ని ఎపిసోడ్‌లను చూపించు';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'ఎపిసోడ్ $episode నుంచి మొదలుపెడుతున్నారా?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'ఎపిసోడ్ $first నుంచి మొదలుపెట్టండి';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'ఎపిసోడ్ $episode వచ్చినప్పుడు నోటిఫికేషన్ పొందండి';
+  }
+
+  @override
+  String get seriesShelfTitle => 'సిరీస్‌లు';
+
+  @override
+  String get seriesShelfSeeAll => 'అన్నీ చూడండి';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return '$totalలో ఎపిసోడ్ $episode వరకు';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'ఇంకా సిరీస్‌లు లేవు';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5673,6 +5765,13 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get reportReasonSpamSubtitle => 'అవాంఛిత లేదా పునరావృత కంటెంట్';
+
+  @override
+  String get reportReasonImpersonation => 'వేరొకరిలా నటించడం';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'మరొక వ్యక్తిగా నటిస్తున్న ఖాతా';
 
   @override
   String get reportReasonHarassment =>
@@ -10159,6 +10258,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeWarp => 'టైమ్ వార్ప్';
 
   @override
+  String get videoEditorEffectCloneTrail => 'క్లోన్ ట్రెయిల్';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'టేప్ రివైండ్';
+
+  @override
   String get videoEditorEffectDatamosh => 'డేటామోష్';
 
   @override
@@ -10648,6 +10753,31 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'సంగీతాన్ని జోడించండి లేదా ఒక క్లిప్ ధ్వనిని ఆన్ చేయండి';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'ధ్వనిని అనుసరించండి';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'ఆఫ్';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'అన్నీ';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'బాస్';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'మధ్యస్థం';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'హై';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'ధ్వనిని వింటోంది…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'ధ్వనిని చదవలేకపోయాం, కాబట్టి ఎఫెక్ట్ స్థిరంగా ఉంటుంది';
 
   @override
   String get videoEditorEffectSettingsOpen => 'ఎఫెక్ట్ సెట్టింగ్‌లు';
@@ -14362,6 +14492,15 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get badgeAwardToProfileAction => 'ఇవ్వండి';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'ఇచ్చారు';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'బ్యాడ్జ్ ఇవ్వబడింది';
+
+  @override
   String get profileBadgeAwardedBy => 'ద్వారా ప్రదానం చేయబడింది';
 
   @override
@@ -15548,87 +15687,138 @@ class AppLocalizationsTe extends AppLocalizations {
   String get settingsStorageTitle => 'నిల్వ';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'కాష్ చేయబడిన మీడియా';
+  String get settingsStorageUsedByDivine => 'Divine ఉపయోగిస్తున్నది';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'కాష్ చేసిన ఫీడ్ వీడియోలు, థంబ్‌నెయిల్‌లు మరియు తాత్కాలిక రెండర్‌లు. వాటిని క్లియర్ చేయడం సురక్షితం - అవసరమైనప్పుడు అవి మళ్లీ డౌన్‌లోడ్ చేయబడతాయి లేదా పునరుత్పత్తి చేయబడతాయి.';
+  String get settingsStorageCacheLegend => 'కాష్';
+
+  @override
+  String get settingsStorageOtherLegend => 'ఇతర యాప్‌లు మరియు సిస్టమ్';
+
+  @override
+  String get settingsStorageFreeLegend => 'ఖాళీ స్థలం';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'స్థలాన్ని ఖాళీ చేయండి';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size ఖాళీ చేయండి';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size ఖాళీ చేయాలా?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'ఇది కాష్ చేసిన వీడియోలు, థంబ్‌నెయిల్‌లు మరియు ఏ క్లిప్ లేదా చిత్తుప్రతి ఇకపై ఉపయోగించని ఫైల్‌లను తొలగిస్తుంది. మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'ఖాళీ చేయండి';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size ఖాళీ చేయబడింది';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'వీడియో కాష్';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'మీరు చూసే వీడియోలు కొంతకాలం భద్రపరచబడతాయి, కాబట్టి తదుపరిసారి వెంటనే ప్రారంభమవుతాయి.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'ఆటోమేటిక్, గరిష్టంగా $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'గరిష్టంగా $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'సమస్యలను పరిష్కరించండి';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'మీ క్లిప్‌లను తనిఖీ చేయండి లేదా యాప్ డేటాను రీసెట్ చేయండి';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count క్లిప్‌లు ప్లే కావడం లేదు',
+      one: '$count క్లిప్ ప్లే కావడం లేదు',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count రికార్డింగ్‌లు మీ లైబ్రరీలో లేవు',
+      one: '$count రికార్డింగ్ మీ లైబ్రరీలో లేదు',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ఉపయోగంలో ఉంది. తొలగించడానికి నొక్కండి.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count రికార్డింగ్‌లను తొలగించాలా?',
+      one: '$count రికార్డింగ్‌ను తొలగించాలా?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌లను ఉపయోగించడం లేదు, కానీ అవి ఇప్పటికీ మీ వీడియోలే. తొలగిస్తే $size ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.',
+      one:
+          'ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌ను ఉపయోగించడం లేదు, కానీ ఇది ఇప్పటికీ మీ వీడియోనే. తొలగిస్తే $size ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved =>
+      'రికార్డింగ్‌లు తొలగించబడ్డాయి';
+
+  @override
+  String get settingsStorageChecking => 'తనిఖీ చేస్తోంది…';
 
   @override
   String get settingsStorageMeasuring => 'కొలుస్తోంది…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$sizeఉపయోగంలో ఉంది';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'కాష్‌ని క్లియర్ చేయండి';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'కాష్ చేసిన మీడియాను క్లియర్ చేయాలా?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'ఇది ఖాళీ చేస్తుంది $size. మీ క్లిప్ లైబ్రరీ ప్రభావితం కాలేదు.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'క్లియర్';
-
-  @override
-  String get settingsStorageCleared => 'కాష్ క్లియర్ చేయబడింది';
-
-  @override
   String get settingsStorageContentSectionTitle =>
       'మీ క్లిప్‌లు మరియు చిత్తుప్రతులు';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'మీరు చేసిన రికార్డింగ్‌లు, చిత్తుప్రతులు మరియు శబ్దాలు. కాష్ క్లియర్ చేయడం వీటిని ఎప్పుడూ తాకదు — ఇక్కడ స్థలం ఖాళీ చేయడానికి మీ లైబ్రరీ నుండి క్లిప్‌లను తొలగించండి.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'మిగిలిపోయిన ఫైల్‌లు లేవు';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count మిగిలిపోయిన ఫైల్‌లు, $size',
-      one: '$count మిగిలిపోయిన ఫైల్, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'మిగిలిపోయిన ఫైల్‌లను తీసివేయండి';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'మిగిలిపోయిన ఫైల్‌లను తీసివేయాలా?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని $count ఫైల్‌లను తొలగించి $size ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.',
-      one:
-          'ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని $count ఫైల్‌ను తొలగించి $size ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'మిగిలిపోయిన ఫైల్‌లు తీసివేయబడ్డాయి';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'క్లిప్ లైబ్రరీ';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15640,15 +15830,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'విరిగిన క్లిప్‌లు ఏవీ కనుగొనబడలేదు';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'విరిగిన క్లిప్‌లు కనుగొనబడ్డాయి: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton =>
-      'విరిగిన క్లిప్‌లను తొలగించండి';
 
   @override
   String get settingsStorageBrokenClipsRemoved =>
@@ -15691,9 +15872,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'విరిగిన క్లిప్‌లను తీసివేయాలా?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'రిపేర్ ఇన్‌స్టాల్';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18614,4 +18792,164 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'థీమ్ చీకటి మోడ్ కాంతి మోడ్ రంగులు';
+
+  @override
+  String get libraryBackupTitle => 'లైబ్రరీ బ్యాకప్';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'మీ క్లిప్‌లు మరియు చిత్తుప్రతులను మరో పరికరానికి తరలించండి. వాటి కంటెంట్ ఆధారాలు కూడా వాటితో వస్తాయి.';
+
+  @override
+  String get settingsStorageBackupButton =>
+      'బ్యాకప్ చేయండి లేదా పునరుద్ధరించండి';
+
+  @override
+  String get libraryBackupIntro =>
+      'మీ క్లిప్‌లు మరియు చిత్తుప్రతులను ఒకే ఫైల్‌లో సేవ్ చేసి, మరో పరికరంలో పునరుద్ధరించండి. కంటెంట్ ఆధారాలు మీ క్లిప్‌లతోనే ఉంటాయి.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'ఫైల్ ఎన్‌క్రిప్ట్ చేయబడింది. మీ ఖాతా మాత్రమే దాన్ని తెరవగలదు.';
+
+  @override
+  String get libraryBackupBackUpButton => 'లైబ్రరీని బ్యాకప్ చేయండి';
+
+  @override
+  String get libraryBackupRestoreButton => 'బ్యాకప్ నుండి పునరుద్ధరించండి';
+
+  @override
+  String get libraryBackupPreparing => 'మీ లైబ్రరీని సిద్ధం చేస్తోంది…';
+
+  @override
+  String get libraryBackupWriting => 'బ్యాకప్‌ను సేవ్ చేస్తోంది…';
+
+  @override
+  String get libraryBackupReading => 'బ్యాకప్‌ను తెరుస్తోంది…';
+
+  @override
+  String get libraryBackupRestoring => 'లైబ్రరీని పునరుద్ధరిస్తోంది…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$totalలో $done';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'పూర్తయ్యే వరకు Divineను తెరిచి ఉంచండి.';
+
+  @override
+  String get libraryBackupSavedTitle => 'బ్యాకప్ సేవ్ చేయబడింది';
+
+  @override
+  String get libraryBackupRestoredTitle => 'లైబ్రరీ పునరుద్ధరించబడింది';
+
+  @override
+  String get libraryBackupSizeLabel => 'పరిమాణం';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'కొన్ని క్లిప్‌లు బ్యాకప్‌లో చేరవు';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'కంటెంట్ ఆధారాలు ఉన్న క్లిప్‌లు, అన్ని క్లిప్‌లకు ఆధారాలు ఉన్న చిత్తుప్రతులు మాత్రమే బ్యాకప్‌లో ఉంటాయి, తద్వారా పునరుద్ధరించిన ప్రతిదీ Divineతో చిత్రీకరించబడిందని రుజువు చేస్తూనే ఉంటుంది. వీటిని చేర్చలేము:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'వదిలేసిన క్లిప్‌లు';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'మిగిలినవాటిని బ్యాకప్ చేయండి';
+
+  @override
+  String get libraryBackupNothingLeft => 'ఇంకా ఏదీ బ్యాకప్‌లో చేరదు.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'దీని వీడియో ఫైల్ ఇప్పుడు ఈ పరికరంలో లేదు.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'దీని కంటెంట్ ఆధారాలను ఇప్పుడు జోడించలేకపోయాం, బహుశా మీరు ఆఫ్‌లైన్‌లో ఉన్నందువల్ల. దీన్ని చేర్చడానికి తర్వాత మళ్లీ బ్యాకప్ చేయండి.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Divine యొక్క ఈ వెర్షన్ కంటెంట్ ఆధారాలను జోడించలేదు.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'స్టాప్-మోషన్ క్లిప్‌లు ఫోటోలతో తయారవుతాయి, ఫోటోలు కంటెంట్ ఆధారాలను మోయలేవు.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'దీనికి కంటెంట్ ఆధారాలు లేవు, Divine వాటిని తర్వాత జోడించలేదు.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'దీని కంటెంట్ ఆధారాలు ఇది Divineతో చిత్రీకరించబడిందని నిర్ధారించవు.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'వదిలేసిన చిత్తుప్రతులు';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'దీనిలోని ఒక క్లిప్ ఇప్పుడు ఈ పరికరంలో లేదు.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'దీనిలోని ఒక క్లిప్‌కు కంటెంట్ ఆధారాలను ఇప్పుడు జోడించలేకపోయాం, బహుశా మీరు ఆఫ్‌లైన్‌లో ఉన్నందువల్ల. దీన్ని చేర్చడానికి తర్వాత మళ్లీ బ్యాకప్ చేయండి.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'దీనిలోని ఒక క్లిప్‌కు కంటెంట్ ఆధారాలు లేవు, Divine వాటిని తర్వాత జోడించలేదు.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'దీనిలోని ఒక క్లిప్ కంటెంట్ ఆధారాలు అది Divineతో చిత్రీకరించబడిందని నిర్ధారించవు.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'ఇప్పటికే ఈ పరికరంలో ఉన్నాయి';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'దాటవేయబడింది, చదవలేకపోయింది';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'దాటవేయబడింది, చెల్లుబాటు అయ్యే కంటెంట్ ఆధారాలు లేవు';
+
+  @override
+  String get libraryBackupDoneButton => 'పూర్తయింది';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'మీ ఖాతా ఇంకా సిద్ధంగా లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'బ్యాకప్ చేయడానికి ఇంకా ఏమీ లేదు.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'మీ ఖాతా కీని చేరుకోలేకపోయాం. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'కంటెంట్ ఆధారాలను తనిఖీ చేయలేకపోయాం. ఇంటర్నెట్‌కు కనెక్ట్ అయి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'ఈ బ్యాకప్ మరో ఖాతాకు చెందినది. దాన్ని పునరుద్ధరించడానికి ఆ ఖాతాతో సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get libraryBackupNotABackup => 'ఈ ఫైల్ Divine బ్యాకప్ కాదు.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'ఈ బ్యాకప్ Divine యొక్క కొత్త వెర్షన్ నుండి వచ్చింది. యాప్‌ను అప్‌డేట్ చేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'ఈ బ్యాకప్ పాడైంది. ఏమీ పునరుద్ధరించబడలేదు.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'ఫైల్‌ను చదవడం లేదా రాయడం సాధ్యం కాలేదు. తగినంత స్థలం ఉందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.';
 }

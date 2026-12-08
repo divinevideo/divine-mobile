@@ -111,6 +111,7 @@ class RelayIsolate extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
+    if (message is GuardedPublishFrame) return false;
     if (deadline != null && !clock.now().isBefore(deadline)) {
       return false;
     }

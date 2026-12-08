@@ -239,6 +239,7 @@ class CoordinatorDraftIntegrationTest(unittest.TestCase):
                 runtime.snapshot.return_value = source
                 runtime.store.load.return_value = {}
                 runtime.ledger.paths.return_value = []
+                runtime.audit_observations.return_value = []
                 env = ENV | {
                     "GITHUB_REF": "refs/heads/main",
                     "GITHUB_EVENT_NAME": "schedule",

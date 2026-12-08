@@ -1,4 +1,4 @@
-import 'package:openvine/l10n/generated/app_localizations.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/content_moderation_types.dart';
 
 extension ContentFilterReasonLocalizations on AppLocalizations {
@@ -6,6 +6,7 @@ extension ContentFilterReasonLocalizations on AppLocalizations {
     return switch (reason) {
       ContentFilterReason.spam => reportReasonSpam,
       ContentFilterReason.harassment => reportReasonHarassment,
+      ContentFilterReason.impersonation => reportReasonImpersonation,
       ContentFilterReason.violence => reportReasonViolence,
       ContentFilterReason.sexualContent => reportReasonSexualContent,
       ContentFilterReason.copyright => reportReasonCopyright,
@@ -22,6 +23,7 @@ extension ContentFilterReasonLocalizations on AppLocalizations {
     return switch (reason) {
       ContentFilterReason.spam => reportReasonSpamSubtitle,
       ContentFilterReason.harassment => reportReasonHarassmentSubtitle,
+      ContentFilterReason.impersonation => reportReasonImpersonationSubtitle,
       ContentFilterReason.violence => reportReasonViolenceSubtitle,
       ContentFilterReason.sexualContent => reportReasonSexualContentSubtitle,
       ContentFilterReason.copyright => reportReasonCopyrightSubtitle,

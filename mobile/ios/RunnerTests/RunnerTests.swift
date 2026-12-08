@@ -3,6 +3,7 @@ import AVFoundation
 import WebKit
 import background_uploader
 import divine_camera
+import divine_camera_objc
 @testable import divine_video_player
 import CryptoKit
 import Flutter
@@ -500,6 +501,62 @@ final class ManualExposureSettingTests: XCTestCase {
     XCTAssertEqual(ManualFocusPosition.repeated(in: ["position": 0.25], chosen: 0.25), 0.25)
     XCTAssertNil(ManualFocusPosition.repeated(in: ["position": 0.5], chosen: 0.25))
     XCTAssertNil(ManualFocusPosition.repeated(in: ["position": 0.25], chosen: nil))
+  }
+}
+
+/// A camera can raise `NSInvalidArgumentException` for a lens switching
+/// behavior it does not support, which killed the app when the camera opened
+/// (#11860). `DivineCameraLensSwitching` returns that exception as an error.
+final class DivineCameraLensSwitchingTests: XCTestCase {
+  /// Stands in for an `AVCaptureDevice`, which cannot be created in a test:
+  /// the helper only sends it the switching behavior setter.
+  private final class FakeCamera: NSObject {
+    var rejectsBehavior = false
+    var received: (behavior: Int, conditions: UInt)?
+
+    @objc(setPrimaryConstituentDeviceSwitchingBehavior:restrictedSwitchingBehaviorConditions:)
+    func setSwitchingBehavior(_ behavior: Int, conditions: UInt) {
+      if rejectsBehavior {
+        NSException(
+          name: .invalidArgumentException,
+          reason: "The selected switchingBehavior is not supported on this receiver"
+        ).raise()
+      }
+      received = (behavior, conditions)
+    }
+
+    var asDevice: AVCaptureDevice { unsafeBitCast(self, to: AVCaptureDevice.self) }
+  }
+
+  func testReturnsTheRejectionAsAnError() {
+    let camera = FakeCamera()
+    camera.rejectsBehavior = true
+
+    XCTAssertThrowsError(
+      try DivineCameraLensSwitching.setSwitchingBehavior(
+        .restricted, conditions: .videoZoomChanged, on: camera.asDevice)
+    ) { error in
+      XCTAssertEqual((error as? DivineCameraLensSwitchingError)?.code, .rejected)
+      XCTAssertEqual(
+        error.localizedDescription,
+        "The selected switchingBehavior is not supported on this receiver")
+    }
+    XCTAssertNil(camera.received)
+  }
+
+  func testPassesTheBehaviorToTheCamera() throws {
+    let camera = FakeCamera()
+
+    try DivineCameraLensSwitching.setSwitchingBehavior(
+      .restricted, conditions: .videoZoomChanged, on: camera.asDevice)
+
+    XCTAssertEqual(
+      camera.received?.behavior,
+      AVCaptureDevice.PrimaryConstituentDeviceSwitchingBehavior.restricted.rawValue)
+    XCTAssertEqual(
+      camera.received?.conditions,
+      AVCaptureDevice.PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions
+        .videoZoomChanged.rawValue)
   }
 }
 
@@ -8119,6 +8176,157 @@ final class TimeVideoEffectsTests: XCTestCase {
     // Holds of three and two frames in turn, 2.5 on average.
     XCTAssertEqual(backs, [0, 1, 2, 0, 1, 0, 1, 2, 0, 1])
   }
+
+  /// The color of `output` at the middle of the pixel `x`, `y` from the
+  /// bottom left.
+  private func color(_ output: CIImage, _ x: Int, _ y: Int) -> [Double] {
+    var drawn = [Float](repeating: 0, count: 4)
+    drawn.withUnsafeMutableBytes {
+      context.render(
+        output, toBitmap: $0.baseAddress!, rowBytes: 16,
+        bounds: CGRect(x: x, y: y, width: 1, height: 1), format: .RGBAf, colorSpace: nil)
+    }
+    return drawn.prefix(3).map(Double.init)
+  }
+
+  private func assertColor(
+    _ got: [Double], _ want: [Double], _ message: String, line: UInt = #line
+  ) {
+    let difference = zip(got, want).map { abs($0 - $1) }.max() ?? 0
+    XCTAssertLessThan(difference, 0.03, "\(message): \(got) instead of \(want)", line: line)
+  }
+
+  func testCloneTrailSpacesItsCopiesAsSet() {
+    let effect = CloneTrailVideoEffect(params: ["intensity": 0.5, "spacing": 1.6])
+    // Four copies, eight frames apart.
+    XCTAssertEqual(effect.historyOffsetsUs, (1...4).map { TimeVideoEffects.frameOffsetUs(8 * $0) })
+    XCTAssertEqual(effect.historyScale, 0.5)
+    XCTAssertEqual(
+      CloneTrailVideoEffect(params: [:]).historyOffsetsUs,
+      (1...5).map { TimeVideoEffects.frameOffsetUs(5 * $0) }, "five copies, five frames apart")
+    XCTAssertEqual(CloneTrailVideoEffect.copies(0), 2)
+    XCTAssertEqual(CloneTrailVideoEffect.copies(1), 6)
+    XCTAssertEqual(CloneTrailVideoEffect.interval(0.4), 2)
+    XCTAssertEqual(CloneTrailVideoEffect.interval(1.8), 9)
+    XCTAssertEqual(CloneTrailVideoEffect.interval(2), 9)
+  }
+
+  func testCloneTrailDrawsWhatMovedBehindTheSubjectNewestInFront() {
+    // A subject moving 8 pixels to the right each copy, over a soft ramp, in
+    // a colour of its own at each moment, so each copy can be told apart.
+    let subjects: [[Double]] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [0, 1, 1]]
+    func background(_ px: Double, _ py: Double) -> [Double] {
+      [0.3 + 0.2 * px / Double(width), 0.3 + 0.2 * py / Double(height), 0.4]
+    }
+    func moment(_ k: Int) -> (Double, Double) -> [Double] {
+      { px, py in
+        let distance = hypot(px - Double(56 - 8 * k), py - 64)
+        let inside = 1 - self.smoothstep(4.5, 6, distance)
+        let ground = background(px, py)
+        return (0..<3).map { ground[$0] + (subjects[k][$0] - ground[$0]) * inside }
+      }
+    }
+    let effect = CloneTrailVideoEffect(params: ["intensity": 0.5])
+    let history: [CIImage?] = (1...4).map { image(moment($0)) }
+    let output = effect.render(image(moment(0)), history: history, timeUs: 0, effectTimeUs: 0)
+
+    assertColor(color(output, 56, 64), subjects[0], "the subject")
+    for k in 1...4 {
+      assertColor(color(output, 56 - 8 * k, 64), subjects[k], "copy \(k)")
+    }
+    assertColor(color(output, 52, 64), subjects[0], "the subject in front of its newest copy")
+    // Halfway between two copies lies the soft edge of both half-size frames,
+    // where a little of the background shows; the newer one's green still
+    // covers the older one's blue.
+    let between = color(output, 44, 64)
+    XCTAssertGreaterThan(between[1], 0.9, "the newest copy in front of the next: \(between)")
+    XCTAssertLessThan(between[2], 0.1, "the newest copy in front of the next: \(between)")
+    assertColor(color(output, 40, 20), background(40.5, 20.5), "the background")
+  }
+
+  func testCloneTrailLeavesTheFrameAsItIsBeforeItFadesIn() {
+    let frame = image(frameColor)
+    let effect = CloneTrailVideoEffect(params: [
+      "intensity": 1.0, "fadeInUs": 500_000, "durationUs": 2_000_000,
+    ])
+    let output = effect.render(
+      frame, history: Array(repeating: image(movedColor(2)), count: 6), timeUs: 0,
+      effectTimeUs: 0)
+    XCTAssertTrue(output === frame)
+  }
+
+  func testTapeRewindReachesFurtherBackAsTheIntensityRises() {
+    for (intensity, step) in [(0.0, 5), (0.7, 7), (1.0, 8)] {
+      let effect = TapeRewindVideoEffect(params: ["intensity": intensity])
+      XCTAssertEqual(
+        effect.historyOffsetsUs, (1...7).map { TimeVideoEffects.frameOffsetUs(step * $0) },
+        "intensity \(intensity)")
+      XCTAssertEqual(effect.historyScale, 0.25)
+    }
+  }
+
+  func testTapeRewindShowsEachEarlierFrameForTwoFramesThenStartsOver() {
+    XCTAssertEqual(
+      (0..<16).map { TapeRewindSweep.shown(Int64($0)) },
+      [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 1, 1])
+    XCTAssertEqual(
+      [0, 1, 2, 13, 14].map { TapeRewindSweep.burst(Int64($0)) }, [1, 0.5, 0, 0, 1])
+    XCTAssertEqual(TapeRewindSweep.frame(TimeVideoEffects.frameOffsetUs(3) - 500), 3)
+    XCTAssertEqual(TapeRewindSweep.frame(TimeVideoEffects.frameOffsetUs(3) - 2_000), 2)
+  }
+
+  func testTapeRewindDrawsTheEarlierFrameItsSweepShowsAsATape() {
+    // A plain colour stays plain however the tape wobbles and smears it; away
+    // from the tracking bands and the bottom rows it only washes out.
+    func taped(_ c: [Double]) -> [Double] {
+      let luma = self.luma(c)
+      return c.map { ($0 + (luma - $0) * 0.25) * 0.9 + 0.05 }
+    }
+    let colors: [[Double]] = (0..<7).map { [Double($0) / 8, 0.75, 1 - Double($0) / 8] }
+    let history: [CIImage?] = colors.map { color in image { _, _ in color } }
+    let frame = image { _, _ in [1, 0, 0] }
+    let effect = TapeRewindVideoEffect(params: ["intensity": 1.0])
+    // Frame 5 of the sweep shows the third earlier frame; at its time the
+    // bands lie around 22% and 68% of the height.
+    let effectTimeUs = TimeVideoEffects.frameOffsetUs(5)
+    let output = effect.render(frame, history: history, timeUs: 0, effectTimeUs: effectTimeUs)
+    for y in [45, 58, 70] {
+      for x in [3, 36, 68] {
+        assertColor(color(output, x, y), taped(colors[2]), "at \(x), \(y)")
+      }
+    }
+    let early = effect.render(
+      frame, history: Array(repeating: nil, count: 7), timeUs: 0, effectTimeUs: effectTimeUs)
+    assertColor(color(early, 36, 58), taped([1, 0, 0]), "the current frame stands in")
+
+    let fading = TapeRewindVideoEffect(params: [
+      "intensity": 1.0, "fadeInUs": 500_000, "durationUs": 2_000_000,
+    ])
+    XCTAssertTrue(
+      fading.render(frame, history: history, timeUs: 0, effectTimeUs: 0) === frame,
+      "before it fades in")
+  }
+
+  func testTapeRewindKeepsItsBrightnessAsASweepStartsOver() {
+    // As a sweep starts over, the lower band tears the rows from 7% to 53% of
+    // the height instead of 27% to 33%. A plain colour stays as bright in the
+    // torn rows, here 38% to 43%, as anywhere else, so the jump back does not
+    // flash.
+    func taped(_ c: [Double]) -> [Double] {
+      let luma = self.luma(c)
+      return c.map { ($0 + (luma - $0) * 0.25) * 0.9 + 0.05 }
+    }
+    let colors: [[Double]] = (0..<7).map { [0.9, 0.85, 0.8 - Double($0) / 20] }
+    let history: [CIImage?] = colors.map { color in image { _, _ in color } }
+    let effect = TapeRewindVideoEffect(params: ["intensity": 1.0])
+    let output = effect.render(
+      image { _, _ in [1, 1, 1] }, history: history, timeUs: 0, effectTimeUs: 0)
+    for y in [48, 51, 54] {
+      for x in [3, 36, 68] {
+        assertColor(color(output, x, y), taped(colors[0]), "at \(x), \(y)")
+      }
+    }
+  }
 }
 
 /// The datamosh finds how the picture moved on the GPU, the same way on
@@ -8569,5 +8777,35 @@ final class EffectFadeTests: XCTestCase {
 
     XCTAssertEqual(fades.at(500_000), 0.5, accuracy: 1e-9)
     XCTAssertEqual(fades.at(60_000_000), 1)
+  }
+
+  func testFollowsTheSoundLevelsBetweenTheirStepsAndHoldsTheLastOne() {
+    let sound = EffectFade.read([
+      "soundLevels": [0.0, 1.0, 0.5], "soundLevelStepUs": 100_000,
+    ])
+
+    XCTAssertFalse(sound.isNone)
+    XCTAssertEqual(sound.at(0), 0)
+    XCTAssertEqual(sound.at(25_000), 0.25, accuracy: 1e-9)
+    XCTAssertEqual(sound.at(100_000), 1, accuracy: 1e-9)
+    XCTAssertEqual(sound.at(150_000), 0.75, accuracy: 1e-9)
+    XCTAssertEqual(sound.at(5_000_000), 0.5, accuracy: 1e-9)
+  }
+
+  func testScalesItsFadesByTheSoundLevels() {
+    let both = EffectFade.read([
+      "fadeInUs": 1_000_000, "durationUs": 3_000_000,
+      "soundLevels": [0.5], "soundLevelStepUs": 16_666,
+    ])
+
+    XCTAssertEqual(both.at(500_000), 0.25, accuracy: 1e-9)
+    XCTAssertEqual(both.at(2_000_000), 0.5, accuracy: 1e-9)
+  }
+
+  func testIgnoresSoundLevelsWithoutAStep() {
+    let sound = EffectFade.read(["soundLevels": [0.0, 0.0]])
+
+    XCTAssertTrue(sound.isNone)
+    XCTAssertEqual(sound.at(0), 1)
   }
 }

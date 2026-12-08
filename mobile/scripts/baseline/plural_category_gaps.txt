@@ -97,8 +97,6 @@ ar/searchUserVideoCount/count:1/few
 ar/searchUserVideoCount/count:1/many
 ar/searchUserVideoCount/count:1/two
 ar/searchUserVideoCount/count:1/zero
-ar/settingsStorageOrphanedFilesFound/count:1/zero
-ar/settingsStorageRemoveOrphanedConfirmMessage/count:1/zero
 ar/shareMenuVideoUpdatedWithInviteFailures/count:1/few
 ar/shareMenuVideoUpdatedWithInviteFailures/count:1/many
 ar/shareMenuVideoUpdatedWithInviteFailures/count:1/two
@@ -172,8 +170,6 @@ es/profileCollaboratorInvitePendingHeadline/count:1/many # declined: other is ac
 es/profileCollaboratorInviteRetryResult/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/profilePinLimitReached/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/searchUserVideoCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-es/settingsStorageOrphanedFilesFound/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-es/settingsStorageRemoveOrphanedConfirmMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/settingsUnsavedDraftsMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/settingsUnsavedDraftsMessage/count:2/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/settingsUnsavedDraftsMessage/count:3/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -235,8 +231,6 @@ fr/profileCollaboratorInvitePendingHeadline/count:1/many # declined: other is ac
 fr/profileCollaboratorInviteRetryResult/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/profilePinLimitReached/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/searchUserVideoCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-fr/settingsStorageOrphanedFilesFound/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-fr/settingsStorageRemoveOrphanedConfirmMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/settingsUnsavedDraftsMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/settingsUnsavedDraftsMessage/count:2/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/settingsUnsavedDraftsMessage/count:3/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -295,8 +289,6 @@ it/profileCollaboratorInvitePendingHeadline/count:1/many # declined: other is ac
 it/profileCollaboratorInviteRetryResult/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/profilePinLimitReached/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/searchUserVideoCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-it/settingsStorageOrphanedFilesFound/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-it/settingsStorageRemoveOrphanedConfirmMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/settingsUnsavedDraftsMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/settingsUnsavedDraftsMessage/count:2/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/settingsUnsavedDraftsMessage/count:3/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -389,8 +381,6 @@ pt/profileCollaboratorInvitePendingHeadline/count:1/many # declined: other is ac
 pt/profileCollaboratorInviteRetryResult/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/profilePinLimitReached/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/searchUserVideoCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-pt/settingsStorageOrphanedFilesFound/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-pt/settingsStorageRemoveOrphanedConfirmMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/settingsUnsavedDraftsMessage/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/settingsUnsavedDraftsMessage/count:2/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/settingsUnsavedDraftsMessage/count:3/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).

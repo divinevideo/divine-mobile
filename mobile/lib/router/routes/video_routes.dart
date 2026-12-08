@@ -10,6 +10,7 @@ import 'package:openvine/features/creation_analytics/creation_analytics_tracker.
 import 'package:openvine/features/creator_highlights/invite_friends_screen.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
+import 'package:openvine/router/back_swipe_page.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/router/pooled_fullscreen_feed_route.dart';
@@ -178,6 +179,11 @@ class VideoDetailRouteData extends GoRouteData with $VideoDetailRouteData {
   /// A [VideoDetailRouteExtra] warm start, read through [extraAs]; absent
   /// after a deep link.
   final Object? $extra;
+
+  /// A player, so the back swipe starts anywhere on it.
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      backSwipePage(state: state, child: build(context, state));
 
   @override
   Widget build(BuildContext context, GoRouterState state) {
@@ -434,10 +440,14 @@ class PooledFullscreenVideoFeedRouteData extends GoRouteData
   String? redirect(BuildContext context, GoRouterState state) =>
       fullscreenFeedRedirect($extra, fallbackVideoId: video);
 
+  /// Flies out of the grid tile the feed was opened from, if any. Either way
+  /// the back swipe starts anywhere on the player.
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) {
     final origin = fullscreenFeedTileOrigin(state.extra);
-    if (origin == null) return super.buildPage(context, state);
+    if (origin == null) {
+      return backSwipePage(state: state, child: build(context, state));
+    }
     return videoTileTransitionPage(
       state: state,
       origin: origin,

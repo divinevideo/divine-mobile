@@ -36,6 +36,7 @@ class MoreSheetContent extends StatefulWidget {
     this.showBlock = true,
     this.showCopy = true,
     this.showEmbedCode = false,
+    this.showAwardBadge = false,
     super.key,
   });
 
@@ -81,6 +82,12 @@ class MoreSheetContent extends StatefulWidget {
   /// Own-profile only. Defaults to false. Independent of [showBlock] — a
   /// caller that wants both sets both explicitly.
   final bool showEmbedCode;
+
+  /// Whether to show the "Award a badge" action.
+  ///
+  /// Other-profile only. Defaults to false: awarding needs one known
+  /// recipient, which a group DM or an unavailable profile cannot promise.
+  final bool showAwardBadge;
 
   @override
   State<MoreSheetContent> createState() => _MoreSheetContentState();
@@ -222,6 +229,9 @@ class _MoreSheetContentState extends State<MoreSheetContent>
           : null,
       onEmbedCode: widget.showEmbedCode
           ? () => Navigator.of(context).pop(MoreSheetResult.embedCode)
+          : null,
+      onAwardBadge: widget.showAwardBadge
+          ? () => Navigator.of(context).pop(MoreSheetResult.awardBadge)
           : null,
     );
   }
