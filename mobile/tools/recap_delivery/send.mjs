@@ -111,6 +111,7 @@ async function main() {
   }
   if (!values.file || !values.manifest || !values.job) throw Error(usage);
 
+  // Render-time approval authorizes this recap's send and retries; see README.md.
   const approval = JSON.parse(await readFile(values.manifest, 'utf8'));
   if (approval.edition !== 2026 || approval.dmEligible !== true) {
     throw Error('Use a 2026 delivery manifest with explicit DM eligibility.');

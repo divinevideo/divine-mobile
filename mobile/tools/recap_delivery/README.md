@@ -14,6 +14,23 @@ the creator passes Divine's DM eligibility rules, including protected-minor
 restrictions. The tool requires all of these fields and checks the hash before
 it can send. An unreadable inbox holds the delivery.
 
+## Approval lifetime
+
+For this Divine HQ recap workflow, the approved render manifest authorizes
+the initial delivery and later unfinished sends or retries for the same
+creator and exact MP4. Approval has no automatic expiry: the tool does not
+recheck current DM eligibility or invalidate the approval when eligibility
+changes after rendering, including a protected-minor status change. This
+render-time authorization is specific to recap delivery; the app's interactive
+DM send policy continues to apply to messages sent through the app.
+
+Each invocation still requires explicit `dmEligible: true`, the approved
+recipient and matching MP4 hash. A different recipient or MP4 requires a new
+approved manifest and a separate delivery job. Keep using the existing job
+directory for retries so completed stages are not sent again. Verified inbox
+relay destinations may be refreshed without changing the approved creator
+or media.
+
 ```json
 {
   "edition": 2026,
