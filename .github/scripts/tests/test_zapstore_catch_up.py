@@ -954,6 +954,15 @@ class TrustedDigestTest(unittest.TestCase):
             with self.subTest(entry=malformed), patch.object(ledger, "read_json", side_effect=read):
                 self.assert_candidate_survives_failed_catch_up_evidence(ledger)
 
+    def test_non_string_retained_digests_do_not_block_a_github_candidate(self):
+        for digest in (None, int("1" * 64), ["d" * 64], {"sha256": "d" * 64}):
+            ledger = self.ledger(
+                claim={"source_sha": self.LEGACY_TAG_SHA},
+                manifest=(860, self.LEGACY_TAG_SHA, digest),
+            )
+            with self.subTest(digest=digest):
+                self.assert_candidate_survives_failed_catch_up_evidence(ledger)
+
     def test_github_latest_rejects_tag_not_on_main(self):
         from unittest.mock import patch
         from release_train import runner

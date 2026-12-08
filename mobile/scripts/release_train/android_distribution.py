@@ -61,7 +61,8 @@ def trusted_arm64(ledger, version, sha):
         apks = match[0].get("apks")
         if (not isinstance(apks, list) or any(not isinstance(a, dict) for a in apks)
                 or [a.get("name") for a in apks] != list(APK_NAMES)
-                or not re.fullmatch(r"[0-9a-f]{64}", str(apks[0].get("sha256")))):
+                or not isinstance(apks[0].get("sha256"), str)
+                or not re.fullmatch(r"[0-9a-f]{64}", apks[0]["sha256"])):
             raise ProviderError("its retained APK manifest is malformed")
         if ledger.read_json(claim).get("source_sha") != sha:
             raise ProviderError("its stable claim does not name the tagged source")
