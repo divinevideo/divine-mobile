@@ -430,6 +430,23 @@ void main() {
         expect(gridTop(), closedTop);
       });
 
+      testWidgets('the search button keeps a 48 by 48 tap target', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        final tapTarget = tester.getSize(
+          find.descendant(
+            of: headerButton(l10n.videoEditorFilterSearchHint),
+            matching: find.byType(InkWell),
+          ),
+        );
+
+        expect(tapTarget.width, greaterThanOrEqualTo(48));
+        expect(tapTarget.height, greaterThanOrEqualTo(48));
+      });
+
       testWidgets('puts the field in place of the tabs at once when motion '
           'is reduced', (tester) async {
         usePhoneSize(tester);

@@ -619,15 +619,12 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
             : Row(
                 crossAxisAlignment: .end,
                 children: [
-                  // Level with the tab labels, above the padding the tabs keep
-                  // below them.
+                  // The whole height of the tabs, indicator included, so the
+                  // button keeps its 48 dp tap target.
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 4,
-                      bottom: _tabIndicatorWeight,
-                    ),
+                    padding: const EdgeInsetsDirectional.only(start: 4),
                     child: SizedBox(
-                      height: metrics.tabHeight,
+                      height: metrics.tabsExtent,
                       child: Center(
                         child: _PickerHeaderButton(
                           icon: .search,
