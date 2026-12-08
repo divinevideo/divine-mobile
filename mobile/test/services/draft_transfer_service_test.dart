@@ -854,13 +854,15 @@ void main() {
           'credentials', () {
         const swapBytes = [8, 8, 8];
 
-        /// A bundle whose first clip can swap in one more video, the other
-        /// direction of a reversed clip.
-        Future<Uint8List> withSwapFile() async {
+        /// A bundle whose first clip can swap in one more video under
+        /// [field], by default the other direction of a reversed clip.
+        Future<Uint8List> withSwapFile({
+          String field = 'forwardVideoPath',
+        }) async {
           final (:manifest, :media) = await exported();
           final files = manifest['files'] as List;
           files.add({'extension': '.mp4', 'size': swapBytes.length});
-          firstClip(manifest)['forwardVideoPath'] = '@${files.length - 1}';
+          firstClip(manifest)[field] = '@${files.length - 1}';
           return pack(manifest, [...media, ...swapBytes]);
         }
 
@@ -994,6 +996,36 @@ void main() {
           expect(checks, 1);
           expect(await recipientStorage.getDraftCount(), 0);
           expect(restoredSwapFile(), isFalse);
+        });
+
+        group('keeps the footage a key was applied to', () {
+          test('when the keyed video carries credentials too', () async {
+            final clip = await importWith(
+              await withSwapFile(field: 'chromaKeySourcePath'),
+              verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+            );
+
+            expect(clip.chromaKeySourcePath, isNotNull);
+            expect(
+              File(clip.chromaKeySourcePath!).readAsBytesSync(),
+              swapBytes,
+            );
+          });
+
+          test('only when the keyed video carries credentials too', () async {
+            final clip = await importWith(
+              await withSwapFile(field: 'chromaKeySourcePath'),
+              verifier: _FakeVerifier(
+                (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                    ? ClipProvenanceStatus.verified
+                    : ClipProvenanceStatus.noCredentials,
+              ),
+            );
+
+            expect(clip.chromaKeySourcePath, isNull);
+            expect(clip.hasResolvableVideoFile, isTrue);
+            expect(restoredSwapFile(), isFalse);
+          });
         });
 
         test('keeps the file when the clip plays it too', () async {

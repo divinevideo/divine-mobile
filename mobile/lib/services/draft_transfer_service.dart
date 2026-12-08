@@ -475,6 +475,11 @@ class DraftTransferService {
   /// not among the [written] files of this import. Each file it wrote that
   /// the result no longer names, such as the poster of a dropped record, is
   /// deleted; it stays in [written], so a failed import retries the delete.
+  ///
+  /// The footage a clip's chroma key was applied to also needs the keyed
+  /// video the clip plays to carry them, as in a restored library backup: a
+  /// keyed clip can be signed as an edit of that footage (see
+  /// [DivineVideoClip.unkeyedSources]).
   Future<Map<String, dynamic>> _withoutUnprovenSwaps(
     Map<String, dynamic> project, {
     required List<File> written,
@@ -482,11 +487,24 @@ class DraftTransferService {
     required bool Function() stillWanted,
   }) async {
     final ownFiles = {for (final file in written) file.path: file};
+    final verdicts = <String, bool>{};
+    Future<bool> proven(String? name) async {
+      if (name == null) return false;
+      if (!stillWanted()) throw StateError('Draft import cancelled');
+      final path = p.join(documentsPath, name);
+      if (verdicts[path] case final verdict?) return verdict;
+      final file = ownFiles[path];
+      return verdicts[path] = file != null && await _hasOwnCredentials(file);
+    }
+
     final refused = <String>{};
     for (final name in swapFileNamesIn(project)) {
-      if (!stillWanted()) throw StateError('Draft import cancelled');
-      final file = ownFiles[p.join(documentsPath, name)];
-      if (file == null || !await _hasOwnCredentials(file)) refused.add(name);
+      if (!await proven(name)) refused.add(name);
+    }
+    for (final (:source, :video) in _keyedFootageIn(project)) {
+      if (!refused.contains(source) && !await proven(video)) {
+        refused.add(source);
+      }
     }
     if (refused.isEmpty) return project;
     Log.info(
@@ -513,6 +531,23 @@ class DraftTransferService {
           file,
     ]);
     return kept;
+  }
+
+  /// The footage each keyed clip in [project] names as its chroma key's
+  /// source, with the video that clip plays, or null when it names none.
+  static List<({String source, String? video})> _keyedFootageIn(
+    Map<String, dynamic> project,
+  ) {
+    final found = <({String source, String? video})>[];
+    rewriteJsonMaps(project, (map) {
+      if (map['chromaKeySourcePath'] case final String source
+          when source.isNotEmpty) {
+        final video = map['filePath'];
+        found.add((source: source, video: video is String ? video : null));
+      }
+      return null;
+    });
+    return found;
   }
 
   /// Whether the received [file] carries valid credentials. None does where
