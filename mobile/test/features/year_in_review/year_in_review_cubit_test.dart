@@ -159,6 +159,44 @@ void main() {
       },
     );
 
+    test(
+      'keeps the sound credits for a retry after a failed publish',
+      () async {
+        final folder = await Directory.systemTemp.createTemp();
+        addTearDown(() => folder.delete(recursive: true));
+        final file = await File('${folder.path}/recap.mp4').writeAsBytes([0]);
+        const credit = '${soundCreditPrefix}Kept – Kept Creator, CC0';
+        final repository = _Repository();
+        when(
+          () => repository.load(owner: _owner, year: 2026),
+        ).thenAnswer((_) async => _recap());
+        final captions = <String>[];
+        final cubit = YearInReviewCubit(
+          owner: _owner,
+          repository: repository,
+          render: (_) async =>
+              YearInReviewRender(file: file, soundCredits: const [credit]),
+          cancelRender: () async {},
+          loadManifestSounds: _noManifest,
+          publish: (_, _, caption, _) async {
+            captions.add(caption);
+            if (captions.length == 1) throw Exception('relay rejected');
+            return Uri.parse('https://divine.video/video/recap');
+          },
+        );
+        addTearDown(cubit.close);
+        await cubit.load();
+        await cubit.render(_request);
+        await cubit.publish(title: '2026 in Loops', caption: 'My year');
+        expect(cubit.state.failure, YearInReviewFailure.publish);
+
+        await cubit.publish(title: '2026 in Loops', caption: 'My year');
+
+        expect(captions, ['My year\n\n$credit', 'My year\n\n$credit']);
+        expect(cubit.state.published, isNotNull);
+      },
+    );
+
     test('passes only sanitized identity errors to the observer', () async {
       final previousObserver = Bloc.observer;
       final observer = _ErrorObserver();
