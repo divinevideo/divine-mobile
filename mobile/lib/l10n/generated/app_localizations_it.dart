@@ -7591,6 +7591,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'Bozza convertita in clip';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'Bozza convertita in clip senza i suoi effetti lampeggianti. Aggiungili di nuovo quando il clip è in un video.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Conversione bozza non riuscita';
 
@@ -11341,6 +11345,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Clip salvato nella libreria';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'Clip salvato senza i suoi effetti lampeggianti. Aggiungili di nuovo quando il clip è in un video.';
 
   @override
   String get videoEditorClipSaveFailed => 'Impossibile salvare il clip';

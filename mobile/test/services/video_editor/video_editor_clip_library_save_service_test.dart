@@ -793,26 +793,27 @@ void main() {
       );
 
       test('renders the whole draft without its flashes', () async {
-        await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
-          draft: draft(
-            clips: [
-              _createClip().copyWith(
-                transition: const ClipTransition(
-                  type: ClipTransitionType.flash,
-                ),
+        final result =
+            await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+              draft: draft(
+                clips: [
+                  _createClip().copyWith(
+                    transition: const ClipTransition(
+                      type: ClipTransitionType.flash,
+                    ),
+                  ),
+                  _createClip(id: 'b'),
+                ],
+                effects: const [
+                  EditorVideoEffect(id: 'vhs', effect: VideoEffect.vhs()),
+                  EditorVideoEffect(id: 'strobe', effect: VideoEffect.strobe()),
+                ],
               ),
-              _createClip(id: 'b'),
-            ],
-            effects: const [
-              EditorVideoEffect(id: 'vhs', effect: VideoEffect.vhs()),
-              EditorVideoEffect(id: 'strobe', effect: VideoEffect.strobe()),
-            ],
-          ),
-          renderParameters: DraftRenderParametersService(
-            rasterizer: rasterizer,
-          ),
-          renderId: 'convert-1',
-        );
+              renderParameters: DraftRenderParametersService(
+                rasterizer: rasterizer,
+              ),
+              renderId: 'convert-1',
+            );
 
         // The library clip keeps no record of either, so every video reusing
         // it would escape the Flashing Lights warning.
@@ -824,6 +825,46 @@ void main() {
         expect(renderedParameters?.videoEffectsFromCompleteMeta, const [
           VideoEffect.vhs(),
         ]);
+        expect(result.leftOutFlashingEffects, isTrue);
+      });
+
+      test('reports a left-out blast such as plasma', () async {
+        final result =
+            await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+              draft: draft(
+                clips: [_createClip()],
+                effects: const [
+                  EditorVideoEffect.custom(
+                    id: 'plasma',
+                    custom: CustomVideoEffect(id: plasmaVideoEffectId),
+                  ),
+                ],
+              ),
+              renderParameters: DraftRenderParametersService(
+                rasterizer: rasterizer,
+              ),
+              renderId: 'convert-1',
+            );
+
+        expect(result.leftOutFlashingEffects, isTrue);
+      });
+
+      test('reports nothing left out when no effect flashes', () async {
+        final result =
+            await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+              draft: draft(
+                clips: [_createClip()],
+                effects: const [
+                  EditorVideoEffect(id: 'vhs', effect: VideoEffect.vhs()),
+                ],
+              ),
+              renderParameters: DraftRenderParametersService(
+                rasterizer: rasterizer,
+              ),
+              renderId: 'convert-1',
+            );
+
+        expect(result.leftOutFlashingEffects, isFalse);
       });
 
       test('discarding a conversion keeps the baked take thumbnail', () async {

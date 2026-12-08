@@ -112,6 +112,10 @@ class VideoEditorConstants {
     milliseconds: 1500,
   );
 
+  /// How long a snack bar of two sentences shows: longer than the usual four
+  /// seconds, so there is time to read both.
+  static const Duration twoSentenceSnackBarDuration = Duration(seconds: 6);
+
   /// `TuneAdjustmentMatrix.meta` key grouping the adjustments produced by one
   /// tune-editor session into a single timeline "set" (one bar per set, sharing
   /// a time window).

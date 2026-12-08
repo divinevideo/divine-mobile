@@ -7143,6 +7143,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => '임시 저장을 클립으로 변환했어요';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      '깜빡이는 효과는 빼고 임시 저장을 클립으로 변환했어요. 클립을 영상에 넣은 뒤 다시 추가해 주세요.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar => '임시 저장을 변환하지 못했어요';
 
   @override
@@ -10733,6 +10737,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => '클립이 보관함에 저장되었습니다';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      '깜빡이는 효과는 빼고 클립을 저장했어요. 클립을 영상에 넣은 뒤 다시 추가해 주세요.';
 
   @override
   String get videoEditorClipSaveFailed => '클립 저장 실패';

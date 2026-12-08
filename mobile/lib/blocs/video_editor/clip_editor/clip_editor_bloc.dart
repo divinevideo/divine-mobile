@@ -1556,7 +1556,9 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
           isSavingClipToLibrary: false,
           clearSavingClipToLibraryClipId: true,
           lastClipLibrarySave: saved
-              ? ClipLibrarySaveSuccess()
+              ? ClipLibrarySaveSuccess(
+                  leftOutFlashingEffects: overlays?.hasFlashingEffects ?? false,
+                )
               : ClipLibrarySaveFailure(),
         ),
       );

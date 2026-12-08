@@ -1224,7 +1224,14 @@ final class ClipsRemovedResult {
 sealed class ClipLibrarySaveResult {}
 
 /// The clip was re-encoded and stored in the library.
-final class ClipLibrarySaveSuccess extends ClipLibrarySaveResult {}
+final class ClipLibrarySaveSuccess extends ClipLibrarySaveResult {
+  ClipLibrarySaveSuccess({this.leftOutFlashingEffects = false});
+
+  /// Whether flashing effects sat over the clip and were left out of the
+  /// saved file (see `EditorOverlaySnapshot.withoutFlashingEffects`), so the
+  /// user learns why they are gone.
+  final bool leftOutFlashingEffects;
+}
 
 /// The re-encode or the library write failed; widget should show a snackbar.
 final class ClipLibrarySaveFailure extends ClipLibrarySaveResult {}
