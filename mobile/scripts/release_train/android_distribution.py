@@ -125,15 +125,21 @@ def _may_still_sign(key, operation, holds):
     return not (operation["action"]["kind"] == CATCH_UP and operation.get("job_finished"))
 
 
-def zapstore_has(zapstore, version):
+def zapstore_has(zapstore, version, *, exact_confirmed=True):
     """True or False once observed; None when the relay answer is unusable."""
     from release_train.versions import parse_version
 
     if zapstore.get("error") or "version" not in zapstore:
         return None
-    if zapstore.get("has", {}).get(version):
+    if exact_confirmed and zapstore.get("has", {}).get(version):
         return True
-    return parse_version(zapstore["version"]) >= parse_version(version)
+    observed, target = parse_version(zapstore["version"]), parse_version(version)
+    return observed > target or (exact_confirmed and observed == target)
+
+
+def _catch_up_available(zapstore, version, operation):
+    return zapstore_has(zapstore, version,
+                        exact_confirmed=operation is None or operation.get("status") == "done")
 
 
 def _newer(build, version):
@@ -209,7 +215,8 @@ def lag_alerts(snapshot, state):
 
     def behind(channel, version):
         if channel is zapstore:
-            return zapstore_has(zapstore, version) is False
+            catch_up = operations.get(f"{CATCH_UP}:android:{version}")
+            return _catch_up_available(zapstore, version, catch_up) is False
         return "version" in channel and not channel.get("error") and (
             channel["version"] is None
             or parse_version(channel["version"]) < parse_version(version))
@@ -232,8 +239,9 @@ def lag_alerts(snapshot, state):
     else:
         target = None
     if target:
-        alerts.append(f"Android direct distribution lags: Zapstore has {zapstore['version']}, "
-                      f"but {target} has been ready for {hours(since)}h")
+        alerts.append(f"Android direct distribution lags: Zapstore availability for "
+                      f"{target} is unconfirmed after {hours(since)}h "
+                      f"(latest signed release: {zapstore['version']})")
     return alerts
 
 
@@ -318,14 +326,16 @@ def _plan_catch_up(snapshot, operations, github, levels, result):
     """Bring Zapstore up to GitHub Latest from its already-published APKs."""
     zapstore = snapshot.get("direct", {}).get("zapstore", {})
     latest = github.get("version")
+    if latest is None:
+        return
+    prior = operations.get(f"{CATCH_UP}:android:{latest}")
     # An unreadable relay is already reported; it is never read as "missing".
-    if latest is None or zapstore_has(zapstore, latest) is not False:
+    if _catch_up_available(zapstore, latest, prior) is not False:
         return
     if not github.get("verified"):
         result["errors"].append(f"Zapstore catch-up: GitHub Latest {latest} is not verified: "
                                 + str(github.get("problem") or "unknown provenance"))
         return
-    prior = operations.get(f"{CATCH_UP}:android:{latest}")
     if prior and abandoned(prior):
         result["reasons"].append(f"Zapstore catch-up: {latest} was acknowledged after "
                                  f"{MAX_ATTEMPTS} attempts; waiting for a newer GitHub release")
@@ -342,7 +352,8 @@ def reconcile_catch_up(key, operation, state, snapshot):
     from release_train.coordinator import ACTIVE
 
     action = operation["action"]
-    has = zapstore_has(snapshot.get("direct", {}).get("zapstore", {}), action["version"])
+    zapstore = snapshot.get("direct", {}).get("zapstore", {})
+    has = zapstore_has(zapstore, action["version"])
     if operation.get("status") == "done":
         # Confirmed once; a relay that later lacks it needs a person, who can
         # acknowledge the hold to sign it again under the attempt cap.
@@ -360,11 +371,14 @@ def reconcile_catch_up(key, operation, state, snapshot):
     if len(jobs) > 1:
         state.setdefault("holds", {})[CATCH_UP] = key
         return
-    if has and not (jobs and jobs[0]["status"] in ACTIVE):
+    job = jobs[0] if jobs else None
+    # zsp publishes the relay event before uploading its only download. A
+    # successful job confirms that upload; a newer release can supersede it.
+    if (not job or job["status"] not in ACTIVE) and zapstore_has(
+            zapstore, action["version"], exact_confirmed=bool(job and job["status"] == "finished")):
         operation["status"] = "done"
         operation.pop("retryable", None)
-    elif jobs:
-        job = jobs[0]
+    elif job:
         operation["build_id"] = job["id"]
         operation["job_finished"] = job["status"] not in ACTIVE
         failed = job["status"] in {"failed", "canceled", "timeout", "skipped"} or (

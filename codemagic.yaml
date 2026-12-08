@@ -1325,7 +1325,7 @@ workflows:
             exit 1
           fi
       - name: Publish approved Android downloads to GitHub
-        # Also verifies a Zapstore catch-up target; that path uploads nothing.
+        # For Zapstore catch-up, verify the existing release before signing.
         script: python3 scripts/publish_approved_android.py
       - *publish_zapstore
       - name: Record verified Android distribution

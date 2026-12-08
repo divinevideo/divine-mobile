@@ -228,6 +228,30 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertEqual(state["operations"][KEY]["status"], "done")
         self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
 
+    def test_published_release_retries_after_the_mirror_upload_fails(self):
+        state = self.dispatched()
+        snap = behind_snapshot()
+        snap["direct"]["zapstore"]["version"] = "1.0.29"
+        snap["cm"] = [self.job("failed")]
+        reconcile_operations(state, snap)
+        plan = plan_tick(snap, state, LEVELS)
+        self.assertEqual([a["attempt"] for a in catch_ups(plan)], [2])
+        execute_plan(plan, state, snap, Store(), Dispatcher())
+
+        snap["cm"] = [self.job("finished", 2)]
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
+
+    def test_newer_zapstore_release_supersedes_a_failed_upload(self):
+        state = self.dispatched()
+        snap = behind_snapshot()
+        snap["direct"]["zapstore"]["version"] = "1.0.30"
+        snap["cm"] = [self.job("failed")]
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
+
     def test_completed_catch_up_stays_done_and_holds_when_relay_later_omits_version(self):
         state = self.dispatched()
         done_snap = behind_snapshot()
@@ -334,6 +358,7 @@ class CatchUpJournalTest(unittest.TestCase):
         state = self.dispatched()
         state["operations"][KEY]["action"]["attempt"] = 3
         snap = behind_snapshot()
+        snap["direct"]["zapstore"]["version"] = "1.0.29"
         snap["cm"] = [self.job("failed", 3)]
         reconcile_operations(state, snap)
         self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})

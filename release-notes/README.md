@@ -163,8 +163,10 @@ Confirmed failed jobs retry the same files up to three attempts. Candidate
 distribution and catch-up then hold separately: a held candidate also stops
 catch-up, but a held catch-up never stops GitHub candidate publishing, and a
 finished catch-up job waiting on the relay does not count as a running one.
-Catch-up completes only when the relay shows the version. No retry rebuilds APKs or replaces release assets,
-notes or tag targets.
+Catch-up completes when its signing job succeeds and the relay shows the
+version, or when the relay shows a newer release. A failed mirror upload
+still counts as a failed attempt even if the relay already shows the release.
+No retry rebuilds APKs or replaces GitHub release assets, notes or tag targets.
 
 The tick fails, naming the channel, when GitHub Latest is behind the newest
 qualifying candidate, or Zapstore is behind it or behind GitHub Latest, for

@@ -200,9 +200,8 @@ def catch_up_identity(env):
 def verify_catch_up(env, github, ledger):
     """Hand the shared signer an existing stable release the train verified.
 
-    Nothing is uploaded or rebuilt: Zapstore signs the APK GitHub already
-    serves, after its tag, Latest status and arm64 digest match the dispatch
-    and the digest is vouched for by the retained manifest or reviewed list.
+    The signing step uses the existing GitHub APK when its tag, Latest status,
+    and arm64 digest match the dispatch and the retained or reviewed digest.
     """
     identity = catch_up_identity(env)
     if identity is None:
@@ -227,7 +226,7 @@ def verify_catch_up(env, github, ledger):
 
 def main():
     if os.environ.get("ZAPSTORE_CATCH_UP_VERSION"):
-        # The coordinator confirms catch-up from the relay; nothing to record here.
+        # The coordinator checks job success and the relay for catch-up.
         if not sys.argv[1:]:
             ledger = GhLedgerStore(os.environ.get("SHOREBIRD_PROVENANCE_REPOSITORY")
                                    or "divinevideo/divine-release-provenance")
