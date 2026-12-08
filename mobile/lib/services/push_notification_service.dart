@@ -116,6 +116,7 @@ class PushNotificationService {
   _writeLastPreferencesCreatedAt;
   final _lastPreferencesCreatedAt = <String, int>{};
   ({int offset, String? name})? _registeredTimezone;
+  ({bool enabled, int createdAt})? _lastRecapRegistration;
 
   /// The signed event of each push-control kind that no relay has confirmed
   /// or refused yet, with the request it carries.
@@ -829,13 +830,26 @@ class PushNotificationService {
         case final failure?) {
       return failure;
     }
+    final supportsYearInReview = _readSupportsYearInReview?.call() ?? false;
+    final previousRecapRegistration = _lastRecapRegistration;
+    final recapChangedAfter =
+        previousRecapRegistration != null &&
+            previousRecapRegistration.enabled != supportsYearInReview
+        ? previousRecapRegistration.createdAt
+        : null;
+    // The push service resolves same-second registrations by event ID. Let
+    // the coordinator retry a capability change in a later second, without
+    // dating a registration ahead of a possible sign-out.
+    if (recapChangedAfter != null &&
+        _now().millisecondsSinceEpoch ~/ 1000 <= recapChangedAfter) {
+      return PushRegistrationResult.retryableFailure;
+    }
     final plaintext = jsonEncode({
       'token': token,
       'timezoneOffsetMinutes': timezone.offset,
       'campaignTargetTypes': [
         ...NotificationWireValues.campaignTargetTypes,
-        if (_readSupportsYearInReview?.call() ?? false)
-          NotificationWireValues.yearInReview,
+        if (supportsYearInReview) NotificationWireValues.yearInReview,
       ],
       ...?_deviceMetadata?.toJson(),
       if (_deviceMetadata?.supportsDirectMessageRouting ?? false)
@@ -908,6 +922,17 @@ class PushNotificationService {
       return _signerUnavailableResult();
     }
 
+    if (recapChangedAfter != null && event.createdAt <= recapChangedAfter) {
+      return PushRegistrationResult.retryableFailure;
+    }
+    if (_readSupportsYearInReview != null &&
+        (previousRecapRegistration == null ||
+            event.createdAt >= previousRecapRegistration.createdAt)) {
+      _lastRecapRegistration = (
+        enabled: supportsYearInReview,
+        createdAt: event.createdAt,
+      );
+    }
     return _publishRegistrationEvent(event, request, timezone);
   }
 

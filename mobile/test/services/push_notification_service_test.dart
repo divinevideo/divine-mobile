@@ -229,21 +229,51 @@ void main() {
   group(PushNotificationService, () {
     group('register', () {
       test(
-        'advertises the current recap capability on each registration',
+        'publishes changed recap capability in a later Nostr second',
         () async {
+          const firstSecond = 1796688000;
+          var now = DateTime.fromMillisecondsSinceEpoch(
+            firstSecond * 1000 + 200,
+          );
           stubSignAndPublish(
             PushNotificationService.pushRegistrationKind,
-            [_FakeEvent(), _FakeEvent()],
-            [acceptedOutcome, acceptedOutcome],
+            [
+              _eventWithId('recap-enabled', createdAt: firstSecond),
+              _eventWithId('recap-disabled', createdAt: firstSecond + 1),
+              _eventWithId('recap-enabled-again', createdAt: firstSecond + 2),
+            ],
+            [acceptedOutcome, acceptedOutcome, acceptedOutcome],
           );
           var supportsRecap = true;
           final service = buildService(
             readSupportsYearInReview: () => supportsRecap,
+            now: () => now,
           );
           addTearDown(service.dispose);
-          await service.register(testPubkey);
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.published,
+          );
           supportsRecap = false;
-          await service.register(testPubkey);
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.retryableFailure,
+          );
+          now = now.add(const Duration(seconds: 1));
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.published,
+          );
+          supportsRecap = true;
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.retryableFailure,
+          );
+          now = now.add(const Duration(seconds: 1));
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.published,
+          );
           final payloads =
               verify(
                 () => mockNostrSigner.nip44Encrypt(
@@ -253,14 +283,18 @@ void main() {
               ).captured.map(
                 (value) => jsonDecode(value as String) as Map<String, dynamic>,
               );
-          expect(payloads, hasLength(2));
+          expect(payloads, hasLength(3));
           expect(
             payloads.first['campaignTargetTypes'],
             contains('year_in_review'),
           );
           expect(
-            payloads.last['campaignTargetTypes'],
+            payloads.elementAt(1)['campaignTargetTypes'],
             isNot(contains('year_in_review')),
+          );
+          expect(
+            payloads.last['campaignTargetTypes'],
+            contains('year_in_review'),
           );
         },
       );
