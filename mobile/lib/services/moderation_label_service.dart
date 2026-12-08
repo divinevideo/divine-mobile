@@ -112,7 +112,7 @@ class ModerationLabelService {
       _previewDisconnected = disconnected;
       // The SDK invalidates request coverage before a socket replays. A
       // delayed connected-status notification must not erase a new EOSE.
-      _tailCaughtUp = _tailHasCoverage;
+      _updateTailCoverage(_tailGeneration);
       if (changed ||
           wasReady != _tailCaughtUp ||
           disconnected != wasDisconnected) {
@@ -129,7 +129,7 @@ class ModerationLabelService {
     _previewDisconnected =
         _previewRequiredRelays.isEmpty ||
         _previewRequiredRelays.any((url) => initial[url]?.isConnected != true);
-    _tailCaughtUp = _tailHasCoverage;
+    _updateTailCoverage(_tailGeneration);
     _previewRelaySubscription = _nostrClient.relayStatusStream.listen(update);
   }
 
@@ -158,6 +158,19 @@ class ModerationLabelService {
       _tailReconnectTimer?.cancel();
       _tailReconnectTimer = null;
       _tailReconnectAttempt = 0;
+    } else if (_tailCoverage case final coverage?) {
+      // Coverage becomes pending before a reconnected relay sends any stored
+      // event. Bound silence and capped EOSEs without extending an active
+      // window. A disconnected status alone is not a new request: its last
+      // completed round must not acquire a deadline during the offline gap.
+      if (coverage.relays.values.any(
+            (relay) =>
+                relay.state == SubscriptionRelayCoverageState.pending ||
+                relay.state == SubscriptionRelayCoverageState.possiblyCapped,
+          ) ||
+          _tailAppliedCount < coverage.deliveredEventCount) {
+        _snapshotTailReplayFloors();
+      }
     }
     if (_tailCaughtUp == ready) return;
     _tailCaughtUp = ready;
@@ -774,6 +787,8 @@ class ModerationLabelService {
     _tailRequestedSince = since;
     _snapshotTailReplayFloors();
     _tailActive = true;
+    // Completion must retire the deadline even before a UI asks for readiness.
+    _watchPreviewRelays();
     final stream = _nostrClient.subscribe(
       [
         Filter(
@@ -843,10 +858,15 @@ class ModerationLabelService {
     _processLabelEvent(event);
   }
 
-  void _maybeEndTailReplay() => _tailReplay.endIfApplied(
-    applied: _tailAppliedCount,
-    expected: _tailExpectedCount,
-  );
+  void _maybeEndTailReplay() {
+    // Applying a stored batch does not prove all current requests complete.
+    // Only uncapped current coverage may retire its recovery deadline.
+    if (!_tailHasCoverage) return;
+    _tailReplay.endIfApplied(
+      applied: _tailAppliedCount,
+      expected: _tailExpectedCount,
+    );
+  }
 
   void _onTailReplayExpired() {
     if (_disposed || !_tailActive) return;

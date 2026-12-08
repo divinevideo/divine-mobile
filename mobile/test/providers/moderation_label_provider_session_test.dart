@@ -101,6 +101,10 @@ void main() {
 
     test('subscribes labelers once active Nostr client is ready', () async {
       final nostrClient = _MockNostrClient();
+      when(() => nostrClient.relayStatuses).thenReturn(const {});
+      when(() => nostrClient.relayStatusStream).thenAnswer(
+        (_) => const Stream<Map<String, RelayConnectionStatus>>.empty(),
+      );
       final followRepository = _MockFollowRepository();
       final followingController = StreamController<List<String>>.broadcast();
       final labelTail = StreamController<Event>.broadcast();

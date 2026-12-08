@@ -139,6 +139,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     mockPrefs = await SharedPreferences.getInstance();
     mockNostrClient = _MockNostrClient();
+    when(() => mockNostrClient.relayStatuses).thenReturn(const {});
     mockAuthService = _MockAuthService();
     when(() => mockNostrClient.connectedRelayCount).thenReturn(0);
     when(

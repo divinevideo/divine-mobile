@@ -533,6 +533,151 @@ void main() {
         expect(service.previewLabelsReady(), isTrue);
       });
     });
+    test(
+      'a pending socket replay owns a deadline without any stored callback',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences);
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return (events: <Event>[], timedOut: false, noRelays: false);
+          });
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          completeTail();
+          expect(service.previewLabelsReady(), isTrue);
+
+          // A completed request must not start recovery during the offline
+          // gap, even though the SDK reports disconnected coverage first.
+          reportCoverage(
+            states: {
+              'wss://relay.example':
+                  SubscriptionRelayCoverageState.disconnected,
+            },
+          );
+          async.elapse(
+            ModerationLabelService.defaultTailReplayMaxDuration +
+                const Duration(seconds: 2),
+          );
+          async.flushMicrotasks();
+          expect(reads, 1);
+
+          // A socket resend reports pending before EVENT, EOSE or CLOSED. It
+          // need not invoke onStoredEventsStart at all.
+          coverageGeneration++;
+          reportCoverage(
+            states: {
+              'wss://relay.example': SubscriptionRelayCoverageState.pending,
+            },
+          );
+          expect(service.previewLabelsReady(), isFalse);
+          async.elapse(
+            ModerationLabelService.defaultTailReplayMaxDuration +
+                const Duration(seconds: 2),
+          );
+          async.flushMicrotasks();
+
+          expect(reads, 2);
+          expect(tails, hasLength(2));
+          expect(service.previewLabelsReady(), isFalse);
+          completeTail();
+          expect(service.previewLabelsReady(), isTrue);
+        });
+      },
+    );
+
+    test(
+      'a possibly capped EOSE retains its recovery deadline and warnings',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences);
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return (events: <Event>[], timedOut: false, noRelays: false);
+          });
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          completeTail();
+          expect(service.previewLabelsReady(), isTrue);
+
+          starts.last();
+          tails.last.add(_Label());
+          async.flushMicrotasks();
+          // This is also the SDK's coverage for one event when NIP-11 does not
+          // provide max_limit. Applied events alone cannot complete that proof.
+          ends.last(
+            const StoredEventsEnd(
+              deliveredEventCount: 1,
+              possiblyCappedRelays: {'wss://relay.example': 1},
+            ),
+          );
+          expect(service.previewLabelsReady(), isFalse);
+          async.elapse(
+            ModerationLabelService.defaultTailReplayMaxDuration +
+                const Duration(seconds: 2),
+          );
+          async.flushMicrotasks();
+
+          expect(reads, 2);
+          expect(tails, hasLength(2));
+          expect(service.getContentWarnings('cd' * 32), isNotEmpty);
+          expect(service.previewLabelsReady(), isFalse);
+          completeTail();
+          expect(service.previewLabelsReady(), isTrue);
+        });
+      },
+    );
+
+    test(
+      'completed current relay coverage cancels recovery after readiness',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences);
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return (events: <Event>[], timedOut: false, noRelays: false);
+          });
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          completeTail();
+          expect(service.previewLabelsReady(), isTrue);
+          async.elapse(
+            ModerationLabelService.defaultTailReplayMaxDuration +
+                const Duration(seconds: 2),
+          );
+          async.flushMicrotasks();
+
+          expect(reads, 1);
+          expect(tails, hasLength(1));
+          expect(service.previewLabelsReady(), isTrue);
+        });
+      },
+    );
+
     test('a saturated historical second remains preview-incomplete', () async {
       final page = List<Event>.generate(
         500,
@@ -602,6 +747,10 @@ void main() {
           expect(service.previewLabelsReady(), isFalse);
           rawEnds.last(const StoredEventsEnd(deliveredEventCount: 0));
           expect(service.previewLabelsReady(), isFalse);
+          final start = testTime.millisecondsSinceEpoch ~/ 1000;
+          // The offline gap precedes the new pending request, whose coverage
+          // now owns its deadline even before stored events begin arriving.
+          testTime = testTime.add(const Duration(minutes: 20));
           coverageGeneration = 2;
           reportCoverage(
             states: {
@@ -610,8 +759,6 @@ void main() {
           );
           statuses.add(statusValue);
           expect(service.previewLabelsReady(), isFalse);
-          final start = testTime.millisecondsSinceEpoch ~/ 1000;
-          testTime = testTime.add(const Duration(minutes: 20));
           starts.last();
           tails.last.add(
             _Label(
