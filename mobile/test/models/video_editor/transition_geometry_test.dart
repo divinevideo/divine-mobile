@@ -518,6 +518,7 @@ void main() {
         final throughAll = long.throughAllClips;
 
         expect(throughAll.loopPoint, const Duration(milliseconds: 9500));
+        expect(throughAll.exportEnd, VideoEditorConstants.maxDuration);
         expect(
           throughAll.editorToOutput(const Duration(seconds: 8)),
           long.editorToOutput(const Duration(seconds: 8)),

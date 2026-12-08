@@ -2514,9 +2514,10 @@ int shatteredGlassCells(double size) =>
 /// microseconds, on the time its renderer counts in: the exported video, or
 /// the player's timeline when [toPlayer] maps onto one.
 ///
-/// The window ends where the video loops at the latest, so an outro over the
-/// end of the video has covered the picture by its last frame. An intro or
-/// outro reveals or covers the picture over exactly this long.
+/// The window ends where the export stops at the latest, also in a preview
+/// that plays past it, so an outro over the end of the video has covered the
+/// picture by the exported video's last frame. An intro or outro reveals or
+/// covers the picture over exactly this long.
 int introOutroDurationUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
@@ -2574,12 +2575,21 @@ int loopingEffectWindowUs(
 
 /// The window of [effect] on the exported video, ending where the video loops
 /// at the latest.
+///
+/// An intro or outro ends where the export stops at the latest, also on a map
+/// [TransitionTimelineMap.throughAllClips], so the preview covers the picture
+/// as fast as the export does; one that starts past it runs to where the
+/// clips end.
 ({Duration start, Duration end}) _outputWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap,
 ) {
   final start = timelineMap.editorToOutput(effect.startTime ?? Duration.zero);
-  final loopPoint = timelineMap.loopPoint;
+  final loopPoint =
+      EditorEffectType.custom(effect.id).isIntroOutro &&
+          start < timelineMap.exportEnd
+      ? timelineMap.exportEnd
+      : timelineMap.loopPoint;
   final requestedEnd = timelineMap.editorToOutputOrNull(effect.endTime);
   return (
     start: start,

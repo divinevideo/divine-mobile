@@ -646,6 +646,11 @@ class TransitionTimelineMap {
   Duration get loopPoint =>
       _stopsWhereExportStops ? _loopPoint(outputDuration) : outputDuration;
 
+  /// Where the exported video ends and starts over, also on a map
+  /// [throughAllClips]: [outputDuration], capped at
+  /// [VideoEditorConstants.maxDuration].
+  Duration get exportEnd => _loopPoint(outputDuration);
+
   /// This map, looping where the clips end instead of where the export stops.
   ///
   /// The editor's player plays every clip, also past

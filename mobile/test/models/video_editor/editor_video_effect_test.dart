@@ -2098,6 +2098,24 @@ void main() {
         );
       });
 
+      test('closes an outro where the export stops on a map through all '
+          'clips', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a', duration: ms(10000)),
+        ]).throughAllClips;
+
+        expect(
+          introOutroDurationUs(
+            introOutro(
+              EditorEffectType.outroFade,
+              startTime: VideoEditorConstants.maxDuration - ms(1000),
+            ),
+            long,
+          ),
+          1000000,
+        );
+      });
+
       test('counts on the player when one maps the timeline', () {
         Duration slowed(Duration editorTime) => editorTime * 2;
 
