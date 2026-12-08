@@ -23152,7 +23152,7 @@ abstract class AppLocalizations {
   /// **'Stays on: your video has a flashing effect'**
   String get videoMetadataContentWarningRequiredByEffect;
 
-  /// Note under the Flashing Lights content warning, which is locked on because the flash check measured the posted video flashing faster than three times a second over a large area, whether from an effect or from what was filmed.
+  /// Note under the Flashing Lights content warning, which is locked on because the flash check measured the video about to be posted flashing faster than three times a second over a large area, whether from an effect or from what was filmed.
   ///
   /// In en, this message translates to:
   /// **'Stays on: your video flashes rapidly'**
