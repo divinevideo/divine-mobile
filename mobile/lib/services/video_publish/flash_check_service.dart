@@ -72,8 +72,11 @@ class FlashCheckService {
   /// Returns null when [isCancelled] turned true while it ran; the decoding
   /// stops then too.
   ///
-  /// Throws whatever the decoding throws, such as a `PlatformException` for
-  /// a video that cannot be read.
+  /// Throws:
+  ///
+  /// * whatever the decoding throws, such as a `PlatformException` for a
+  ///   video that cannot be read.
+  /// * a [StateError] when the worker isolate fails.
   Future<ClipFlashCheck?> check(
     EditorVideo video, {
     bool Function()? isCancelled,
