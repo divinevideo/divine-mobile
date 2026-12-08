@@ -2,7 +2,7 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show Size;
+import 'dart:ui' show Size, TextDirection;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/services.dart' show PlatformException;
@@ -557,6 +557,47 @@ void main() {
 
       await renderer.cancel();
       await cancelled;
+    });
+  });
+
+  group(YearInReviewRenderRequest, () {
+    group('withClips', () {
+      // The cubit adds bundled-sound credits through withClips, so a field it
+      // drops falls back to its default in every render with such a clip.
+      test('keeps the labels, omission callback and text direction', () {
+        final omissions = <int>[];
+        final original = YearInReviewRenderRequest(
+          title: '2026 in Loops',
+          endTitle: 'See you in the next loop.',
+          creatorName: 'Jamie Rivers',
+          creatorIdentifier: '@jamierivers',
+          stats: const [],
+          clips: const [],
+          rankingLabel: 'My 10 most-liked videos',
+          periodLabel: 'Jan 1 – Dec 31',
+          clipsUnavailableLabel: 'Some videos were unavailable and left out.',
+          onOmittedClips: omissions.add,
+          textDirection: TextDirection.rtl,
+        );
+        final clip = YearInReviewRenderClip(
+          url: Uri.https('media.example.com', '/1.mp4'),
+          title: '#1',
+          includeAudio: true,
+        );
+
+        final copy = original.withClips([clip]);
+        copy.onOmittedClips?.call(2);
+
+        expect(copy.clips, equals([clip]));
+        expect(copy.rankingLabel, equals(original.rankingLabel));
+        expect(copy.periodLabel, equals(original.periodLabel));
+        expect(
+          copy.clipsUnavailableLabel,
+          equals(original.clipsUnavailableLabel),
+        );
+        expect(omissions, equals([2]));
+        expect(copy.textDirection, equals(TextDirection.rtl));
+      });
     });
   });
 }
