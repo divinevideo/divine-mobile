@@ -18688,7 +18688,7 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'اعداد و شمار شامل کریں';
+  String get yearInReviewIncludeStats => 'میرے اعداد و شمار دکھائیں';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18696,11 +18696,17 @@ class AppLocalizationsUr extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'پسندیدگیوں کے لحاظ سے سرفہرست $countString';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'میری سب سے زیادہ پسند کی گئی $countString ویڈیوز',
+      one: 'میری سب سے زیادہ پسند کی گئی ویڈیو',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get yearInReviewTagline => '2016 سے فون آیا۔ لوپس واپس آ گئے ہیں۔';
+  String get yearInReviewTagline => 'اگلے لوپ میں ملتے ہیں۔';
 
   @override
   String get yearInReviewPreview => 'میرا خلاصہ بنائیں';
@@ -18716,14 +18722,14 @@ class AppLocalizationsUr extends AppLocalizations {
   String get yearInReviewPost => 'Divine پر پوسٹ کریں';
 
   @override
-  String get yearInReviewCommunity => 'ویڈیوز میں Divine کا سال';
+  String get yearInReviewCommunity => 'لوپس میں Divine کا سال';
 
   @override
-  String get yearInReviewPosts => 'پوسٹ کیے گئے Divines';
+  String get yearInReviewPosts => 'میری پوسٹ کی ہوئی ویڈیوز';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return '$date سے منفرد ناظرین';
+    return '$date سے دیکھنے والے لوگ';
   }
 
   @override

@@ -448,20 +448,20 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
       ),
       if (recap.uniqueViewers case final viewers?)
         YearInReviewRenderStat(
-          value: format.format(viewers),
+          value: '≈${format.format(viewers)}',
           label: since != null
               ? l10n.yearInReviewViewersSince(_date(context, since))
               : l10n.analyticsUniqueViewers,
-        ),
-      if (recap.comments case final comments?)
-        YearInReviewRenderStat(
-          value: format.format(comments),
-          label: l10n.analyticsComments,
         ),
       if (recap.likes case final likes?)
         YearInReviewRenderStat(
           value: format.format(likes),
           label: l10n.analyticsLikes,
+        ),
+      if (recap.comments case final comments?)
+        YearInReviewRenderStat(
+          value: format.format(comments),
+          label: l10n.analyticsComments,
         ),
     ];
   }

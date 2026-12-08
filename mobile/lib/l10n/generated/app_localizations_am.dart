@@ -18249,7 +18249,7 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'ስታቲስቲክስ አካትት';
+  String get yearInReviewIncludeStats => 'ስታቲስቲክሴን ማሳየት';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18257,11 +18257,17 @@ class AppLocalizationsAm extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'በመውደዶች ምርጥ $countString';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ብዙ ሰዎች የወደዷቸው $countString ቪዲዮዎቼ',
+      one: 'ብዙ ሰዎች የወደዱት ቪዲዮዬ',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get yearInReviewTagline => '2016 ደወለ። ሉፖቹ ተመልሰዋል።';
+  String get yearInReviewTagline => 'በሚቀጥለው ሉፕ እንገናኝ።';
 
   @override
   String get yearInReviewPreview => 'ማጠቃለያዬን ፍጠር';
@@ -18276,14 +18282,14 @@ class AppLocalizationsAm extends AppLocalizations {
   String get yearInReviewPost => 'በDivine ላይ ለጥፍ';
 
   @override
-  String get yearInReviewCommunity => 'የDivine ዓመት በቪዲዮ';
+  String get yearInReviewCommunity => 'የDivine ዓመት በሉፖች';
 
   @override
-  String get yearInReviewPosts => 'የተለጠፉ Divines';
+  String get yearInReviewPosts => 'የለጠፍኳቸው ቪዲዮዎች';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'ከ$date ጀምሮ ልዩ ተመልካቾች';
+    return 'ከ$date ጀምሮ የተመለከቱ ሰዎች';
   }
 
   @override

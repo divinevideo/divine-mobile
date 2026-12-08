@@ -18978,7 +18978,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Inclure les stats';
+  String get yearInReviewIncludeStats => 'Afficher mes stats';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18986,12 +18986,11 @@ class AppLocalizationsFr extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Top $countString par nombre de J’aime';
+    return 'Mon top $countString des vidéos par nombre de J’aime';
   }
 
   @override
-  String get yearInReviewTagline =>
-      '2016 a appelé. Les boucles sont de retour.';
+  String get yearInReviewTagline => 'On se retrouve dans la prochaine boucle.';
 
   @override
   String get yearInReviewPreview => 'Créer mon récap';
@@ -19007,14 +19006,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get yearInReviewPost => 'Publier sur Divine';
 
   @override
-  String get yearInReviewCommunity => 'L’année de Divine en vidéos';
+  String get yearInReviewCommunity => 'L’année de Divine en boucles';
 
   @override
-  String get yearInReviewPosts => 'Divines publiés';
+  String get yearInReviewPosts => 'Vidéos que j’ai publiées';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Spectateurs uniques depuis le $date';
+    return 'Personnes qui ont regardé depuis le $date';
   }
 
   @override
