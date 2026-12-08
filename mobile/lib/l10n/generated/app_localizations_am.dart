@@ -19154,6 +19154,11 @@ class AppLocalizationsAm extends AppLocalizations {
   String get yearInReviewPosts => 'የለጠፍኳቸው ቪዲዮዎች';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return 'ከ$date ጀምሮ የተመለከቱ ሰዎች';
   }

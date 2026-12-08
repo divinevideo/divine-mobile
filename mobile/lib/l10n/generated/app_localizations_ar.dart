@@ -19678,7 +19678,17 @@ class AppLocalizationsAr extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      many: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      few: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      two: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      zero: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      one: 'الفيديو الأكثر إعجابًا من فيديوهاتي',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -19702,6 +19712,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get yearInReviewPosts => 'فيديوهات نشرتها';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '$count≈';
+  }
 
   @override
   String yearInReviewViewersSince(String date) {
