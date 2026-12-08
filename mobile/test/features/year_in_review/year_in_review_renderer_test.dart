@@ -37,6 +37,7 @@ void main() {
       String clipsUnavailableLabel =
           'Some videos were unavailable and left out.',
       void Function(int)? onOmittedClips,
+      TextDirection textDirection = TextDirection.ltr,
     }) {
       return YearInReviewRenderRequest(
         title: '2026 in Loops',
@@ -61,6 +62,7 @@ void main() {
             : const [],
         clips: clips,
         onOmittedClips: onOmittedClips,
+        textDirection: textDirection,
       );
     }
 
@@ -210,6 +212,18 @@ void main() {
       expect(overlay.size!.height, lessThanOrEqualTo(80));
       expect(overlay.startTime, const Duration(seconds: 15));
       expect(overlay.endTime, const Duration(seconds: 21));
+    });
+
+    test('puts the countdown badge on the side text starts from', () async {
+      final starts = <double>[];
+      for (final direction in [TextDirection.ltr, TextDirection.rtl]) {
+        final recorder = _RecordingEditor();
+        ProVideoEditor.instance = recorder;
+        await renderer.render(request([clip(1)], textDirection: direction));
+        starts.add(recorder.tasks.single.imageLayers!.single.offset!.dx);
+      }
+
+      expect(starts, equals([48, 572]));
     });
 
     test(
