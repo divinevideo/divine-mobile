@@ -52,11 +52,18 @@ class _FakeVerifier extends Fake implements ClipProvenanceVerifier {
 
   final ClipProvenanceStatus Function(String path) statusOf;
 
+  /// Whether each check asked for an unsettled signer to count as a check
+  /// that could not run.
+  final unsettledSignerIsUnavailableFlags = <bool>[];
+
   @override
   Future<ClipProvenanceResult> verify(
     String filePath, {
     bool unsettledSignerIsUnavailable = false,
-  }) async => ClipProvenanceResult(statusOf(filePath));
+  }) async {
+    unsettledSignerIsUnavailableFlags.add(unsettledSignerIsUnavailable);
+    return ClipProvenanceResult(statusOf(filePath));
+  }
 }
 
 const _sender =
@@ -952,18 +959,26 @@ void main() {
           expect(await recipientStorage.getDraftCount(), 1);
         });
 
-        test('drops one whose credentials cannot be checked', () async {
-          final clip = await importWith(
-            await withSwapFile(),
-            verifier: _FakeVerifier(
-              (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
-                  ? ClipProvenanceStatus.unavailable
-                  : ClipProvenanceStatus.verified,
-            ),
+        test('fails, so it can be retried, when a check cannot run', () async {
+          final verifier = _FakeVerifier(
+            (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                ? ClipProvenanceStatus.unavailable
+                : ClipProvenanceStatus.verified,
           );
 
-          expect(clip.forwardVideoPath, isNull);
+          await expectLater(
+            importWith(await withSwapFile(), verifier: verifier),
+            throwsStateError,
+          );
+
+          expect(await recipientStorage.getDraftCount(), 0);
           expect(restoredSwapFile(), isFalse);
+          // A signer the cached trust anchors do not know yet is retried too.
+          expect(verifier.unsettledSignerIsUnavailableFlags, isNotEmpty);
+          expect(
+            verifier.unsettledSignerIsUnavailableFlags,
+            everyElement(isTrue),
+          );
         });
 
         test('imports nothing where this platform cannot check', () async {

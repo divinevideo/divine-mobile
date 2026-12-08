@@ -714,11 +714,21 @@ class DraftTransferService {
   }
 
   /// Whether the received [file] carries valid credentials. None does where
-  /// this platform cannot check, or when the check cannot run.
+  /// this platform cannot check.
+  ///
+  /// Throws a [StateError] when the check cannot run, for example offline.
   Future<bool> _hasOwnCredentials(File file) async {
     final verifier = _verifier;
     if (verifier == null) return false;
-    final result = await verifier.verify(file.path);
+    final result = await verifier.verify(
+      file.path,
+      unsettledSignerIsUnavailable: true,
+    );
+    // Reopening the message returns the stored copy, so importing without
+    // the file would lose it for good. A failed import can be tried again.
+    if (result.status == ClipProvenanceStatus.unavailable) {
+      throw StateError('Draft media could not be checked');
+    }
     return result.status == ClipProvenanceStatus.verified;
   }
 
