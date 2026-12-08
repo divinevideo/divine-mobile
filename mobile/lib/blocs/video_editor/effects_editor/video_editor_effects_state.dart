@@ -30,7 +30,8 @@ class VideoEditorBeatInput extends Equatable {
   /// from.
   final List<BeatSourcePart> parts;
 
-  /// Where the exported video ends and loops.
+  /// Where the clips end, as the preview plays them: the beats are read up to
+  /// here, also past where the exported video ends.
   final Duration videoEnd;
 
   @override
