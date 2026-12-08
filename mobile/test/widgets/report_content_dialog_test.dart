@@ -2794,6 +2794,10 @@ void main() {
 
       expect(find.text(l10n.reportPrivateNotice), findsOneWidget);
       expect(includeMessage(), findsNothing);
+      expect(
+        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
+        findsOneWidget,
+      );
       await pickSpamAndSubmit(tester);
 
       expect(
@@ -2938,6 +2942,7 @@ void main() {
         expect(find.text(l10n.reportReasonUnderageUser), findsNothing);
         expect(find.text(l10n.reportReasonChildSafety), findsOneWidget);
         expect(find.text(l10n.reportReasonHarassment), findsOneWidget);
+        expect(find.text(l10n.reportReasonImpersonation), findsOneWidget);
       },
     );
 
