@@ -9978,6 +9978,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectsOnBeatNoSound => '음악을 추가하거나 클립 소리를 켜 주세요';
 
   @override
+  String get videoEditorEffectsFollowSound => '소리에 반응';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => '끔';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => '전체';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => '저음';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => '중음';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => '고음';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => '소리를 듣는 중…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed => '소리를 읽지 못해서 효과가 그대로 유지돼요';
+
+  @override
   String get videoEditorEffectSettingsOpen => '효과 설정';
 
   @override

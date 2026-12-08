@@ -10511,6 +10511,32 @@ class AppLocalizationsFil extends AppLocalizations {
       'Magdagdag ng music o i-on ang sound ng isang clip';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Sundan ang sound';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Naka-off';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Lahat';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bass';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Mids';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Highs';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening =>
+      'Pinakikinggan ang sound…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Hindi mabasa ang sound, kaya pareho lang ang lakas ng effect';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Mga setting ng effect';
 
   @override

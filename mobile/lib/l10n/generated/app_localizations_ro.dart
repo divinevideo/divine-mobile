@@ -10663,6 +10663,31 @@ class AppLocalizationsRo extends AppLocalizations {
       'Adaugă muzică sau pornește sunetul unui clip';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Urmează sunetul';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Dezactivat';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Tot';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Medii';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Înalte';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Se ascultă sunetul…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Sunetul nu a putut fi citit, așa că efectul rămâne la fel';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Setări efect';
 
   @override

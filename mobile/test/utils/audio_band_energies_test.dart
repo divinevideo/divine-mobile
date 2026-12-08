@@ -248,6 +248,130 @@ void main() {
     });
   });
 
+  group('audioLoudnessLevels', () {
+    /// Rows of band energies, each with [energies]' energy in [band] alone.
+    Float32List rows(List<double> energies, {int band = 0}) {
+      final list = Float32List(energies.length * audioBandCount);
+      for (final (row, energy) in energies.indexed) {
+        list[row * audioBandCount + band] = energy;
+      }
+      return list;
+    }
+
+    /// [energy] for [count] rows.
+    List<double> held(double energy, int count) => List.filled(count, energy);
+
+    test('measures each row in decibels against the loudest row', () {
+      // 12 dB below the loudest row is half way down a 24 dB range.
+      final levels = audioLoudnessLevels(
+        rows([...held(1, 30), ...held(math.pow(10, -1.2).toDouble(), 60)]),
+      );
+
+      expect(levels.length, 90);
+      expect(levels[29], 1);
+      expect(levels[89], closeTo(0.5, 1e-5));
+    });
+
+    test('climbs within a tenth of a second and sinks over 0.4 s', () {
+      final levels = audioLoudnessLevels(
+        rows([...held(0, 10), ...held(1, 30), ...held(0, 40)]),
+      );
+
+      expect(levels[9], 0);
+      expect(levels[10], closeTo(1 / 6, 1e-6));
+      expect(levels[15], closeTo(1, 1e-6));
+      expect(levels[40], closeTo(1 - 2.5 / audioBandFrameRate, 1e-6));
+      expect(levels[51], closeTo(0.5, 1e-5));
+      expect(levels[64], closeTo(0, 1e-5));
+    });
+
+    /// [rate] hits a second for 10 s, each at the loudest and the rows
+    /// between them at [level]: 0 silent, 1 as loud as a hit.
+    Float32List drumming(double rate, double level) => rows([
+      for (var row = 0; row < 10 * audioBandFrameRate; row++)
+        if ((row * rate / audioBandFrameRate) % 1 < 0.5)
+          1
+        else
+          math.pow(10, (level - 1) * 2.4).toDouble(),
+    ]);
+
+    /// The rows [levels] start to move on, with 1 where they start to rise
+    /// and -1 where they start to fall.
+    List<(int, int)> movesOf(Float32List levels) {
+      final moves = <(int, int)>[];
+      var direction = 0;
+      for (var row = 1; row < levels.length; row++) {
+        final step = (levels[row] - levels[row - 1]).sign.toInt();
+        if (step != 0 && step != direction) {
+          moves.add((row, step));
+          direction = step;
+        }
+      }
+      return moves;
+    }
+
+    test('dips once every half second, not after every hit', () {
+      // Six hits a second, 60 % loud between them: the level may sink only
+      // a fifth in the rows between two hits, and turned back after every
+      // one before.
+      final moves = movesOf(audioLoudnessLevels(drumming(6, 0.6)));
+
+      expect(moves.take(6), [
+        (5, -1),
+        (10, 1),
+        (35, -1),
+        (40, 1),
+        (65, -1),
+        (70, 1),
+      ]);
+    });
+
+    test('starts to rise and to fall at most twice a second', () {
+      for (final (rate, level) in [(6.0, 0.6), (8.0, 0.7), (12.0, 0.9)]) {
+        final moves = movesOf(audioLoudnessLevels(drumming(rate, level)));
+
+        expect(
+          moves.where((move) => move.$2 == 1).length,
+          greaterThanOrEqualTo(19),
+          reason: 'still pulses with $rate hits a second at $level',
+        );
+        for (final (start, _) in moves) {
+          final second = [
+            for (final (row, step) in moves)
+              if (row >= start && row < start + audioBandFrameRate) step,
+          ];
+          expect(
+            second.where((step) => step == 1).length,
+            lessThanOrEqualTo(2),
+            reason: 'rises in the second from row $start, $rate hits a second',
+          );
+          expect(
+            second.where((step) => step == -1).length,
+            lessThanOrEqualTo(2),
+            reason: 'falls in the second from row $start, $rate hits a second',
+          );
+        }
+      }
+    });
+
+    test('follows only the bands it is given', () {
+      final energies = rows(held(1, 5), band: 40);
+
+      expect(
+        audioLoudnessLevels(energies, toBand: 15).every((l) => l == 0),
+        isTrue,
+      );
+      expect(audioLoudnessLevels(energies, fromBand: 37), everyElement(1));
+    });
+
+    test('is silent throughout for silence', () {
+      final levels = audioLoudnessLevels(Float32List(10 * audioBandCount));
+
+      expect(levels.length, 10);
+      expect(levels.every((level) => level == 0), isTrue);
+    });
+  });
+
   group('audioBandFrequency', () {
     test('names the middle of the band bandEnergies puts that tone in', () {
       // The lowest bands are narrower than an FFT bin, so a tone there

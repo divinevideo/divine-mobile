@@ -10467,6 +10467,32 @@ class AppLocalizationsAr extends AppLocalizations {
       'إضافة موسيقى أو تشغيل صوت أحد المقاطع';
 
   @override
+  String get videoEditorEffectsFollowSound => 'اتبع الصوت';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'إيقاف';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'الكل';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'الجهير';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'المتوسطات';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'الحادّة';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening =>
+      'جارٍ الاستماع إلى الصوت…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'تعذّرت قراءة الصوت، لذا سيبقى التأثير ثابتًا';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'إعدادات التأثير';
 
   @override

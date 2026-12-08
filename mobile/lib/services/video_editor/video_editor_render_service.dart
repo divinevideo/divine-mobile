@@ -24,6 +24,7 @@ import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
@@ -641,6 +642,7 @@ class VideoEditorRenderService {
         audioFetcher: audioFetcher,
         tempFilePaths: tempFilePaths,
         logName: _logName,
+        effectsFollowSound: parameters?.effectsFollowSoundFromMeta ?? false,
       );
 
       await _concatenateSegments(
@@ -959,10 +961,12 @@ class VideoEditorRenderService {
     final videoSize =
         renderResolution ??
         VideoEditorConstants.quality.resolutionForAspectRatio(aspectRatio);
-    final timedEffects = buildVideoEffects(
-      effects: effectEntries,
-      timelineMap: timelineMap,
+    final soundLevels = EffectSoundLevels.maybeOf(audioEnergies);
+    final timedEffects = videoEffectsOnOutput(
+      effectEntries,
+      timelineMap,
       beats: beats,
+      soundLevels: soundLevels,
     );
     // The effects that read earlier frames first, the looks after the effects
     // editor's other effects, and Adjust after all of them, as in the preview;
@@ -982,6 +986,7 @@ class VideoEditorRenderService {
         timelineMap,
         beats: beats,
         flashingEffects: timedEffects,
+        soundLevels: soundLevels,
       ),
       segments: volumeSegments,
       frameSize: renderResolution,
@@ -1343,20 +1348,6 @@ class VideoEditorRenderService {
             endTime: timelineMap.editorToOutputOrNull(filter.endTime),
           ),
     ];
-  }
-
-  /// Maps each video effect's editor-timeline window onto the output axis,
-  /// like [buildColorFilters]. A `null` start/end stays open, so a
-  /// whole-video effect runs from the first output frame, which is also where
-  /// the preview starts its animation. An effect on the beat fires on
-  /// [beats], which are on the output axis already.
-  @visibleForTesting
-  static List<VideoEffect> buildVideoEffects({
-    required List<EditorVideoEffect> effects,
-    required TransitionTimelineMap timelineMap,
-    List<Duration> beats = const [],
-  }) {
-    return videoEffectsOnOutput(effects, timelineMap, beats: beats);
   }
 
   // ─────────────────────────────────────────────────────────────────────────

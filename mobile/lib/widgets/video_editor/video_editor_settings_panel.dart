@@ -386,7 +386,7 @@ class VideoEditorSettingControl extends StatelessWidget {
       ),
       final EffectChoiceSetting choice => Padding(
         padding: padding,
-        child: _ChoiceControl(
+        child: VideoEditorChoiceControl(
           label: label,
           choices: [
             for (final option in choice.choices)
@@ -411,7 +411,7 @@ class VideoEditorSettingControl extends StatelessWidget {
       ),
       EffectDateFormatSetting() => Padding(
         padding: padding,
-        child: _ChoiceControl(
+        child: VideoEditorChoiceControl(
           label: label,
           choices: [
             for (final layout in DateStampLayout.values)
@@ -590,12 +590,13 @@ class _ColorControl extends StatelessWidget {
 }
 
 /// A labelled row of options, the [selected] one marked.
-class _ChoiceControl extends StatelessWidget {
-  const _ChoiceControl({
+class VideoEditorChoiceControl extends StatelessWidget {
+  const VideoEditorChoiceControl({
     required this.label,
     required this.choices,
     required this.selected,
     required this.onChanged,
+    super.key,
   });
 
   final String label;

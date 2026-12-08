@@ -9866,6 +9866,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectsOnBeatNoSound => '添加音乐或打开某个片段的声音';
 
   @override
+  String get videoEditorEffectsFollowSound => '随声音变化';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => '关闭';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => '全部';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => '低音';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => '中音';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => '高音';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => '正在分析声音…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed => '无法读取声音，效果将保持不变';
+
+  @override
   String get videoEditorEffectSettingsOpen => '效果设置';
 
   @override

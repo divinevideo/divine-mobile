@@ -10359,6 +10359,31 @@ class AppLocalizationsTr extends AppLocalizations {
       'Müzik ekle ya da bir klibin sesini aç';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Sesi takip et';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Kapalı';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Tümü';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Orta';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Tiz';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Ses dinleniyor…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Ses okunamadı, bu yüzden efekt sabit kalıyor';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Efekt ayarları';
 
   @override

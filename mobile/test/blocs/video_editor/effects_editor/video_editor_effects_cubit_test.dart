@@ -13,6 +13,7 @@ import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -979,7 +980,7 @@ void main() {
           'opens or closes', () async {
         final cubit = buildCubit()
           ..startEditing()
-          ..selectType(EditorEffectType.tealOrange)
+          ..selectType(EditorEffectType.introFade)
           ..setSettingsOpen(open: true);
         expect(cubit.state.showsSettings, isFalse);
 
@@ -1848,6 +1849,87 @@ void main() {
           cubit.selectType(EditorEffectType.snow);
           expect(cubit.state.introOutroPreviewPosition(playing: true), isNull);
         });
+      });
+    });
+
+    group('following the sound', () {
+      final glow = EditorVideoEffect.of(
+        id: 'glow',
+        type: EditorEffectType.tealOrange,
+        intensity: 0.5,
+        soundBand: EffectSoundBand.mids,
+      );
+
+      test('setSoundBand makes the picked effect follow a part of the sound, '
+          'which confirm commits', () async {
+        final cubit = buildCubit()
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.bass);
+
+        expect(cubit.state.selection?.soundBand, EffectSoundBand.bass);
+        expect(cubit.state.hasSettings, isTrue);
+        expect(cubit.confirm().effects.single.soundBand, EffectSoundBand.bass);
+        await cubit.close();
+      });
+
+      test('startEditing restores the part a committed effect follows, and '
+          'an untouched one is committed as it was', () async {
+        final cubit = buildCubit()
+          ..syncApplied([glow])
+          ..startEditing(effectId: glow.id);
+
+        expect(cubit.state.soundBand, EffectSoundBand.mids);
+        expect(cubit.confirm().effects, [glow]);
+
+        cubit
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange);
+        expect(cubit.state.soundBand, isNull);
+        await cubit.close();
+      });
+
+      test('commits an effect turned back to its intensity', () async {
+        final cubit = buildCubit()
+          ..syncApplied([glow])
+          ..startEditing(effectId: glow.id)
+          ..setSoundBand(null);
+
+        expect(cubit.confirm().effects.single.soundBand, isNull);
+        await cubit.close();
+      });
+
+      test('keeps the part when another effect that can follow it is '
+          'picked, and ignores it for one that cannot', () async {
+        final cubit = buildCubit()
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.highs)
+          ..selectType(EditorEffectType.shockwave);
+        expect(cubit.state.selection?.soundBand, EffectSoundBand.highs);
+
+        cubit.selectType(EditorEffectType.introFade);
+        expect(cubit.state.selection?.soundBand, isNull);
+        expect(cubit.state.needsSoundLevels, isFalse);
+        await cubit.close();
+      });
+
+      test('needs the sound read while a committed or picked effect follows '
+          'it', () async {
+        final cubit = buildCubit()
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange);
+        expect(cubit.state.needsSoundLevels, isFalse);
+
+        cubit.setSoundBand(EffectSoundBand.whole);
+        expect(cubit.state.needsSoundLevels, isTrue);
+
+        cubit.cancel();
+        expect(cubit.state.needsSoundLevels, isFalse);
+
+        cubit.syncApplied([glow]);
+        expect(cubit.state.needsSoundLevels, isTrue);
+        await cubit.close();
       });
     });
   });

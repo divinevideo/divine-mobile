@@ -10348,6 +10348,31 @@ class AppLocalizationsId extends AppLocalizations {
       'Tambahkan musik atau nyalakan suara klip';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Ikuti suara';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Nonaktif';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Semua';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bass';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Tengah';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Tinggi';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Mendengarkan suara…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Suara tidak bisa dibaca, jadi efeknya tetap';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Pengaturan efek';
 
   @override

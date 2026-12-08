@@ -10444,6 +10444,31 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tambah muzik atau hidupkan bunyi klip';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Ikut bunyi';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Mati';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Semua';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bes';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Tengah';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Tinggi';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Mendengar bunyi…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Bunyi tidak dapat dibaca, jadi kesan kekal sama';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Tetapan kesan';
 
   @override

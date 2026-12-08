@@ -10212,6 +10212,31 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectsOnBeatNoSound => 'ሙዚቃ ያክሉ ወይም የአንድ ክሊፕ ድምፅ ያብሩ';
 
   @override
+  String get videoEditorEffectsFollowSound => 'ድምፁን ተከተል';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'ጠፍቷል';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'ሁሉም';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'ባስ';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'መካከለኛ';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'ከፍተኛ';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'ድምፁን በማዳመጥ ላይ…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'ድምፁን ማንበብ አልተቻለም፣ ስለዚህ ውጤቱ እንደነበረ ይቆያል';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'የኢፌክት ቅንብሮች';
 
   @override

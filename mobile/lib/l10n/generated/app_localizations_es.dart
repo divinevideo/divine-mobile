@@ -10550,6 +10550,31 @@ class AppLocalizationsEs extends AppLocalizations {
       'Agregá música o activá el sonido de un clip';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Seguir el sonido';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Desactivado';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Todo';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Graves';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Medios';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Agudos';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Escuchando el sonido…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'No se pudo leer el sonido, así que el efecto queda igual';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Ajustes del efecto';
 
   @override

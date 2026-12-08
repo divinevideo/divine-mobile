@@ -10491,6 +10491,31 @@ class AppLocalizationsNl extends AppLocalizations {
       'Voeg muziek toe of zet het geluid van een clip aan';
 
   @override
+  String get videoEditorEffectsFollowSound => 'Het geluid volgen';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Uit';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Alles';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bas';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Middentonen';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Hoge tonen';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Geluid beluisteren…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Het geluid kon niet worden gelezen, dus het effect blijft gelijk';
+
+  @override
   String get videoEditorEffectSettingsOpen => 'Effectinstellingen';
 
   @override
