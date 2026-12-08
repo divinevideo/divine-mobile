@@ -426,6 +426,17 @@ void main() {
       );
     });
 
+    test('drops only links from the licence, not words starting with http', () {
+      const credit =
+          '♪ Track – Artist, Attribution http-only '
+          'https://creativecommons.org/licenses/by/4.0/ (edited)';
+
+      expect(
+        soundCreditsFromContent(credit).single.license,
+        'Attribution http-only',
+      );
+    });
+
     test('reads every line of the block, in order', () {
       const second = '♪ Radio Announcement – Someone, CC BY 3.0 (edited)';
 
