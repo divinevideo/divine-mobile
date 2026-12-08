@@ -606,6 +606,39 @@ void main() {
         expect(readWithPems, equals([_cachedPem, _freshPem]));
       });
 
+      group('when the refresh after an untrusted signer fails', () {
+        setUp(() {
+          when(trustAnchors.load).thenAnswer(
+            (_) async =>
+                const C2paTrustAnchors(pem: _cachedPem, isFresh: false),
+          );
+          when(
+            () => trustAnchors.load(forceRefresh: true),
+          ).thenAnswer((_) async => null);
+        });
+
+        Map<String, dynamic> untrusted(String _) => _report(
+          validationState: 'Valid',
+          failureCodes: ['signingCredential.untrusted'],
+        );
+
+        test('keeps the cached verdict', () async {
+          final result = await createVerifier(untrusted).verify('/clip');
+
+          expect(result.status, equals(ClipProvenanceStatus.untrustedSigner));
+          expect(readWithPems, equals([_cachedPem]));
+        });
+
+        test('reports unavailable when the caller can try again', () async {
+          final result = await createVerifier(
+            untrusted,
+          ).verify('/clip', unsettledSignerIsUnavailable: true);
+
+          expect(result.status, equals(ClipProvenanceStatus.unavailable));
+          expect(readWithPems, equals([_cachedPem]));
+        });
+      });
+
       test('does not retry when the anchors were already fresh', () async {
         when(trustAnchors.load).thenAnswer(
           (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),

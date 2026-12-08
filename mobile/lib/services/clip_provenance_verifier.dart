@@ -151,8 +151,14 @@ class ClipProvenanceVerifier {
   ///
   /// A clip signed after a key rotation fails against a cached bundle that
   /// predates it, so an untrusted-signer result on cached anchors is retried
-  /// once against freshly fetched ones.
-  Future<ClipProvenanceResult> verify(String filePath) async {
+  /// once against freshly fetched ones. When that refresh fails, the cached
+  /// verdict stands, unless [unsettledSignerIsUnavailable] is set: then it is
+  /// reported as [ClipProvenanceStatus.unavailable], for a caller that can
+  /// try again later rather than reject the clip for good.
+  Future<ClipProvenanceResult> verify(
+    String filePath, {
+    bool unsettledSignerIsUnavailable = false,
+  }) async {
     final anchors = await _trustAnchors.load();
     if (anchors == null) {
       return const ClipProvenanceResult(ClipProvenanceStatus.unavailable);
@@ -165,7 +171,11 @@ class ClipProvenanceVerifier {
     }
 
     final fresh = await _trustAnchors.load(forceRefresh: true);
-    if (fresh == null || !fresh.isFresh) return result;
+    if (fresh == null || !fresh.isFresh) {
+      return unsettledSignerIsUnavailable
+          ? const ClipProvenanceResult(ClipProvenanceStatus.unavailable)
+          : result;
+    }
     return _verifyWith(filePath, fresh.pem);
   }
 

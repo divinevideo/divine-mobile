@@ -728,7 +728,14 @@ class C2paSigningService {
     C2paEditSource source,
     String outputPath,
   ) async {
-    final check = _checkSource ?? _defaultSourceVerifier.verify;
+    // A signer the cached anchors reject that a failed refresh could not
+    // settle stays retryable, so a later attempt against fresh anchors signs.
+    final check =
+        _checkSource ??
+        (path) => _defaultSourceVerifier.verify(
+          path,
+          unsettledSignerIsUnavailable: true,
+        );
     final result = await check(source.path);
     final reason = switch (result.status) {
       ClipProvenanceStatus.verified ||
