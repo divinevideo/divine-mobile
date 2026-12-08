@@ -23,8 +23,7 @@ const _missing =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 const _failed =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-const _credit =
-    '♪ Work: "Known Sound – Known Creator"; Licence: "CC BY 4.0" (edited)';
+const _credit = '♫ “Known Sound – Known Creator” — “CC BY 4.0” (edited)';
 
 AudioEvent _sound(String id) => AudioEvent(
   id: id,
@@ -98,6 +97,53 @@ Future<YearInReviewCubit> _loaded({
 
 void main() {
   group('resolved recap sound credits', () {
+    test(
+      'publishes optional and legacy credits in one final mixed block',
+      () async {
+        const legacy = '♪ Legacy Sound – Legacy Creator, CC BY 4.0 (edited)';
+        final captions = <String>[];
+        final cubit = await _loaded(
+          lookup: (id) async => _sound(id),
+          render: (request) async => YearInReviewRender(
+            file: File('/not-created.mp4'),
+            soundCredits: request.clips
+                .expand((clip) => clip.soundCredits)
+                .toList(),
+          ),
+          publish: (_, _, caption, _) async {
+            captions.add(caption);
+            return Uri.parse('https://divine.video/video/recap');
+          },
+        );
+        await cubit.render(
+          _request([
+            _clip(_id),
+            _clip(_other, credits: [legacy]),
+          ]),
+        );
+        await cubit.publish(title: 'My year', caption: 'My caption');
+
+        expect(captions, [
+          'My caption\n\nnostr:${Nip19.encodeNoteId(_id)}\n\n$_credit\n$legacy',
+        ]);
+        final video = VideoEvent(
+          id: 'a' * 64,
+          pubkey: testPubkeyFromSeed(1),
+          createdAt: 1,
+          timestamp: DateTime.utc(2026),
+          content: captions.single,
+        );
+        expect(video.soundCredits.map((credit) => credit.line), [
+          _credit,
+          legacy,
+        ]);
+        expect(
+          video.displayContent,
+          'My caption\n\nnostr:${Nip19.encodeNoteId(_id)}',
+        );
+      },
+    );
+
     test(
       'resolves only missing credits and keeps every selected audio track',
       () async {
