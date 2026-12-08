@@ -1012,6 +1012,25 @@ void main() {
 
         expect(snapshot.customEffects, [echo.custom]);
       });
+
+      test('keeps a plasma on the beat, so the save can say it left a '
+          'flashing effect out', () async {
+        final plasma = EditorVideoEffect.of(
+          id: 'plasma-1',
+          type: EditorEffectType.plasma,
+          intensity: 0.6,
+          onBeat: true,
+        );
+        when(() => stateManager.activeMeta).thenReturn({
+          VideoEditorConstants.effectsStateHistoryKey: [plasma.toMap()],
+        });
+
+        final snapshot = await editor.captureOverlaySnapshot();
+
+        expect(snapshot.customEffects, [plasma.custom]);
+        expect(snapshot.hasFlashingEffects, isTrue);
+        expect(snapshot.withoutFlashingEffects().isEmpty, isTrue);
+      });
     });
   });
 
