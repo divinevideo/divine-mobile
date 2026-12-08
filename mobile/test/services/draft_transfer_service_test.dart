@@ -1043,6 +1043,24 @@ void main() {
             expect(restoredSwapFile(), isFalse);
           });
 
+          test('only beside a key that loads', () async {
+            final (:manifest, :media) = await exported();
+            final files = manifest['files'] as List
+              ..add({'extension': '.mp4', 'size': swapBytes.length});
+            firstClip(manifest)
+              ..['chromaKeySourcePath'] = '@${files.length - 1}'
+              ..['chromaKey'] = {..._greenScreenJson(), 'backgroundImage': 7};
+
+            final clip = await importWith(
+              pack(manifest, [...media, ...swapBytes]),
+              verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+            );
+
+            expect(clip.chromaKey, isNull);
+            expect(clip.chromaKeySourcePath, isNull);
+            expect(restoredSwapFile(), isFalse);
+          });
+
           test('for another clip that shares it', () async {
             const otherBytes = [6, 6, 6];
             final (:manifest, :media) = await exported();

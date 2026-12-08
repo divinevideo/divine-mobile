@@ -13,6 +13,7 @@ import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -517,7 +518,7 @@ class DraftTransferService {
               if (map['chromaKeySourcePath'] is! String) return null;
               final video = map['filePath'];
               final paired =
-                  map['chromaKey'] is Map &&
+                  _readsAsKey(map['chromaKey']) &&
                   video is String &&
                   verdicts[p.join(documentsPath, video)] == true;
               if (paired) return null;
@@ -549,6 +550,19 @@ class DraftTransferService {
           file,
     ]);
     return kept;
+  }
+
+  /// Whether [raw] loads as a clip's chroma key, as
+  /// [DivineVideoClip.fromJson] reads it: a key it cannot read is dropped
+  /// there, which would leave its footage behind without it.
+  bool _readsAsKey(Object? raw) {
+    if (raw is! Map) return false;
+    try {
+      ClipChromaKey.fromJson(raw.cast<String, dynamic>(), documentsPath);
+      return true;
+    } on Object {
+      return false;
+    }
   }
 
   /// The video each clip in [project] plays that names its chroma key's
