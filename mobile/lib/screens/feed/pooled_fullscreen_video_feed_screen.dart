@@ -139,7 +139,7 @@ class PooledFullscreenVideoFeedArgs {
   /// Traffic source for view event analytics.
   final ViewTrafficSource trafficSource;
 
-  /// Additional context for the traffic source (e.g., hashtag name).
+  /// Additional context for the traffic source (e.g., a featured tab id).
   final String? sourceDetail;
 
   /// See [PooledFullscreenVideoFeedScreen.isAddYoursSeries].
@@ -656,7 +656,7 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// Traffic source for view event analytics.
   final ViewTrafficSource trafficSource;
 
-  /// Additional context for the traffic source (e.g., hashtag name).
+  /// Additional context for the traffic source (e.g., a featured tab id).
   final String? sourceDetail;
 
   /// See [PooledFullscreenVideoFeedScreen.isAddYoursSeries].
