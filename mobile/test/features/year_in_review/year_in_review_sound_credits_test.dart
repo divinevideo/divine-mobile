@@ -51,6 +51,13 @@ void main() {
       audioEventId: audioEventId,
     );
 
+    test('normalizes only actual event IDs for legacy sound lookup', () {
+      expect(yearInReviewSoundEventId(video('E' * 64)), 'e' * 64);
+      expect(yearInReviewSoundEventId(video('bundled_freesound_yay')), isNull);
+      expect(yearInReviewSoundEventId(video('invalid-reference')), isNull);
+      expect(yearInReviewSoundEventId(video(null)), isNull);
+    });
+
     test('returns the manifest id of a bundled reference only', () {
       expect(
         yearInReviewBundledSoundId(video('bundled_freesound_yay')),

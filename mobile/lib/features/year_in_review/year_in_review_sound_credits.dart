@@ -15,6 +15,12 @@ List<String> yearInReviewSoundCredits(VideoEvent video) => [
     'nostr:${Nip19.encodeNoteId(id)}',
 ];
 
+/// The exact legacy event reference, normalized for metadata lookup.
+String? yearInReviewSoundEventId(VideoEvent video) {
+  final id = video.audioEventId;
+  return id != null && _nostrEventId.hasMatch(id) ? id.toLowerCase() : null;
+}
+
 /// The manifest id of the app sound a legacy `bundled_` reference names.
 String? yearInReviewBundledSoundId(VideoEvent video) {
   final id = video.audioEventId;
