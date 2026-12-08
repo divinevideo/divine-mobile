@@ -401,6 +401,17 @@ void main() {
           expect(result.status, equals(ClipProvenanceStatus.verified));
         });
 
+        test('rejects an edit whose parent is neither video nor photo', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'dubbed': _edit([_ingredient('sound', format: 'audio/mpeg')]),
+              'sound': _capture(),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
+        });
+
         test('rejects an edit of a photo with no manifest', () {
           final result = ClipProvenanceVerifier.evaluate(
             _chain({

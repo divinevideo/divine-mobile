@@ -1366,6 +1366,21 @@ void main() {
           expect(draft.editorStateHistory, isNot(contains('widgetRecords')));
         });
 
+        test('drops the pictures of the older sticker format', () async {
+          final (:manifest, :media) = await exported();
+          final history =
+              (manifest['project'] as Map)['editorStateHistory'] as Map;
+          history['stickers'] = [
+            [137, 80, 78, 71],
+          ];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+
+          expect(draft.editorStateHistory, isNot(contains('stickers')));
+        });
 
         test(
           'drops a layer whose picture carries none from every undo step',
