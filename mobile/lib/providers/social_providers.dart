@@ -951,6 +951,16 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             () => db.pendingViewEventsDao.deleteAllForUser(userPubkey),
           );
         }
+        // Push tickets are kept across a switch, like the conversations they
+        // were exchanged in, and go with the account. Not required: the launch
+        // sweep deletes whatever a failure leaves once the account is off the
+        // known list.
+        if ((forgetAccount || deleteUserData) && userPubkey != null) {
+          await safeCleanup(
+            'dmPushTickets',
+            () => db.dmPushTicketsDao.clearAllForUser(userPubkey),
+          );
+        }
         // Received video DMs stay on the device across a switch, like the
         // conversations they belong to, and go with the account. Not
         // required: the launch sweep deletes whatever a failure leaves once
@@ -1256,7 +1266,8 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
     ..onConversationSweep = db.conversationsDao.deleteForOwnersNotIn
     ..onDirectMessageSweep = db.directMessagesDao.deleteForOwnersNotIn
     ..onQueuedViewSweep = db.pendingViewEventsDao.deleteForUsersNotIn
-    ..onKeptDmVideoSweep = DmVideoStore.sweepOwners;
+    ..onKeptDmVideoSweep = DmVideoStore.sweepOwners
+    ..onDmPushTicketSweep = db.dmPushTicketsDao.deleteForOwnersNotIn;
   // Kept conversations, retractions and queued views outlive their account
   // when it leaves the known-accounts list without its own cleanup; collect
   // those once per launch as well as after every account cleanup (#10276,

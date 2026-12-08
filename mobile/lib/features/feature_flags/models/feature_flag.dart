@@ -129,6 +129,27 @@ enum FeatureFlag {
         'to it. Off until watching and finding series are ready (#11402).',
     audience: FeatureFlagAudience.internal,
   ),
+  dmPushNotify(
+    'DM Alerts For Contacts',
+    'After a Divine relay stores a message to someone who gave you a push '
+        'ticket, ask that relay to alert them. Off until the relay endpoint '
+        'is live.',
+    audience: FeatureFlagAudience.internal,
+  ),
+  dmPushTicketIssuance(
+    'DM Alert Tickets',
+    'Give the people you message or follow a private ticket that lets them '
+        'alert you, and register those tickets with the alert service. Off '
+        'switches both off: no ticket is issued, attached or registered.',
+    audience: FeatureFlagAudience.internal,
+  ),
+  dmPushTicketHandoff(
+    'DM Alert Ticket Handoffs',
+    'Hand your private DM alert ticket to people you message or follow in '
+        'a hidden message, so they can alert you when they write first. Off '
+        'until other messaging apps are checked to ignore it.',
+    audience: FeatureFlagAudience.internal,
+  ),
   // User-facing: families can start the existing Greenlight consent flow from
   // Experimental Features, or opt in while already in account review.
   minorConsentInAppRecording(

@@ -327,6 +327,13 @@ const salvageableLocalOnlyTables = <String>[
   'personal_reactions',
   'personal_reposts',
   'vanished_profiles',
+  // DM push-ticket tombstones: a revocation not yet published has no other
+  // copy, and dropping it would let the revoked ticket be registered again.
+  'dm_push_ticket_revocations',
+  // Handoff state: hashes only, never a ticket. A revocation check still
+  // waiting to be judged has no other copy, and without the rest a ticket is
+  // handed over again and the resend schedule starts over.
+  'dm_push_ticket_handoffs',
 ];
 
 /// An own retraction still waiting on a confirmed delivery or a Try again:
@@ -384,6 +391,13 @@ const tablesDroppedBySalvage = <String>[
   // row given the rows that existed then; kept without those rows, the rebuild
   // would skip them, and a message its sender deleted would be shown again.
   'processed_gift_wraps',
+  // Rebuilt from the same DM history: every ticket travels inside a 1:1
+  // rumor, the owner's own self-copies included.
+  'dm_push_tickets',
+  // DM alert retry state: credentials for one alert each, worth less than a
+  // copy of a ticket a damaged file may expose. Losing it costs an alert,
+  // never a message.
+  'dm_notify_requests',
   // Watch history. SharedPreferences holds the recent part, which is all the
   // feed looks at.
   'seen_videos',

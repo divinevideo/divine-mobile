@@ -112,6 +112,7 @@ _Publish _startPublish(
   Event note, {
   Duration timeout = _timeout,
   String? tempRelay,
+  bool Function()? canPublish,
 }) {
   final publish = _Publish();
   final started = rig.async.elapsed;
@@ -120,6 +121,7 @@ _Publish _startPublish(
         .sendEventAwaitOk(
           ['EVENT', note.toJson()],
           eventId: note.id,
+          canPublish: canPublish,
           timeout: timeout,
           targetRelays: tempRelay == null ? null : [tempRelay],
           tempRelays: tempRelay == null ? null : [tempRelay],
@@ -230,6 +232,35 @@ void main() {
         });
       });
 
+      for (final firstWrite in [true, false]) {
+        test(
+          'a closed publish lease fences the ${firstWrite ? 'first' : 'saved'} socket write',
+          () {
+            fakeAsync((async) {
+              final rig = _Rig(async);
+              final note = _note();
+              var current = true;
+              rig.factory.readyDelay = const Duration(seconds: 2);
+              if (firstWrite) rig.replace();
+              final publish = _startPublish(
+                rig,
+                note,
+                canPublish: () => current,
+              );
+              if (!firstWrite) {
+                expect(_published(rig.socket), [note.id]);
+                rig.replace();
+              }
+              current = false;
+              async.elapse(const Duration(seconds: 3));
+              expect(_published(rig.socket), isEmpty);
+              async.elapse(_timeout);
+              expect(publish.outcome?.acceptedBy, isEmpty);
+            });
+          },
+        );
+      }
+
       test('sends a publish made while the replacement is still opening '
           'only once', () {
         fakeAsync((async) {
@@ -245,6 +276,52 @@ void main() {
           rig.accept(rig.socket, note);
           async.elapse(_timeout);
           expect(publish.outcome!.acceptedBy, [_url]);
+        });
+      });
+
+      test('NIP-42 authentication cannot resend a closed publish lease', () {
+        fakeAsync((async) {
+          final rig = _Rig(async);
+          final note = _note();
+          var current = true;
+          final publish = _startPublish(rig, note, canPublish: () => current);
+          expect(_published(rig.socket), [note.id]);
+          rig.deliver(rig.socket, [
+            'OK',
+            note.id,
+            false,
+            'auth-required: authenticate',
+          ]);
+          current = false;
+          rig.deliver(rig.socket, ['AUTH', 'challenge']);
+          final auth =
+              _sent(rig.socket, 'AUTH').single[1] as Map<String, dynamic>;
+          rig.deliver(rig.socket, ['OK', auth['id'], true, '']);
+          async.elapse(_timeout);
+          expect(_published(rig.socket), [note.id]);
+          expect(publish.outcome!.acceptedBy, isEmpty);
+        });
+      });
+
+      test('a frame-accepting publish checks its lease at the first write', () {
+        fakeAsync((async) {
+          final rig = _Rig(async);
+          rig.factory.readyDelay = const Duration(seconds: 2);
+          rig.replace();
+          final note = _note();
+          var current = true;
+          bool? sent;
+          unawaited(
+            rig.nostr
+                .sendEvent(note, canPublish: () => current)
+                .then<void>((event) => sent = event != null),
+          );
+          async.flushMicrotasks();
+          expect(sent, isNull);
+          current = false;
+          async.elapse(const Duration(seconds: 3));
+          expect(sent, isFalse);
+          expect(_published(rig.socket), isEmpty);
         });
       });
 

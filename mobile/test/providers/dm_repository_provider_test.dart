@@ -7,12 +7,16 @@ import 'dart:async';
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_key_manager/nostr_key_manager.dart';
+import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart' as nostr_filter;
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
@@ -21,15 +25,28 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
+import 'package:openvine/models/environment_config.dart';
+import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
+import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/account_preference_store.dart';
+import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
+import 'package:openvine/services/push_notification_service.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+import '../services/support/fake_account_state.dart';
 
 class _HeldReadStore extends InMemorySharedPreferencesStore {
   _HeldReadStore(this.key) : super.withData({});
@@ -46,13 +63,171 @@ class _HeldReadStore extends InMemorySharedPreferencesStore {
   }
 }
 
+class _RegistrationEnvironment extends CurrentEnvironmentNotifier {
+  @override
+  EnvironmentConfig build() => EnvironmentConfig.production;
+
+  void use(EnvironmentConfig config) => state = config;
+
+  @override
+  bool updateShouldNotify(EnvironmentConfig previous, EnvironmentConfig next) =>
+      true;
+}
+
+class _TicketPreferencesStore extends Fake
+    implements NotificationPreferencesStore {}
+
+class _LocalRegistrationTickets extends Fake implements DmPushTickets {
+  Set<String> active = {'primary'};
+
+  @override
+  Future<DmTicketRegistrationSnapshot?> registrationSnapshot(
+    String ownerPubkey,
+  ) async => (
+    active: active,
+    revoked: <String>{},
+    withheld: <String>{},
+    isCurrent: () => true,
+  );
+
+  @override
+  Future<void> absorbRevoked(
+    String ownerPubkey,
+    Map<String, int> revokedAt,
+  ) async {}
+}
+
+class _RegistrationRelay extends Fake implements PushNotificationService {
+  final deliveries = <DmTicketPublish>[];
+  Completer<bool>? acknowledgement;
+  bool readable = true;
+  int reads = 0;
+
+  @override
+  Future<DmTicketRead?> fetchPublishedTicketState() async {
+    reads++;
+    if (!readable) return null;
+    return (
+      active: deliveries.lastOrNull?.active ?? <String>{},
+      latestRevoked: <String>{},
+      revoked: <String>{},
+      revokedAt: <String, int>{},
+      found: deliveries.isNotEmpty,
+      activeFound: deliveries.isNotEmpty,
+      revokedFound: deliveries.any((delivery) => delivery.revoked != null),
+    );
+  }
+
+  @override
+  Future<bool> updatePreferences(
+    NotificationPreferences prefs, {
+    DmTicketPublish? dmTickets,
+    bool Function()? isTicketWorkCurrent,
+  }) async {
+    if (!(isTicketWorkCurrent?.call() ?? true)) return false;
+    deliveries.add(dmTickets!);
+    return acknowledgement?.future ?? true;
+  }
+}
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockFeatureFlagService extends Mock implements FeatureFlagService {}
 
+/// A flag service that only notifies: what its flags say is the test's own.
+class _NotifyingFeatureFlags extends ChangeNotifier
+    implements FeatureFlagService {
+  void notify() => notifyListeners();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _MockFollowRepository extends Mock implements FollowRepository {}
+
+/// A follow repository whose list, relay confirmation and in-flight edits a
+/// test sets, and whose list changes it emits.
+class _FollowListHarness {
+  _FollowListHarness(this.current) {
+    when(() => follows.isInitialized).thenReturn(true);
+    when(() => follows.followingPubkeys).thenAnswer((_) => current);
+    when(
+      () => follows.isFollowingConfirmedByRelay,
+    ).thenAnswer((_) => confirmed);
+    when(
+      () => follows.isFollowingSettledByRelay,
+    ).thenAnswer((_) => confirmed);
+    when(() => follows.settledChanges).thenAnswer((_) => _settled.stream);
+    when(
+      () => follows.hasPendingContactListChange,
+    ).thenAnswer((_) => pending);
+    when(
+      () => follows.relationshipTo(any()),
+    ).thenReturn(FollowRelationship.youFollow);
+    when(() => follows.followingStream).thenAnswer((_) => _following.stream);
+    when(
+      () => follows.confirmedUnfollowStream,
+    ).thenAnswer((_) => _confirmedUnfollows.stream);
+    when(
+      () => follows.rolledBackFollowStream,
+    ).thenAnswer((_) => _rolledBackFollows.stream);
+  }
+
+  final follows = _MockFollowRepository();
+  final _following = StreamController<List<String>>.broadcast();
+  final _confirmedUnfollows = StreamController<String>.broadcast();
+  final _settled = StreamController<void>.broadcast();
+  final _rolledBackFollows = StreamController<String>.broadcast();
+  List<String> current;
+  bool confirmed = true;
+  bool pending = false;
+
+  /// A list change, as the real repository emits it: never twice the same.
+  void emit(List<String> list) {
+    expect(list, isNot(equals(current)), reason: 'emissions are distinct');
+    current = list;
+    _following.add(list);
+  }
+
+  /// The list settled without changing: a publish finished, a relay answered.
+  void settle() => _settled.add(null);
+
+  /// A follow of [pubkey] failed to publish and was taken back out.
+  void rollBackFollow(String pubkey) => _rolledBackFollows.add(pubkey);
+
+  Future<void> close() async {
+    await _following.close();
+    await _confirmedUnfollows.close();
+    await _settled.close();
+    await _rolledBackFollows.close();
+  }
+}
+
+class _FakeNotificationPreferences extends Fake
+    implements NotificationPreferencesService {
+  _FakeNotificationPreferences({required this.alertsOn, this.onLoad});
+
+  bool alertsOn;
+  final Future<void> Function()? onLoad;
+  final _changes = StreamController<void>.broadcast();
+
+  /// Turns DM alerts on, as the settings switch does.
+  void turnAlertsOn() {
+    alertsOn = true;
+    _changes.add(null);
+  }
+
+  @override
+  Stream<void> get preferenceChanges => _changes.stream;
+
+  @override
+  Future<NotificationPreferences> loadPreferences() async {
+    await onLoad?.call();
+    return NotificationPreferences(directMessagesEnabled: alertsOn);
+  }
+}
 
 class _FakeFilter extends Fake implements nostr_filter.Filter {}
 
@@ -154,14 +329,34 @@ void main() {
       await database.close();
     });
 
+    /// Feature flags with every switch off but ticket issuance, set to [on].
+    FeatureFlagService ticketIssuanceFlags({required bool on}) {
+      final flags = _MockFeatureFlagService();
+      when(() => flags.isLoaded).thenReturn(true);
+      for (final flag in FeatureFlag.values) {
+        when(
+          () => flags.isEnabled(flag),
+        ).thenReturn(flag == FeatureFlag.dmPushTicketIssuance && on);
+      }
+      return flags;
+    }
+
     ProviderContainer createContainer({
       required NostrSessionReadiness readiness,
       FeatureFlagService? featureFlagService,
       FollowRepository? followRepository,
+      NotificationPreferencesService? ticketPreferences,
+      bool restricted = false,
     }) {
       return ProviderContainer(
         overrides: [
           accountDmStateProvider.overrideWithValue(null),
+          if (ticketPreferences != null) ...[
+            notificationPreferencesServiceProvider.overrideWithValue(
+              ticketPreferences,
+            ),
+            isDmRestrictedProvider.overrideWithValue(restricted),
+          ],
           if (featureFlagService != null)
             featureFlagServiceProvider.overrideWithValue(featureFlagService),
           if (followRepository != null)
@@ -403,6 +598,12 @@ void main() {
       when(
         () => flags.isEnabled(FeatureFlag.groupMessages),
       ).thenAnswer((_) => groupMessages);
+      // A session that has not drained its DM history asks the issuance
+      // switch whether to start a drain.
+      when(() => flags.isLoaded).thenReturn(true);
+      when(
+        () => flags.isEnabled(FeatureFlag.dmPushTicketIssuance),
+      ).thenReturn(false);
       final container = createContainer(
         readiness: const NostrSessionReadiness.identityKnown(
           pubkey: testPubkey,
@@ -923,6 +1124,1083 @@ void main() {
         expect((lookup as DmWrapFound).messageId, equals('cold-key-rumor'));
       },
     );
+
+    const contact =
+        '3333333333333333333333333333333333333333333333333333333333333333';
+    const messaged =
+        '4444444444444444444444444444444444444444444444444444444444444444';
+
+    Future<void> issue(String peer, String ticket) =>
+        database.dmPushTicketsDao.store(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.issued,
+          ticket: ticket,
+          updatedAt: 100,
+        );
+
+    Future<Set<String>> revokedOnce() => database.dmPushTicketsDao
+        .watchRevokedHashes(testPubkey)
+        .firstWhere((hashes) => hashes.isNotEmpty)
+        .timeout(const Duration(seconds: 10));
+
+    Future<List<String>> issuedTo(String peer) async => [
+      for (final row in await database.dmPushTicketsDao.issuedTo(
+        ownerPubkey: testPubkey,
+        peerPubkey: peer,
+      ))
+        row.ticket,
+    ];
+
+    test('blocking a contact revokes their ticket', () async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      await issue(contact, '1' * 64);
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+
+      await container
+          .read(contentBlocklistRepositoryProvider)
+          .blockUser(contact);
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('1' * 64)}),
+      );
+      expect(await issuedTo(contact), isEmpty);
+    });
+
+    test('a committed unfollow revokes the ticket of a contact the account '
+        'never messaged, and keeps one it messaged', () async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      // A device that already drained its DM history once.
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+      await issue(contact, '1' * 64);
+      await issue(messaged, '2' * 64);
+      await database.conversationsDao.upsertConversation(
+        id: DmRepository.computeConversationId([testPubkey, messaged]),
+        participantPubkeys: '["$testPubkey","$messaged"]',
+        isGroup: false,
+        createdAt: 100,
+        currentUserHasSent: true,
+        ownerPubkey: testPubkey,
+      );
+      final follows = _MockFollowRepository();
+      final following = StreamController<List<String>>.broadcast();
+      final confirmedUnfollows = StreamController<String>.broadcast();
+      addTearDown(following.close);
+      addTearDown(confirmedUnfollows.close);
+      var current = const <String>[contact, messaged];
+      when(() => follows.isInitialized).thenReturn(true);
+      when(() => follows.isFollowingConfirmedByRelay).thenReturn(true);
+      when(() => follows.isFollowingSettledByRelay).thenReturn(true);
+      when(() => follows.hasPendingContactListChange).thenReturn(false);
+      when(
+        () => follows.settledChanges,
+      ).thenAnswer((_) => const Stream<void>.empty());
+      when(() => follows.followingPubkeys).thenAnswer((_) => current);
+      when(
+        () => follows.followingStream,
+      ).thenAnswer((_) => following.stream);
+      when(
+        () => follows.confirmedUnfollowStream,
+      ).thenAnswer((_) => confirmedUnfollows.stream);
+      when(
+        () => follows.rolledBackFollowStream,
+      ).thenAnswer((_) => const Stream<String>.empty());
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        followRepository: follows,
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+
+      // Unfollows are watched once the initial history drain completed,
+      // which is when the ticket state first reaches the publisher.
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+      // Two unfollows that commit. They are judged in turn, so the messaged
+      // contact's check is done before the revocation awaited below lands.
+      current = const [];
+      following.add(current);
+      confirmedUnfollows
+        ..add(messaged)
+        ..add(contact);
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('1' * 64)}),
+      );
+      expect(await issuedTo(contact), isEmpty);
+      expect(await issuedTo(messaged), equals(['2' * 64]));
+    });
+
+    const handedOverStranger =
+        '7777777777777777777777777777777777777777777777777777777777777777';
+    late _FollowListHarness followListHarness;
+    late DmRepository followListRepository;
+    const followFiller =
+        '8888888888888888888888888888888888888888888888888888888888888888';
+
+    /// [handedOverStranger] and [contact] were each handed a ticket while followed.
+    Future<void> startWithHandedOverTickets() async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+      for (final (peer, ticket) in [
+        (handedOverStranger, '4' * 64),
+        (contact, '5' * 64),
+      ]) {
+        await issue(peer, ticket);
+        await database.dmPushTicketsDao.recordHandoffQueued(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          ticketHash: DmPushTickets.hashOf(ticket),
+          queuedAt: 100,
+        );
+        await database.dmPushTicketsDao.recordHandoffDelivered(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          ticketHash: DmPushTickets.hashOf(ticket),
+          deliveredAt: 101,
+        );
+      }
+      followListHarness = _FollowListHarness(const [
+        contact,
+        handedOverStranger,
+      ]);
+      addTearDown(followListHarness.close);
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        followRepository: followListHarness.follows,
+      );
+      addTearDown(container.dispose);
+      followListRepository = container.read(dmRepositoryProvider);
+      addTearDown(followListRepository.stopListening);
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+    }
+
+    Future<void> settleFollowListSweeps() async {
+      for (var i = 0; i < 20; i++) {
+        await pumpEventQueue();
+      }
+    }
+
+    Future<Set<String>> revokedHashes() =>
+        database.dmPushTicketsDao.revokedHashes(testPubkey);
+
+    test('handed-over tickets: a list no relay settled revokes nothing, '
+        'however often it omits a contact, and does not count toward the '
+        'two', () async {
+      await startWithHandedOverTickets();
+      followListHarness
+        ..confirmed = false
+        ..emit(const [contact])
+        ..emit(const [contact, followFiller]);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+      expect(await issuedTo(handedOverStranger), equals(['4' * 64]));
+
+      // Settled now: that list is the first of the two, and not enough.
+      followListHarness
+        ..confirmed = true
+        ..settle();
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      followListHarness.emit(const [contact]);
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+    });
+
+    test('handed-over tickets: a follow that rolls back still revokes the '
+        'ticket a handoff gave the stranger, and keeps the one of a contact '
+        'still followed', () async {
+      await startWithHandedOverTickets();
+      // The rollback lands while the edit is in flight.
+      followListHarness
+        ..pending = true
+        ..emit(const [contact]);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      // The edit resolves: the list settles without changing.
+      followListHarness
+        ..pending = false
+        ..settle();
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      // The next settled list still omits the stranger.
+      followListHarness.emit(const [contact, followFiller]);
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(await issuedTo(handedOverStranger), isEmpty);
+      expect(await issuedTo(contact), equals(['5' * 64]));
+    });
+
+    test('handed-over tickets: an optimistic unfollow that rolls back '
+        'revokes nothing, even when it slips past the pending gate', () async {
+      await startWithHandedOverTickets();
+
+      // The settled list is swept first, so the optimistic list is the
+      // second sweep: a revocation on the contact's first absence would land
+      // there. Each list is swept before the next arrives.
+      followListHarness.settle();
+      await settleFollowListSweeps();
+      followListHarness.emit(const [handedOverStranger]);
+      await settleFollowListSweeps();
+      followListHarness.emit(const [handedOverStranger, contact]);
+      await settleFollowListSweeps();
+
+      expect(await revokedHashes(), isEmpty);
+      expect(await issuedTo(contact), equals(['5' * 64]));
+    });
+
+    test('handed-over tickets: a settle that shows the list already swept '
+        'is not a second list', () async {
+      await startWithHandedOverTickets();
+      followListHarness.emit(const [contact]);
+      await settleFollowListSweeps();
+
+      followListHarness.settle();
+      await settleFollowListSweeps();
+
+      expect(await revokedHashes(), isEmpty);
+    });
+
+    test('handed-over tickets: an edit in flight defers the sweep until it '
+        'settles', () async {
+      await startWithHandedOverTickets();
+      followListHarness
+        ..pending = true
+        ..emit(const [contact])
+        ..emit(const [contact, followFiller]);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      followListHarness
+        ..pending = false
+        ..settle();
+      await settleFollowListSweeps();
+      followListHarness.emit(const [contact]);
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+    });
+
+    test('handed-over tickets: removing a conversation revokes at once on a '
+        'settled list, and keeps the ticket of a contact still '
+        'followed', () async {
+      await startWithHandedOverTickets();
+      followListHarness.emit(const [contact]);
+      await settleFollowListSweeps();
+      for (final peer in [handedOverStranger, contact]) {
+        final conversationId = DmRepository.computeConversationId([
+          testPubkey,
+          peer,
+        ]);
+        await database.conversationsDao.upsertConversation(
+          id: conversationId,
+          participantPubkeys: '["$testPubkey","$peer"]',
+          isGroup: false,
+          createdAt: 100,
+          ownerPubkey: testPubkey,
+        );
+        await followListRepository.removeConversation(conversationId);
+      }
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(await issuedTo(contact), equals(['5' * 64]));
+      expect(
+        await database.dmPushTicketsDao.deferredRevocationChecks(testPubkey),
+        isEmpty,
+      );
+    });
+
+    test('handed-over tickets: a follow that failed to publish loses its '
+        'ticket as soon as the list settles, with no second list', () async {
+      await startWithHandedOverTickets();
+      // The rollback lands while the edit is still in flight.
+      followListHarness
+        ..pending = true
+        ..emit(const [contact])
+        ..rollBackFollow(handedOverStranger);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+
+      followListHarness
+        ..pending = false
+        ..settle();
+
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(await issuedTo(handedOverStranger), isEmpty);
+      expect(await issuedTo(contact), equals(['5' * 64]));
+    });
+
+    test('handed-over tickets: a removal judged while the list is unsettled '
+        'is made on the first settled list', () async {
+      await startWithHandedOverTickets();
+      final conversationId = DmRepository.computeConversationId([
+        testPubkey,
+        handedOverStranger,
+      ]);
+      await database.conversationsDao.upsertConversation(
+        id: conversationId,
+        participantPubkeys: '["$testPubkey","$handedOverStranger"]',
+        isGroup: false,
+        createdAt: 100,
+        ownerPubkey: testPubkey,
+      );
+      followListHarness
+        ..confirmed = false
+        ..emit(const [contact]);
+      await settleFollowListSweeps();
+
+      await followListRepository.removeConversation(conversationId);
+      await settleFollowListSweeps();
+      expect(await revokedHashes(), isEmpty);
+      expect(
+        await database.dmPushTicketsDao.deferredRevocationChecks(testPubkey),
+        equals([handedOverStranger]),
+      );
+
+      // Settled: the user asked for the removal, so one proven list is
+      // enough.
+      followListHarness
+        ..confirmed = true
+        ..settle();
+      expect(
+        await revokedOnce(),
+        equals({DmPushTickets.hashOf('4' * 64)}),
+      );
+      expect(
+        await database.dmPushTicketsDao.deferredRevocationChecks(testPubkey),
+        isEmpty,
+      );
+    });
+
+    DmTicketRegistration registrationWith({required bool flagOn}) {
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(mockAuthService),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          isDmRestrictedProvider.overrideWithValue(false),
+          featureFlagServiceProvider.overrideWithValue(
+            ticketIssuanceFlags(on: flagOn),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container.read(dmTicketRegistrationProvider)!;
+    }
+
+    test('ticket registration: registers only while the issuance switch is '
+        'on', () {
+      expect(registrationWith(flagOn: false).enabled(), isFalse);
+      expect(registrationWith(flagOn: true).enabled(), isTrue);
+    });
+
+    test('first registration on a fresh second service waits for its own '
+        'history and a readable relay', () async {
+      final identity = LocalNostrIdentity(
+        keyContainer: SecureKeyContainer.fromPrivateKeyHex(
+          generatePrivateKey(),
+        ),
+      );
+      final owner = identity.pubkey;
+      when(() => mockNostrClient.publicKey).thenReturn(owner);
+      when(() => mockAuthService.currentIdentity).thenReturn(identity);
+      final state = FakeAccountState(owner, {
+        'notifications/directMessagesEnabled': true,
+      });
+      final account = AccountPreferenceStore(prefs);
+      await account.bind(state);
+      addTearDown(account.dispose);
+      addTearDown(state.close);
+
+      final environment = _RegistrationEnvironment();
+      final primary = _RegistrationRelay();
+      final secondary = _RegistrationRelay()..readable = false;
+      final local = _LocalRegistrationTickets();
+      fakeAsync((time) {
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWithValue(mockAuthService),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            accountPreferenceStoreProvider.overrideWithValue(account),
+            notificationPreferencesStoreProvider.overrideWithValue(
+              _TicketPreferencesStore(),
+            ),
+            featureFlagServiceProvider.overrideWithValue(
+              ticketIssuanceFlags(on: true),
+            ),
+            isDmRestrictedProvider.overrideWithValue(false),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: owner,
+                  client: mockNostrClient,
+                ),
+              ),
+            ),
+            currentEnvironmentProvider.overrideWith(() => environment),
+            dmPushTicketsProvider.overrideWithValue(local),
+            pushNotificationServiceProvider.overrideWith(
+              (ref) => ref.watch(currentEnvironmentProvider).isProduction
+                  ? primary
+                  : secondary,
+            ),
+          ],
+        );
+        try {
+          container.listen(notificationPreferencesServiceProvider, (_, _) {});
+          final first = container.read(dmTicketRegistrationProvider)!;
+          final oldFeed = container.read(dmTicketHashFeedProvider)
+            ..add((
+              owner: owner,
+              active: local.active,
+              revoked: <String>{},
+              withheld: <String>{},
+            ));
+          time.elapse(const Duration(seconds: 6));
+          expect(primary.deliveries.single.active, {'primary'});
+          final original = first.lastPublished(owner)!;
+          final lateAck = primary.acknowledgement = Completer<bool>();
+          local.active = {'late-primary'};
+          oldFeed.add((
+            owner: owner,
+            active: local.active,
+            revoked: <String>{},
+            withheld: <String>{},
+          ));
+          time.elapse(const Duration(seconds: 6));
+          expect(primary.deliveries.last.active, {'primary', 'late-primary'});
+
+          environment.use(
+            const EnvironmentConfig(environment: AppEnvironment.staging),
+          );
+          final next = container.read(dmTicketRegistrationProvider)!;
+          container.read(notificationPreferencesServiceProvider);
+          time.elapse(const Duration(seconds: 12));
+          expect(secondary.deliveries, isEmpty);
+          final readsBeforeHistory = secondary.reads;
+
+          local.active = {'secondary'};
+          container.read(dmTicketHashFeedProvider).add((
+            owner: owner,
+            active: local.active,
+            revoked: <String>{},
+            withheld: <String>{},
+          ));
+          time.elapse(const Duration(seconds: 6));
+          expect(secondary.deliveries, isEmpty);
+          expect(secondary.reads, greaterThan(0));
+          secondary.readable = true;
+          time.elapse(const Duration(seconds: 6));
+          expect(secondary.deliveries.map((d) => d.active), [
+            {'secondary'},
+          ]);
+          expect(readsBeforeHistory, 0);
+          expect(oldFeed.isClosed, isTrue);
+          final secondDelivery = next.lastPublished(owner);
+          expect(secondDelivery, isNotNull);
+          lateAck.complete(true);
+          time.flushMicrotasks();
+          expect(next.lastPublished(owner), secondDelivery);
+          expect(first.lastPublished(owner), original);
+          expect(next.everPublished('f' * 64), isFalse);
+        } finally {
+          container.dispose();
+        }
+      });
+    });
+
+    test('ticket registration: the last publish survives a restart, for the '
+        'next app start to compare with', () async {
+      final delivery = (at: DateTime(2026, 12, 7, 9), state: 'fingerprint');
+      final first = registrationWith(flagOn: true);
+      expect(first.everPublished(testPubkey), isFalse);
+      expect(first.lastPublished(testPubkey), isNull);
+
+      await first.markPublished(testPubkey, delivery);
+
+      // A new process: only what was stored remains.
+      final restarted = registrationWith(flagOn: true);
+      expect(restarted.everPublished(testPubkey), isTrue);
+      expect(restarted.lastPublished(testPubkey), equals(delivery));
+      expect(restarted.lastPublished('d' * 64), isNull);
+    });
+
+    for (final legacy in <Object>[true, '1234:legacy-fingerprint']) {
+      test('legacy ticket delivery (${legacy.runtimeType}) has unknown '
+          'destination and cannot skip a scoped read', () async {
+        final key = NotificationPreferencesService.ticketsPublishedStorageKey(
+          testPubkey,
+        );
+        if (legacy is bool) {
+          await prefs.setBool(key, legacy);
+        } else {
+          await prefs.setString(key, legacy as String);
+        }
+        final registration = registrationWith(flagOn: true);
+        expect(registration.everPublished(testPubkey), isFalse);
+        expect(registration.hasUnboundPublication(testPubkey), isTrue);
+        expect(registration.lastPublished(testPubkey), isNull);
+        final delivery = (at: DateTime.utc(2026), state: 'scoped');
+        await registration.markPublished(testPubkey, delivery);
+        expect(registration.hasUnboundPublication(testPubkey), isTrue);
+        expect(registration.everPublished(testPubkey), isTrue);
+        expect(registration.lastPublished(testPubkey)!.state, delivery.state);
+      });
+    }
+
+    test('ticket registration: the issuance switch turning on registers at '
+        'once, through the flag service the publisher listens to', () async {
+      var enabled = false;
+      final flags = _NotifyingFeatureFlags();
+      final feed = StreamController<DmTicketHashes>.broadcast(sync: true);
+      addTearDown(feed.close);
+      final published = <DmTicketPublish>[];
+      final identity = LocalNostrIdentity(
+        keyContainer: SecureKeyContainer.fromPrivateKeyHex(
+          generatePrivateKey(),
+        ),
+      );
+      final owner = identity.pubkey;
+      final state = FakeAccountState(owner, {
+        'notifications/directMessagesEnabled': true,
+      });
+      final account = AccountPreferenceStore(prefs);
+      await account.bind(state);
+      addTearDown(account.dispose);
+      addTearDown(state.close);
+      var reads = 0;
+      when(() => mockAuthService.currentIdentity).thenReturn(identity);
+      addTearDown(
+        () => when(() => mockAuthService.currentIdentity).thenReturn(null),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(mockAuthService),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          accountPreferenceStoreProvider.overrideWithValue(
+            account,
+          ),
+          featureFlagServiceProvider.overrideWithValue(flags),
+          dmTicketRegistrationProvider.overrideWithValue(
+            DmTicketRegistration(
+              registeredHashes: feed.stream,
+              localState: (_) async => (
+                active: {'h1'},
+                revoked: <String>{},
+                withheld: <String>{},
+                isCurrent: () => true,
+              ),
+              absorbRevoked: (_, _) async {},
+              readPublished: (_) async {
+                reads++;
+                return (
+                  active: published.isEmpty
+                      ? <String>{}
+                      : published.last.active,
+                  latestRevoked: <String>{},
+                  revoked: <String>{},
+                  revokedAt: <String, int>{},
+                  found: published.isNotEmpty,
+                  activeFound: published.isNotEmpty,
+                  revokedFound: published.isNotEmpty,
+                );
+              },
+              everPublished: (_) => false,
+              lastPublished: (_) => null,
+              markPublished: (_, _) async {},
+              publish: (_, _, tickets, _) async {
+                published.add(tickets);
+                return true;
+              },
+              enabled: () => enabled,
+              debounce: Duration.zero,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(notificationPreferencesServiceProvider);
+      feed.add((
+        owner: owner,
+        active: {'h1'},
+        revoked: <String>{},
+        withheld: <String>{},
+        restricted: false,
+      ));
+      await pumpEventQueue();
+      expect(published, isEmpty);
+      expect(reads, isZero);
+
+      enabled = true;
+      flags.notify();
+      await pumpEventQueue();
+
+      expect(published.single.active, {'h1'});
+    });
+
+    test('closing the issuance switch during the preference read '
+        'prevents attachment', () async {
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      final flags = ticketIssuanceFlags(on: true);
+      final loadEntered = Completer<void>();
+      final release = Completer<void>();
+      final container = createContainer(
+        readiness: const NostrSessionReadiness.identityKnown(
+          pubkey: testPubkey,
+        ),
+        featureFlagService: flags,
+        ticketPreferences: _FakeNotificationPreferences(
+          alertsOn: true,
+          onLoad: () {
+            loadEntered.complete();
+            return release.future;
+          },
+        ),
+      );
+      addTearDown(container.dispose);
+      final mayAttach = container
+          .read(dmPushTicketsProvider)
+          .mayIssueTo(testPubkey, _ordinaryPeerPubkey);
+      await loadEntered.future;
+      when(() => flags.isEnabled(FeatureFlag.dmPushTicketIssuance))
+          .thenReturn(false);
+      release.complete();
+      expect(await mayAttach, isFalse);
+    });
+
+    for (final (flagOn, alertsOn, restricted, issues) in [
+      (true, true, false, true),
+      (false, true, false, false),
+      (true, false, false, false),
+      (true, true, true, false),
+    ]) {
+      test('issues a ticket only while the issuance switch and DM alerts are '
+          'on and the account is not a protected minor (switch: $flagOn, '
+          'alerts: $alertsOn, minor: $restricted)', () async {
+        await prefs.setString('blocklist_active_pubkey', testPubkey);
+        const peer =
+            '5555555555555555555555555555555555555555555555555555555555555555';
+        final container = ProviderContainer(
+          overrides: [
+            nostrServiceProvider.overrideWithValue(mockNostrClient),
+            authServiceProvider.overrideWithValue(mockAuthService),
+            currentAuthStateProvider.overrideWithValue(
+              AuthState.authenticated,
+            ),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(pubkey: testPubkey),
+              ),
+            ),
+            databaseProvider.overrideWithValue(database),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            isDmRestrictedProvider.overrideWithValue(restricted),
+            notificationPreferencesServiceProvider.overrideWithValue(
+              _FakeNotificationPreferences(alertsOn: alertsOn),
+            ),
+            featureFlagServiceProvider.overrideWithValue(
+              ticketIssuanceFlags(on: flagOn),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final ticket = await container
+            .read(dmPushTicketsProvider)
+            .ticketFor(testPubkey, peer);
+
+        expect(DmPushTickets.isValidTicket(ticket), equals(issues));
+        expect(
+          await database.dmPushTicketsDao.issuedTo(
+            ownerPubkey: testPubkey,
+            peerPubkey: peer,
+          ),
+          hasLength(issues ? 1 : 0),
+        );
+      });
+    }
+
+    for (final (restricted, expected) in [
+      (false, ['b', 'c', 'a']),
+      (true, <String>[]),
+    ]) {
+      test(
+        'plans handoffs to followed accounts, mutual follows first and '
+        'newest first, never for a protected minor (minor: $restricted)',
+        () async {
+          await prefs.setString('blocklist_active_pubkey', testPubkey);
+          String key(String letter) => letter * 64;
+          final follows = _MockFollowRepository();
+          when(() => follows.isInitialized).thenReturn(true);
+          // Handing over reads the loaded list as it stands: unsettled, with
+          // an edit in flight, it still plans.
+          when(() => follows.isFollowingConfirmedByRelay).thenReturn(false);
+          when(() => follows.isFollowingSettledByRelay).thenReturn(false);
+          when(() => follows.hasPendingContactListChange).thenReturn(true);
+          // Oldest follow first, as the contact list keeps them.
+          when(
+            () => follows.followingPubkeys,
+          ).thenReturn([key('a'), key('b'), key('c')]);
+          when(() => follows.relationshipTo(any())).thenReturn(
+            FollowRelationship.youFollow,
+          );
+          when(
+            () => follows.relationshipTo(key('b')),
+          ).thenReturn(FollowRelationship.mutual);
+          final container = ProviderContainer(
+            overrides: [
+              nostrServiceProvider.overrideWithValue(mockNostrClient),
+              authServiceProvider.overrideWithValue(mockAuthService),
+              currentAuthStateProvider.overrideWithValue(
+                AuthState.authenticated,
+              ),
+              nostrSessionProvider.overrideWith(
+                () => _TestNostrSession(
+                  const NostrSessionReadiness.identityKnown(pubkey: testPubkey),
+                ),
+              ),
+              databaseProvider.overrideWithValue(database),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              followRepositoryProvider.overrideWithValue(follows),
+              isDmRestrictedProvider.overrideWithValue(restricted),
+              notificationPreferencesServiceProvider.overrideWithValue(
+                _FakeNotificationPreferences(alertsOn: true),
+              ),
+              featureFlagServiceProvider.overrideWithValue(
+                ticketIssuanceFlags(on: true),
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          final plan = await container
+              .read(dmPushTicketsProvider)
+              .planHandoffs(testPubkey);
+
+          expect(
+            [for (final target in plan.targets) target.peer],
+            equals([for (final letter in expected) key(letter)]),
+          );
+        },
+      );
+    }
+
+    // Only a drain stamps the drain version.
+    int drainVersion() => DmSyncState(prefs).drainVersion(testPubkey);
+
+    // Long enough for a drain started by the session to stamp it.
+    Future<void> settleSession() async {
+      for (var i = 0; i < 10; i++) {
+        await pumpEventQueue();
+      }
+    }
+
+    Future<ProviderContainer> startSession({
+      required bool flagOn,
+      required _FakeNotificationPreferences preferences,
+      bool restricted = false,
+    }) async {
+      final container = createContainer(
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: testPubkey,
+          client: mockNostrClient,
+        ),
+        featureFlagService: ticketIssuanceFlags(on: flagOn),
+        ticketPreferences: preferences,
+        restricted: restricted,
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      await settleSession();
+      return container;
+    }
+
+    test('the first DM history drain starts while the account may issue '
+        'tickets, with no DM screen open', () async {
+      expect(drainVersion(), isZero);
+
+      await startSession(
+        flagOn: true,
+        preferences: _FakeNotificationPreferences(alertsOn: true),
+      );
+
+      expect(drainVersion(), DmSyncState.currentDrainVersion);
+    });
+
+    for (final (why, flagOn, alertsOn, restricted) in [
+      ('the issuance switch is off', false, true, false),
+      ('DM alerts are off', true, false, false),
+      ('the account is a protected minor', true, true, true),
+    ]) {
+      test('the first DM history drain does not start while $why', () async {
+        await startSession(
+          flagOn: flagOn,
+          preferences: _FakeNotificationPreferences(alertsOn: alertsOn),
+          restricted: restricted,
+        );
+
+        expect(drainVersion(), isZero);
+      });
+    }
+
+    test(
+      'the first DM history drain starts once DM alerts are turned on',
+      () async {
+        final preferences = _FakeNotificationPreferences(alertsOn: false);
+        await startSession(flagOn: true, preferences: preferences);
+        expect(drainVersion(), isZero);
+
+        preferences.turnAlertsOn();
+        await settleSession();
+
+        expect(drainVersion(), DmSyncState.currentDrainVersion);
+      },
+    );
+
+    test('the first DM history drain does not start for an account that '
+        'already drained', () async {
+      // The block list loaded, so the drained account's ticket state flows
+      // and every gate is watched, as after any drain.
+      await prefs.setString('blocklist_active_pubkey', testPubkey);
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+
+      final container = await startSession(
+        flagOn: true,
+        preferences: _FakeNotificationPreferences(alertsOn: true),
+      );
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+      await settleSession();
+
+      expect(drainVersion(), isZero);
+    });
+
+    const hiddenPeer =
+        '7777777777777777777777777777777777777777777777777777777777777777';
+    const unfollowed =
+        '8888888888888888888888888888888888888888888888888888888888888888';
+    final hiddenTicket = '1' * 64;
+    final unfollowedTicket = '2' * 64;
+
+    /// A crash reporter in place of the app's for one test, which also
+    /// starts with an empty log.
+    Future<_RecordingCrashReporter> recordCrashReports() async {
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+      final originalReporter = detachedFailureReporter;
+      final reporter = _RecordingCrashReporter();
+      detachedFailureReporter = reporter;
+      addTearDown(() => detachedFailureReporter = originalReporter);
+      return reporter;
+    }
+
+    /// Revokes after a block, and after [unfollow] (by default a committed
+    /// unfollow), against a store whose revocations fail with [failure] of
+    /// the tickets they revoke, and returns the log once [settled] says
+    /// both failures were handled.
+    Future<String> revokeAgainst(
+      Object Function(Iterable<String> tickets) failure, {
+      required bool Function(String logs) settled,
+      void Function(StreamController<String> unfollows)? unfollow,
+    }) async {
+      await DmSyncState(prefs).markHistoryDrainComplete(testPubkey);
+      final dao = _RevokeFailingDao(database, failure);
+      for (final (peer, ticket) in [
+        (hiddenPeer, hiddenTicket),
+        (unfollowed, unfollowedTicket),
+      ]) {
+        await dao.store(
+          ownerPubkey: testPubkey,
+          peerPubkey: peer,
+          direction: DmPushTicketDirection.issued,
+          ticket: ticket,
+          updatedAt: 100,
+        );
+      }
+      final follows = _MockFollowRepository();
+      final confirmedUnfollows = StreamController<String>.broadcast();
+      addTearDown(confirmedUnfollows.close);
+      when(() => follows.isInitialized).thenReturn(true);
+      when(() => follows.followingPubkeys).thenReturn(const []);
+      when(() => follows.isFollowingSettledByRelay).thenReturn(true);
+      when(() => follows.hasPendingContactListChange).thenReturn(false);
+      when(
+        () => follows.settledChanges,
+      ).thenAnswer((_) => const Stream<void>.empty());
+      when(
+        () => follows.followingStream,
+      ).thenAnswer((_) => const Stream<List<String>>.empty());
+      when(
+        () => follows.confirmedUnfollowStream,
+      ).thenAnswer((_) => confirmedUnfollows.stream);
+      when(
+        () => follows.rolledBackFollowStream,
+      ).thenAnswer((_) => const Stream<String>.empty());
+      final container = ProviderContainer(
+        overrides: [
+          accountDmStateProvider.overrideWithValue(null),
+          followRepositoryProvider.overrideWithValue(follows),
+          nostrServiceProvider.overrideWithValue(mockNostrClient),
+          authServiceProvider.overrideWithValue(mockAuthService),
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          nostrSessionProvider.overrideWith(
+            () => _TestNostrSession(
+              NostrSessionReadiness.nostrReady(
+                pubkey: testPubkey,
+                client: mockNostrClient,
+              ),
+            ),
+          ),
+          databaseProvider.overrideWithValue(database),
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          dmPushTicketsProvider.overrideWithValue(
+            DmPushTickets(
+              dao: dao,
+              conversationsDao: database.conversationsDao,
+              outgoingDmsDao: database.outgoingDmsDao,
+              hiddenPeers: (_) => {hiddenPeer},
+              follows: (_, _) => false,
+              mayIssue: (_) async => false,
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final repository = container.read(dmRepositoryProvider);
+      addTearDown(repository.stopListening);
+      await container
+          .read(dmTicketHashFeedProvider)
+          .stream
+          .first
+          .timeout(const Duration(seconds: 10));
+
+      if (unfollow != null) {
+        unfollow(confirmedUnfollows);
+      } else {
+        confirmedUnfollows.add(unfollowed);
+      }
+      var logs = '';
+      for (var i = 0; i < 50; i++) {
+        await pumpEventQueue();
+        logs = (await LogCaptureService().getAllLogsAsText()).join('\n');
+        if (settled(logs)) break;
+      }
+      return logs;
+    }
+
+    test('a failing ticket store: a database error is logged by its type, '
+        'after a block and after an unfollow, and never reported', () async {
+      final reporter = await recordCrashReports();
+      final logs = await revokeAgainst(
+        (tickets) => SqliteException(
+          extendedResultCode: 19,
+          message: 'constraint failed',
+          causingStatement: 'UPDATE dm_push_tickets SET revoked_at = ?',
+          parametersToStatement: tickets.toList(),
+        ),
+        settled: (logs) =>
+            'upkeep failed: SqliteException'.allMatches(logs).length >= 2,
+      );
+
+      expect(
+        'DM push ticket upkeep failed: SqliteException'.allMatches(logs),
+        hasLength(2),
+        reason: 'both the block and the unfollow revocation failed',
+      );
+      expect(logs, isNot(contains(hiddenTicket)));
+      expect(logs, isNot(contains(unfollowedTicket)));
+      expect(reporter.recordedErrors, isEmpty);
+    });
+
+    test('a failing ticket store: a programming error reaches crash '
+        'reporting as a stand-in that names only its type', () async {
+      final reporter = await recordCrashReports();
+      final logs = await revokeAgainst(
+        (tickets) => StateError(
+          'constraint failed, parameters: ${tickets.join(', ')}',
+        ),
+        settled: (_) => reporter.recordedErrors.length >= 2,
+      );
+
+      expect(
+        reporter.recordedErrors,
+        hasLength(2),
+        reason: 'both the block and the unfollow revocation failed',
+      );
+      for (final error in reporter.recordedErrors.map((error) => '$error')) {
+        expect(error, contains('upkeep failed: StateError'));
+        expect(error, isNot(contains(hiddenTicket)));
+        expect(error, isNot(contains(unfollowedTicket)));
+      }
+      expect(logs, isNot(contains(hiddenTicket)));
+      expect(logs, isNot(contains(unfollowedTicket)));
+    });
+
+    test('a failing ticket store: a watched source failing with a '
+        'programming error is reported the same way', () async {
+      final reporter = await recordCrashReports();
+      final logs = await revokeAgainst(
+        (tickets) => StateError(
+          'constraint failed, parameters: ${tickets.join(', ')}',
+        ),
+        unfollow: (unfollows) => unfollows.addError(
+          StateError('unfollow lost, parameters: $unfollowedTicket'),
+        ),
+        settled: (_) => reporter.recordedErrors.length >= 2,
+      );
+
+      expect(
+        reporter.recordedErrors,
+        hasLength(2),
+        reason: 'the block revocation and the unfollow source failed',
+      );
+      for (final error in reporter.recordedErrors.map((error) => '$error')) {
+        expect(error, contains('upkeep failed: StateError'));
+        expect(error, isNot(contains(unfollowedTicket)));
+      }
+      expect(logs, isNot(contains(unfollowedTicket)));
+    });
   });
 }
 
@@ -931,3 +2209,40 @@ final Matcher _readsGiftWraps = predicate<List<nostr_filter.Filter>>(
   (filters) => filters.any((f) => f.kinds?.contains(1059) ?? false),
   'a filter list reading kind 1059',
 );
+
+/// A ticket store whose revocations fail with [failure] of the tickets they
+/// revoke: a database error quotes them, bare, among its statement's
+/// parameters.
+class _RevokeFailingDao extends DmPushTicketsDao {
+  _RevokeFailingDao(super.attachedDatabase, this.failure);
+
+  final Object Function(Iterable<String> tickets) failure;
+
+  @override
+  Future<void> revoke({
+    required String ownerPubkey,
+    required Map<String, String> tickets,
+    required int revokedAt,
+    Set<String> revokedHashes = const {},
+  }) => Future.error(failure(tickets.keys));
+}
+
+/// A crash reporter that keeps every error it is asked to record.
+class _RecordingCrashReporter implements CrashReporter {
+  final recordedErrors = <Object>[];
+
+  @override
+  void log(String message) {}
+
+  @override
+  Future<void> setCustomKey(String key, Object value) async {}
+
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace? stackTrace, {
+    String? reason,
+  }) async {
+    recordedErrors.add(error);
+  }
+}

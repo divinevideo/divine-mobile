@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/dm_clip_tag.dart';
 import 'package:openvine/models/dm_draft_tag.dart';
@@ -57,11 +58,13 @@ class VideoDmSendFailure implements Exception {
   String toString() => 'VideoDmSendFailure: $reason';
 }
 
-/// A finished upload kept for a retry of its entry, with the `created_at` of
-/// the rumor its last publication built, if one was built. A retry publishes
-/// the same upload under the same `created_at`, so it re-sends the same
-/// message rather than minting a new one.
-typedef _KeptUpload = ({DmVideoUpload upload, int? rumorCreatedAt});
+/// A finished upload and the complete initial rumor, when one was built.
+/// Retaining the rumor preserves its ticket and identity across retries.
+typedef _KeptUpload = ({
+  DmVideoUpload upload,
+  int? rumorCreatedAt,
+  Event? rumor,
+});
 
 /// One unit of work for the outbox worker.
 sealed class _OutboxJob {
@@ -771,7 +774,7 @@ class VideoDmOutbox {
             ),
           );
       if (kept == null && !_disposed) {
-        _uploads[id] = (upload: uploaded, rumorCreatedAt: null);
+        _uploads[id] = (upload: uploaded, rumorCreatedAt: null, rumor: null);
       }
       final result = await currentAttempt.waitFor(
         service.publishVideo(
@@ -782,10 +785,24 @@ class VideoDmOutbox {
             if (entry.isDraft) ?DmDraftTag.build(entry.draftTitle),
           ],
           createdAt: kept?.rumorCreatedAt,
+          rumor: kept?.rumor,
+          onRumorCreated: (rumor) {
+            final current = _uploads[id];
+            if (current == null) return;
+            _uploads[id] = (
+              upload: current.upload,
+              rumorCreatedAt: rumor.createdAt,
+              rumor: rumor,
+            );
+          },
           onRumorCreatedAt: (createdAt) {
             final current = _uploads[id];
             if (current == null) return;
-            _uploads[id] = (upload: current.upload, rumorCreatedAt: createdAt);
+            _uploads[id] = (
+              upload: current.upload,
+              rumorCreatedAt: createdAt,
+              rumor: current.rumor,
+            );
           },
           cancellation: currentAttempt,
           onPhase: onPhase,

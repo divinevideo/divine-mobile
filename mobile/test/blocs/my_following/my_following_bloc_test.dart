@@ -460,6 +460,28 @@ void main() {
       );
 
       blocTest<MyFollowingBloc, MyFollowingState>(
+        'shows no failure when the publish failed but the relays already '
+        'held the follow, which the repository reports as unchanged',
+        setUp: () {
+          when(() => mockFollowRepository.followWithResult(any()))
+              .thenAnswer((_) async => FollowOutcome.unchanged);
+        },
+        build: createBloc,
+        act: (bloc) =>
+            bloc.add(MyFollowingFollowRequested(validPubkey('user'))),
+        errors: () => isEmpty,
+        verify: (bloc) {
+          verify(
+            () => mockFollowRepository.followWithResult(validPubkey('user')),
+          ).called(1);
+          expect(
+            bloc.state.status,
+            isNot(equals(MyFollowingStatus.toggleFailure)),
+          );
+        },
+      );
+
+      blocTest<MyFollowingBloc, MyFollowingState>(
         'does not record a follow queued for later publication',
         setUp: () {
           when(() => mockFollowRepository.followWithResult(any()))

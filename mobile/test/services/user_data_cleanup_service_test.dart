@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:creator_sync/creator_sync.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +36,7 @@ import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
 import 'package:openvine/services/minor_account_review_status_store.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/series_start_nudge_store.dart';
@@ -1539,15 +1541,21 @@ void main() {
               'creator_highlight_presented_$deletedPubkey',
               'creator_highlight_invite_$deletedPubkey',
               ...DmSyncState.readStateStorageKeys(deletedPubkey),
+              ContentBlocklistRepository.moderationJournalKey(deletedPubkey),
               NotificationRepository.readStateStorageKey(deletedPubkey),
+              NotificationPreferencesService.ticketsPublishedStorageKey(
+                deletedPubkey,
+              ),
             ];
             final otherKey =
                 'account_state_divine/preferences/v1_${otherPubkey}_state';
+            final otherJournal =
+                ContentBlocklistRepository.moderationJournalKey(otherPubkey);
             final savedSoundsKey = SavedSoundsService.accountStorageKey(
               deletedPubkey,
             );
             await prefs.setString(savedSoundsKey, '[]');
-            for (final key in [...deletedKeys, otherKey]) {
+            for (final key in [...deletedKeys, otherKey, otherJournal]) {
               await prefs.setString(key, '{}');
             }
             await prefs.setBool(
@@ -1572,7 +1580,7 @@ void main() {
               isIdentityChange: true,
               userPubkey: deletedPubkey,
             );
-            for (final key in [...deletedKeys, otherKey]) {
+            for (final key in [...deletedKeys, otherKey, otherJournal]) {
               expect(prefs.containsKey(key), isTrue);
             }
             if (forget) {
@@ -1591,6 +1599,7 @@ void main() {
               expect(prefs.containsKey(key), isFalse, reason: key);
             }
             expect(prefs.containsKey(otherKey), isTrue);
+            expect(prefs.containsKey(otherJournal), isTrue);
             expect(prefs.containsKey(savedSoundsKey), forget);
             expect(
               prefs.containsKey(
@@ -2452,6 +2461,77 @@ void main() {
           ]);
         },
       );
+
+      test(
+        'sweeps DM push tickets with the same accounts kept, even as the only '
+        'sweep wired',
+        () async {
+          final ticketSweeps = <Set<String>>[];
+          service
+            ..onConversationSweep = null
+            ..onDmPushTicketSweep = (keep) async {
+              ticketSweeps.add(keep);
+              return 0;
+            };
+          await rememberAccounts([knownPubkey]);
+          await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+          await service.sweepRowsOfUnknownAccounts();
+
+          expect(ticketSweeps, [
+            {knownPubkey, activePubkey},
+          ]);
+        },
+      );
+
+      test('removes the DM push-ticket flags of accounts the device no '
+          'longer knows, keeping known and active ones', () async {
+        const unknownPubkey =
+            'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+        String flag(String pubkey) =>
+            NotificationPreferencesService.ticketsPublishedStorageKey(pubkey);
+        // What the publisher stores now, and the bare flag an earlier build
+        // stored: the sweep removes either.
+        final stored = NotificationPreferencesService.encodeTicketDelivery((
+          at: DateTime(2026, 12, 7),
+          state: 'fingerprint',
+        ));
+        for (final owner in [knownPubkey, activePubkey, unknownPubkey]) {
+          await prefs.setString(
+            ContentBlocklistRepository.moderationJournalKey(owner),
+            '{}',
+          );
+        }
+        await prefs.setBool(flag(knownPubkey), true);
+        await prefs.setString(flag(activePubkey), stored);
+        await prefs.setString(flag(unknownPubkey), stored);
+        await rememberAccounts([knownPubkey]);
+        await prefs.setString('current_user_pubkey_hex', activePubkey);
+
+        await service.sweepRowsOfUnknownAccounts();
+
+        expect(prefs.containsKey(flag(knownPubkey)), isTrue);
+        expect(prefs.containsKey(flag(activePubkey)), isTrue);
+        expect(prefs.containsKey(flag(unknownPubkey)), isFalse);
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(unknownPubkey),
+          ),
+          isFalse,
+        );
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(knownPubkey),
+          ),
+          isTrue,
+        );
+        expect(
+          prefs.containsKey(
+            ContentBlocklistRepository.moderationJournalKey(activePubkey),
+          ),
+          isTrue,
+        );
+      });
 
       test('a failing conversation sweep still sweeps queued views', () async {
         final viewSweeps = <Set<String>>[];

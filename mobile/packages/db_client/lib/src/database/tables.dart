@@ -2471,3 +2471,262 @@ class ChallengeRecords extends Table {
   @override
   Set<Column> get primaryKey => {ownerPubkey, category, recordKey};
 }
+
+/// Which side of a DM push ticket a [DmPushTicketEntries] row records.
+enum DmPushTicketDirection {
+  /// A ticket this account gave a contact, letting them wake its phone.
+  issued,
+
+  /// A ticket a contact gave this account, presented when messaging them.
+  received,
+}
+
+/// Private DM push tickets: the random 32-byte values an account gives each
+/// contact allowed to wake its phone, and the ones its contacts gave it.
+///
+/// A ticket travels inside the encrypted rumor of a 1:1 DM, so this table
+/// rebuilds from message history, the owner's self-copies included. Several
+/// issued tickets per peer are valid at once, because two devices can mint
+/// one before their self-copies sync; the newest received ticket is the one
+/// presented.
+///
+/// Retention: issued rows are bounded by the account's contacts. Received
+/// rows are not: any sender of a valid 1:1 message can give the account a
+/// ticket, so they grow with correspondents, strangers included. Per sender
+/// they are bounded: `DmPushTicketsDao.store` keeps at most
+/// `DmPushTicketsDao.maxTicketsPerPeer` rows per owner, peer and direction and
+/// drops the oldest. `DmPushTicketsDao.clearAllForUser` deletes an account's
+/// rows when it is removed from the device, and
+/// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
+/// longer knows; a plain account switch keeps them. Ticket values are secrets
+/// and must never reach a log.
+@DataClassName('DmPushTicketRow')
+class DmPushTicketEntries extends Table {
+  @override
+  String get tableName => 'dm_push_tickets';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+  TextColumn get peerPubkey => text().named('peer_pubkey')();
+  TextColumn get direction => textEnum<DmPushTicketDirection>()();
+
+  /// 64 lowercase hex characters.
+  TextColumn get ticket => text()();
+
+  /// Exact notify endpoint authorized by the issuer. Legacy rows have none.
+  TextColumn get notifyUrl => text().nullable()();
+
+  /// First-seen ordering time in Unix seconds. Received rumor times may be
+  /// clamped to this device's clock; this is not authenticated policy evidence.
+  IntColumn get updatedAt => integer().named('updated_at')();
+
+  /// Earliest authenticated rumor timestamp, without device-clock clamping.
+  /// Unknown for historical rows until an authenticated copy supplies it.
+  /// This is eligibility evidence, separate from [updatedAt] ordering.
+  IntColumn get earliestRumorCreatedAt => integer().nullable()();
+
+  /// True only for tickets freshly minted on this device. Existing and
+  /// recovered rows have no local issuance evidence.
+  BoolColumn get locallyMinted =>
+      boolean().named('locally_minted').withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, peerPubkey, direction, ticket};
+}
+
+/// The hash of a DM push ticket the account revoked: a tombstone.
+///
+/// Revoking a ticket deletes its `issued` row from [DmPushTicketEntries] and
+/// keeps its hash here. The account publishes these hashes as
+/// `dmTicketRevokedHashes` in its encrypted push preferences, so no device can
+/// register the ticket again, and a later self-copy, the upgrade backfill or a
+/// handoff cannot bring it back on this device. Hashes other devices revoked
+/// are recorded here too once read from the published preferences.
+///
+/// Retention: unbounded on purpose while the account is on the device: one
+/// row per ticket the account revoked by blocking, muting, unfollowing,
+/// removing a conversation or pruning an old ticket, or that another device
+/// published as revoked. Publishing reserves the combined 2400-hash budget
+/// for revocations before active hashes. The server permanently stops contact
+/// alerts at 2400 retained revocations. Local rows remain past the wire cap so
+/// this device never forgets a revocation or reissues its ticket. [revokedAt]
+/// orders snapshots for reconciliation. `DmPushTicketsDao.clearAllForUser`
+/// deletes an account's rows when it is removed from the device, and
+/// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
+/// longer knows. Salvage copies the table: a revocation not yet published has
+/// no other copy.
+@DataClassName('DmPushTicketRevocationRow')
+class DmPushTicketRevocations extends Table {
+  @override
+  String get tableName => 'dm_push_ticket_revocations';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+
+  /// The hash the push service registers for the ticket, as `DmPushTickets`
+  /// computes it: 22 unpadded base64url characters.
+  TextColumn get ticketHash => text().named('ticket_hash')();
+
+  /// Unix seconds of the revocation: when this device revoked the ticket, or
+  /// when the event that published another device's revocation was created.
+  IntColumn get revokedAt => integer().named('revoked_at')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, ticketHash};
+}
+
+/// Where the hidden handoff of an account's DM push ticket to one contact
+/// stands: which ticket was handed over, when, how often it was resent, and
+/// whether the contact's client is known to keep tickets.
+///
+/// A handoff is a gift-wrapped kind-30078 rumor that carries a ticket outside
+/// a message, so a contact who writes first can alert the account. Its queue
+/// row lives in `outgoing_dms`; this row is the scheduler's memory of it.
+/// [queuedAt] is what the daily limit counts: one row per contact, so each
+/// contact counts at most once in a rolling day. A ticket is sent at most
+/// once plus the length of the resend schedule, whether or not it arrives.
+///
+/// Retention: one row per contact the account handed a ticket to or has a
+/// revocation waiting for, and one per sender, a stranger included, whose
+/// 1:1 message to it carried a ticket. Unbounded on purpose while the
+/// account is on the device: it grows with correspondents, and each row is a
+/// few short columns. `DmPushTicketsDao.clearAllForUser`
+/// deletes an account's rows when it is removed from the device, and
+/// `DmPushTicketsDao.deleteForOwnersNotIn` sweeps accounts the device no
+/// longer knows. Salvage keeps the table: it holds hashes, never a ticket,
+/// and a revocation still waiting to be judged has no other copy.
+@DataClassName('DmPushTicketHandoffRow')
+class DmPushTicketHandoffs extends Table {
+  @override
+  String get tableName => 'dm_push_ticket_handoffs';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+  TextColumn get peerPubkey => text().named('peer_pubkey')();
+
+  /// The hash of the ticket last handed over, as `DmPushTickets.hashOf`
+  /// computes it. Never the ticket itself. `null` while none was.
+  TextColumn get ticketHash => text().nullable().named('ticket_hash')();
+
+  /// Unix seconds of the latest known send of [ticketHash]: when this device
+  /// last queued it, first send or resend, or when another device's
+  /// self-copy shows it was sent, whichever is later. It serves twice: the
+  /// daily limit counts it, and the resend count of another device's sends
+  /// is worked out from it.
+  IntColumn get queuedAt => integer().nullable().named('queued_at')();
+
+  /// Unix seconds when the first handoff of [ticketHash] was queued. A
+  /// handoff that never reached the contact is sent again on the resend
+  /// schedule, counted from here.
+  IntColumn get firstQueuedAt =>
+      integer().nullable().named('first_queued_at')();
+
+  /// Unix seconds of the earliest known delivery of [ticketHash] to a relay
+  /// of the contact, on any of the account's devices. The resend schedule
+  /// counts from it.
+  IntColumn get deliveredAt => integer().nullable().named('delivered_at')();
+
+  /// How many times the handoff of [ticketHash] was sent again after its
+  /// first send, delivered or not, on any device. Capped by the resend
+  /// schedule's length.
+  IntColumn get resends => integer().withDefault(const Constant(0))();
+
+  /// Unix seconds when a message from the contact first carried a ticket:
+  /// their client keeps tickets, so no resend is needed.
+  IntColumn get capableAt => integer().nullable().named('capable_at')();
+
+  /// Unix seconds since when the contact's tickets wait to be revoked unless
+  /// they still qualify. An unfollow, a follow that rolled back, a removed
+  /// conversation or the unfollow sweep asked, and it could not be told: the
+  /// block list was not known, the follow list was not settled, or a text
+  /// message to the contact was still being sent. A removed conversation
+  /// also records it in its own transaction, so it waits when the check
+  /// after the removal fails or never runs. The earliest time is kept.
+  /// Checked again whenever one of those changes, and cleared once it can be
+  /// told. `null` when nothing waits.
+  IntColumn get revocationCheckSince =>
+      integer().nullable().named('revocation_check_since')();
+
+  /// Latest Unix second through which this peer's historical issuance has
+  /// been revoked. Null until the first such revocation.
+  IntColumn get hardRevokedThrough =>
+      integer().nullable().named('hard_revoked_through')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, peerPubkey};
+}
+
+/// The retry state of one DM alert request: the exact request a sender's
+/// client posts so the Divine relay alerts the recipient of one outgoing gift
+/// wrap, and what it still waits for.
+///
+/// A credential. [requestBody] carries the push ticket the recipient gave
+/// this account, and [proofJson] is a NIP-98 proof the wrap's ephemeral key
+/// signed, which authorizes the request until the relay's proof age runs out.
+/// Neither may reach a log, analytics or a crash report. Like the tickets in
+/// [DmPushTicketEntries], both are plain column values, covered only by the
+/// database file's at-rest encryption. Native platforms encrypt that file,
+/// except on a launch whose move of an older plaintext file to encryption
+/// failed and waits for the next launch. A web or test database is not
+/// encrypted.
+///
+/// A row is written when a recipient wrap that carries a proof is kept for a
+/// retry, when the Divine relay acknowledges that wrap, and in the transaction
+/// that finalizes its delivery. It is sent once [delivered] and [divineAcked]
+/// are both set. A retry of the same wrap reuses the stored bytes; a
+/// replacement wrap gets its own row.
+///
+/// Retention: removed on a terminal answer from the relay, when the request
+/// can no longer be proven (delivered with no ACK when the watch ended), when
+/// its queued DM ends without delivery (every `OutgoingDmsDao` delete takes the
+/// undelivered requests of the rows it deletes), and by
+/// `DmNotifyRequestsDao.deleteExpired` from `AppDatabase.runStartupCleanup`
+/// once [expiresAt] passes, which is set inside the relay's proof lifetime.
+/// `DmNotifyRequestsDao.clearAllForUser` and
+/// `DmNotifyRequestsDao.deleteForOwnersNotIn` run with the push-ticket
+/// cleanup when an account leaves the device. Salvage drops the table: a lost
+/// request costs one alert, never a message.
+@DataClassName('DmNotifyRequestRow')
+class DmNotifyRequests extends Table {
+  @override
+  String get tableName => 'dm_notify_requests';
+
+  TextColumn get ownerPubkey => text().named('owner_pubkey')();
+
+  /// The id of the recipient gift wrap the request names.
+  TextColumn get wrapId => text().named('wrap_id')();
+
+  /// The `outgoing_dms` row the wrap was built for, or `null` for a send that
+  /// has none.
+  TextColumn get outgoingId => text().nullable().named('outgoing_id')();
+
+  /// The exact request body bytes the proof's `payload` tag hashes.
+  TextColumn get requestBody => text().named('request_body')();
+
+  /// The signed NIP-98 proof (kind 27235) exactly as built, as JSON.
+  TextColumn get proofJson => text().named('proof_json')();
+
+  /// Unix seconds after which the request is deleted unsent.
+  IntColumn get expiresAt => integer().named('expires_at')();
+
+  /// Whether the recipient wrap's delivery was finalized.
+  BoolColumn get delivered =>
+      boolean().named('delivered').withDefault(const Constant(false))();
+
+  /// Whether the Divine notify relay answered `OK true` for the wrap.
+  BoolColumn get divineAcked =>
+      boolean().named('divine_acked').withDefault(const Constant(false))();
+
+  /// How many times the request was posted.
+  IntColumn get attempts =>
+      integer().named('attempts').withDefault(const Constant(0))();
+
+  /// Unix seconds until which a watch for the Divine relay's `OK` may still
+  /// be running for this wrap, possibly in another repository instance. A
+  /// delivered request without an ACK is not discarded before then, unless
+  /// this process saw its watch end. `null`, which counts as a watch that
+  /// has ended, is left only on a row a development build stored before the
+  /// column existed: every request the repository stores sets it.
+  IntColumn get ackWatchUntil =>
+      integer().nullable().named('ack_watch_until')();
+
+  @override
+  Set<Column> get primaryKey => {ownerPubkey, wrapId};
+}

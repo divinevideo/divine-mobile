@@ -86,6 +86,7 @@ void main() {
             targetRelays: any(named: 'targetRelays'),
             timeout: any(named: 'timeout'),
             diagnosticTag: any(named: 'diagnosticTag'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((call) async {
           final event = call.positionalArguments.first as Event;
@@ -101,6 +102,7 @@ void main() {
           () => client.publishEvent(
             any(),
             targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((call) async {
           final event = call.positionalArguments.first as Event;

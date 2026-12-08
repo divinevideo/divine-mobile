@@ -4,7 +4,7 @@
 
 **Goal.** Send a video to a frequent recipient in two taps and give the sender accurate delivery status. Alert people to new DMs from contacts they already know, never from strangers, and open the exact message.
 
-**Architecture.** Part A keeps the existing share sheet, account-owned NIP-17 outbox and playback routes. A single local transaction queues the eligible recipients, and an app-shell cubit observes delivery after the sheet closes. Part B proposes opt-in DM alerts through divine-push-service after the relay has stored the recipient wrap. A registered push ticket authorizes the alert, which says only **New message**. The notification path leaves the DM sealed for normal app ingestion. The [open Part B decisions](#open-part-b-decisions) define what must be resolved before tickets are issued or alerts enabled.
+**Architecture.** Part A keeps the existing share sheet, account-owned NIP-17 outbox and playback routes. A single local transaction queues the eligible recipients, and an app-shell cubit observes delivery after the sheet closes. Part B proposes opt-in DM alerts through divine-push-service after the relay has stored the recipient wrap. A registered push ticket authorizes the alert, which says only **New message**. The notification path leaves the DM sealed for normal app ingestion. The owner's [Part B decisions](#part-b-decisions-owner-2026-12-06) settle who may alert and what revokes a ticket. One question on blocks and mutes across devices is still open there.
 
 **Tech stack.** Flutter, BLoC, Drift, SharedPreferences, GoRouter, NIP-17/NIP-59, Funnelcake relay (Rust, ClickHouse), divine-push-service (Rust, Redis), FCM and APNs.
 
@@ -24,7 +24,12 @@
 | A6–A7 | Merged in [#11465](https://github.com/divinevideo/divine-mobile/pull/11465). |
 | B3a | Merged in [divine-push-service#99](https://github.com/divinevideo/divine-push-service/pull/99). Confirm deployment before end-to-end staging. |
 | B0 | Decided 2026-11-28: push tickets |
-| B1, B2, B3b, B4a–B4c, B5 | Not started |
+| B1 | Merged in [divine-funnelcake#1623](https://github.com/divinevideo/divine-funnelcake/pull/1623). Enable after its staging gate. |
+| B2 | In review in [divine-funnelcake#1702](https://github.com/divinevideo/divine-funnelcake/pull/1702). |
+| B3b | In review in [divine-push-service#102](https://github.com/divinevideo/divine-push-service/pull/102). |
+| B4a–B4c | In review in [#11842](https://github.com/divinevideo/divine-mobile/pull/11842). |
+| K1 | In review in [keycast#475](https://github.com/divinevideo/keycast/pull/475). |
+| B5 | Pending staging and pilot. |
 
 The A2–A7 and B3a checklists retain the original implementation steps for reference. Use the merged code for current behavior.
 
@@ -40,7 +45,7 @@ The A2–A7 and B3a checklists retain the original implementation steps for refe
 - Received shares render a stable play card while metadata loads. The inbox preview reads **Shared a video**, with any note kept. Play opens the clip and Back restores the conversation and reply context.
 - DM push is opt-in.
   - The initial rollout targets a generic **New message** alert for eligible 1:1 and group DMs accepted by the configured Divine notify relay. A DM delivered solely through a third-party inbox relay still arrives through normal ingest. The alert carries no sender or content.
-  - Unknown contacts should land in **Message requests** without an alert. After a reply makes a contact eligible, alerts still require successful ticket delivery and active registration. Group eligibility and transferred tickets are [open decisions](#open-part-b-decisions).
+  - Unknown contacts should land in **Message requests** without an alert. After a reply makes a contact eligible, alerts still require successful ticket delivery and active registration. A group message alerts only when its sender holds the recipient's ticket, and a ticket a contact passes on alerts like their own ([Part B decisions](#part-b-decisions-owner-2026-12-06)).
   - The target is at most one alert per contact per 30 s. The proposed server control coalesces per ticket.
   - The alert opens Messages and focuses the verified inbound message. If the message is unavailable, the tap lands in Messages with a defined fallback and a bounded wait.
 
@@ -50,7 +55,7 @@ The A2–A7 and B3a checklists retain the original implementation steps for refe
 - Apply message requests, blocks, applicable mute rules, protected-minor restrictions and media safety rules at every entry point. A push is an untrusted navigation hint.
 - Share and DM push analytics carry no sender, recipient, thread, wrap, rumor or content identifiers, including through common event envelopes and existing share-attributed playback hooks. Honor the existing analytics consent gate.
 - Use the current generic DM push payload during rollout. Its seven application fields are `type`, `eventId`, `receiverPubkey`, `receiverNpub`, `eventKind`, `title` and `body`. The delivery layer also includes `deliveryTtlSeconds`, and APNs places `title` and `body` in `aps.alert`. Send and retain only the operational metadata needed by the approved privacy model.
-- User DM push stays off until the open Part B decisions, B0 staging proof and B5 matrix are complete.
+- User DM push stays off until the B0 staging proof and B5 matrix are complete.
 - Localize new copy and semantic labels. Cover touch targets, focus order, screen-reader announcements, dark and light appearance, and reduced motion. Run Flutter commands from `mobile/` unless a package directory is specified. Run Drift and typed route generation for their respective source changes and commit the generated files during implementation.
 
 ## Review focus
@@ -341,7 +346,7 @@ Tap behavior:
 
 ### Task B0: Decide how a DM alert can be authorized
 
-**Status.** The owner chose the push-ticket approach on 2026-11-28. The eligibility, revocation and privacy details below remain open.
+**Status.** The owner chose the push-ticket approach on 2026-11-28 and recorded the mobile decisions on 2026-12-06 (see [Part B decisions](#part-b-decisions-owner-2026-12-06)). The mobile payload cap is defined. On 2026-12-08 the owner approved permanent server retention of up to 2,400 revocations, with contact DM alerts stopped when that limit is reached; ordinary messages continue. That server change must be validated before enablement.
 
 **Rejected alternative: the recipient's phone decides.** The server would wake every opted-in device for every gift wrap, spam and self-copies included, and the phone would decrypt each one to decide whether to alert. The owner rejected it because:
 - every spam DM and every sent message would cost a background wake and a decrypt;
@@ -352,8 +357,8 @@ Tap behavior:
 
 **Proposed design.**
 1. **Tickets.** Each account gives a private *push ticket* (32 random bytes, one per contact) to everyone allowed to wake its phone.
-   - Alice's client attaches her ticket for Bob, as the tag `["dm_push_ticket", <64-hex>]`, to every encrypted 1:1 rumor she sends him (Task B4a).
-   - At launch, and whenever needed after that, Alice's client sends the ticket in a hidden handoff (Task B4c) to eligible existing 1:1 peers and followed accounts. This covers a contact who writes first. The ticket is scoped to a contact, while the inbox classifies whole conversations.
+   - Alice's client attaches her ticket for Bob, as the tag `["dm_push_ticket", <64-hex>, <exact notify URL>]`, to every encrypted 1:1 rumor she sends him (Task B4a).
+   - After the initial DM history drain, which starts at launch while ticket issuance is allowed, and whenever needed after that, Alice's client sends the ticket in a hidden handoff (Task B4c) to eligible existing 1:1 peers and followed accounts. This covers a contact who writes first. The ticket is scoped to a contact, while the inbox classifies whole conversations.
 2. **Registration.** Alice's client registers a hash of each ticket she has issued in her NIP-44-encrypted kind-3083 preferences (`dmTicketHashes`).
    - The hash is the unpadded base64url encoding of the first 16 bytes of SHA-256(ticket).
    - The list leaves out anyone she blocks or mutes.
@@ -366,7 +371,7 @@ Tap behavior:
 | Guarantee | Enforced by |
 | --- | --- |
 | Registered ticket | The server checks possession of a registered ticket for the outer recipient. |
-| Blocks and mutes | The recipient's client can remove hashes it can map to the blocked or muted peer. Multi-device revocation is open. |
+| Blocks and mutes | A block or mute revokes only the tickets the blocking device has recorded for that peer. A ticket issued on another device that this device never recorded stays registered until a device that recorded it revokes it, or it is pruned. Whether that is acceptable is an [open decision](#part-b-decisions-owner-2026-12-06). Other devices learn the revocations through the encrypted preferences. |
 | Wrap ownership and request integrity | The wrap-key proof binds the request to the key that signed the stored wrap and to the exact notify body. The service deduplicates an identical request. |
 | Supported message types | The official client requests alerts only for eligible kind 14 and 15 recipient wraps. The encrypted inner kind and whether a wrap is a self-copy are invisible to the server. |
 
@@ -375,21 +380,24 @@ Tap behavior:
 **Accepted limits.**
 - A ticket holder can request an alert for any wrap they create for that recipient. A transferred ticket confers the same permission. The wrap-key proof does not establish the encrypted sender's identity or relationship to the recipient.
 - Senders on other Nostr clients and DMs routed solely to third-party inbox relays produce no alerts in this rollout. Preserve the recipient's configured inbox routes.
-- The proposal has no scheduled rotation. Revocation and replacement are open.
+- Tickets have no scheduled rotation. A contact who qualifies again after a revocation receives a new ticket.
 
-#### Open Part B decisions
+#### Part B decisions (owner, 2026-12-06)
 
-Resolve these before enabling ticket issuance, registration, handoffs or contact alerts. B1's storage acknowledgment work can proceed independently.
+These replace the open decisions recorded on 2026-11-28. The owner set the rule for who may alert and the protected-minor rule. Engineering picked the remaining details under the owner's instruction to "pick something".
 
-| Decision | Owner and choices |
+| Decision | Ruling |
 | --- | --- |
-| Match **Messages** or authorize per contact? | Product owns eligibility and settings copy. `DmRepository.classifyPotentialRequests` treats a new group as **Messages** only when every other participant is followed. A sender ticket cannot establish this, and B4c omits group-only peers. If parity is required, redesign group authorization or leave group alerts disabled. If contact-level eligibility is acceptable, specify one-way versus mutual follows, group-only peers and which request threads can alert. |
-| What revokes eligibility? | Product and Trust & Safety must specify whether unfollowing and removing a conversation revoke access, accounting for contacts who still qualify another way. For any revocation, Engineering must keep stale devices from re-registering the ticket. A union of hashed snapshots cannot remove a remote-only ticket whose peer is unknown, and concurrent updates can overwrite each other. Specify how opt-out and re-enrollment interact with revocation. |
-| Can a ticket be delegated? | Product and Security must decide whether possession-level authorization meets the stranger-alert requirement. If so, document the transfer limit and how recipients revoke a leaked ticket. If not, require a design that can attest the intended contact without revealing the sender's account to the servers. |
-| What may a protected-minor account authorize? | Trust & Safety must specify whether restricted accounts may issue, register, receive or use tickets, subject to the existing DM gates. If allowed for eligible peers, define when a denied or temporarily unavailable `DmSendPolicy` check consumes a handoff attempt or schedules a retry. Otherwise leave the ticket paths disabled for those accounts. |
-| What sender correlation is acceptable? | Security and Platform must define which network, timing, relay-authentication and delivery-provider metadata is in scope. If those observations violate the sender privacy requirement, revise the design before rollout. If they are accepted, document the exact limit of the privacy claim. |
+| Who can alert you | **Per contact, not per conversation.** A person may alert you when you have sent them a 1:1 message, accepted their 1:1 conversation (it sits in **Messages**, not **Message requests**), or follow them (a one-way follow is enough). A group message alerts only when its sender holds your ticket. The group's other members do not matter, and no group-wide rule applies. Everyone else, including strangers and message requests, never alerts. |
+| What revokes a ticket | Blocking or muting always revokes. Unfollowing a contact or removing their conversation revokes unless they still qualify another way. Devices retain the revocations they learn and subtract them from the union of local and published active hashes. The encrypted kind 3083 carries at most 2,400 active and revoked hashes combined. Revocations take priority; active hashes fill the remaining space up to 2,000. At 2,400 revocations the client sends 2,400 distinct revocations and no active hashes, reaching the server's permanent contact-alert stop. Delivery fingerprints describe the confirmed wire projection, never omitted hashes. A device can apply a revocation once it has learned it. A contact who qualifies again receives a new ticket. Turning DM alerts off and back on keeps the existing tickets. |
+| Ticket delegation | Accepted. Possession of a ticket is the authorization. If a contact passes their ticket on, blocking or muting that contact revokes it. Before rollout, update the settings copy to say alerts come from "people you've messaged or follow". |
+| Protected minors | Off. A protected-minor account (`isDmRestrictedProvider`) issues no tickets, attaches none to messages, registers no hashes, sends no handoffs and sends no notify requests. When an account becomes restricted, it publishes an empty `dmTicketHashes`. |
+| Self-messages | Never. An account issues no ticket to itself and never requests an alert for a message to itself (self-messaging, #11769). |
+| Sender correlation | Accepted, within a stated limit. The alert protocol does not tell the relay or push-service the sender's pubkey. Those services can see the recipient, a per-contact ticket hash, the time, and the network origin of both the publish and the notify request. That allows timing and network correlation by whoever runs the relay. Keycast is a custodial signer and sees its account's sender identity and message plaintext while building wraps; this privacy claim does not extend to Keycast. |
 
-- [ ] **Step 1. Threat model.** Record how the approved design addresses the open decisions and add any finding from Step 2 before B2 is enabled.
+**Open decision, for the product and security owners: blocks and mutes across devices.** The ruling above says blocking or muting always revokes, but a block or mute revokes only the tickets the blocking device has recorded for that peer: the ones it minted and the ones it read from the account's own sent messages and handoffs. The published registration carries hashes only, so no device can map another device's hash to a peer. A ticket issued on another device that this device never recorded stays registered, and the blocked or muted peer can still alert with it, until a device that recorded it applies the block and revokes it, or the ticket is pruned. Whether that window is acceptable is not decided.
+
+- [ ] **Step 1. Threat model.** Record how the approved design meets the Part B decisions, including the open one on blocks and mutes across devices, and add any finding from Step 2 before B2 is enabled.
 - [ ] **Step 2. Prove the design in staging before enabling the producer.**
   - Verify observable ingress and relay authentication metadata against the approved sender privacy boundary.
   - Verify recipient-only kind-1059 reads across the relay's read paths.
@@ -474,8 +482,10 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 **Interfaces:**
 - Produces `DirectMessageType::DirectMessage`, serialized as `direct_message`. Its request requires a `ticket` (64 lowercase hex). Other message types reject a ticket.
 - Produces `PreferencesPayload.dm_ticket_hashes`, serialized as `dmTicketHashes`: at most 2000 unpadded base64url values of 22 characters each (the first 16 bytes of SHA-256), with overflow truncated and counted. It is stored with the explicit preference that B3a requires.
-  - 2000 entries is about 50 KB of plaintext, under NIP-44's 65,535-byte limit and the relay's 512 KB `MAX_MESSAGE_LENGTH` default.
+- Reads `dmTicketRevokedHashes`: the hashes of tickets the account revoked, which no device may register again. A payload's revocations are subtracted from its `dmTicketHashes`, and stored revocations veto delivery.
+  - One payload carries at most 2400 hashes, active and revoked together. Revocations fill that budget first; active hashes use the remainder up to 2000. At 2400 retained revocations, the server permanently stops contact DM alerts while ordinary messages continue. 2400 hashes are about 60 KB of JSON, under NIP-44's 65,535-byte limit and the relay's 512 KB `MAX_MESSAGE_LENGTH` default.
   - Verify Keycast's RPC payload limit for NIP-44 encryption before the pilot.
+- Accepts ticket-only payloads. Background ticket maintenance sends only `dmTicketHashes` and, when known, `dmTicketRevokedHashes`, without `kinds` or `campaignsEnabled` (see [Ticket-only preference maintenance](#ticket-only-preference-maintenance)). Such a payload leaves the stored preferences and consent as they were. An omitted ticket list keeps its stored set, and an empty one clears it.
 - Produces `DeliveryClass::ContactMessage`, used only for `direct_message`:
   - It bypasses the nonurgent allowance and cooldown.
   - Its guardrail is 60 per hour per recipient.
@@ -501,6 +511,8 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - `recipient with 1059 disabled receives nothing`;
   - `serialized FCM and APNs payloads contain only the allowed application fields and existing TTL metadata, with generic title and body`; check any approved collapse value in the transport headers or config separately;
   - `2001 hashes keep 2000 and count the overflow`;
+  - `a revoked hash in the same payload is not registered, and a stored revocation vetoes delivery`;
+  - `a ticket-only payload keeps the stored preferences and consent`;
   - `no ticket or hash in captured logs`.
 - [ ] **Step 2: Implement and run** `cargo test`. Update the developer guide.
 - [ ] **Step 3: Commit** `feat(dm): alert only for contacts holding the recipient's push ticket`.
@@ -518,25 +530,28 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 **Interfaces**
 - Drift table `dm_push_tickets`:
-  - Columns: `owner_pubkey`, `peer_pubkey`, `direction` (`issued` | `received`), `ticket` (64 hex), `updated_at`. Primary key (`owner_pubkey`, `peer_pubkey`, `direction`, `ticket`).
-  - Several issued tickets per peer are valid at once: two devices can mint before their self-copies sync. The newest received ticket is the one used.
-  - Retention: bounded by contacts, at most 4 rows per peer per direction with the oldest dropped. Deleted on account removal and by `sweepRowsOfUnknownAccounts`.
+  - Columns: `owner_pubkey`, `peer_pubkey`, `direction` (`issued` | `received`), `ticket` (64 hex), nullable `notify_url`, `locally_minted` (false unless freshly minted on this installation), `updated_at`. Primary key (`owner_pubkey`, `peer_pubkey`, `direction`, `ticket`).
+  - Several issued tickets per peer are valid at once: two devices can mint before their self-copies sync. The newest received ticket bound to the exact configured notify endpoint is the one used. A different environment mints a distinct issued bearer; it never retargets a cached bearer.
+  - Retention: issued rows are bounded by contacts. Received rows are not: any sender of a valid 1:1 message can give the account a ticket, so they grow with correspondents, strangers included. Each peer keeps at most 4 rows per direction, with the oldest dropped. Deleted on account removal and by `sweepRowsOfUnknownAccounts`.
   - Salvage: `tablesDroppedBySalvage`. The table rebuilds from message history, including self-copies.
 - `DmPushTickets`:
-  - `ticketFor(owner, peer)` returns the newest stored issued ticket, or mints one with `Random.secure()`. The owner itself never gets a ticket.
-  - `receivedFrom(owner, peer)`.
+  - `ticketFor(owner, peer)` returns the newest stored issued ticket for this endpoint, or mints one with `Random.secure()`. It checks issuance eligibility inside the serialized operation and after storage; the caller also checks `mayIssueTo(owner, peer)` immediately before attachment. The owner itself never gets a ticket.
+  - `receivedForNotify(owner, peer, url)` authorizes only tickets whose signed rumor tag binds the exact endpoint. Legacy two-element tags and old rows with no binding cannot authorize a notify request. Opening a pre-binding development database also discards its old saved alert credentials, whose issuer endpoint cannot be established, while preserving messages and outgoing sends. New bound saved requests retain their exact-byte retry behavior. `ticketTag(ticket)` writes the bound tag for text, file and handoff rumors.
   - `ingestRumor(owner, rumor, outgoing:)` reads `dm_push_ticket`. A self-copy stores `issued` for the recipient, and an inbound rumor stores `received` from its verified seal author.
-  - `watchRegisteredHashes(owner)` emits the B0 hash of every issued ticket, minus peers the account blocks or mutes, read through the share sheet's `isBlocked` source.
+  - `watchState(owner)` emits what the account registers: the B0 hash of every issued ticket bound to this notify endpoint, minus peers the account blocks or mutes (its own lists, through `dmHiddenPubkeysForAccount`) and minus revoked hashes, together with the revoked hashes. It emits nothing while the block list is unknown.
 - An eligible outgoing 1:1 kind 14 or 15 rumor carries its ticket while alerts are enabled and under the approved issuance rules. Group rumors carry none because members would see each other's tickets.
+- Registration uses a consistent immutable local snapshot and a synchronous validity lease. A mutation invalidates publication from its first write until its outer commit or rollback; live hide-policy changes also invalidate the lease. Known hashes waiting for eligibility are withheld from the remote union without creating permanent revocations.
+- Ordinary block and mute intent and its pending publication survive ticket-database failure. Durable ticket work preserves the original owner, peer, policy-edge time and provenance across retries and restart. A fresh local block revokes known grants. A historical signed policy edge uses its original timestamp, never the time a device later observes it; legacy undated membership adopts its then-known grants once without inventing a cutoff. Later grants are withheld while the local peer remains hidden, but historical membership cannot permanently revoke a grant unsupported by that edge. Local `dm_push_ticket_handoffs.hard_revoked_through` orders authenticated rumor timestamps against that preserved policy edge, with ambiguous cutoff ties failing closed. The separate earliest authenticated rumor timestamp is never inferred from the clock-clamped message or ticket ordering time. An older row without that evidence stays withheld under a dated cutoff until an authenticated copy establishes its time. This orders protocol timestamps, not physical chronology across clocks.
+- Fresh rumor attachment uses live grant validity before its ID is committed. A committed rumor keeps its original ID and bytes through normal alert-consent or issuance-switch changes, without new issuance or proof requests while disabled. A hard restriction or revoked bearer stops or parks prohibited recipient disclosure; it never silently rewrites an ambiguously delivered rumor. Sender-history recovery for an already delivered ordinary message remains separate from hidden-handoff eligibility and still requires the originating account/session.
 - Ticket values never reach a log, analytics or crash report.
-- `NotificationPreferencesService` adds `dmTicketHashes` to the encrypted 3083 payload. It republishes, debounced 5 s and with retry, whenever the set changes while DM alerts are on.
+- `NotificationPreferencesService` adds `dmTicketHashes` and `dmTicketRevokedHashes` to the encrypted 3083 payload. It republishes, debounced 5 s and with retry, whenever either set changes. With DM alerts off, or ticket issuance switched off, it still publishes revocations and a protected minor's clear, keeping the active hashes already registered and holding back new tickets.
   - Reconcile local and remote ticket state using the approved multi-device revocation rule. A union of hash lists is insufficient on its own.
-  - The first ticket-bearing publish waits for the initial DM history drain.
+  - The first ticket-bearing publish follows the initial DM history drain. While ticket issuance is allowed, the app starts that drain at launch rather than when Messages first opens.
   - Keep opt-out and unrelated preference updates on the existing consent path, including while ticket reconciliation is pending.
-- The ticket tag persists in `direct_messages.tags_json` like any rumor tag, inside the encrypted database. On upgrade, B4a backfills `received` and `issued` rows from stored messages that carry it.
+- The ticket tag persists in `direct_messages.tags_json` like any rumor tag, in the account-scoped local database. This is separate from encrypted relay transport: web storage and a deferred native cipher migration can use plaintext. Inbound ticket storage and historical backfill currently run with producer flags off, so those flags do not establish an encryption-at-rest boundary. On 2026-12-08 the owner approved retaining tickets under the app’s existing local-storage protections, including these plaintext fallbacks; no new encryption-at-rest guarantee is made. On upgrade, B4a backfills `received` and `issued` rows from stored messages that carry it.
 - The inbound app-data branch handles the `divine-dm-push-ticket` d-tag (Task B4c) before the existing rule that records other accounts' kind-30078 app data as terminally processed (`dm_repository.dart`, the `EventKind.appSpecificData` branch, #10023).
 
-- [ ] **Step 1. Write failing tests.**
+- [x] **Step 1. Write failing tests.**
   - The ticket is stable per peer and distinct across peers.
   - An outgoing 1:1 rumor carries the tag. A group rumor does not.
   - An inbound rumor stores `received`, and a second device's self-copy stores the same `issued` ticket.
@@ -546,9 +561,9 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - A new device with partial history preserves active registrations. Simultaneous publishes converge without reviving revoked tickets.
   - The upgrade backfill reads stored tags.
   - Account isolation, the migration test, and no ticket text in captured logs.
-- [ ] **Step 2. Implement.** Run Drift generation and commit the generated code and snapshot.
-- [ ] **Step 3. Run** the `db_client` suite, the new `dm_repository` tests, and the preferences-service test.
-- [ ] **Step 4. Commit** `feat(dm): exchange private push tickets with contacts`.
+- [x] **Step 2. Implement.** Run Drift generation and commit the generated code and snapshot.
+- [x] **Step 3. Run** the `db_client` suite, the new `dm_repository` tests, and the preferences-service test.
+- [x] **Step 4. Commit** `feat(dm): exchange private push tickets with contacts`.
 
 ### Task B4b: Mobile: request an alert for each DM to a ticket holder
 
@@ -568,7 +583,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - Proofs, tickets and wrap ids are never logged.
 - Save pending notify work in the same transaction that finalizes the recipient wrap so a crash after finalization cannot lose the only retry record. Dispatch after commit through the package's owned delivery and error-handling seam. Stop on a terminal result, account removal or expiry and clear the saved request. Keep the retry window within the proof lifetime. Notify failures leave the DM delivery outcome intact.
 
-- [ ] **Step 1. Write failing tests.** Cover:
+- [x] **Step 1. Write failing tests.** Cover:
   - an eligible 1:1 message, a group message and a recovery;
   - no ticket from the recipient;
   - a third-party-only OK while a Divine relay was in the attempted target set;
@@ -578,8 +593,8 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - one notification decision for a same-envelope retry, including after the local ticket changes, and a separate request for a replacement wrap;
   - restart after wrap finalization but before notify dispatch, cleanup on completion or expiry, and no ephemeral key in any stored row;
   - an unavailable notify service.
-- [ ] **Step 2. Implement and run** the new focused tests and `test/src/dm_background_delivery_test.dart` from `mobile/packages/dm_repository`, plus the `db_client` migration test. Keep the producer off by default.
-- [ ] **Step 3. Commit** `feat(dm): ask the relay to alert contacts after confirmed delivery`.
+- [x] **Step 2. Implement and run** the new focused tests and `test/src/dm_background_delivery_test.dart` from `mobile/packages/dm_repository`, plus the `db_client` migration test. Keep the producer off by default.
+- [x] **Step 3. Commit** `feat(dm): ask the relay to alert contacts after confirmed delivery`.
 
 ### Task B4c: Mobile: hand tickets to existing contacts and followed accounts
 
@@ -589,7 +604,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 
 **Interfaces**
 - The handoff is a gift-wrapped NIP-78 rumor:
-  - kind `30078`, empty content, tags `[["d","divine-dm-push-ticket"],["dm_push_ticket", <ticket>]]`;
+  - kind `30078`, empty content, tags `[["d","divine-dm-push-ticket"],["dm_push_ticket", <ticket>, <exact notify URL>]]`;
   - recipient wrap plus self-wrap through the existing durable queue;
   - `skipNip04Fallback: true`.
 - On receive it is ingested into `dm_push_tickets` and recorded in `processed_gift_wraps`. It creates no message or conversation row.
@@ -602,14 +617,37 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
   - Until then, resend after 7, 30 and 90 days, then stop.
 - Other NIP-17 clients ignore an unknown inner kind. Verify this against at least two other clients before enabling.
 
-- [ ] **Step 1. Write failing tests.**
+- [x] **Step 1. Write failing tests.**
   - No conversation is created on either side.
   - The ticket is stored.
   - Conversation peers come before follow-backs, and follow-backs before other follows.
   - At most 100 a day, none when blocked, and none with alerts off.
   - A peer without capability gets a resend on schedule, and a capable peer gets no resend.
-- [ ] **Step 2. Implement and run** the test file.
-- [ ] **Step 3. Commit** `feat(dm): hand DM alert tickets to existing contacts and followed accounts`.
+- [x] **Step 2. Implement and run** the test file.
+- [x] **Step 3. Commit** `feat(dm): hand DM alert tickets to existing contacts and followed accounts`.
+
+### Task K1: Keycast: sign the notify proof for wraps it builds
+
+Keycast builds gift wraps for its accounts on the server, in `nip17_wrap_batch` (keycast `api/src/api/http/nostr_rpc.rs`). It generates each wrap's ephemeral key there and discards it, so the client cannot sign B4b's notify proof. Without this task, no Keycast account can alert anyone.
+
+**Interfaces**
+- Each recipient entry of `nip17_wrap_batch` accepts an optional `notify: {"url": "<https notify url>", "ticket": "<64 hex>"}`.
+- For an entry that carries it, Keycast signs a kind-27235 NIP-98 event with that wrap's ephemeral key.
+  - Its tags are `u` = url, `method` = `POST`, and `payload` = SHA-256 hex of the canonical body `{"wrapId":"<wrap id>","ticket":"<ticket>"}`, using the same bytes as `dmNotifyBody` in mobile.
+  - Keycast returns that event as `notifyProof` beside the wrap. The ephemeral key is still discarded.
+- Keycast never logs or stores the ticket or the proof. It already sees the plaintext and the sender for these accounts, so the ticket discloses nothing new.
+- Accept only an `https` URL whose host is on a configured allowlist of Divine relay hosts.
+- Mobile passes `notify` when B4b's preconditions hold and stores the returned proof exactly as it stores a locally signed one. A slot with no proof, or a proof of another shape, still delivers its wrap, with no alert.
+- An older backend that predates `notify` answers `invalid_recipient` for an entry carrying it and builds no wrap for it. Mobile asks again for those recipients, as plain pubkeys, in one more call. Once such a retry succeeds, that signer sends plain pubkeys for the rest of the session, so its wraps go out with no alert.
+
+- [ ] **Step 1. Write failing tests in keycast.**
+  - The proof's signer equals the wrap's pubkey.
+  - The `payload` tag matches the canonical body bytes.
+  - An entry without `notify` returns no proof.
+  - A non-allowlisted or `http` URL is rejected for that entry, and the wrap is still built.
+  - No ticket appears in the captured logs.
+- [ ] **Step 2. Implement, and run** `cargo test` in keycast.
+- [x] **Step 3. Wire mobile.** `KeycastRpc.nip17WrapBatch` sends `notify` and parses `notifyProof`. Add a mobile test that a Keycast-built wrap stores and sends that proof.
 
 ### Task B5: Staging proof and pilot
 
@@ -620,7 +658,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 | Foreground, background, terminated, from a contact holding a ticket | One generic alert on a capable device. The tap focuses the verified message. |
 | A stranger with no ticket sends a DM | No alert. The message waits in requests. |
 | The recipient replies to the stranger, the ticket reaches the new contact, and registration is active | Alert for the next eligible DM |
-| A second device blocks a contact whose ticket it did not issue | No alert after revocation takes effect, including after a stale device republishes |
+| A second device blocks a contact whose ticket it did not issue but recorded from the account's self-copy | No alert after revocation takes effect, including after a stale device republishes. For a ticket the second device never recorded, the expected result depends on the open decision on blocks and mutes across devices. |
 | A contact is unfollowed or their conversation is removed | Apply the approved revocation rule, including when another eligibility reason remains |
 | An approved or restricted peer sends a group DM or a protected-minor handoff is attempted | Apply the approved group and protected-minor rules |
 | A followed account sends a first message after the B4c handoff | Alert |
@@ -646,7 +684,7 @@ The reviewed GitOps base sets `BATCH_INTERVAL_MS=180000`, while mobile budgets 1
 1. Record A1’s baseline independently of the push work. Add production events once the governed contract and generated artifacts are available.
 2. Confirm B3a’s consent and device gates are deployed in staging. Verify A6–A7 with the existing moderation push hook.
 3. Deploy B1 with the lane off. Enable it after the staging and capacity gates. It makes **Sent** storage-backed on the enabled route. It must be on before the B5 pilot because B2 forwards only after storage, and the shared writer can otherwise wait up to its next 180 s flush.
-4. Deploy B3b and B2 disabled, then the B4a–B4c client work. Resolve the open Part B decisions before distributing or registering tickets. Complete the B0 staging proof and B5 matrix, with B1 enabled, before enabling the internal pilot.
+4. Deploy B3b and B2 disabled, then the B4a–B4c client work. The push service must run B3b, with its support for [ticket-only preference updates](#ticket-only-preference-maintenance), before any build enables ticket issuance. An older service requires `kinds` in its preferences JSON, so it fails to parse a ticket-only payload and drops it, while the client counts the relay's acceptance as a successful publish: the ticket registrations and revocations that payload carried are lost on that service. Ticket-only payloads go out even while issuance is off, for example a protected minor's clear after a failed read of the published state. Complete the B0 staging proof and B5 matrix, with B1 enabled, before enabling the internal pilot.
 
 ## Timing targets
 
@@ -689,3 +727,14 @@ p95, on the A1 baseline devices, on a healthy network. Confirm or replace each a
 ## Baseline
 
 _To be filled in by Task A1 Step 1._
+
+### Ticket-only preference maintenance
+
+Background ticket registration and restricted-account clears send encrypted
+kind-3083 payloads containing only `dmTicketHashes` and, when known,
+`dmTicketRevokedHashes`. They omit `kinds` and `campaignsEnabled` so a stale
+device cannot overwrite a newer notification opt-out. Ordinary preference
+updates still send the complete preference group. Deploy push-service support
+for ticket-only updates before enabling issuance: older services reject a
+payload without `kinds`, leaving existing consent unchanged. Ticket-only
+updates must not advance the ordinary preference version fence.

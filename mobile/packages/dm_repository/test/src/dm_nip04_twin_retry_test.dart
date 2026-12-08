@@ -240,6 +240,7 @@ void main() {
       );
       when(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -661,6 +662,7 @@ void main() {
             // recovery finds no queue row and stores nothing.
             when(
               () => messageService.sendRumor(
+                sessionRefusal: any(named: 'sessionRefusal'),
                 rumorEvent: any(named: 'rumorEvent'),
                 recipientPubkey: any(named: 'recipientPubkey'),
                 targetRelays: any(named: 'targetRelays'),

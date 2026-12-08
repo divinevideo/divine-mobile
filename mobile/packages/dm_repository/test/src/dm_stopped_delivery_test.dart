@@ -184,6 +184,7 @@ void main() {
       });
       when(
         () => messageService.sendRumor(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           recipientPubkey: any(named: 'recipientPubkey'),
           targetRelays: any(named: 'targetRelays'),
@@ -205,6 +206,7 @@ void main() {
       // A group publishes the sender's one copy after its members (#10016).
       when(
         () => messageService.publishSelfWrap(
+          sessionRefusal: any(named: 'sessionRefusal'),
           rumorEvent: any(named: 'rumorEvent'),
           targetRelays: any(named: 'targetRelays'),
           prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -1044,6 +1046,7 @@ void main() {
         // The batch's one own copy does not land either (#10016).
         when(
           () => messageService.publishSelfWrap(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             targetRelays: any(named: 'targetRelays'),
             prebuiltSelfWrap: any(named: 'prebuiltSelfWrap'),
@@ -1226,6 +1229,7 @@ void main() {
 
         verifyNever(
           () => messageService.publishSelfWrap(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             targetRelays: any(named: 'targetRelays'),
           ),

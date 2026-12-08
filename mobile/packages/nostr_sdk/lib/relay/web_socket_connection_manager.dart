@@ -639,6 +639,7 @@ class WebSocketConnectionManager {
     String message, {
     bool skipReconnect = false,
     DateTime? deadline,
+    bool Function()? canPublish,
   }) async {
     final callerLimit = deadline == null
         ? null
@@ -672,22 +673,26 @@ class WebSocketConnectionManager {
     }
 
     if (callerLimit?.isExpired ?? false) return false;
-    return _doSend(message);
+    return _doSend(message, canPublish);
   }
 
   /// Send a message synchronously (no reconnection attempt).
   ///
   /// Returns true if message was sent, false if not connected.
 
-  bool _doSend(String message) {
+  bool _doSend(String message, bool Function()? canPublish) {
     if (_channel == null) return false;
 
     try {
+      if (canPublish?.call() == false) return false;
       _channel!.sink.add(message);
       return true;
     } catch (e) {
-      log('Send error: $e');
-      _emitError('Send error: $e');
+      final reason = canPublish == null
+          ? e.toString()
+          : e.runtimeType.toString();
+      log('Send error: $reason');
+      _emitError('Send error: $reason');
       _handleDisconnect();
       return false;
     }
@@ -698,6 +703,7 @@ class WebSocketConnectionManager {
     dynamic data, {
     bool skipReconnect = false,
     DateTime? deadline,
+    bool Function()? canPublish,
   }) async {
     if (deadline != null && !clock.now().isBefore(deadline)) return false;
 
@@ -705,15 +711,23 @@ class WebSocketConnectionManager {
     try {
       encoded = jsonEncode(data);
     } catch (e) {
-      log('JSON encode error: $e');
-      _emitError('JSON encode error: $e');
+      final reason = canPublish == null
+          ? e.toString()
+          : e.runtimeType.toString();
+      log('JSON encode error: $reason');
+      _emitError('JSON encode error: $reason');
       return false;
     }
 
     // Sending stays outside the try: [send] reports its own failures as
     // `false` plus a 'Send error' on [errorStream], and reporting one of
     // those as a JSON encode error would be wrong.
-    return send(encoded, skipReconnect: skipReconnect, deadline: deadline);
+    return send(
+      encoded,
+      skipReconnect: skipReconnect,
+      deadline: deadline,
+      canPublish: canPublish,
+    );
   }
 
   /// Send a JSON-encodable message synchronously (no reconnection)

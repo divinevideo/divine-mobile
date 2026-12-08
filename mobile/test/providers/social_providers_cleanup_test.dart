@@ -226,6 +226,38 @@ void main() {
     });
 
     for (final removal in ['switch', 'erase', 'forget']) {
+      test('DM push tickets respect owner during $removal', () async {
+        for (final owner in [_pubkeyA, _pubkeyB]) {
+          await db.dmPushTicketsDao.store(
+            ownerPubkey: owner,
+            peerPubkey: '3' * 64,
+            direction: DmPushTicketDirection.issued,
+            ticket: '1' * 64,
+            updatedAt: 1,
+          );
+        }
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await subscription.read().onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: removal == 'erase',
+          forgetAccount: removal == 'forget',
+        );
+        Future<List<DmPushTicketRow>> ticketsOf(String owner) =>
+            db.dmPushTicketsDao.ticketsFor(
+              ownerPubkey: owner,
+              direction: DmPushTicketDirection.issued,
+            );
+        expect(
+          await ticketsOf(_pubkeyA),
+          removal == 'switch' ? hasLength(1) : isEmpty,
+        );
+        expect(await ticketsOf(_pubkeyB), hasLength(1));
+      });
+
       test('account sync journals respect owner during $removal', () async {
         for (final owner in [_pubkeyA, _pubkeyB]) {
           await db.accountSyncDao.writeState(owner, 'dm', {

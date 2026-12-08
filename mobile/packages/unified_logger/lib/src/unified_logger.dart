@@ -144,13 +144,11 @@ class UnifiedLogger {
   }) {
     // Last line of defence: a key can reach a Log call through an untrusted
     // value such as a link, and neither sink may ever store one (#10385).
-    final safeMessage = redactNostrPrivateKeys(message);
-    final errorText = error == null
-        ? null
-        : redactNostrPrivateKeys(error.toString());
+    final safeMessage = redactLogSecrets(message);
+    final errorText = error == null ? null : redactLogSecrets(error.toString());
     final stackText = stackTrace == null
         ? null
-        : redactNostrPrivateKeys(stackTrace.toString());
+        : redactLogSecrets(stackTrace.toString());
 
     // Console output — entirely tree-shaken from release builds.
     // Timestamp formatting, debugPrint, and developer.log only serve the

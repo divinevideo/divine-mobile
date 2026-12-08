@@ -23,6 +23,8 @@ import 'package:dm_repository/src/dm_decryption_worker.dart';
 import 'package:dm_repository/src/dm_early_deletions.dart';
 import 'package:dm_repository/src/dm_held_pool_wraps.dart';
 import 'package:dm_repository/src/dm_message_size.dart';
+import 'package:dm_repository/src/dm_notify.dart';
+import 'package:dm_repository/src/dm_push_tickets.dart';
 import 'package:dm_repository/src/dm_reactions_repository.dart';
 import 'package:dm_repository/src/dm_read_state_writer.dart';
 import 'package:dm_repository/src/dm_removal_policy.dart';
@@ -68,6 +70,11 @@ typedef _PreparedSend = ({
   List<String> participants,
 });
 
+typedef _DmIssuedTicketGuard = ({
+  NIP17SendResult? Function() refusal,
+  bool Function() canNotify,
+});
+
 typedef _SendPreparation = ({NIP17SendResult? refusal, _PreparedSend? send});
 
 /// The account or its session changed while a video share was being queued.
@@ -82,6 +89,10 @@ class ShareSessionEndedException implements Exception {
   String toString() =>
       'ShareSessionEndedException: the session ended before the share was '
       'queued';
+}
+
+class _FileSendSessionEnded implements Exception {
+  const _FileSendSessionEnded();
 }
 
 /// The durable local outcome for one recipient of a video share.
@@ -728,7 +739,20 @@ class DmRepository {
     this.isShareRecipientHidden,
     String Function()? sendBatchIdGenerator,
     String? environment,
+    DmPushTickets? pushTickets,
+    DmNotifyConfig? notify,
+    DmNotifyRequestsDao? notifyRequestsDao,
+    bool? Function()? ticketHandoffsEnabled,
+    @visibleForTesting DateTime Function() alertNow = DateTime.now,
+    @visibleForTesting
+    List<Duration> alertRetryDelays = _defaultAlertRetryDelays,
   }) : _nostrClient = nostrClient,
+       _pushTickets = pushTickets,
+       _notify = notify,
+       _notifyRequests = notifyRequestsDao,
+       _ticketHandoffsEnabled = ticketHandoffsEnabled ?? _neverHandOffTickets,
+       _alertNow = alertNow,
+       _alertRetryDelays = alertRetryDelays,
        _readMarkerDebounceDelay = readMarkerDebounceDelay,
        _readStateRetryDelay = readStateRetryDelay,
        _directMessagesDao = directMessagesDao,
@@ -766,6 +790,67 @@ class DmRepository {
 
   final NostrClient _nostrClient;
   final DirectMessagesDao _directMessagesDao;
+
+  /// Private DM push tickets. When provided, every outgoing 1:1 rumor carries
+  /// the ticket for its recipient, and every decrypted 1:1 rumor's ticket is
+  /// stored. Group rumors never carry one: members would see each other's.
+  final DmPushTickets? _pushTickets;
+
+  /// Asks a Divine relay to alert a recipient who gave this account a push
+  /// ticket, once that relay confirms it stored the recipient's wrap. `null`,
+  /// or switched off, signs no proof and sends no request.
+  final DmNotifyConfig? _notify;
+
+  /// The durable retry state of alert requests. Without it no alert is asked
+  /// for: a request must be stored before its wrap's delivery is finalized.
+  final DmNotifyRequestsDao? _notifyRequests;
+
+  // Whether the alert store may hold a request of the signed-in account.
+  // Assumed until a session start with alerts off has cleared it.
+  bool _notifyRowsMayExist = true;
+
+  /// Whether hidden ticket handoffs may be queued and sent, sampled per run
+  /// and per delivery; `null` while that is not known yet, when queued
+  /// handoffs wait. Off unless the app turns it on: how other NIP-17 clients
+  /// treat the handoff rumor is not verified yet.
+  final bool? Function() _ticketHandoffsEnabled;
+
+  static bool _neverHandOffTickets() => false;
+
+  /// Queued handoffs waiting for their turn on the background delivery tail,
+  /// one at a time so a message sent meanwhile never waits behind them all.
+  /// Each entry keeps the session it was queued in: a later session drops
+  /// only the earlier sessions' entries.
+  final List<({String rowId, int generation})> _handoffDeliveries = [];
+  final Set<String> _resumedHandoffs = <String>{};
+
+  /// The delivery on the tail now, or `null`. A token, so a delivery that
+  /// settles after an account switch does not release the next session's.
+  Object? _handoffPump;
+  Completer<void>? _handoffsIdle;
+
+  /// The handoff run in progress, for the session that started it.
+  ({String owner, int generation, Future<int> run})? _handoffRun;
+  bool _handoffRunAgain = false;
+  StreamSubscription<void>? _handoffTriggers;
+  StreamSubscription<String>? _handoffConversationWatch;
+  Timer? _handoffTimer;
+  int? _handoffTimerDueAt;
+
+  /// Publish attempts after which a queued handoff that keeps failing is
+  /// dropped. Its ticket is then sent again only on the resend schedule.
+  @visibleForTesting
+  static const int maxHandoffAttempts = 5;
+
+  /// What a failed handoff row records. Never the error itself: it could
+  /// quote the rumor, and the rumor carries the ticket.
+  static const String _handoffFailedError = 'ticket handoff not delivered';
+
+  /// The soonest a planned handoff rerun fires. Handoffs fall due hours or
+  /// days apart, so the wait costs nothing, while it gathers contacts due
+  /// seconds apart into one run and stops the rerun timer starting the
+  /// planner more than once a minute, whatever the ticket store's clock does.
+  static const Duration _minHandoffRerunDelay = Duration(minutes: 1);
   final ConversationsDao _conversationsDao;
 
   /// Optional DAO for the durable outgoing-DM queue. When provided,
@@ -1153,6 +1238,37 @@ class DmRepository {
   /// each will republish. Cancelled by [stopListening] and [_resetState], so
   /// no retry outlives the session that signed its copy (#8506).
   final Map<Timer, _Nip04Copy> _nip04CopyRetryTimers = {};
+
+  /// The pending retry of each recipient wrap's alert request the notify
+  /// relay asked to have tried again, by wrap id: at most one per wrap, and
+  /// only it posts that request until it fires. Cancelled by [stopListening]
+  /// and [_resetState].
+  final Map<String, Timer> _alertRetryTimers = {};
+
+  /// A restored request may still be waiting for another instance's watcher.
+  /// Re-read it when its persisted ACK window closes.
+  final Map<String, ({int deadline, Timer timer})> _alertAckDeadlines = {};
+  final DateTime Function() _alertNow;
+
+  /// How many watches for the Divine relay's `OK` are running per recipient
+  /// wrap. A retry of the same wrap can start one while an earlier one still
+  /// runs. A delivered request waits while any runs. Bounded by
+  /// [dmNotifyAckWindow]: each count drops when its watch ends. Cleared by
+  /// [_resetState].
+  final Map<String, int> _liveAckWatches = {};
+
+  /// How many sends per recipient wrap have built its request and not yet
+  /// decided whether to store it. An ACK or a miss is remembered only while
+  /// one is undecided or the request is stored. Cleared by [_resetState].
+  final Map<String, int> _undecidedNotifyStores = {};
+
+  /// Recipient wraps the Divine relay accepted before their request was
+  /// stored, consumed when it is or when it is not kept. Wrap ids only.
+  final Set<String> _ackedNotifyWraps = {};
+
+  /// Recipient wraps whose alert request is being posted, so two triggers
+  /// never post it twice at once. Each entry leaves when its post ends.
+  final Set<(int, String)> _notifyInFlight = {};
 
   /// Backoff retry for deferred history drains. A relay reconnect cancels it,
   /// except while an ambiguous recovery refusal awaits confirmation: a
@@ -1691,6 +1807,7 @@ class DmRepository {
     _backgroundDeliveryTail = Future<void>.value();
     _subscribing = false;
     _disposed = true;
+    _notifyRowsMayExist = true;
     _eventLock = null;
     unawaited(_drainRelayReadySubscription?.cancel());
     _drainRelayReadySubscription = null;
@@ -1721,6 +1838,8 @@ class DmRepository {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     _cancelNip04CopyRetries();
+    _resetRecipientAlerts();
+    _resetTicketHandoffs(forgetResumed: true);
     // Drop a pending read-marker publish and any un-flushed read cursors so
     // they never leak across an account switch. #4977.
     _readMarkerDebounce?.cancel();
@@ -1766,6 +1885,15 @@ class DmRepository {
     Duration(seconds: 2),
     Duration(seconds: 4),
   ];
+
+  /// Waits before asking again for a recipient alert the notify relay could
+  /// not take, one per retry. Short beside the relay's seven-day proof age,
+  /// because an alert minutes late is worth little.
+  static const _defaultAlertRetryDelays = [
+    Duration(seconds: 5),
+    Duration(seconds: 30),
+  ];
+  final List<Duration> _alertRetryDelays;
 
   /// Schedule a single reconnect attempt, cancelling any pending one.
   ///
@@ -1825,6 +1953,7 @@ class DmRepository {
     // re-entrancy check above is only sound while the code between it and this
     // assignment stays synchronous. The `finally` below always releases it.
     _subscribing = true;
+    _runNotifyDetached(resumeRecipientAlerts());
     try {
       // Heal boundaries a pre-guard build may have poisoned with an
       // unauthenticated rumor timestamp before deriving `since:` from them —
@@ -3253,26 +3382,15 @@ class DmRepository {
         maxAttempts: DmHistoryDrainConfig.maxDecryptRetries,
       );
       if (abandoned > 0) {
-        // These are inbound DMs the user will never see. The wrap carries no
-        // decryptable sender or conversation, so there is nothing to surface in
-        // the UI — but dropping it with no trace at all made permanent message
-        // loss invisible in triage.
+        final summary =
+            'Removed $abandoned unprocessed gift wraps from the local retry '
+            'queue after ${DmHistoryDrainConfig.maxDecryptRetries} attempts';
         Log.warning(
-          'Abandoned $abandoned undecryptable gift wrap(s) for '
-          '${pubkeyForLogs(pubkey)} after '
-          '${DmHistoryDrainConfig.maxDecryptRetries} attempts; those inbound '
-          'messages are permanently unrecoverable',
+          '$summary for ${pubkeyForLogs(pubkey)}',
           category: LogCategory.system,
         );
-        // A local warning is invisible in triage, and permanent inbound-message
-        // loss is exactly what we cannot afford to discover only from user
-        // reports. Bounded on purpose: one report per drain pass carrying the
-        // aggregate count, so a spam burst cannot flood the dashboard.
         _errorReporter?.call(
-          StateError(
-            'Abandoned $abandoned undecryptable gift wrap(s) after '
-            '${DmHistoryDrainConfig.maxDecryptRetries} attempts',
-          ),
+          StateError(summary),
           StackTrace.current,
           site: DmRepositoryReportableSites.pendingDecryptExhausted,
         );
@@ -3946,6 +4064,11 @@ class DmRepository {
     _liveCatchUp = null;
     _earlyDeletions.clear();
     _cancelNip04CopyRetries();
+    _cancelRecipientAlertTimers();
+    // The stopped session's deliveries bail on the generation bump, as after
+    // an account switch, and a restarted session must not queue behind them.
+    _backgroundDeliveryTail = Future<void>.value();
+    _resetTicketHandoffs(forgetResumed: false);
     _resetRecoveryRefusalConfirmationState();
     await _drainRelayReadySubscription?.cancel();
     _drainRelayReadySubscription = null;
@@ -5045,6 +5168,26 @@ class DmRepository {
               giftWrapEvent.id,
               ownerPubkey: ownerPubkey,
             );
+          } else if (_hasDTag(rumor, DmPushTickets.handoffDTag)) {
+            // A hidden ticket handoff, the account's own self-copy included:
+            // store the ticket and nothing else, no message and no
+            // conversation, then record it so it is not opened again.
+            if (!await _ingestPushTicket(ownerPubkey, rumor)) {
+              // It holds the only copy of its ticket: back on the retry
+              // queue, unrecorded, like a message that failed to persist.
+              persistFailed = true;
+              await _pendingGiftWrapsDao?.recordFailedDecrypt(
+                giftWrapId: giftWrapEvent.id,
+                ownerPubkey: ownerPubkey,
+                rawJson: jsonEncode(giftWrapEvent.toJson()),
+                createdAt: giftWrapEvent.createdAt,
+              );
+              return;
+            }
+            await _recordProcessedWrap(
+              giftWrapEvent.id,
+              ownerPubkey: ownerPubkey,
+            );
           } else if (rumor.pubkey != ownerPubkey) {
             await _recordProcessedWrap(
               giftWrapEvent.id,
@@ -5152,6 +5295,12 @@ class DmRepository {
         }
 
         final conversationId = computeConversationId(participants);
+
+        // Before the dedup and removal returns below: a ticket is valid
+        // whether or not this copy of the message is kept.
+        if (_pushTickets != null && participants.length == 2) {
+          await _ingestPushTicket(ownerPubkey, rumor);
+        }
 
         // Extract file metadata for kind 15
         final fileMetadata = rumor.kind == EventKind.fileMessage
@@ -7485,9 +7634,19 @@ class DmRepository {
       );
     }
 
+    // No ticket on an idempotent send: a replay must rebuild the same rumor
+    // id, and a newer ticket minted in between would change it. Those sends
+    // go to Divine service accounts, which never need one. Skipped outright
+    // without a ticket store, so no await is added.
+    final ticket = _pushTickets == null || idempotencyKey != null
+        ? null
+        : await _pushTicketFor(owner, recipientPubkey, generation);
+    if (_ingestSessionEnded(owner, generation)) return abandoned;
     final rumorTags = <List<String>>[
       ...additionalTags,
       if (replyToId != null) ['e', replyToId],
+      if (ticket != null && ticket.valid())
+        _pushTickets!.ticketTag(ticket.ticket),
     ];
     final participants = [owner, recipient]..sort();
     final conversationId = computeConversationId(participants);
@@ -7892,8 +8051,10 @@ class DmRepository {
       return _queuedForDelivery(rumor.id);
     }
     final publishResult = await _sendRumorWithTimeout(
+      generation: generation,
       rumor: rumor,
       recipientPubkey: recipientPubkey,
+      notifyOutgoingId: outgoingDao == null ? null : rumor.id,
       publishRefusal: _beforeSharePublish(
         isVideoShare: isVideoShare,
         recipient: recipientPubkey,
@@ -7931,6 +8092,7 @@ class DmRepository {
     final result = outgoingDao == null
         ? publishResult
         : await _holdFallbackPoolDelivery(
+            owner: owner,
             outgoingDao: outgoingDao,
             rowId: rumor.id,
             rowStatus: OutgoingWrapStatus.pending,
@@ -8035,7 +8197,10 @@ class DmRepository {
               outgoingDao: outgoingDao,
               rumorId: rumor.id,
               result: result,
+              owner: owner,
             );
+          } else {
+            await _markNotifyDelivered(owner, result.messageEventId);
           }
           persistedLocally = true;
         });
@@ -8046,6 +8211,7 @@ class DmRepository {
             '$conversationId',
             category: LogCategory.system,
           );
+          _settleNotifyDetached(owner, result.messageEventId);
         }
 
         // Fire NIP-04 fallback for interop with legacy clients. Skip
@@ -8477,20 +8643,35 @@ class DmRepository {
         'wire OutgoingDmsDao into DmRepository before calling.',
       );
     }
+    final owner = _userPubkey;
+    final generation = _resetGeneration;
+    bool isCurrent() => !_ingestSessionEnded(owner, generation);
     if (resetRetryBudget) {
-      await _resetRetryBudget(dao: dao, rumorId: rumorId);
+      await _resetRetryBudget(
+        dao: dao,
+        rumorId: rumorId,
+        isCurrent: isCurrent,
+      );
+      if (!isCurrent()) return _queuedForDelivery(rumorId);
     }
     return _joinOrStartRecovery(
       'self:$rumorId',
-      () => _recoverSelfWrapLocked(dao: dao, rumorId: rumorId),
+      () => _recoverSelfWrapLocked(
+        dao: dao,
+        rumorId: rumorId,
+        isCurrent: isCurrent,
+      ),
     );
   }
 
   Future<NIP17SendResult> _recoverSelfWrapLocked({
     required OutgoingDmsDao dao,
     required String rumorId,
+    required bool Function() isCurrent,
   }) async {
+    final service = _messageService;
     final row = await dao.getById(rumorId);
+    if (!isCurrent()) return _queuedForDelivery(rumorId);
     if (row == null) {
       throw ArgumentError.value(
         rumorId,
@@ -8506,7 +8687,11 @@ class DmRepository {
       );
     }
 
+    if (!_matchesDeliveryEnvironment(row)) return _queuedForDelivery(rumorId);
     _refuseStoppedDelivery(row, rumorId);
+    if (row.selfWrapStatus == OutgoingWrapStatus.blocked) {
+      return const NIP17SendResult.blocked('Self-wrap blocked');
+    }
 
     // Idempotent re-tap. Reached when a prior recovery attempt's publish
     // already landed: either a concurrent recovery for this rumor, or
@@ -8526,14 +8711,17 @@ class DmRepository {
       final json = jsonDecode(row.rumorEventJson) as Map<String, dynamic>;
       rumor = Event.fromJson(json);
     } on Object catch (e, stackTrace) {
+      // A handoff's rumor and a 1:1 message's carry a DM push ticket, which
+      // a parse error can quote with its label cut off: only the error's
+      // type is kept.
+      final described = '${e.runtimeType}';
       Log.error(
-        'Failed to parse rumor JSON for $rumorId: $e',
+        'Failed to parse rumor JSON for $rumorId: $described',
         category: LogCategory.system,
-        error: e,
         stackTrace: stackTrace,
       );
       _errorReporter?.call(
-        e,
+        StateError('queued rumor JSON parse failed: $described'),
         stackTrace,
         site: DmRepositoryReportableSites.recoverSelfWrapRumorJsonParse,
       );
@@ -8543,7 +8731,7 @@ class DmRepository {
         await dao.markSelfWrapStatus(
           id: rumorId,
           status: OutgoingWrapStatus.failed,
-          lastError: 'rumor JSON parse failed: $e',
+          lastError: 'rumor JSON parse failed: $described',
         );
       } on Object catch (markError, markStack) {
         Log.error(
@@ -8561,48 +8749,58 @@ class DmRepository {
         );
         // Swallow — caller still gets the failure result below.
       }
+      if (!isCurrent()) return _queuedForDelivery(rumorId);
       await _chargeFailedReplay(dao: dao, rumorId: rumorId);
       // Row stays retryable (self-wrap failed) — nudge the sweep.
-      _notifyRetryableWork();
-      return NIP17SendResult.failure('rumor JSON parse failed: $e');
+      if (isCurrent()) _notifyRetryableWork();
+      return NIP17SendResult.failure('rumor JSON parse failed: $described');
     }
 
-    // Session-identity token before the inbox lookup: `ownerPubkey` was checked
-    // against `_userPubkey` above, but an account switch during this await
-    // would otherwise resolve the NEW account's inbox and publish the previous
-    // account's rumor to it. Bail retryable instead — the row stays queued and
-    // the next sweep re-drives it under the right identity.
-    final gen = _resetGeneration;
-    final selfWrapRelays = await _selfWrapTargetRelays();
-    if (_disposed || _resetGeneration != gen) {
-      return const NIP17SendResult.failure(
-        'self-wrap recovery abandoned: account changed mid-flight',
-        retryablePending: true,
-      );
+    final ticketRefusal = await _selfWrapTicketRefusal(row, rumor);
+    NIP17SendResult? refusal() =>
+        isCurrent() ? ticketRefusal?.call() : _queuedForDelivery(rumorId);
+    Future<NIP17SendResult> leaveUnpublished(NIP17SendResult reason) async {
+      if (isCurrent() && reason.blocked) {
+        // The recipient already has the message. Stop only this copy.
+        await dao.markSelfWrapStatus(
+          id: rumorId,
+          status: OutgoingWrapStatus.blocked,
+          lastError: reason.error,
+        );
+      }
+      return reason;
     }
+
+    if (refusal() case final stopped?) return leaveUnpublished(stopped);
+    final selfWrapRelays = await _selfWrapTargetRelays();
+    if (refusal() case final stopped?) return leaveUnpublished(stopped);
 
     // A group member's row replays the batch's one copy, not a copy of its
     // own. Once it lands, the batch's delivered rows go and its waiting rows
     // record it (#10016).
     final batchId = _groupBatchOf(row, rumor);
     final result = batchId == null
-        ? await _messageService!.publishSelfWrap(
+        ? await service!.publishSelfWrap(
+            sessionRefusal: refusal,
             rumorEvent: rumor,
             targetRelays: selfWrapRelays,
           )
         : await _ensureBatchOwnCopy(
+            sessionRefusal: refusal,
             dao: dao,
             row: row,
             sendBatchId: batchId,
             rumor: rumor,
             selfWrapRelays: selfWrapRelays,
           );
-    // No publish ran after the row or session went away. Leave the queue
-    // and its retry budget alone.
-    if (!result.success &&
-        (_ingestSessionEnded(row.ownerPubkey, gen) ||
-            (batchId != null && result.retryablePending))) {
-      return _queuedForDelivery(rumorId);
+    if (!isCurrent()) return _queuedForDelivery(rumorId);
+    if (!result.success) {
+      if (result.blocked) return leaveUnpublished(result);
+      if (refusal() case final stopped?) return leaveUnpublished(stopped);
+      if (result.queuedRumorId != null ||
+          (batchId != null && result.retryablePending)) {
+        return _queuedForDelivery(rumorId);
+      }
     }
 
     if (result.success) {
@@ -8627,6 +8825,7 @@ class DmRepository {
         // self_wrap_status=sent with the published event id so the next
         // recovery sweep short-circuits via the idempotent guard above
         // instead of republishing the self-wrap.
+        if (!isCurrent()) return _queuedForDelivery(rumorId);
         try {
           await dao.markSelfWrapStatus(
             id: rumorId,
@@ -8679,16 +8878,56 @@ class DmRepository {
       }
       // A replay that reached no relay is free and waits for a relay to
       // connect rather than the sweep heartbeat, as a full send does (#8516).
+      if (!isCurrent()) return _queuedForDelivery(rumorId);
       if (!result.reachedNoRelay) {
         await _chargeFailedReplay(dao: dao, rumorId: rumorId);
         // The self-wrap is still missing — nudge the sweep. Manual
         // recoveries (sentPartial Retry) reach here without a sweep pass
         // to reschedule them.
-        _notifyRetryableWork();
+        if (isCurrent()) _notifyRetryableWork();
       }
     }
 
-    return result;
+    return isCurrent() ? result : _queuedForDelivery(rumorId);
+  }
+
+  /// Pins the grant in the original rumor across recovery's signer and relay
+  /// awaits. Hidden handoffs also need an enabled feature and eligible contact.
+  Future<NIP17SendResult? Function()?> _selfWrapTicketRefusal(
+    OutgoingDm row,
+    Event rumor,
+  ) async {
+    final peer = row.recipientPubkey;
+    if (!DmPushTickets.isHandoffQueueRow(row)) return null;
+    const stopped = NIP17SendResult.blocked('Ticket handoff no longer due');
+    final owner = row.ownerPubkey;
+    final ticket = DmPushTickets.ticketIn(rumor);
+    final tickets = _pushTickets;
+    if (tickets == null || ticket == null) return () => stopped;
+    final valid = tickets.captureHandoffValidity(owner, peer);
+    final consent = tickets.captureAttachmentValidity(owner, peer);
+    final enabled = _ticketHandoffsEnabled();
+    bool? due;
+    try {
+      due = enabled == true
+          ? await tickets.handoffStillDue(owner, peer, ticket)
+          : enabled;
+    } on Object {
+      // An unreadable grant stays queued for its owner.
+    }
+    final stillDue = due;
+    return () {
+      final live = _ticketHandoffsEnabled();
+      if (live == false ||
+          tickets.permitsCommittedGrant(owner, peer) == false) {
+        return stopped;
+      }
+      if (live == null || enabled != true || stillDue == null) {
+        return _queuedForDelivery(row.id);
+      }
+      if (!stillDue) return stopped;
+      return valid() && consent() ? null : _queuedForDelivery(row.id);
+    };
   }
 
   /// Re-publish both gift wraps for a stored rumor whose recipient
@@ -8796,10 +9035,14 @@ class DmRepository {
   Future<void> _resetRetryBudget({
     required OutgoingDmsDao dao,
     required String rumorId,
+    bool Function()? isCurrent,
   }) async {
     try {
       final row = await dao.getById(rumorId);
-      if (row != null && row.ownerPubkey == _userPubkey) {
+      if (row != null &&
+          row.ownerPubkey == _userPubkey &&
+          _matchesDeliveryEnvironment(row) &&
+          (isCurrent?.call() ?? true)) {
         await dao.resetRetryCount(rumorId);
       }
     } on Object catch (e) {
@@ -8836,13 +9079,17 @@ class DmRepository {
 
     // Another environment's relays own this row (#10148); leave it queued for
     // the retry service running there.
-    if (_environment != null &&
-        row.environment != null &&
-        row.environment != _environment) {
+    if (!_matchesDeliveryEnvironment(row)) {
       return _queuedForDelivery(rumorId);
     }
 
     _refuseStoppedDelivery(row, rumorId);
+
+    // A hidden ticket handoff, never a message: it has its own delivery,
+    // which writes no message and no conversation.
+    if (DmPushTickets.isHandoffQueueRow(row)) {
+      return _deliverHandoffRow(dao: dao, row: row);
+    }
 
     // Idempotent guard: if a concurrent recovery (or the original
     // send's partial-success path) already promoted the recipient
@@ -8858,10 +9105,12 @@ class DmRepository {
       final json = jsonDecode(row.rumorEventJson) as Map<String, dynamic>;
       rumor = Event.fromJson(json);
     } on Object catch (e, stackTrace) {
+      // A 1:1 message's rumor carries a DM push ticket, which a parse error
+      // can quote with its label cut off: only the error's type is kept.
+      final described = '${e.runtimeType}';
       Log.error(
-        'Failed to parse rumor JSON for $rumorId: $e',
+        'Failed to parse rumor JSON for $rumorId: $described',
         category: LogCategory.system,
-        error: e,
         stackTrace: stackTrace,
       );
       // Mark both wraps failed with the parse error so the row stays
@@ -8870,10 +9119,10 @@ class DmRepository {
       await _finalizeAfterRecipientFailure(
         outgoingDao: dao,
         rumorId: rumorId,
-        errorMessage: 'rumor JSON parse failed: $e',
+        errorMessage: 'rumor JSON parse failed: $described',
       );
       await _chargeFailedReplay(dao: dao, rumorId: rumorId);
-      return NIP17SendResult.failure('rumor JSON parse failed: $e');
+      return NIP17SendResult.failure('rumor JSON parse failed: $described');
     }
 
     // Re-resolve the recipient's kind-10050 DM inbox at retry time (10050 is
@@ -8964,6 +9213,7 @@ class DmRepository {
     } else {
       Event? prebuiltOwnCopy;
       final publishResult = await _sendRumorWithTimeout(
+        generation: generation,
         rumor: rumor,
         recipientPubkey: row.recipientPubkey,
         targetRelays: inbox.relays,
@@ -8976,6 +9226,8 @@ class DmRepository {
             ? null
             : (wrap) => prebuiltOwnCopy ??= wrap,
         recipientWrap: _storedUnconfirmedWrap(row),
+        recipientWrapNotifyRequest: await _storedNotifyRequest(owner, row),
+        notifyOutgoingId: rumorId,
         publishRefusal: _beforeSharePublish(
           isVideoShare: isVideoShare,
           recipient: row.recipientPubkey,
@@ -8995,6 +9247,7 @@ class DmRepository {
       // `dao` is non-null here (guarded above), so unlike `sendMessage` there
       // is always a row to preserve.
       final delivered = await _holdFallbackPoolDelivery(
+        owner: owner,
         outgoingDao: dao,
         rowId: rumorId,
         rowStatus: row.recipientWrapStatus,
@@ -9198,6 +9451,7 @@ class DmRepository {
             outgoingDao: dao,
             rumorId: rumorId,
             result: finalized,
+            owner: owner,
           );
           // Throwing rolls the finalize back so the old account's row stays
           // queued for its own session.
@@ -9228,6 +9482,7 @@ class DmRepository {
             '${row.conversationId}',
             category: LogCategory.system,
           );
+          _settleNotifyDetached(owner, finalized.messageEventId);
         }
 
         // The original send fires the kind-4 copy only after its own persist,
@@ -9884,11 +10139,16 @@ class DmRepository {
   /// so both call sites agree on the partial-vs-full delivery
   /// bookkeeping. The caller is responsible for invoking this inside
   /// the same transaction that persists the local message row.
+  ///
+  /// Marks the alert request of the delivered wrap delivered first, so a
+  /// rollback of that transaction takes it back too.
   Future<void> _finalizeAfterRecipientSuccess({
     required OutgoingDmsDao outgoingDao,
     required String rumorId,
     required NIP17SendResult result,
+    required String owner,
   }) async {
+    await _markNotifyDelivered(owner, result.messageEventId);
     if (result.selfWrapPublished == true) {
       await outgoingDao.deleteById(rumorId);
     } else {
@@ -9925,6 +10185,7 @@ class DmRepository {
     required Event rumor,
     required List<String>? selfWrapRelays,
     Event? prebuiltSelfWrap,
+    NIP17SendResult? Function()? sessionRefusal,
     bool deliveredHere = false,
   }) {
     if (row.selfWrapStatus == OutgoingWrapStatus.sent) {
@@ -9938,6 +10199,7 @@ class DmRepository {
       rumor: rumor,
       selfWrapRelays: selfWrapRelays,
       generation: _resetGeneration,
+      sessionRefusal: sessionRefusal,
       prebuiltSelfWrap: prebuiltSelfWrap,
       callerRowId: row.id,
       deliveredHere: deliveredHere,
@@ -9964,9 +10226,15 @@ class DmRepository {
     required List<String>? selfWrapRelays,
     required int generation,
     Event? prebuiltSelfWrap,
+    NIP17SendResult? Function()? sessionRefusal,
     String? callerRowId,
     bool deliveredHere = false,
   }) {
+    final service = _messageService;
+    bool ended() => _ingestSessionEnded(ownerPubkey, generation);
+    NIP17SendResult? refusal() => ended()
+        ? _queuedForDelivery(callerRowId ?? rumor.id)
+        : sessionRefusal?.call();
     return _joinOrStartRecovery('self-batch:$sendBatchId', () async {
       Future<List<OutgoingDm>?> readRows() => _batchRows(
         dao: dao,
@@ -9976,9 +10244,7 @@ class DmRepository {
         rumorId: rumor.id,
       );
       final rows = await readRows();
-      if (_ingestSessionEnded(ownerPubkey, generation)) {
-        return _queuedForDelivery(callerRowId ?? rumor.id);
-      }
+      if (refusal() case final stopped?) return stopped;
       if (rows != null) {
         // The original send, or a sibling's retry while this one was on the
         // wire, may already have recorded the copy on the caller's row and
@@ -10003,11 +10269,13 @@ class DmRepository {
           }
         }
       }
-      final published = await _messageService!.publishSelfWrap(
+      final published = await service!.publishSelfWrap(
+        sessionRefusal: refusal,
         rumorEvent: rumor,
         targetRelays: selfWrapRelays,
         prebuiltSelfWrap: prebuiltSelfWrap,
       );
+      if (ended()) return _queuedForDelivery(callerRowId ?? rumor.id);
       if (!published.success) return published;
       _publishedBatchOwnCopies.add(sendBatchId);
       try {
@@ -10016,6 +10284,7 @@ class DmRepository {
           // Any delivered row can go directly, without ever being sent/sent.
           final liveRows = await readRows();
           for (final row in liveRows ?? const <OutgoingDm>[]) {
+            if (ended()) return;
             if (row.recipientWrapStatus == OutgoingWrapStatus.sent) {
               await dao.deleteById(row.id);
             } else {
@@ -10036,7 +10305,7 @@ class DmRepository {
           category: LogCategory.system,
         );
       }
-      return published;
+      return ended() ? _queuedForDelivery(callerRowId ?? rumor.id) : published;
     });
   }
 
@@ -10227,6 +10496,8 @@ class DmRepository {
     required String rumorId,
     required NIP17SendResult result,
   }) async {
+    // A blocked send is never delivered, so its alert request goes.
+    await _discardKeptNotify(rumorId);
     try {
       if (result.blockedDisposition == NIP17BlockedSendDisposition.retain) {
         await outgoingDao.markRecipientBlocked(
@@ -10305,6 +10576,9 @@ class DmRepository {
   /// again and a relay that stored it confirms it rather than storing a
   /// second one (#8441). Non-rethrowing: losing the wrap only means the next
   /// attempt builds a new one.
+  ///
+  /// The wrap's alert request, when it has one, was stored by
+  /// [_sendRumorWithTimeout] beside it.
   Future<void> _keepUnconfirmedWrap({
     required OutgoingDmsDao outgoingDao,
     required String rumorId,
@@ -10338,6 +10612,8 @@ class DmRepository {
     required OutgoingDmsDao outgoingDao,
     required String rumorId,
   }) async {
+    // A wrap refused for good is never delivered, so its alert request goes.
+    await _discardKeptNotify(rumorId);
     try {
       await outgoingDao.clearUnconfirmedRecipientWrap(rumorId);
     } on Object catch (e, stackTrace) {
@@ -10365,6 +10641,7 @@ class DmRepository {
   /// row's recovery key, so a sweep that recovers the row next sees it.
   /// Non-rethrowing: without the record the next retry republishes, as before.
   Future<NIP17SendResult> _holdFallbackPoolDelivery({
+    required String owner,
     required OutgoingDmsDao outgoingDao,
     required String rowId,
     required OutgoingWrapStatus rowStatus,
@@ -10376,6 +10653,9 @@ class DmRepository {
         ? published.messageEventId
         : null;
     if (poolWrapId == null) return result;
+    // A held wrap is not delivery, and settling it later is not a fresh `OK`
+    // from the Divine relay, so it never asks for an alert.
+    await _discardNotify(owner, poolWrapId);
     try {
       await outgoingDao.markRecipientWrapStatus(
         id: rowId,
@@ -10577,6 +10857,7 @@ class DmRepository {
   /// whose members share one copy (#10016). [withholdSelfWrap] wins when both
   /// are set.
   Future<NIP17SendResult> _sendRumorWithTimeout({
+    required int generation,
     required Event rumor,
     required String recipientPubkey,
     List<String>? targetRelays,
@@ -10585,10 +10866,107 @@ class DmRepository {
     bool withholdSelfWrap = false,
     void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
     Event? recipientWrap,
-    NIP17SendResult? Function()? publishRefusal,
+    DmNotifyRequest? recipientWrapNotifyRequest,
+    String? notifyOutgoingId,
+    NIP17SendResult? Function()? handoffRefusal,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
+  }) async {
+    final owner = rumor.pubkey;
+    NIP17SendResult? sessionRefusal() {
+      if (!_sendSessionEnded(owner, generation)) return handoffRefusal?.call();
+      return notifyOutgoingId == null
+          ? const NIP17SendResult.failure('Account changed during send')
+          : _queuedForDelivery(notifyOutgoingId);
+    }
+
+    final beforeLookup = sessionRefusal();
+    if (beforeLookup != null) return beforeLookup;
+    final service = _messageService!;
+    // No ticket read unless an alert can follow, so a send with alerts off
+    // runs exactly as it did before they existed.
+    final grant = await _issuedTicketGuard(rumor, recipientPubkey);
+    if (sessionRefusal() case final ended?) return ended;
+    if (grant?.refusal() case final refused?) return refused;
+    bool canNotify() =>
+        (grant?.canNotify() ?? true) &&
+        _alertsApply(rumor.kind, owner, recipientPubkey);
+    final alerts = canNotify();
+    final spec = alerts
+        ? await _recipientNotifySpec(owner, recipientPubkey)
+        : null;
+    final afterLookup = sessionRefusal();
+    if (afterLookup != null) return afterLookup;
+    DmNotifyRequest? armed;
+    int? ackWatchUntil;
+    NIP17SendResult? finished;
+    try {
+      final result = await _sendRumorBounded(
+        service: service,
+        sessionRefusal: sessionRefusal,
+        grantRefusal: grant?.refusal,
+        rumor: rumor,
+        recipientPubkey: recipientPubkey,
+        targetRelays: targetRelays,
+        selfWrapTargetRelays: selfWrapTargetRelays,
+        awaitRecipientOk: awaitRecipientOk,
+        withholdSelfWrap: withholdSelfWrap,
+        onSelfWrapDue: onSelfWrapDue,
+        recipientWrap: recipientWrap,
+        publishRefusal: publishRefusal,
+        canNotify: alerts ? canNotify : null,
+        recipientNotify: spec,
+        recipientWrapNotifyRequest: alerts ? recipientWrapNotifyRequest : null,
+        notifyRelayUrl: alerts ? _notify?.relayUrl : null,
+        onRecipientNotify: alerts
+            ? (request, divineAck) {
+                armed = request;
+                ackWatchUntil = _armNotify(owner, request.wrapId, divineAck);
+              }
+            : null,
+      );
+      finished = sessionRefusal() ?? result;
+    } finally {
+      final request = armed;
+      if (request != null) {
+        await _keepNotifyRequest(
+          owner,
+          notifyOutgoingId,
+          request,
+          finished,
+          ackWatchUntil: ackWatchUntil,
+          // A send with no queue row is never retried, so only a delivered
+          // wrap's request is worth keeping.
+          keepUnconfirmed: notifyOutgoingId != null,
+        );
+      }
+    }
+    return sessionRefusal() ?? finished;
+  }
+
+  Future<NIP17SendResult> _sendRumorBounded({
+    required NIP17MessageService service,
+    required NIP17SendResult? Function() sessionRefusal,
+    required NIP17SendResult? Function()? grantRefusal,
+    required Event rumor,
+    required String recipientPubkey,
+    required List<String>? targetRelays,
+    required List<String>? selfWrapTargetRelays,
+    required bool awaitRecipientOk,
+    required bool withholdSelfWrap,
+    required void Function(Event? prebuiltSelfWrap)? onSelfWrapDue,
+    required Event? recipientWrap,
+    required FutureOr<NIP17SendResult?> Function()? publishRefusal,
+    required bool Function()? canNotify,
+    required DmNotifySpec? recipientNotify,
+    required DmNotifyRequest? recipientWrapNotifyRequest,
+    required String? notifyRelayUrl,
+    required void Function(DmNotifyRequest request, Future<bool> divineAck)?
+    onRecipientNotify,
   }) {
-    return _messageService!
+    return service
         .sendRumor(
+          sessionRefusal: sessionRefusal,
+          grantRefusal: grantRefusal,
           rumorEvent: rumor,
           recipientPubkey: recipientPubkey,
           targetRelays: targetRelays,
@@ -10596,6 +10974,11 @@ class DmRepository {
           awaitRecipientOk: awaitRecipientOk,
           recipientWrap: recipientWrap,
           publishRefusal: publishRefusal,
+          canNotify: canNotify,
+          recipientNotify: recipientNotify,
+          recipientWrapNotifyRequest: recipientWrapNotifyRequest,
+          notifyRelayUrl: notifyRelayUrl,
+          onRecipientNotify: onRecipientNotify,
           // A soft-unconfirmed message send must NOT publish the self-wrap:
           // the durable queue replays the full send until the recipient wrap
           // confirms (publishing both wraps then), while a soft self-wrap
@@ -11129,6 +11512,7 @@ class DmRepository {
         final held =
             outgoingDao != null && inbox?.state == DmInboxResolution.unreadable;
         final published = await _sendRumorWithTimeout(
+          generation: generation,
           rumor: groupRumor,
           recipientPubkey: pubkey,
           targetRelays: inbox?.relays,
@@ -11138,6 +11522,7 @@ class DmRepository {
           // Each member's send used to publish its own, N - 1 copies of one
           // rumor; the batch publishes one below (#10016).
           onSelfWrapDue: (wrap) => prebuiltOwnCopy ??= wrap,
+          notifyOutgoingId: outgoingDao == null ? null : queueIds[i],
         );
         // Kept on the row so a recovery after the app is killed sends this
         // same wrap again instead of building a second one (#8441).
@@ -11165,6 +11550,7 @@ class DmRepository {
         // (#10012).
         if (outgoingDao == null || inbox == null) return published;
         return _holdFallbackPoolDelivery(
+          owner: owner,
           outgoingDao: outgoingDao,
           rowId: queueIds[i],
           rowStatus: OutgoingWrapStatus.pending,
@@ -11249,6 +11635,9 @@ class DmRepository {
       ];
 
       var deliveredAfterDelete = false;
+      // Members whose delivery this transaction recorded, alerted after it
+      // commits.
+      final alertIndexes = <int>[];
       await _conversationsDao.runInTransaction(() async {
         if (_disposed || _resetGeneration != generation) return;
         // A Leave that landed after the rejoin above found nothing to rejoin,
@@ -11374,11 +11763,20 @@ class DmRepository {
               outgoingDao: outgoingDao,
               rumorId: queueIds[i],
               result: results[i],
+              owner: owner,
             );
             results[i] = _stampQueuedRow(results[i], queueIds[i]);
           }
+        } else {
+          for (final i in liveSuccessIndexes) {
+            await _markNotifyDelivered(owner, results[i].messageEventId);
+          }
         }
+        alertIndexes.addAll(liveSuccessIndexes);
       });
+      for (final i in alertIndexes) {
+        _settleNotifyDetached(owner, results[i].messageEventId);
+      }
       // A delete took the batch while a member's publish was on the wire.
       if (deliveredAfterDelete && !batchHasOwnCopy && outgoingDao != null) {
         await _restoreOwnCopyRow(
@@ -12387,13 +12785,26 @@ class DmRepository {
   /// [createdAt] is the rumor's `created_at`, the time now when omitted.
   /// [onRumorCreatedAt] receives the `created_at` the rumor is built with,
   /// before it is published, and is not called when no rumor is built. A
-  /// caller retrying the same file passes that value back as [createdAt], so
-  /// the retry keeps the first attempt's rumor id even when that attempt
-  /// threw (A′ in `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  /// caller retrying the same file passes that value back as [createdAt].
+  /// Preserve [rumor] too when ticket tags may change, so the retry keeps the
+  /// first attempt's rumor id even when that attempt threw (A′ in
+  /// `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  ///
+  /// [onRumorCreated] reports the complete initial rumor before publication.
+  /// Retain it beside the upload and pass it as [rumor] on a retry: its ticket
+  /// tags and timestamp stay identical even after consent or tickets change.
+  /// A retained rumor must match this account, recipient and file metadata.
+  ///
+  /// If this repository stops or changes account before the file is
+  /// published, nothing is published and the result is a failure. If it stops
+  /// after the publish, nothing is stored locally and the result is the
+  /// publish's own, unless no self-copy was published to bring the message
+  /// back: then it is a failure, so a retry stores the file.
   ///
   /// Throws [StateError] if the repository has not been initialized.
-  /// Throws [ArgumentError] if [recipientPubkey] is invalid or required
-  /// metadata is missing.
+  /// Throws [ArgumentError] if [recipientPubkey] is invalid, [fileUrl] is
+  /// empty, or a retained [rumor] does not match this account, recipient,
+  /// file and [createdAt].
   @useResult
   Future<NIP17SendResult> sendFileMessage({
     required String recipientPubkey,
@@ -12403,11 +12814,20 @@ class DmRepository {
     List<List<String>> extraTags = const [],
     int? createdAt,
     void Function(int createdAt)? onRumorCreatedAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
   }) async {
     _assertInitialized();
     validatePubkey(recipientPubkey);
+    final owner = _userPubkey;
+    final generation = _resetGeneration;
+    final service = _messageService!;
+    bool ended() => _ingestSessionEnded(owner, generation);
+    const accountChanged = NIP17SendResult.failure(
+      'The account changed before the file message was sent',
+    );
     // Keyed `[me, me]` like a text note to self (see [_prepareSend]).
-    final recipient = _isSelf(recipientPubkey) ? _userPubkey : recipientPubkey;
+    final recipient = _isSelf(recipientPubkey) ? owner : recipientPubkey;
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
     }
@@ -12436,6 +12856,39 @@ class DmRepository {
       if (replyToId != null) ['e', replyToId],
       ...extraTags,
     ];
+    if (rumor != null) {
+      // Only the original ticket may differ from today's state. The caller's
+      // retained upload must still describe this account, recipient and file.
+      final expectedTags = [
+        ['p', recipient],
+        ...additionalTags,
+      ];
+      List<List<String>> withoutTickets(List<List<String>> tags) => [
+        for (final tag in tags)
+          if (tag.isEmpty || tag.first != DmPushTickets.tag) tag,
+      ];
+      final canonical = Event(
+        owner,
+        EventKind.fileMessage,
+        rumor.tags,
+        fileUrl,
+        createdAt: rumor.createdAt,
+      );
+      if (rumor.pubkey != owner ||
+          rumor.kind != EventKind.fileMessage ||
+          rumor.content != fileUrl ||
+          canonical.id != rumor.id ||
+          rumor.tags.isEmpty ||
+          jsonEncode(rumor.tags.first) != jsonEncode(['p', recipient]) ||
+          (createdAt != null && createdAt != rumor.createdAt) ||
+          jsonEncode(withoutTickets(rumor.tags)) !=
+              jsonEncode(withoutTickets(expectedTags))) {
+        throw ArgumentError('The retained rumor does not match this file send');
+      }
+      additionalTags
+        ..clear()
+        ..addAll(rumor.tags.skip(1).map(List<String>.of));
+    }
 
     // Routed like a text message: to the recipient's kind-10050 inbox, the
     // default pool only when they advertise none, and confirmed by a relay
@@ -12449,73 +12902,177 @@ class DmRepository {
       resolveDmInboxRelaysDetailed(recipient),
       _selfWrapTargetRelays(),
     ).wait;
+    if (ended()) return accountChanged;
     if (inbox.state == DmInboxResolution.unreadable) {
       return const NIP17SendResult.failure(
         'Recipient DM inbox unreadable; file message not published',
       );
     }
 
-    final rumorCreatedAt = createdAt ?? DmClock.now().nowSeconds;
-    onRumorCreatedAt?.call(rumorCreatedAt);
-    final result = await _messageService!.sendPrivateMessage(
-      recipientPubkey: recipient,
-      content: fileUrl,
-      eventKind: EventKind.fileMessage,
-      additionalTags: additionalTags,
+    final rumorCreatedAt =
+        rumor?.createdAt ?? createdAt ?? DmClock.now().nowSeconds;
+    _DmIssuedTicketGuard? grant;
+    bool canNotify() =>
+        (grant?.canNotify() ?? true) &&
+        _alertsApply(EventKind.fileMessage, owner, recipientPubkey);
+    final alerts = canNotify();
+    final recipientNotify = alerts
+        ? await _recipientNotifySpec(owner, recipientPubkey)
+        : null;
+    if (ended()) return accountChanged;
+    if (rumor == null && _pushTickets != null) {
+      final ticket = await _pushTicketFor(owner, recipientPubkey, generation);
+      if (ended()) return accountChanged;
+      if (ticket != null && ticket.valid()) {
+        additionalTags.add(_pushTickets.ticketTag(ticket.ticket));
+      }
+    }
+    final originalRumor = Event(
+      owner,
+      EventKind.fileMessage,
+      [
+        ['p', recipient],
+        ...additionalTags.map(List<String>.of),
+      ],
+      fileUrl,
       createdAt: rumorCreatedAt,
-      targetRelays: inbox.relays,
-      selfWrapTargetRelays: selfWrapRelays,
-      awaitRecipientOk: true,
-      selfWrapOnSoftUnconfirmed: false,
     );
+    onRumorCreated?.call(originalRumor);
+    if (ended()) return accountChanged;
+    onRumorCreatedAt?.call(rumorCreatedAt);
+    if (ended()) return accountChanged;
+    grant = await _issuedTicketGuard(originalRumor, recipient);
+    if (ended()) return accountChanged;
+    if (grant?.refusal() case final refused?) return refused;
+    DmNotifyRequest? armed;
+    int? ackWatchUntil;
+    NIP17SendResult? kept;
+    final NIP17SendResult result;
+    try {
+      result = await service.sendPrivateMessage(
+        recipientPubkey: recipient,
+        content: fileUrl,
+        eventKind: EventKind.fileMessage,
+        additionalTags: additionalTags,
+        createdAt: rumorCreatedAt,
+        targetRelays: inbox.relays,
+        selfWrapTargetRelays: selfWrapRelays,
+        awaitRecipientOk: true,
+        selfWrapOnSoftUnconfirmed: false,
+        sessionRefusal: () => ended() ? accountChanged : null,
+        grantRefusal: grant?.refusal,
+        canNotify: alerts ? canNotify : null,
+        publishRefusal: () => ended() ? accountChanged : null,
+        recipientNotify: recipientNotify,
+        notifyRelayUrl: alerts ? _notify?.relayUrl : null,
+        onRecipientNotify: alerts
+            ? (request, divineAck) {
+                if (ended()) return;
+                armed = request;
+                ackWatchUntil = _armNotify(owner, request.wrapId, divineAck);
+              }
+            : null,
+      );
+      // Only a session still here records the delivery a request waits for.
+      if (!ended()) kept = result;
+    } finally {
+      // Decided even when the send threw or the session ended. A file send
+      // has no queue to retry it, so only a delivered wrap's request is
+      // worth keeping.
+      final request = armed;
+      if (request != null) {
+        await _keepNotifyRequest(
+          owner,
+          null,
+          request,
+          kept,
+          ackWatchUntil: ackWatchUntil,
+          keepUnconfirmed: false,
+        );
+      }
+    }
+    // The file is on the relays now. A stop of this repository for the same
+    // account still skips the local copy, which a published self-copy brings
+    // back, so the delivery is reported rather than a failure its sender would
+    // resend. Without a self-copy the failure stays: its retry stores the file.
+    NIP17SendResult endedAfterPublish() {
+      if (_userPubkey != owner) return accountChanged;
+      return result.success && result.selfWrapPublished != true
+          ? accountChanged
+          : result;
+    }
 
+    // No queue row resumes a file send's request, so one kept for a delivery
+    // that was never recorded would never be sent.
+    Future<NIP17SendResult> endedBeforeDelivery() async {
+      if (kept != null) await _discardNotify(owner, armed?.wrapId);
+      return endedAfterPublish();
+    }
+
+    if (ended()) return endedBeforeDelivery();
     if (result.success) {
-      final participants = [_userPubkey, recipient]..sort();
+      final participants = [owner, recipient]..sort();
       final conversationId = computeConversationId(participants);
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-      // Persist message + conversation atomically.
-      await _conversationsDao.runInTransaction(() async {
-        await _directMessagesDao.insertMessage(
-          id: result.rumorEventId!,
-          conversationId: conversationId,
-          senderPubkey: _userPubkey,
-          content: fileUrl,
-          createdAt: now,
-          giftWrapId: result.messageEventId!,
-          messageKind: EventKind.fileMessage,
-          replyToId: replyToId,
-          fileType: fileMetadata.fileType,
-          encryptionAlgorithm: fileMetadata.encryptionAlgorithm,
-          decryptionKey: fileMetadata.decryptionKey,
-          decryptionNonce: fileMetadata.decryptionNonce,
-          fileHash: fileMetadata.fileHash,
-          originalFileHash: fileMetadata.originalFileHash,
-          fileSize: fileMetadata.fileSize,
-          dimensions: fileMetadata.dimensions,
-          blurhash: fileMetadata.blurhash,
-          thumbnailUrl: fileMetadata.thumbnailUrl,
-          tagsJson: jsonEncode(additionalTags),
-          ownerPubkey: _userPubkey,
-        );
+      // Roll back if the session ends while any persistence step is held.
+      void requireCurrentSession() {
+        if (ended()) throw const _FileSendSessionEnded();
+      }
 
-        final existingFile = await _conversationsDao.getConversation(
-          conversationId,
-          ownerPubkey: _userPubkey,
-        );
-        await _upsertSentConversationAndMarkRead(
-          id: conversationId,
-          participantPubkeys: jsonEncode(participants),
-          isGroup: false,
-          createdAt: existingFile?.createdAt ?? now,
-          lastMessageId: result.rumorEventId,
-          lastMessageContent: _filePreviewText(fileMetadata.fileType),
-          lastMessageTimestamp: now,
-          lastMessageSenderPubkey: _userPubkey,
-          ownerPubkey: _userPubkey,
-          dmProtocol: existingFile?.dmProtocol,
-        );
-      });
+      try {
+        await _conversationsDao.runInTransaction(() async {
+          requireCurrentSession();
+          await _directMessagesDao.insertMessage(
+            id: result.rumorEventId!,
+            conversationId: conversationId,
+            senderPubkey: owner,
+            content: fileUrl,
+            createdAt: now,
+            giftWrapId: result.messageEventId!,
+            messageKind: EventKind.fileMessage,
+            replyToId: replyToId,
+            fileType: fileMetadata.fileType,
+            encryptionAlgorithm: fileMetadata.encryptionAlgorithm,
+            decryptionKey: fileMetadata.decryptionKey,
+            decryptionNonce: fileMetadata.decryptionNonce,
+            fileHash: fileMetadata.fileHash,
+            originalFileHash: fileMetadata.originalFileHash,
+            fileSize: fileMetadata.fileSize,
+            dimensions: fileMetadata.dimensions,
+            blurhash: fileMetadata.blurhash,
+            thumbnailUrl: fileMetadata.thumbnailUrl,
+            tagsJson: jsonEncode(additionalTags),
+            ownerPubkey: owner,
+          );
+
+          requireCurrentSession();
+          final existingFile = await _conversationsDao.getConversation(
+            conversationId,
+            ownerPubkey: owner,
+          );
+          requireCurrentSession();
+          await _upsertSentConversationAndMarkRead(
+            id: conversationId,
+            participantPubkeys: jsonEncode(participants),
+            isGroup: false,
+            createdAt: existingFile?.createdAt ?? now,
+            lastMessageId: result.rumorEventId,
+            lastMessageContent: _filePreviewText(fileMetadata.fileType),
+            lastMessageTimestamp: now,
+            lastMessageSenderPubkey: owner,
+            ownerPubkey: owner,
+            dmProtocol: existingFile?.dmProtocol,
+          );
+          requireCurrentSession();
+          await _markNotifyDelivered(owner, result.messageEventId);
+          requireCurrentSession();
+        });
+      } on _FileSendSessionEnded {
+        return endedBeforeDelivery();
+      }
+      if (ended()) return endedAfterPublish();
+      _settleNotifyDetached(owner, result.messageEventId);
     }
 
     return result;
@@ -12655,7 +13212,7 @@ class DmRepository {
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
               'e' => tag[1] == replyToId,
-              _sendBatchTagKey => true,
+              _sendBatchTagKey || DmPushTickets.tag => true,
               _ => false,
             },
       );
@@ -12677,7 +13234,7 @@ class DmRepository {
             tag.length >= 2 &&
             switch (tag.first) {
               'p' => tag[1] == recipientPubkey,
-              'q' || _sendBatchTagKey => true,
+              'q' || _sendBatchTagKey || DmPushTickets.tag => true,
               _ => false,
             },
       );
@@ -13845,12 +14402,1234 @@ class DmRepository {
     );
   }
 
-  bool _hasReadMarkerDTag(Event rumor) {
+  bool _hasDTag(Event rumor, String value) {
     for (final tag in rumor.tags) {
-      if (tag.length >= 2 && tag[0] == 'd') return tag[1] == _readMarkerDTag;
+      if (tag.length >= 2 && tag[0] == 'd') return tag[1] == value;
     }
     return false;
   }
+
+  /// Logs a failure of push-ticket work by [message], its type and its stack
+  /// trace, never its text: a database error quotes the values it bound, a
+  /// ticket among them. A programming error is also reported at [site] as a
+  /// stand-in naming only that site and its type.
+  void _logTicketFailure(
+    String message,
+    Object error,
+    StackTrace stackTrace, {
+    required String site,
+  }) {
+    Log.warning(
+      '$message: ${error.runtimeType}',
+      category: LogCategory.system,
+      stackTrace: stackTrace,
+    );
+    if (error is StateError || error is TypeError || error is RangeError) {
+      _errorReporter?.call(
+        StateError('DM push ticket work failed at $site: ${error.runtimeType}'),
+        stackTrace,
+        site: site,
+      );
+    }
+  }
+
+  /// Checks the grant already inside a committed ordinary rumor. Retrying a
+  /// signed or queued identity never changes its tags. A soft opt-out stops
+  /// new proofs. A hard refusal stops the tagged send itself.
+  Future<_DmIssuedTicketGuard?> _issuedTicketGuard(
+    Event rumor,
+    String recipient,
+  ) async {
+    if (!dmNotifyAppliesToKind(rumor.kind)) return null;
+    final tags = rumor.tags.where(
+      (t) => t.isNotEmpty && t.first == DmPushTickets.tag,
+    );
+    if (tags.isEmpty) return null;
+    const blocked = NIP17SendResult.blocked(
+      'Message can no longer be sent',
+      disposition: NIP17BlockedSendDisposition.retain,
+    );
+    final tickets = _pushTickets;
+    if (tickets == null || tags.length != 1) {
+      return (refusal: () => blocked, canNotify: () => false);
+    }
+    final owner = rumor.pubkey.toLowerCase();
+    final peer = recipient.toLowerCase();
+    final current = tickets.captureGrantValidity();
+    final consent = tickets.captureAttachmentValidity(owner, peer);
+    bool? active;
+    var mayNotify = false;
+    try {
+      active = await tickets.ownsActiveGrant(owner, peer, tags.single);
+      if (active && _alertsApply(rumor.kind, owner, peer)) {
+        mayNotify = await tickets.mayIssueTo(owner, peer);
+      }
+    } on Object {
+      // A failed ticket read cannot authorize a disclosure.
+    }
+    NIP17SendResult? refusal() {
+      final permitted = tickets.permitsCommittedGrant(owner, peer);
+      if (permitted == false) return blocked;
+      if (!current() || permitted == null || active == null) {
+        return const NIP17SendResult.failure(
+          'DM ticket eligibility is pending',
+          retryablePending: true,
+        );
+      }
+      return active ? null : blocked;
+    }
+
+    return (refusal: refusal, canNotify: () => mayNotify && consent());
+  }
+
+  /// The push ticket [owner] gives [recipient], or `null` without a ticket
+  /// store. A failure costs the ticket, never the message.
+  Future<({String ticket, bool Function() valid})?> _pushTicketFor(
+    String owner,
+    String recipient,
+    int generation,
+  ) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return null;
+    try {
+      final ticket = await tickets.ticketFor(owner, recipient);
+      if (ticket == null || _sendSessionEnded(owner, generation)) return null;
+      final valid = tickets.captureAttachmentValidity(owner, recipient);
+      if (!await tickets.ownsActiveGrant(
+            owner,
+            recipient,
+            tickets.ticketTag(ticket),
+          ) ||
+          !await tickets.mayIssueTo(owner, recipient)) {
+        return null;
+      }
+      return (ticket: ticket, valid: valid);
+    } on Object catch (e, stackTrace) {
+      _logTicketFailure(
+        'Could not issue a DM push ticket for '
+        '${pubkeyForLogs(recipient)}; sending without one',
+        e,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketIssueUnexpectedFailure,
+      );
+      return null;
+    }
+  }
+
+  /// Whether a send of a rumor of [kind] from [owner] to [recipientPubkey] may
+  /// ask for an alert: a message or file to someone else, while alerts are
+  /// wired and on. The app's switch is also off for a protected minor.
+  bool _alertsApply(int kind, String owner, String recipientPubkey) {
+    final notify = _notify;
+    return notify != null &&
+        _pushTickets != null &&
+        _notifyRequests != null &&
+        dmNotifyAppliesToKind(kind) &&
+        owner.isNotEmpty &&
+        recipientPubkey.toLowerCase() != owner.toLowerCase() &&
+        notify.status() == DmNotifyStatus.enabled;
+  }
+
+  /// The notify request to sign for the wrap to [recipient]: one only when
+  /// [recipient] gave [owner] a ticket. A failed read costs the alert, never
+  /// the message.
+  Future<DmNotifySpec?> _recipientNotifySpec(
+    String owner,
+    String recipient,
+  ) async {
+    final notify = _notify;
+    final tickets = _pushTickets;
+    if (notify == null || tickets == null) return null;
+    try {
+      final ticket = await tickets.receivedForNotify(
+        owner,
+        recipient,
+        notify.url,
+      );
+      if (ticket == null || notify.status() != DmNotifyStatus.enabled) {
+        return null;
+      }
+      return DmNotifySpec(
+        url: notify.url.toString(),
+        recipientPubkey: recipient,
+        ticket: ticket,
+      );
+    } on Object catch (e, stackTrace) {
+      _logTicketFailure(
+        'Could not read a DM push ticket; no alert for this message',
+        e,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketReadUnexpectedFailure,
+      );
+      return null;
+    }
+  }
+
+  /// The alert request kept with [row]'s unconfirmed wrap, or `null`.
+  ///
+  /// Sent as it is with that wrap, whatever ticket is stored now: the proof
+  /// signed exactly these bytes.
+  Future<DmNotifyRequest?> _storedNotifyRequest(
+    String owner,
+    OutgoingDm row,
+  ) async {
+    final dao = _notifyRequests;
+    final notify = _notify;
+    final wrap = _storedUnconfirmedWrap(row);
+    if (dao == null || notify == null || wrap == null || !_notifyRowsMayExist) {
+      return null;
+    }
+    final stored = await _guardNotifyStore(() => dao.find(owner, wrap.id));
+    if (stored == null) return null;
+    final request = DmNotifyRequest.stored(
+      wrapId: stored.wrapId,
+      body: stored.requestBody,
+      proofJson: stored.proofJson,
+    );
+    return request != null &&
+            request.belongsTo(wrap) &&
+            request.authorizesUrl(notify.url)
+        ? request
+        : null;
+  }
+
+  /// Stores [request] once its wrap reached a relay: delivered by [result], or
+  /// kept for a retry as its unconfirmed wrap when [keepUnconfirmed]. A wrap
+  /// that went nowhere, or a send that threw or whose session ended ([result]
+  /// `null`), needs no request. Either way the send's decision is made, so an
+  /// ACK or a miss remembered for a request that is not stored is forgotten.
+  Future<void> _keepNotifyRequest(
+    String owner,
+    String? outgoingId,
+    DmNotifyRequest request,
+    NIP17SendResult? result, {
+    required int? ackWatchUntil,
+    required bool keepUnconfirmed,
+  }) async {
+    final wrapId = request.wrapId;
+    final reached = switch (result) {
+      NIP17SendSuccess(:final messageEventId) => messageEventId == wrapId,
+      NIP17SendFailure(:final unconfirmedRecipientWrap) =>
+        keepUnconfirmed && unconfirmedRecipientWrap?.id == wrapId,
+      null => false,
+    };
+    final dao = _notifyRequests;
+    try {
+      if (!reached || dao == null) {
+        if (!_undecided(wrapId, afterThis: true)) {
+          _ackedNotifyWraps.remove(wrapId);
+        }
+        return;
+      }
+      _notifyRowsMayExist = true;
+      await _guardNotifyStore(
+        () => dao.keep(
+          ownerPubkey: owner,
+          wrapId: wrapId,
+          outgoingId: outgoingId,
+          requestBody: request.body,
+          proofJson: request.proofJson,
+          expiresAt: request.expiresAt,
+          acked: _ackedNotifyWraps.remove(wrapId),
+          ackWatchUntil: ackWatchUntil,
+        ),
+      );
+    } finally {
+      _decrement(_undecidedNotifyStores, wrapId);
+    }
+  }
+
+  /// Whether a send other than the calling one (with [afterThis]) still has
+  /// [wrapId]'s request undecided.
+  bool _undecided(String wrapId, {bool afterThis = false}) =>
+      (_undecidedNotifyStores[wrapId] ?? 0) > (afterThis ? 1 : 0);
+
+  static void _increment(Map<String, int> counts, String key) =>
+      counts[key] = (counts[key] ?? 0) + 1;
+
+  static void _decrement(Map<String, int> counts, String key) {
+    final left = (counts[key] ?? 0) - 1;
+    if (left > 0) {
+      counts[key] = left;
+    } else {
+      counts.remove(key);
+    }
+  }
+
+  /// Marks the alert request of [wrapId] delivered. Runs inside the
+  /// transaction that finalizes that wrap's delivery and never throws, so a
+  /// failure costs the alert, never the message.
+  Future<void> _markNotifyDelivered(String owner, String? wrapId) async {
+    final dao = _notifyRequests;
+    if (dao == null || wrapId == null || !_notifyRowsMayExist) return;
+    await _guardNotifyStore(() => dao.markDelivered(owner, wrapId));
+  }
+
+  /// Forgets the undelivered alert request of queued DM [outgoingId]. Queue
+  /// row ids are unique across accounts, so no owner is needed.
+  Future<void> _discardKeptNotify(String outgoingId) async {
+    final dao = _notifyRequests;
+    if (dao == null || !_notifyRowsMayExist) return;
+    await _guardNotifyStore(() => dao.discardKept(outgoingId));
+  }
+
+  /// Forgets the alert request of [wrapId].
+  Future<void> _discardNotify(String owner, String? wrapId) async {
+    final dao = _notifyRequests;
+    if (dao == null || wrapId == null || !_notifyRowsMayExist) return;
+    await _guardNotifyStore(() => dao.remove(owner, wrapId));
+  }
+
+  /// Runs [operation] on the alert store, logging a failure by type only:
+  /// the store holds tickets and proofs, and a database error can quote
+  /// what it bound.
+  Future<T?> _guardNotifyStore<T>(Future<T> Function() operation) async {
+    try {
+      return await operation();
+    } on Object catch (e, stackTrace) {
+      _logNotifyFailure(e, stackTrace);
+      return null;
+    }
+  }
+
+  /// Starts tracking [wrapId]'s request, built by a send that has not yet
+  /// decided whether to store it, and watches [divineAck], whether the Divine
+  /// relay accepted that wrap. Returns the stored deadline of that watch:
+  /// unix seconds by which it has ended, with a second's slack.
+  int _armNotify(String owner, String wrapId, Future<bool> divineAck) {
+    _increment(_undecidedNotifyStores, wrapId);
+    _increment(_liveAckWatches, wrapId);
+    _runNotifyDetached(_watchDivineAck(owner, wrapId, divineAck));
+    final now = _alertNow().millisecondsSinceEpoch ~/ 1000;
+    return now + dmNotifyAckWindow.inSeconds + 1;
+  }
+
+  /// Records what [divineAck] says of [wrapId] and settles its request. The
+  /// watch counts as live until the answer is recorded, so a settle running
+  /// meanwhile never takes the request for one the relay did not confirm.
+  Future<void> _watchDivineAck(
+    String owner,
+    String wrapId,
+    Future<bool> divineAck,
+  ) async {
+    try {
+      final accepted = await divineAck;
+      final dao = _notifyRequests;
+      if (dao == null) return;
+      if (accepted) {
+        // Remembered before the write, for a send still deciding whether to
+        // store the request, and only for it: that send consumes it, and
+        // forgets it when it keeps nothing.
+        if (_undecided(wrapId)) _ackedNotifyWraps.add(wrapId);
+        final recorded =
+            await _guardNotifyStore(() => dao.markAcked(owner, wrapId)) ??
+            false;
+        if (recorded) _ackedNotifyWraps.remove(wrapId);
+      }
+    } finally {
+      _decrement(_liveAckWatches, wrapId);
+    }
+    await _settleNotify(owner, wrapId);
+  }
+
+  /// Settles the alert request of [wrapId] detached from the send that
+  /// delivered it.
+  void _settleNotifyDetached(String owner, String? wrapId) {
+    if (wrapId == null || _notifyRequests == null || !_notifyRowsMayExist) {
+      return;
+    }
+    _runNotifyDetached(_settleNotify(owner, wrapId));
+  }
+
+  /// Sends the alert request of [wrapId] once its wrap is delivered and the
+  /// Divine relay accepted it, and discards it once it is delivered and the
+  /// relay's watch ended without that ACK. Anything else waits.
+  Future<void> _settleNotify(String owner, String wrapId) async {
+    final dao = _notifyRequests;
+    if (dao == null || !_notifySessionLive(owner)) return;
+    final generation = _resetGeneration;
+    final row = await dao.find(owner, wrapId);
+    if (_sendSessionEnded(owner, generation)) return;
+    if (row == null || !row.delivered) return;
+    if (row.divineAcked) {
+      _alertAckDeadlines.remove(wrapId)?.timer.cancel();
+      return _sendNotify(owner, wrapId);
+    }
+    if (_liveAckWatches.containsKey(wrapId)) return;
+    // Another instance may still record its ACK. If it died, this session
+    // must settle the request itself once the persisted watch expires.
+    final deadline = row.ackWatchUntil;
+    if (deadline != null) {
+      final remaining = DateTime.fromMillisecondsSinceEpoch(
+        deadline * Duration.millisecondsPerSecond,
+      ).difference(_alertNow());
+      if (remaining > Duration.zero) {
+        if (_alertAckDeadlines[wrapId]?.deadline != deadline) {
+          _alertAckDeadlines.remove(wrapId)?.timer.cancel();
+          final timer = Timer(remaining, () {
+            if (_sendSessionEnded(owner, generation)) return;
+            _alertAckDeadlines.remove(wrapId);
+            _runNotifyDetached(_settleNotify(owner, wrapId));
+          });
+          _alertAckDeadlines[wrapId] = (deadline: deadline, timer: timer);
+        }
+        return;
+      }
+    }
+    _alertAckDeadlines.remove(wrapId)?.timer.cancel();
+    // Conditional, so an ACK recorded since the read above keeps it.
+    final now = _alertNow().millisecondsSinceEpoch ~/ 1000;
+    if (!await dao.discardUnacked(owner, wrapId, nowSeconds: now)) {
+      if (_sendSessionEnded(owner, generation)) return;
+      return _settleNotify(owner, wrapId);
+    }
+    if (_sendSessionEnded(owner, generation)) return;
+    Log.info(
+      'DM alert not requested: the Divine relay did not confirm the message',
+      category: LogCategory.system,
+    );
+  }
+
+  /// Posts the stored alert request of [wrapId], exactly as it was built, and
+  /// schedules the next attempt while the relay asks to be tried again.
+  ///
+  /// Ends, deleting the request, on the relay's answer, when the alert is
+  /// switched off (or the account became a protected minor), on expiry, or
+  /// after [_alertRetryDelays] runs out. A wrap being posted, or waiting for
+  /// its scheduled retry, is left to that: another trigger, such as a
+  /// reconnect's resume, neither spends an attempt early nor stacks a second
+  /// retry. Logs carry no wrap id, ticket, proof or body.
+  Future<void> _sendNotify(String owner, String wrapId) async {
+    final dao = _notifyRequests;
+    final notify = _notify;
+    final generation = _resetGeneration;
+    bool isCurrent() =>
+        _notifySessionLive(owner) && generation == _resetGeneration;
+    final flight = (generation, wrapId);
+    if (dao == null ||
+        notify == null ||
+        _alertRetryTimers.containsKey(wrapId) ||
+        !isCurrent() ||
+        !_notifyInFlight.add(flight)) {
+      return;
+    }
+    try {
+      final row = await dao.find(owner, wrapId);
+      if (!isCurrent()) return;
+      if (row == null || !row.delivered || !row.divineAcked) return;
+      final now = _alertNow().millisecondsSinceEpoch ~/ 1000;
+      final status = notify.status();
+      if (status == DmNotifyStatus.disabled || now >= row.expiresAt) {
+        await dao.remove(owner, wrapId);
+        Log.info(
+          'DM alert dropped unsent: alerts are off or it expired',
+          category: LogCategory.system,
+        );
+        return;
+      }
+      // Not known yet: the request waits for the account's next start.
+      if (status == DmNotifyStatus.unknown) return;
+      final request = DmNotifyRequest.stored(
+        wrapId: wrapId,
+        body: row.requestBody,
+        proofJson: row.proofJson,
+      );
+      if (request == null) {
+        await dao.remove(owner, wrapId);
+        Log.warning(
+          'DM alert dropped unsent: its stored request is unreadable',
+          category: LogCategory.system,
+        );
+        return;
+      }
+      // The same account can open this database in another environment.
+      // Keep the request for its signed endpoint without posting its ticket.
+      if (!request.authorizesUrl(notify.url)) return;
+      final attempts = _alertRetryDelays.length + 1;
+      final attempt = await dao.reserveAttempt(
+        owner,
+        wrapId,
+        maxAttempts: attempts,
+        isCurrent: isCurrent,
+      );
+      if (!isCurrent()) return;
+      if (attempt == null) {
+        // The store deletes a request whose attempts are all reserved.
+        if (row.attempts >= attempts) {
+          Log.info(
+            'DM alert dropped unsent: its $attempts attempts are used up',
+            category: LogCategory.system,
+          );
+        }
+        return;
+      }
+      switch (notify.status()) {
+        case DmNotifyStatus.disabled:
+          await dao.remove(owner, wrapId);
+          Log.info(
+            'DM alert dropped unsent: alerts went off before it was posted',
+            category: LogCategory.system,
+          );
+          return;
+        case DmNotifyStatus.unknown:
+          return;
+        case DmNotifyStatus.enabled:
+          break;
+      }
+      final outcome = await notify.client.send(
+        url: notify.url,
+        body: request.body,
+        authorization: request.authorization,
+      );
+      switch (outcome) {
+        case DmNotifyOutcome.accepted:
+        case DmNotifyOutcome.rejected:
+          await dao.remove(owner, wrapId);
+          Log.info(
+            outcome == DmNotifyOutcome.accepted
+                ? 'DM alert requested on attempt $attempt/$attempts'
+                : 'DM alert request refused by the relay on attempt '
+                      '$attempt/$attempts',
+            category: LogCategory.system,
+          );
+          return;
+        case DmNotifyOutcome.retryable:
+          break;
+      }
+      if (attempt >= attempts) {
+        await dao.remove(owner, wrapId);
+        Log.info(
+          'DM alert request not answered after $attempt/$attempts attempts; '
+          'giving up, the message itself is delivered',
+          category: LogCategory.system,
+        );
+        return;
+      }
+      if (!isCurrent()) return;
+      _alertRetryTimers[wrapId] = Timer(_alertRetryDelays[attempt - 1], () {
+        _alertRetryTimers.remove(wrapId);
+        _runNotifyDetached(_sendNotify(owner, wrapId));
+      });
+    } finally {
+      _notifyInFlight.remove(flight);
+    }
+  }
+
+  /// Picks up the alert requests the last session of this account left:
+  /// a delivered and acknowledged one is sent, and a delivered one whose ACK
+  /// watch ended with the process is discarded, since its evidence can no
+  /// longer arrive. Requests kept for a retry stay for it. Run each time the
+  /// account starts listening, a reconnect included; a request this session
+  /// is posting or will retry is left to that.
+  @visibleForTesting
+  Future<void> resumeRecipientAlerts() async {
+    final dao = _notifyRequests;
+    final owner = _userPubkey;
+    if (dao == null || !_notifySessionLive(owner)) return;
+    final generation = _resetGeneration;
+    // Alerts are off for good: whatever an earlier session stored is dropped
+    // unsent, here, once. From then on a send touches the alert store only
+    // if it keeps a request, so with alerts off no send pays for it.
+    if (_notify?.status() == DmNotifyStatus.disabled) {
+      await dao.clearAllForUser(owner);
+      if (!_sendSessionEnded(owner, generation)) _notifyRowsMayExist = false;
+      return;
+    }
+    final rows = await dao.deliveredFor(owner);
+    for (final row in rows) {
+      if (_sendSessionEnded(owner, generation)) return;
+      await _settleNotify(owner, row.wrapId);
+    }
+  }
+
+  /// Whether [owner]'s session can still post alerts.
+  bool _notifySessionLive(String owner) =>
+      !_disposed && owner.isNotEmpty && _userPubkey == owner;
+
+  /// Runs alert [work] detached from the send. A failure is logged with its
+  /// stack trace and type, never its message, which could quote a ticket or
+  /// proof; a programming error is also reported, as a bare type.
+  void _runNotifyDetached(Future<void> work) {
+    unawaited(work.catchError(_logNotifyFailure));
+  }
+
+  void _logNotifyFailure(Object error, StackTrace stackTrace) {
+    Log.error(
+      'DM alert work failed: ${error.runtimeType}',
+      category: LogCategory.system,
+      stackTrace: stackTrace,
+    );
+    if (error is StateError || error is TypeError || error is RangeError) {
+      _errorReporter?.call(
+        StateError('DM alert work failed: ${error.runtimeType}'),
+        stackTrace,
+        site: DmRepositoryReportableSites.recipientAlertUnexpectedFailure,
+      );
+    }
+  }
+
+  /// Cancels pending retries and ACK deadline checks. Stored requests are
+  /// picked up on the next start.
+  void _cancelRecipientAlertTimers() {
+    for (final watch in _alertAckDeadlines.values) {
+      watch.timer.cancel();
+    }
+    _alertAckDeadlines.clear();
+    for (final retry in _alertRetryTimers.values) {
+      retry.cancel();
+    }
+    _alertRetryTimers.clear();
+  }
+
+  /// [_cancelRecipientAlertTimers], and forgets this session's alert state.
+  void _resetRecipientAlerts() {
+    _cancelRecipientAlertTimers();
+    _liveAckWatches.clear();
+    _undecidedNotifyStores.clear();
+    _ackedNotifyWraps.clear();
+  }
+
+  /// Stores the push ticket a decrypted 1:1 [rumor] carries, and returns
+  /// `false` only when the store failed. Best-effort: a failure must never
+  /// cost the message.
+  Future<bool> _ingestPushTicket(String owner, Event rumor) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return true;
+    try {
+      final outgoing = pubkeysEqual(rumor.pubkey, owner);
+      await tickets.ingestRumor(
+        owner,
+        rumor,
+        outgoing: outgoing,
+        reconsiderEligibility: (peer) async {
+          final removedAt = await _removedConversationsDao?.removedAtFor(
+            conversationId: computeConversationId([owner, peer]),
+            ownerPubkey: owner,
+          );
+          return (removedAt != null &&
+                  (_hasDTag(rumor, DmPushTickets.handoffDTag) ||
+                      rumor.createdAt <= removedAt)) ||
+              await _wasRemovedWithConversation(rumor.id, owner);
+        },
+      );
+      return true;
+    } on Object catch (e, stackTrace) {
+      _logTicketFailure(
+        'Could not store the DM push ticket of rumor ${rumor.id}',
+        e,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketIngestUnexpectedFailure,
+      );
+      return false;
+    }
+  }
+
+  /// Hands [owner]'s DM push ticket over to the contacts
+  /// [DmPushTickets.planHandoffs] names, each in a hidden gift-wrapped
+  /// kind-30078 rumor with an empty content and the tags
+  /// [DmPushTickets.ticketTag], and returns how many were queued.
+  ///
+  /// Each handoff is a durable row in the outgoing queue, with a recipient
+  /// wrap and a self-wrap, no NIP-04 fallback and no idempotency key. It is
+  /// delivered on the background delivery tail, one at a time, and retried by
+  /// [recoverFullSend] like a message, but it never writes a message or a
+  /// conversation and never asks for an alert. Before it goes out the contact
+  /// must still qualify and the ticket must still be current; otherwise the
+  /// row is dropped.
+  ///
+  /// Does nothing unless the switch is on, [owner] is the signed-in account,
+  /// and the ticket store and the queue are wired. A call for the same account
+  /// while its run is in progress makes that run go once more and returns its
+  /// result; a call after an account switch starts its own.
+  Future<int> handOffTickets(String owner) {
+    final key = owner.toLowerCase();
+    final generation = _resetGeneration;
+    final running = _handoffRun;
+    if (running != null &&
+        running.owner == key &&
+        running.generation == generation) {
+      _handoffRunAgain = true;
+      return running.run;
+    }
+    final run = () async {
+      var queued = 0;
+      do {
+        _handoffRunAgain = false;
+        queued += await _runTicketHandoffs(key, generation);
+      } while (_handoffRunAgain && _resetGeneration == generation);
+      return queued;
+    }();
+    _handoffRun = (owner: key, generation: generation, run: run);
+    unawaited(
+      run.whenComplete(() {
+        if (identical(_handoffRun?.run, run)) _handoffRun = null;
+      }),
+    );
+    return run;
+  }
+
+  /// Runs [handOffTickets] for [owner] now, and again whenever its 1:1
+  /// conversations, its block or mute lists, [followChanges] or
+  /// [gateChanges] change, and when a resend or the daily limit's window
+  /// falls due, until the account changes or listening stops.
+  ///
+  /// [gateChanges] fires when something that can open a closed gate may have
+  /// changed: the DM alert preference, the switch's flag loading or flipping,
+  /// or the account's protected-minor status. A closed gate plans nothing and
+  /// sets no timer, so only these reopen it. Calling this again replaces the
+  /// earlier triggers.
+  void startTicketHandoffs(
+    String owner, {
+    Stream<void> followChanges = const Stream<void>.empty(),
+    Stream<void> gateChanges = const Stream<void>.empty(),
+  }) {
+    final key = owner.toLowerCase();
+    if (_userPubkey.isEmpty || key != _userPubkey.toLowerCase()) return;
+    _stopTicketHandoffs();
+    void onError(Object error, StackTrace stackTrace) => _logTicketFailure(
+      'DM push ticket handoff trigger failed',
+      error,
+      stackTrace,
+      site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
+    );
+    // The conversation list is watched only while the switch is on: off,
+    // every change to it would run a query that can lead to nothing. A gate
+    // change is what turns the switch, so it starts and stops the watch.
+    void watchConversationsWhileOn() {
+      final on = _ticketHandoffsEnabled() ?? false;
+      if (!on) {
+        unawaited(_handoffConversationWatch?.cancel());
+        _handoffConversationWatch = null;
+        return;
+      }
+      _handoffConversationWatch ??= _conversationsDao
+          .watchAllConversations(ownerPubkey: _userPubkey)
+          .map(_handoffConversationSignature)
+          .distinct()
+          .listen((_) => unawaited(handOffTickets(key)), onError: onError);
+    }
+
+    _handoffTriggers = Rx.merge<void>([
+      followChanges,
+      gateChanges.doOnData((_) => watchConversationsWhileOn()),
+      _pushTickets?.hiddenChanges ?? const Stream<void>.empty(),
+    ]).listen((_) => unawaited(handOffTickets(key)), onError: onError);
+    watchConversationsWhileOn();
+    // The watch's first emission runs it while the switch is on; off, there
+    // is nothing to hand over, and a gate change runs it.
+  }
+
+  /// Stops the triggers and forgets the session's handoff run and queued
+  /// deliveries. Their own work bails on the generation bump that precedes
+  /// this; none of their state may hold up or swallow the next session's.
+  /// [forgetResumed] also forgets which pending rows were resumed: after an
+  /// account switch. A stopped session of the same account may still have
+  /// one in flight, which the retry sweep re-drives once it ends.
+  void _resetTicketHandoffs({required bool forgetResumed}) {
+    _stopTicketHandoffs();
+    _handoffRun = null;
+    _handoffRunAgain = false;
+    _handoffPump = null;
+    _handoffDeliveries.clear();
+    if (forgetResumed) _resumedHandoffs.clear();
+    final handoffsIdle = _handoffsIdle;
+    _handoffsIdle = null;
+    handoffsIdle?.complete();
+  }
+
+  void _stopTicketHandoffs() {
+    unawaited(_handoffTriggers?.cancel());
+    _handoffTriggers = null;
+    unawaited(_handoffConversationWatch?.cancel());
+    _handoffConversationWatch = null;
+    _handoffTimer?.cancel();
+    _handoffTimer = null;
+    _handoffTimerDueAt = null;
+  }
+
+  /// What of a conversation list can change who gets a handoff.
+  static String _handoffConversationSignature(List<ConversationRow> rows) => [
+    for (final row in rows)
+      if (!row.isGroup) '${row.id}:${row.currentUserHasSent}',
+  ].join(',');
+
+  /// Whether the conversation list is being watched for handoffs: only
+  /// while their switch is on.
+  @visibleForTesting
+  bool get watchesConversationsForHandoffs => _handoffConversationWatch != null;
+
+  /// Completes once no handoff run is in progress and no queued handoff is
+  /// waiting for delivery.
+  @visibleForTesting
+  Future<void> get ticketHandoffsIdle async {
+    while (true) {
+      final run = _handoffRun?.run;
+      if (run != null) {
+        await run;
+        continue;
+      }
+      final idle = _handoffsIdle;
+      if (idle != null) {
+        await idle.future;
+        continue;
+      }
+      return;
+    }
+  }
+
+  /// Whether the session a handoff step started in is over: the account
+  /// changed, or listening stopped, both of which bump the generation. Not
+  /// tied to [stopListening]'s flag, which an account switch also sets until
+  /// the next account starts listening: its handoffs need not wait for that.
+  bool _sendSessionEnded(String account, int generation) =>
+      _userPubkey != account || _resetGeneration != generation;
+
+  Future<int> _runTicketHandoffs(String owner, int generation) async {
+    final tickets = _pushTickets;
+    final dao = _outgoingDmsDao;
+    final service = _messageService;
+    if (tickets == null ||
+        dao == null ||
+        service == null ||
+        _resetGeneration != generation ||
+        !isInitialized ||
+        _ticketHandoffsEnabled() != true ||
+        owner != _userPubkey.toLowerCase()) {
+      return 0;
+    }
+    final account = _userPubkey;
+    bool ended() => _sendSessionEnded(account, generation);
+    final deliveries = <String>[];
+    try {
+      final inFlight = <String>{};
+      for (final row in await dao.getAllForOwner(account)) {
+        if (!DmPushTickets.isHandoffQueueRow(row) ||
+            !_isLiveDelivery(row) ||
+            !_matchesDeliveryEnvironment(row)) {
+          continue;
+        }
+        // A handoff that kept failing is dropped. Its ticket is sent again
+        // on the resend schedule, counted from when it was first queued, so
+        // an unreachable contact costs a bounded number of attempts.
+        if (row.recipientWrapStatus == OutgoingWrapStatus.failed &&
+            row.retryCount >= maxHandoffAttempts) {
+          await dao.deleteById(row.id);
+          Log.info(
+            'Dropped a DM push ticket handoff after ${row.retryCount} failed '
+            'attempts',
+            category: LogCategory.system,
+          );
+          continue;
+        }
+        inFlight.add(row.recipientPubkey.toLowerCase());
+        // A handoff a previous session left pending goes out again once.
+        // Failed ones are the retry sweep's.
+        if (row.recipientWrapStatus == OutgoingWrapStatus.pending &&
+            _resumedHandoffs.add(row.id)) {
+          deliveries.add(row.id);
+        }
+      }
+      if (ended()) return 0;
+      final plan = await tickets.planHandoffs(owner, inFlight: inFlight);
+      if (ended()) return 0;
+      _scheduleHandoffRerun(
+        owner,
+        plan.nextDueAt,
+        complete: plan.complete,
+      );
+      var queued = 0;
+      for (final target in plan.targets) {
+        if (ended() || _ticketHandoffsEnabled() != true) break;
+        final ticket = await _pushTicketFor(account, target.peer, generation);
+        if (ticket == null ||
+            !ticket.valid() ||
+            ended() ||
+            _ticketHandoffsEnabled() != true) {
+          continue;
+        }
+        final rumor = service.buildRumor(
+          recipientPubkey: target.peer,
+          content: '',
+          eventKind: EventKind.appSpecificData,
+          additionalTags: [
+            ['d', DmPushTickets.handoffDTag],
+            tickets.ticketTag(ticket.ticket),
+          ],
+        );
+        final row = OutgoingDm(
+          id: rumor.id,
+          conversationId: DmPushTickets.handoffQueueConversationId(
+            target.peer,
+          ),
+          recipientPubkey: target.peer,
+          content: '',
+          createdAt: rumor.createdAt,
+          rumorEventJson: jsonEncode(rumor.toJson()),
+          messageKind: rumor.kind,
+          recipientWrapStatus: OutgoingWrapStatus.pending,
+          selfWrapStatus: OutgoingWrapStatus.pending,
+          queuedAt: DateTime.now(),
+          ownerPubkey: account,
+          environment: _environment,
+          skipNip04Fallback: true,
+        );
+        await _conversationsDao.runInTransaction(() async {
+          await dao.enqueue(row);
+          await tickets.recordHandoffQueued(owner, target.peer, ticket.ticket);
+        });
+        _resumedHandoffs.add(row.id);
+        deliveries.add(row.id);
+        queued++;
+      }
+      if (queued > 0 && !ended()) {
+        await _replanHandoffRerun(account, generation);
+      }
+      if (queued > 0) {
+        Log.info(
+          'Queued $queued DM push ticket handoff(s)',
+          category: LogCategory.system,
+        );
+      }
+      return queued;
+    } on Object catch (error, stackTrace) {
+      // A database error can quote the rumor, which carries the ticket.
+      _logTicketFailure(
+        'DM push ticket handoff run failed',
+        error,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
+      );
+      return 0;
+    } finally {
+      // Each mint invalidates outstanding ticket reads on this database.
+      // Start publishing after this run's writes finish, including any
+      // rows committed before a later write failed.
+      if (!ended()) {
+        for (final id in deliveries) {
+          _scheduleHandoffDelivery(id, generation);
+        }
+      }
+    }
+  }
+
+  /// Queue writes establish the daily budget and resend anchors; delivery
+  /// can move an anchor later. Plan the timer from that recorded state.
+  Future<void> _replanHandoffRerun(String owner, int generation) async {
+    final tickets = _pushTickets;
+    if (tickets == null || _sendSessionEnded(owner, generation)) return;
+    final plan = await tickets.planHandoffs(owner);
+    if (_sendSessionEnded(owner, generation)) return;
+    _scheduleHandoffRerun(owner, plan.nextDueAt, complete: plan.complete);
+  }
+
+  /// Runs [handOffTickets] again at [dueAt], a Unix second on the ticket
+  /// store's clock, but no sooner than [_minHandoffRerunDelay] from now,
+  /// while triggers are running.
+  ///
+  /// A plan that is not [complete] left part of the answer unknown, so it
+  /// cannot say a rerun planned earlier is no longer needed: that one is
+  /// kept, unless this one falls due sooner.
+  void _scheduleHandoffRerun(
+    String owner,
+    int? dueAt, {
+    required bool complete,
+  }) {
+    final tickets = _pushTickets;
+    final planned = _handoffTimerDueAt;
+    if (!complete &&
+        _handoffTimer != null &&
+        planned != null &&
+        (dueAt == null || planned <= dueAt)) {
+      return;
+    }
+    _handoffTimer?.cancel();
+    _handoffTimer = null;
+    _handoffTimerDueAt = null;
+    if (dueAt == null || tickets == null || _handoffTriggers == null) return;
+    final delay = Duration(
+      seconds: max(
+        _minHandoffRerunDelay.inSeconds,
+        dueAt - tickets.nowSeconds(),
+      ),
+    );
+    _handoffTimerDueAt = dueAt;
+    _handoffTimer = Timer(delay, () {
+      _handoffTimer = null;
+      _handoffTimerDueAt = null;
+      unawaited(handOffTickets(owner));
+    });
+  }
+
+  void _scheduleHandoffDelivery(String rowId, int generation) {
+    final queued = _handoffDeliveries.any(
+      (entry) => entry.rowId == rowId && entry.generation == generation,
+    );
+    if (queued) return;
+    _handoffDeliveries.add((rowId: rowId, generation: generation));
+    _handoffsIdle ??= Completer<void>();
+    _pumpHandoffs();
+  }
+
+  /// Puts the next queued handoff on the background delivery tail, after
+  /// whatever is already there, and the one after it once that settles.
+  /// Entries an earlier session queued are dropped.
+  void _pumpHandoffs() {
+    if (_handoffPump != null) return;
+    final generation = _resetGeneration;
+    _handoffDeliveries.removeWhere((entry) => entry.generation != generation);
+    if (_handoffDeliveries.isEmpty) {
+      final idle = _handoffsIdle;
+      _handoffsIdle = null;
+      idle?.complete();
+      return;
+    }
+    final next = _handoffDeliveries.removeAt(0);
+    final token = Object();
+    _handoffPump = token;
+    final previous = _backgroundDeliveryTail;
+    final delivery = () async {
+      try {
+        await previous;
+        final dao = _outgoingDmsDao;
+        if (dao == null || _resetGeneration != next.generation) return;
+        await _joinOrStartRecovery(
+          'full:${next.rowId}',
+          () => _deliverQueuedHandoff(dao: dao, rowId: next.rowId),
+        );
+      } on Object catch (error, stackTrace) {
+        // Caught here, so the tail stays usable and the next delivery runs;
+        // the row stays queued.
+        _logTicketFailure(
+          'DM push ticket handoff delivery failed',
+          error,
+          stackTrace,
+          site: DmRepositoryReportableSites.backgroundDeliveryUnexpectedThrow,
+        );
+      }
+    }();
+    _backgroundDeliveryTail = delivery;
+    unawaited(
+      delivery.whenComplete(() {
+        if (!identical(_handoffPump, token)) return;
+        _handoffPump = null;
+        _pumpHandoffs();
+      }),
+    );
+  }
+
+  Future<NIP17SendResult> _deliverQueuedHandoff({
+    required OutgoingDmsDao dao,
+    required String rowId,
+  }) async {
+    try {
+      final row = await dao.getById(rowId);
+      if (row == null ||
+          row.ownerPubkey != _userPubkey ||
+          !_isLiveDelivery(row) ||
+          !_matchesDeliveryEnvironment(row) ||
+          !DmPushTickets.isHandoffQueueRow(row)) {
+        return const NIP17SendResult.failure('ticket handoff not queued');
+      }
+      return await _deliverHandoffRow(dao: dao, row: row);
+    } on Object catch (error, stackTrace) {
+      _logTicketFailure(
+        'DM push ticket handoff delivery failed',
+        error,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
+      );
+      return NIP17SendResult.failure(
+        'ticket handoff failed: ${error.runtimeType}',
+      );
+    }
+  }
+
+  bool _matchesDeliveryEnvironment(OutgoingDm row) =>
+      _environment == null ||
+      row.environment == null ||
+      row.environment == _environment;
+
+  /// Delivers the queued handoff [row]: drops it when it is no longer due,
+  /// publishes its recipient wrap and self-wrap otherwise, and records the
+  /// delivery. Writes no message and no conversation.
+  Future<NIP17SendResult> _deliverHandoffRow({
+    required OutgoingDmsDao dao,
+    required OutgoingDm row,
+  }) async {
+    final account = row.ownerPubkey;
+    final generation = _resetGeneration;
+    bool ended() => _sendSessionEnded(account, generation);
+    try {
+      final tickets = _pushTickets;
+      Event? rumor;
+      Object? readError;
+      try {
+        rumor = Event.fromJson(
+          jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
+        );
+      } on Object catch (error) {
+        readError = error;
+      }
+      final ticket = rumor == null ? null : DmPushTickets.ticketIn(rumor);
+      final peer = row.recipientPubkey;
+      if (tickets == null || rumor == null || ticket == null) {
+        await dao.deleteById(row.id);
+        // The rumor quotes the ticket, so a read error is named by type only.
+        Log.warning(
+          'Dropped an unreadable DM push ticket handoff'
+          '${readError == null ? '' : ': ${readError.runtimeType}'}',
+          category: LogCategory.system,
+        );
+        return const NIP17SendResult.failure('ticket handoff unreadable');
+      }
+      Future<bool?> stillDue() async {
+        final enabled = _ticketHandoffsEnabled();
+        if (enabled != true) return enabled;
+        return tickets.handoffStillDue(account, peer, ticket);
+      }
+
+      final due = await stillDue();
+      if (ended()) return _queuedForDelivery(row.id);
+      // Not known yet: the switch's flag, the block list or the follow list
+      // has not loaded. Keep the row for a later attempt.
+      if (due == null) return _queuedForDelivery(row.id);
+      if (!due) {
+        await dao.deleteById(row.id);
+        Log.info(
+          'Dropped a DM push ticket handoff that is no longer due',
+          category: LogCategory.system,
+        );
+        return const NIP17SendResult.failure('ticket handoff no longer due');
+      }
+      if (row.recipientWrapStatus == OutgoingWrapStatus.sent) {
+        // Delivered; only the account's own copy is missing.
+        return await recoverSelfWrap(rumorId: row.id);
+      }
+      final (inbox, selfWrapRelays) = await (
+        resolveDmInboxRelaysDetailed(peer),
+        _selfWrapTargetRelays(),
+      ).wait;
+      if (ended()) return _queuedForDelivery(row.id);
+      if (inbox.state == DmInboxResolution.unreadable) {
+        // The pool may not be where they read: try again later rather than
+        // count a pool OK as delivery.
+        await _markHandoffFailed(dao, row.id, charge: true);
+        _notifyRetryableWork();
+        return const NIP17SendResult.failure(
+          "ticket handoff waits for the contact's DM inbox",
+          retryablePending: true,
+        );
+      }
+      bool Function()? handoffValid;
+      final result = await _sendRumorWithTimeout(
+        handoffRefusal: () {
+          final valid = handoffValid;
+          return valid != null && (!valid() || _ticketHandoffsEnabled() != true)
+              ? _queuedForDelivery(row.id)
+              : null;
+        },
+        generation: generation,
+        rumor: rumor,
+        recipientPubkey: peer,
+        targetRelays: inbox.relays,
+        selfWrapTargetRelays: selfWrapRelays,
+        awaitRecipientOk: true,
+        publishRefusal: () async {
+          final valid = tickets.captureHandoffValidity(account, peer);
+          final consent = tickets.captureAttachmentValidity(account, peer);
+          final due = await stillDue();
+          final enabled = _ticketHandoffsEnabled();
+          if (ended() || due == null || enabled == null) {
+            return _queuedForDelivery(row.id);
+          }
+          if (!due || !enabled) {
+            return const NIP17SendResult.blocked(
+              'ticket handoff no longer due',
+            );
+          }
+          handoffValid = () => valid() && consent();
+          return null;
+        },
+      );
+      if (ended()) return _queuedForDelivery(row.id);
+      if (result is NIP17SendSuccess) {
+        await _conversationsDao.runInTransaction(() async {
+          if (await dao.getById(row.id) == null) return;
+          await tickets.recordHandoffDelivered(account, peer, ticket);
+          if (result.selfWrapPublished) {
+            await dao.deleteById(row.id);
+          } else {
+            await dao.markRecipientWrapStatus(
+              id: row.id,
+              status: OutgoingWrapStatus.sent,
+              eventId: result.messageEventId,
+            );
+            await dao.markSelfWrapStatus(
+              id: row.id,
+              status: OutgoingWrapStatus.failed,
+              lastError: _handoffFailedError,
+            );
+          }
+        });
+        if (!ended() && _handoffDeliveries.isEmpty) {
+          await _replanHandoffRerun(account, generation);
+        }
+        if (!result.selfWrapPublished) _notifyRetryableWork();
+        Log.info(
+          'Delivered a DM push ticket handoff',
+          category: LogCategory.system,
+        );
+        return result;
+      }
+      if (result.blocked) {
+        await dao.deleteById(row.id);
+        Log.info(
+          'Dropped a DM push ticket handoff the send policy refuses',
+          category: LogCategory.system,
+        );
+        return result;
+      }
+      if (result.queuedRumorId == row.id) return result;
+      await _markHandoffFailed(dao, row.id, charge: !result.reachedNoRelay);
+      _notifyRetryableWork();
+      Log.info(
+        'A DM push ticket handoff was not delivered; it stays queued',
+        category: LogCategory.system,
+      );
+      return result;
+    } on Object catch (error, stackTrace) {
+      // A database error can quote the rumor and its ticket.
+      _logTicketFailure(
+        'DM push ticket handoff delivery failed',
+        error,
+        stackTrace,
+        site: DmRepositoryReportableSites.pushTicketHandoffUnexpectedFailure,
+      );
+      return NIP17SendResult.failure(
+        'ticket handoff failed: ${error.runtimeType}',
+      );
+    }
+  }
+
+  Future<void> _markHandoffFailed(
+    OutgoingDmsDao dao,
+    String rowId, {
+    required bool charge,
+  }) async {
+    await dao.markRecipientWrapStatus(
+      id: rowId,
+      status: OutgoingWrapStatus.failed,
+      lastError: _handoffFailedError,
+    );
+    await dao.markSelfWrapStatus(
+      id: rowId,
+      status: OutgoingWrapStatus.failed,
+      lastError: _handoffFailedError,
+    );
+    if (charge) await dao.incrementRetry(rowId);
+  }
+
+  bool _hasReadMarkerDTag(Event rumor) => _hasDTag(rumor, _readMarkerDTag);
 
   /// After the history drain completes, restore read state (#4977):
   /// (1) the last-sent floor — for each conversation the user replied in,
@@ -13972,6 +15751,10 @@ class DmRepository {
   /// transaction, before the delete, so a later kind 5 naming one can be
   /// settled and a replay of it is not stored again (#8179).
   ///
+  /// So is the revocation check a 1:1 peer's push tickets owe, made once the
+  /// transaction commits: one that fails, or never runs because the app
+  /// stopped, waits for [DmPushTickets.recheckDeferredRevocations].
+  ///
   /// Returns [ConversationRemovalOutcome.refused] without deleting anything
   /// when the injected [DmConversationRemovalPolicy] protects the peer — the
   /// single chokepoint every removal path inherits, so a new caller cannot
@@ -14010,7 +15793,8 @@ class DmRepository {
       case _RemovalDisposition.removable:
         break;
     }
-    await _conversationsDao.runInTransaction<void>(() async {
+    final ticketPeers = await _oneToOnePeers([conversationId], owner);
+    await _runRemovalTransaction(ticketPeers, () async {
       // Snapshot the owner for the whole transaction: an account switch
       // mid-flight must not mix one account's reads with another's writes.
       final removedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -14039,13 +15823,15 @@ class DmRepository {
       await _reactionsRepository?.deleteForConversations([
         conversationId,
       ], ownerPubkey: owner);
+      await _owePushTicketChecks(owner, ticketPeers, since: removedAt);
     });
+    await _revokeTicketsOfRemoved(owner, ticketPeers);
     return ConversationRemovalOutcome.removed;
   }
 
   /// Remove multiple conversations, their messages, their queued sends, and
   /// their queued reactions atomically. See [removeConversation] for why the
-  /// reaction rows go with them and for the ids it records.
+  /// reaction rows go with them, and for the ids and ticket checks it records.
   ///
   /// No-op when [conversationIds] is empty.
   ///
@@ -14086,8 +15872,9 @@ class DmRepository {
       }
     }
     if (removable.isEmpty) return (removed: 0, refused: refused);
+    final ticketPeers = await _oneToOnePeers(removable, owner);
     var removed = 0;
-    await _conversationsDao.runInTransaction<void>(() async {
+    await _runRemovalTransaction(ticketPeers, () async {
       // Snapshot the owner for the whole transaction: an account switch
       // mid-flight must not mix one account's reads with another's writes.
       final removedAt = DateTime.now().millisecondsSinceEpoch ~/ 1000;
@@ -14117,8 +15904,99 @@ class DmRepository {
         removable,
         ownerPubkey: owner,
       );
+      await _owePushTicketChecks(owner, ticketPeers, since: removedAt);
     });
+    await _revokeTicketsOfRemoved(owner, ticketPeers);
     return (removed: removed, refused: refused);
+  }
+
+  Future<void> _runRemovalTransaction(
+    List<String> ticketPeers,
+    Future<void> Function() remove,
+  ) {
+    final tickets = _pushTickets;
+    Future<void> transaction() => _conversationsDao.runInTransaction(remove);
+    return tickets == null || ticketPeers.isEmpty
+        ? transaction()
+        : tickets.withTicketMutation(transaction);
+  }
+
+  /// The other participant of each 1:1 conversation among [conversationIds],
+  /// read before removal deletes the rows. Empty without a ticket store.
+  Future<List<String>> _oneToOnePeers(
+    List<String> conversationIds,
+    String owner,
+  ) async {
+    if (_pushTickets == null) return const [];
+    final peers = <String>[];
+    for (final conversationId in conversationIds) {
+      final row = await _conversationsDao.getConversation(
+        conversationId,
+        ownerPubkey: owner,
+      );
+      if (row == null) continue;
+      final others = {
+        for (final pubkey in _conversationFromRow(row).participantPubkeys)
+          if (!pubkeysEqual(pubkey, owner)) pubkey.toLowerCase(),
+      };
+      if (others.length == 1) peers.add(others.single);
+    }
+    return peers;
+  }
+
+  /// Records, in the removal's transaction, that the push tickets of [peers]
+  /// owe a revocation check since [since], so the check survives a failure
+  /// or a stop before [_revokeTicketsOfRemoved] makes it. A failed journal
+  /// write rolls back the removal.
+  Future<void> _owePushTicketChecks(
+    String owner,
+    List<String> peers, {
+    required int since,
+  }) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return;
+    for (final peer in peers) {
+      try {
+        await tickets.recordPendingRevocation(owner, peer, since: since);
+      } on Object catch (e, stackTrace) {
+        _logTicketFailure(
+          'Could not record the DM push ticket check owed by '
+          '${pubkeyForLogs(peer)} after removing their conversation',
+          e,
+          stackTrace,
+          site:
+              DmRepositoryReportableSites.pushTicketRevocationUnexpectedFailure,
+        );
+        throw Exception('Could not record the DM push ticket revocation check');
+      }
+    }
+  }
+
+  /// Revokes the push tickets of the peers whose conversations were just
+  /// removed, unless they still qualify, for instance because the account
+  /// follows them, and clears the check the removal recorded. Best-effort: a
+  /// failure never undoes the removal, and leaves that check for
+  /// [DmPushTickets.recheckDeferredRevocations].
+  Future<void> _revokeTicketsOfRemoved(
+    String owner,
+    List<String> peers,
+  ) async {
+    final tickets = _pushTickets;
+    if (tickets == null) return;
+    for (final peer in peers) {
+      try {
+        await tickets.revokeUnlessQualified(owner, peer);
+      } on Object catch (e, stackTrace) {
+        _logTicketFailure(
+          'Could not revoke the DM push ticket of ${pubkeyForLogs(peer)} '
+          'after removing their conversation',
+          e,
+          stackTrace,
+          site:
+              DmRepositoryReportableSites.pushTicketRevocationUnexpectedFailure,
+        );
+      }
+    }
   }
 
   /// Count the total number of messages in a conversation.
@@ -14362,15 +16240,7 @@ class DmRepository {
   static Map<String, OutgoingDm> _newestUnsentSends(List<OutgoingDm> queued) {
     final newest = <String, OutgoingDm>{};
     for (final send in queued) {
-      if (send.messageKind != EventKind.privateDirectMessage) continue;
-      final onItsWay = switch (send.recipientWrapStatus) {
-        OutgoingWrapStatus.pending => true,
-        OutgoingWrapStatus.failed ||
-        OutgoingWrapStatus.sent ||
-        OutgoingWrapStatus.blocked ||
-        OutgoingWrapStatus.cancelled => false,
-      };
-      if (!onItsWay) continue;
+      if (!DmPushTickets.isPendingTextSend(send)) continue;
       final current = newest[send.conversationId];
       // Rows arrive in queue order, and `queued_at` keeps whole seconds, so of
       // two sends in the same second the later row wins.

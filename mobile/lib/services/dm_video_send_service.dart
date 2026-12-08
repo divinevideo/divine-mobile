@@ -8,6 +8,7 @@ import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:meta/meta.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_send_cancellation.dart';
@@ -202,7 +203,8 @@ class DmVideoSendService {
   ///
   /// [createdAt] and [onRumorCreatedAt] are forwarded too: a retry passes the
   /// `created_at` the first attempt's rumor was built with, so the retry
-  /// keeps that rumor's id instead of minting a new message.
+  /// keeps that rumor's timestamp. [rumor] and [onRumorCreated] preserve
+  /// the complete initial rumor, including its original alert ticket.
   ///
   /// Throws [DmVideoSendCancelled] if [cancellation] ended the attempt before
   /// publication started; nothing is published then. Errors from
@@ -214,6 +216,8 @@ class DmVideoSendService {
     List<List<String>> extraTags = const [],
     int? createdAt,
     void Function(int createdAt)? onRumorCreatedAt,
+    Event? rumor,
+    void Function(Event rumor)? onRumorCreated,
     void Function(DmVideoSendPhase phase)? onPhase,
     DmVideoSendCancellation? cancellation,
   }) async {
@@ -226,6 +230,8 @@ class DmVideoSendService {
       extraTags: extraTags,
       createdAt: createdAt,
       onRumorCreatedAt: onRumorCreatedAt,
+      rumor: rumor,
+      onRumorCreated: onRumorCreated,
     );
   }
 

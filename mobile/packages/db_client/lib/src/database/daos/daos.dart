@@ -5,6 +5,8 @@ export 'clips_dao.dart';
 export 'concord_store_dao.dart';
 export 'conversations_dao.dart';
 export 'direct_messages_dao.dart';
+export 'dm_notify_requests_dao.dart';
+export 'dm_push_tickets_dao.dart';
 export 'dm_reactions_dao.dart';
 export 'drafts_dao.dart';
 export 'identity_events_dao.dart';

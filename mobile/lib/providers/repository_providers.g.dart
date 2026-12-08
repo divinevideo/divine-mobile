@@ -143,7 +143,7 @@ final class FollowRepositoryProvider
   }
 }
 
-String _$followRepositoryHash() => r'c445ecb2997f8afad1194dbba61be303021a5372';
+String _$followRepositoryHash() => r'b5c9bdfe11f734a9bb0c2785b5365a06f524c2db';
 
 /// Provider for [CuratedListRepository] instance.
 ///
@@ -1380,7 +1380,7 @@ final class DmRepositoryProvider
   }
 }
 
-String _$dmRepositoryHash() => r'7393128f1e9493d4cb6ddf631a2269a88ae0b135';
+String _$dmRepositoryHash() => r'378ae22953804aafeeb6dd37985660ad0a290a7f';
 
 /// Provider for CommentsRepository instance
 ///

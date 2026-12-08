@@ -35476,6 +35476,1304 @@ i1.GeneratedColumn<double> _column_239(String aliasedName) =>
       type: i1.DriftSqlType.double,
       $customConstraints: 'NULL',
     );
+
+final class Schema42 extends i0.VersionedSchema {
+  Schema42({required super.database}) : super(version: 42);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    event,
+    userProfiles,
+    videoMetrics,
+    profileStatistics,
+    notifications,
+    pendingUploads,
+    personalReactions,
+    personalReposts,
+    personalEvents,
+    pendingActions,
+    nip05Verifications,
+    drafts,
+    clips,
+    clipCategories,
+    directMessages,
+    dmMessageReactions,
+    conversations,
+    conversationDismissals,
+    outgoingDms,
+    pendingViewEvents,
+    pendingReports,
+    pendingProductEvents,
+    pendingGiftWraps,
+    processedGiftWraps,
+    removedConversations,
+    removedMessageIds,
+    myFollowers,
+    pendingProfileSaves,
+    identityEvents,
+    identityVerifications,
+    seenVideos,
+    vanishedProfiles,
+    savedCaptionStyles,
+    savedTitleStyles,
+    scheduledPosts,
+    concordStoreEntries,
+    soundRequestStates,
+    accountSyncRecords,
+    notificationReads,
+    notificationReadMembers,
+    challengeOwners,
+    challengeRecords,
+    dmPushTickets,
+    dmPushTicketRevocations,
+    dmPushTicketHandoffs,
+    dmNotifyRequests,
+    idxEventVerifiedCreatedAtV36,
+    idxMetricsLoopCountV36,
+    idxMetricsLikesV36,
+    idxMetricsViewsV36,
+    idxNotificationTimestamp,
+    idxNotificationIsRead,
+    idxNotificationOwnerTimestamp,
+    idxPendingUploadStatus,
+    idxPendingUploadCreated,
+    idxPersonalReactionsUser,
+    idxPersonalReactionsReactionId,
+    idxPersonalReactionsAddressableId,
+    idxPersonalRepostsUser,
+    idxPersonalRepostsRepostId,
+    idxPersonalRepostsUserCreated,
+    idxPersonalEventsPubkeyKindCreatedAt,
+    idxPersonalEventsPubkeyCreatedAt,
+    idxSavedCaptionStyleOwnerPubkey,
+    idxSavedTitleStyleOwnerPubkey,
+    idxScheduledPostsOwnerStatus,
+  ];
+  late final Shape58 event = Shape58(
+    source: i0.VersionedTable(
+      entityName: 'event',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_8,
+        _column_9,
+        _column_232,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 userProfiles = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'user_profiles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(pubkey)'],
+      columns: [
+        _column_1,
+        _column_10,
+        _column_11,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_2,
+        _column_20,
+        _column_21,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 videoMetrics = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'video_metrics',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(event_id)',
+        'FOREIGN KEY(event_id)REFERENCES event(id)ON DELETE CASCADE',
+      ],
+      columns: [
+        _column_20,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_30,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape26 profileStatistics = Shape26(
+    source: i0.VersionedTable(
+      entityName: 'profile_statistics',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(pubkey)'],
+      columns: [
+        _column_1,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_170,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 notifications = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'notifications',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id, owner_pubkey)'],
+      columns: [
+        _column_0,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_36,
+        _column_47,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 pendingUploads = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'pending_uploads',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_48,
+        _column_49,
+        _column_50,
+        _column_2,
+        _column_51,
+        _column_52,
+        _column_53,
+        _column_54,
+        _column_55,
+        _column_56,
+        _column_57,
+        _column_58,
+        _column_59,
+        _column_60,
+        _column_61,
+        _column_62,
+        _column_63,
+        _column_64,
+        _column_65,
+        _column_66,
+        _column_67,
+        _column_68,
+        _column_69,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 personalReactions = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'personal_reactions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(target_event_id, user_pubkey)'],
+      columns: [_column_70, _column_71, _column_72, _column_2, _column_73],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 personalReposts = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'personal_reposts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(addressable_id, user_pubkey)'],
+      columns: [_column_74, _column_75, _column_76, _column_72, _column_2],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape36 personalEvents = Shape36(
+    source: i0.VersionedTable(
+      entityName: 'personal_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_3,
+        _column_2,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_184,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 pendingActions = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'pending_actions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_38,
+        _column_77,
+        _column_78,
+        _column_73,
+        _column_79,
+        _column_50,
+        _column_72,
+        _column_2,
+        _column_62,
+        _column_80,
+        _column_81,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 nip05Verifications = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'nip05_verifications',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(pubkey)'],
+      columns: [_column_1, _column_82, _column_50, _column_83, _column_84],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 drafts = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'drafts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_85,
+        _column_86,
+        _column_87,
+        _column_88,
+        _column_89,
+        _column_2,
+        _column_90,
+        _column_91,
+        _column_92,
+        _column_93,
+        _column_94,
+        _column_47,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape28 clips = Shape28(
+    source: i0.VersionedTable(
+      entityName: 'clips',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(id)',
+        'FOREIGN KEY(draft_id)REFERENCES drafts(id)ON DELETE CASCADE',
+      ],
+      columns: [
+        _column_0,
+        _column_95,
+        _column_96,
+        _column_97,
+        _column_98,
+        _column_91,
+        _column_99,
+        _column_56,
+        _column_47,
+        _column_100,
+        _column_173,
+        _column_174,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape29 clipCategories = Shape29(
+    source: i0.VersionedTable(
+      entityName: 'clip_categories',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [_column_0, _column_175, _column_96, _column_2, _column_47],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape60 directMessages = Shape60(
+    source: i0.VersionedTable(
+      entityName: 'direct_messages',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id, owner_pubkey)'],
+      columns: [
+        _column_0,
+        _column_101,
+        _column_102,
+        _column_5,
+        _column_2,
+        _column_103,
+        _column_104,
+        _column_105,
+        _column_106,
+        _column_107,
+        _column_108,
+        _column_109,
+        _column_110,
+        _column_111,
+        _column_112,
+        _column_113,
+        _column_114,
+        _column_115,
+        _column_116,
+        _column_117,
+        _column_118,
+        _column_182,
+        _column_183,
+        _column_119,
+        _column_180,
+        _column_181,
+        _column_229,
+        _column_234,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape57 dmMessageReactions = Shape57(
+    source: i0.VersionedTable(
+      entityName: 'dm_message_reactions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id, owner_pubkey)'],
+      columns: [
+        _column_0,
+        _column_101,
+        _column_120,
+        _column_121,
+        _column_122,
+        _column_123,
+        _column_2,
+        _column_124,
+        _column_125,
+        _column_118,
+        _column_126,
+        _column_127,
+        _column_204,
+        _column_230,
+        _column_231,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape64 conversations = Shape64(
+    source: i0.VersionedTable(
+      entityName: 'conversations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id, owner_pubkey)'],
+      columns: [
+        _column_0,
+        _column_128,
+        _column_129,
+        _column_130,
+        _column_238,
+        _column_131,
+        _column_132,
+        _column_105,
+        _column_133,
+        _column_213,
+        _column_134,
+        _column_216,
+        _column_217,
+        _column_135,
+        _column_2,
+        _column_183,
+        _column_136,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape47 conversationDismissals = Shape47(
+    source: i0.VersionedTable(
+      entityName: 'conversation_dismissals',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(conversation_id, owner_pubkey)'],
+      columns: [_column_101, _column_125, _column_214, _column_215],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape62 outgoingDms = Shape62(
+    source: i0.VersionedTable(
+      entityName: 'outgoing_dms',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_101,
+        _column_137,
+        _column_5,
+        _column_2,
+        _column_138,
+        _column_107,
+        _column_103,
+        _column_139,
+        _column_140,
+        _column_141,
+        _column_142,
+        _column_62,
+        _column_143,
+        _column_144,
+        _column_81,
+        _column_145,
+        _column_125,
+        _column_119,
+        _column_206,
+        _column_233,
+        _column_235,
+        _column_236,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape65 pendingViewEvents = Shape65(
+    source: i0.VersionedTable(
+      entityName: 'pending_view_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_146,
+        _column_147,
+        _column_148,
+        _column_176,
+        _column_177,
+        _column_72,
+        _column_149,
+        _column_150,
+        _column_22,
+        _column_239,
+        _column_178,
+        _column_185,
+        _column_151,
+        _column_152,
+        _column_50,
+        _column_62,
+        _column_80,
+        _column_81,
+        _column_2,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape38 pendingReports = Shape38(
+    source: i0.VersionedTable(
+      entityName: 'pending_reports',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(report_id)'],
+      columns: [
+        _column_186,
+        _column_72,
+        _column_187,
+        _column_188,
+        _column_189,
+        _column_190,
+        _column_191,
+        _column_192,
+        _column_193,
+        _column_194,
+        _column_195,
+        _column_196,
+        _column_80,
+        _column_81,
+        _column_2,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 pendingProductEvents = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'pending_product_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_153,
+        _column_154,
+        _column_50,
+        _column_155,
+        _column_156,
+        _column_80,
+        _column_2,
+        _column_47,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape19 pendingGiftWraps = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'pending_gift_wraps',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(gift_wrap_id, owner_pubkey)'],
+      columns: [
+        _column_104,
+        _column_125,
+        _column_157,
+        _column_2,
+        _column_158,
+        _column_81,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape63 processedGiftWraps = Shape63(
+    source: i0.VersionedTable(
+      entityName: 'processed_gift_wraps',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(gift_wrap_id, owner_pubkey)'],
+      columns: [_column_104, _column_159, _column_183, _column_237],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape50 removedConversations = Shape50(
+    source: i0.VersionedTable(
+      entityName: 'removed_conversations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(conversation_id, owner_pubkey)'],
+      columns: [_column_101, _column_125, _column_179, _column_220],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape42 removedMessageIds = Shape42(
+    source: i0.VersionedTable(
+      entityName: 'removed_message_ids',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, rumor_id)'],
+      columns: [_column_125, _column_205, _column_179],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape49 myFollowers = Shape49(
+    source: i0.VersionedTable(
+      entityName: 'my_followers',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, follower_pubkey)'],
+      columns: [_column_125, _column_218, _column_219, _column_168],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape21 pendingProfileSaves = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'pending_profile_saves',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(user_pubkey)'],
+      columns: [
+        _column_72,
+        _column_154,
+        _column_160,
+        _column_161,
+        _column_62,
+        _column_81,
+        _column_145,
+        _column_80,
+        _column_162,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape27 identityEvents = Shape27(
+    source: i0.VersionedTable(
+      entityName: 'identity_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(pubkey)'],
+      columns: [_column_1, _column_163, _column_164, _column_171, _column_172],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape23 identityVerifications = Shape23(
+    source: i0.VersionedTable(
+      entityName: 'identity_verifications',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(pubkey)'],
+      columns: [_column_1, _column_165, _column_166],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape24 seenVideos = Shape24(
+    source: i0.VersionedTable(
+      entityName: 'seen_videos',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(video_id)'],
+      columns: [_column_146, _column_167, _column_168],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape25 vanishedProfiles = Shape25(
+    source: i0.VersionedTable(
+      entityName: 'vanished_profiles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(pubkey)'],
+      columns: [_column_1, _column_169],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape39 savedCaptionStyles = Shape39(
+    source: i0.VersionedTable(
+      entityName: 'saved_caption_styles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_175,
+        _column_197,
+        _column_96,
+        _column_2,
+        _column_47,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape39 savedTitleStyles = Shape39(
+    source: i0.VersionedTable(
+      entityName: 'saved_title_styles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(id)'],
+      columns: [
+        _column_0,
+        _column_175,
+        _column_197,
+        _column_96,
+        _column_2,
+        _column_47,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape40 scheduledPosts = Shape40(
+    source: i0.VersionedTable(
+      entityName: 'scheduled_posts',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(event_id)'],
+      columns: [
+        _column_20,
+        _column_125,
+        _column_198,
+        _column_199,
+        _column_3,
+        _column_200,
+        _column_201,
+        _column_202,
+        _column_50,
+        _column_203,
+        _column_158,
+        _column_81,
+        _column_2,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape44 concordStoreEntries = Shape44(
+    source: i0.VersionedTable(
+      entityName: 'concord_store_entries',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(account, scope, "key")'],
+      columns: [_column_207, _column_208, _column_209, _column_210],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape45 soundRequestStates = Shape45(
+    source: i0.VersionedTable(
+      entityName: 'sound_request_states',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, section, record_key)'],
+      columns: [_column_125, _column_211, _column_212, _column_210],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape51 accountSyncRecords = Shape51(
+    source: i0.VersionedTable(
+      entityName: 'account_sync_records',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(owner_pubkey, namespace, section, record_key)',
+      ],
+      columns: [
+        _column_125,
+        _column_221,
+        _column_211,
+        _column_212,
+        _column_210,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape52 notificationReads = Shape52(
+    source: i0.VersionedTable(
+      entityName: 'notification_reads',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, notification_id)'],
+      columns: [_column_125, _column_222, _column_223],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape53 notificationReadMembers = Shape53(
+    source: i0.VersionedTable(
+      entityName: 'notification_read_members',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(owner_pubkey, cache_id, notification_id)',
+      ],
+      columns: [_column_125, _column_224, _column_222],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape54 challengeOwners = Shape54(
+    source: i0.VersionedTable(
+      entityName: 'challenge_owners',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey)'],
+      columns: [_column_125, _column_225],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape55 challengeRecords = Shape55(
+    source: i0.VersionedTable(
+      entityName: 'challenge_records',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, category, record_key)'],
+      columns: [
+        _column_125,
+        _column_225,
+        _column_226,
+        _column_212,
+        _column_227,
+        _column_228,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape66 dmPushTickets = Shape66(
+    source: i0.VersionedTable(
+      entityName: 'dm_push_tickets',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [
+        'PRIMARY KEY(owner_pubkey, peer_pubkey, direction, ticket)',
+      ],
+      columns: [
+        _column_125,
+        _column_240,
+        _column_241,
+        _column_242,
+        _column_243,
+        _column_30,
+        _column_244,
+        _column_245,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape67 dmPushTicketRevocations = Shape67(
+    source: i0.VersionedTable(
+      entityName: 'dm_push_ticket_revocations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, ticket_hash)'],
+      columns: [_column_125, _column_246, _column_247],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape68 dmPushTicketHandoffs = Shape68(
+    source: i0.VersionedTable(
+      entityName: 'dm_push_ticket_handoffs',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, peer_pubkey)'],
+      columns: [
+        _column_125,
+        _column_240,
+        _column_248,
+        _column_249,
+        _column_250,
+        _column_251,
+        _column_252,
+        _column_253,
+        _column_254,
+        _column_255,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape69 dmNotifyRequests = Shape69(
+    source: i0.VersionedTable(
+      entityName: 'dm_notify_requests',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY(owner_pubkey, wrap_id)'],
+      columns: [
+        _column_125,
+        _column_256,
+        _column_257,
+        _column_258,
+        _column_259,
+        _column_84,
+        _column_260,
+        _column_261,
+        _column_158,
+        _column_262,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index idxEventVerifiedCreatedAtV36 = i1.Index(
+    'idx_event_verified_created_at_v36',
+    'CREATE INDEX IF NOT EXISTS idx_event_verified_created_at_v36 ON event (created_at DESC) WHERE signature_verified = 1',
+  );
+  final i1.Index idxMetricsLoopCountV36 = i1.Index(
+    'idx_metrics_loop_count_v36',
+    'CREATE INDEX IF NOT EXISTS idx_metrics_loop_count_v36 ON video_metrics (loop_count)',
+  );
+  final i1.Index idxMetricsLikesV36 = i1.Index(
+    'idx_metrics_likes_v36',
+    'CREATE INDEX IF NOT EXISTS idx_metrics_likes_v36 ON video_metrics (likes)',
+  );
+  final i1.Index idxMetricsViewsV36 = i1.Index(
+    'idx_metrics_views_v36',
+    'CREATE INDEX IF NOT EXISTS idx_metrics_views_v36 ON video_metrics (views)',
+  );
+  final i1.Index idxNotificationTimestamp = i1.Index(
+    'idx_notification_timestamp',
+    'CREATE INDEX IF NOT EXISTS idx_notification_timestamp ON notifications (timestamp DESC)',
+  );
+  final i1.Index idxNotificationIsRead = i1.Index(
+    'idx_notification_is_read',
+    'CREATE INDEX IF NOT EXISTS idx_notification_is_read ON notifications (is_read)',
+  );
+  final i1.Index idxNotificationOwnerTimestamp = i1.Index(
+    'idx_notification_owner_timestamp',
+    'CREATE INDEX IF NOT EXISTS idx_notification_owner_timestamp ON notifications (owner_pubkey, timestamp DESC)',
+  );
+  final i1.Index idxPendingUploadStatus = i1.Index(
+    'idx_pending_upload_status',
+    'CREATE INDEX IF NOT EXISTS idx_pending_upload_status ON pending_uploads (status)',
+  );
+  final i1.Index idxPendingUploadCreated = i1.Index(
+    'idx_pending_upload_created',
+    'CREATE INDEX IF NOT EXISTS idx_pending_upload_created ON pending_uploads (created_at DESC)',
+  );
+  final i1.Index idxPersonalReactionsUser = i1.Index(
+    'idx_personal_reactions_user',
+    'CREATE INDEX IF NOT EXISTS idx_personal_reactions_user ON personal_reactions (user_pubkey)',
+  );
+  final i1.Index idxPersonalReactionsReactionId = i1.Index(
+    'idx_personal_reactions_reaction_id',
+    'CREATE INDEX IF NOT EXISTS idx_personal_reactions_reaction_id ON personal_reactions (reaction_event_id)',
+  );
+  final i1.Index idxPersonalReactionsAddressableId = i1.Index(
+    'idx_personal_reactions_addressable_id',
+    'CREATE INDEX IF NOT EXISTS idx_personal_reactions_addressable_id ON personal_reactions (addressable_id)',
+  );
+  final i1.Index idxPersonalRepostsUser = i1.Index(
+    'idx_personal_reposts_user',
+    'CREATE INDEX IF NOT EXISTS idx_personal_reposts_user ON personal_reposts (user_pubkey)',
+  );
+  final i1.Index idxPersonalRepostsRepostId = i1.Index(
+    'idx_personal_reposts_repost_id',
+    'CREATE INDEX IF NOT EXISTS idx_personal_reposts_repost_id ON personal_reposts (repost_event_id)',
+  );
+  final i1.Index idxPersonalRepostsUserCreated = i1.Index(
+    'idx_personal_reposts_user_created',
+    'CREATE INDEX IF NOT EXISTS idx_personal_reposts_user_created ON personal_reposts (user_pubkey, created_at DESC)',
+  );
+  final i1.Index idxPersonalEventsPubkeyKindCreatedAt = i1.Index(
+    'idx_personal_events_pubkey_kind_created_at',
+    'CREATE INDEX IF NOT EXISTS idx_personal_events_pubkey_kind_created_at ON personal_events (pubkey, kind, created_at DESC)',
+  );
+  final i1.Index idxPersonalEventsPubkeyCreatedAt = i1.Index(
+    'idx_personal_events_pubkey_created_at',
+    'CREATE INDEX IF NOT EXISTS idx_personal_events_pubkey_created_at ON personal_events (pubkey, created_at DESC)',
+  );
+  final i1.Index idxSavedCaptionStyleOwnerPubkey = i1.Index(
+    'idx_saved_caption_style_owner_pubkey',
+    'CREATE INDEX IF NOT EXISTS idx_saved_caption_style_owner_pubkey ON saved_caption_styles (owner_pubkey)',
+  );
+  final i1.Index idxSavedTitleStyleOwnerPubkey = i1.Index(
+    'idx_saved_title_style_owner_pubkey',
+    'CREATE INDEX IF NOT EXISTS idx_saved_title_style_owner_pubkey ON saved_title_styles (owner_pubkey)',
+  );
+  final i1.Index idxScheduledPostsOwnerStatus = i1.Index(
+    'idx_scheduled_posts_owner_status',
+    'CREATE INDEX IF NOT EXISTS idx_scheduled_posts_owner_status ON scheduled_posts (owner_pubkey, status)',
+  );
+}
+
+class Shape66 extends i0.VersionedTable {
+  Shape66({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get ownerPubkey =>
+      columnsByName['owner_pubkey']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get peerPubkey =>
+      columnsByName['peer_pubkey']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get direction =>
+      columnsByName['direction']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get ticket =>
+      columnsByName['ticket']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get notifyUrl =>
+      columnsByName['notify_url']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get earliestRumorCreatedAt =>
+      columnsByName['earliest_rumor_created_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get locallyMinted =>
+      columnsByName['locally_minted']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_240(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'peer_pubkey',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_241(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'direction',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_242(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'ticket',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_243(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'notify_url',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_244(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'earliest_rumor_created_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_245(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'locally_minted',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0 CHECK (locally_minted IN (0, 1))',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+
+class Shape67 extends i0.VersionedTable {
+  Shape67({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get ownerPubkey =>
+      columnsByName['owner_pubkey']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get ticketHash =>
+      columnsByName['ticket_hash']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get revokedAt =>
+      columnsByName['revoked_at']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_246(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'ticket_hash',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_247(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'revoked_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape68 extends i0.VersionedTable {
+  Shape68({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get ownerPubkey =>
+      columnsByName['owner_pubkey']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get peerPubkey =>
+      columnsByName['peer_pubkey']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get ticketHash =>
+      columnsByName['ticket_hash']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get queuedAt =>
+      columnsByName['queued_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get firstQueuedAt =>
+      columnsByName['first_queued_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get deliveredAt =>
+      columnsByName['delivered_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get resends =>
+      columnsByName['resends']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get capableAt =>
+      columnsByName['capable_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get revocationCheckSince =>
+      columnsByName['revocation_check_since']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get hardRevokedThrough =>
+      columnsByName['hard_revoked_through']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_248(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'ticket_hash',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_249(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'queued_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_250(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'first_queued_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_251(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'delivered_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_252(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'resends',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<int> _column_253(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'capable_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_254(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'revocation_check_since',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_255(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'hard_revoked_through',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+
+class Shape69 extends i0.VersionedTable {
+  Shape69({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get ownerPubkey =>
+      columnsByName['owner_pubkey']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get wrapId =>
+      columnsByName['wrap_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get outgoingId =>
+      columnsByName['outgoing_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get requestBody =>
+      columnsByName['request_body']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get proofJson =>
+      columnsByName['proof_json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get expiresAt =>
+      columnsByName['expires_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get delivered =>
+      columnsByName['delivered']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get divineAcked =>
+      columnsByName['divine_acked']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get attempts =>
+      columnsByName['attempts']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get ackWatchUntil =>
+      columnsByName['ack_watch_until']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_256(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'wrap_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_257(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'outgoing_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_258(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'request_body',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_259(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'proof_json',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_260(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'delivered',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0 CHECK (delivered IN (0, 1))',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<int> _column_261(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'divine_acked',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0 CHECK (divine_acked IN (0, 1))',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<int> _column_262(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'ack_watch_until',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -35517,6 +36815,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema39 schema) from38To39,
   required Future<void> Function(i1.Migrator m, Schema40 schema) from39To40,
   required Future<void> Function(i1.Migrator m, Schema41 schema) from40To41,
+  required Future<void> Function(i1.Migrator m, Schema42 schema) from41To42,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -35720,6 +37019,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from40To41(migrator, schema);
         return 41;
+      case 41:
+        final schema = Schema42(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from41To42(migrator, schema);
+        return 42;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -35767,6 +37071,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema39 schema) from38To39,
   required Future<void> Function(i1.Migrator m, Schema40 schema) from39To40,
   required Future<void> Function(i1.Migrator m, Schema41 schema) from40To41,
+  required Future<void> Function(i1.Migrator m, Schema42 schema) from41To42,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -35809,5 +37114,6 @@ i1.OnUpgrade stepByStep({
     from38To39: from38To39,
     from39To40: from39To40,
     from40To41: from40To41,
+    from41To42: from41To42,
   ),
 );

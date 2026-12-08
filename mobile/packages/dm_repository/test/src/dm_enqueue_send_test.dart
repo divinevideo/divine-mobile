@@ -125,6 +125,7 @@ void main() {
         // The whole point: no network publish happened.
         verifyNever(
           () => messageService.sendRumor(
+            sessionRefusal: any(named: 'sessionRefusal'),
             rumorEvent: any(named: 'rumorEvent'),
             recipientPubkey: any(named: 'recipientPubkey'),
             targetRelays: any(named: 'targetRelays'),

@@ -347,14 +347,19 @@ class KeycastNostrIdentity extends NostrIdentity
   @override
   Future<List<GiftWrapSlot>?> nip17WrapBatch(
     Map<String, dynamic> rumor,
-    List<String> recipientPubkeys,
-  ) {
+    List<String> recipientPubkeys, {
+    Map<String, GiftWrapNotifyTarget> notify = const {},
+  }) {
     // OAuth-only Keycast (no local key) pays a signer round trip per NIP-59
     // layer; the batch verb builds every recipient's seal and wrap in one. When
     // a local key is present the send builds both wraps in an isolate instead
-    // and never reaches this path.
+    // and never reaches this path. A backend that takes alert targets signs
+    // the proofs [notify] asks for before discarding each wrap's ephemeral
+    // key. An older one answers `invalid_recipient`, so [KeycastRpc] asks
+    // again with plain pubkeys and sends no targets for the rest of the
+    // session, and those wraps go out with no alert.
     if (_rpcSigner case final KeycastRpc rpc) {
-      return rpc.nip17WrapBatch(rumor, recipientPubkeys);
+      return rpc.nip17WrapBatch(rumor, recipientPubkeys, notify: notify);
     }
     return Future.value();
   }
