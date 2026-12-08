@@ -1881,22 +1881,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('does not offer impersonation for a single message', (
-      tester,
-    ) async {
-      await setLargeSurface(tester);
-      await tester.pumpWidget(buildMessageReportSubject());
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Open Report'));
-      await tester.pumpAndSettle();
-
-      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
-      expect(
-        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
-        findsNothing,
-      );
-    });
-
     testWidgets(
       'moderation DM body uses DM Message Report header and Message ID label',
       (tester) async {
@@ -2666,6 +2650,18 @@ void main() {
       expect(
         tester.widget<DivineCheckboxTile>(includeMessage()).value,
         isFalse,
+      );
+    });
+
+    testWidgets('a message report does not offer impersonation', (
+      tester,
+    ) async {
+      await openMessageReport(tester);
+
+      expect(find.text(l10n.reportReasonSpam), findsOneWidget);
+      expect(
+        find.text(l10n.reportReasonImpersonation, skipOffstage: false),
+        findsNothing,
       );
     });
 
