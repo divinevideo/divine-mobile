@@ -24,6 +24,21 @@ const _missing =
 const _failed =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _credit = '♫ “Known Sound – Known Creator” — “CC BY 4.0” (edited)';
+const _mixed =
+    'abababababababababababababababababababababababababababababababab';
+const _sameTitle =
+    'a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1';
+const _commaArtist =
+    'c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1';
+// The same sound, credited at publication in the publisher's own format.
+const _publishedCredit =
+    '♪ Known Sound – Known Creator https://sounds.example.com/known, '
+    'CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ (edited)';
+const _editorMusic = '♪ Editor Music – Someone Else, CC BY 4.0 (edited)';
+const _otherArtist = '♪ Known Sound – Other Artist, CC BY 4.0 (edited)';
+// Reads as `Intro – Editor` licensed `CC BY 4.0`, not the resolved
+// `Intro – Editor, Two` with no licence.
+const _introEditor = '♪ Intro – Editor, CC BY 4.0 (edited)';
 
 AudioEvent _sound(String id) => AudioEvent(
   id: id,
@@ -145,7 +160,7 @@ void main() {
     );
 
     test(
-      'resolves only missing credits and keeps every selected audio track',
+      'adds a resolved credit unless the clip already carries that credit',
       () async {
         final calls = <String>[];
         final renders = <YearInReviewRenderRequest>[];
@@ -153,6 +168,15 @@ void main() {
           lookup: (id) async {
             calls.add(id);
             if (id == _failed) throw StateError('offline');
+            if (id == _commaArtist) {
+              return AudioEvent(
+                id: id,
+                pubkey: testPubkeyFromSeed(1),
+                createdAt: 1,
+                title: 'Intro',
+                creatorName: 'Editor, Two',
+              );
+            }
             return id == _missing ? null : _sound(id);
           },
           render: (request) async {
@@ -165,20 +189,28 @@ void main() {
             _clip(_id),
             _clip(_id),
             _clip(_other, credits: [_credit]),
+            _clip(_mixed, credits: [_publishedCredit]),
+            _clip(_sameTitle, credits: [_editorMusic]),
+            _clip(_sameTitle, credits: [_otherArtist]),
+            _clip(_commaArtist, credits: [_introEditor]),
             _clip(_missing),
             _clip(_failed),
             _clip('f' * 64, audible: false),
           ]),
         );
 
-        expect(calls, [_id, _missing, _failed]);
+        expect(calls, [
+          _id,
+          _other,
+          _mixed,
+          _sameTitle,
+          _commaArtist,
+          _missing,
+          _failed,
+        ]);
         final clips = renders.single.clips;
         expect(clips.map((clip) => clip.includeAudio), [
-          true,
-          true,
-          true,
-          true,
-          true,
+          for (var i = 0; i < 9; i++) true,
           false,
         ]);
         expect(clips[0].soundCredits, [
@@ -187,10 +219,17 @@ void main() {
         ]);
         expect(clips[1].soundCredits, clips[0].soundCredits);
         expect(clips[2].soundCredits, [_credit]);
-        expect(clips[3].soundCredits, [
+        expect(clips[3].soundCredits, [_publishedCredit]);
+        expect(clips[4].soundCredits, [_editorMusic, _credit]);
+        expect(clips[5].soundCredits, [_otherArtist, _credit]);
+        expect(clips[6].soundCredits, [
+          _introEditor,
+          '♫ “Intro – Editor, Two” (edited)',
+        ]);
+        expect(clips[7].soundCredits, [
           'nostr:${Nip19.encodeNoteId(_missing)}',
         ]);
-        expect(clips[4].soundCredits, ['nostr:${Nip19.encodeNoteId(_failed)}']);
+        expect(clips[8].soundCredits, ['nostr:${Nip19.encodeNoteId(_failed)}']);
         expect(
           () => clips[0].soundCredits.add('changed'),
           throwsUnsupportedError,
