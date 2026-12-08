@@ -1,5 +1,6 @@
 // ABOUTME: Owns loading, private rendering and explicit publishing for a recap.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:bloc/bloc.dart';
@@ -12,6 +13,7 @@ import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 enum YearInReviewOperation { idle, loading, rendering, publishing }
@@ -51,8 +53,10 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     required Future<Uri> Function(File, String, String, YearInReviewRecap)
     publish,
     required Future<Map<String, VineSound>> Function() loadManifestSounds,
+    YearInReviewSoundCreditsRepository? soundCreditsRepository,
   }) : _repository = repository,
        _loadManifestSounds = loadManifestSounds,
+       _soundCreditsRepository = soundCreditsRepository,
        _render = render,
        _cancelRender = cancelRender,
        _publish = publish,
@@ -66,6 +70,8 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   final Future<void> Function() _cancelRender;
   final Future<Uri> Function(File, String, String, YearInReviewRecap) _publish;
   final Future<Map<String, VineSound>> Function() _loadManifestSounds;
+  final YearInReviewSoundCreditsRepository? _soundCreditsRepository;
+  final _closed = Completer<void>();
   bool _closing = false;
 
   Future<void> load() async {
@@ -91,10 +97,21 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ),
     );
     try {
-      var prepared = request;
-      if (request.clips.any(_needsBundledCredit)) {
-        prepared = await _withBundledSoundCredits(request);
+      // Freeze the selected sources and credits before either metadata read.
+      var prepared = request.withClips(
+        List.unmodifiable([
+          for (final clip in request.clips)
+            clip.withSoundCredits(List.unmodifiable(clip.soundCredits)),
+        ]),
+      );
+      if (prepared.clips.any(_needsBundledCredit)) {
+        prepared = await _withBundledSoundCredits(prepared);
         // Nothing is rendering yet, so close() had nothing to cancel.
+        if (_closing) return;
+      }
+      if (_soundCreditsRepository != null &&
+          prepared.clips.any(_needsReferencedCredit)) {
+        prepared = await _withReferencedSoundCredits(prepared);
         if (_closing) return;
       }
       final rendered = await _render(prepared);
@@ -106,7 +123,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
         YearInReviewState(
           recap: recap,
           file: rendered.file,
-          soundCredits: rendered.soundCredits,
+          soundCredits: List.unmodifiable(rendered.soundCredits),
         ),
       );
     } catch (error, stackTrace) {
@@ -139,6 +156,38 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
           null => clip,
         },
     ]);
+  }
+
+  static bool _needsReferencedCredit(YearInReviewRenderClip clip) =>
+      clip.includeAudio &&
+      clip.soundEventId != null &&
+      !clip.soundCredits.any((line) => line.startsWith(soundCreditPrefix));
+
+  Future<YearInReviewRenderRequest> _withReferencedSoundCredits(
+    YearInReviewRenderRequest request,
+  ) async {
+    final repository = _soundCreditsRepository;
+    final references = request.clips.where(_needsReferencedCredit).toList();
+    if (repository == null || references.isEmpty) return request;
+    final credits = await repository.resolve(
+      references.map((clip) => clip.soundEventId!),
+      cancelled: _closed.future,
+    );
+    return request.withClips(
+      List.unmodifiable([
+        for (final clip in request.clips)
+          if (credits[clip.soundEventId?.toLowerCase()] case final credit?
+              when _needsReferencedCredit(clip))
+            clip.withSoundCredits(
+              List.unmodifiable({
+                ...clip.soundCredits,
+                credit,
+              }),
+            )
+          else
+            clip,
+      ]),
+    );
   }
 
   Future<void> publish({required String title, required String caption}) async {
@@ -209,6 +258,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   @override
   Future<void> close() async {
     _closing = true;
+    if (!_closed.isCompleted) _closed.complete();
     final file = state.file;
     try {
       await _cancelRender();
