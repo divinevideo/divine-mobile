@@ -811,6 +811,12 @@ class DivineVideoClip {
     final frames = stopMotionFrames;
     if (frames != null) {
       yield* frames.map((frame) => frame.path);
+      // A still is signed against these, so they live as long as it does.
+      for (final frame in frames) {
+        yield* (frame.derivedFrom ?? const <C2paEditSource>[]).map(
+          (source) => source.path,
+        );
+      }
     }
     yield thumbnailPath;
     yield ghostFramePath;

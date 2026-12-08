@@ -841,6 +841,29 @@ void main() {
           expect(restoredClaimedSource(), isFalse);
         });
 
+        test('drops the sources a still claims', () async {
+          // Signing late trusts the sources of a still in a clip someone
+          // sent, because none arrive with it.
+          final base = await exported();
+          final (:manifest, :media, :reference) = withClaimedSource(
+            base.manifest,
+            base.media,
+          );
+          final stillsJson =
+              ((manifest['project'] as Map)['clips'] as List)[1]
+                  as Map<String, dynamic>;
+          ((stillsJson['stopMotionFrames'] as List).single
+              as Map<String, dynamic>)['derivedFrom'] = [
+            {'path': reference},
+          ];
+
+          final draft = await importPacked(pack(manifest, media));
+
+          final still = draft.clips[1].stopMotionFrames!.single;
+          expect(still.derivedFrom, isNull);
+          expect(restoredClaimedSource(), isFalse);
+        });
+
         test('still rejects a source reference past the last file', () async {
           final (:manifest, :media) = await exported();
           firstClip(manifest)['derivedFrom'] = [
@@ -1516,6 +1539,45 @@ void main() {
         expect(calls.first, 'photos');
         expect(signedFor.first, _sender);
         expect(signedPhotos, [p.join(directory.path, 'frame.jpg')]);
+      });
+
+      test('signs the photo a turned still was made from first', () async {
+        final photo = document('photo.jpg', [1]);
+        final turned = document('turned.jpg', [2]);
+        final source = C2paEditSource(
+          path: photo.path,
+          kind: C2paSourceKind.image,
+        );
+        final draft = DivineVideoDraft.create(
+          id: 'stills-draft',
+          clips: [
+            DivineVideoClip(
+              id: 'stills',
+              stopMotionFrames: [
+                StopMotionClipFrame(
+                  path: turned.path,
+                  duration: const Duration(seconds: 1),
+                  derivedFrom: [source],
+                ),
+              ],
+              duration: const Duration(seconds: 1),
+              recordedAt: DateTime.utc(2026),
+              targetAspectRatio: AspectRatio.vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ],
+          title: 'Stills',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
+
+        expect(calls, ['photos', 'clips', 'steps']);
+        expect(signedPhotos, contains(photo.path));
+        expect(signedSteps.single.path, turned.path);
+        expect(signedSteps.single.sources, [source]);
       });
 
       test('signs no edit of footage someone else sent', () async {

@@ -1139,6 +1139,7 @@ void main() {
           StopMotionClipFrame(
             path: '/stills/frame-0.jpg',
             duration: Duration(milliseconds: 83),
+            derivedFrom: [C2paEditSource(path: '/videos/sampled.mp4')],
           ),
         ],
         thumbnailPath: '/thumbs/clip.jpg',
@@ -1170,6 +1171,7 @@ void main() {
         '/videos/forward.mp4',
         '/videos/reversed.mp4',
         '/stills/frame-0.jpg',
+        '/videos/sampled.mp4',
         '/thumbs/clip.jpg',
         '/ghosts/clip.png',
         '/videos/pre-key.mp4',

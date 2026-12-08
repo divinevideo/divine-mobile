@@ -2969,23 +2969,30 @@ void main() {
         ],
       );
 
-      test('queues the still it replaced for cleanup', () async {
+      test('queues an earlier turn of the still for cleanup, but keeps the '
+          'photo the new one is an edit of', () async {
         final queued = <String>[];
+        var writes = 0;
         final bloc = buildBloc(
-          writeStopMotionFrame: (_) async => 'transformed.jpg',
+          writeStopMotionFrame: (_) async => 'transformed-${++writes}.jpg',
           deferFileCleanup: (paths) => queued.addAll(paths.whereType<String>()),
         )..emit(ClipEditorState(clips: [_createStopMotionClip()]));
 
-        bloc.add(
-          ClipEditorStopMotionFrameTransformed(
-            clipId: 'sm',
-            frameIndex: 1,
-            imageBytes: bytes,
-          ),
-        );
-        await pumpEventQueue();
+        for (var turn = 0; turn < 2; turn++) {
+          bloc.add(
+            ClipEditorStopMotionFrameTransformed(
+              clipId: 'sm',
+              frameIndex: 1,
+              imageBytes: bytes,
+            ),
+          );
+          await pumpEventQueue();
+        }
 
-        expect(queued, ['sm-1.jpg']);
+        expect(queued, ['transformed-1.jpg']);
+        expect(bloc.state.clips.single.stopMotionFrames![1].derivedFrom, [
+          const C2paEditSource(path: 'sm-1.jpg', kind: C2paSourceKind.image),
+        ]);
         await bloc.close();
       });
 

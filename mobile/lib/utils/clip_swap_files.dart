@@ -8,6 +8,7 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/utils/json_tree_rewrite.dart';
 
@@ -75,17 +76,30 @@ List<DivineVideoClip> clipsOfDraft(
 ];
 
 /// The files the editor rendered on the way to [clip] that signing late may
-/// sign: its video when it is an edit, and those the editor can swap in.
+/// sign: its video when it is an edit, those the editor can swap in, and the
+/// stills it took out of a video or cropped, turned or flipped.
 ///
-/// None for footage someone sent or published: nothing vouches that its
+/// No video of footage someone sent or published: nothing vouches that its
 /// files are what an editor rendered from the sources it names, so signing
-/// them would let any video pass as an edit of those sources.
+/// them would let any video pass as an edit of those sources. A still of such
+/// footage is signed all the same: a received draft arrives without the
+/// sources of any still, so a still that names one was made on this device,
+/// such as one turned after it arrived.
 Iterable<C2paEditStep> editStepsOf(DivineVideoClip clip) sync* {
   if (clip.video?.file?.path case final path?) {
     yield* editStepOf(clip, ClipSwapFile(path, clip.derivedFrom)) ?? const [];
   }
   for (final file in clip.swapFiles) {
     yield* editStepOf(clip, file) ?? const [];
+  }
+  for (final frame in clip.stopMotionFrames ?? const <StopMotionClipFrame>[]) {
+    final sources = frame.derivedFrom;
+    if (sources == null ||
+        sources.isEmpty ||
+        sources.any((source) => source.path == frame.path)) {
+      continue;
+    }
+    yield (path: frame.path, sources: sources);
   }
 }
 
