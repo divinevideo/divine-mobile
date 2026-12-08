@@ -529,15 +529,19 @@ class _BottomActionsState extends State<_BottomActions> {
         _lastOpened == SubEditorType.effects ||
         _lastOpened == SubEditorType.filter;
     var bottomInset = systemNavigationBarHeight;
+    // How far up from the bar's foot the navigation bar or the keyboard
+    // covers it.
+    var coveredBottom = systemNavigationBarHeight;
     if (isPickerBar && (_hasFocus || _ridesKeyboard)) {
       final keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
       // Follows focus and the keyboard anew on every build.
       _ridesKeyboard = keyboardHeight > 0;
+      coveredBottom = math.max(systemNavigationBarHeight, keyboardHeight);
       // The picker's grid scrolls on behind the keyboard, as it does behind
       // the navigation bar, but never so far up that the bar would not fit
       // the window.
       bottomInset = math.min(
-        math.max(systemNavigationBarHeight, keyboardHeight),
+        coveredBottom,
         math.max(
           systemNavigationBarHeight,
           MediaQuery.sizeOf(context).height -
@@ -555,10 +559,12 @@ class _BottomActionsState extends State<_BottomActions> {
         skipTraversal: true,
         onFocusChange: (hasFocus) => setState(() => _hasFocus = hasFocus),
         // The bars read the keyboard they ride on as more of the navigation
-        // bar they reach under.
+        // bar they reach under: all of it, also where a short window leaves
+        // the bar lifted less than the keyboard is high, so the grid's last
+        // row can still scroll clear of it.
         child: MediaQuery(
           data: mediaQuery.copyWith(
-            viewPadding: mediaQuery.viewPadding.copyWith(bottom: bottomInset),
+            viewPadding: mediaQuery.viewPadding.copyWith(bottom: coveredBottom),
             viewInsets: mediaQuery.viewInsets.copyWith(bottom: 0),
           ),
           child: switch (openSubEditor) {

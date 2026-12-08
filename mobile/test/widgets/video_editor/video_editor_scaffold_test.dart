@@ -790,6 +790,56 @@ void main() {
           expect(tester.getSize(bar).height, moreOrLessEquals(barHeight + 34));
         },
       );
+
+      testWidgets(
+        'tells the bar the whole keyboard height when a short window cannot '
+        'lift it that far, so its grid can scroll clear of the keyboard',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetViewInsets);
+          final mainBloc = VideoEditorMainBloc();
+          addTearDown(mainBloc.close);
+          await tester.pumpWidget(
+            buildWidget(isLoading: true, mainBlocOverride: mainBloc),
+          );
+          await tester.pump();
+          mainBloc.add(
+            const VideoEditorMainOpenSubEditor(SubEditorType.filter),
+          );
+          // The loading scaffold spins forever, so settle by hand.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+
+          final bar = find.byType(VideoEditorFilterBottomBar);
+          final barHeight = VideoEditorFilterBottomBar.heightOf(
+            tester.element(bar),
+          );
+          final screenHeight =
+              tester.view.physicalSize.height / tester.view.devicePixelRatio;
+          await tester.tap(
+            find.byWidgetPredicate(
+              (widget) =>
+                  widget is DivineIconButton &&
+                  widget.semanticLabel == l10n.videoEditorFilterSearchHint,
+            ),
+          );
+          await tester.pump();
+          // Taller than the room left above the bar.
+          final keyboardHeight = screenHeight - barHeight + 100;
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboardHeight);
+          await tester.pump();
+
+          expect(tester.getSize(bar).height, moreOrLessEquals(screenHeight));
+          expect(
+            MediaQuery.viewPaddingOf(
+              tester.element(find.byType(DivineSearchBar)),
+            ).bottom,
+            moreOrLessEquals(keyboardHeight),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
     });
 
     testWidgets('hides editing tools while a loop repair runs', (
