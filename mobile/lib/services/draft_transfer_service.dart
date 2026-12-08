@@ -433,6 +433,7 @@ class DraftTransferService {
       final kept = await _withoutUnprovenSwaps(
         restored,
         written: written,
+        nonce: nonce,
         stillWanted: stillWanted,
       );
       final now = DateTime.now().toIso8601String();
@@ -477,6 +478,7 @@ class DraftTransferService {
   Future<Map<String, dynamic>> _withoutUnprovenSwaps(
     Map<String, dynamic> project, {
     required List<File> written,
+    required String nonce,
     required bool Function() stillWanted,
   }) async {
     final ownFiles = {for (final file in written) file.path: file};
@@ -496,9 +498,19 @@ class DraftTransferService {
     final kept =
         withoutSwapFiles(project, (name) => !refused.contains(name))!
             as Map<String, dynamic>;
+    // One walk of the draft, however many files the import wrote.
+    final ownName = RegExp('shared_${RegExp.escape(nonce)}_(\\d+)');
+    final mentioned = <String>{};
+    _forEachString(kept, (value) {
+      for (final match in ownName.allMatches(value)) {
+        mentioned.add(match[0]!);
+      }
+    });
     await _deleteFiles([
       for (final file in written)
-        if (!_mentions(kept, p.relative(file.path, from: documentsPath))) file,
+        if (ownName.firstMatch(p.basename(file.path)) case final match?
+            when !mentioned.contains(match[0]))
+          file,
     ]);
     return kept;
   }
@@ -512,16 +524,21 @@ class DraftTransferService {
     return result.status == ClipProvenanceStatus.verified;
   }
 
-  /// Whether any string in [json] names [name]. A received file's name
-  /// carries the import's nonce, so it matches no other text.
-  static bool _mentions(Object? json, String name) => switch (json) {
-    final String value => value.contains(name),
-    final Map<Object?, Object?> map => map.values.any(
-      (value) => _mentions(value, name),
-    ),
-    final List<Object?> list => list.any((value) => _mentions(value, name)),
-    _ => false,
-  };
+  /// Calls [visit] with every string [json] holds, at any depth.
+  static void _forEachString(Object? json, void Function(String) visit) {
+    switch (json) {
+      case final String value:
+        visit(value);
+      case final Map<Object?, Object?> map:
+        for (final value in map.values) {
+          _forEachString(value, visit);
+        }
+      case final List<Object?> list:
+        for (final value in list) {
+          _forEachString(value, visit);
+        }
+    }
+  }
 
   static const _projectKeys = {
     'clips',
