@@ -396,6 +396,102 @@ void main() {
     );
 
     test(
+      'a delayed ACK cannot retire a block re-added while it was in flight',
+      () async {
+        final prefs = await createPrefs();
+        final firstPublish = Completer<PublishOutcome>();
+        final sent = <Event>[];
+        stubSigningAndPublishing(
+          createdAt: () => 3000 + 10 * ++signedCounter,
+          onPublish: (event) async {
+            sent.add(event);
+            if (sent.length == 1) return firstPublish.future;
+            return accepted(event);
+          },
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        final blocking = repo.blockUser(targetA);
+        await pumpEventQueue();
+        expect(sent, hasLength(1));
+        final unblocking = repo.unblockUser(targetA);
+        await pumpEventQueue();
+        final reblocking = repo.blockUser(targetA);
+        await pumpEventQueue();
+
+        // Another device's list lands between the held publish and the next.
+        stubMuteRead(events: [buildOwnMuteList(createdAt: 3015)]);
+        firstPublish.complete(accepted(sent.first));
+        await Future.wait([blocking, unblocking, reblocking]);
+        await pumpEventQueue();
+
+        expect(repo.isBlocked(targetA), isTrue);
+        expect(sent.last.tags, contains(equals(['p', targetA])));
+      },
+    );
+
+    test(
+      'a delayed ACK cannot retire an unblock re-made while it was in flight',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        });
+        stubMuteRead(
+          events: [
+            buildOwnMuteList(pubkeys: [targetA], createdAt: 3000),
+          ],
+        );
+        final firstPublish = Completer<PublishOutcome>();
+        final sent = <Event>[];
+        stubSigningAndPublishing(
+          createdAt: () => 3000 + 10 * ++signedCounter,
+          onPublish: (event) async {
+            sent.add(event);
+            if (sent.length == 1) return firstPublish.future;
+            return accepted(event);
+          },
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        final unblocking = repo.unblockUser(targetA);
+        await pumpEventQueue();
+        expect(sent, hasLength(1));
+        final reblocking = repo.blockUser(targetA);
+        await pumpEventQueue();
+        final reunblocking = repo.unblockUser(targetA);
+        await pumpEventQueue();
+
+        // Another device's list, still carrying targetA, lands between the
+        // held publish and the next.
+        stubMuteRead(
+          events: [
+            buildOwnMuteList(pubkeys: [targetA], createdAt: 3015),
+          ],
+        );
+        firstPublish.complete(accepted(sent.first));
+        await Future.wait([unblocking, reblocking, reunblocking]);
+        await pumpEventQueue();
+
+        expect(repo.isBlocked(targetA), isFalse);
+        expect(repo.isMutedByUs(targetA), isFalse);
+        expect(sent.last.tags, isNot(contains(equals(['p', targetA]))));
+      },
+    );
+
+    test(
       'converges deterministically on same-second events by lowest NIP-01 id',
       () async {
         final prefs = await createPrefs({
