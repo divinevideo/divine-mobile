@@ -566,8 +566,9 @@ class _Blend {
 /// strictly monotonic and invertible.
 ///
 /// Two maps built from clips that place time and flash transitions alike are
-/// equal, so a consumer can tell a clip edit that changed nothing on the
-/// output from one that did.
+/// equal when both stop where the export stops or both run
+/// [throughAllClips], so a consumer can tell a clip edit that changed nothing
+/// on the output from one that did.
 ///
 /// The loop-restart wrap (the last clip's transition) adds **no blend region**
 /// of its own to the position mapping: its blend sits at the loop point, past
