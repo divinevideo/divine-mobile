@@ -16,8 +16,6 @@ import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubi
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -156,10 +154,6 @@ void main() {
         overrides: [
           videoEditorProvider.overrideWith(() => fakeVideoEditorNotifier),
           videoPublishProvider.overrideWith(() => fakeVideoPublishNotifier),
-          if (largeScreenLayout)
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(true),
         ],
         child: MockGoRouterProvider(
           goRouter: mockGoRouter,

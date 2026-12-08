@@ -11,8 +11,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/dm/unread_count/dm_unread_count_cubit.dart';
 import 'package:openvine/blocs/notifications/badge/notification_badge_cubit.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/providers/page_context_provider.dart';
 import 'package:openvine/router/shell/shell_chrome.dart';
@@ -69,7 +67,6 @@ void main() {
       bool showBackButton = false,
       VoidCallback? onBackPressed,
       int currentIndex = 1,
-      bool largeScreenLayout = false,
       Widget branch = const Text('branch content'),
     }) async {
       await tester.pumpWidget(
@@ -82,11 +79,6 @@ void main() {
           ],
           child: testProviderScope(
             mockAuthService: mockAuth,
-            additionalOverrides: [
-              isFeatureEnabledProvider(
-                FeatureFlag.largeScreenLayout,
-              ).overrideWithValue(largeScreenLayout),
-            ],
             child: MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
@@ -204,7 +196,6 @@ void main() {
         await pumpChrome(
           tester,
           suppressAppBar: true,
-          largeScreenLayout: true,
         );
 
         expect(navDirection(tester), equals(Axis.vertical));
@@ -223,15 +214,7 @@ void main() {
         await pumpChrome(
           tester,
           suppressAppBar: true,
-          largeScreenLayout: true,
         );
-
-        expect(navDirection(tester), equals(Axis.horizontal));
-      });
-
-      testWidgets('keeps the bottom bar with the flag off', (tester) async {
-        setWindow(tester, const Size(1194, 834));
-        await pumpChrome(tester, suppressAppBar: true);
 
         expect(navDirection(tester), equals(Axis.horizontal));
       });
@@ -251,7 +234,6 @@ void main() {
           await pumpChrome(
             tester,
             suppressAppBar: true,
-            largeScreenLayout: true,
           );
 
           expect(navDirection(tester), equals(Axis.vertical));
@@ -278,7 +260,6 @@ void main() {
           await pumpChrome(
             tester,
             suppressAppBar: true,
-            largeScreenLayout: true,
             branch: Builder(
               builder: (context) {
                 branchInsets = MediaQuery.viewPaddingOf(context);
@@ -311,7 +292,6 @@ void main() {
           await pumpChrome(
             tester,
             suppressAppBar: true,
-            largeScreenLayout: true,
             branch: Builder(
               builder: (context) {
                 branchInsets = MediaQuery.viewPaddingOf(context);
@@ -333,7 +313,6 @@ void main() {
         await pumpChrome(
           tester,
           suppressAppBar: true,
-          largeScreenLayout: true,
           branch: const _TapCounter(),
         );
         await tester.tap(find.byType(_TapCounter));

@@ -194,14 +194,10 @@ void main() {
     group('picker on a wide window', () {
       /// Five candidates in a 1000 pt window, each still waiting for its
       /// preview, and the row of each built candidate's retry button.
-      Future<List<double>> candidateRows(
-        WidgetTester tester, {
-        required bool largeScreenLayout,
-      }) async {
+      Future<List<double>> candidateRows(WidgetTester tester) async {
         setTestWindowSize(tester, 1000);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: largeScreenLayout,
             home: ChallengeVideoPicker(
               videos: [
                 for (var i = 0; i < 5; i++)
@@ -230,18 +226,11 @@ void main() {
       testWidgets('lays out a column per breakpoint with the large-screen '
           'layouts', (tester) async {
         // 968 pt between the padding crosses two breakpoints: 4 columns.
-        final rows = await candidateRows(tester, largeScreenLayout: true);
+        final rows = await candidateRows(tester);
 
         expect(rows, hasLength(5));
         expect(rows.take(4), everyElement(equals(rows.first)));
         expect(rows.last, greaterThan(rows.first));
-      });
-
-      testWidgets('keeps two columns with the flag off', (tester) async {
-        final rows = await candidateRows(tester, largeScreenLayout: false);
-
-        expect(rows[1], equals(rows[0]));
-        expect(rows[2], greaterThan(rows[0]));
       });
     });
 

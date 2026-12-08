@@ -12,8 +12,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/locale/locale_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
 import 'package:openvine/features/appearance/models/appearance_mode.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -112,9 +110,6 @@ void main() {
           goRouterProvider.overrideWithValue(router),
           crashReportingServiceProvider.overrideWithValue(crashReporting),
           currentAuthStateProvider.overrideWithValue(AuthState.unauthenticated),
-          isFeatureEnabledProvider(
-            FeatureFlag.largeScreenLayout,
-          ).overrideWithValue(false),
         ],
         child: MultiBlocProvider(
           providers: [
@@ -181,9 +176,6 @@ void main() {
             currentAuthStateProvider.overrideWithValue(
               AuthState.unauthenticated,
             ),
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(true),
           ],
           child: MultiBlocProvider(
             providers: [
@@ -225,9 +217,6 @@ void main() {
             currentAuthStateProvider.overrideWithValue(
               AuthState.unauthenticated,
             ),
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(false),
           ],
           child: MultiBlocProvider(
             providers: [
@@ -286,9 +275,6 @@ void main() {
             currentAuthStateProvider.overrideWithValue(
               AuthState.unauthenticated,
             ),
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(false),
           ],
           child: MultiBlocProvider(
             providers: [

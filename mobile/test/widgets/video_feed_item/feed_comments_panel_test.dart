@@ -5,10 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/comments/comments_panel_scope.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
@@ -31,7 +28,6 @@ void main() {
     Future<void> pumpHost(
       WidgetTester tester, {
       required Size window,
-      bool enabled = true,
       bool reduceMotion = false,
       Widget panel = const SizedBox.expand(key: panelKey),
     }) async {
@@ -40,30 +36,23 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(enabled),
-          ],
-          child: Localizations(
-            locale: const Locale('en'),
-            delegates: appLocalizationsDelegates,
-            child: MediaQuery(
-              data: MediaQueryData(
-                size: window,
-                disableAnimations: reduceMotion,
-              ),
-              child: AdaptiveLayoutScope(
-                child: FeedCommentsPanelHost(
-                  // The comments themselves need the whole app around them.
-                  panelBuilder: (_, _) => panel,
-                  child: Builder(
-                    builder: (context) {
-                      feedContext = context;
-                      return const SizedBox.expand();
-                    },
-                  ),
+        Localizations(
+          locale: const Locale('en'),
+          delegates: appLocalizationsDelegates,
+          child: MediaQuery(
+            data: MediaQueryData(
+              size: window,
+              disableAnimations: reduceMotion,
+            ),
+            child: AdaptiveLayoutScope(
+              child: FeedCommentsPanelHost(
+                // The comments themselves need the whole app around them.
+                panelBuilder: (_, _) => panel,
+                child: Builder(
+                  builder: (context) {
+                    feedContext = context;
+                    return const SizedBox.expand();
+                  },
                 ),
               ),
             ),
@@ -81,14 +70,6 @@ void main() {
 
       testWidgets('leaves comments to the sheet in portrait', (tester) async {
         await pumpHost(tester, window: _portrait);
-
-        expect(CommentsPanelScope.maybeOf(feedContext), isNull);
-      });
-
-      testWidgets('leaves comments to the sheet with the flag off', (
-        tester,
-      ) async {
-        await pumpHost(tester, window: _landscape, enabled: false);
 
         expect(CommentsPanelScope.maybeOf(feedContext), isNull);
       });

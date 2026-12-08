@@ -15,7 +15,6 @@ class AdaptiveGridDelegate extends SliverGridDelegate {
   const AdaptiveGridDelegate({
     required this.layout,
     required this.compactColumns,
-    this.largeColumnsWithoutFlag,
     this.mainAxisSpacing = 0,
     this.crossAxisSpacing = 0,
     this.childAspectRatio = 1,
@@ -27,10 +26,6 @@ class AdaptiveGridDelegate extends SliverGridDelegate {
 
   /// Columns on a phone (see [AdaptiveLayout.gridColumns]).
   final int compactColumns;
-
-  /// Columns a large window had before the large-screen layouts (see
-  /// [AdaptiveLayout.gridColumns]).
-  final int? largeColumnsWithoutFlag;
 
   /// Gap between rows.
   final double mainAxisSpacing;
@@ -50,7 +45,6 @@ class AdaptiveGridDelegate extends SliverGridDelegate {
         crossAxisCount: layout.gridColumns(
           compact: compactColumns,
           width: constraints.crossAxisExtent,
-          largeColumnsWithoutFlag: largeColumnsWithoutFlag,
         ),
         mainAxisSpacing: mainAxisSpacing,
         crossAxisSpacing: crossAxisSpacing,
@@ -62,7 +56,6 @@ class AdaptiveGridDelegate extends SliverGridDelegate {
   bool shouldRelayout(AdaptiveGridDelegate oldDelegate) =>
       oldDelegate.layout != layout ||
       oldDelegate.compactColumns != compactColumns ||
-      oldDelegate.largeColumnsWithoutFlag != largeColumnsWithoutFlag ||
       oldDelegate.mainAxisSpacing != mainAxisSpacing ||
       oldDelegate.crossAxisSpacing != crossAxisSpacing ||
       oldDelegate.childAspectRatio != childAspectRatio ||
@@ -76,7 +69,6 @@ class AdaptiveMasonryColumns extends SliverSimpleGridDelegate {
   const AdaptiveMasonryColumns({
     required this.layout,
     required this.compactColumns,
-    this.largeColumnsWithoutFlag,
   });
 
   /// The layout class of the window the grid is drawn in.
@@ -85,10 +77,6 @@ class AdaptiveMasonryColumns extends SliverSimpleGridDelegate {
   /// Columns on a phone (see [AdaptiveLayout.gridColumns]).
   final int compactColumns;
 
-  /// Columns a large window had before the large-screen layouts (see
-  /// [AdaptiveLayout.gridColumns]).
-  final int? largeColumnsWithoutFlag;
-
   @override
   int getCrossAxisCount(
     SliverConstraints constraints,
@@ -96,12 +84,10 @@ class AdaptiveMasonryColumns extends SliverSimpleGridDelegate {
   ) => layout.gridColumns(
     compact: compactColumns,
     width: constraints.crossAxisExtent,
-    largeColumnsWithoutFlag: largeColumnsWithoutFlag,
   );
 
   @override
   bool shouldRelayout(AdaptiveMasonryColumns oldDelegate) =>
       oldDelegate.layout != layout ||
-      oldDelegate.compactColumns != compactColumns ||
-      oldDelegate.largeColumnsWithoutFlag != largeColumnsWithoutFlag;
+      oldDelegate.compactColumns != compactColumns;
 }

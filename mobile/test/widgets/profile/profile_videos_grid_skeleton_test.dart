@@ -46,7 +46,6 @@ void main() {
       setTestWindowSize(tester, 1000);
       await tester.pumpWidget(
         largeScreenLayoutApp(
-          enabled: true,
           home: const Scaffold(body: ProfileVideosGridSkeleton()),
         ),
       );
