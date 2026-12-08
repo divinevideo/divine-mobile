@@ -343,7 +343,11 @@ void blocklistSyncBridge(Ref ref) {
     final readiness = ref.read(nostrSessionProvider);
     if (readiness.isReadyForActiveClient &&
         authService.currentIdentity?.pubkey == readiness.pubkey) {
-      unawaited(blocklistRepository.refreshOwnMuteList());
+      runProviderDetached(
+        blocklistRepository.refreshOwnMuteList(),
+        'refresh own mute list',
+        logName: 'BlocklistSyncBridge',
+      );
     }
   }
 
