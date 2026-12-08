@@ -115,18 +115,6 @@ void main() {
       );
     });
 
-    test('libraryBackup is internal and off by default', () {
-      expect(FeatureFlag.libraryBackup.audience, FeatureFlagAudience.internal);
-      expect(
-        const BuildConfiguration().getDefault(FeatureFlag.libraryBackup),
-        isFalse,
-      );
-      expect(
-        const BuildConfiguration().getEnvironmentKey(FeatureFlag.libraryBackup),
-        'FF_LIBRARY_BACKUP',
-      );
-    });
-
     test('dmPushNotify is internal and off by default', () {
       // The relay endpoint that sends the alert is not live yet, so asking
       // for one would only spend a request the relay cannot serve.

@@ -473,7 +473,7 @@ void main() {
   });
 
   group('library backup', () {
-    Widget routed(StorageCubit cubit, {required bool showLibraryBackup}) {
+    Widget routed(StorageCubit cubit) {
       final router = GoRouter(
         initialLocation: StorageManagementPage.path,
         routes: [
@@ -481,9 +481,7 @@ void main() {
             path: StorageManagementPage.path,
             builder: (_, _) => BlocProvider.value(
               value: cubit,
-              child: StorageManagementView(
-                showLibraryBackup: showLibraryBackup,
-              ),
+              child: const StorageManagementView(),
             ),
           ),
           GoRoute(
@@ -500,21 +498,11 @@ void main() {
       );
     }
 
-    testWidgets('is hidden while the feature is off', (tester) async {
-      final cubit = StorageCubit(service: service);
-      addTearDown(cubit.close);
-
-      await tester.pumpWidget(routed(cubit, showLibraryBackup: false));
-      await tester.pumpAndSettle();
-
-      expect(find.text(l10n.settingsStorageBackupButton), findsNothing);
-    });
-
     testWidgets('opens the backup screen', (tester) async {
       final cubit = StorageCubit(service: service);
       addTearDown(cubit.close);
 
-      await tester.pumpWidget(routed(cubit, showLibraryBackup: true));
+      await tester.pumpWidget(routed(cubit));
       await tester.pumpAndSettle();
       final button = find.text(l10n.settingsStorageBackupButton);
       await scrollUntilTappable(tester, button, 200);
