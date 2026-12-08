@@ -166,6 +166,9 @@ NotificationKind? notificationKindFromPushType(String? type) {
 /// featured-tab ids, the only shape that can match a featured tab's id.
 String? campaignAppRoute({required String? type, required String? value}) {
   if (value == null) return null;
+  if (type == NotificationWireValues.yearInReview && value == '2026') {
+    return RoutePaths.yearInReview;
+  }
   if (type == NotificationWireValues.announcement &&
       _announcementId.hasMatch(value)) {
     return RoutePaths.announcementDetailForId(value);

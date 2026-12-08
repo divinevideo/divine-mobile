@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/models/notification_preferences.dart';
@@ -127,6 +128,9 @@ final pushNotificationServiceProvider = Provider<PushNotificationService?>((
     notificationService: notificationService,
     environmentConfig: envConfig,
     getToken: firebaseMessaging.getToken,
+    supportsYearInReview:
+        const BuildConfiguration().getDefault(FeatureFlag.yearInReview) &&
+        ref.read(isFeatureEnabledProvider(FeatureFlag.yearInReview)),
     deviceMetadata: PushDeviceMetadata.resolve(
       platform: defaultTargetPlatform,
       source: ref.watch(installSourceProvider),

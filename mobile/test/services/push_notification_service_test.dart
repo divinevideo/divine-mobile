@@ -138,6 +138,7 @@ void main() {
   PushNotificationService buildService({
     String? token = testToken,
     bool includeDeviceMetadata = true,
+    bool supportsYearInReview = false,
     Future<String?> Function()? getToken,
     FutureOr<bool> Function()? isCurrent,
     int Function()? timeZoneOffsetMinutes,
@@ -161,6 +162,7 @@ void main() {
             )
           : null,
       isCurrent: isCurrent,
+      supportsYearInReview: supportsYearInReview,
       timeZoneIdentifier: timeZoneIdentifier ?? () async => null,
       timeZoneOffsetMinutes:
           timeZoneOffsetMinutes ?? () => testTimeZoneOffsetMinutes,
@@ -226,6 +228,27 @@ void main() {
 
   group(PushNotificationService, () {
     group('register', () {
+      test('advertises recap delivery when the build supports it', () async {
+        stubSignAndPublish(
+          PushNotificationService.pushRegistrationKind,
+          [_FakeEvent()],
+          [acceptedOutcome],
+        );
+        final service = buildService(supportsYearInReview: true);
+        addTearDown(service.dispose);
+        await service.register(testPubkey);
+        final plaintext =
+            verify(
+                  () => mockNostrSigner.nip44Encrypt(
+                    testEnvironment.pushServicePubkey,
+                    captureAny(),
+                  ),
+                ).captured.single
+                as String;
+        final registration = jsonDecode(plaintext) as Map<String, dynamic>;
+        expect(registration['campaignTargetTypes'], contains('year_in_review'));
+      });
+
       test('encrypts token JSON and publishes kind 3079 event to environment relay with OK timeout', () async {
         when(
           () => mockNostrSigner.nip44Encrypt(
