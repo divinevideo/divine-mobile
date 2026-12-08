@@ -14,8 +14,10 @@ class FlashThresholds {
     this.minRedShare = 0.8,
     this.maxFlashesPerSecond = 3,
     this.timingTolerance = const Duration(milliseconds: 20),
+    this.spotWidthShare = 1 / 16,
     this.fieldWidthShare = 0.75,
     this.maxFlashingFieldShare = 0.25,
+    this.changeSpread = const Duration(milliseconds: 50),
   }) : assert(maxFlashesPerSecond > 0, 'A flash rate must be positive');
 
   /// How far the relative luminance (0 to 1) must move between a brighter
@@ -35,8 +37,8 @@ class FlashThresholds {
   /// this share of `R + G + B`.
   final double minRedShare;
 
-  /// A spot flashes hazardously when it flashes more often than this within
-  /// one second. A flash is a pair of opposing changes, so the spot needs
+  /// A field flashes hazardously when it flashes more often than this within
+  /// one second. A flash is a pair of opposing changes, so the field needs
   /// `2 * maxFlashesPerSecond + 1` changes in under a second.
   final int maxFlashesPerSecond;
 
@@ -45,16 +47,34 @@ class FlashThresholds {
   /// flicker of exactly [maxFlashesPerSecond] a second is not flagged.
   final Duration timingTolerance;
 
+  /// The side of the square spots whose pixels are averaged before they are
+  /// followed, as a share of the frame's width: about 0.8 degree at 30 cm.
+  ///
+  /// Fine detail moving with the hand that holds the camera, such as text
+  /// on a screen or a fence, makes single pixels jump between bright and
+  /// dark while the area as a whole stays as bright as it was. Averaging
+  /// spots keeps that from counting as flashing; a flash, which brightens
+  /// the whole area at once, keeps its full change. A balanced pattern
+  /// coarser than WCAG's 0.1 degree exemption but finer than a spot, such
+  /// as a small checkerboard inverting, is averaged away too.
+  final double spotWidthShare;
+
   /// The side of the square standing for a 10 degree visual field, as a
   /// share of the frame's width. At about 30 cm a 10 degree field is close
   /// to 5 cm across, three quarters of an upright phone's screen.
   final double fieldWidthShare;
 
-  /// The video fails once hazardous flashing covers more than this share of
-  /// any 10 degree visual field at once.
+  /// A 10 degree visual field changes once more than this share of it
+  /// changes the same way at once. WCAG counts the area of flashes that
+  /// happen together, so parts changing at different moments do not add up.
   final double maxFlashingFieldShare;
 
-  /// The number of opposing changes within a second that make a spot flash
+  /// How far apart the parts of one change may be and still count as
+  /// changing together: a light seldom brightens every part of the picture
+  /// past the threshold in the same frame.
+  final Duration changeSpread;
+
+  /// The number of opposing changes within a second that make a field flash
   /// more than [maxFlashesPerSecond] times.
   int get hazardousChangeCount => 2 * maxFlashesPerSecond + 1;
 }

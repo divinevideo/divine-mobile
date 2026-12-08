@@ -142,25 +142,27 @@ void main() {
     });
 
     group('flashing area', () {
-      // The default 32 x 56 frame has a field of 24 x 24 pixels, so more
-      // than 144 flashing pixels in one field exceed it.
+      // The default 32 x 56 frame is averaged in spots of 2 x 2 pixels, 16 x
+      // 28 of them, and has a field of 12 x 12 spots, which changes once
+      // more than 36 of its spots change together.
       List<int> patch(int f, int x, int y, int size) =>
           x < size && y < size ? _strobe(f, 5) : _black;
 
-      test('leaves a small flashing spot alone', () {
-        // 6 x 6: a twentieth of the field.
+      test('leaves a small flashing patch alone', () {
+        // 6 x 6 pixels: 9 spots.
         final result = _check(60, (f, x, y) => patch(f, x, y, 6));
         expect(result.exceedsThreshold, isFalse);
       });
 
-      test('flags a compact spot covering more than a quarter of a field', () {
-        // 13 x 13 = 169 pixels, under a tenth of the frame.
+      test('flags a compact patch covering more than a quarter of a field', () {
+        // 13 x 13 pixels, under a tenth of the frame, reach 7 x 7 spots. The
+        // spots at its edge are half lit and still flash.
         final result = _check(60, (f, x, y) => patch(f, x, y, 13));
         expect(result.kind, FlashKind.general);
       });
 
       test('leaves the same area alone when it is spread too thin', () {
-        // Four 7 x 7 spots, one in each corner: 196 pixels in all, but no
+        // Four 7 x 7 patches, one in each corner, 16 spots each, but no
         // field reaches more than one of them.
         final result = _check(60, (f, x, y) {
           final nearX = x < 7 || x >= 25;
@@ -170,37 +172,133 @@ void main() {
         expect(result.exceedsThreshold, isFalse);
       });
 
-      // Two spots of 10 x 12, each too small alone, close enough to share a
-      // field.
-      bool inFirstSpot(int x, int y) => x < 10 && y < 12;
-      bool inSecondSpot(int x, int y) => x >= 12 && x < 22 && y < 12;
+      // Two patches of 10 x 12 pixels, 30 spots each, too small alone and
+      // close enough to share a field.
+      bool inFirstPatch(int x, int y) => x < 10 && y < 12;
+      bool inSecondPatch(int x, int y) => x >= 12 && x < 22 && y < 12;
 
-      test('flags two spots flashing together that are too small alone', () {
+      test('flags two patches flashing together that are too small alone', () {
         final result = _check(
           60,
-          (f, x, y) =>
-              inFirstSpot(x, y) || inSecondSpot(x, y) ? _strobe(f, 5) : _black,
+          (f, x, y) => inFirstPatch(x, y) || inSecondPatch(x, y)
+              ? _strobe(f, 5)
+              : _black,
         );
         expect(result.kind, FlashKind.general);
       });
 
-      test('leaves the two spots alone when they flash in turn', () {
+      test('leaves the two patches alone when they flash in turn', () {
         // Each flashes for one second while the other rests.
         final result = _check(120, (f, x, y) {
-          final first = inFirstSpot(x, y) && f < 30;
-          final second = inSecondSpot(x, y) && f >= 60 && f < 90;
+          final first = inFirstPatch(x, y) && f < 30;
+          final second = inSecondPatch(x, y) && f >= 60 && f < 90;
           return first || second ? _strobe(f, 5) : _black;
         });
         expect(result.exceedsThreshold, isFalse);
       });
 
       test('fits the field into a landscape frame', () {
-        // 56 x 32: the field is 42 wide but only 32 high.
+        // 56 x 32 in spots of 4 pixels: the field is 11 spots wide but only
+        // the 8 the frame is high.
         final result = _check(
           60,
           (f, x, y) => x < 20 && y < 20 ? _strobe(f, 5) : _black,
           width: 56,
           height: 32,
+        );
+        expect(result.kind, FlashKind.general);
+      });
+
+      test('averages a spot the frame cuts short over its own pixels', () {
+        // 3 x 1 pixels in spots of 2: the second spot is the last pixel
+        // alone. Grey 108 has a relative luminance of 0.15, so its flicker
+        // counts only when that pixel is not averaged with a missing one.
+        final result = _check(
+          60,
+          (f, x, _) => x == 2 && _on(f, 5) ? [108, 108, 108] : _black,
+          width: 3,
+          height: 1,
+          thresholds: const FlashThresholds(spotWidthShare: 0.5),
+        );
+        expect(result.kind, FlashKind.general);
+      });
+    });
+
+    group('flashing together', () {
+      // Strips of 3 x 12 spots: 36, as many as may change together in a
+      // field without the field changing.
+      bool inFirstStrip(int x, int y) => x < 6 && y < 24;
+      bool inSecondStrip(int x, int y) => x >= 6 && x < 12 && y < 24;
+
+      test('leaves a slow strobe alone when parts flicker out of step', () {
+        // A strobe twice a second, and two strips that each flash twice more
+        // in every strobe cycle, at other moments than each other. Every spot
+        // of the strips changes twelve times a second, but only the strobe
+        // changes more than a quarter of a field at once, four times a
+        // second.
+        final result = _check(90, (f, x, y) {
+          final phase = f % 15;
+          final strobe = phase < 8 ? _white : _black;
+          final inverted = phase < 8 ? _black : _white;
+          if (inFirstStrip(x, y) && const {2, 3, 9, 10}.contains(phase)) {
+            return inverted;
+          }
+          if (inSecondStrip(x, y) && const {5, 6, 12, 13}.contains(phase)) {
+            return inverted;
+          }
+          return strobe;
+        });
+        expect(result.exceedsThreshold, isFalse);
+      });
+
+      test('flags two strips whose flashes are a frame apart', () {
+        // A light reaching one part of the picture a frame later than the
+        // other still flashes both together.
+        final result = _check(
+          60,
+          (f, x, y) => inFirstStrip(x, y)
+              ? _strobe(f, 5)
+              : inSecondStrip(x, y)
+              ? _strobe(f == 0 ? 0 : f - 1, 5)
+              : _black,
+        );
+        expect(result.kind, FlashKind.general);
+      });
+
+      // A checkerboard of squares of 4 x 4 spots: every change brightens
+      // half of each field and darkens the other half.
+      List<int> checkerboard(int f, int x, int y, double hertz) =>
+          ((x ~/ 8 + y ~/ 8).isEven == _on(f, hertz)) ? _white : _black;
+
+      test('counts an inverting checkerboard once a change', () {
+        final result = _check(90, (f, x, y) => checkerboard(f, x, y, 2));
+        expect(result.exceedsThreshold, isFalse);
+      });
+
+      test('flags the checkerboard inverting five times a second', () {
+        final result = _check(60, (f, x, y) => checkerboard(f, x, y, 5));
+        expect(result.kind, FlashKind.general);
+      });
+    });
+
+    group('fine detail', () {
+      // Lines one pixel high, white and black in turn, that move down a
+      // pixel every tenth of a second, as text on a screen does when the
+      // camera filming it shakes. Every pixel turns five times a second,
+      // while each 2 x 2 spot stays half white.
+      List<int> stripes(int f, int x, int y) =>
+          (y + f ~/ 3).isEven ? _white : _black;
+
+      test('leaves fine stripes shaking with the camera alone', () {
+        final result = _check(60, stripes);
+        expect(result.exceedsThreshold, isFalse);
+      });
+
+      test('flags the same stripes when every pixel is a spot of its own', () {
+        final result = _check(
+          60,
+          stripes,
+          thresholds: const FlashThresholds(spotWidthShare: 0),
         );
         expect(result.kind, FlashKind.general);
       });
