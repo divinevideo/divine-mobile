@@ -488,6 +488,15 @@ class CatchUpJournalTest(unittest.TestCase):
         reconcile_operations(state, snap)
         self.assertTrue(state["operations"][KEY]["retryable"])
 
+    def test_failed_job_remains_retryable_after_leaving_inventory(self):
+        state = self.dispatched()
+        snap = behind_snapshot()
+        snap["cm"] = [self.job("failed")]
+        reconcile_operations(state, snap)
+        snap["cm"] = []
+        reconcile_operations(state, snap)
+        self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(snap, state, LEVELS))], [2])
+
 
 class CatchUpRuntimeTest(unittest.TestCase):
     def runtime(self):
@@ -538,6 +547,46 @@ class CatchUpRuntimeTest(unittest.TestCase):
                 if mode == "unreadable":
                     self.assertTrue(any("job status could not be verified" in error
                                         for error in plan["errors"]))
+
+    def test_unlabelled_inventory_row_recovers_by_exact_build_id(self):
+        from unittest.mock import Mock
+        from release_train.runner import CM_APP_ID
+
+        runtime = self.runtime()
+        runtime.cm = Mock(return_value={"data": {"id": "zapstore-job", "app_id": CM_APP_ID,
+                          "workflow": {"id": "zapstore-publish"}, "status": "finished"}})
+        state = {"operations": {KEY: {"action": self.action(), "status": "deferred",
+                                     "result": {"build_id": "zapstore-job"}}}}
+        snap = behind_snapshot()
+        snap["cm"] = [{"id": "zapstore-job", "platform": "android-distribution",
+                       "number": None, "status": "building"}]
+        snap["direct"]["zapstore"]["has"]["1.0.29"] = True
+        runtime.collect_missing_catch_up_jobs(snap, state)
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+        self.assertEqual(len(snap["cm"]), 1)
+
+    def test_exact_build_lookup_rejects_an_unrelated_response(self):
+        from unittest.mock import Mock
+        from release_train.runner import CM_APP_ID
+
+        runtime = self.runtime()
+        expected = {"id": "zapstore-job", "app_id": CM_APP_ID,
+                    "workflow": {"id": "zapstore-publish"}, "status": "finished"}
+        for mismatch in ({"id": "another-job"}, {"app_id": "another-app"},
+                         {"workflow": {"id": "android-build"}}, {"status": "unknown"}):
+            with self.subTest(mismatch=mismatch):
+                state = {"operations": {KEY: {"action": self.action(), "status": "deferred",
+                                             "result": {"build_id": "zapstore-job"}}}}
+                snap = CatchUpCannotBlockGitHubTest().candidate_snapshot()
+                snap["direct"]["zapstore"]["has"]["1.0.29"] = True
+                runtime.cm = Mock(return_value={"data": expected | mismatch})
+                runtime.collect_missing_catch_up_jobs(snap, state)
+                reconcile_operations(state, snap)
+                plan = plan_tick(snap, state, LEVELS)
+                self.assertEqual(plan["actions"], [])
+                self.assertTrue(any("zapstore-job" in error for error in plan["errors"]))
+                self.assertNotIn("job_status", state["operations"][KEY])
 
     def test_dispatch_names_the_exact_tag_source_and_digest(self):
         from unittest.mock import patch

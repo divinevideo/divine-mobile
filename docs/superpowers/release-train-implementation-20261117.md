@@ -52,10 +52,7 @@ unknown acceptance, conflicting jobs/receipts and exhausted retries create an
 `android-distribution` hold without changing native attempt counts or store
 cadence. Play store holds (`android`) do not stop direct distribution of
 already-retained candidates (though they still stop Play promotions and new
-scheduled Android builds), and Zapstore catch-up uses its own
-`zapstore-catch-up` hold so catch-up issues never block GitHub candidate
-publishing. A candidate job publishes to GitHub and then signs for Zapstore, so a
-Zapstore failure inside it still counts against that candidate's attempts.
+scheduled Android builds). Zapstore catch-up has its own `zapstore-catch-up` hold. GitHub candidate publishing continues during that hold once no catch-up job may still be signing. If Codemagic cannot read a journaled job's status, the train names the build and waits for the next successful lookup before dispatching another signer. A candidate job publishes to GitHub and then signs for Zapstore, so a Zapstore failure inside it counts against that candidate's attempts.
 Acknowledging a distribution or catch-up hold closes the held attempt. Below three attempts, an eligible release can be retried. Catch-up only retries GitHub Latest, and a finished upload whose event reappears needs no retry. At three attempts, the train stops retrying that identity so newer releases can proceed. A plain acknowledgement leaves any Zapstore lag alert active while the download remains unconfirmed.
 
 To recover a held or previously acknowledged catch-up by hand, follow the [Zapstore publication runbook](../../release-notes/README.md#automated-android-github-and-zapstore-publication). An unreadable candidate evidence record blocks distribution only when it outranks the candidate or carries a pending retry. Reconciliation waits for the record to become readable. Dry runs propose the handoff without writes, and the Android kill switch still controls it.

@@ -1074,15 +1074,20 @@ class Runtime:
         return snapshot
 
     def collect_missing_catch_up_jobs(self, snapshot, state):
-        """Look up known job IDs before treating absent inventory as an unknown result."""
+        """Recover a journaled catch-up job missing from the labelled inventory."""
+        from release_train.android_distribution import KIND
+
         builds = snapshot["cm"]
-        listed = {build["id"] for build in builds}
+        listed = {build["id"]: build for build in builds}
         for operation in state.get("operations", {}).values():
             action = operation["action"]
             job_id = operation.get("build_id") or operation.get("result", {}).get("build_id")
             if (action["kind"] != CATCH_UP or operation.get("status") != "deferred"
                     or operation.get("job_status") in TERMINAL_JOBS
-                    or not job_id or job_id in listed):
+                    or not job_id):
+                continue
+            observed = listed.get(job_id)
+            if observed and (observed["platform"] != KIND or observed.get("number") is not None):
                 continue
             try:
                 build = self.cm("GET", "/builds/" + urllib.parse.quote(job_id, safe=""))["data"]
@@ -1090,15 +1095,22 @@ class Runtime:
                 if (build.get("id") != job_id or build.get("app_id") != CM_APP_ID
                         or build.get("workflow", {}).get("id") != "zapstore-publish"
                         or status not in ACTIVE | TERMINAL_JOBS):
-                    raise ProviderError("Unexpected Codemagic catch-up job")
+                    raise ValueError("Unexpected Codemagic catch-up job")
             except NotFound:
                 continue
-            except (ProviderError, AttributeError, KeyError, TypeError, ValueError):
-                snapshot.setdefault("unreadable_catch_up_jobs", []).append(job_id)
+            except ProviderError:
+                snapshot.setdefault("unreadable_catch_up_jobs", {})[job_id] = "Codemagic request failed"
                 continue
-            builds.append({"id": job_id, "platform": CATCH_UP, "status": status,
-                           "version": action["version"], "sha": action["sha"],
-                           "attempt": action["attempt"]})
+            except (AttributeError, KeyError, TypeError, ValueError):
+                snapshot.setdefault("unreadable_catch_up_jobs", {})[job_id] = "unexpected Codemagic build data"
+                continue
+            recovered = {"id": job_id, "platform": CATCH_UP, "status": status,
+                         "version": action["version"], "sha": action["sha"],
+                         "attempt": action["attempt"]}
+            if observed is None:
+                builds.append(recovered)
+            else:
+                observed.update(recovered)
 
     def collect_distribution(self, snapshot, state):
         """Read scheduled candidates from the ledger; Play state is not consulted."""

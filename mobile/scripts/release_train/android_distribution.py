@@ -197,12 +197,13 @@ def plan_distribution(snapshot, state, levels):
     zapstore = snapshot.get("direct", {}).get("zapstore", {})
     if zapstore.get("error"):
         result["errors"].append("Zapstore: " + str(zapstore["error"]))
-    if snapshot.get("unreadable_catch_up_jobs"):
-        result["errors"].append("Zapstore catch-up: Codemagic job status could not be verified")
+    for job_id, cause in snapshot.get("unreadable_catch_up_jobs", {}).items():
+        result["errors"].append(f"Zapstore catch-up: Codemagic job status could not be verified "
+                                f"for {job_id} ({cause})")
     holds = state.get("holds", {})
     if holds.get(CATCH_UP):
-        result["errors"].append("Zapstore catch-up held: acknowledge " + str(holds[CATCH_UP])
-                                + " after inspecting the signing job; GitHub publishing continues")
+        result["errors"].append("Zapstore catch-up held: inspect the job and relay, then acknowledge "
+                                + str(holds[CATCH_UP]) + "; GitHub publishing continues")
     if holds.get(KIND):
         result["errors"].append("Android distribution held: acknowledge " +
                                 str(holds[KIND]) + " after inspecting the signing job")
