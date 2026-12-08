@@ -19064,7 +19064,15 @@ class AppLocalizationsPl extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Moje filmy z największą liczbą polubień · top $countString';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Moje filmy z największą liczbą polubień · top $countString',
+      many: 'Moje filmy z największą liczbą polubień · top $countString',
+      few: 'Moje filmy z największą liczbą polubień · top $countString',
+      one: 'Mój film z największą liczbą polubień',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -19088,6 +19096,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get yearInReviewPosts => 'Moje opublikowane filmy';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
 
   @override
   String yearInReviewViewersSince(String date) {

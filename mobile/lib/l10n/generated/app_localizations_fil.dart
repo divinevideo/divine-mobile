@@ -18876,6 +18876,11 @@ class AppLocalizationsFil extends AppLocalizations {
   String get yearInReviewPosts => 'Mga video na pinost ko';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return 'Mga taong nanood mula $date';
   }

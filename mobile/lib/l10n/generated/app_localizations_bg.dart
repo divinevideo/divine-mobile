@@ -18882,6 +18882,11 @@ class AppLocalizationsBg extends AppLocalizations {
   String get yearInReviewPosts => 'Видеа, които публикувах';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return 'Хора, които са гледали от $date насам';
   }

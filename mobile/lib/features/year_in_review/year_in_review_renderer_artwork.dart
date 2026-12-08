@@ -25,6 +25,8 @@ final class _RecapArtwork {
   }) => _paint(
     _canvasSize,
     (canvas) {
+      final identifier = _visibleText(request.creatorIdentifier).trim();
+      final detailsOffset = identifier.isEmpty ? -126.0 : 0.0;
       canvas.drawColor(VineTheme.primaryDarkGreen, BlendMode.src);
       _wordmark(canvas, center: const Offset(360, 245), width: 264);
       _text(
@@ -45,15 +47,17 @@ final class _RecapArtwork {
         center: const Offset(360, 681),
         maxLines: 2,
       );
-      _text(
-        canvas,
-        request.creatorIdentifier,
-        VineTheme.bodyLargeFont(color: VineTheme.vineGreenLight)
-            .copyWith(fontFamily: VineTheme.fontFamilyInter, fontSize: 23),
-        width: _canvasSize.width - 92,
-        center: const Offset(360, 825),
-        maxLines: 2,
-      );
+      if (identifier.isNotEmpty) {
+        _text(
+          canvas,
+          identifier,
+          VineTheme.bodyLargeFont(color: VineTheme.vineGreenLight)
+              .copyWith(fontFamily: VineTheme.fontFamilyInter, fontSize: 23),
+          width: _canvasSize.width - 92,
+          center: const Offset(360, 825),
+          maxLines: 2,
+        );
+      }
       if (ranking != null) {
         _text(
           canvas,
@@ -62,7 +66,7 @@ final class _RecapArtwork {
             color: VineTheme.accentLime,
           ).copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 42),
           width: _canvasSize.width - 128,
-          center: const Offset(360, 951),
+          center: Offset(360, 951 + detailsOffset),
           maxLines: 2,
         );
       }
@@ -73,7 +77,7 @@ final class _RecapArtwork {
           VineTheme.bodyLargeFont(color: VineTheme.accentLime)
               .copyWith(fontFamily: VineTheme.fontFamilyInter, fontSize: 30),
           width: _canvasSize.width - 144,
-          center: const Offset(360, 951),
+          center: Offset(360, 951 + detailsOffset),
           maxLines: 3,
         );
       }
@@ -84,7 +88,7 @@ final class _RecapArtwork {
           VineTheme.bodyLargeFont(color: VineTheme.vineGreenLight)
               .copyWith(fontFamily: VineTheme.fontFamilyInter, fontSize: 32),
           width: _canvasSize.width - 144,
-          center: const Offset(360, 1080),
+          center: Offset(360, 1080 + detailsOffset),
           maxLines: 2,
         );
       }
@@ -251,10 +255,10 @@ final class _RecapArtwork {
     },
   );
 
-  // An audio credit can be a bare event reference, and an identity fallback
-  // can be an npub. Keep those in the publishing data, off the artwork. Only
-  // a word that is wholly an identifier goes: an artist or URL that merely
-  // contains one is attribution.
+  // An audio credit can be a bare event reference. Keep sound pointers in
+  // the published caption, off the artwork. Cover identifiers are display
+  // only. A word wholly made of an identifier goes; an artist or URL that
+  // merely contains one is attribution.
   static final _protocolIdentifier = RegExp(
     r'^(?:nostr:\S+|(?:npub|nprofile|note|nevent|naddr|nrelay|nsec|ncryptsec)1[02-9ac-hj-np-z]{58,}|[0-9a-f]{64})$',
     caseSensitive: false,

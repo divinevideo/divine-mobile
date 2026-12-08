@@ -161,8 +161,7 @@ class _ContentCreditSection extends StatelessWidget {
 
 /// One credited sound read from a line of the video's content.
 ///
-/// The line exists only for a sound whose licence asks for credit, so it
-/// always says the excerpt was edited.
+/// Mandatory and optional attribution lines both mark the excerpt as edited.
 class _ContentCreditRow extends StatelessWidget {
   const _ContentCreditRow({required this.credit});
 

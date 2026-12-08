@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show Size, TextDirection;
 
 import 'package:divine_ui/divine_ui.dart';
@@ -84,7 +85,7 @@ void main() {
     }
 
     /// Renders [recap] on a fresh editor and returns its cover frame bytes.
-    Future<List<int>> coverOf(YearInReviewRenderRequest recap) async {
+    Future<Uint8List> coverOf(YearInReviewRenderRequest recap) async {
       final recorder = _RecordingEditor();
       ProVideoEditor.instance = recorder;
       await renderer.render(recap);
@@ -542,6 +543,35 @@ void main() {
     });
 
     group('cover', () {
+      test(
+        'closes the identifier band when no renderable identifier remains',
+        () async {
+          final withoutRanking = img.decodePng(
+            await coverOf(
+              request([clip(1)], creatorIdentifier: '', rankingLabel: ''),
+            ),
+          )!;
+          final ranked = img.decodePng(
+            await coverOf(request([clip(1)], creatorIdentifier: '')),
+          )!;
+          final changedRows = <int>{};
+          for (var y = 0; y < ranked.height; y++) {
+            for (var x = 0; x < ranked.width; x++) {
+              final before = withoutRanking.getPixel(x, y);
+              final after = ranked.getPixel(x, y);
+              if (before.r != after.r ||
+                  before.g != after.g ||
+                  before.b != after.b) {
+                changedRows.add(y);
+              }
+            }
+          }
+          expect(changedRows, isNotEmpty);
+          expect(changedRows.reduce((a, b) => a < b ? a : b), greaterThan(775));
+          expect(changedRows.reduce((a, b) => a > b ? a : b), lessThan(890));
+        },
+      );
+
       test('names the unavailable highlights when some are left out', () async {
         renderer = YearInReviewRenderer(
           temporaryDirectory: () async => temporary,
