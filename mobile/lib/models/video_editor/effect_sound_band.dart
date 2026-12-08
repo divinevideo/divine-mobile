@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 
 /// The part of the video's sound an effect's strength follows (#11693): the
@@ -64,7 +65,10 @@ int _firstBandFrom(double hertz) {
 /// How loud each [EffectSoundBand] of a video's sound is over the exported
 /// video, read from its band [energies] (see `bandEnergies`): one level a
 /// row, [audioBandFrameRate] rows a second, from 0 (silent) to 1 (the loudest
-/// moment of that band). See [audioLoudnessLevels].
+/// moment of that band before [VideoEditorConstants.maxDuration], where the
+/// export stops). The preview reads the sound past it, and measuring against
+/// the same moment keeps its levels before it the export's. See
+/// [audioLoudnessLevels].
 class EffectSoundLevels {
   EffectSoundLevels._(this.energies);
 
@@ -96,6 +100,7 @@ class EffectSoundLevels {
         energies,
         fromBand: band.firstBand,
         toBand: band.endBand,
+        loudestWithin: audioBandRowsUntil(VideoEditorConstants.maxDuration),
       );
 
   /// How loud [band] is at [time] on the exported video, from 0 to 1, on a

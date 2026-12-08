@@ -88,7 +88,10 @@ class AudioVisualizerLayerData extends Equatable {
 
   /// This visualizer drawn from [energies], band energies laid out by
   /// `bandEnergies` (none rests it). The editor, the sheet preview and the
-  /// export all draw through it, so they show the same shapes. [color]
+  /// export all draw through it, so they show the same shapes: its levels are
+  /// measured against the loudest moment before
+  /// [VideoEditorConstants.maxDuration], where the export stops, also when
+  /// the preview reads the sound past it. [color]
   /// replaces [AudioVisualizerLayerData.color], as the export's does to carry
   /// the layer's opacity.
   pve.LayerAudioVisualizer visualizerFor(
@@ -102,6 +105,7 @@ class AudioVisualizerLayerData extends Equatable {
       energies,
       bandCount: bandCount,
       reaction: reaction,
+      loudestWithin: audioBandRowsUntil(VideoEditorConstants.maxDuration),
     ),
     framesPerSecond: audioBandFrameRate.toDouble(),
     barFill: effectiveBarFill,
