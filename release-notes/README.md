@@ -172,6 +172,10 @@ still counts as a failed attempt even if the relay already shows the release,
 and if the newer release that superseded it later goes missing, catch-up holds.
 No retry rebuilds APKs or replaces GitHub release assets, notes or tag targets.
 
+For a held catch-up, inspect the named signing job before acknowledging it. A plain acknowledgement closes the attempt. The train retries only while the target is still GitHub Latest and has fewer than three attempts. A successful upload whose signed release reappears needs no retry.
+
+To clear the alert after a manual repair, first confirm no signer is running. Download the APK through the repaired Zapstore listing and compare its SHA-256 to the retained ARM64 APK digest (or the reviewed legacy digest). In the Store release train's manual dispatch, set `acknowledge` to `zapstore-catch-up:android:<version>:upload-verified` and turn off `dry_run` to persist the confirmation. This works for a held or already acknowledged operation. The train requires the same trusted GitHub Latest identity and the exact signed Zapstore release in the current relay response. The relay event must remain available for the release to count as current.
+
 The tick fails, naming the channel, when GitHub Latest is behind the newest
 qualifying candidate, or Zapstore is behind it or behind GitHub Latest, for
 more than 24 hours. A candidate's clock starts once its soak and cadence have

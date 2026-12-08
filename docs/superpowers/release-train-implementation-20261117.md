@@ -56,14 +56,9 @@ scheduled Android builds), and Zapstore catch-up uses its own
 `zapstore-catch-up` hold so catch-up issues never block GitHub candidate
 publishing. A candidate job publishes to GitHub and then signs for Zapstore, so a
 Zapstore failure inside it still counts against that candidate's attempts.
-Acknowledging a distribution or catch-up hold closes the held attempt: below
-three attempts the same release is tried again, and at three it is dropped so
-newer releases proceed. A catch-up confirmed on the relay that later disappears
-from it raises a `zapstore-catch-up` hold; acknowledging that signs it again
-under the same cap. An unreadable evidence record blocks distribution only when
-it outranks the candidate or carries a pending retry; reconciliation waits for
-it. Dry runs propose the handoff without writes; the Android kill switch still
-controls it.
+Acknowledging a distribution or catch-up hold closes the held attempt. Below three attempts, an eligible release can be retried. Catch-up only retries GitHub Latest, and a finished upload whose event reappears needs no retry. At three attempts, the train stops retrying that identity so newer releases can proceed. A plain acknowledgement leaves any Zapstore lag alert active while the download remains unconfirmed.
+
+To recover a held or previously acknowledged catch-up by hand, follow the [Zapstore publication runbook](../../release-notes/README.md#automated-android-github-and-zapstore-publication). An unreadable candidate evidence record blocks distribution only when it outranks the candidate or carries a pending retry. Reconciliation waits for the record to become readable. Dry runs propose the handoff without writes, and the Android kill switch still controls it.
 
 ## Credentials and configuration
 

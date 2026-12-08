@@ -52,7 +52,10 @@ from release_train.providers import (
     request_json,
     verify_bundle,
 )
-from release_train.android_distribution import CATCH_UP, SIGNING_KINDS, TERMINAL_JOBS, abandoned
+from release_train.android_distribution import (
+    CATCH_UP, SIGNING_KINDS, TERMINAL_JOBS, VERIFIED_UPLOAD_SUFFIX, abandoned,
+    confirm_catch_up_upload,
+)
 from release_train.store_review import STORE_ACTIONS, screen as screen_store_review
 from release_train.versions import parse_version
 
@@ -343,6 +346,10 @@ def execute_plan(plan, state, snapshot, store, provider):
 
 
 def acknowledge(state, item, snapshot):
+    upload_verified = item.endswith(VERIFIED_UPLOAD_SUFFIX)
+    target = item.removesuffix(VERIFIED_UPLOAD_SUFFIX)
+    if upload_verified:
+        confirm_catch_up_upload(state, target, snapshot)
     known = set(state.get("holds", {}).values())
     for platform in APPLE_PLATFORMS:
         known |= {
@@ -356,7 +363,7 @@ def acknowledge(state, item, snapshot):
             if v["state"]
             in {"REJECTED", "METADATA_REJECTED", "INVALID_BINARY", "DEVELOPER_REJECTED"}
         }
-    if item not in known:
+    if item not in known and not upload_verified:
         raise ProviderError(
             "Acknowledgement must identify an observed rejection or current failure hold"
         )
@@ -382,9 +389,9 @@ def acknowledge(state, item, snapshot):
         }
     )
     state["holds"] = {
-        p: key for p, key in state.get("holds", {}).items() if key != item
+        p: key for p, key in state.get("holds", {}).items() if key != target
     }
-    if item in state.get("operations", {}):
+    if not upload_verified and item in state.get("operations", {}):
         operation = state["operations"][item]
         operation["status"] = "acknowledged"
         action = operation["action"]

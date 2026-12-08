@@ -402,6 +402,57 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
         self.assertEqual([a["attempt"] for a in catch_ups(plan_tick(behind_snapshot(), state, LEVELS))], [2])
 
+    def test_finished_upload_that_reappears_after_acknowledgement_needs_no_retry(self):
+        from release_train.runner import acknowledge
+
+        state = self.dispatched()
+        visible = behind_snapshot()
+        visible["cm"] = [self.job("finished")]
+        visible["direct"]["zapstore"].update(version="1.0.29", has={"1.0.29": True})
+        reconcile_operations(state, visible)
+        missing = behind_snapshot()
+        reconcile_operations(state, missing)
+        acknowledge(state, KEY, missing)
+
+        visible["cm"] = []
+        reconcile_operations(state, visible)
+        self.assertEqual(catch_ups(plan_tick(visible, state, LEVELS)), [])
+
+    def test_manually_verified_upload_clears_lag_after_the_attempt_cap(self):
+        from release_train.runner import acknowledge
+
+        state = self.dispatched()
+        state["operations"][KEY]["action"]["attempt"] = 3
+        snap = behind_snapshot()
+        snap["direct"]["github"]["published_at"] = snap["now"] - 48 * 3600
+        snap["direct"]["zapstore"].update(version="1.0.29", has={"1.0.29": True})
+        snap["cm"] = [self.job("failed", 3)]
+        reconcile_operations(state, snap)
+        acknowledge(state, KEY, snap)
+        self.assertTrue(any("Zapstore availability" in error
+                            for error in plan_tick(snap, state, LEVELS)["errors"]))
+
+        # A plain acknowledgement changed no upload evidence. Only an
+        # explicit confirmation for the matching release clears the alert.
+        confirmation = KEY + ":upload-verified"
+        stale = copy.deepcopy(snap)
+        stale["direct"]["github"]["arm64_sha256"] = "a" * 64
+        with self.assertRaises(ProviderError):
+            acknowledge(state, confirmation, stale)
+        missing = copy.deepcopy(snap)
+        missing["direct"]["zapstore"].update(version="1.0.23", has={"1.0.29": False})
+        with self.assertRaises(ProviderError):
+            acknowledge(state, confirmation, missing)
+        acknowledge(state, confirmation, snap)
+        reconcile_operations(state, snap)
+        plan = plan_tick(snap, state, LEVELS)
+        self.assertEqual(catch_ups(plan), [])
+        self.assertFalse(any("Zapstore" in error for error in plan["errors"]), plan["errors"])
+        self.assertEqual(state["operations"][KEY]["job_status"], "failed")
+
+        reconcile_operations(state, missing)
+        self.assertEqual(state["holds"]["zapstore-catch-up"], KEY)
+
     def test_acknowledged_third_failure_is_not_reheld_on_next_reconcile(self):
         from release_train.runner import acknowledge
         state = self.dispatched()

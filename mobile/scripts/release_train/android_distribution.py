@@ -12,11 +12,12 @@ from release_train.release_notes import bundle_from_env
 APK_NAMES = ("app-arm64-v8a-release.apk", "app-armeabi-v7a-release.apk")
 KIND = "android-distribution"
 CATCH_UP = "zapstore-catch-up"
+VERIFIED_UPLOAD_SUFFIX = ":upload-verified"
 # Codemagic jobs that sign for Zapstore. One may run at a time. Each kind has
-# its own hold (named after the kind), so a catch-up or relay problem never
-# stops candidate publishing. A candidate job publishes to GitHub and then
-# signs for Zapstore, so a Zapstore failure inside it counts against that
-# candidate's attempts.
+# its own hold. A catch-up hold or relay read error does not stop candidate
+# publishing once no catch-up job may still be signing. A candidate job
+# publishes to GitHub and then signs for Zapstore, so its Zapstore failures
+# count against the candidate's attempts.
 SIGNING_KINDS = (KIND, CATCH_UP)
 SIGNING_PLATFORMS = (KIND, CATCH_UP)
 FAILED_JOBS = {"failed", "canceled", "timeout", "skipped"}
@@ -141,13 +142,35 @@ def zapstore_has(zapstore, version, *, exact_confirmed=True):
 
 
 def _upload_confirmed(operation):
-    """Only a finished signing job proves zsp uploaded the APK after its event."""
-    return operation.get("status") == "done" and operation.get("job_status") == "finished"
+    """Accept a successful upload or an operator's explicit verification."""
+    return operation.get("job_status") == "finished" or operation.get("manual_upload_verified") is True
 
 
 def _catch_up_available(zapstore, version, operation):
     return zapstore_has(zapstore, version,
                         exact_confirmed=operation is None or _upload_confirmed(operation))
+
+
+def confirm_catch_up_upload(state, key, snapshot):
+    """Accept a manually checked download of the exact journaled GitHub release."""
+    operation = state.get("operations", {}).get(key, {})
+    action = operation.get("action", {})
+    if (action.get("kind") != CATCH_UP
+            or (state.get("holds", {}).get(CATCH_UP) != key
+                and operation.get("status") != "acknowledged"
+                and operation.get("manual_upload_verified") is not True)):
+        raise ProviderError("Upload verification requires a held or acknowledged Zapstore catch-up")
+    direct = snapshot.get("direct", {})
+    github, zapstore = direct.get("github", {}), direct.get("zapstore", {})
+    version = action["version"]
+    if (not github.get("verified")
+            or any(github.get(k) != action[k] for k in ("version", "sha", "arm64_sha256"))
+            or zapstore.get("error") or not zapstore.get("has", {}).get(version)):
+        raise ProviderError("Upload verification requires the matching trusted GitHub Latest "
+                            "release and its signed Zapstore event")
+    operation["status"] = "done"
+    operation["manual_upload_verified"] = True
+    operation.pop("retryable", None)
 
 
 def _newer(build, version):
