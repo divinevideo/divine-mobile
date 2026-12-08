@@ -14,8 +14,8 @@ const _id = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const _other =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 const _line =
-    '♪ Known Sound – Known Creator, CC BY 4.0 '
-    'https://creativecommons.org/licenses/by/4.0/ (edited)';
+    '♪ Work: "Known Sound – Known Creator"; Licence: "CC BY 4.0 '
+    'https://creativecommons.org/licenses/by/4.0/" (edited)';
 
 AudioEvent _sound(String id) => AudioEvent.fromNostrEvent(
   Event.fromJson({
@@ -65,7 +65,7 @@ void main() {
         );
 
         expect(await repository.resolve([_id]), {
-          _id: '♪ Known Creator (edited)',
+          _id: '♪ Work: "Known Creator" (edited)',
         });
       },
     );
