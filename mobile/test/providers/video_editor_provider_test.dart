@@ -1082,6 +1082,30 @@ void main() {
         await pumpEventQueue();
         expect(container.read(videoEditorProvider).finalRenderedClip, isNull);
       });
+
+      test(
+        'keeps the result off a render that replaced the measured one',
+        () async {
+          final notifier = container.read(videoEditorProvider.notifier);
+          notifier.state = notifier.state.copyWith(
+            finalRenderedClip: renderedClip(),
+          );
+          final pending = flashChecks.pending = Completer();
+          await notifier.startRenderVideo();
+
+          final replacement = renderedClip();
+          notifier.state = notifier.state.copyWith(
+            finalRenderedClip: replacement,
+          );
+          pending.complete(flagged);
+          await pumpEventQueue();
+
+          final render = container.read(videoEditorProvider).finalRenderedClip;
+          expect(render?.video, same(replacement.video));
+          expect(render?.flashCheck, isNull);
+        },
+      );
+    });
     });
 
     group('startRenderVideo', () {
