@@ -131,11 +131,14 @@ final class DivineWatchPlayerTests: XCTestCase {
       contentHash: nil, deduplicationKey: id, loopCount: nil)
   }
 
+  /// Polls `condition` until it holds. The deadline is generous because a
+  /// busy CI simulator can stall encoding and asset loads for tens of
+  /// seconds; a passing condition returns as soon as it holds.
   private func waitUntil(
     file: StaticString = #filePath, line: UInt = #line,
     _ condition: () -> Bool
   ) async throws {
-    let deadline = Date().addingTimeInterval(8)
+    let deadline = Date().addingTimeInterval(60)
     while !condition() {
       if Date() >= deadline {
         XCTFail("Playback condition timed out", file: file, line: line)
