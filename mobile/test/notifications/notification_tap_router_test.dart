@@ -12,6 +12,7 @@ import 'package:openvine/notifications/notification_tap_router.dart';
 import 'package:openvine/notifications/view/notifications_page.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
@@ -43,6 +44,12 @@ void main() {
     NotificationPayloadKeys.tapTargetValue: destination,
   };
   const revision = '12345678-1234-4234-8234-123456789abc';
+  const recapTap = {
+    NotificationPayloadKeys.wireType: NotificationWireValues.campaign,
+    NotificationPayloadKeys.tapTargetType: 'year_in_review',
+    NotificationPayloadKeys.tapTargetValue: '2026',
+    NotificationPayloadKeys.receiverPubkey: syntheticTestPubkey,
+  };
   // Kept apart from [campaignTap]: a revision becomes the deduplication key,
   // which would hide a dropped message ID from the message-ID tests.
   const revisionCampaignTap = <String, dynamic>{
@@ -68,6 +75,13 @@ void main() {
     containerA = ProviderContainer(
       overrides: [
         goRouterProvider.overrideWithValue(routerA),
+        nostrSessionProvider.overrideWith(
+          () => FixedNostrSession(
+            const NostrSessionReadiness.identityKnown(
+              pubkey: syntheticTestPubkey,
+            ),
+          ),
+        ),
         notificationAnalyticsTrackerProvider.overrideWithValue(
           disabledTracker(),
         ),
@@ -76,6 +90,13 @@ void main() {
     containerB = ProviderContainer(
       overrides: [
         goRouterProvider.overrideWithValue(routerB),
+        nostrSessionProvider.overrideWith(
+          () => FixedNostrSession(
+            const NostrSessionReadiness.identityKnown(
+              pubkey: syntheticOtherTestPubkey,
+            ),
+          ),
+        ),
         notificationAnalyticsTrackerProvider.overrideWithValue(
           disabledTracker(),
         ),
@@ -88,23 +109,22 @@ void main() {
   group('routeNotificationTap', () {
     test('a 2026 recap campaign opens the private recap route', () async {
       addTearDown(containerA.dispose);
-      await routeBackgroundPushTap(
-        {
-          ...campaignTap,
-          NotificationPayloadKeys.tapTargetType: 'year_in_review',
-          NotificationPayloadKeys.tapTargetValue: '2026',
-        },
-        liveContainer: () => containerA,
-      );
+      await routeBackgroundPushTap(recapTap, liveContainer: () => containerA);
       verify(() => routerA.go(RoutePaths.yearInReview)).called(1);
+    });
+
+    test('a recap campaign for a prior account opens the inbox', () async {
+      addTearDown(containerA.dispose);
+      await routeBackgroundPushTap(recapTap, liveContainer: () => containerB);
+      verifyNever(() => routerB.go(RoutePaths.yearInReview));
+      verify(() => routerB.go(NotificationsPage.pathForIndex())).called(1);
     });
 
     test('a recap campaign cannot choose another route', () async {
       addTearDown(containerA.dispose);
       await routeBackgroundPushTap(
         {
-          ...campaignTap,
-          NotificationPayloadKeys.tapTargetType: 'year_in_review',
+          ...recapTap,
           NotificationPayloadKeys.tapTargetValue: destination,
         },
         liveContainer: () => containerA,
