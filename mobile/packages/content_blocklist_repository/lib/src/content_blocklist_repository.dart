@@ -174,6 +174,8 @@ class ContentBlocklistRepository {
   // Retained after a failed migration publish so a later ACK or exhaustive
   // confirmation can finish the cutover before retiring its intents.
   Set<String>? _legacyMigrationTargets;
+  ({String owner, NostrClient client, Future<CurrentVersionRead> result})?
+  _legacyMigrationRead;
 
   // Monotonic per-intent revision counters so a delayed publish ACK only
   // retires the exact edit revision it published and never clears a newer
@@ -355,6 +357,7 @@ class ContentBlocklistRepository {
       _pendingUnblocks.clear();
       _pendingBlocks.clear();
       _legacyMigrationTargets = null;
+      _legacyMigrationRead = null;
       _pendingUnblockRevisions.clear();
       _pendingBlockRevisions.clear();
       _ownMuteListReconciled = false;
@@ -1024,6 +1027,7 @@ class ContentBlocklistRepository {
       if (outcome.acceptedByAny && stillLatest) {
         final publishedPubkeys = _extractPubkeyTags(event, owner);
         final migrationRecorded = await _confirmLegacyMigration(
+          nostrClient,
           owner,
           publishedPubkeys,
           capturedPendingUnblocks,
@@ -1031,7 +1035,8 @@ class ContentBlocklistRepository {
         if (!migrationRecorded ||
             !_isStillActiveAccount(owner) ||
             !identical(_nostrClient, nostrClient) ||
-            !identical(_signer, signer)) {
+            !identical(_signer, signer) ||
+            _hasNewerReplayedOwnMuteListThan(event)) {
           return false;
         }
         var pendingBlocksChanged = false;
@@ -1153,6 +1158,7 @@ class ContentBlocklistRepository {
 
     if (newest != null && newest != _latestOwnMuteListEvent) {
       if (!await _confirmLegacyMigration(
+        nostrClient,
         ourPubkey,
         _extractPubkeyTags(newest, ourPubkey),
         _pendingUnblocks.keys.toSet(),
@@ -1160,7 +1166,8 @@ class ContentBlocklistRepository {
         return false;
       }
       if (!_isStillActiveAccount(ourPubkey) ||
-          !identical(_nostrClient, nostrClient)) {
+          !identical(_nostrClient, nostrClient) ||
+          _hasNewerReplayedOwnMuteListThan(newest)) {
         return false;
       }
       _applyOwnMuteListEvent(newest);
@@ -1170,13 +1177,32 @@ class ContentBlocklistRepository {
   }
 
   Future<bool> _confirmLegacyMigration(
+    NostrClient nostrClient,
     String owner,
     Set<String> published,
     Set<String> unblocked,
   ) async {
-    final targets = _legacyMigrationTargets;
     final prefs = _prefs;
-    if (targets == null || prefs == null) return true;
+    if (prefs == null ||
+        (prefs.getBool('$_blockListMigratedPrefsKeyBase.$owner') ?? false)) {
+      return true;
+    }
+    if (_legacyMigrationTargets == null) {
+      // A restart retains the intents but loses their source. Reconstruct
+      // ownership before a normal refresh/ACK can retire those intents.
+      final result = await _readLegacyCurrentVersion(nostrClient, owner);
+      if (result is CurrentVersionFailed ||
+          !_isStillActiveAccount(owner) ||
+          !identical(_nostrClient, nostrClient)) {
+        return false;
+      }
+    }
+    if (prefs.getBool('$_blockListMigratedPrefsKeyBase.$owner') ?? false) {
+      return true;
+    }
+    final targets = _legacyMigrationTargets;
+    if (targets == null) return false;
+    if (targets.isEmpty) return true;
     if (!targets.every(
       (key) => published.contains(key) || unblocked.contains(key),
     )) {
@@ -1330,36 +1356,65 @@ class ContentBlocklistRepository {
 
   /// Read the pubkeys on our own legacy kind 30000 (d=block) list.
   ///
-  /// Returns `null` when no such list was seen at all, which is not the same
-  /// as an empty one: a cold relay miss must not be read as "this account has
-  /// nothing left to migrate or retire".
-  ///
-  /// The `d=block` check happens here rather than in the filter because not
-  /// all relays support `#d` filtering, and kind 30000 is shared with
-  /// unrelated people lists (divine-space publishes `d=top8` follow sets on
-  /// it) that must never be ingested as blocks.
+  /// Only an exhaustive, signature-checked answer for the exact `d=block`
+  /// address supplies entries. A failed or absent read returns `null`; an
+  /// existing empty list returns an empty set so retirement can finish.
   Future<Set<String>?> _readOwnLegacyBlockPubkeys(
     NostrClient nostrClient,
     String ourPubkey,
   ) async {
-    final events = await nostrClient.queryEvents([
-      Filter(authors: [ourPubkey], kinds: const [30000]),
-    ]);
-    Set<String>? blocked;
-    for (final event in events) {
-      if (event.pubkey != ourPubkey) continue;
-      final hasBlockDTag = event.tags.any(
-        (tag) => tag.length >= 2 && tag[0] == 'd' && tag[1] == 'block',
-      );
-      if (!hasBlockDTag) continue;
-      blocked ??= <String>{};
-      for (final tag in event.tags) {
-        if (tag.length >= 2 && tag[0] == 'p' && tag[1] != ourPubkey) {
-          blocked.add(tag[1]);
-        }
+    final result = await _readLegacyCurrentVersion(nostrClient, ourPubkey);
+    return switch (result) {
+      CurrentVersionFound(:final event) => _extractPubkeyTags(event, ourPubkey),
+      CurrentVersionAbsent() || CurrentVersionFailed() => null,
+    };
+  }
+
+  Future<CurrentVersionRead> _readLegacyCurrentVersion(
+    NostrClient nostrClient,
+    String owner,
+  ) {
+    // This shared discovery only reads, so sync-queue callers can await it
+    // without waiting on the migration's later queued publish.
+    final existing = _legacyMigrationRead;
+    if (existing?.owner == owner && identical(existing?.client, nostrClient)) {
+      return existing!.result;
+    }
+    final result = _discoverLegacyMigrationTargets(nostrClient, owner);
+    _legacyMigrationRead = (owner: owner, client: nostrClient, result: result);
+    void retryLater() {
+      if (identical(_legacyMigrationRead?.result, result)) {
+        _legacyMigrationRead = null;
       }
     }
-    return blocked;
+
+    unawaited(
+      result.then<void>((value) {
+        if (value is CurrentVersionFailed) retryLater();
+      }, onError: (Object error, StackTrace stackTrace) => retryLater()),
+    );
+    return result;
+  }
+
+  Future<CurrentVersionRead> _discoverLegacyMigrationTargets(
+    NostrClient nostrClient,
+    String owner,
+  ) async {
+    final result = await nostrClient.readCurrentVersion(
+      kind: 30000,
+      pubkey: owner,
+      dTag: 'block',
+    );
+    if (result is! CurrentVersionFailed &&
+        _isStillActiveAccount(owner) &&
+        identical(_nostrClient, nostrClient)) {
+      _legacyMigrationTargets ??= switch (result) {
+        CurrentVersionFound(:final event) => _extractPubkeyTags(event, owner),
+        CurrentVersionAbsent() => <String>{},
+        CurrentVersionFailed() => throw StateError('Unreachable failed read'),
+      };
+    }
+    return result;
   }
 
   /// Retire this account's legacy kind 30000 (d=block) list (#5462).
@@ -1393,19 +1448,23 @@ class ContentBlocklistRepository {
   ) async {
     final prefs = _prefs;
     if (prefs == null) return;
+    bool isCurrent() =>
+        _isStillActiveAccount(ourPubkey) &&
+        identical(_nostrClient, nostrClient) &&
+        identical(_signer, signer);
     final retiredKey = '$_blockListRetiredPrefsKeyBase.$ourPubkey';
     if (prefs.getBool(retiredKey) ?? false) return;
     if (!signer.isAuthenticated) return;
 
     await _migrateLegacyBlockListToMuteList(nostrClient, signer, ourPubkey);
-    if (!_isStillActiveAccount(ourPubkey)) return;
+    if (!isCurrent()) return;
 
     try {
       final legacyBlocks = await _readOwnLegacyBlockPubkeys(
         nostrClient,
         ourPubkey,
       );
-      if (!_isStillActiveAccount(ourPubkey)) return;
+      if (!isCurrent()) return;
 
       // No legacy list was seen. Either this account never had one or the
       // relays did not answer; both mean there is nothing to replace, and
@@ -1438,7 +1497,7 @@ class ContentBlocklistRepository {
         ],
       );
       if (event == null || event.pubkey != ourPubkey) return;
-      if (!_isStillActiveAccount(ourPubkey)) return;
+      if (!isCurrent()) return;
 
       final sentEvent = await nostrClient.publishEvent(event);
       if (sentEvent is! PublishSuccess) {
@@ -2222,24 +2281,27 @@ class ContentBlocklistRepository {
   ) async {
     final prefs = _prefs;
     if (prefs == null) return;
+    bool isCurrent() =>
+        _isStillActiveAccount(ourPubkey) &&
+        identical(_nostrClient, nostrClient) &&
+        identical(_signer, signer);
     final flagKey = '$_blockListMigratedPrefsKeyBase.$ourPubkey';
     if (prefs.getBool(flagKey) ?? false) return;
     if (!signer.isAuthenticated) return;
 
     try {
-      // 1. Read the legacy kind 30000 d=block list from cache + relays.
+      // 1. Establish the current legacy kind 30000 d=block ownership cohort.
       final relayBlocks =
           await _readOwnLegacyBlockPubkeys(nostrClient, ourPubkey) ??
           const <String>{};
 
-      // Nothing to migrate. Leave the flag unset because an empty one-shot
-      // query can also mean a cold relay miss; retrying on a later launch is
-      // safer than permanently skipping a legacy-list migration.
+      // Nothing to import. Failed discovery remains unknown to confirmation;
+      // an exhaustive absent answer establishes that there are no targets.
       if (relayBlocks.isEmpty) {
         return;
       }
 
-      if (!_isStillActiveAccount(ourPubkey)) return;
+      if (!isCurrent()) return;
 
       // 2. Read the existing kind 10000 mute list (newest replaceable wins)
       //    so the merge never drops mutes authored on other clients. An
@@ -2266,7 +2328,9 @@ class ContentBlocklistRepository {
         CurrentVersionFailed() => throw StateError('Unreachable failed read'),
       };
 
-      if (!_isStillActiveAccount(ourPubkey)) return;
+      if (!isCurrent()) return;
+
+      if (prefs.getBool(flagKey) ?? false) return;
 
       // 3. Journal the legacy entries before applying the authoritative
       //    mute list so reconciliation keeps those blocks while removing
@@ -2283,20 +2347,27 @@ class ContentBlocklistRepository {
         _pendingBlockRevisions[pubkey] = ++_intentRevision;
       }
       await _savePendingBlocks();
-      if (!_isStillActiveAccount(ourPubkey)) return;
+      if (!isCurrent()) return;
       if (newestMuteList != null &&
           !_hasNewerReplayedOwnMuteListThan(newestMuteList)) {
         if (!await _confirmLegacyMigration(
+          nostrClient,
           ourPubkey,
           _extractPubkeyTags(newestMuteList, ourPubkey),
           _pendingUnblocks.keys.toSet(),
         )) {
           return;
         }
+        if (!_isStillActiveAccount(ourPubkey) ||
+            !identical(_nostrClient, nostrClient) ||
+            !identical(_signer, signer) ||
+            _hasNewerReplayedOwnMuteListThan(newestMuteList)) {
+          return;
+        }
         _applyOwnMuteListEvent(newestMuteList);
       }
       await _saveBlockedUsers();
-      if (!_isStillActiveAccount(ourPubkey)) return;
+      if (!isCurrent()) return;
 
       // 4. Republish the unified kind 10000 mute list. Only record the
       //    migration as done once the relay accepts it, so a failure retries.

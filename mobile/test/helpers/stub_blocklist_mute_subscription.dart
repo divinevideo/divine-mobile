@@ -10,6 +10,13 @@ import 'package:nostr_sdk/subscription.dart';
 void stubBlocklistMuteSubscription(NostrClient client) {
   final versions = <String, Event>{};
   when(
+    () => client.readCurrentVersion(
+      kind: 30000,
+      pubkey: any(named: 'pubkey'),
+      dTag: 'block',
+    ),
+  ).thenAnswer((_) async => const CurrentVersionAbsent());
+  when(
     () => client.readCurrentVersion(kind: 10000, pubkey: any(named: 'pubkey')),
   ).thenAnswer((call) async {
     final event = versions[call.namedArguments[#pubkey]];

@@ -18,6 +18,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
     when(() => queryEvents(any())).thenAnswer((_) async => []);
+    when(
+      () => readCurrentVersion(
+        kind: 30000,
+        pubkey: any(named: 'pubkey'),
+        dTag: 'block',
+      ),
+    ).thenAnswer((call) async {
+      final author = call.namedArguments[#pubkey] as String;
+      final events =
+          (await queryEvents([
+                Filter(authors: [author], kinds: [30000]),
+              ]))
+              .where(
+                (event) =>
+                    event.pubkey == author &&
+                    event.kind == 30000 &&
+                    event.tags.any(
+                      (tag) =>
+                          tag.length >= 2 && tag[0] == 'd' && tag[1] == 'block',
+                    ),
+              )
+              .toList()
+            ..sort(
+              (a, b) => a.createdAt == b.createdAt
+                  ? a.id.compareTo(b.id)
+                  : b.createdAt.compareTo(a.createdAt),
+            );
+      return events.isEmpty
+          ? const CurrentVersionAbsent()
+          : CurrentVersionFound(events.first);
+    });
     // Existing fixtures describe the network answer; adapt them to the
     // exhaustive current-version boundary used by the repository.
     when(
