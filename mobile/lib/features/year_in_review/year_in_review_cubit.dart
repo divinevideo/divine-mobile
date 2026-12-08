@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:models/models.dart'
-    show VineSound, soundCreditPrefix, withSoundCreditLines;
+    show VineSound, hasSoundCreditPrefix, withSoundCreditLines;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
@@ -161,7 +161,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   static bool _needsReferencedCredit(YearInReviewRenderClip clip) =>
       clip.includeAudio &&
       clip.soundEventId != null &&
-      !clip.soundCredits.any((line) => line.startsWith(soundCreditPrefix));
+      !clip.soundCredits.any(hasSoundCreditPrefix);
 
   Future<YearInReviewRenderRequest> _withReferencedSoundCredits(
     YearInReviewRenderRequest request,
@@ -218,9 +218,9 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
         withSoundCreditLines(
           withSoundCreditLines(
             caption,
-            soundCredits.where((line) => !line.startsWith(soundCreditPrefix)),
+            soundCredits.where((line) => !hasSoundCreditPrefix(line)),
           ),
-          soundCredits.where((line) => line.startsWith(soundCreditPrefix)),
+          soundCredits.where(hasSoundCreditPrefix),
         ),
         recap,
       );
