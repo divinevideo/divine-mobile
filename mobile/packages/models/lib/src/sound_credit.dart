@@ -199,7 +199,7 @@ SoundCredit _parseCredit(String line) {
   }
   final license = fields.terms
       .split(' ')
-      .where((word) => !word.startsWith('http'))
+      .where((word) => !word.contains('://'))
       .join(' ')
       .trim();
   return SoundCredit(
