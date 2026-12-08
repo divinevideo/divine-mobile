@@ -307,7 +307,15 @@ class VideoPublishService {
         return PublishError(refused);
       }
 
-      if (checkFlashes case final check?) draft = await check(draft);
+      if (checkFlashes case final check?) {
+        // Like a render, it can outlive an account switch.
+        final checkPubkey = authService.currentPublicKeyHex;
+        draft = await check(draft);
+        if (authService.currentPublicKeyHex != checkPubkey) {
+          _backgroundUploadId = null;
+          return const PublishError(PublishErrorKind.accountChanged);
+        }
+      }
 
       // Check if we have a background upload ID and its status.
       if (_backgroundUploadId != null) {

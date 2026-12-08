@@ -1771,6 +1771,37 @@ void main() {
             everyElement(flagged),
           );
         });
+
+        test('rejects an account switch while it runs', () async {
+          var currentPubkey = 'a' * 64;
+          when(
+            () => mockAuthService.currentPublicKeyHex,
+          ).thenAnswer((_) => currentPubkey);
+          final measuring = VideoPublishService(
+            isDmRestricted: () => dmRestricted,
+            draftMaterializer: mockDraftMaterializer,
+            uploadManager: mockUploadManager,
+            authService: mockAuthService,
+            videoEventPublisher: mockVideoEventPublisher,
+            blossomService: mockBlossomService,
+            draftService: mockDraftService,
+            checkFlashes: (draft) async {
+              currentPubkey = 'b' * 64;
+              return draft;
+            },
+            onProgressChanged: ({required draftId, required progress}) {},
+          );
+
+          final result = await measuring.publishVideo(
+            draft: _createTestDraft().copyWith(
+              finalRenderedClip: _createTestClip(),
+            ),
+          );
+
+          expect(result, const PublishError(PublishErrorKind.accountChanged));
+          verifyNever(() => mockDraftService.saveDraft(any()));
+          verifyZeroInteractions(mockVideoEventPublisher);
+        });
       });
 
       test('hands the music added in the editor to the credit', () async {
