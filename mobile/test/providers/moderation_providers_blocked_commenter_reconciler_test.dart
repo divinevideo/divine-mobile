@@ -54,6 +54,7 @@ void main() {
   Future<ProviderContainer> createContainer({
     bool sessionReady = true,
     Map<String, Object> storedPrefs = const {},
+    Stream<Event> ownList = const Stream<Event>.empty(),
   }) async {
     SharedPreferences.setMockInitialValues(storedPrefs);
     prefs = await SharedPreferences.getInstance();
@@ -64,7 +65,7 @@ void main() {
     stubBlocklistMuteSubscription(nostrClient);
     when(
       () => nostrClient.subscribe(any()),
-    ).thenAnswer((_) => const Stream<Event>.empty());
+    ).thenAnswer((_) => ownList);
 
     moderationRepository = _MockCommentModerationRepository();
     when(
@@ -389,6 +390,51 @@ void main() {
         final all = updates();
         expect(all, hasLength(1));
         expectUpdate(all.single, remove: {harasser});
+      },
+    );
+
+    test(
+      'adds a cached block once the own list confirms it (#10812)',
+      () async {
+        final ownList = StreamController<Event>.broadcast();
+        addTearDown(ownList.close);
+        final container = await createContainer(
+          storedPrefs: {
+            'blocklist_active_pubkey': ourPubkey,
+            'blocked_users_list.$ourPubkey': '["$harasser"]',
+          },
+          ownList: ownList.stream,
+        );
+
+        container.read(blockedCommenterReconcilerProvider);
+        await pumpEventQueue();
+        verifyNever(
+          () => moderationRepository.updateAutoHiddenAuthors(
+            add: any(named: 'add'),
+            remove: any(named: 'remove'),
+          ),
+        );
+
+        // The relay confirms the cached block; nothing changes in the list,
+        // so only the own-list state signal can trigger the reconcile.
+        ownList.add(
+          Event(
+              ourPubkey,
+              10000,
+              const [
+                ['p', harasser],
+              ],
+              '',
+              createdAt: 5000,
+            )
+            ..id = 'confirmed-block-event'
+            ..sig = 'sig',
+        );
+        await pumpEventQueue();
+
+        final all = updates();
+        expect(all, hasLength(1));
+        expectUpdate(all.single, add: {harasser});
       },
     );
   });
