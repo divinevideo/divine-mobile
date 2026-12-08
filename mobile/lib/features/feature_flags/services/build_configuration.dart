@@ -34,7 +34,7 @@ class BuildConfiguration {
       case FeatureFlag.publishingIdeas:
         return const bool.fromEnvironment('FF_PUBLISHING_IDEAS');
       case FeatureFlag.debugTools:
-        return const bool.fromEnvironment('FF_DEBUG_TOOLS', defaultValue: true);
+        return const bool.fromEnvironment('FF_DEBUG_TOOLS');
       case FeatureFlag.blueskyPublishing:
         return const bool.fromEnvironment('FF_BLUESKY_PUBLISHING');
       case FeatureFlag.integratedApps:

@@ -83,7 +83,7 @@ Feature flags have build-time defaults that can be configured per environment:
 bool getDefault(FeatureFlag flag) {
   switch (flag) {
     case FeatureFlag.debugTools:
-      return const bool.fromEnvironment('FF_DEBUG_TOOLS', defaultValue: true);
+      return const bool.fromEnvironment('FF_DEBUG_TOOLS');
     case FeatureFlag.blueskyPublishing:
       return const bool.fromEnvironment('FF_BLUESKY_PUBLISHING');
     // ... other flags
