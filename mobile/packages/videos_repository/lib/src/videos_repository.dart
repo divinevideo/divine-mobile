@@ -1119,7 +1119,11 @@ class VideosRepository {
           : [refs];
       final reads = [
         for (final page in pages)
-          _listVideosFromApi(page, includeFeedShape: includeFeedShape),
+          _listVideosFromApi(
+            page,
+            includeFeedShape: includeFeedShape,
+            apiOnly: apiOnly,
+          ),
       ];
       // A consumer may stop after the first emission. Observe each pending
       // read even then; awaiting it below still propagates programming errors.
@@ -1202,7 +1206,8 @@ class VideosRepository {
   }
 
   /// Reads only valid hex IDs and video coordinates through the bulk API.
-  /// A failed batch answers none of its references, so they can use fallback.
+  /// A failed batch answers none of its references, so they can use fallback
+  /// unless [apiOnly] leaves those references out.
   /// Answered references include policy-filtered videos so a relay cannot
   /// restore one the viewer hid. Missing media alone remains unanswered;
   /// labeled rows stay answered so fallback cannot discard known warnings.
@@ -1212,6 +1217,7 @@ class VideosRepository {
   _listVideosFromApi(
     List<String> refs, {
     required bool includeFeedShape,
+    required bool apiOnly,
   }) async {
     final api = _funnelcakeApiClient!;
     final ids = refs.where(_hex64.hasMatch).toList();
@@ -1234,6 +1240,7 @@ class VideosRepository {
             () => api.getVideosByIds(
               ids.sublist(start, min(start + perRequest, ids.length)),
             ),
+            apiOnly: apiOnly,
           ),
       ]),
       Future.wait([
@@ -1246,6 +1253,7 @@ class VideosRepository {
                 min(start + perRequest, addresses.length),
               ),
             ),
+            apiOnly: apiOnly,
           ),
       ]),
     ).wait;
@@ -1300,13 +1308,16 @@ class VideosRepository {
   /// still propagate to the stream consumer.
   Future<List<VideoStats>> _readListBatch(
     String referenceKind,
-    Future<List<VideoStats>> Function() read,
-  ) async {
+    Future<List<VideoStats>> Function() read, {
+    required bool apiOnly,
+  }) async {
     try {
       return await read();
     } on Exception catch (error, stackTrace) {
       Log.warning(
-        'List videos $referenceKind API batch failed; reading relays instead',
+        apiOnly
+            ? 'List videos $referenceKind API batch failed; leaving these videos out'
+            : 'List videos $referenceKind API batch failed; reading relays instead',
         name: 'VideosRepository',
         category: LogCategory.video,
         error: error,
