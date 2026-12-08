@@ -659,12 +659,21 @@ class ContentBlocklistRepository {
     final encoded = jsonEncode(state);
     final write = _listStateWrites.then((_) async {
       try {
-        await prefs.setString(key, encoded);
-      } on Object catch (e) {
+        if (!await prefs.setString(key, encoded)) {
+          Log.error(
+            'Failed to persist blocklist key $base: the platform refused '
+            'the write',
+            name: 'ContentBlocklistRepository',
+            category: LogCategory.system,
+          );
+        }
+      } on Object catch (e, stackTrace) {
         Log.error(
-          'Failed to persist blocklist key $base: $e',
+          'Failed to persist blocklist key $base',
           name: 'ContentBlocklistRepository',
           category: LogCategory.system,
+          error: e,
+          stackTrace: stackTrace,
         );
       }
     });

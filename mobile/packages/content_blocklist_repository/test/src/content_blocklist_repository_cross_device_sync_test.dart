@@ -14,6 +14,7 @@ import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:nostr_sdk/subscription.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
@@ -1092,6 +1093,46 @@ void main() {
       expect(await repo.refreshOwnMuteList(), isTrue);
       expect(repo.isBlocked(targetA), isTrue);
     });
+
+    test(
+      'a journal write the platform refuses is logged as a failure',
+      () async {
+        final storage = <String, String>{'blocklist_active_pubkey': ourPubkey};
+        final prefs = _MockPrefs();
+        when(
+          () => prefs.getString(any()),
+        ).thenAnswer((call) => storage[call.positionalArguments.single]);
+        when(() => prefs.getBool(any())).thenReturn(true);
+        when(() => prefs.setString(any(), any())).thenAnswer((call) async {
+          final key = call.positionalArguments[0] as String;
+          if (key == 'pending_blocks.$ourPubkey') return false;
+          storage[key] = call.positionalArguments[1] as String;
+          return true;
+        });
+        stubMuteRead(timedOut: true);
+        final startedAt = DateTime.now().toUtc();
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        await repo.blockUser(targetA);
+
+        expect(storage, isNot(contains('pending_blocks.$ourPubkey')));
+        expect(
+          LogCaptureService()
+              .getRecentLogs(minLevel: LogLevel.error)
+              .where((entry) => !entry.timestamp.isBefore(startedAt))
+              .map((entry) => entry.message),
+          contains(
+            startsWith('Failed to persist blocklist key pending_blocks'),
+          ),
+        );
+      },
+    );
 
     test(
       'publishableBlockedPubkeysForAccount gates stale cache until reconciled',
