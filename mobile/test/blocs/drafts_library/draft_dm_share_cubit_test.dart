@@ -29,6 +29,8 @@ void main() {
   late bool ownsSession;
   late bool exported;
   late Future<File> Function() export;
+  late Future<void> Function() sign;
+  late List<String> steps;
   late DmSendPolicyDecision policy;
   late bool blocked;
   late String? coverBlurhash;
@@ -77,12 +79,22 @@ void main() {
     policy = DmSendPolicyDecision.allowed;
     blocked = false;
     coverBlurhash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
-    export = () => output.writeAsString('export');
+    steps = [];
+    sign = () async {};
+    export = () {
+      steps.add('export');
+      return output.writeAsString('export');
+    };
     outbox = _MockOutbox();
     cubit = DraftDmShareCubit(
       senderPubkey: _sender,
       recipientPubkey: _recipient,
       loadDraft: (id) async => id == _draftId ? draft : null,
+      signDraft: (draftToSign) {
+        expect(draftToSign, same(draft));
+        steps.add('sign');
+        return sign();
+      },
       exportDraft: (draftToExport) {
         expect(draftToExport, same(draft));
         exported = true;
@@ -142,6 +154,23 @@ void main() {
             title: 'Feedback draft',
           ),
         ).called(1);
+      });
+
+      test('signs the draft before exporting it', () async {
+        await cubit.send(_draftId);
+
+        expect(steps, ['sign', 'export']);
+        expect(cubit.state, DraftDmShareState.queued);
+      });
+
+      test('exports nothing if the account switches while signing', () async {
+        sign = () async => ownsSession = false;
+
+        await cubit.send(_draftId);
+
+        expect(steps, ['sign']);
+        expect(cubit.state, DraftDmShareState.accountChanged);
+        verifyZeroInteractions(outbox);
       });
 
       test('reports an export failure without sending the source', () async {

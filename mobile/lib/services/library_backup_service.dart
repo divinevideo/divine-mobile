@@ -208,13 +208,13 @@ class LibraryBackupService {
         for (final draft in unsignedDrafts) ?draft.finalRenderedClip,
       ],
       steps: [
-        for (final clip in footage) ..._editStepsOf(clip),
+        for (final clip in footage) ...editStepsOf(clip),
         for (final draft in unsignedDrafts)
           for (final (:clip, :file) in bakedSwapFilesInHistory(
             draft.editorStateHistory,
             documentsPath,
           ))
-            ...?_editStepOf(clip, file),
+            ...?editStepOf(clip, file),
       ],
     );
     // Signing writes each new proof onto the library and draft entries.
@@ -341,55 +341,13 @@ class LibraryBackupService {
     );
   }
 
-  /// The clips [draft] is made of: those on its track, those undo and redo
-  /// can put back on it, and those laid over it anywhere in its editor
-  /// history.
-  List<DivineVideoClip> _clipsOf(DivineVideoDraft draft) => [
-    ...draft.clips,
-    ...trackClipsInHistory(draft.editorStateHistory, documentsPath),
-    ...DetachedClipLayerData.clipsInHistory(
-      draft.editorStateHistory,
-      documentsPath,
-    ),
-  ];
+  /// The clips [draft] is made of (see [clipsOfDraft]).
+  List<DivineVideoClip> _clipsOf(DivineVideoDraft draft) =>
+      clipsOfDraft(draft, documentsPath);
 
   static bool _hasVideoFile(DivineVideoClip clip) {
     final path = clip.video?.file?.path;
     return path != null && File(path).existsSync();
-  }
-
-  /// The files the editor rendered on the way to [clip] that signing late
-  /// may sign: its video when it is an edit, and those the editor can swap
-  /// in.
-  ///
-  /// None for footage someone sent or published: nothing vouches that its
-  /// files are what an editor rendered from the sources it names, so
-  /// signing them would let any video pass as an edit of those sources.
-  static Iterable<C2paEditStep> _editStepsOf(DivineVideoClip clip) sync* {
-    if (clip.video?.file?.path case final path?) {
-      yield* _editStepOf(clip, ClipSwapFile(path, clip.derivedFrom)) ??
-          const [];
-    }
-    for (final file in clip.swapFiles) {
-      yield* _editStepOf(clip, file) ?? const [];
-    }
-  }
-
-  /// [file] of [clip] as an edit step signing late may sign, or null when it
-  /// is footage itself or [clip] is footage someone sent or published.
-  static List<C2paEditStep>? _editStepOf(
-    DivineVideoClip clip,
-    ClipSwapFile file,
-  ) {
-    final sources = file.sources;
-    if (sources == null ||
-        sources.isEmpty ||
-        sources.any((source) => source.path == file.path) ||
-        clip.importedSource ||
-        clip.isImportedClip) {
-      return null;
-    }
-    return [(path: file.path, sources: sources)];
   }
 
   /// [json] without the files the editor can swap in that carry no valid

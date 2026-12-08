@@ -10,12 +10,14 @@ import 'package:crypto/crypto.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/aid.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/utils/clip_swap_files.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:openvine/utils/editor_state_history_compaction.dart';
 import 'package:openvine/utils/json_tree_rewrite.dart';
@@ -27,9 +29,22 @@ import 'package:uuid/uuid.dart';
 /// The project format is a bounded JSON manifest followed by the listed
 /// media bytes. Media entries use numeric references and generated filenames.
 class DraftTransferService {
-  DraftTransferService({required this.documentsPath});
+  /// Creates a [DraftTransferService] for the files under [documentsPath].
+  ///
+  /// [signOwnClips] and [signEditSteps] sign a draft before it is sent (see
+  /// [signForTransfer]); leave them out where this device or build cannot
+  /// sign.
+  DraftTransferService({
+    required this.documentsPath,
+    Future<Set<String>> Function(List<DivineVideoClip> clips)? signOwnClips,
+    Future<Set<String>> Function(List<C2paEditStep> steps)? signEditSteps,
+  }) : _signOwnClips = signOwnClips,
+       _signEditSteps = signEditSteps;
 
   final String documentsPath;
+  final Future<Set<String>> Function(List<DivineVideoClip> clips)?
+  _signOwnClips;
+  final Future<Set<String>> Function(List<C2paEditStep> steps)? _signEditSteps;
   final Map<
     String,
     ({Future<DivineVideoDraft> job, bool Function() stillWanted})
@@ -66,6 +81,54 @@ class DraftTransferService {
     '.caf',
     '.aiff',
   };
+
+  /// Signs what [draft] holds of this device's own footage and edits that is
+  /// still without a C2PA manifest, before the draft is sent.
+  ///
+  /// A received copy keeps no record of what its videos were edited from, so
+  /// its recipient can only sign an edit against the files themselves. A
+  /// recording left unsigned offline, or a file the editor rendered and kept
+  /// unsigned, would otherwise arrive without credentials and leave every
+  /// post made from it unsigned. Footage someone else sent or published is
+  /// not signed (see [editStepsOf]).
+  ///
+  /// Best effort: a file that cannot be signed, for example offline, is sent
+  /// as it is, and a failure to sign is logged rather than thrown.
+  Future<void> signForTransfer(DivineVideoDraft draft) async {
+    final signOwnClips = _signOwnClips;
+    final signEditSteps = _signEditSteps;
+    if (signOwnClips == null || signEditSteps == null) return;
+    try {
+      final clips = [
+        for (final clip in clipsOfDraft(draft, documentsPath)) ...[
+          clip,
+          ?clip.secondaryCamera?.clip,
+        ],
+      ];
+      // Recordings first: the edits are signed against them.
+      await signOwnClips(clips);
+      // A clip and its undo copies, and split halves, name a file twice.
+      final steps = <String, C2paEditStep>{
+        for (final clip in clips)
+          for (final step in editStepsOf(clip)) step.path: step,
+        for (final (:clip, :file) in bakedSwapFilesInHistory(
+          draft.editorStateHistory,
+          documentsPath,
+        ))
+          for (final step in editStepOf(clip, file) ?? const <C2paEditStep>[])
+            step.path: step,
+      };
+      if (steps.isNotEmpty) await signEditSteps(steps.values.toList());
+    } on Exception catch (error, stackTrace) {
+      Log.warning(
+        'Could not sign a draft before sending it',
+        name: 'DraftTransferService',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
 
   /// Creates an owned temporary project file. The caller deletes or transfers it.
   Future<File> exportDraft(
@@ -289,27 +352,36 @@ class DraftTransferService {
     }
     if (offset != bundle.length) throw const FormatException('Trailing data');
 
-    final nonce = const Uuid().v4();
-    final destinations = <int, String>{};
-    final restored = _rewriteMedia(_projectFields(project), (
-      value, {
-      required audio,
-      required optional,
-    }) {
+    int indexOf(String value) {
       final index = value.startsWith('@')
           ? int.tryParse(value.substring(1))
           : null;
       if (index == null || index < 0 || index >= entries.length) {
         throw const FormatException('Invalid media reference');
       }
-      final name = 'shared_${nonce}_$index${entries[index].extension}';
-      final relative = audio ? p.join(extractedClipAudioDirName, name) : name;
-      if (destinations.putIfAbsent(index, () => relative) != relative) {
-        throw const FormatException('Conflicting media reference');
-      }
-      return relative;
-    }, senderPubkey: senderPubkey);
-    if (destinations.length != entries.length) {
+      return index;
+    }
+
+    final nonce = const Uuid().v4();
+    final destinations = <int, String>{};
+    // Files only a list of edit sources named, which earlier versions sent.
+    // They are left behind with the list.
+    final dropped = <int>{};
+    final restored = _rewriteMedia(
+      _projectFields(project),
+      (value, {required audio, required optional}) {
+        final index = indexOf(value);
+        final name = 'shared_${nonce}_$index${entries[index].extension}';
+        final relative = audio ? p.join(extractedClipAudioDirName, name) : name;
+        if (destinations.putIfAbsent(index, () => relative) != relative) {
+          throw const FormatException('Conflicting media reference');
+        }
+        return relative;
+      },
+      senderPubkey: senderPubkey,
+      dropMedia: (value) => dropped.add(indexOf(value)),
+    );
+    if ({...destinations.keys, ...dropped}.length != entries.length) {
       throw const FormatException('Unreferenced media');
     }
 
@@ -384,6 +456,21 @@ class DraftTransferService {
       if (json.containsKey(key)) key: json[key],
   };
 
+  /// The keys under which a clip and its undo records name the files a video
+  /// was edited from (see [DivineVideoClip.derivedFrom]).
+  ///
+  /// Only the device that rendered a file knows what it was made from, so
+  /// these lists never travel: a received clip is media in its own right, and
+  /// an edit of it is signed against its own file. The sender signs its edits
+  /// before they leave (see [signForTransfer]).
+  static const _editSourceKeys = {'derivedFrom', 'sourceDerivedFrom'};
+
+  /// [project] with its media references passed through [replace], and the
+  /// fields that do not travel removed.
+  ///
+  /// [dropMedia] sees each media reference a removed list of edit sources
+  /// held, so an import can tell a file only such a list named from one
+  /// nothing names.
   static Map<String, dynamic> _rewriteMedia(
     Map<String, dynamic> project,
     String? Function(
@@ -393,6 +480,7 @@ class DraftTransferService {
     })
     replace, {
     String? senderPubkey,
+    void Function(String value)? dropMedia,
   }) =>
       rewriteJsonMaps(project, (map) {
             // Divine exports widget layers by ID or captures their pixels,
@@ -409,6 +497,15 @@ class DraftTransferService {
               ..remove('recordingSha256')
               ..remove('galleryBackup')
               ..remove('assetRecoveryAttempts');
+            for (final key in _editSourceKeys) {
+              final sources = result.remove(key);
+              if (dropMedia == null || sources is! List) continue;
+              for (final source in sources) {
+                if (source is Map && source['path'] is String) {
+                  dropMedia(source['path'] as String);
+                }
+              }
+            }
             // A reply sticker loads its picture from a URL when the editor
             // shows it and again when the video renders. A sender could point
             // it at any host, so the copy keeps the sticker and shows its
@@ -537,9 +634,13 @@ class DraftTransferService {
   static final _hexPubkey = RegExp(r'^[0-9a-fA-F]{64}$');
 
   /// Whether [clip] reads as footage received from [senderPubkey], with only
-  /// the credits an import keeps.
+  /// the credits an import keeps and no sources it was edited from.
   static bool _isImportedCopy(DivineVideoClip clip, String senderPubkey) =>
       clip.importedSource &&
+      clip.derivedFrom == null &&
+      clip.boomerang?.sourceDerivedFrom == null &&
+      clip.stabilization?.sourceDerivedFrom == null &&
+      clip.loopAlignment?.sourceDerivedFrom == null &&
       _creditsSanitized(clip.sourceCredits, senderPubkey);
 
   static bool _creditsSanitized(

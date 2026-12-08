@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:db_client/db_client.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -18,6 +19,7 @@ import 'package:models/models.dart'
         DmFileMetadata,
         DmMessage,
         InspiredByInfo;
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -117,6 +119,22 @@ void main() {
     file.parent.createSync(recursive: true);
     return file..writeAsBytesSync(bytes);
   }
+
+  DivineVideoClip editedClip(
+    String id,
+    File file, {
+    List<C2paEditSource>? derivedFrom,
+    bool importedSource = false,
+  }) => DivineVideoClip(
+    id: id,
+    video: EditorVideo.file(file.path),
+    duration: const Duration(seconds: 2),
+    recordedAt: DateTime.utc(2026),
+    targetAspectRatio: AspectRatio.vertical,
+    originalAspectRatio: 9 / 16,
+    derivedFrom: derivedFrom,
+    importedSource: importedSource,
+  );
 
   DivineVideoDraft makeDraft() {
     final clip = document('camera.mp4', [1, 2, 3]);
@@ -717,6 +735,99 @@ void main() {
         });
       });
 
+      group('keeps no record of what a video was edited from', () {
+        /// [manifest] and [media] with one more video, the one an edit
+        /// claims to come from, and that video's media reference.
+        ({Map<String, dynamic> manifest, Uint8List media, String reference})
+        withClaimedSource(Map<String, dynamic> manifest, Uint8List media) {
+          final files = manifest['files'] as List;
+          files.add({'extension': '.mp4', 'size': 3});
+          return (
+            manifest: manifest,
+            media: Uint8List.fromList([...media, 9, 9, 9]),
+            reference: '@${files.length - 1}',
+          );
+        }
+
+        Future<DivineVideoDraft> importPacked(Uint8List bundle) =>
+            transfer.importDraft(
+              messageId: '5' * 64,
+              senderPubkey: _sender,
+              storage: recipientStorage,
+              download: () async => bundle,
+              stillWanted: () => true,
+            );
+
+        bool restoredClaimedSource() => directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .any((file) => listEquals(file.readAsBytesSync(), [9, 9, 9]));
+
+        test('signs an edit of a clip against its own file', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withClaimedSource(
+            base.manifest,
+            base.media,
+          );
+          firstClip(manifest)['derivedFrom'] = [
+            {'path': reference},
+          ];
+
+          final clip = (await importPacked(pack(manifest, media))).clips.first;
+
+          expect(clip.derivedFrom, isNull);
+          expect(clip.signingSources, [
+            C2paEditSource(path: clip.requireVideo.file!.path),
+          ]);
+          expect(restoredClaimedSource(), isFalse);
+        });
+
+        test('drops a claim that a clip was drawn from nothing', () async {
+          final (:manifest, :media) = await exported();
+          firstClip(manifest)['derivedFrom'] = <Object>[];
+
+          final clip = (await importPacked(pack(manifest, media))).clips.first;
+
+          expect(clip.derivedFrom, isNull);
+          expect(clip.signingSources, isNotEmpty);
+        });
+
+        test('drops the sources an undo record would restore', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withClaimedSource(
+            base.manifest,
+            base.media,
+          );
+          final clipJson = firstClip(manifest);
+          clipJson['boomerang'] = {
+            'boomerangSourcePath': clipJson['filePath'],
+            'sourceDurationUs': 6000000,
+            'sourceDerivedFrom': [
+              {'path': reference},
+            ],
+          };
+
+          final clip = (await importPacked(pack(manifest, media))).clips.first;
+
+          expect(clip.boomerang, isNotNull);
+          expect(clip.boomerang!.sourceDerivedFrom, isNull);
+          expect(restoredClaimedSource(), isFalse);
+        });
+
+        test('still rejects a source reference past the last file', () async {
+          final (:manifest, :media) = await exported();
+          firstClip(manifest)['derivedFrom'] = [
+            {'path': '@99'},
+          ];
+
+          await expectLater(
+            importPacked(pack(manifest, media)),
+            throwsFormatException,
+          );
+          expect(await recipientStorage.getDraftCount(), 0);
+        });
+      });
+
       test(
         "drops the sender's proof manifest from the imported copy",
         () async {
@@ -948,6 +1059,135 @@ void main() {
           throwsFormatException,
         );
         expect(outbox.listSync(), isEmpty);
+      });
+
+      test('leaves out what each video was edited from', () async {
+        final recording = document('recording.mp4', [7, 7, 7]);
+        final reversed = document('reversed.mp4', [8, 8]);
+        final draft = DivineVideoDraft.create(
+          id: 'edited-draft',
+          clips: [
+            editedClip(
+              'reversed',
+              reversed,
+              derivedFrom: [C2paEditSource(path: recording.path)],
+            ),
+          ],
+          title: 'Reversed',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        final project = await transfer.exportDraft(
+          draft,
+          temporaryDirectory: outbox,
+        );
+
+        final bytes = project.readAsBytesSync();
+        final end = 8 + ByteData.sublistView(bytes, 0, 8).getUint32(4);
+        final manifest = utf8.decode(bytes.sublist(8, end));
+        expect(manifest, isNot(contains('derivedFrom')));
+        expect((jsonDecode(manifest) as Map)['files'], hasLength(1));
+        expect(bytes.length - end, reversed.lengthSync());
+      });
+    });
+
+    group('signForTransfer', () {
+      late List<String> calls;
+      late List<DivineVideoClip> signedClips;
+      late List<C2paEditStep> signedSteps;
+      late Future<Set<String>> Function() signClipsResult;
+
+      setUp(() {
+        calls = [];
+        signedClips = [];
+        signedSteps = [];
+        signClipsResult = () async => const {};
+        transfer = DraftTransferService(
+          documentsPath: directory.path,
+          signOwnClips: (clips) {
+            calls.add('clips');
+            signedClips = clips;
+            return signClipsResult();
+          },
+          signEditSteps: (steps) async {
+            calls.add('steps');
+            signedSteps = steps;
+            return const {};
+          },
+        );
+      });
+
+      test('signs the recordings, then the edits the sender made', () async {
+        final recording = document('recording.mp4', [1]);
+        final reversed = document('reversed.mp4', [2]);
+        final draft = DivineVideoDraft.create(
+          id: 'own-draft',
+          clips: [
+            editedClip('recording', recording),
+            editedClip(
+              'reversed',
+              reversed,
+              derivedFrom: [C2paEditSource(path: recording.path)],
+            ),
+          ],
+          title: 'Own',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await transfer.signForTransfer(draft);
+
+        expect(calls, ['clips', 'steps']);
+        expect(signedClips.map((clip) => clip.id), ['recording', 'reversed']);
+        expect(signedSteps.single.path, reversed.path);
+        expect(signedSteps.single.sources, [
+          C2paEditSource(path: recording.path),
+        ]);
+      });
+
+      test('signs no edit of footage someone else sent', () async {
+        final received = document('shared_received.mp4', [1]);
+        final reversed = document('reversed.mp4', [2]);
+        final draft = DivineVideoDraft.create(
+          id: 'received-draft',
+          clips: [
+            editedClip(
+              'reversed',
+              reversed,
+              derivedFrom: [C2paEditSource(path: received.path)],
+              importedSource: true,
+            ),
+          ],
+          title: 'Received',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await transfer.signForTransfer(draft);
+
+        expect(calls, ['clips']);
+        expect(signedSteps, isEmpty);
+      });
+
+      test('still sends when signing fails', () async {
+        signClipsResult = () async => throw const FileSystemException('busy');
+        final draft = DivineVideoDraft.create(
+          id: 'offline-draft',
+          clips: [
+            editedClip('recording', document('recording.mp4', [1])),
+          ],
+          title: 'Offline',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await expectLater(transfer.signForTransfer(draft), completes);
+        expect(calls, ['clips']);
       });
     });
   });
