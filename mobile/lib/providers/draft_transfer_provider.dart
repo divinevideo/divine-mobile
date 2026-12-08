@@ -15,23 +15,25 @@ final draftTransferServiceProvider = Provider<DraftTransferService>((ref) {
       ClipProvenanceVerifier.isSupportedPlatform &&
       C2paSigningService.isSigningConfigured &&
       C2paSigningService.hasSigningToken;
-  // Signing outlasts the share sheet, so an account switch can land while it
-  // runs. Every file is bound through this container's account, which is the
-  // sender's, never through whichever account is live by then.
+  // Signing outlasts the share sheet, so an account switch or a key import
+  // can land while it runs. Every file is bound to the sender's account
+  // only, never to whichever identity is signed in by then.
   final binding = ref.read(c2paCreatorBindingFactoryProvider);
   return DraftTransferService(
     documentsPath: ref.watch(documentsPathProvider),
     signOwnClips: canSign
-        ? (clips) => NativeProofModeService.withCreatorBindingFactory(
-            binding.create,
-            () => NativeProofModeService.signOwnClips(clips),
-          )
+        ? (clips, senderPubkey) =>
+              NativeProofModeService.withCreatorBindingFactory(
+                binding.boundTo(senderPubkey),
+                () => NativeProofModeService.signOwnClips(clips),
+              )
         : null,
     signEditSteps: canSign
-        ? (steps) => NativeProofModeService.withCreatorBindingFactory(
-            binding.create,
-            () => NativeProofModeService.signEditSteps(steps),
-          )
+        ? (steps, senderPubkey) =>
+              NativeProofModeService.withCreatorBindingFactory(
+                binding.boundTo(senderPubkey),
+                () => NativeProofModeService.signEditSteps(steps),
+              )
         : null,
   );
 });

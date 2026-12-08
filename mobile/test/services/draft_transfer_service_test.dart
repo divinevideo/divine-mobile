@@ -1098,21 +1098,25 @@ void main() {
       late List<DivineVideoClip> signedClips;
       late List<C2paEditStep> signedSteps;
       late Future<Set<String>> Function() signClipsResult;
+      late List<String> signedFor;
 
       setUp(() {
         calls = [];
+        signedFor = [];
         signedClips = [];
         signedSteps = [];
         signClipsResult = () async => const {};
         transfer = DraftTransferService(
           documentsPath: directory.path,
-          signOwnClips: (clips) {
+          signOwnClips: (clips, senderPubkey) {
             calls.add('clips');
+            signedFor.add(senderPubkey);
             signedClips = clips;
             return signClipsResult();
           },
-          signEditSteps: (steps) async {
+          signEditSteps: (steps, senderPubkey) async {
             calls.add('steps');
+            signedFor.add(senderPubkey);
             signedSteps = steps;
             return const {};
           },
@@ -1138,9 +1142,10 @@ void main() {
           selectedApproach: 'camera',
         );
 
-        await transfer.signForTransfer(draft);
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
 
         expect(calls, ['clips', 'steps']);
+        expect(signedFor, [_sender, _sender]);
         expect(signedClips.map((clip) => clip.id), ['recording', 'reversed']);
         expect(signedSteps.single.path, reversed.path);
         expect(signedSteps.single.sources, [
@@ -1167,7 +1172,7 @@ void main() {
           selectedApproach: 'camera',
         );
 
-        await transfer.signForTransfer(draft);
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
 
         expect(calls, ['clips']);
         expect(signedSteps, isEmpty);
@@ -1186,7 +1191,10 @@ void main() {
           selectedApproach: 'camera',
         );
 
-        await expectLater(transfer.signForTransfer(draft), completes);
+        await expectLater(
+          transfer.signForTransfer(draft, senderPubkey: _sender),
+          completes,
+        );
         expect(calls, ['clips']);
       });
     });

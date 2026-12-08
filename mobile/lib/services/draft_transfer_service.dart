@@ -32,19 +32,31 @@ class DraftTransferService {
   /// Creates a [DraftTransferService] for the files under [documentsPath].
   ///
   /// [signOwnClips] and [signEditSteps] sign a draft before it is sent (see
-  /// [signForTransfer]); leave them out where this device or build cannot
-  /// sign.
+  /// [signForTransfer]), binding each file to the sender's account only;
+  /// leave them out where this device or build cannot sign.
   DraftTransferService({
     required this.documentsPath,
-    Future<Set<String>> Function(List<DivineVideoClip> clips)? signOwnClips,
-    Future<Set<String>> Function(List<C2paEditStep> steps)? signEditSteps,
+    Future<Set<String>> Function(
+      List<DivineVideoClip> clips,
+      String senderPubkey,
+    )?
+    signOwnClips,
+    Future<Set<String>> Function(List<C2paEditStep> steps, String senderPubkey)?
+    signEditSteps,
   }) : _signOwnClips = signOwnClips,
        _signEditSteps = signEditSteps;
 
   final String documentsPath;
-  final Future<Set<String>> Function(List<DivineVideoClip> clips)?
+  final Future<Set<String>> Function(
+    List<DivineVideoClip> clips,
+    String senderPubkey,
+  )?
   _signOwnClips;
-  final Future<Set<String>> Function(List<C2paEditStep> steps)? _signEditSteps;
+  final Future<Set<String>> Function(
+    List<C2paEditStep> steps,
+    String senderPubkey,
+  )?
+  _signEditSteps;
   final Map<
     String,
     ({Future<DivineVideoDraft> job, bool Function() stillWanted})
@@ -92,9 +104,15 @@ class DraftTransferService {
   /// post made from it unsigned. Footage someone else sent or published is
   /// not signed (see [editStepsOf]).
   ///
+  /// Every file is bound to [senderPubkey]'s account: one that would be
+  /// bound to anyone else, after the session changed, is left unsigned.
+  ///
   /// Best effort: a file that cannot be signed, for example offline, is sent
   /// as it is, and a failure to sign is logged rather than thrown.
-  Future<void> signForTransfer(DivineVideoDraft draft) async {
+  Future<void> signForTransfer(
+    DivineVideoDraft draft, {
+    required String senderPubkey,
+  }) async {
     final signOwnClips = _signOwnClips;
     final signEditSteps = _signEditSteps;
     if (signOwnClips == null || signEditSteps == null) return;
@@ -106,7 +124,7 @@ class DraftTransferService {
         ],
       ];
       // Recordings first: the edits are signed against them.
-      await signOwnClips(clips);
+      await signOwnClips(clips, senderPubkey);
       // A clip and its undo copies, and split halves, name a file twice.
       final steps = <String, C2paEditStep>{
         for (final clip in clips)
@@ -118,7 +136,9 @@ class DraftTransferService {
           for (final step in editStepOf(clip, file) ?? const <C2paEditStep>[])
             step.path: step,
       };
-      if (steps.isNotEmpty) await signEditSteps(steps.values.toList());
+      if (steps.isNotEmpty) {
+        await signEditSteps(steps.values.toList(), senderPubkey);
+      }
     } on Exception catch (error, stackTrace) {
       Log.warning(
         'Could not sign a draft before sending it',
