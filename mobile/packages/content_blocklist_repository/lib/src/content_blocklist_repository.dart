@@ -140,9 +140,9 @@ class ContentBlocklistRepository {
 
   // Authors muted on our own kind 10000 mute list from *other* clients.
   // Our own in-app blocks live in [_runtimeBlocklist] and are deliberately
-  // excluded from this set (see [_handleOwnMuteListEvent]) so republishing
-  // the merged mute list stays idempotent and unblocking actually removes
-  // the entry. The newest own kind 10000 event replaces this set wholesale.
+  // excluded from this set (see [_handleOwnMuteListEvent]) so a block stays
+  // tracked as a block and unblocking actually removes the entry. The newest
+  // own kind 10000 event replaces this set wholesale.
   // Only public 'p' tags are interpreted as authored mutes. Other NIP-51
   // public mute tags and encrypted private entries are preserved verbatim
   // from [_latestOwnMuteListEvent] when we republish.
@@ -156,9 +156,9 @@ class ContentBlocklistRepository {
   // settled read is queued to establish the authoritative version.
   Event? _newestReplayedOwnMuteList;
 
-  // A mute-list publish that was withheld because the read that precedes it
-  // came back inconclusive. Flushed by [retryPendingMuteListPublish] and by
-  // the next block or unblock, which republishes the whole list anyway.
+  // A mute-list publish that has not been confirmed yet: withheld by an
+  // inconclusive read, or restored with pending intents on load. Flushed by
+  // [refreshOwnMuteList] and by the next block or unblock.
   bool _muteListPublishPending = false;
 
   // Unblocks whose removal from the published kind 10000 is not yet
@@ -178,18 +178,18 @@ class ContentBlocklistRepository {
   final Map<String, int> _pendingBlockRevisions = <String, int>{};
   final Map<String, int> _pendingUnblockRevisions = <String, int>{};
 
-  // Whether this session has conclusively reconciled the active account's own
-  // kind-10000 mute list against relays. Downstream publishers (follow list,
-  // auto-hidden commenters) use this to avoid publishing stale cached blocks
-  // on startup before remote unblocks have been observed (#10812).
+  // Set once an own kind-10000 event is applied this session; a settled read
+  // that finds no list leaves it false. The follow and hidden-commenter
+  // reconcilers re-run when it flips (#10812).
   bool _ownMuteListReconciled = false;
 
   // Serializes read-merge-publish and explicit own-list refresh operations so
   // concurrent edits and retries never interleave across relay awaits.
   Future<void> _publishQueue = Future<void>.value();
 
-  // Persist recovery repairs before any later write can retire the recovered
-  // intent. Capture the account key and snapshot when each write is queued.
+  // Serializes every persisted list write so a later write cannot overtake
+  // an earlier one. Each write captures its account key and snapshot when it
+  // is queued.
   Future<void> _listStateWrites = Future<void>.value();
 
   // Latest replaceable kind-10000 mute-list event timestamp per author.
@@ -647,7 +647,8 @@ class ContentBlocklistRepository {
 
   /// Save blocked users to SharedPreferences
   ///
-  /// Awaits the platform write so the block survives an immediate app kill.
+  /// Returns the queued platform write; await it so the block survives an
+  /// immediate app kill.
   Future<void> _saveBlockedUsers() =>
       _saveListState(_blockedUsersPrefsKey, _runtimeBlocklist.toList());
 
@@ -801,7 +802,8 @@ class ContentBlocklistRepository {
 
   /// Save muted authors to SharedPreferences
   ///
-  /// Awaits the platform write so the data survives an immediate app kill.
+  /// Returns the queued platform write; await it so the data survives an
+  /// immediate app kill.
   Future<void> _saveMutedUsers() =>
       _saveListState(_mutedUsersPrefsKey, _mutedPubkeys.toList());
 
@@ -1202,13 +1204,10 @@ class ContentBlocklistRepository {
     });
   }
 
-  /// Republish a mute list whose publish was withheld by an inconclusive read.
+  /// Publishes the mute list when a local edit is still pending.
   ///
-  /// A no-op unless something is pending, so callers can fire it on any
-  /// "we might be healthy again" signal. Returns whether a publish reached a
-  /// relay. Blocks and unblocks republish the whole list themselves, so this
-  /// only matters for a user who blocked once while relays were unhealthy and
-  /// has not blocked since.
+  /// A no-op when nothing is pending. Returns whether a publish reached a
+  /// relay.
   Future<bool> retryPendingMuteListPublish() async {
     if (!_muteListPublishPending &&
         _pendingBlocks.isEmpty &&
@@ -1719,9 +1718,9 @@ class ContentBlocklistRepository {
     // re-adopted as a mute (#8263).
     //
     // The recorded second no longer decides retirement -- whether the own
-    // list still carries the `p` tag does -- so it survives as a diagnostic
-    // and as the tiebreak in the legacy-key merge above, which keeps the
-    // later of two copies. Keep it monotonic so both stay meaningful.
+    // list still carries the `p` tag does. It orders this unblock against a
+    // pending block on reload and breaks ties in the legacy-key merge, so
+    // keep it monotonic.
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final recordedAt = _pendingUnblocks[pubkey] ?? now;
     _pendingUnblocks[pubkey] = math.max(recordedAt, (blockedAt ?? now - 1) + 1);
@@ -1764,26 +1763,27 @@ class ContentBlocklistRepository {
     ..._runtimeBlocklist,
   };
 
-  /// The accounts [accountPubkey] has explicitly blocked, for callers that
-  /// **write** a Nostr event on that account's behalf.
+  /// The accounts [accountPubkey] has explicitly blocked, for filtering and
+  /// display on that account's behalf.
   ///
   /// Returns an empty set unless the persisted sets currently loaded belong
   /// to [accountPubkey]. A keepAlive repository can still hold account A's
   /// blocks while a session signs as account B — after a switch, until
-  /// [_adoptIdentity] runs — and filtering B's published data against A's
-  /// blocks would silently rewrite B's follow graph.
+  /// [_adoptIdentity] runs.
   ///
-  /// Write paths must use this rather than [feedHiddenPubkeys] or
-  /// [shouldFilterFromFeeds]: those unions also carry `_blockedByOthers`, so
-  /// a third party could mutate the current user's published data simply by
-  /// blocking them.
+  /// Callers that **write** a Nostr event must use
+  /// [publishableBlockedPubkeysForAccount] instead: this set includes cached
+  /// blocks another device may have lifted (#10812). Neither may be replaced
+  /// by [feedHiddenPubkeys] or [shouldFilterFromFeeds], whose unions also
+  /// carry `_blockedByOthers`, so a third party could mutate the current
+  /// user's published data simply by blocking them.
   Set<String> blockedPubkeysForAccount(String accountPubkey) =>
       accountPubkey.isNotEmpty && _activeAccountPubkey == accountPubkey
       ? blockedPubkeys
       : const <String>{};
 
-  /// Whether this session has conclusively reconciled [accountPubkey]'s own
-  /// kind-10000 mute list against relays (#10812).
+  /// Whether an own kind-10000 event of [accountPubkey] has been applied this
+  /// session (#10812). A settled read that finds no list leaves it `false`.
   bool hasReconciledOwnListForAccount(String accountPubkey) =>
       accountPubkey.isNotEmpty &&
       _ourPubkey == accountPubkey &&
@@ -2366,7 +2366,8 @@ class ContentBlocklistRepository {
     }
   }
 
-  /// Replace our muted-authors set from our latest kind 10000 event.
+  /// Replace our muted-authors set from our latest kind 10000 event, and
+  /// drop cached blocks that list no longer carries.
   ///
   /// Kind 10000 is replaceable, so the newest own event is the complete
   /// list and replaces [_mutedPubkeys] wholesale, guarded by `created_at`

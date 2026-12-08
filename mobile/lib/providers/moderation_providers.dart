@@ -560,13 +560,16 @@ const hiddenCommenterRemovalsPrefsPrefix = 'hidden_commenter_removals.';
 /// Blocking someone hides their comments on all of the blocker's videos for
 /// every Divine viewer, through the per-account NIP-78 list of
 /// [CommentModerationRepository]. A block adds them and a fresh unblock
-/// removes them. Once the session can sign, blocks the list is missing — made
-/// before it existed, or while it could not be published — are added too.
-/// An unblock that could not be published is kept per account and removed at
-/// the next block, unblock, session start or return to the app, also after a
-/// restart. Nothing
-/// else removes an entry, so a device still loading its blocks never strips
-/// one another device added.
+/// removes them, as does an unblock the account's own mute list shows was
+/// made on another device. Once the session can sign, blocks the list is
+/// missing — made before it existed, or while it could not be published — are
+/// added too, but only once the own mute list carries them or while they are
+/// still waiting to publish here, so a block lifted elsewhere is not re-added
+/// (#10812). An unblock that could not be published is kept per account and
+/// removed at the next block, unblock, own mute list reconciliation, session
+/// start or return to the app, also after a restart. Nothing else removes an
+/// entry, so a device still loading its blocks never strips one another
+/// device added.
 ///
 /// Activated by `AppShellSideEffects`.
 @Riverpod(keepAlive: true)

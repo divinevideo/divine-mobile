@@ -54,7 +54,7 @@ void main() {
   const targetA =
       '00000000000000000000000000000000000000000000000000000000000000aa';
   const targetB =
-      '00000000000000000000000000000000000000000000000000000000000000bb';
+      '00000000000000000000000000000000000000000000000000000000000000bc';
 
   setUpAll(() {
     registerFallbackValue(const <int>[]);
@@ -1374,8 +1374,8 @@ void main() {
           equals({targetB}),
         );
 
-        // Once reconciled with a relay event confirming targetA + targetB,
-        // both are publishable and reconciled flips to true.
+        // Once a relay event confirms targetA, it joins the pending targetB as
+        // publishable and reconciled flips to true.
         stubMuteRead(
           events: [
             buildOwnMuteList(pubkeys: [targetA]),
