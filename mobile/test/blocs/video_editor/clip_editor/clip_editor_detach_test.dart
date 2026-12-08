@@ -462,6 +462,26 @@ void main() {
         expect(result.bakedChromaKey!.signsAsEdit, isFalse);
       });
 
+      test('is no edit when its sources leave out the backdrop', () async {
+        final bloc = seeded(
+          withClips: [
+            _clip('a'),
+            // Sources that name the footage but not the picture behind it are
+            // not the ones this key was baked from.
+            keyed(
+              key: const ClipChromaKey(
+                key: ChromaKey.greenScreen(),
+              ).withImageBackground('/documents/backdrop.png'),
+            ),
+          ],
+          extractPoster: poster,
+        );
+
+        final result = await detach(bloc);
+
+        expect(result.bakedChromaKey!.signsAsEdit, isFalse);
+      });
+
       test('moves a color fill along with the key', () async {
         const fill = Color(0xFF3366FF);
         final bloc = seeded(
