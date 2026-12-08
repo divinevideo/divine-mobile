@@ -46,7 +46,8 @@ class VideoEditorAudioVisualizerState extends Equatable {
 
   final VideoEditorAudioLevelStatus status;
 
-  /// The band energies of everything that plays, on the exported video; see
+  /// The band energies of everything that plays, on the exported video's
+  /// time, through every clip as the preview plays them; see
   /// [VideoEditorAudioLevelResolver.energiesOnOutput]. `null` until read, and
   /// a new list whenever what plays changes.
   final Float32List? energies;
