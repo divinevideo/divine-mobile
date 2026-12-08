@@ -488,11 +488,14 @@ class _BlockedUsersSection extends ConsumerWidget {
     final cubit = context.read<SafetySettingsCubit>();
     final messenger = ScaffoldMessenger.of(context);
     final l10n = context.l10n;
-    await cubit.unblockUser(pubkey);
+    final confirmed = await cubit.unblockUser(pubkey);
+    if (!messenger.mounted) return;
     messenger.showSnackBar(
       DivineSnackbarContainer.snackBar(
-        l10n.safetySettingsUserUnblocked,
-        duration: const Duration(seconds: 2),
+        confirmed
+            ? l10n.safetySettingsUserUnblocked
+            : l10n.relaySettingsSavedLocallyPublishPending,
+        duration: Duration(seconds: confirmed ? 2 : 5),
       ),
     );
   }

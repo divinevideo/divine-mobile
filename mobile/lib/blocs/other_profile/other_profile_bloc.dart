@@ -20,8 +20,8 @@ part 'other_profile_state.dart';
 /// 2. Fetch fresh profile from relay
 /// 3. Emit fresh profile when received
 ///
-/// Also handles block/unblock actions via [OtherProfileBlockRequested]
-/// and [OtherProfileUnblockRequested].
+/// Also handles blocking via [OtherProfileBlockRequested] and unblocking via
+/// [unblock].
 ///
 /// The [pubkey] is provided at construction time since this BLoC is scoped
 /// to a single profile screen instance.
@@ -42,7 +42,6 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     on<OtherProfileLoadRequested>(_onLoadRequested);
     on<OtherProfileRefreshRequested>(_onRefreshRequested);
     on<OtherProfileBlockRequested>(_onBlockRequested);
-    on<OtherProfileUnblockRequested>(_onUnblockRequested);
     on<_SupportLinksRequested>(_onSupportLinksRequested);
     on<VerifiedClaimsRequested>(
       _onVerifiedClaimsRequested,
@@ -476,10 +475,7 @@ class OtherProfileBloc extends Bloc<OtherProfileEvent, OtherProfileState> {
     await _blocklistRepository.blockUser(pubkey, ourPubkey: _currentUserPubkey);
   }
 
-  Future<void> _onUnblockRequested(
-    OtherProfileUnblockRequested event,
-    Emitter<OtherProfileState> emit,
-  ) async {
-    await _blocklistRepository.unblockUser(pubkey);
-  }
+  /// Unblocks this profile and returns whether the updated mute list was sent
+  /// to at least one relay (see [ContentBlocklistRepository.unblockUser]).
+  Future<bool> unblock() => _blocklistRepository.unblockUser(pubkey);
 }

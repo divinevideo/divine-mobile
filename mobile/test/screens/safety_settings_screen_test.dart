@@ -33,6 +33,7 @@ import '../helpers/scroll.dart';
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {
   final Set<String> _runtimeBlocklist = {};
+  bool publishUnblockConfirmed = true;
 
   @override
   Set<String> get runtimeBlockedUsers => Set.unmodifiable(_runtimeBlocklist);
@@ -53,7 +54,7 @@ class _MockContentBlocklistRepository extends Mock
   @override
   Future<bool> unblockUser(String pubkey) async {
     _runtimeBlocklist.remove(pubkey);
-    return true;
+    return publishUnblockConfirmed;
   }
 
   @override
@@ -274,6 +275,47 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(npub), findsOneWidget);
+    });
+
+    testWidgets('confirms an unblock once the mute list is sent', (
+      tester,
+    ) async {
+      await mockBlocklistRepository.blockUser(blockedPubkey);
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      final unblock = find.text(l10n.safetySettingsUnblock);
+      await scrollUntilTappable(tester, unblock, 200);
+      await tester.tap(unblock);
+      await tester.pumpAndSettle();
+
+      expect(unblock, findsNothing);
+      expect(find.text(l10n.safetySettingsUserUnblocked), findsOneWidget);
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsNothing,
+      );
+    });
+
+    testWidgets('shows a pending notice when an unblock only saves locally', (
+      tester,
+    ) async {
+      await mockBlocklistRepository.blockUser(blockedPubkey);
+      mockBlocklistRepository.publishUnblockConfirmed = false;
+      await tester.pumpWidget(createTestWidget());
+      await tester.pumpAndSettle();
+
+      final unblock = find.text(l10n.safetySettingsUnblock);
+      await scrollUntilTappable(tester, unblock, 200);
+      await tester.tap(unblock);
+      await tester.pumpAndSettle();
+
+      expect(unblock, findsNothing);
+      expect(find.text(l10n.safetySettingsUserUnblocked), findsNothing);
+      expect(
+        find.text(l10n.relaySettingsSavedLocallyPublishPending),
+        findsOneWidget,
+      );
     });
 
     testWidgets('blocked users show their real name and nip05', (

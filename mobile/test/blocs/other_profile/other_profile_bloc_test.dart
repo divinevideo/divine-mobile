@@ -792,23 +792,21 @@ void main() {
       );
     });
 
-    group('OtherProfileUnblockRequested', () {
-      setUp(() {
-        when(
-          () => mockBlocklistRepository.unblockUser(any()),
-        ).thenAnswer((_) async => true);
-      });
+    group('unblock', () {
+      for (final confirmed in [true, false]) {
+        test('returns the relay confirmation ($confirmed)', () async {
+          when(
+            () => mockBlocklistRepository.unblockUser(testPubkey),
+          ).thenAnswer((_) async => confirmed);
+          final bloc = createBloc();
+          addTearDown(bloc.close);
 
-      blocTest<OtherProfileBloc, OtherProfileState>(
-        'calls unblockUser with correct pubkey',
-        build: createBloc,
-        act: (bloc) => bloc.add(const OtherProfileUnblockRequested()),
-        verify: (_) {
+          expect(await bloc.unblock(), confirmed);
           verify(
             () => mockBlocklistRepository.unblockUser(testPubkey),
           ).called(1);
-        },
-      );
+        });
+      }
     });
 
     group('after close (lifecycle, regression for #4393)', () {
@@ -1004,12 +1002,6 @@ void main() {
       test('OtherProfileBlockRequested instances are equal', () {
         const event1 = OtherProfileBlockRequested();
         const event2 = OtherProfileBlockRequested();
-        expect(event1, equals(event2));
-      });
-
-      test('OtherProfileUnblockRequested instances are equal', () {
-        const event1 = OtherProfileUnblockRequested();
-        const event2 = OtherProfileUnblockRequested();
         expect(event1, equals(event2));
       });
     });
