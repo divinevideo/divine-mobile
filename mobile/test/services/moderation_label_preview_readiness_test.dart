@@ -454,13 +454,8 @@ void main() {
         async.flushMicrotasks();
         async.elapse(Duration.zero);
         async.flushMicrotasks();
-        expect(tails, hasLength(2));
-        final replay = [first, older, extra]
-            .where((event) => event.createdAt >= tailFilters.last.single.since!)
-            .toList();
-        replay.forEach(tails.last.add);
-        ends.last(StoredEventsEnd(deliveredEventCount: replay.length));
-        async.flushMicrotasks();
+        // This post-EOSE history walk bridges the original continuous tail.
+        expect(tails, hasLength(1));
         expect(service.getContentWarnings('cd' * 32), hasLength(3));
         expect(service.previewLabelsReady(), isTrue);
       });
@@ -635,10 +630,8 @@ void main() {
           async.flushMicrotasks();
 
           expect(reads, 2);
-          expect(tails, hasLength(2));
+          expect(tails, hasLength(1));
           expect(service.getContentWarnings('cd' * 32), isNotEmpty);
-          expect(service.previewLabelsReady(), isFalse);
-          completeTail();
           expect(service.previewLabelsReady(), isTrue);
         });
       },

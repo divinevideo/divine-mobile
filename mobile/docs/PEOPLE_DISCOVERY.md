@@ -71,8 +71,14 @@ Policy version 2 requires:
    image. Unknown categories and bare warnings require at least Warn, even when Other is set to Show. Reveals reset on metadata,
    filter, label, account and age-policy changes. Persisted settings, all intended
    labeler histories and matching per-relay live-tail coverage must be ready.
-   Every required relay must have caught up without cap evidence, and all
-   delivered callbacks must be applied first. CLOSED, rejected authentication,
+   Every required relay needs a complete stored answer, or complete gap-free
+   history walks for every intended labeler begun after that same live request's
+   EOSE. A capped answer alone is never proof. The latter keeps the
+   request active, covering new arrivals while history fills a capped stored
+   replay; it does not rebuild and repeat the same capped window. History starts
+   without a time bound, including future-dated labels. All delivered callbacks
+   must be applied first. Failed or incomplete history cannot certify the gap.
+   Socket/request revisions, required relay changes, CLOSED, rejected authentication,
    socket replacement and unanswered requests invalidate coverage; an old EOSE
    cannot certify a resent request. The shared live mirror has no aggregate
    500-event cap, so existing feed warnings are retained as well as preview labels.

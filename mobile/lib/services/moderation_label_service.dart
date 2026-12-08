@@ -18,6 +18,7 @@ import 'package:openvine/services/moderation_account_preferences.dart';
 import 'package:openvine/services/moderation_label_history_reader.dart';
 import 'package:openvine/services/moderation_label_history_recovery.dart';
 import 'package:openvine/services/moderation_label_replay_window.dart';
+import 'package:openvine/services/moderation_label_tail_history_proof.dart';
 import 'package:openvine/services/moderation_pubkey_resolver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -82,13 +83,13 @@ class ModerationLabelService {
   int _tailAppliedCount = 0;
   int? _tailExpectedCount;
   SubscriptionCoverage? _tailCoverage;
+  final _tailHistoryProof = ModerationLabelTailHistoryProof();
   late final _tailReplay = ModerationLabelReplayWindow(
     tolerance: defaultTailReplayTolerance,
     maxDuration: defaultTailReplayMaxDuration,
     onExpired: _onTailReplayExpired,
   );
-  // The subscription's `since`: until the tail catches up, anything at or
-  // above it is a matching stored event and is admitted.
+  // The actual REQ's `since` stays fixed even when history advances watermarks.
   int _tailRequestedSince = 0;
 
   void _watchPreviewRelays() {
@@ -139,16 +140,17 @@ class ModerationLabelService {
         !_previewDisconnected &&
         _previewRequiredRelays.isNotEmpty &&
         coverage != null &&
-        _previewRequiredRelays.every(
-          (url) =>
-              coverage.relays[url]?.state ==
-              SubscriptionRelayCoverageState.complete,
-        ) &&
+        _tailHistoryProof.covers(_tailAuthors) &&
         _tailAppliedCount >= coverage.deliveredEventCount;
   }
 
   void _updateTailCoverage(int generation) {
     if (_disposed || generation != _tailGeneration || !_tailActive) return;
+    _tailHistoryProof.observe(
+      _tailCoverage,
+      requiredRelays: _previewRequiredRelays,
+      connected: !_previewDisconnected,
+    );
     final ready = _tailHasCoverage;
     if (ready) {
       _tailReplay.endIfApplied(
@@ -587,6 +589,7 @@ class ModerationLabelService {
     bool newFault = false,
   }) {
     for (final pubkey in pubkeys) {
+      _tailHistoryProof.forget(pubkey);
       _previewIncompleteHistories.add(pubkey);
       if (_recoveringHistories.add(pubkey) || newFault) {
         _invalidateLabelerLoad(pubkey);
@@ -642,13 +645,11 @@ class ModerationLabelService {
 
     final tailStart = clock.now().millisecondsSinceEpoch ~/ 1000;
     final refreshing = _loadedLabelers.contains(pubkey);
+    final historyProof = _tailHistoryProof.beginHistory();
     try {
       final result = await _loadLabelerHistory(pubkey, generation);
 
-      // The final page's await is its own window: dispose() or an unfollow can
-      // land after the walk's last check and before this one. Applying past
-      // that point would restore rows _unloadLabeler() just dropped, and
-      // latching would mark a labeler nobody subscribes to as loaded.
+      // A final awaited page cannot restore a removed or disposed labeler.
       if (result.stop == LabelerHistoryStop.cancelled ||
           !_isLabelerLoadCurrent(pubkey, generation)) {
         Log.debug(
@@ -680,6 +681,7 @@ class ModerationLabelService {
       }
 
       if (isIncomplete) {
+        _tailHistoryProof.forget(pubkey);
         // Neither relay flag is set when the walk stopped on its own budget
         // rather than on an unanswered page; that stop logs its own warning.
         final reason = result.noRelays || result.timedOut
@@ -705,7 +707,25 @@ class ModerationLabelService {
         _previewIncompleteHistories.add(pubkey);
       }
       _loadedLabelers.add(pubkey);
-      await _requestTailRebuild();
+      final bridged =
+          refreshing &&
+          result.completeForPreview &&
+          _tailHistoryProof.confirmHistory(
+            pubkey,
+            historyProof,
+            result.coveredRelays,
+          );
+      final changedRequest = refreshing && historyProof != null && !bridged;
+      if (changedRequest) {
+        _previewIncompleteHistories.add(pubkey);
+        _recoveringHistories.add(pubkey);
+      }
+      if (bridged || changedRequest) {
+        _updateTailCoverage(_tailGeneration);
+        _publishPreviewChange();
+      } else {
+        await _requestTailRebuild();
+      }
 
       Log.debug(
         'Subscribed to labeler ${pubkeyForLogs(pubkey)}, '
@@ -763,6 +783,7 @@ class ModerationLabelService {
 
   Future<void> _replaceLiveTail() async {
     final generation = ++_tailGeneration;
+    _tailHistoryProof.reset();
     _tailReplay.finish();
     _tailCaughtUp = false;
     _tailActive = false;
@@ -843,10 +864,8 @@ class ModerationLabelService {
     if (watermark == null || !_tailAuthors.contains(event.pubkey)) return;
     _tailReplay.expireIfNeeded();
     final floor = _tailAdmissionFloor(event.pubkey, watermark);
-    if (event.createdAt < floor &&
-        (_tailCaughtUp || event.createdAt < _tailRequestedSince)) {
-      return;
-    }
+    // History can advance the watermark while this actual REQ stays active.
+    if (event.createdAt < _tailRequestedSince) return;
     if (event.createdAt > watermark) {
       _tailWatermark[event.pubkey] = event.createdAt;
       // Seen ids live as long as the floor that can still admit them.
@@ -855,12 +874,12 @@ class ModerationLabelService {
         return createdAt < floor;
       });
     }
-    _processLabelEvent(event);
+    _processLabelEvent(event, deduplicateValues: event.createdAt < floor);
   }
 
   void _maybeEndTailReplay() {
     // Applying a stored batch does not prove all current requests complete.
-    // Only uncapped current coverage may retire its recovery deadline.
+    // Only complete current coverage may retire its recovery deadline.
     if (!_tailHasCoverage) return;
     _tailReplay.endIfApplied(
       applied: _tailAppliedCount,
@@ -886,6 +905,7 @@ class ModerationLabelService {
 
   void _scheduleTailReconnect(int generation, [Object? error]) {
     if (_disposed || generation != _tailGeneration) return;
+    _tailHistoryProof.reset();
     _tailCaughtUp = false;
     _tailActive = false;
     _publishPreviewChange();
@@ -932,19 +952,9 @@ class ModerationLabelService {
     attempt: _tailReconnectAttempt,
   );
 
-  /// Retry [pubkey] the next time a relay connects.
-  ///
-  /// Deliberately event-bounded rather than attempt-bounded, mirroring
-  /// `VideoEventService`'s relay-ready retry: the pending set is bounded by the
-  /// number of subscribed labelers and every retry is driven by a relay status
-  /// update, so a hard attempt cap would risk leaving moderation labels
-  /// unloaded for the rest of the session after relay flapping.
-  ///
-  /// Note there is deliberately no "retry now if a relay is already
-  /// connected" branch. A load that timed out *with* a relay connected is the
-  /// common case — a connected-but-silent relay — and retrying it inline would
-  /// abandon and re-drive itself in a tight loop. Waiting for the next status
-  /// change cannot spin and is still strictly better than latching.
+  /// Retries unloaded labelers on a disconnected-to-connected transition.
+  /// A connected but silent relay waits for that edge rather than retrying in
+  /// a tight loop. Preview history recovery has its own bounded retry queue.
   ///
   /// [NostrClient.retryDisconnectedRelays] below dials only relays that are
   /// *not* connected, so it does not re-drive the connected-but-silent case
@@ -1333,6 +1343,7 @@ class ModerationLabelService {
   );
 
   Future<void> _unloadLabeler(String pubkey) async {
+    _tailHistoryProof.forget(pubkey);
     _historyRecovery.remove(pubkey);
     _recoveringHistories.remove(pubkey);
     _previewHistoryRelays.remove(pubkey);
