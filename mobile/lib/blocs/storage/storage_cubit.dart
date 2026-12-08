@@ -232,8 +232,9 @@ class StorageCubit extends Cubit<StorageState>
   /// Deletes the camera recordings no clip, draft or pending upload uses, then
   /// re-measures the documents directory.
   ///
-  /// Kept out of [freeUpSpace]: Clip recovery can still restore these
-  /// recordings, so removing them is a separate, explicit choice.
+  /// Kept out of [freeUpSpace]: they are original footage, and Clip recovery
+  /// can still restore the takes among them, so removing them is a separate,
+  /// explicit choice.
   Future<void> removeUnclaimedRecordings() async {
     if (state.recordingsStatus == StorageRecordingsStatus.removing) return;
     if (state.documentsUsage.unclaimedRecordingCount == 0) return;
