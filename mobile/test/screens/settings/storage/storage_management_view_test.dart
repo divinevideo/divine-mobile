@@ -498,18 +498,45 @@ void main() {
       );
     }
 
-    testWidgets('opens the backup screen', (tester) async {
-      final cubit = StorageCubit(service: service);
-      addTearDown(cubit.close);
+    testWidgets(
+      'opens the backup screen',
+      (tester) async {
+        final cubit = StorageCubit(service: service);
+        addTearDown(cubit.close);
 
-      await tester.pumpWidget(routed(cubit));
-      await tester.pumpAndSettle();
-      final button = find.text(l10n.settingsStorageBackupButton);
-      await scrollUntilTappable(tester, button, 200);
-      await tester.tap(button);
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(routed(cubit));
+        await tester.pumpAndSettle();
+        final button = find.text(l10n.settingsStorageBackupButton);
+        await scrollUntilTappable(tester, button, 200);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Library backup'), findsOneWidget);
-    });
+        expect(find.text('Library backup'), findsOneWidget);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets(
+      'is not offered where no file picker answers it',
+      (tester) async {
+        final cubit = StorageCubit(service: service);
+        addTearDown(cubit.close);
+
+        await tester.pumpWidget(routed(cubit));
+        await tester.pumpAndSettle();
+        // The last row, so the whole list was built.
+        await scrollUntilTappable(
+          tester,
+          find.text(l10n.settingsStorageFixProblemsTitle),
+          200,
+        );
+
+        expect(find.text(l10n.settingsStorageBackupButton), findsNothing);
+      },
+      variant: TargetPlatformVariant.desktop(),
+    );
   });
 }

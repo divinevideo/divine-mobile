@@ -20,8 +20,8 @@ The current inventory is defined by [FeatureFlag](models/feature_flag.dart),
 with build defaults in [BuildConfiguration](services/build_configuration.dart).
 Internal flags allow device overrides only in Developer Mode.
 
-Video replies, profile tip/support links, library backup and the large-screen
-layouts are always on and are not feature flags.
+Video replies, profile tip/support links, library backup (Android and iOS) and
+the large-screen layouts are always on and are not feature flags.
 
 ## Quick Start
 
