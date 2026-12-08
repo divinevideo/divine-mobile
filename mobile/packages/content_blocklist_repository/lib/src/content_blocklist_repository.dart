@@ -1731,14 +1731,15 @@ class ContentBlocklistRepository {
       pubkey: owner,
       dTag: 'block',
     );
-    if (result is! CurrentVersionFailed &&
+    final targets = switch (result) {
+      CurrentVersionFound(:final event) => _extractPubkeyTags(event, owner),
+      CurrentVersionAbsent() => <String>{},
+      CurrentVersionFailed() => null,
+    };
+    if (targets != null &&
         _isStillActiveAccount(owner) &&
         identical(_nostrClient, nostrClient)) {
-      _legacyMigrationTargets ??= switch (result) {
-        CurrentVersionFound(:final event) => _extractPubkeyTags(event, owner),
-        CurrentVersionAbsent() => <String>{},
-        CurrentVersionFailed() => throw StateError('Unreachable failed read'),
-      };
+      _legacyMigrationTargets ??= targets;
     }
     return result;
   }
@@ -2687,20 +2688,21 @@ class ContentBlocklistRepository {
         kind: 10000,
         pubkey: ourPubkey,
       );
-      if (muteRead is CurrentVersionFailed) {
-        Log.warning(
-          'Deferring legacy block-list migration - could not confirm the '
-          'current kind 10000 mute list; retrying next launch',
-          name: 'ContentBlocklistRepository',
-          category: LogCategory.system,
-        );
-        return;
+      final Event? newestMuteList;
+      switch (muteRead) {
+        case CurrentVersionFound(:final event):
+          newestMuteList = event;
+        case CurrentVersionAbsent():
+          newestMuteList = null;
+        case CurrentVersionFailed():
+          Log.warning(
+            'Deferring legacy block-list migration - could not confirm the '
+            'current kind 10000 mute list; retrying next launch',
+            name: 'ContentBlocklistRepository',
+            category: LogCategory.system,
+          );
+          return;
       }
-      final newestMuteList = switch (muteRead) {
-        CurrentVersionFound(:final event) => event,
-        CurrentVersionAbsent() => null,
-        CurrentVersionFailed() => throw StateError('Unreachable failed read'),
-      };
 
       if (!isCurrent()) return;
 

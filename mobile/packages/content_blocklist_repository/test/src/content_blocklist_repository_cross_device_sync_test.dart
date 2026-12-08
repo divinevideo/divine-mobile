@@ -963,6 +963,90 @@ void main() {
     );
 
     test(
+      'legacy key cleanup cannot restore an acknowledged unblock '
+      'over a reblock',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'pending_unblocks': jsonEncode({targetA: 1000}),
+          'pending_unblocks.$ourPubkey': jsonEncode({targetA: 1000}),
+          'blocklist_sync_state.$ourPubkey': syncState(
+            remaining: [],
+            snapshot: [],
+            established: [targetA],
+            unblocks: {targetA: 1000},
+          ),
+        });
+        stubMuteRead(
+          events: [
+            buildOwnMuteList(pubkeys: [targetA]),
+          ],
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await connect(repo);
+        await pumpEventQueue();
+        expect(prefs.getString('pending_unblocks'), isNull);
+        expect(await repo.refreshOwnMuteList(), isTrue);
+        expect(
+          repo.isMutedByUs(targetA),
+          isTrue,
+          reason: 'the old completed unblock must not suppress a newer mute',
+        );
+        await pumpEventQueue();
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        expect(restarted.isMutedByUs(targetA), isTrue);
+        expect(restarted.shouldFilterFromFeeds(targetA), isTrue);
+        verifyNever(() => mockClient.publishEventAwaitOk(any()));
+      },
+    );
+
+    test(
+      'explicit owner erasure removes recovery state and keeps other accounts',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'muted_users_list.$ourPubkey': jsonEncode([targetB]),
+          'pending_blocks.$ourPubkey': jsonEncode({targetA: 1000}),
+          'pending_unblocks.$ourPubkey': jsonEncode({targetB: 1000}),
+          'blocklist_sync_state.$ourPubkey': syncState(local: {targetA: true}),
+          'severed_followers_list.$ourPubkey': jsonEncode([targetA]),
+          'blocklist_sync_state.$otherAccount': syncState(
+            local: {targetB: true},
+          ),
+        });
+        final before = ContentBlocklistRepository(prefs: prefs);
+        expect(before.isBlocked(targetA), isTrue);
+        await pumpEventQueue();
+        before.dispose();
+        for (final key in ContentBlocklistRepository.localAccountKeys(
+          ourPubkey,
+        )) {
+          expect(await prefs.remove(key), isTrue);
+        }
+        final cleared = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(cleared.dispose);
+        expect(cleared.blockedPubkeysForAccount(ourPubkey), isEmpty);
+        expect(cleared.currentState.mutedPubkeys, isEmpty);
+        expect(prefs.getString('pending_blocks.$ourPubkey'), isNull);
+        expect(prefs.getString('pending_unblocks.$ourPubkey'), isNull);
+        expect(
+          prefs.getBool('block_list_migrated_to_mute_list.$ourPubkey'),
+          isNull,
+        );
+        expect(prefs.getBool('block_list_retired.$ourPubkey'), isNull);
+        expect(prefs.getString('severed_followers_list.$ourPubkey'), isNull);
+        await prefs.setString('blocklist_active_pubkey', otherAccount);
+        final retained = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(retained.dispose);
+        expect(retained.isBlocked(targetB), isTrue);
+        expect(retained.shouldFilterFromFeeds(targetB), isTrue);
+      },
+    );
+
+    test(
       'an acknowledged unblock cannot erase a newer remote reblock on restart',
       () async {
         final prefs = await createPrefs({'blocklist_active_pubkey': ourPubkey});
