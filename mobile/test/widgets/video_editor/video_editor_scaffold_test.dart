@@ -1168,6 +1168,37 @@ void main() {
       expect(find.text(l10n.videoEditorClipSavedSuccess), findsOneWidget);
     });
 
+    testWidgets(
+      'says flashing effects were left out when a saved clip had them',
+      (tester) async {
+        final clipBloc = _MockClipEditorBloc();
+        final successState = ClipEditorState(
+          lastClipLibrarySave: ClipLibrarySaveSuccess(
+            leftOutFlashingEffects: true,
+          ),
+        );
+
+        when(() => clipBloc.state).thenReturn(const ClipEditorState());
+        whenListen(
+          clipBloc,
+          Stream<ClipEditorState>.fromIterable([successState]),
+          initialState: const ClipEditorState(),
+        );
+
+        await tester.pumpWidget(
+          buildWidget(isLoading: true, clipBlocOverride: clipBloc),
+        );
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(
+          find.text(l10n.videoEditorClipSavedWithoutFlashingEffects),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.videoEditorClipSavedSuccess), findsNothing);
+      },
+    );
+
     testWidgets('shows a snackbar when a clip library save fails', (
       tester,
     ) async {

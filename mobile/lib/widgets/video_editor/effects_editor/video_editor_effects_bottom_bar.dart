@@ -17,7 +17,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
-import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
@@ -31,6 +30,7 @@ import 'package:openvine/utils/local_search.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show VideoEffect, VideoEffectPreview, VideoEffectType;
 import 'package:unified_logger/unified_logger.dart';
@@ -77,37 +77,36 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
       (VideoEditorEffectsCubit c) => c.state.showsSettings,
     );
     final shortcuts = context.select((EffectShortcutsCubit c) => c.state);
-    // Above the switch, so a search outlasts a pick's settings.
+    // Above the transition, so a search outlasts a pick's settings.
     return BlocProvider(
       create: (_) => VideoEditorPickerSearchCubit<EditorEffectType>(),
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 200).autoReduceMotion(context),
-        child: showsSettings
-            ? const VideoEditorEffectSettingsPanel()
-            : VideoEditorCategoryPicker<Object, EditorEffectType>(
-                sections: {
-                  if (shortcuts.recent.isNotEmpty)
-                    EffectShortcutSection.recent: shortcuts.recent,
-                  if (shortcuts.favorites.isNotEmpty)
-                    EffectShortcutSection.favorites: shortcuts.favorites,
-                  ..._sections,
-                },
-                sectionsWithoutTab: const {EffectShortcutSection.recent},
-                singleRowSections: const {EffectShortcutSection.recent},
-                categoryLabel: _sectionLabel,
-                initialCategory: selectedType?.category,
-                isSelected: (type) => type == selectedType,
-                tileBuilder: (context, type, isSelected) => _EffectItem(
-                  type: type,
-                  isSelected: isSelected,
-                  thumbnailPath: thumbnailPath,
-                ),
-                search: VideoEditorCategoryPickerSearch(
-                  entries: _searchEntries(context),
-                  hintText: context.l10n.videoEditorEffectSearchHint,
-                  noResultsText: context.l10n.videoEditorEffectSearchNoResults,
-                ),
-              ),
+      child: VideoEditorSettingsTransition(
+        showsSettings: showsSettings,
+        settings: const VideoEditorEffectSettingsPanel(),
+        picker: VideoEditorCategoryPicker<Object, EditorEffectType>(
+          sections: {
+            if (shortcuts.recent.isNotEmpty)
+              EffectShortcutSection.recent: shortcuts.recent,
+            if (shortcuts.favorites.isNotEmpty)
+              EffectShortcutSection.favorites: shortcuts.favorites,
+            ..._sections,
+          },
+          sectionsWithoutTab: const {EffectShortcutSection.recent},
+          singleRowSections: const {EffectShortcutSection.recent},
+          categoryLabel: _sectionLabel,
+          initialCategory: selectedType?.category,
+          isSelected: (type) => type == selectedType,
+          tileBuilder: (context, type, isSelected) => _EffectItem(
+            type: type,
+            isSelected: isSelected,
+            thumbnailPath: thumbnailPath,
+          ),
+          search: VideoEditorCategoryPickerSearch(
+            entries: _searchEntries(context),
+            hintText: context.l10n.videoEditorEffectSearchHint,
+            noResultsText: context.l10n.videoEditorEffectSearchNoResults,
+          ),
+        ),
       ),
     );
   }

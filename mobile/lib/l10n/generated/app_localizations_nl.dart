@@ -7540,6 +7540,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'Concept omgezet naar clip';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'Concept omgezet naar clip zonder de knipperende effecten. Voeg ze opnieuw toe zodra de clip in een video staat.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Concept omzetten mislukt';
 
@@ -11278,6 +11282,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Clip opgeslagen in bibliotheek';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'Clip opgeslagen zonder de knipperende effecten. Voeg ze opnieuw toe zodra de clip in een video staat.';
 
   @override
   String get videoEditorClipSaveFailed => 'Clip opslaan mislukt';

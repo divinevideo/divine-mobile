@@ -156,14 +156,16 @@ extension VideoEditorExtensions on ProImageEditorState {
       filterStates: List.of(stateManager.activeFilters),
       tuneAdjustments: List.of(stateManager.activeTuneAdjustments),
       // An effect on the beat follows this video's music, which a saved clip
-      // does not take along: in another video it would miss the beat.
+      // does not take along: in another video it would miss the beat. A
+      // flashing one stays, since the save leaves every flashing effect out
+      // anyway and has to know it was there to say so.
       effects: [
         for (final entry in stateManager.videoEffectEntries)
-          if (!entry.onBeat) ?entry.effect,
+          if (!entry.onBeat || entry.type.isFlashing) ?entry.effect,
       ],
       customEffects: [
         for (final entry in stateManager.videoEffectEntries)
-          if (!entry.onBeat) ?entry.custom,
+          if (!entry.onBeat || entry.type.isFlashing) ?entry.custom,
       ],
       blur: stateManager.activeBlur,
       bodySize: sizesManager.bodySize,

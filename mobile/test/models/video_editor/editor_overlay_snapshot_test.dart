@@ -672,6 +672,36 @@ void main() {
       });
     });
 
+    group('hasFlashingEffects', () {
+      test('is true for a flashing built-in effect', () {
+        const snapshot = EditorOverlaySnapshot(
+          effects: [VideoEffect.vhs(), VideoEffect.strobe()],
+        );
+
+        expect(snapshot.hasFlashingEffects, isTrue);
+      });
+
+      test('is true for a blast such as plasma', () {
+        const snapshot = EditorOverlaySnapshot(
+          customEffects: [
+            CustomVideoEffect(id: discoVideoEffectId),
+            CustomVideoEffect(id: plasmaVideoEffectId),
+          ],
+        );
+
+        expect(snapshot.hasFlashingEffects, isTrue);
+      });
+
+      test('is false when no effect flashes', () {
+        const snapshot = EditorOverlaySnapshot(
+          effects: [VideoEffect.vhs()],
+          customEffects: [CustomVideoEffect(id: discoVideoEffectId)],
+        );
+
+        expect(snapshot.hasFlashingEffects, isFalse);
+      });
+    });
+
     group('windowedTo pass-through', () {
       test(
         'carries blur and bodySize through — neither is a timeline value',

@@ -7420,6 +7420,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'Draf diubah jadi klip';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'Draf diubah jadi klip tanpa efek berkedipnya. Tambahkan lagi setelah klip ada di dalam video.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar => 'Gagal mengubah draf';
 
   @override
@@ -11129,6 +11133,10 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Klip disimpan ke perpustakaan';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'Klip disimpan tanpa efek berkedipnya. Tambahkan lagi setelah klip ada di dalam video.';
 
   @override
   String get videoEditorClipSaveFailed => 'Gagal menyimpan klip';

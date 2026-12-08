@@ -95,6 +95,23 @@
 		97BCFBD5E5609421E3742C7B /* DivinePalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C52C1C73829ABF6474B686E /* DivinePalette.swift */; };
 		97E6A81FBA85251B16CB7C9E /* PhoneRecorderLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDA8DDBD3D82351E5E345B06 /* PhoneRecorderLink.swift */; };
 		9B9F30F0789DAA167021C3EF /* DivineWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9A5AAB2250A23AEE3C02C52 /* DivineWatchApp.swift */; };
+		DD92B025FDD923239262C725 /* WatchVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631C9129245F393C0F23F9C6 /* WatchVideo.swift */; };
+		9BDF83DF6C2CB78750363F37 /* WatchFeedAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335D6E4B818655512BA9F8F9 /* WatchFeedAPI.swift */; };
+		9D57B73A15FC038F14A3190A /* WatchFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14650BB001742DFC681D6DC /* WatchFeed.swift */; };
+		E4BC320DB16E54D23404FFEA /* WatchFeedModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 136B23B5553599A01D69E291 /* WatchFeedModel.swift */; };
+		C37BF570BC2779D187D2162D /* WatchFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F0EC26984D84F3ECA00B5B /* WatchFeedView.swift */; };
+		2A470597140E10B08450F8A3 /* LoopingPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E429C84D012135760C44065B /* LoopingPlayer.swift */; };
+		2011F0F1E7C9C423572F7B5A /* MediaModerationCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C48550171F4591EE797F5FA /* MediaModerationCheck.swift */; };
+		644B2CFFF9717CC530DE3123 /* WatchContentPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1957816E952D4655CB8D743 /* WatchContentPolicy.swift */; };
+		A24D2A69C923D014BDCF635C /* WatchHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5AB1C5A216BD1B7DCA614EE /* WatchHTTP.swift */; };
+		5F801875D7EAFFB7E6E0EEE8 /* WatchVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 631C9129245F393C0F23F9C6 /* WatchVideo.swift */; };
+		8ACC846DAFCF348A4DAD9FA5 /* WatchFeedAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335D6E4B818655512BA9F8F9 /* WatchFeedAPI.swift */; };
+		5D1B009E975442D49CFB1979 /* WatchFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14650BB001742DFC681D6DC /* WatchFeed.swift */; };
+		177D76378BEFA915193720BF /* WatchFeedModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 136B23B5553599A01D69E291 /* WatchFeedModel.swift */; };
+		55291837E761EF6FBC2663D0 /* MediaModerationCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C48550171F4591EE797F5FA /* MediaModerationCheck.swift */; };
+		147FD414256A8FAE5293A7E1 /* WatchContentPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1957816E952D4655CB8D743 /* WatchContentPolicy.swift */; };
+		F4A2EFD62E83AE088C887BEE /* WatchHTTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5AB1C5A216BD1B7DCA614EE /* WatchHTTP.swift */; };
+		7239ED7B313E829C2CD2353B /* DivineWatchFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C9347549778D095FA4718F7 /* DivineWatchFeedTests.swift */; };
 		E022E1B3A9C7C123F0A6F9F3 /* RecordingBudgetStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 052516A86C2B1B3CB9DEF08C /* RecordingBudgetStrip.swift */; };
 		E4EBAD77EA22CAFB2CD1993D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C116B284C742B3A17F256FD5 /* Assets.xcassets */; };
 		2F7B5DA248607A8E6E3461C2 /* RecorderActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F862ACA77E3420BC6D62F7B /* RecorderActivityAttributes.swift */; };
@@ -106,6 +123,8 @@
 		9B41AE7A914523A689A7AC75 /* DivineAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E859120110A462C53D0E6955 /* DivineAppShortcuts.swift */; };
 		FBA1DB118465CB4B0AC78DAE /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9F484F8EE43D8DD935A64C10 /* Localizable.xcstrings */; };
 		52A68EAAFC9BC066F61F92B5 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 76CC485D8D440214CA5DFBED /* AppShortcuts.strings */; };
+		AB1182800000000000000001 /* DivineWatchPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1182800000000000000002 /* DivineWatchPlayerTests.swift */; };
+		AB1182800000000000000003 /* LoopingPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E429C84D012135760C44065B /* LoopingPlayer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -333,6 +352,16 @@
 		B98C1CB6EAF9AE7F3EEE109D /* RecorderSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecorderSnapshot.swift; sourceTree = "<group>"; };
 		C116B284C742B3A17F256FD5 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D9A5AAB2250A23AEE3C02C52 /* DivineWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DivineWatchApp.swift; sourceTree = "<group>"; };
+		631C9129245F393C0F23F9C6 /* WatchVideo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchVideo.swift; sourceTree = "<group>"; };
+		335D6E4B818655512BA9F8F9 /* WatchFeedAPI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchFeedAPI.swift; sourceTree = "<group>"; };
+		A14650BB001742DFC681D6DC /* WatchFeed.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchFeed.swift; sourceTree = "<group>"; };
+		136B23B5553599A01D69E291 /* WatchFeedModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchFeedModel.swift; sourceTree = "<group>"; };
+		B3F0EC26984D84F3ECA00B5B /* WatchFeedView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchFeedView.swift; sourceTree = "<group>"; };
+		E429C84D012135760C44065B /* LoopingPlayer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LoopingPlayer.swift; sourceTree = "<group>"; };
+		0C48550171F4591EE797F5FA /* MediaModerationCheck.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MediaModerationCheck.swift; sourceTree = "<group>"; };
+		C1957816E952D4655CB8D743 /* WatchContentPolicy.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchContentPolicy.swift; sourceTree = "<group>"; };
+		C5AB1C5A216BD1B7DCA614EE /* WatchHTTP.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchHTTP.swift; sourceTree = "<group>"; };
+		0C9347549778D095FA4718F7 /* DivineWatchFeedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DivineWatchFeedTests.swift; sourceTree = "<group>"; };
 		ED8F532DDE1F96A68C7142F7 /* RemoteShutterView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RemoteShutterView.swift; sourceTree = "<group>"; };
 		FDA8DDBD3D82351E5E345B06 /* PhoneRecorderLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PhoneRecorderLink.swift; sourceTree = "<group>"; };
 		01AD4ABC2883AA481B4BA0B4 /* RecorderLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecorderLiveActivity.swift; sourceTree = "<group>"; };
@@ -364,6 +393,7 @@
 		8D436D7BC024D47828F1B890 /* ur */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ur; path = ur.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		210221FD2B7B8E1769F1C194 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		2A835B8908DB8D9A9EB8A113 /* zh */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh; path = zh.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		AB1182800000000000000002 /* DivineWatchPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DivineWatchPlayerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -430,6 +460,8 @@
 			isa = PBXGroup;
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
+				AB1182800000000000000002 /* DivineWatchPlayerTests.swift */,
+				0C9347549778D095FA4718F7 /* DivineWatchFeedTests.swift */,
 			);
 			path = RunnerTests;
 			sourceTree = "<group>";
@@ -618,6 +650,22 @@
 			path = DivineUITests;
 			sourceTree = "<group>";
 		};
+		5AA27E4935EC9C63D4CD4CC4 /* Feed */ = {
+			isa = PBXGroup;
+			children = (
+				631C9129245F393C0F23F9C6 /* WatchVideo.swift */,
+				335D6E4B818655512BA9F8F9 /* WatchFeedAPI.swift */,
+				A14650BB001742DFC681D6DC /* WatchFeed.swift */,
+				136B23B5553599A01D69E291 /* WatchFeedModel.swift */,
+				B3F0EC26984D84F3ECA00B5B /* WatchFeedView.swift */,
+				E429C84D012135760C44065B /* LoopingPlayer.swift */,
+				0C48550171F4591EE797F5FA /* MediaModerationCheck.swift */,
+				C1957816E952D4655CB8D743 /* WatchContentPolicy.swift */,
+				C5AB1C5A216BD1B7DCA614EE /* WatchHTTP.swift */,
+			);
+			path = Feed;
+			sourceTree = "<group>";
+		};
 		0C7C49D2F9C78F1EAD72F002 /* DivineWatch */ = {
 			isa = PBXGroup;
 			children = (
@@ -628,6 +676,7 @@
 				B98C1CB6EAF9AE7F3EEE109D /* RecorderSnapshot.swift */,
 				FDA8DDBD3D82351E5E345B06 /* PhoneRecorderLink.swift */,
 				7C52C1C73829ABF6474B686E /* DivinePalette.swift */,
+				5AA27E4935EC9C63D4CD4CC4 /* Feed */,
 				C116B284C742B3A17F256FD5 /* Assets.xcassets */,
 				8C5EBA2446C49D6517C38A37 /* Localizable.xcstrings */,
 			);
@@ -1043,6 +1092,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+				AB1182800000000000000001 /* DivineWatchPlayerTests.swift in Sources */,
+				AB1182800000000000000003 /* LoopingPlayer.swift in Sources */,
+				7239ED7B313E829C2CD2353B /* DivineWatchFeedTests.swift in Sources */,
+				5F801875D7EAFFB7E6E0EEE8 /* WatchVideo.swift in Sources */,
+				8ACC846DAFCF348A4DAD9FA5 /* WatchFeedAPI.swift in Sources */,
+				5D1B009E975442D49CFB1979 /* WatchFeed.swift in Sources */,
+				177D76378BEFA915193720BF /* WatchFeedModel.swift in Sources */,
+				55291837E761EF6FBC2663D0 /* MediaModerationCheck.swift in Sources */,
+				147FD414256A8FAE5293A7E1 /* WatchContentPolicy.swift in Sources */,
+				F4A2EFD62E83AE088C887BEE /* WatchHTTP.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1140,6 +1199,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				9B9F30F0789DAA167021C3EF /* DivineWatchApp.swift in Sources */,
+				DD92B025FDD923239262C725 /* WatchVideo.swift in Sources */,
+				9BDF83DF6C2CB78750363F37 /* WatchFeedAPI.swift in Sources */,
+				9D57B73A15FC038F14A3190A /* WatchFeed.swift in Sources */,
+				E4BC320DB16E54D23404FFEA /* WatchFeedModel.swift in Sources */,
+				C37BF570BC2779D187D2162D /* WatchFeedView.swift in Sources */,
+				2A470597140E10B08450F8A3 /* LoopingPlayer.swift in Sources */,
+				2011F0F1E7C9C423572F7B5A /* MediaModerationCheck.swift in Sources */,
+				644B2CFFF9717CC530DE3123 /* WatchContentPolicy.swift in Sources */,
+				A24D2A69C923D014BDCF635C /* WatchHTTP.swift in Sources */,
 				08B4F9B687B7A1BBA9938DFF /* RemoteShutterView.swift in Sources */,
 				610EF0EFEC1CF3FE6C534191 /* RecordButton.swift in Sources */,
 				E022E1B3A9C7C123F0A6F9F3 /* RecordingBudgetStrip.swift in Sources */,

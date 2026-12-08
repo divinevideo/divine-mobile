@@ -18,8 +18,9 @@ enum InstallSource {
   /// The installer package name on Android for Play Store.
   static const playStoreInstaller = 'com.android.vending';
 
-  /// The installer package name on Android for Zapstore.
-  static const zapstoreInstaller = 'com.zapstore.app';
+  /// The installer package name on Android for Zapstore: its applicationId,
+  /// which its PackageInstaller sessions record as the installer.
+  static const zapstoreInstaller = 'dev.zapstore.app';
 }
 
 /// Download URLs for each install source.

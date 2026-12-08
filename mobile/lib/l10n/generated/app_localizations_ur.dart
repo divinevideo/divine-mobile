@@ -7506,6 +7506,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'مسودہ کلپ میں تبدیل ہو گیا';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'مسودہ ٹمٹماتے ایفیکٹس کے بغیر کلپ میں تبدیل ہو گیا۔ کلپ ویڈیو میں آنے کے بعد انہیں دوبارہ شامل کریں۔';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'مسودہ تبدیل نہیں ہو سکا';
 
@@ -11224,6 +11228,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'کلپ لائبریری میں محفوظ ہو گئی';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'کلپ ٹمٹماتے ایفیکٹس کے بغیر محفوظ ہو گئی۔ کلپ ویڈیو میں آنے کے بعد انہیں دوبارہ شامل کریں۔';
 
   @override
   String get videoEditorClipSaveFailed => 'کلپ محفوظ نہیں ہو سکی';

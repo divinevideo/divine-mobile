@@ -9,6 +9,7 @@ import CryptoKit
 import Flutter
 @testable import LibProofMode
 import ImageIO
+import Metal
 import ObjectivePGP
 @testable import Runner
 
@@ -8713,5 +8714,243 @@ final class EffectFadeTests: XCTestCase {
 
     XCTAssertTrue(sound.isNone)
     XCTAssertEqual(sound.at(0), 1)
+  }
+}
+
+/// The editor preview draws Divine's shader effects and the echo straight in
+/// Metal (`MetalFrameEffectRenderer`), while the export draws them through
+/// Core Image. These tests draw each kind of effect both ways over the same
+/// frames and check the two match, so a kernel bound differently, a texture
+/// read upside down or a pass left out on one side fails.
+final class MetalPreviewEffectTests: XCTestCase {
+  private let width = 144
+  private let height = 256
+  private let context = VideoFrameEffectProcessor.makeRenderContext()
+  private lazy var renderer: MetalFrameEffectRenderer = {
+    let context = self.context
+    return MetalFrameEffectRenderer(device: MTLCreateSystemDefaultDevice()!) { image, buffer in
+      context.render(image, to: buffer)
+    }!
+  }()
+
+  /// Red and green hold each pixel's position, so an offset or a flip shows;
+  /// blue is a checkerboard, so edges and dots show.
+  private func frame() -> CVPixelBuffer {
+    buffer(width: width, height: height) { x, y in
+      [Double(x) / Double(width), Double(y) / Double(height), (x / 12 + y / 12) % 2 == 0 ? 0 : 1]
+    }
+  }
+
+  /// A soft earlier frame that differs from `frame()` everywhere.
+  private func earlier(_ k: Int, scale: Double = 1) -> CVPixelBuffer {
+    let w = Int(Double(width) * scale)
+    let h = Int(Double(height) * scale)
+    return buffer(width: w, height: h) { x, y in
+      let px = Double(x) / scale
+      let py = Double(y) / scale
+      return [
+        0.5 + 0.4 * sin(px / 17 + Double(k)), 0.5 + 0.4 * cos(py / 23 - Double(k)),
+        0.5 + 0.4 * sin((px + 2 * py) / 29),
+      ]
+    }
+  }
+
+  func testPlainKernelDrawsWhatCoreImageDraws() throws {
+    try assertSameBothWays(ComicVideoEffect(params: ["intensity": 1.0]))
+  }
+
+  func testKernelWithPassesDrawsWhatCoreImageDraws() throws {
+    try assertSameBothWays(LensFlareVideoEffect(params: ["intensity": 1.0]))
+  }
+
+  func testKernelReadingAnImageDrawsWhatCoreImageDraws() throws {
+    XCTAssertNotNil(AsciiVideoEffect.glyphs(), "The app carries the glyph atlas")
+    try assertSameBothWays(AsciiVideoEffect(params: ["intensity": 1.0]))
+  }
+
+  func testKernelReadingEarlierFramesDrawsWhatCoreImageDraws() throws {
+    let effect = TimeSplitVideoEffect(params: ["intensity": 1.0])
+    try assertSameBothWays(effect, history: [earlier(0), earlier(1)])
+  }
+
+  func testEchoDrawsWhatCoreImageDraws() throws {
+    let effect = EchoVideoEffect(params: ["intensity": 1.0])
+    XCTAssertEqual(effect.historyOffsetsUs.count, 7)
+    // Copies the clip has not played far enough back for yet are skipped.
+    let history: [CVPixelBuffer?] = (0..<7).map { $0 < 4 ? earlier($0, scale: 0.5) : nil }
+    try assertSameBothWays(effect, history: history)
+  }
+
+  func testChainedEffectsDrawWhatCoreImageDraws() throws {
+    let comic = ComicVideoEffect(params: ["intensity": 1.0])
+    let leak = LightLeakVideoEffect(params: ["intensity": 1.0])
+    let source = frame()
+    let timeUs: Int64 = 1_500_000
+    let first = comic.render(
+      CIImage(cvPixelBuffer: source), history: [], timeUs: timeUs, effectTimeUs: timeUs)
+    let both = leak.render(first, history: [], timeUs: timeUs, effectTimeUs: timeUs)
+    let expected = try pixels(rendering: both)
+
+    let output = buffer(width: width, height: height) { _, _ in [0, 0, 0] }
+    let steps: [MetalFrameEffectRenderer.Step] = [comic, leak].map {
+      .init(effect: $0, history: [], timeUs: timeUs, effectTimeUs: timeUs)
+    }
+    XCTAssertEqual(renderer.draw(steps, over: source, into: output), .drawn)
+    assertClose(pixels(of: output), expected)
+  }
+
+  func testLeavesTheFrameAloneWhenNoEffectDraws() {
+    let source = frame()
+    let output = buffer(width: width, height: height) { _, _ in [0, 0, 0] }
+    let step = MetalFrameEffectRenderer.Step(
+      effect: ComicVideoEffect(params: ["intensity": 0.0]), history: [], timeUs: 0,
+      effectTimeUs: 0)
+    XCTAssertEqual(renderer.draw([step], over: source, into: output), .unchanged)
+  }
+
+  func testFailsWhenAnEffectCannotDrawWithMetal() {
+    let source = frame()
+    let output = buffer(width: width, height: height) { _, _ in [0, 0, 0] }
+    // The comic draws first, so a failure after it must not hand over a
+    // frame missing the second effect.
+    let effects: [MetalVideoFrameEffect] = [
+      ComicVideoEffect(params: ["intensity": 1.0]), FailingMetalEffect(),
+    ]
+    let steps = effects.map {
+      MetalFrameEffectRenderer.Step(effect: $0, history: [], timeUs: 0, effectTimeUs: 0)
+    }
+    XCTAssertEqual(renderer.draw(steps, over: source, into: output), .failed)
+  }
+
+  /// An effect whose Metal setup fails, as a texture it could not create.
+  private final class FailingMetalEffect: MetalVideoFrameEffect {
+    let historyOffsetsUs: [Int64] = []
+    let historyScale = 1.0
+
+    func render(_ image: CIImage, history: [CIImage?], timeUs: Int64, effectTimeUs: Int64)
+      -> CIImage
+    {
+      image
+    }
+
+    func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
+      throw ShaderVideoEffectKernel.Failure.noTexture
+    }
+  }
+
+  // MARK: Helpers
+
+  /// Draws `effect` over `frame()` at 1.5 s through Core Image, as the
+  /// export and the preview's fallback do, and through Metal, and checks
+  /// both drew the same, visibly changed picture.
+  private func assertSameBothWays(
+    _ effect: MetalVideoFrameEffect, history: [CVPixelBuffer?] = [],
+    file: StaticString = #filePath, line: UInt = #line
+  ) throws {
+    let source = frame()
+    let timeUs: Int64 = 1_500_000
+    let image = CIImage(cvPixelBuffer: source)
+    // The preview hands Core Image the earlier frames scaled back up to the
+    // frame's size.
+    let earlierImages: [CIImage?] = history.map { kept in
+      kept.map { buffer in
+        let small = CIImage(cvPixelBuffer: buffer)
+        return small.samplingLinear().transformed(
+          by: CGAffineTransform(
+            scaleX: image.extent.width / small.extent.width,
+            y: image.extent.height / small.extent.height))
+      }
+    }
+    let drawn = effect.render(image, history: earlierImages, timeUs: timeUs, effectTimeUs: timeUs)
+      .cropped(to: image.extent)
+    let expected = try pixels(rendering: drawn)
+    XCTAssertGreaterThan(
+      difference(expected, pixels(of: source)).share, 0.01, "The effect changes the frame",
+      file: file, line: line)
+
+    let output = buffer(width: width, height: height) { _, _ in [0, 0, 0] }
+    let step = MetalFrameEffectRenderer.Step(
+      effect: effect, history: history, timeUs: timeUs, effectTimeUs: timeUs)
+    XCTAssertEqual(
+      renderer.draw([step], over: source, into: output), .drawn, file: file, line: line)
+    assertClose(pixels(of: output), expected, file: file, line: line)
+  }
+
+  /// Nearly every channel within 2 of 255 of the other's.
+  ///
+  /// Effects that threshold the picture, such as the comic ink or the ASCII
+  /// glyph choice, tip a few pixels the other way: Core Image hands a kernel
+  /// the frame in 16-bit floats, Metal in the video's 8 bits, and filtering
+  /// rounds the two differently. That leaves well under 0.1 % of channels
+  /// apart; a texture read upside down or bound in the wrong place moves far
+  /// more.
+  private func assertClose(
+    _ got: [UInt8], _ expected: [UInt8], file: StaticString = #filePath, line: UInt = #line
+  ) {
+    let off = difference(got, expected, beyond: 2)
+    XCTAssertLessThan(off.share, 0.002, "worst \(off.worst)", file: file, line: line)
+  }
+
+  /// The largest difference of any colour channel, and the share of
+  /// channels differing by more than `beyond`.
+  private func difference(_ a: [UInt8], _ b: [UInt8], beyond: Int = 8)
+    -> (worst: Int, share: Double)
+  {
+    var worst = 0
+    var changed = 0
+    for i in a.indices where i % 4 != 3 {
+      let d = abs(Int(a[i]) - Int(b[i]))
+      worst = max(worst, d)
+      if d > beyond { changed += 1 }
+    }
+    return (worst, Double(changed) / Double(a.count / 4 * 3))
+  }
+
+  private func pixels(rendering image: CIImage) throws -> [UInt8] {
+    let output = buffer(width: width, height: height) { _, _ in [0, 0, 0] }
+    context.render(image, to: output)
+    return pixels(of: output)
+  }
+
+  /// A BGRA buffer, top row first, with `shade` giving each pixel's RGB.
+  private func buffer(width: Int, height: Int, _ shade: (Int, Int) -> [Double]) -> CVPixelBuffer {
+    var made: CVPixelBuffer?
+    let attributes: [String: Any] = [
+      kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any],
+      kCVPixelBufferMetalCompatibilityKey as String: true,
+    ]
+    CVPixelBufferCreate(
+      nil, width, height, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &made)
+    let buffer = made!
+    CVPixelBufferLockBaseAddress(buffer, [])
+    let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+    let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+    for y in 0..<height {
+      for x in 0..<width {
+        let rgb = shade(x, y).map { UInt8((min(max($0, 0), 1) * 255).rounded()) }
+        let p = base + y * rowBytes + x * 4
+        p[0] = rgb[2]
+        p[1] = rgb[1]
+        p[2] = rgb[0]
+        p[3] = 255
+      }
+    }
+    CVPixelBufferUnlockBaseAddress(buffer, [])
+    return buffer
+  }
+
+  /// `buffer`'s pixels, BGRA, rows packed.
+  private func pixels(of buffer: CVPixelBuffer) -> [UInt8] {
+    CVPixelBufferLockBaseAddress(buffer, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+    let width = CVPixelBufferGetWidth(buffer)
+    let height = CVPixelBufferGetHeight(buffer)
+    let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+    let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+    var out = [UInt8](repeating: 0, count: width * height * 4)
+    for y in 0..<height {
+      for x in 0..<width * 4 { out[y * width * 4 + x] = base[y * rowBytes + x] }
+    }
+    return out
   }
 }

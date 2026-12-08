@@ -32,6 +32,11 @@ final class PhoneRecorderLink: NSObject, ObservableObject, WCSessionDelegate {
   @Published private(set) var isPhoneReachable = false
   @Published private(set) var isShutterPending = false
 
+  /// Whether the session has finished activating, so `recorder` holds what
+  /// the iPhone last published. Until then a `nil` recorder is not yet a
+  /// closed camera.
+  @Published private(set) var hasActivated = false
+
   /// Sends a value each time a tap could not be delivered.
   let deliveryFailures = PassthroughSubject<Void, Never>()
 
@@ -154,6 +159,9 @@ final class PhoneRecorderLink: NSObject, ObservableObject, WCSessionDelegate {
   ) {
     receive(session.receivedApplicationContext)
     updateReachability()
+    // Queued behind the update `receive` put on the main queue, so the
+    // recorder is in place when this turns true.
+    DispatchQueue.main.async { [weak self] in self?.hasActivated = true }
   }
 
   func sessionReachabilityDidChange(_ session: WCSession) {

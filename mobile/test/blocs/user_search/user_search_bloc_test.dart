@@ -1601,8 +1601,13 @@ void main() {
         },
         build: () =>
             createBloc(searchTimeout: const Duration(milliseconds: 10)),
-        act: (bloc) => bloc.add(const UserSearchQueryChanged('slow')),
-        wait: const Duration(milliseconds: 500),
+        act: (bloc) async {
+          final completed = bloc.stream.firstWhere(
+            (state) => state.status == UserSearchStatus.success,
+          );
+          bloc.add(const UserSearchQueryChanged('slow'));
+          await completed;
+        },
         expect: () => [
           const UserSearchState(
             status: UserSearchStatus.loading,

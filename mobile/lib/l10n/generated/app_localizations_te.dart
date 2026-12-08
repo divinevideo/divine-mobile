@@ -7715,6 +7715,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'డ్రాఫ్ట్ క్లిప్‌గా మార్చబడింది';
 
   @override
+  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
+      'మెరిసే ఎఫెక్ట్‌లు లేకుండా డ్రాఫ్ట్ క్లిప్‌గా మార్చబడింది. క్లిప్ వీడియోలో చేరిన తర్వాత వాటిని మళ్లీ జోడించండి.';
+
+  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'డ్రాఫ్ట్‌ను మార్చడంలో విఫలమైంది';
 
@@ -11497,6 +11501,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'క్లిప్ లైబ్రరీకి సేవ్ చేయబడింది';
+
+  @override
+  String get videoEditorClipSavedWithoutFlashingEffects =>
+      'మెరిసే ఎఫెక్ట్‌లు లేకుండా క్లిప్ సేవ్ చేయబడింది. క్లిప్ వీడియోలో చేరిన తర్వాత వాటిని మళ్లీ జోడించండి.';
 
   @override
   String get videoEditorClipSaveFailed => 'క్లిప్‌ను సేవ్ చేయడంలో విఫలమైంది';

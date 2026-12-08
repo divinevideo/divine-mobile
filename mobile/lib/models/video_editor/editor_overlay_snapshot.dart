@@ -61,6 +61,11 @@ class EditorOverlaySnapshot {
       customEffects.isEmpty &&
       blur == 0;
 
+  /// Whether any effect flashes, so [withoutFlashingEffects] would drop it.
+  bool get hasFlashingEffects =>
+      effects.any((effect) => isFlashingVideoEffect(effect.type)) ||
+      customEffects.any((effect) => isFlashingCustomVideoEffect(effect.id));
+
   /// A copy without the flashing effects (see [isFlashingVideoEffect] and
   /// [isFlashingCustomVideoEffect]).
   EditorOverlaySnapshot withoutFlashingEffects() => EditorOverlaySnapshot(

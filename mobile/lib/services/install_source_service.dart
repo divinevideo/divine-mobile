@@ -9,7 +9,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// Method-channel-backed implementation.
 ///
 /// Android: queries the installer package name
-/// (`com.android.vending` → Play Store, `com.zapstore.app` → Zapstore).
+/// (`com.android.vending` → Play Store, `dev.zapstore.app` → Zapstore).
 /// iOS: inspects the app-store receipt URL (`sandboxReceipt` → TestFlight).
 /// On web/desktop/unsupported platforms it returns [InstallSource.sideload].
 class InstallSourceService {
