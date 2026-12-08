@@ -3,8 +3,10 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:c2pa_flutter/c2pa.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/services/c2pa_identity_manifest_service.dart';
@@ -250,6 +252,19 @@ class C2paSigningService {
     );
   }
 
+  static int _lastSignedStamp = 0;
+
+  /// A name for a signed copy, `c2pa_signed_<ms><extension>`, that no other
+  /// signing in this process has used. Photos are signed several at a time
+  /// in one folder, so the time alone could name two copies the same.
+  static String _signedFileName(String extension) {
+    _lastSignedStamp = max(
+      clock.now().millisecondsSinceEpoch,
+      _lastSignedStamp + 1,
+    );
+    return 'c2pa_signed_$_lastSignedStamp$extension';
+  }
+
   /// The MIME type of the photo at [path] by its extension, or null when it
   /// is not a photo this app signs.
   static String? photoMimeTypeFor(String path) =>
@@ -318,8 +333,7 @@ class C2paSigningService {
 
       // Generate output path for signed video
       final directory = inputFile.parent.path;
-      final timestamp = DateTime.now().millisecondsSinceEpoch;
-      signedPath = '$directory/c2pa_signed_$timestamp.$extension';
+      signedPath = '$directory/${_signedFileName('.$extension')}';
 
       final filename = inputFile.path.split('/').last;
       final manifestResult = _manifestService.buildCreatedVideoManifest(
@@ -667,9 +681,7 @@ class C2paSigningService {
         final extension = photoFormat == null
             ? '.mp4'
             : p.extension(outputPath).toLowerCase();
-        signedPath =
-            '${outputFile.parent.path}/'
-            'c2pa_signed_${DateTime.now().millisecondsSinceEpoch}$extension';
+        signedPath = '${outputFile.parent.path}/${_signedFileName(extension)}';
         final signFuture = builder.signFile(
           sourcePath: outputPath,
           destPath: signedPath,

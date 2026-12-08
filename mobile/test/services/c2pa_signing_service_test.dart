@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:c2pa_flutter/c2pa.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -574,6 +575,27 @@ void main() {
           allOf(contains('c2pa.created'), contains('digitalCapture')),
         );
         expect(signedLeftovers(), isEmpty);
+      });
+
+      test('gives photos signed at once in one folder their own copies', () {
+        final first = writeFile('first.jpg', const [0, 1]);
+        final second = writeFile('second.jpg', const [2, 3]);
+        final c2pa = _WritingC2pa(const [7, 8, 9]);
+        final service = C2paSigningService(
+          signingToken: _testSigningToken,
+          c2pa: c2pa,
+        );
+
+        return withClock(Clock.fixed(DateTime.utc(2026, 12, 8)), () async {
+          final results = await Future.wait([
+            service.signPhotoInPlace(photoPath: first.path),
+            service.signPhotoInPlace(photoPath: second.path),
+          ]);
+
+          expect(results.every((result) => result.success), isTrue);
+          expect(c2pa.destPaths.toSet(), hasLength(2));
+          expect(signedLeftovers(), isEmpty);
+        });
       });
 
       test('leaves a file that is not a photo it signs alone', () async {
@@ -1332,6 +1354,7 @@ class _WritingC2pa extends C2pa {
   C2paSigner? lastSigner;
   String? lastDestPath;
   String? lastManifestJson;
+  final destPaths = <String>[];
 
   @override
   Future<void> signFile({
@@ -1343,6 +1366,7 @@ class _WritingC2pa extends C2pa {
     lastSigner = signer;
     lastDestPath = destPath;
     lastManifestJson = manifestJson;
+    destPaths.add(destPath);
     File(destPath).writeAsBytesSync(bytes);
   }
 
