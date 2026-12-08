@@ -26875,13 +26875,13 @@ abstract class AppLocalizations {
   /// Shown on the Divine Confirmation screen after Divine accepted a purchase but the account does not show Divine Confirmation yet. A Back button follows it.
   ///
   /// In en, this message translates to:
-  /// **'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Try again in a little while, or contact support if it doesn\'t switch on.'**
+  /// **'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.'**
   String get verifyConfirmationReceivedNotActive;
 
   /// Shown on the Divine Confirmation screen when a Supporter tries to buy Divine Confirmation, which their membership includes, but the account does not show it yet. Nothing is charged. A Back button follows it.
   ///
   /// In en, this message translates to:
-  /// **'Your Supporter membership includes Divine Confirmation, but it isn\'t active yet. Try again in a little while, or contact support if it doesn\'t switch on.'**
+  /// **'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.'**
   String get verifyConfirmationIncludedNotActive;
 
   /// Shown in place of a button that would buy Divine Confirmation when this build cannot be billed by a store: on the Divine Confirmation screen, on the link-an-account screen, in the sheet shown when a sign-in link is refused for Divine Confirmation, and under a linked account on the verify dashboard in place of the Renew Confirmation button. Placeholder until #8278.

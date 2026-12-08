@@ -13461,11 +13461,11 @@
   "@verifyConfirmationErrorRefused": {
     "description": "Error on the Divine Confirmation screen when the store completed a purchase but Divine refused it, for example a product it does not sell yet. Trying again gives the same answer, so it points the person to support."
   },
-  "verifyConfirmationReceivedNotActive": "We've got your purchase, but Divine Confirmation isn't active yet. Try again in a little while, or contact support if it doesn't switch on.",
+  "verifyConfirmationReceivedNotActive": "We've got your purchase, but Divine Confirmation isn't active yet. Check back in a little while, and contact support if it still isn't on.",
   "@verifyConfirmationReceivedNotActive": {
     "description": "Shown on the Divine Confirmation screen after Divine accepted a purchase but the account does not show Divine Confirmation yet. A Back button follows it."
   },
-  "verifyConfirmationIncludedNotActive": "Your Supporter membership includes Divine Confirmation, but it isn't active yet. Try again in a little while, or contact support if it doesn't switch on.",
+  "verifyConfirmationIncludedNotActive": "Divine Confirmation comes with your Supporter membership, so you don't need to buy it. If it isn't working yet, check back in a few minutes or contact support.",
   "@verifyConfirmationIncludedNotActive": {
     "description": "Shown on the Divine Confirmation screen when a Supporter tries to buy Divine Confirmation, which their membership includes, but the account does not show it yet. Nothing is charged. A Back button follows it."
   },

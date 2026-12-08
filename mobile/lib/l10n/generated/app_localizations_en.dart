@@ -16062,11 +16062,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get verifyConfirmationReceivedNotActive =>
-      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Try again in a little while, or contact support if it doesn\'t switch on.';
+      'We\'ve got your purchase, but Divine Confirmation isn\'t active yet. Check back in a little while, and contact support if it still isn\'t on.';
 
   @override
   String get verifyConfirmationIncludedNotActive =>
-      'Your Supporter membership includes Divine Confirmation, but it isn\'t active yet. Try again in a little while, or contact support if it doesn\'t switch on.';
+      'Divine Confirmation comes with your Supporter membership, so you don\'t need to buy it. If it isn\'t working yet, check back in a few minutes or contact support.';
 
   @override
   String get verifyConfirmationStoreOnly =>
