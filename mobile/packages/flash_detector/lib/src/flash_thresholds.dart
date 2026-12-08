@@ -4,9 +4,11 @@ import 'package:flash_detector/src/flash_detector.dart';
 ///
 /// The defaults are WCAG 2.3.1's general flash and red flash thresholds,
 /// with the 10 degree visual field worked out for a phone held upright at
-/// about 30 cm with the video filling its width.
+/// about 30 cm with the video filling its width. [spotWidthShare] and
+/// [changeSpread] are this detector's own choices for filmed video.
 class FlashThresholds {
-  /// Creates [FlashThresholds]; the defaults follow WCAG 2.3.1.
+  /// Creates [FlashThresholds]; see the class for where the defaults come
+  /// from.
   const FlashThresholds({
     this.minLuminanceChange = 0.1,
     this.maxDarkerLuminance = 0.8,
