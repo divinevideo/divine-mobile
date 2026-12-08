@@ -230,7 +230,7 @@ void main() {
           expect(clip.includeAudio, isTrue);
           expect(clip.soundCredits, [
             'nostr:${Nip19.encodeNoteId(id)}',
-            '♪ Known Creator (edited)',
+            '♪ Work: "Known Creator" (edited)',
           ]);
         },
       );

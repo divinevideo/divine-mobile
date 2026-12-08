@@ -1,6 +1,8 @@
 // ABOUTME: The credit lines a video carries in its content for the sounds
 // ABOUTME: whose licences ask for attribution; shared by publisher and readers.
 
+import 'dart:convert';
+
 import 'package:meta/meta.dart';
 import 'package:models/src/audio_event.dart';
 import 'package:models/src/video_attribution.dart';
@@ -13,6 +15,12 @@ const soundCreditPrefix = '♪ ';
 /// §3(a)(1)(B)). English like every published credit: the event must not
 /// depend on the poster's language.
 const soundCreditEditedMark = '(edited)';
+
+// Explicit fields keep optional attribution distinct from the legacy comma
+// format. JSON string escaping preserves punctuation in either field.
+final _optionalCreditPattern = RegExp(
+  r'^Work: ("(?:[^"\\]|\\.)*")(?:; Licence: ("(?:[^"\\]|\\.)*"))?$',
+);
 
 final _creditLine =
     '${RegExp.escape(soundCreditPrefix)}[^\\n]*'
@@ -50,7 +58,10 @@ class SoundCredit {
   /// from the sound that was credited when the video was published.
   bool credits(AudioEvent sound) {
     final title = _oneLine(sound.title);
-    if (title == null) return line == soundCreditLine(sound);
+    if (title == null) {
+      return line == soundCreditLine(sound) ||
+          line == soundCreditLine(sound, includeOptionalAttribution: true);
+    }
     return work == title || work.startsWith('$title – ');
   }
 
@@ -70,7 +81,10 @@ class SoundCredit {
 ///
 /// [includeOptionalAttribution] also preserves available metadata when no
 /// attribution licence is stated, without inventing a creator or licence.
-/// Empty metadata still returns `null`.
+/// It uses explicit quoted `Work` and optional `Licence` fields so commas in
+/// either cannot be mistaken for the field boundary. Empty metadata returns
+/// `null`. [soundCreditDisplayLine] displays those fields without their
+/// encoding.
 ///
 /// `♪ <title> – <creator> <source link>, <licence> <licence link> (edited)`,
 /// leaving out what the sound does not say.
@@ -100,6 +114,27 @@ String? soundCreditLine(
   ].whereType<String>().join(' ');
   final credit = [work, terms].where((part) => part.isNotEmpty).join(', ');
   if (includeOptionalAttribution && credit.isEmpty) return null;
+  if (includeOptionalAttribution) {
+    return '${soundCreditPrefix}Work: ${jsonEncode(work)}'
+        '${terms.isEmpty ? '' : '; Licence: ${jsonEncode(terms)}'} '
+        '$soundCreditEditedMark';
+  }
+  return '$soundCreditPrefix$credit $soundCreditEditedMark';
+}
+
+/// The readable credit for artwork, keeping full source and licence links.
+/// Published lines retain the explicit fields needed for lossless parsing.
+String soundCreditDisplayLine(String line) {
+  if (!line.startsWith(soundCreditPrefix) ||
+      !line.endsWith(soundCreditEditedMark)) {
+    return line;
+  }
+  final fields = _optionalCreditFields(_creditBody(line));
+  if (fields == null) return line;
+  final credit = [
+    fields.work,
+    fields.terms,
+  ].where((field) => field.isNotEmpty).join(', ');
   return '$soundCreditPrefix$credit $soundCreditEditedMark';
 }
 
@@ -138,27 +173,46 @@ String stripSoundCredit(String content) {
 }
 
 SoundCredit _parseCredit(String line) {
-  final credit = line
-      .substring(
-        soundCreditPrefix.length,
-        line.length - soundCreditEditedMark.length,
-      )
-      .trim();
-  // The work may hold commas; the terms, a licence name and its link, are
-  // whatever follows the last one.
+  final credit = _creditBody(line);
+  final fields = _optionalCreditFields(credit);
+  // Legacy mandatory credits keep their original comma-based interpretation.
   final split = credit.lastIndexOf(', ');
-  if (split == -1) return SoundCredit(line: line, work: _withoutLink(credit));
-  final license = credit
-      .substring(split + 2)
+  final work =
+      fields?.work ?? (split == -1 ? credit : credit.substring(0, split));
+  final terms =
+      fields?.terms ?? (split == -1 ? '' : credit.substring(split + 2));
+  final license = terms
       .split(' ')
       .where((word) => !word.startsWith('http'))
       .join(' ')
       .trim();
   return SoundCredit(
     line: line,
-    work: _withoutLink(credit.substring(0, split)),
+    work: _withoutLink(work),
     license: license.isEmpty ? null : license,
   );
+}
+
+String _creditBody(String line) => line
+    .substring(
+      soundCreditPrefix.length,
+      line.length - soundCreditEditedMark.length,
+    )
+    .trim();
+
+({String work, String terms})? _optionalCreditFields(String credit) {
+  final match = _optionalCreditPattern.firstMatch(credit);
+  if (match == null) return null;
+  try {
+    return (
+      work: jsonDecode(match.group(1)!) as String,
+      terms: match.group(2) == null
+          ? ''
+          : jsonDecode(match.group(2)!) as String,
+    );
+  } on FormatException {
+    return null;
+  }
 }
 
 /// [work] without the source link that ends it.
