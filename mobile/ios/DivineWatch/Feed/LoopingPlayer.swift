@@ -7,8 +7,9 @@ import Combine
 /// The Watch's video player.
 ///
 /// A video's renditions are tried in order, so a missing 480p rendition falls
-/// back to the upload. Sound uses the ambient audio category: it follows the
-/// Watch's Silent Mode and does not take over from audio already playing.
+/// back to the upload. Non-square renditions are skipped: older transcodes
+/// stretched square originals into wide frames. Sound uses the ambient audio
+/// category: it follows Silent Mode and does not take over other audio.
 ///
 /// watchOS has no `AVPlayerLooper`, so the loop is a seek back to the start
 /// each time the item ends.
@@ -22,6 +23,10 @@ final class LoopingPlayer: ObservableObject, WatchVideoPlaying {
   /// Whether a video has been asked for and its first frame is not up yet.
   @Published private(set) var isLoading = false
 
+  private static let squareTolerance = 0.02
+
+  private let playbackCandidates: (WatchVideo) -> [URL]
+
   private var loadTask: Task<Void, Never>?
   private var itemObservation: NSKeyValueObservation?
   private var endObservation: AnyCancellable?
@@ -31,7 +36,8 @@ final class LoopingPlayer: ObservableObject, WatchVideoPlaying {
   /// one compares its number with this and does nothing when they differ.
   private var generation = 0
 
-  init() {
+  init(playbackCandidates: @escaping (WatchVideo) -> [URL] = { $0.playbackCandidates }) {
+    self.playbackCandidates = playbackCandidates
     player.automaticallyWaitsToMinimizeStalling = true
     // The item stays in place at its end, ready to be played again.
     player.actionAtItemEnd = .none
@@ -42,7 +48,7 @@ final class LoopingPlayer: ObservableObject, WatchVideoPlaying {
     clear()
     isPaused = false
     isLoading = true
-    start(video, candidates: video.playbackCandidates)
+    start(video, candidates: playbackCandidates(video))
   }
 
   func togglePause() {
@@ -78,7 +84,29 @@ final class LoopingPlayer: ObservableObject, WatchVideoPlaying {
         self.start(video, candidates: remaining)
         return
       }
+      let isSquare = await self.hasSquareVideo(asset)
+      guard !Task.isCancelled, self.generation == expected else { return }
+      guard isSquare else {
+        self.start(video, candidates: remaining)
+        return
+      }
       self.loop(asset, video: video, remaining: remaining, expected: expected)
+    }
+  }
+
+  /// Use the decoded presentation size, including pixel aspect ratio. Feed
+  /// metadata describes the upload, which need not match an old rendition.
+  private func hasSquareVideo(_ asset: AVAsset) async -> Bool {
+    guard let tracks = try? await asset.loadTracks(withMediaType: .video),
+      let track = tracks.first,
+      let descriptions = try? await track.load(.formatDescriptions), !descriptions.isEmpty
+    else { return false }
+    return descriptions.allSatisfy { description in
+      let size = CMVideoFormatDescriptionGetPresentationDimensions(
+        description, usePixelAspectRatio: true, useCleanAperture: true)
+      let longer = max(size.width, size.height)
+      return size.width.isFinite && size.height.isFinite && size.width > 0 && size.height > 0
+        && abs(size.width - size.height) <= longer * Self.squareTolerance
     }
   }
 

@@ -33,7 +33,8 @@ struct WatchVideo: Identifiable, Equatable {
   let loopCount: Int?
 
   /// URLs to try in order. The 480p rendition comes first: it is a fraction
-  /// of the upload's size, and the Watch screen cannot show more.
+  /// of the upload's size, and the Watch screen cannot show more. The player
+  /// checks each candidate's decoded shape before displaying it.
   ///
   /// A rendition is only built for the content-addressed upload the safety
   /// checks looked up, never for another host or path.

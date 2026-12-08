@@ -123,6 +123,8 @@
 		9B41AE7A914523A689A7AC75 /* DivineAppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = E859120110A462C53D0E6955 /* DivineAppShortcuts.swift */; };
 		FBA1DB118465CB4B0AC78DAE /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9F484F8EE43D8DD935A64C10 /* Localizable.xcstrings */; };
 		52A68EAAFC9BC066F61F92B5 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 76CC485D8D440214CA5DFBED /* AppShortcuts.strings */; };
+		AB1182800000000000000001 /* DivineWatchPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1182800000000000000002 /* DivineWatchPlayerTests.swift */; };
+		AB1182800000000000000003 /* LoopingPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E429C84D012135760C44065B /* LoopingPlayer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -391,6 +393,7 @@
 		8D436D7BC024D47828F1B890 /* ur */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ur; path = ur.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		210221FD2B7B8E1769F1C194 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		2A835B8908DB8D9A9EB8A113 /* zh */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh; path = zh.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		AB1182800000000000000002 /* DivineWatchPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DivineWatchPlayerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -457,6 +460,7 @@
 			isa = PBXGroup;
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
+				AB1182800000000000000002 /* DivineWatchPlayerTests.swift */,
 				0C9347549778D095FA4718F7 /* DivineWatchFeedTests.swift */,
 			);
 			path = RunnerTests;
@@ -1088,6 +1092,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+				AB1182800000000000000001 /* DivineWatchPlayerTests.swift in Sources */,
+				AB1182800000000000000003 /* LoopingPlayer.swift in Sources */,
 				7239ED7B313E829C2CD2353B /* DivineWatchFeedTests.swift in Sources */,
 				5F801875D7EAFFB7E6E0EEE8 /* WatchVideo.swift in Sources */,
 				8ACC846DAFCF348A4DAD9FA5 /* WatchFeedAPI.swift in Sources */,
