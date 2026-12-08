@@ -6,6 +6,9 @@ import Foundation
 protocol MediaModerationChecking {
   /// The ids of the videos whose upload carries no restriction.
   ///
+  /// An id shared by rows naming different uploads is allowed only when every
+  /// one of them is, so one upload's answer never vouches for another.
+  ///
   /// Throws when an answer could not be read. The caller shows nothing from
   /// the page then: a check that failed is not a check that passed.
   func allowedVideoIDs(in videos: [WatchVideo]) async throws -> Set<String>
@@ -36,8 +39,12 @@ struct MediaModerationCheck: MediaModerationChecking {
     // A video whose media is not the content-addressed upload cannot be
     // looked up, so it is left out without a request.
     var idsByHash: [String: [String]] = [:]
+    var unboundIDs = Set<String>()
     for video in videos {
-      guard let hash = Self.boundHash(video) else { continue }
+      guard let hash = Self.boundHash(video) else {
+        unboundIDs.insert(video.id)
+        continue
+      }
       idsByHash[hash, default: []].append(video.id)
     }
     let hashes = idsByHash.keys.sorted()
@@ -61,10 +68,11 @@ struct MediaModerationCheck: MediaModerationChecking {
       return verdicts
     }
     var allowed = Set<String>()
-    for (hash, ids) in idsByHash where verdicts[hash] == true {
-      allowed.formUnion(ids)
+    var denied = unboundIDs
+    for (hash, ids) in idsByHash {
+      if verdicts[hash] == true { allowed.formUnion(ids) } else { denied.formUnion(ids) }
     }
-    return allowed
+    return allowed.subtracting(denied)
   }
 
   private static func fetchDecision(_ hash: String, get: WatchHTTPGet) async throws -> Bool {

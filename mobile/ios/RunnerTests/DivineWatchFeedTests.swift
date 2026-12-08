@@ -485,6 +485,30 @@ final class DivineWatchMediaModerationCheckTests: XCTestCase {
     XCTAssertEqual(log.requested.count, 2)
   }
 
+  func testAnIDSharedWithAnotherUploadIsAllowedOnlyWhenEveryUploadIs() async throws {
+    let blockedHash = String(repeating: "d", count: 64)
+    let check = MediaModerationCheck { url in
+      let hash = url.lastPathComponent
+      return (
+        json(["sha256": hash, "blocked": hash == blockedHash, "age_restricted": false]),
+        httpResponse(url)
+      )
+    }
+    let shared = String(repeating: "5", count: 64)
+    let withBlocked = try await check.allowedVideoIDs(in: [
+      video(id: shared, dTag: "allowed"), video(id: shared, hash: blockedHash, dTag: "blocked"),
+    ])
+    XCTAssertEqual(withBlocked, [])
+
+    let withUnbound = try await check.allowedVideoIDs(in: [
+      video(id: shared, dTag: "allowed"), video(id: shared, hash: nil, dTag: "unbound"),
+    ])
+    XCTAssertEqual(withUnbound, [])
+
+    let alone = try await check.allowedVideoIDs(in: [video(id: shared, dTag: "allowed")])
+    XCTAssertEqual(alone, [shared])
+  }
+
   func testAFailedLookupFailsThePage() async {
     let failing = MediaModerationCheck { _ in throw URLError(.timedOut) }
     do {
