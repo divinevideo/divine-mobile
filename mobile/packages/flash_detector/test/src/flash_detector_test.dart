@@ -252,6 +252,20 @@ void main() {
         expect(result.exceedsThreshold, isFalse);
       });
 
+      test('leaves two strips alone that flash two frames apart', () {
+        // Each strip is 36 spots, as many as may change together; the second
+        // follows the first by 67 ms, more than the 50 ms spread.
+        final result = _check(
+          60,
+          (f, x, y) => inFirstStrip(x, y)
+              ? _strobe(f, 5)
+              : inSecondStrip(x, y)
+              ? (f < 2 ? _white : _strobe(f - 2, 5))
+              : _black,
+        );
+        expect(result.exceedsThreshold, isFalse);
+      });
+
       test('flags two strips whose flashes are a frame apart', () {
         // A light reaching one part of the picture a frame later than the
         // other still flashes both together.
