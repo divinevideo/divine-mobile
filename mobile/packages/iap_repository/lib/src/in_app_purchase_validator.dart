@@ -38,8 +38,8 @@ const Map<String, SupporterBillingPeriod> supporterProducts =
 @visibleForTesting
 Set<String> get supporterProductIds => supporterProducts.keys.toSet();
 
-// TODO(confirmation): provisional id (#8278). Neither store has a Divine
-// Confirmation product yet, and its id and packaging are still open
+// TODO(#8278): provisional id. Neither store has a Divine Confirmation
+// product yet, and its id and packaging are still open
 // (divinevideo/divine-supporters#22), so the store reports it as not found
 // and the purchase screen shows it as unavailable until one exists.
 /// The store product IDs Divine sells Divine Confirmation under.
