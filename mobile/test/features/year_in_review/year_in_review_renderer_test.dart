@@ -19,6 +19,8 @@ import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -269,7 +271,7 @@ void main() {
         const id =
             '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
         final ref = 'nostr:${Nip19.encodeNoteId(id)}';
-        final npub = Nip19.encodePubKey(id);
+        final npub = Nip19.encodePubKey(testPubkeyFromSeed(1));
         final credits = [ref, id];
         final render = await renderer.render(
           request([
