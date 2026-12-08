@@ -5648,6 +5648,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'Нежелано или повтарящо се съдържание';
 
   @override
+  String get reportReasonImpersonation => 'Представяне за друг човек';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Преструва се на някой друг';
+
+  @override
   String get reportReasonHarassment => 'Тормоз, малтретиране или заплахи';
 
   @override

@@ -1850,6 +1850,8 @@
   "reportDetailsRequired": "Descrivi il problema",
   "reportDetailsTextOnly": "Solo testo: qui non puoi allegare foto o GIF.",
   "reportReasonSpam": "Spam o contenuto indesiderato",
+  "reportReasonImpersonation": "Sostituzione di persona",
+  "reportReasonImpersonationSubtitle": "Si spaccia per qualcun altro",
   "reportReasonHarassment": "Molestie, bullismo o minacce",
   "reportReasonViolence": "Contenuto violento o estremista",
   "reportReasonSexualContent": "Contenuto sessuale o per adulti",

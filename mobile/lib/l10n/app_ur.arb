@@ -2585,6 +2585,8 @@
   "reportDetailsTextOnly": "صرف متن — یہاں تصاویر یا GIF منسلک نہیں کیے جا سکتے۔",
   "reportReasonSpam": "اسپیم یا ناپسندیدہ مواد",
   "reportReasonSpamSubtitle": "ناپسندیدہ یا بار بار کا مواد",
+  "reportReasonImpersonation": "کسی اور کی نقالی",
+  "reportReasonImpersonationSubtitle": "خود کو کوئی اور ظاہر کرنا",
   "reportReasonHarassment": "ہراسانی، دھتکار، یا دھمکیاں",
   "reportReasonHarassmentSubtitle": "نقصان دہ اور ناپسندیدہ جوابات یا ذکر",
   "reportReasonViolence": "پرتشدد یا انتہا پسند مواد",

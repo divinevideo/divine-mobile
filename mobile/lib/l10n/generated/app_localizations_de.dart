@@ -5665,6 +5665,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Unerwünschte oder sich wiederholende Inhalte';
 
   @override
+  String get reportReasonImpersonation => 'Identitätsmissbrauch';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Gibt sich als jemand anderes aus';
+
+  @override
   String get reportReasonHarassment => 'Belästigung, Mobbing oder Drohungen';
 
   @override

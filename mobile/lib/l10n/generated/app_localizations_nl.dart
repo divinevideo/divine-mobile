@@ -5616,6 +5616,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'Ongewenste of repetitieve content';
 
   @override
+  String get reportReasonImpersonation => 'Identiteitsmisbruik';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Doet zich voor als iemand anders';
+
+  @override
   String get reportReasonHarassment => 'Intimidatie, pesten of bedreigingen';
 
   @override

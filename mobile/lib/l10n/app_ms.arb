@@ -2585,6 +2585,8 @@
   "reportDetailsTextOnly": "Teks sahaja — foto dan GIF tidak boleh dilampirkan di sini.",
   "reportReasonSpam": "Spam atau Kandungan Tidak Diingini",
   "reportReasonSpamSubtitle": "Kandungan tidak diingini atau berulang",
+  "reportReasonImpersonation": "Penyamaran identiti",
+  "reportReasonImpersonationSubtitle": "Berpura-pura menjadi orang lain",
   "reportReasonHarassment": "Gangguan, Buli atau Ancaman",
   "reportReasonHarassmentSubtitle": "Balasan atau sebutan yang memudaratkan dan tidak diingini",
   "reportReasonViolence": "Kandungan Ganas atau Ekstremis",

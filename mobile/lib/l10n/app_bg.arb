@@ -2043,6 +2043,8 @@
   "reportDetailsRequired": "Моля, опиши проблема",
   "reportDetailsTextOnly": "Само текст — тук не могат да се прикачват снимки или GIF файлове.",
   "reportReasonSpam": "Спам или нежелано съдържание",
+  "reportReasonImpersonation": "Представяне за друг човек",
+  "reportReasonImpersonationSubtitle": "Преструва се на някой друг",
   "reportReasonHarassment": "Тормоз, малтретиране или заплахи",
   "reportReasonViolence": "Насилствено или екстремистко съдържание",
   "reportReasonSexualContent": "Сексуално съдържание или съдържание за възрастни",

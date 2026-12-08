@@ -1850,6 +1850,8 @@
   "reportDetailsRequired": "Descrie problema",
   "reportDetailsTextOnly": "Doar text — fotografiile și GIF-urile nu pot fi atașate aici.",
   "reportReasonSpam": "Spam sau conținut nedorit",
+  "reportReasonImpersonation": "Uzurparea identității",
+  "reportReasonImpersonationSubtitle": "Se dă drept altcineva",
   "reportReasonHarassment": "Hărțuire, bullying sau amenințări",
   "reportReasonViolence": "Conținut violent sau extremist",
   "reportReasonSexualContent": "Conținut sexual sau pentru adulți",

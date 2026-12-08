@@ -4192,6 +4192,14 @@
   },
   "reportReasonSpam": "Spam or Unwanted Content",
   "reportReasonSpamSubtitle": "Unwanted or repetitive content",
+  "reportReasonImpersonation": "Impersonation",
+  "reportReasonImpersonationSubtitle": "Pretending to be someone else",
+  "@reportReasonImpersonation": {
+    "description": "Report reason for an account pretending to be another person."
+  },
+  "@reportReasonImpersonationSubtitle": {
+    "description": "Explanation of the impersonation report reason."
+  },
   "reportReasonHarassment": "Harassment, Bullying, or Threats",
   "reportReasonHarassmentSubtitle": "Harmful and unwanted replies or mentions",
   "reportReasonViolence": "Violent or Extremist Content",

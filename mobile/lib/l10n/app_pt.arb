@@ -1850,6 +1850,8 @@
   "reportDetailsRequired": "Descreva o problema",
   "reportDetailsTextOnly": "Apenas texto — não é possível anexar fotos ou GIFs aqui.",
   "reportReasonSpam": "Spam ou conteúdo indesejado",
+  "reportReasonImpersonation": "Fingir ser outra pessoa",
+  "reportReasonImpersonationSubtitle": "Está se passando por outra pessoa",
   "reportReasonHarassment": "Assédio, bullying ou ameaças",
   "reportReasonViolence": "Conteúdo violento ou extremista",
   "reportReasonSexualContent": "Conteúdo sexual ou adulto",

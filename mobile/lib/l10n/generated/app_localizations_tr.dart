@@ -5535,6 +5535,13 @@ class AppLocalizationsTr extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'İstenmeyen veya tekrarlayan içerik';
 
   @override
+  String get reportReasonImpersonation => 'Başkasının kimliğine bürünme';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Başka biriymiş gibi davranma';
+
+  @override
   String get reportReasonHarassment => 'Taciz, Zorbalık veya Tehdit';
 
   @override

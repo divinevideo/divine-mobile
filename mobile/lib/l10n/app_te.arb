@@ -3007,6 +3007,8 @@
   },
   "reportReasonSpam": "స్పామ్ లేదా అవాంఛిత కంటెంట్",
   "reportReasonSpamSubtitle": "అవాంఛిత లేదా పునరావృత కంటెంట్",
+  "reportReasonImpersonation": "వేరొకరిలా నటించడం",
+  "reportReasonImpersonationSubtitle": "మరొక వ్యక్తిగా నటిస్తున్న ఖాతా",
   "reportReasonHarassment": "వేధింపులు, బెదిరింపులు లేదా బెదిరింపులు",
   "reportReasonHarassmentSubtitle": "హానికరమైన మరియు అవాంఛిత ప్రత్యుత్తరాలు లేదా ప్రస్తావనలు",
   "reportReasonViolence": "హింసాత్మక లేదా తీవ్రవాద కంటెంట్",

@@ -5588,6 +5588,13 @@ class AppLocalizationsMs extends AppLocalizations {
       'Kandungan tidak diingini atau berulang';
 
   @override
+  String get reportReasonImpersonation => 'Penyamaran identiti';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Berpura-pura menjadi orang lain';
+
+  @override
   String get reportReasonHarassment => 'Gangguan, Buli atau Ancaman';
 
   @override

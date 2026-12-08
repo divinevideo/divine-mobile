@@ -2285,6 +2285,8 @@
   "reportDetailsRequired": "እባክህ ችግሩን ግለጽ",
   "reportDetailsTextOnly": "ጽሑፍ ብቻ — ፎቶዎችን እና GIF-ዎችን እዚህ ማያያዝ አይቻልም።",
   "reportReasonSpam": "አይፈለጌ መልእክት ወይም የማይፈለግ ይዘት",
+  "reportReasonImpersonation": "ሌላ ሰው መምሰል",
+  "reportReasonImpersonationSubtitle": "ሌላ ሰው እንደሆነ ማስመሰል",
   "reportReasonHarassment": "ማስፈራራት፣ ማስፈራራት ወይም ማስፈራራት",
   "reportReasonViolence": "የጥቃት ወይም ጽንፈኛ ይዘት",
   "reportReasonSexualContent": "ወሲባዊ ወይም የአዋቂ ይዘት",

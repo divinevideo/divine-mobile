@@ -1850,6 +1850,8 @@
   "reportDetailsRequired": "Décris le problème",
   "reportDetailsTextOnly": "Texte uniquement — impossible de joindre des photos ou des GIF ici.",
   "reportReasonSpam": "Spam ou contenu indésirable",
+  "reportReasonImpersonation": "Usurpation d’identité",
+  "reportReasonImpersonationSubtitle": "Se fait passer pour quelqu’un d’autre",
   "reportReasonHarassment": "Harcèlement, intimidation ou menaces",
   "reportReasonViolence": "Contenu violent ou extrémiste",
   "reportReasonSexualContent": "Contenu sexuel ou pour adultes",

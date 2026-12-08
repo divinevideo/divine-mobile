@@ -1435,6 +1435,8 @@
   "reportDetailsRequired": "Pakilarawan ang problema",
   "reportDetailsTextOnly": "Text lang — hindi puwedeng mag-attach ng mga litrato o GIF dito.",
   "reportReasonSpam": "Spam o Hindi Gustong Content",
+  "reportReasonImpersonation": "Pagpapanggap",
+  "reportReasonImpersonationSubtitle": "Nagpapanggap na ibang tao",
   "reportReasonHarassment": "Harassment, Bullying, o Pagbabanta",
   "reportReasonViolence": "Marahas o Extremist na Content",
   "reportReasonSexualContent": "Sekswal o Adult na Content",

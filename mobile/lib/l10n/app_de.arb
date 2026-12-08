@@ -1850,6 +1850,8 @@
   "reportDetailsRequired": "Bitte beschreib das Problem",
   "reportDetailsTextOnly": "Nur Text – Fotos und GIFs können hier nicht angehängt werden.",
   "reportReasonSpam": "Spam oder unerwünschte Inhalte",
+  "reportReasonImpersonation": "Identitätsmissbrauch",
+  "reportReasonImpersonationSubtitle": "Gibt sich als jemand anderes aus",
   "reportReasonHarassment": "Belästigung, Mobbing oder Drohungen",
   "reportReasonViolence": "Gewalttätige oder extremistische Inhalte",
   "reportReasonSexualContent": "Sexuelle oder Erwachseneninhalte",

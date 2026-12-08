@@ -5241,6 +5241,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reportReasonSpamSubtitle => '不受欢迎或重复的内容';
 
   @override
+  String get reportReasonImpersonation => '冒充他人';
+
+  @override
+  String get reportReasonImpersonationSubtitle => '假装是其他人';
+
+  @override
   String get reportReasonHarassment => '骚扰、霸凌或威胁';
 
   @override

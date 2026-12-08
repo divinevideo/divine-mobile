@@ -5664,6 +5664,13 @@ class AppLocalizationsIt extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'Contenuto indesiderato o ripetitivo';
 
   @override
+  String get reportReasonImpersonation => 'Sostituzione di persona';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Si spaccia per qualcun altro';
+
+  @override
   String get reportReasonHarassment => 'Molestie, bullismo o minacce';
 
   @override

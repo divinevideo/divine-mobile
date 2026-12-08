@@ -1850,6 +1850,8 @@
   "reportDetailsRequired": "Beskriv problemet",
   "reportDetailsTextOnly": "Endast text – foton och GIF-bilder kan inte bifogas här.",
   "reportReasonSpam": "Skräppost eller ovälkommet innehåll",
+  "reportReasonImpersonation": "Utger sig för någon annan",
+  "reportReasonImpersonationSubtitle": "Utger sig för att vara någon annan",
   "reportReasonHarassment": "Trakasserier, mobbning eller hot",
   "reportReasonViolence": "Våldsamt eller extremistiskt innehåll",
   "reportReasonSexualContent": "Sexuellt eller vuxeninnehåll",

@@ -5293,6 +5293,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get reportReasonSpamSubtitle => '원치 않거나 반복되는 콘텐츠';
 
   @override
+  String get reportReasonImpersonation => '사칭';
+
+  @override
+  String get reportReasonImpersonationSubtitle => '다른 사람인 척하는 계정';
+
+  @override
   String get reportReasonHarassment => '괴롭힘, 따돌림, 협박';
 
   @override

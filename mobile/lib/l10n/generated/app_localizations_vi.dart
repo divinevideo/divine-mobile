@@ -5550,6 +5550,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nội dung không mong muốn hoặc lặp lại';
 
   @override
+  String get reportReasonImpersonation => 'Mạo danh';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Giả vờ là người khác';
+
+  @override
   String get reportReasonHarassment => 'Quấy rối, bắt nạt hoặc đe dọa';
 
   @override

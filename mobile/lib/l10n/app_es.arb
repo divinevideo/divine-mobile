@@ -1854,6 +1854,8 @@
   "reportDetailsRequired": "Describe el problema",
   "reportDetailsTextOnly": "Solo texto: aquí no se pueden adjuntar fotos ni GIF.",
   "reportReasonSpam": "Spam o contenido no deseado",
+  "reportReasonImpersonation": "Suplantación de identidad",
+  "reportReasonImpersonationSubtitle": "Se hace pasar por otra persona",
   "reportReasonHarassment": "Acoso, bullying o amenazas",
   "reportReasonViolence": "Contenido violento o extremista",
   "reportReasonSexualContent": "Contenido sexual o adulto",

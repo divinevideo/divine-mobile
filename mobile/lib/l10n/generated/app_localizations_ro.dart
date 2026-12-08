@@ -5743,6 +5743,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get reportReasonSpamSubtitle => 'Conținut nedorit sau repetitiv';
 
   @override
+  String get reportReasonImpersonation => 'Uzurparea identității';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Se dă drept altcineva';
+
+  @override
   String get reportReasonHarassment => 'Hărțuire, bullying sau amenințări';
 
   @override
