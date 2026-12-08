@@ -97,7 +97,8 @@ class VerifiedCatchUpSigningTest(unittest.TestCase):
         self.assertEqual([call["digest"] for call in calls],
                          [hashlib.sha256(self.APK).hexdigest()] * 2)
         for call in calls:
-            self.assertTrue(call["config"]["release_source"].endswith(".apk"))
+            self.assertEqual(Path(call["config"]["release_source"]).name,
+                             "app-arm64-v8a-release.apk")
             self.assertEqual(call["notes"], "Verified release notes\n")
             self.assertNotIn("match", call["config"])
             self.assertNotIn("release_filter", call["config"])
