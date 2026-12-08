@@ -1068,6 +1068,7 @@ class VideosRepository {
         : await _listVideosFromApi(
             eventIds,
             includeFeedShape: includeFeedShape,
+            apiOnly: apiOnly,
           );
     for (final video in fromApi.videos) {
       refToVideo[video.id.toLowerCase()] = video;
@@ -1121,11 +1122,13 @@ class VideosRepository {
   /// answered for, including those whose videos this viewer's filters hide.
   ///
   /// A request that fails answers for none of its ids, so the caller reads
-  /// them elsewhere. Ids that are not 64 hex characters are not asked for.
+  /// them from relays, or leaves them out when [apiOnly]. Ids that are not
+  /// 64 hex characters are not asked for.
   Future<({List<VideoEvent> videos, Set<String> answeredIds})>
   _listVideosFromApi(
     List<String> eventIds, {
     required bool includeFeedShape,
+    required bool apiOnly,
   }) async {
     final api = _funnelcakeApiClient;
     final ids = <String>{
@@ -1142,6 +1145,7 @@ class VideosRepository {
         _bulkVideosOrNull(
           api,
           ids.sublist(start, min(start + perRequest, ids.length)),
+          apiOnly: apiOnly,
         ),
     ]);
     final stats = [for (final answer in answers) ...?answer];
@@ -1158,13 +1162,16 @@ class VideosRepository {
   /// Funnelcake's videos for [eventIds], or `null` when the request fails.
   Future<List<VideoStats>?> _bulkVideosOrNull(
     FunnelcakeApiClient api,
-    List<String> eventIds,
-  ) async {
+    List<String> eventIds, {
+    required bool apiOnly,
+  }) async {
     try {
       return await api.getVideosByIds(eventIds);
     } on Exception catch (error, stackTrace) {
       Log.warning(
-        'List videos API read failed; reading relays instead',
+        apiOnly
+            ? 'List videos API read failed; leaving these videos out'
+            : 'List videos API read failed; reading relays instead',
         name: 'VideosRepository',
         category: LogCategory.video,
         error: error,
