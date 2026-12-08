@@ -18917,7 +18917,7 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'గణాంకాలను చేర్చండి';
+  String get yearInReviewIncludeStats => 'నా గణాంకాలను చూపించు';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18925,12 +18925,17 @@ class AppLocalizationsTe extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'లైక్‌ల ఆధారంగా టాప్ $countString';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ఎక్కువ లైక్‌లు వచ్చిన నా $countString వీడియోలు',
+      one: 'ఎక్కువ లైక్‌లు వచ్చిన నా వీడియో',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get yearInReviewTagline =>
-      '2016 నుంచి కాల్ వచ్చింది. లూప్‌లు తిరిగొచ్చాయి.';
+  String get yearInReviewTagline => 'తర్వాతి లూప్‌లో కలుద్దాం.';
 
   @override
   String get yearInReviewPreview => 'నా సంగ్రహాన్ని రూపొందించండి';
@@ -18946,14 +18951,14 @@ class AppLocalizationsTe extends AppLocalizations {
   String get yearInReviewPost => 'Divineలో పోస్ట్ చేయండి';
 
   @override
-  String get yearInReviewCommunity => 'వీడియోల్లో Divine సంవత్సరం';
+  String get yearInReviewCommunity => 'లూప్‌లలో Divine సంవత్సరం';
 
   @override
-  String get yearInReviewPosts => 'పోస్ట్ చేసిన Divines';
+  String get yearInReviewPosts => 'నేను పోస్ట్ చేసిన వీడియోలు';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return '$date నుంచి ప్రత్యేక వీక్షకులు';
+    return '$date నుంచి చూసినవారు';
   }
 
   @override

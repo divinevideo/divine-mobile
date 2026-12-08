@@ -17454,7 +17454,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => '包含统计数据';
+  String get yearInReviewIncludeStats => '显示我的数据';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -17462,11 +17462,11 @@ class AppLocalizationsZh extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return '按点赞数排名前 $countString';
+    return '我获赞最多的 $countString 个视频';
   }
 
   @override
-  String get yearInReviewTagline => '2016 年打来电话，循环短片回来了。';
+  String get yearInReviewTagline => '下个循环见。';
 
   @override
   String get yearInReviewPreview => '制作我的回顾';
@@ -17481,14 +17481,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get yearInReviewPost => '发布到 Divine';
 
   @override
-  String get yearInReviewCommunity => '用视频回顾 Divine 的这一年';
+  String get yearInReviewCommunity => '用循环视频回顾 Divine 的这一年';
 
   @override
-  String get yearInReviewPosts => '已发布的 Divine 视频';
+  String get yearInReviewPosts => '我发的视频';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return '自 $date 以来的独立观众';
+    return '自 $date 起看过的人';
   }
 
   @override

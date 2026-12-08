@@ -18452,7 +18452,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Hiện số liệu thống kê';
+  String get yearInReviewIncludeStats => 'Hiện số liệu của tôi';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18460,11 +18460,11 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Top $countString theo lượt thích';
+    return '$countString video được thích nhất của tôi';
   }
 
   @override
-  String get yearInReviewTagline => '2016 gọi đến. Video lặp đã trở lại.';
+  String get yearInReviewTagline => 'Hẹn gặp ở vòng lặp tiếp theo.';
 
   @override
   String get yearInReviewPreview => 'Tạo bản tổng kết của tôi';
@@ -18480,14 +18480,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get yearInReviewPost => 'Đăng lên Divine';
 
   @override
-  String get yearInReviewCommunity => 'Một năm của Divine qua video';
+  String get yearInReviewCommunity => 'Một năm của Divine qua những vòng lặp';
 
   @override
-  String get yearInReviewPosts => 'Video Divine đã đăng';
+  String get yearInReviewPosts => 'Video tôi đã đăng';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Người xem duy nhất kể từ $date';
+    return 'Người đã xem kể từ $date';
   }
 
   @override

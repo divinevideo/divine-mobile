@@ -18644,7 +18644,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Include stats';
+  String get yearInReviewIncludeStats => 'Show my stats';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18655,14 +18655,14 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Top $countString by likes',
-      one: 'Top $countString by likes',
+      other: 'My $countString most-liked videos',
+      one: 'My most-liked video',
     );
     return '$_temp0';
   }
 
   @override
-  String get yearInReviewTagline => '2016 called. The loops are back.';
+  String get yearInReviewTagline => 'See you in the next loop.';
 
   @override
   String get yearInReviewPreview => 'Make my recap';
@@ -18677,14 +18677,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get yearInReviewPost => 'Post on Divine';
 
   @override
-  String get yearInReviewCommunity => 'Divine’s year in videos';
+  String get yearInReviewCommunity => 'Divine’s year in loops';
 
   @override
-  String get yearInReviewPosts => 'Divines posted';
+  String get yearInReviewPosts => 'Videos I posted';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Unique viewers since $date';
+    return 'People who watched since $date';
   }
 
   @override

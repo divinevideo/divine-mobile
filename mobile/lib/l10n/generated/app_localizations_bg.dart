@@ -18681,7 +18681,7 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Включи статистиката';
+  String get yearInReviewIncludeStats => 'Покажи статистиката ми';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18689,11 +18689,17 @@ class AppLocalizationsBg extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Топ $countString по харесвания';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Моите $countString най-харесвани видеа',
+      one: 'Най-харесваното ми видео',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get yearInReviewTagline => '2016 се обади. Лууповете се завърнаха.';
+  String get yearInReviewTagline => 'До следващия клип!';
 
   @override
   String get yearInReviewPreview => 'Създай обобщението ми';
@@ -18709,14 +18715,14 @@ class AppLocalizationsBg extends AppLocalizations {
   String get yearInReviewPost => 'Публикувай в Divine';
 
   @override
-  String get yearInReviewCommunity => 'Годината на Divine във видеа';
+  String get yearInReviewCommunity => 'Годината на Divine в клипове';
 
   @override
-  String get yearInReviewPosts => 'Публикувани Divines';
+  String get yearInReviewPosts => 'Видеа, които публикувах';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Уникални зрители от $date';
+    return 'Хора, които са гледали от $date насам';
   }
 
   @override

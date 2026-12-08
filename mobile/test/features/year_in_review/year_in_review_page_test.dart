@@ -285,6 +285,41 @@ void main() {
         },
       );
 
+      testWidgets(
+        'keeps viewer estimates and their dates on the exported card',
+        (tester) async {
+          final recorder = _Recorder();
+          final recap = YearInReviewRecap(
+            lastDay: DateTime.utc(2026, 11, 30),
+            posts: 12,
+            uniqueViewers: 400,
+            viewerStatsStart: DateTime.utc(2026, 10),
+            comments: 15,
+            likes: 103,
+            videos: [_video(1)],
+          );
+          await _pumpView(tester, recorder.cubit(recap));
+
+          const viewerLabel = 'People who watched since Oct 1, 2026';
+          expect(find.text('≈400 · $viewerLabel'), findsOneWidget);
+          expect(find.text('My most-liked video'), findsOneWidget);
+          await _makeRecap(tester);
+
+          final request = recorder.renders.single;
+          expect(request.rankingLabel, 'My most-liked video');
+          expect(request.periodLabel, 'Through Nov 30, 2026');
+          expect(
+            [for (final stat in request.stats) (stat.value, stat.label)],
+            [
+              ('12', 'Videos I posted'),
+              ('≈400', viewerLabel),
+              ('103', 'Likes'),
+              ('15', 'Comments'),
+            ],
+          );
+        },
+      );
+
       testWidgets('puts loops first, then likes and comments on each clip', (
         tester,
       ) async {
@@ -361,7 +396,9 @@ void main() {
 
         await _makeRecap(tester);
 
-        final clips = recorder.renders.single.clips;
+        final request = recorder.renders.single;
+        expect(request.rankingLabel, 'My 3 most-liked videos');
+        final clips = request.clips;
         expect(
           [for (final clip in clips) (clip.title, clip.url.toString())],
           equals([

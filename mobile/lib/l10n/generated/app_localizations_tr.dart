@@ -18432,7 +18432,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'İstatistikleri ekle';
+  String get yearInReviewIncludeStats => 'İstatistiklerimi göster';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18440,11 +18440,11 @@ class AppLocalizationsTr extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Beğenilere göre ilk $countString';
+    return 'En çok beğenilen $countString videom';
   }
 
   @override
-  String get yearInReviewTagline => '2016 aradı. Döngüler geri döndü.';
+  String get yearInReviewTagline => 'Bir sonraki döngüde görüşürüz.';
 
   @override
   String get yearInReviewPreview => 'Özetimi oluştur';
@@ -18460,14 +18460,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get yearInReviewPost => 'Divine’da yayınla';
 
   @override
-  String get yearInReviewCommunity => 'Videolarla Divine’ın yılı';
+  String get yearInReviewCommunity => 'Döngülerle Divine’ın yılı';
 
   @override
-  String get yearInReviewPosts => 'Yayınlanan Divine’lar';
+  String get yearInReviewPosts => 'Paylaştığım videolar';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return '$date tarihinden beri benzersiz izleyiciler';
+    return '$date tarihinden beri izleyenler';
   }
 
   @override

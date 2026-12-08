@@ -18554,7 +18554,7 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Inkludera statistik';
+  String get yearInReviewIncludeStats => 'Visa min statistik';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18562,11 +18562,17 @@ class AppLocalizationsSv extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Topp $countString efter gilla-markeringar';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mina $countString mest gillade videor',
+      one: 'Min mest gillade video',
+    );
+    return '$_temp0';
   }
 
   @override
-  String get yearInReviewTagline => '2016 ringde. Looparna är tillbaka.';
+  String get yearInReviewTagline => 'Vi ses i nästa loop.';
 
   @override
   String get yearInReviewPreview => 'Skapa min årssammanfattning';
@@ -18582,14 +18588,14 @@ class AppLocalizationsSv extends AppLocalizations {
   String get yearInReviewPost => 'Publicera på Divine';
 
   @override
-  String get yearInReviewCommunity => 'Divines år i videor';
+  String get yearInReviewCommunity => 'Divines år i loopar';
 
   @override
-  String get yearInReviewPosts => 'Publicerade Divines';
+  String get yearInReviewPosts => 'Videor jag la upp';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Unika tittare sedan $date';
+    return 'Personer som tittat sedan $date';
   }
 
   @override

@@ -17680,7 +17680,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => '統計を含める';
+  String get yearInReviewIncludeStats => '自分の数字を表示';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -17688,11 +17688,11 @@ class AppLocalizationsJa extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'いいね数トップ$countString';
+    return '私の動画の「いいね」数トップ$countString';
   }
 
   @override
-  String get yearInReviewTagline => '2016年から着信。ループが帰ってきた。';
+  String get yearInReviewTagline => '次のループでまた会いましょう。';
 
   @override
   String get yearInReviewPreview => '振り返りを作る';
@@ -17707,14 +17707,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get yearInReviewPost => 'Divineに投稿';
 
   @override
-  String get yearInReviewCommunity => '動画で振り返るDivineの一年';
+  String get yearInReviewCommunity => 'ループで振り返るDivineの一年';
 
   @override
-  String get yearInReviewPosts => '投稿したDivine';
+  String get yearInReviewPosts => '投稿した動画';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return '$date以降のユニーク視聴者';
+    return '$date以降に見てくれた人';
   }
 
   @override

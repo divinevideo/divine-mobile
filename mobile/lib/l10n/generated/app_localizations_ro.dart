@@ -18870,7 +18870,7 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Include statisticile';
+  String get yearInReviewIncludeStats => 'Arată statisticile mele';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18878,11 +18878,11 @@ class AppLocalizationsRo extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Top $countString după aprecieri';
+    return 'Top $countString dintre clipurile mele după aprecieri';
   }
 
   @override
-  String get yearInReviewTagline => 'A sunat 2016. Buclele s-au întors.';
+  String get yearInReviewTagline => 'Ne vedem în bucla următoare.';
 
   @override
   String get yearInReviewPreview => 'Creează-mi retrospectiva';
@@ -18898,14 +18898,14 @@ class AppLocalizationsRo extends AppLocalizations {
   String get yearInReviewPost => 'Publică pe Divine';
 
   @override
-  String get yearInReviewCommunity => 'Anul Divine în videoclipuri';
+  String get yearInReviewCommunity => 'Anul Divine în bucle';
 
   @override
-  String get yearInReviewPosts => 'Divine-uri publicate';
+  String get yearInReviewPosts => 'Clipuri pe care le-am postat';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Spectatori unici din $date';
+    return 'Persoane care au urmărit din $date';
   }
 
   @override

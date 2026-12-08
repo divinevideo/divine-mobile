@@ -5,8 +5,8 @@ part of 'year_in_review_renderer.dart';
 final class _RecapArtwork {
   const _RecapArtwork(this.request, this.wordmark);
 
-  static Size rankSize(YearInReviewRenderClip clip) =>
-      Size(624, clip.stats.isEmpty ? 112 : 216);
+  static Size _rankSize(YearInReviewRenderClip clip) =>
+      clip.stats.isEmpty ? const Size(100, 54) : const Size(624, 76);
   static const List<Color> _statColors = [
     VineTheme.accentLime,
     VineTheme.accentViolet,
@@ -135,55 +135,103 @@ final class _RecapArtwork {
     },
   );
 
-  Future<EditorLayerImage> rank(YearInReviewRenderClip clip) => _paint(
-    rankSize(clip),
+  /// Only the margins around the uncropped source receive the blur. The
+  /// cover-fitted layer underneath plays the same frames, muted.
+  Future<EditorLayerImage> backdropMask(Size fitted) => _paint(
+    _canvasSize,
     (canvas) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Offset.zero & rankSize(clip),
-          const Radius.circular(20),
+      final frame = Offset.zero & _canvasSize;
+      final source = Alignment.center.inscribe(fitted, frame);
+      final margins = Path()
+        ..fillType = PathFillType.evenOdd
+        ..addRect(frame)
+        ..addRect(source);
+      canvas.drawPath(margins, Paint()..color = VineTheme.primaryDarkGreen);
+    },
+  );
+
+  Future<List<ImageLayer>> footer(
+    YearInReviewRenderClip clip, {
+    required Duration start,
+    required Duration end,
+  }) async {
+    final rankSize = _rankSize(clip);
+    final creditLines = clip.includeAudio
+        ? clip.soundCredits
+              .map(_visibleText)
+              .where((line) => line.isNotEmpty)
+              .toList()
+        : const <String>[];
+    final credits = creditLines.isEmpty ? null : await _credits(creditLines);
+    final bottom = _canvasSize.height - 64;
+    final creditTop = bottom - (credits?.size.height ?? 0);
+    return [
+      ImageLayer(
+        image: await _rank(clip),
+        startTime: start,
+        endTime: end,
+        offset: Offset(
+          request.textDirection == TextDirection.rtl
+              ? _canvasSize.width - 48 - rankSize.width
+              : 48,
+          creditTop - (credits == null ? 0 : 8) - rankSize.height,
         ),
-        Paint()..color = VineTheme.primaryDarkGreen,
+        size: rankSize,
+      ),
+      if (credits != null)
+        ImageLayer(
+          image: credits.image,
+          startTime: start,
+          endTime: end,
+          offset: Offset(48, creditTop),
+          size: credits.size,
+        ),
+    ];
+  }
+
+  Future<EditorLayerImage> _rank(YearInReviewRenderClip clip) => _paint(
+    _rankSize(clip),
+    (canvas) {
+      final size = _rankSize(clip);
+      final rtl = request.textDirection == TextDirection.rtl;
+      double fromStart(double x) => rtl ? size.width - x : x;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(18)),
+        Paint()..color = VineTheme.primaryDarkGreen.withValues(alpha: 0.88),
       );
-      _wordmark(canvas, center: const Offset(86, 56), width: 113);
-      _text(
-        canvas,
-        request.creatorName,
-        VineTheme.titleMediumFont(color: VineTheme.vineGreenLight)
-            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 31),
-        width: 299,
-        center: const Offset(313, 56),
-        maxLines: 2,
-      );
+      const rankWidth = 100.0;
       _text(
         canvas,
         clip.title,
         VineTheme.titleMediumFont(color: VineTheme.accentLime)
-            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 39),
-        width: 118,
-        center: const Offset(542, 56),
+            .copyWith(fontFamily: VineTheme.fontFamilyBricolage, fontSize: 32),
+        width: rankWidth - 8,
+        center: Offset(fromStart(rankWidth / 2), size.height / 2),
         maxLines: 1,
       );
       final stats = clip.stats;
+      if (stats.isEmpty) return;
+      final divider = fromStart(rankWidth);
+      canvas.drawLine(
+        Offset(divider, 15),
+        Offset(divider, size.height - 15),
+        Paint()..color = VineTheme.vineGreenLight.withValues(alpha: 0.4),
+      );
+      final width = (size.width - rankWidth) / stats.length;
       for (final (index, stat) in stats.indexed) {
-        final visualIndex = request.textDirection == TextDirection.rtl
-            ? stats.length - 1 - index
-            : index;
-        final width = 624 / stats.length;
-        final x = width * (visualIndex + 0.5);
-        final primary = index == 0;
+        final x = fromStart(rankWidth + width * (index + 0.5));
         _text(
           canvas,
           stat.value,
           VineTheme.titleMediumFont(
-            color: primary ? VineTheme.accentLime : VineTheme.vineGreenLight,
+            color: index == 0 ? VineTheme.accentLime : VineTheme.vineGreenLight,
           ).copyWith(
             fontFamily: VineTheme.fontFamilyBricolage,
-            fontSize: primary ? 36 : 32,
-            height: 1.1,
+            fontSize: 32,
+            height: 1,
           ),
-          width: width - 20,
-          center: Offset(x, 141),
+          width: width - 8,
+          center: Offset(x, 26),
           maxLines: 1,
         );
         _text(
@@ -191,20 +239,35 @@ final class _RecapArtwork {
           stat.label,
           VineTheme.bodyMediumFont(color: VineTheme.vineGreenLight).copyWith(
             fontFamily: VineTheme.fontFamilyInter,
-            fontSize: primary ? 20 : 18,
-            height: 1.1,
+            fontSize: 18,
+            height: 1,
           ),
-          width: width - 20,
-          center: Offset(x, 184),
-          maxLines: 2,
+          width: width - 8,
+          center: Offset(x, 55),
+          maxLines: 1,
         );
       }
     },
   );
 
+  // An audio credit can be a bare event reference, and an identity fallback
+  // can be an npub. Keep those in the publishing data, off the artwork.
+  static final _protocolIdentifier = RegExp(
+    r'nostr:|\b(?:npub|nprofile|note|nevent|naddr|nrelay|nsec|ncryptsec)1[0-9a-z]+|\b[0-9a-f]{64}\b',
+    caseSensitive: false,
+  );
+
+  static String _visibleText(String text) {
+    if (!_protocolIdentifier.hasMatch(text)) return text;
+    return text
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty && !_protocolIdentifier.hasMatch(word))
+        .join(' ');
+  }
+
   /// Complete credits stay legible at normal lengths and wrap without an
   /// ellipsis. Long blocks fit within the lower quarter of the video.
-  Future<({EditorLayerImage image, Size size})> credits(
+  Future<({EditorLayerImage image, Size size})> _credits(
     List<String> lines,
   ) async {
     var fontSize = 18.0;
@@ -278,7 +341,7 @@ final class _RecapArtwork {
     required int maxLines,
   }) {
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
+      text: TextSpan(text: _visibleText(text), style: style),
       textDirection: request.textDirection,
       textAlign: TextAlign.center,
       maxLines: maxLines,

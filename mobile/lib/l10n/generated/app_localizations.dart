@@ -31007,19 +31007,19 @@ abstract class AppLocalizations {
   /// No description provided for @yearInReviewIncludeStats.
   ///
   /// In en, this message translates to:
-  /// **'Include stats'**
+  /// **'Show my stats'**
   String get yearInReviewIncludeStats;
 
-  /// Heading above the creator’s videos ranked by likes, also drawn on the cover of the exported video. {count} is how many ranked videos follow (1 to 10).
+  /// First-person heading for the creator’s own videos from the recap year, ranked by likes received during that period. Appears on the page and video cover. {count} is the number of eligible clips (1 to 10).
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{Top {count} by likes} other{Top {count} by likes}}'**
+  /// **'{count, plural, =1{My most-liked video} other{My {count} most-liked videos}}'**
   String yearInReviewTopVideos(int count);
 
-  /// Closing card celebrating the return of looping short videos a decade after 2016.
+  /// Friendly sign-off on the last card of the creator’s recap video.
   ///
   /// In en, this message translates to:
-  /// **'2016 called. The loops are back.'**
+  /// **'See you in the next loop.'**
   String get yearInReviewTagline;
 
   /// No description provided for @yearInReviewPreview.
@@ -31049,19 +31049,19 @@ abstract class AppLocalizations {
   /// No description provided for @yearInReviewCommunity.
   ///
   /// In en, this message translates to:
-  /// **'Divine’s year in videos'**
+  /// **'Divine’s year in loops'**
   String get yearInReviewCommunity;
 
   /// No description provided for @yearInReviewPosts.
   ///
   /// In en, this message translates to:
-  /// **'Divines posted'**
+  /// **'Videos I posted'**
   String get yearInReviewPosts;
 
-  /// Label under the unique-viewer count, on the recap page and on a stat card of the exported video, when the viewer count has a measurement start date. {date} is a localized medium date.
+  /// Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.
   ///
   /// In en, this message translates to:
-  /// **'Unique viewers since {date}'**
+  /// **'People who watched since {date}'**
   String yearInReviewViewersSince(String date);
 
   /// No description provided for @yearInReviewClipsUnavailable.

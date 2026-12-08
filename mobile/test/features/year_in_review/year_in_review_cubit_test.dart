@@ -33,7 +33,7 @@ const _request = YearInReviewRenderRequest(
   endTitle: 'Make yours',
   creatorName: 'Jamie Rivers',
   creatorIdentifier: '@jamierivers',
-  stats: [YearInReviewRenderStat(value: '24', label: 'Divines posted')],
+  stats: [YearInReviewRenderStat(value: '24', label: 'Videos I posted')],
   clips: [],
 );
 

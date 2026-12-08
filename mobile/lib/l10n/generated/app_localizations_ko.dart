@@ -17695,7 +17695,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => '통계 포함';
+  String get yearInReviewIncludeStats => '내 통계 보기';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -17703,11 +17703,11 @@ class AppLocalizationsKo extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return '좋아요 기준 상위 $countString개';
+    return '좋아요를 가장 많이 받은 내 영상 $countString개';
   }
 
   @override
-  String get yearInReviewTagline => '2016년에서 전화가 왔어요. 루프가 돌아왔어요.';
+  String get yearInReviewTagline => '다음 루프에서 만나요.';
 
   @override
   String get yearInReviewPreview => '내 결산 만들기';
@@ -17722,14 +17722,14 @@ class AppLocalizationsKo extends AppLocalizations {
   String get yearInReviewPost => 'Divine에 게시';
 
   @override
-  String get yearInReviewCommunity => '영상으로 돌아보는 Divine의 한 해';
+  String get yearInReviewCommunity => '루프로 돌아보는 Divine의 한 해';
 
   @override
-  String get yearInReviewPosts => '게시한 Divine';
+  String get yearInReviewPosts => '내가 올린 영상';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return '$date 이후 순 시청자';
+    return '$date부터 시청한 사람';
   }
 
   @override

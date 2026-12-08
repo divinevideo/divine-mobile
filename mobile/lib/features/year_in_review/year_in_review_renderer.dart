@@ -66,8 +66,8 @@ final class YearInReviewRenderClip {
   /// Localized per-video metrics, ordered by importance.
   final List<YearInReviewRenderStat> stats;
 
-  /// Complete source sound credits and Nostr audio references, baked into
-  /// the shared video whenever this clip's audio is retained.
+  /// Source attribution preserved when this clip's audio is retained. Human
+  /// credits appear in the video, and publishing also keeps protocol links.
   final List<String> soundCredits;
 
   /// Keeps this source video's audio in the composition.
@@ -355,17 +355,19 @@ final class YearInReviewRenderer {
 
     final size = await file.length();
     final video = EditorVideo.file(file);
-    final duration = size == 0 || size > _maxDownloadBytes
+    final metadata = size == 0 || size > _maxDownloadBytes
         ? null
-        : await _readDuration(video);
-    if (duration == null) {
+        : await _readMetadata(video);
+    if (metadata == null) {
       await _deleteTemporary(file);
       return _leaveOut(clip, 'its video could not be read');
     }
+    final duration = metadata.duration;
     const limit = AppConstants.maxFeedPlaybackDuration;
     return (
       video: video,
       clip: clip,
+      resolution: metadata.resolution,
       duration: duration <= limit ? duration : limit,
     );
   }
@@ -418,40 +420,39 @@ final class YearInReviewRenderer {
     final segments = <VideoSegment>[
       VideoSegment(video: intro.video, endTime: intro.duration, volume: 0),
     ];
+    final backdrops = <VideoSegment>[];
     final overlays = <ImageLayer>[];
     var position = intro.duration;
     for (final source in sources) {
       task.throwIfCancelled();
-      segments.add(
-        VideoSegment(
-          video: source.video,
-          endTime: source.duration,
-          timelineStart: position,
-          volume: source.clip.includeAudio ? 1 : 0,
-        ),
+      final segment = VideoSegment(
+        video: source.video,
+        endTime: source.duration,
+        timelineStart: position,
+        volume: source.clip.includeAudio ? 1 : 0,
       );
+      segments.add(segment);
       final end = position + source.duration;
-      overlays.add(
-        ImageLayer(
-          image: await artwork.rank(source.clip),
-          startTime: position,
-          endTime: end,
-          offset: const Offset(48, 100),
-          size: _RecapArtwork.rankSize(source.clip),
-        ),
-      );
-      if (source.clip.includeAudio && source.clip.soundCredits.isNotEmpty) {
-        final credits = await artwork.credits(source.clip.soundCredits);
+      final fitted = applyBoxFit(
+        BoxFit.contain,
+        source.resolution,
+        _canvasSize,
+      ).destination;
+      if (fitted != _canvasSize) {
+        backdrops.add(segment.copyWith(volume: 0));
         overlays.add(
           ImageLayer(
-            image: credits.image,
+            image: await artwork.backdropMask(fitted),
             startTime: position,
             endTime: end,
-            offset: Offset(48, _canvasSize.height - credits.size.height - 40),
-            size: credits.size,
+            censor: const LayerCensor.blur(sigma: 28),
           ),
         );
       }
+
+      overlays.addAll(
+        await artwork.footer(source.clip, start: position, end: end),
+      );
       position = end;
     }
     segments.add(
@@ -478,6 +479,12 @@ final class YearInReviewRenderer {
       id: '$stem-video',
       composition: VideoComposition(
         layers: [
+          if (backdrops.isNotEmpty)
+            VideoLayer(
+              clips: backdrops,
+              transform: const SegmentTransform(size: _canvasSize),
+              opacity: 0.55,
+            ),
           VideoLayer(
             clips: segments,
             transform: const SegmentTransform(
@@ -545,9 +552,9 @@ final class YearInReviewRenderer {
       ),
     );
     final video = EditorVideo.file(path);
-    final duration = await _readDuration(video);
-    if (duration == null) throw const YearInReviewRenderException(.encode);
-    return (video: video, duration: duration);
+    final metadata = await _readMetadata(video);
+    if (metadata == null) throw const YearInReviewRenderException(.encode);
+    return (video: video, duration: metadata.duration);
   }
 
   static _RecapClip? _leaveOut(YearInReviewRenderClip clip, String reason) {
@@ -559,11 +566,11 @@ final class YearInReviewRenderer {
     return null;
   }
 
-  static Future<Duration?> _readDuration(EditorVideo video) async {
+  static Future<VideoMetadata?> _readMetadata(EditorVideo video) async {
     try {
       final metadata = await ProVideoEditor.instance.getMetadata(video);
       if (metadata.duration > Duration.zero && !metadata.resolution.isEmpty) {
-        return metadata.duration;
+        return metadata;
       }
     } on PlatformException catch (error) {
       if (error.code != 'METADATA_ERROR') rethrow;
@@ -593,6 +600,7 @@ final class YearInReviewRenderer {
 typedef _RecapClip = ({
   EditorVideo video,
   YearInReviewRenderClip clip,
+  Size resolution,
   Duration duration,
 });
 

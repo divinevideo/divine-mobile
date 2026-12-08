@@ -18896,7 +18896,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Uwzględnij statystyki';
+  String get yearInReviewIncludeStats => 'Pokaż moje statystyki';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18904,11 +18904,11 @@ class AppLocalizationsPl extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Top $countString według polubień';
+    return 'Moje filmy z największą liczbą polubień · top $countString';
   }
 
   @override
-  String get yearInReviewTagline => 'Rok 2016 zadzwonił. Pętle wracają.';
+  String get yearInReviewTagline => 'Do zobaczenia w następnej pętli.';
 
   @override
   String get yearInReviewPreview => 'Utwórz moje podsumowanie';
@@ -18924,14 +18924,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get yearInReviewPost => 'Opublikuj w Divine';
 
   @override
-  String get yearInReviewCommunity => 'Rok Divine w filmach';
+  String get yearInReviewCommunity => 'Rok Divine w pętlach';
 
   @override
-  String get yearInReviewPosts => 'Opublikowane Diviny';
+  String get yearInReviewPosts => 'Moje opublikowane filmy';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Unikalni widzowie od $date';
+    return 'Osoby, które oglądały od $date';
   }
 
   @override

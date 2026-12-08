@@ -16429,11 +16429,11 @@
   "yearInReviewTitle": "2026 in Loops",
   "yearInReviewUnavailable": "Your recap is unavailable.",
   "yearInReviewThrough": "Through {date}",
-  "yearInReviewIncludeStats": "Include stats",
-  "yearInReviewTopVideos": "{count, plural, one{Top {count} by likes} other{Top {count} by likes}}",
-  "yearInReviewTagline": "2016 called. The loops are back.",
+  "yearInReviewIncludeStats": "Show my stats",
+  "yearInReviewTopVideos": "{count, plural, =1{My most-liked video} other{My {count} most-liked videos}}",
+  "yearInReviewTagline": "See you in the next loop.",
   "@yearInReviewTopVideos": {
-    "description": "Heading above the creator’s videos ranked by likes, also drawn on the cover of the exported video. {count} is how many ranked videos follow (1 to 10).",
+    "description": "First-person heading for the creator’s own videos from the recap year, ranked by likes received during that period. Appears on the page and video cover. {count} is the number of eligible clips (1 to 10).",
     "placeholders": {
       "count": {
         "type": "int",
@@ -16442,15 +16442,15 @@
     }
   },
   "@yearInReviewTagline": {
-    "description": "Closing card celebrating the return of looping short videos a decade after 2016."
+    "description": "Friendly sign-off on the last card of the creator’s recap video."
   },
   "yearInReviewPreview": "Make my recap",
   "yearInReviewSharePost": "Share post",
   "yearInReviewPublicPost": "Anyone can watch and share this post.",
   "yearInReviewPost": "Post on Divine",
-  "yearInReviewCommunity": "Divine’s year in videos",
-  "yearInReviewPosts": "Divines posted",
-  "yearInReviewViewersSince": "Unique viewers since {date}",
+  "yearInReviewCommunity": "Divine’s year in loops",
+  "yearInReviewPosts": "Videos I posted",
+  "yearInReviewViewersSince": "People who watched since {date}",
   "@yearInReviewThrough": {
     "description": "Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.",
     "placeholders": {
@@ -16460,7 +16460,7 @@
     }
   },
   "@yearInReviewViewersSince": {
-    "description": "Label under the unique-viewer count, on the recap page and on a stat card of the exported video, when the viewer count has a measurement start date. {date} is a localized medium date.",
+    "description": "Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.",
     "placeholders": {
       "date": {
         "type": "String"

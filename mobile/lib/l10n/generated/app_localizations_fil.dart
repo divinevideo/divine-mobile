@@ -18680,7 +18680,7 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String get yearInReviewIncludeStats => 'Isama ang stats';
+  String get yearInReviewIncludeStats => 'Ipakita ang stats ko';
 
   @override
   String yearInReviewTopVideos(int count) {
@@ -18688,11 +18688,11 @@ class AppLocalizationsFil extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Top $countString ayon sa likes';
+    return 'Ang $countString video ko na may pinakamaraming likes';
   }
 
   @override
-  String get yearInReviewTagline => 'Tumawag ang 2016. Balik na ang mga loop.';
+  String get yearInReviewTagline => 'Kita tayo sa susunod na loop.';
 
   @override
   String get yearInReviewPreview => 'Gawin ang buod ko';
@@ -18708,14 +18708,14 @@ class AppLocalizationsFil extends AppLocalizations {
   String get yearInReviewPost => 'I-post sa Divine';
 
   @override
-  String get yearInReviewCommunity => 'Ang taon ng Divine sa mga video';
+  String get yearInReviewCommunity => 'Ang taon ng Divine sa mga loop';
 
   @override
-  String get yearInReviewPosts => 'Mga na-post na Divine';
+  String get yearInReviewPosts => 'Mga video na pinost ko';
 
   @override
   String yearInReviewViewersSince(String date) {
-    return 'Mga natatanging manonood mula $date';
+    return 'Mga taong nanood mula $date';
   }
 
   @override
