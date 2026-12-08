@@ -1105,7 +1105,33 @@ void main() {
           expect(render?.flashCheck, isNull);
         },
       );
-    });
+
+      test('keeps the effect warning when the check fails', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          editorEditingParameters:
+              CompleteParameters.fromMap(
+                const <String, dynamic>{},
+              ).copyWith(
+                meta: {
+                  VideoEditorConstants.effectsStateHistoryKey: [
+                    const VideoEffect.strobe().toMap(),
+                  ],
+                },
+              ),
+          finalRenderedClip: renderedClip(),
+        );
+        final pending = flashChecks.pending = Completer();
+        await notifier.startRenderVideo();
+
+        pending.completeError(PlatformException(code: 'DECODE'));
+        await pumpEventQueue();
+
+        final state = container.read(videoEditorProvider);
+        expect(state.finalRenderedClip, isNotNull);
+        expect(state.finalRenderedClip?.flashCheck, isNull);
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
     });
 
     group('startRenderVideo', () {
