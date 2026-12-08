@@ -59,6 +59,16 @@ class SoundCredit {
   /// The licence's name, such as `CC BY 4.0`.
   final String? license;
 
+  /// Explicit licence links, with equivalent Creative Commons origins and
+  /// trailing slashes normalized. Licence type, version and path stay distinct.
+  /// Source links in the work are not licence identities.
+  Set<Uri> get licenseUris => Set.unmodifiable(
+    (_creditFields(line)?.terms ?? '')
+        .split(RegExp(r'\s+'))
+        .map(_licenseUriIdentity)
+        .nonNulls,
+  );
+
   /// Whether this line credits [sound].
   ///
   /// Matched by the sound's title rather than the whole line: the event a
@@ -182,29 +192,64 @@ String stripSoundCredit(String content) {
 }
 
 SoundCredit _parseCredit(String line) {
-  final credit = _creditBody(line);
-  final optional = line.startsWith(optionalSoundCreditPrefix);
-  final fields = optional ? _optionalCreditFields(credit) : null;
-  if (optional && fields == null) {
+  final fields = _creditFields(line);
+  if (fields == null) {
     // An invalid optional envelope is text, never a guessed licence.
-    return SoundCredit(line: line, work: credit);
+    return SoundCredit(line: line, work: _creditBody(line));
   }
-  // Legacy mandatory credits keep their original comma-based interpretation.
-  final split = credit.lastIndexOf(', ');
-  final work =
-      fields?.work ?? (split == -1 ? credit : credit.substring(0, split));
-  final terms =
-      fields?.terms ?? (split == -1 ? '' : credit.substring(split + 2));
-  final license = terms
+  final license = fields.terms
       .split(' ')
       .where((word) => !word.startsWith('http'))
       .join(' ')
       .trim();
   return SoundCredit(
     line: line,
-    work: _withoutLink(work),
+    work: _withoutLink(fields.work),
     license: license.isEmpty ? null : license,
   );
+}
+
+({String work, String terms})? _creditFields(String line) {
+  if (!hasSoundCreditPrefix(line) ||
+      !line.endsWith(soundCreditEditedMark) ||
+      line.contains('\n')) {
+    return null;
+  }
+  final credit = _creditBody(line);
+  if (line.startsWith(optionalSoundCreditPrefix)) {
+    return _optionalCreditFields(credit);
+  }
+  // Legacy mandatory credits keep their original comma-based interpretation.
+  final split = credit.lastIndexOf(', ');
+  return (
+    work: split == -1 ? credit : credit.substring(0, split),
+    terms: split == -1 ? '' : credit.substring(split + 2),
+  );
+}
+
+Uri? _licenseUriIdentity(String value) {
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      !const {'https', 'http'}.contains(uri.scheme) ||
+      uri.host.isEmpty) {
+    return null;
+  }
+  if (const {
+        'creativecommons.org',
+        'www.creativecommons.org',
+      }.contains(uri.host) &&
+      uri.userInfo.isEmpty &&
+      uri.port == (uri.scheme == 'https' ? 443 : 80) &&
+      (uri.path.startsWith('/licenses/') ||
+          uri.path.startsWith('/publicdomain/'))) {
+    return uri.replace(
+      scheme: 'https',
+      host: 'creativecommons.org',
+      port: 443,
+      path: uri.path.endsWith('/') ? uri.path : '${uri.path}/',
+    );
+  }
+  return uri;
 }
 
 String _creditBody(String line) => line

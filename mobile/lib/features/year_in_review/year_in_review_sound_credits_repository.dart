@@ -20,9 +20,8 @@ class YearInReviewSoundCreditsRepository {
 
   /// A sound event's labels are written by whoever published it, and end up
   /// painted into the creator's video and signed into their caption. Control
-  /// and bidi characters are dropped, each label is capped, and a line that
-  /// is still too long falls back to the event reference.
-  static const maxLabelLength = 100;
+  /// and bidi characters are dropped. Whole labels and links are retained
+  /// only when the complete line fits; otherwise the event reference remains.
   static const maxLineLength = 300;
   // Controls, and the bidi marks, embeddings, overrides and isolates that can
   // reorder the rest of a line. Joiners stay: emoji and scripts need them.
@@ -98,10 +97,6 @@ class YearInReviewSoundCreditsRepository {
   /// An empty label clears the field rather than keeping the original.
   static String? _label(String? value) {
     if (value == null) return null;
-    final text = value.replaceAll(_unsafeCharacters, ' ').trim();
-    final runes = text.runes;
-    return runes.length <= maxLabelLength
-        ? text
-        : '${String.fromCharCodes(runes.take(maxLabelLength - 1)).trimRight()}…';
+    return value.replaceAll(_unsafeCharacters, ' ').trim();
   }
 }

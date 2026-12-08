@@ -508,6 +508,71 @@ void main() {
     });
   });
 
+  group('SoundCredit licence URI identity', () {
+    SoundCredit credit(String uri) => soundCreditsFromContent(
+      '♪ Track – Creator https://sounds.example.com/source, Creative Commons $uri (edited)',
+    ).single;
+
+    test('retains actual licence type, version and path', () {
+      final by = credit('https://creativecommons.org/licenses/by/4.0/');
+      final shareAlike = credit(
+        'https://creativecommons.org/licenses/by-sa/4.0/',
+      );
+      final older = credit('https://creativecommons.org/licenses/by/3.0/');
+      expect(by.license, shareAlike.license);
+      expect(by.licenseUris, {
+        Uri.parse('https://creativecommons.org/licenses/by/4.0/'),
+      });
+      expect(by.licenseUris, isNot(shareAlike.licenseUris));
+      expect(by.licenseUris, isNot(older.licenseUris));
+      expect(
+        by.licenseUris,
+        isNot(contains(Uri.parse('https://sounds.example.com/source'))),
+      );
+    });
+
+    test(
+      'normalizes equivalent CC origins without erasing unusual authorities',
+      () {
+        final canonical = credit(
+          'https://creativecommons.org/licenses/by/4.0/',
+        );
+        expect(
+          credit('http://www.creativecommons.org/licenses/by/4.0').licenseUris,
+          canonical.licenseUris,
+        );
+        expect(
+          credit(
+            'https://creativecommons.org:444/licenses/by/4.0/',
+          ).licenseUris,
+          isNot(canonical.licenseUris),
+        );
+        expect(
+          credit(
+            'https://creativecommons.org/licenses/by/4.0/?terms=other',
+          ).licenseUris,
+          isNot(canonical.licenseUris),
+        );
+      },
+    );
+
+    test('keeps arbitrary explicit licence links distinct and immutable', () {
+      final first = credit('https://licence.example.com/one');
+      final second = credit('https://licence.example.com/two');
+      expect(first.licenseUris, isNot(second.licenseUris));
+      expect(
+        () => first.licenseUris.add(
+          Uri.parse('https://licence.example.com/extra'),
+        ),
+        throwsUnsupportedError,
+      );
+      expect(
+        const SoundCredit(line: 'not a credit', work: 'Track').licenseUris,
+        isEmpty,
+      );
+    });
+  });
+
   group('SoundCredit.credits', () {
     final credit = soundCreditsFromContent(line).single;
 
