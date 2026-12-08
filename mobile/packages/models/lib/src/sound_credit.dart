@@ -1,8 +1,6 @@
 // ABOUTME: The credit lines a video carries in its content for the sounds
 // ABOUTME: whose licences ask for attribution; shared by publisher and readers.
 
-import 'dart:convert';
-
 import 'package:meta/meta.dart';
 import 'package:models/src/audio_event.dart';
 import 'package:models/src/video_attribution.dart';
@@ -10,20 +8,30 @@ import 'package:models/src/video_attribution.dart';
 /// Opens a credit line, so a reader sees at a glance what it credits.
 const soundCreditPrefix = '♪ ';
 
+/// Optional credits use a distinct marker so older apps leave them visible
+/// as caption text instead of applying their comma-based licence parser.
+const optionalSoundCreditPrefix = '♫ ';
+
+/// Whether a line carries either sound-credit marker.
+bool hasSoundCreditPrefix(String line) =>
+    line.startsWith(soundCreditPrefix) ||
+    line.startsWith(optionalSoundCreditPrefix);
+
 /// Closes a credit line. A video uses an excerpt of its sound, mixed into its
 /// own audio, which an Attribution licence asks to say (CC BY 4.0
 /// §3(a)(1)(B)). English like every published credit: the event must not
 /// depend on the poster's language.
 const soundCreditEditedMark = '(edited)';
 
-// Explicit fields keep optional attribution distinct from the legacy comma
-// format. JSON string escaping preserves punctuation in either field.
+// A closing typographic quote inside a field is doubled. This keeps the
+// published line readable without adding escapes to ASCII quotes or slashes.
 final _optionalCreditPattern = RegExp(
-  r'^Work: ("(?:[^"\\]|\\.)*")(?:; Licence: ("(?:[^"\\]|\\.)*"))?$',
+  r'^“((?:[^”]|””)*)”(?: — “((?:[^”]|””)*)”)?$',
 );
 
 final _creditLine =
-    '${RegExp.escape(soundCreditPrefix)}[^\\n]*'
+    '(?:${RegExp.escape(soundCreditPrefix)}|'
+    '${RegExp.escape(optionalSoundCreditPrefix)})[^\\n]*'
     '${RegExp.escape(soundCreditEditedMark)}';
 
 /// Matches the credit lines at the end of a video's content: one line per
@@ -81,10 +89,11 @@ class SoundCredit {
 ///
 /// [includeOptionalAttribution] also preserves available metadata when no
 /// attribution licence is stated, without inventing a creator or licence.
-/// It uses explicit quoted `Work` and optional `Licence` fields so commas in
-/// either cannot be mistaken for the field boundary. Empty metadata returns
-/// `null`. [soundCreditDisplayLine] displays those fields without their
-/// encoding.
+/// It uses [optionalSoundCreditPrefix] and typographically quoted work and
+/// optional licence fields, separated by an em dash. Closing quotes inside
+/// either field are doubled; commas, ASCII quotes and backslashes stay literal.
+/// Empty metadata returns `null`. [soundCreditDisplayLine] displays those
+/// fields without their enclosing quotes.
 ///
 /// `♪ <title> – <creator> <source link>, <licence> <licence link> (edited)`,
 /// leaving out what the sound does not say.
@@ -115,8 +124,8 @@ String? soundCreditLine(
   final credit = [work, terms].where((part) => part.isNotEmpty).join(', ');
   if (includeOptionalAttribution && credit.isEmpty) return null;
   if (includeOptionalAttribution) {
-    return '${soundCreditPrefix}Work: ${jsonEncode(work)}'
-        '${terms.isEmpty ? '' : '; Licence: ${jsonEncode(terms)}'} '
+    return '$optionalSoundCreditPrefix${_quoteOptionalField(work)}'
+        '${terms.isEmpty ? '' : ' — ${_quoteOptionalField(terms)}'} '
         '$soundCreditEditedMark';
   }
   return '$soundCreditPrefix$credit $soundCreditEditedMark';
@@ -125,7 +134,7 @@ String? soundCreditLine(
 /// The readable credit for artwork, keeping full source and licence links.
 /// Published lines retain the explicit fields needed for lossless parsing.
 String soundCreditDisplayLine(String line) {
-  if (!line.startsWith(soundCreditPrefix) ||
+  if (!line.startsWith(optionalSoundCreditPrefix) ||
       !line.endsWith(soundCreditEditedMark)) {
     return line;
   }
@@ -174,7 +183,12 @@ String stripSoundCredit(String content) {
 
 SoundCredit _parseCredit(String line) {
   final credit = _creditBody(line);
-  final fields = _optionalCreditFields(credit);
+  final optional = line.startsWith(optionalSoundCreditPrefix);
+  final fields = optional ? _optionalCreditFields(credit) : null;
+  if (optional && fields == null) {
+    // An invalid optional envelope is text, never a guessed licence.
+    return SoundCredit(line: line, work: credit);
+  }
   // Legacy mandatory credits keep their original comma-based interpretation.
   final split = credit.lastIndexOf(', ');
   final work =
@@ -195,7 +209,9 @@ SoundCredit _parseCredit(String line) {
 
 String _creditBody(String line) => line
     .substring(
-      soundCreditPrefix.length,
+      line.startsWith(optionalSoundCreditPrefix)
+          ? optionalSoundCreditPrefix.length
+          : soundCreditPrefix.length,
       line.length - soundCreditEditedMark.length,
     )
     .trim();
@@ -203,17 +219,13 @@ String _creditBody(String line) => line
 ({String work, String terms})? _optionalCreditFields(String credit) {
   final match = _optionalCreditPattern.firstMatch(credit);
   if (match == null) return null;
-  try {
-    return (
-      work: jsonDecode(match.group(1)!) as String,
-      terms: match.group(2) == null
-          ? ''
-          : jsonDecode(match.group(2)!) as String,
-    );
-  } on FormatException {
-    return null;
-  }
+  return (
+    work: match.group(1)!.replaceAll('””', '”'),
+    terms: (match.group(2) ?? '').replaceAll('””', '”'),
+  );
 }
+
+String _quoteOptionalField(String value) => '“${value.replaceAll('”', '””')}”';
 
 /// [work] without the source link that ends it.
 String _withoutLink(String work) {

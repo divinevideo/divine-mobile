@@ -64,7 +64,7 @@ void main() {
         expect(soundCreditLine(creatorOnly), isNull);
         expect(
           soundCreditLine(creatorOnly, includeOptionalAttribution: true),
-          '♪ Work: "Known Creator" (edited)',
+          '♫ “Known Creator” (edited)',
         );
       },
     );
@@ -79,8 +79,8 @@ void main() {
         );
         expect(
           soundCreditLine(sound, includeOptionalAttribution: true),
-          '♪ Work: "Known Sound – Known Creator"; '
-          'Licence: "Free license $_ccBy" (edited)',
+          '♫ “Known Sound – Known Creator” — '
+          '“Free license $_ccBy” (edited)',
         );
         expect(
           soundCreditLine(
@@ -342,7 +342,7 @@ void main() {
       );
     });
 
-    test('leaves malformed optional encoding readable without throwing', () {
+    test('leaves malformed legacy text readable without throwing', () {
       const malformed = r'♪ Work: "Track\q" (edited)';
       expect(
         soundCreditsFromContent(malformed).single.work,
