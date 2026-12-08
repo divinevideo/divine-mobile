@@ -2266,12 +2266,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// stand in for them.
   ///
   /// An effect limited to a shape brings it along (see [_frameEffectMaskPieces]).
+  /// Unlike in the export, the effects run through every clip, also past
+  /// where the export stops (see `TransitionTimelineMap.throughAllClips`).
   void _syncFrameEffects() {
     final player = _videoPlayer;
     if (player == null || !mounted) return;
     final state = context.read<VideoEditorEffectsCubit>().state;
     final clips = context.read<ClipEditorBloc>().state.clips;
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final timelineMap = TransitionTimelineMap.fromClips(clips).throughAllClips;
     final isTuning =
         context.read<VideoEditorMainBloc>().state.openSubEditor ==
         SubEditorType.tune;

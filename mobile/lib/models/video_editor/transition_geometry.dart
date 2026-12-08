@@ -582,7 +582,8 @@ class TransitionTimelineMap {
     required this.editorDuration,
     required this.outputDuration,
     required this.flashes,
-  });
+    bool stopsWhereExportStops = true,
+  }) : _stopsWhereExportStops = stopsWhereExportStops;
 
   /// The map for [clips], their transitions clamped to the room they have.
   ///
@@ -639,8 +640,27 @@ class TransitionTimelineMap {
   final Duration outputDuration;
 
   /// Where the posted video ends and starts over: [outputDuration], capped
-  /// where the export stops at [VideoEditorConstants.maxDuration].
-  Duration get loopPoint => _loopPoint(outputDuration);
+  /// where the export stops at [VideoEditorConstants.maxDuration]; on a map
+  /// [throughAllClips], where the clips end.
+  Duration get loopPoint =>
+      _stopsWhereExportStops ? _loopPoint(outputDuration) : outputDuration;
+
+  /// This map, looping where the clips end instead of where the export stops.
+  ///
+  /// The editor's player plays every clip, also past
+  /// [VideoEditorConstants.maxDuration], so effects previewed on it run there
+  /// too, and the creator sees them over footage they have yet to trim. Its
+  /// [flashes] stay the export's: a flash transition past that cap does not
+  /// count.
+  TransitionTimelineMap get throughAllClips => TransitionTimelineMap._(
+    _blends,
+    editorDuration: editorDuration,
+    outputDuration: outputDuration,
+    flashes: flashes,
+    stopsWhereExportStops: false,
+  );
+
+  final bool _stopsWhereExportStops;
 
   /// Where flash transitions start to flash on the exported video, in order,
   /// after [clampTransitions] has spaced them; one past the loop point never
@@ -655,6 +675,7 @@ class TransitionTimelineMap {
     if (other is! TransitionTimelineMap ||
         other.editorDuration != editorDuration ||
         other.outputDuration != outputDuration ||
+        other._stopsWhereExportStops != _stopsWhereExportStops ||
         other._blends.length != _blends.length ||
         !const ListEquality<Duration>().equals(other.flashes, flashes)) {
       return false;
@@ -669,6 +690,7 @@ class TransitionTimelineMap {
   int get hashCode => Object.hash(
     editorDuration,
     outputDuration,
+    _stopsWhereExportStops,
     Object.hashAll(_blends),
     Object.hashAll(flashes),
   );

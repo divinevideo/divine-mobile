@@ -21,6 +21,11 @@ import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectPreview;
 /// the glitch bursts and effect edges would drift from the file after every
 /// overlap. An effect that follows the sound grows and shrinks with how loud
 /// [VideoEditorAudioVisualizerCubit] says it is.
+///
+/// Unlike the export, the effects run through every clip, also past
+/// `VideoEditorConstants.maxDuration` where the export stops, so the creator
+/// sees them over footage they have yet to trim (see
+/// [TransitionTimelineMap.throughAllClips]).
 class VideoEditorEffectsPreview extends StatefulWidget {
   const VideoEditorEffectsPreview({required this.child, super.key});
 
@@ -69,7 +74,9 @@ class _VideoEditorEffectsPreviewState extends State<VideoEditorEffectsPreview> {
       (VideoEditorAudioVisualizerCubit c) => c.state.effectSoundLevels,
     );
     final clips = context.select((ClipEditorBloc b) => b.state.clips);
-    final timelineMap = _timelineMap = TransitionTimelineMap.fromClips(clips);
+    final timelineMap = _timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+    ).throughAllClips;
     _onPlayTime();
     return VideoEffectPreview(
       effects: videoEffectsOnOutput(
@@ -79,8 +86,7 @@ class _VideoEditorEffectsPreviewState extends State<VideoEditorEffectsPreview> {
         soundLevels: soundLevels,
       ),
       position: _outputPosition,
-      // An effect without an end fades out where the video loops, as in the
-      // export.
+      // An effect without an end fades out where the clips end.
       videoDuration: timelineMap.loopPoint,
       child: widget.child,
     );

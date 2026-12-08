@@ -93,12 +93,16 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
   /// of effects on the beat come from, and the day its first clip was
   /// recorded on, which a new date stamp shows.
+  ///
+  /// The beats run through every clip, as the preview plays them, also past
+  /// where the export stops; the export reads its own. An outro still closes
+  /// where the export stops.
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
   }) {
     final timelineMap = TransitionTimelineMap.fromClips(clips);
-    final videoEnd = timelineMap.loopPoint;
+    final previewEnd = timelineMap.outputDuration;
     final recordedAt = clips.firstOrNull?.recordedAt;
     emit(
       state.copyWith(
@@ -112,11 +116,11 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           parts: beatSourceFor(
             sounds: sounds,
             clips: clips,
-            videoEnd: videoEnd,
+            videoEnd: previewEnd,
           ),
-          videoEnd: videoEnd,
+          videoEnd: previewEnd,
         ),
-        timelineEnd: timelineMap.outputToEditor(videoEnd),
+        timelineEnd: timelineMap.outputToEditor(timelineMap.loopPoint),
       ),
     );
     unawaited(_refreshBeats());

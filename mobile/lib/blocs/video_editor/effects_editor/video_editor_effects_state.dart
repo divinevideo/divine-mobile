@@ -114,7 +114,8 @@ class VideoEditorEffectsState extends Equatable {
   /// What the beats come from, or `null` before the editor said.
   final VideoEditorBeatInput? beatInput;
 
-  /// The beats of the video's music on the exported video, in order.
+  /// The beats of the video's music on the exported video's time, in order,
+  /// through every clip as the preview plays them.
   final List<Duration> beats;
 
   /// Where finding [beats] stands.
