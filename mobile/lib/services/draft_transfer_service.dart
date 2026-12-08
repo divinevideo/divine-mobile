@@ -477,9 +477,12 @@ class DraftTransferService {
   /// deleted; it stays in [written], so a failed import retries the delete.
   ///
   /// The footage a clip's chroma key was applied to also needs the keyed
-  /// video the clip plays to carry them, as in a restored library backup: a
+  /// video that clip plays to carry them, as in a restored library backup: a
   /// keyed clip can be signed as an edit of that footage (see
-  /// [DivineVideoClip.unkeyedSources]).
+  /// [DivineVideoClip.unkeyedSources]). That pairing belongs to one clip, so
+  /// only that clip loses its footage; another that shares it keeps it. A
+  /// footage record with no key beside it, which this app never writes, is
+  /// dropped too.
   Future<Map<String, dynamic>> _withoutUnprovenSwaps(
     Map<String, dynamic> project, {
     required List<File> written,
@@ -501,21 +504,36 @@ class DraftTransferService {
     for (final name in swapFileNamesIn(project)) {
       if (!await proven(name)) refused.add(name);
     }
-    for (final (:source, :video) in _keyedFootageIn(project)) {
-      if (!refused.contains(source) && !await proven(video)) {
-        refused.add(source);
-      }
+    var kept = refused.isEmpty
+        ? project
+        : withoutSwapFiles(project, (name) => !refused.contains(name))!
+              as Map<String, dynamic>;
+    for (final video in _keyedVideosIn(kept)) {
+      await proven(video);
     }
-    if (refused.isEmpty) return project;
+    var unpaired = 0;
+    kept =
+        rewriteJsonMaps(kept, (map) {
+              if (map['chromaKeySourcePath'] is! String) return null;
+              final video = map['filePath'];
+              final paired =
+                  map['chromaKey'] is Map &&
+                  video is String &&
+                  verdicts[p.join(documentsPath, video)] == true;
+              if (paired) return null;
+              unpaired++;
+              return Map<String, dynamic>.from(map)
+                ..remove('chromaKeySourcePath');
+            })!
+            as Map<String, dynamic>;
+    if (refused.isEmpty && unpaired == 0) return project;
     Log.info(
       'Leaving out ${refused.length} files a received draft could swap in, '
-      'which carry no valid credentials',
+      'and the footage of $unpaired keyed clips, which carry no valid '
+      'credentials',
       name: 'DraftTransferService',
       category: LogCategory.video,
     );
-    final kept =
-        withoutSwapFiles(project, (name) => !refused.contains(name))!
-            as Map<String, dynamic>;
     // One walk of the draft, however many files the import wrote.
     final ownName = RegExp('shared_${RegExp.escape(nonce)}_(\\d+)');
     final mentioned = <String>{};
@@ -533,17 +551,14 @@ class DraftTransferService {
     return kept;
   }
 
-  /// The footage each keyed clip in [project] names as its chroma key's
-  /// source, with the video that clip plays, or null when it names none.
-  static List<({String source, String? video})> _keyedFootageIn(
-    Map<String, dynamic> project,
-  ) {
-    final found = <({String source, String? video})>[];
+  /// The video each clip in [project] plays that names its chroma key's
+  /// footage.
+  static Set<String> _keyedVideosIn(Map<String, dynamic> project) {
+    final found = <String>{};
     rewriteJsonMaps(project, (map) {
-      if (map['chromaKeySourcePath'] case final String source
-          when source.isNotEmpty) {
-        final video = map['filePath'];
-        found.add((source: source, video: video is String ? video : null));
+      final video = map['filePath'];
+      if (map['chromaKeySourcePath'] is String && video is String) {
+        found.add(video);
       }
       return null;
     });

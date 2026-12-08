@@ -24,6 +24,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
@@ -42,6 +43,9 @@ import '../mocks/mock_path_provider_platform.dart';
 class _MockDio extends Mock implements Dio {}
 
 /// A verifier that reports [statusOf] each file.
+Map<String, dynamic> _greenScreenJson() =>
+    const ClipChromaKey(key: ChromaKey.greenScreen()).toJson();
+
 class _FakeVerifier extends Fake implements ClipProvenanceVerifier {
   _FakeVerifier(this.statusOf);
 
@@ -858,11 +862,13 @@ void main() {
         /// [field], by default the other direction of a reversed clip.
         Future<Uint8List> withSwapFile({
           String field = 'forwardVideoPath',
+          bool keyed = false,
         }) async {
           final (:manifest, :media) = await exported();
           final files = manifest['files'] as List;
           files.add({'extension': '.mp4', 'size': swapBytes.length});
           firstClip(manifest)[field] = '@${files.length - 1}';
+          if (keyed) firstClip(manifest)['chromaKey'] = _greenScreenJson();
           return pack(manifest, [...media, ...swapBytes]);
         }
 
@@ -1001,7 +1007,7 @@ void main() {
         group('keeps the footage a key was applied to', () {
           test('when the keyed video carries credentials too', () async {
             final clip = await importWith(
-              await withSwapFile(field: 'chromaKeySourcePath'),
+              await withSwapFile(field: 'chromaKeySourcePath', keyed: true),
               verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
             );
 
@@ -1014,7 +1020,7 @@ void main() {
 
           test('only when the keyed video carries credentials too', () async {
             final clip = await importWith(
-              await withSwapFile(field: 'chromaKeySourcePath'),
+              await withSwapFile(field: 'chromaKeySourcePath', keyed: true),
               verifier: _FakeVerifier(
                 (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
                     ? ClipProvenanceStatus.verified
@@ -1025,6 +1031,62 @@ void main() {
             expect(clip.chromaKeySourcePath, isNull);
             expect(clip.hasResolvableVideoFile, isTrue);
             expect(restoredSwapFile(), isFalse);
+          });
+
+          test('only on a clip that carries the key', () async {
+            final clip = await importWith(
+              await withSwapFile(field: 'chromaKeySourcePath'),
+              verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+            );
+
+            expect(clip.chromaKeySourcePath, isNull);
+            expect(restoredSwapFile(), isFalse);
+          });
+
+          test('for another clip that shares it', () async {
+            const otherBytes = [6, 6, 6];
+            final (:manifest, :media) = await exported();
+            final files = manifest['files'] as List
+              ..add({'extension': '.mp4', 'size': swapBytes.length})
+              ..add({'extension': '.mp4', 'size': otherBytes.length});
+            final first = firstClip(manifest)
+              ..['chromaKeySourcePath'] = '@${files.length - 2}'
+              ..['chromaKey'] = _greenScreenJson();
+            // A second keyed clip of the same footage, playing a keyed video
+            // that carries no credentials.
+            ((manifest['project'] as Map)['clips'] as List).add({
+              ...first,
+              'id': 'camera-again',
+              'filePath': '@${files.length - 1}',
+            });
+
+            final draft =
+                await DraftTransferService(
+                  documentsPath: directory.path,
+                  verifier: _FakeVerifier(
+                    (path) =>
+                        listEquals(File(path).readAsBytesSync(), otherBytes)
+                        ? ClipProvenanceStatus.noCredentials
+                        : ClipProvenanceStatus.verified,
+                  ),
+                ).importDraft(
+                  messageId: '6' * 64,
+                  senderPubkey: _sender,
+                  storage: recipientStorage,
+                  download: () async =>
+                      pack(manifest, [...media, ...swapBytes, ...otherBytes]),
+                  stillWanted: () => true,
+                );
+
+            final kept = draft.clips.first;
+            final other = draft.clips.last;
+            expect(other.id, 'camera-again');
+            expect(other.chromaKeySourcePath, isNull);
+            expect(kept.chromaKeySourcePath, isNotNull);
+            expect(
+              File(kept.chromaKeySourcePath!).readAsBytesSync(),
+              swapBytes,
+            );
           });
         });
 
