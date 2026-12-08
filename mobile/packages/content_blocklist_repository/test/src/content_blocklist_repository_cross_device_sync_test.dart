@@ -1431,6 +1431,7 @@ void main() {
           final storage = <String, Object>{
             'blocklist_active_pubkey': ourPubkey,
             'blocked_users_list.$ourPubkey': jsonEncode([targetB]),
+            'blocklist_sync_state.$ourPubkey': knownRelayState([targetB]),
             'block_list_migrated_to_mute_list.$ourPubkey': false,
             'block_list_retired.$ourPubkey': false,
           };
