@@ -233,6 +233,15 @@ void main() {
         expect(orientationCalls.single, hasLength(4));
       });
 
+      testWidgets('returns to portrait when an Android foldable folds', (
+        tester,
+      ) async {
+        await pumpScope(tester, size: _duoInnerPortrait);
+        await pumpScope(tester, size: _phone);
+
+        expect(orientationCalls.last, ['DeviceOrientation.portraitUp']);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
       testWidgets("leaves a phone in startup's portrait", (tester) async {
         await pumpScope(tester, size: _phone);
 

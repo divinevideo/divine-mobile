@@ -361,8 +361,8 @@ class StatusBarColumnFrame extends StatelessWidget {
     final left = column != null && !column.onRight ? column.width : 0.0;
     final right = column != null && column.onRight ? column.width : 0.0;
     final color = context.vineColors.nav;
-    // The same children with or without a column, so folding, rotating or
-    // turning the layouts on keeps the screen.
+    // The same children with or without a column, so folding or rotating
+    // keeps the screen.
     return Row(
       textDirection: TextDirection.ltr,
       crossAxisAlignment: CrossAxisAlignment.stretch,
