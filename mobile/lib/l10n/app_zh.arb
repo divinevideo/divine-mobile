@@ -8263,6 +8263,7 @@
   "yearInReviewPost": "发布到 Divine",
   "yearInReviewCommunity": "用循环视频回顾 Divine 的这一年",
   "yearInReviewPosts": "我发的视频",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "自 {date} 起看过的人",
   "yearInReviewClipsUnavailable": "部分视频无法使用，已从本次回顾中省略。"
 }

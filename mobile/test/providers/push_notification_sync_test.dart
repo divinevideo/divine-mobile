@@ -62,6 +62,9 @@ class _MockNotificationRefreshCoordinator extends Mock
 class _FakeEvent extends Fake implements Event {
   @override
   String get id => 'fake-event-id';
+
+  @override
+  int get createdAt => 1796688000;
 }
 
 class _MockEvent extends Mock implements Event {}
@@ -2626,6 +2629,7 @@ void main() {
         when(
           () => registrationEvent.id,
         ).thenReturn('in-flight-registration-event-id');
+        when(() => registrationEvent.createdAt).thenReturn(1796688000);
         when(
           () => deregistrationEvent.id,
         ).thenReturn('in-flight-deregistration-event-id');

@@ -6055,6 +6055,7 @@
   "yearInReviewPost": "I-post sa Divine",
   "yearInReviewCommunity": "Ang taon ng Divine sa mga loop",
   "yearInReviewPosts": "Mga video na pinost ko",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Mga taong nanood mula {date}",
   "yearInReviewClipsUnavailable": "May ilang video na hindi available kaya hindi naisama sa buod."
 }

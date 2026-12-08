@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Divineに投稿",
   "yearInReviewCommunity": "ループで振り返るDivineの一年",
   "yearInReviewPosts": "投稿した動画",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "{date}以降に見てくれた人",
   "yearInReviewClipsUnavailable": "利用できない動画があったため、振り返りから除外しました。"
 }

@@ -16450,6 +16450,15 @@
   "yearInReviewPost": "Post on Divine",
   "yearInReviewCommunity": "Divine’s year in loops",
   "yearInReviewPosts": "Videos I posted",
+  "yearInReviewApproximateValue": "≈{count}",
+  "@yearInReviewApproximateValue": {
+    "description": "Estimated viewer count used on the recap page and exported card. {count} is already formatted for the current locale; the message controls the approximation marker’s position, including for zero.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
   "yearInReviewViewersSince": "People who watched since {date}",
   "@yearInReviewThrough": {
     "description": "Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.",

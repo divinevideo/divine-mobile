@@ -7010,7 +7010,7 @@
   "yearInReviewUnavailable": "Il tuo riepilogo non è disponibile.",
   "yearInReviewThrough": "Fino al {date}",
   "yearInReviewIncludeStats": "Mostra le mie statistiche",
-  "yearInReviewTopVideos": "La top {count} dei miei video per Mi piace",
+  "yearInReviewTopVideos": "{count, plural, =1{Il mio video con più Mi piace} many{La top {count} dei miei video per Mi piace} other{La top {count} dei miei video per Mi piace}}",
   "yearInReviewTagline": "Ci vediamo nel prossimo loop.",
   "yearInReviewPreview": "Crea il mio riepilogo",
   "yearInReviewSharePost": "Condividi il post",
@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Pubblica su Divine",
   "yearInReviewCommunity": "L’anno di Divine in loop",
   "yearInReviewPosts": "Video che ho pubblicato",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Persone che hanno guardato dal {date}",
   "yearInReviewClipsUnavailable": "Alcuni video non erano disponibili e sono rimasti fuori dal riepilogo."
 }

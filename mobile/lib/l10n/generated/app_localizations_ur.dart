@@ -18569,6 +18569,11 @@ class AppLocalizationsUr extends AppLocalizations {
   String get yearInReviewPosts => 'میری پوسٹ کی ہوئی ویڈیوز';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '$count≈';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return '$date سے دیکھنے والے لوگ';
   }

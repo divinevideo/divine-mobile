@@ -7010,7 +7010,7 @@
   "yearInReviewUnavailable": "Twoje podsumowanie jest niedostępne.",
   "yearInReviewThrough": "Do {date}",
   "yearInReviewIncludeStats": "Pokaż moje statystyki",
-  "yearInReviewTopVideos": "Moje filmy z największą liczbą polubień · top {count}",
+  "yearInReviewTopVideos": "{count, plural, =1{Mój film z największą liczbą polubień} few{Moje filmy z największą liczbą polubień · top {count}} many{Moje filmy z największą liczbą polubień · top {count}} other{Moje filmy z największą liczbą polubień · top {count}}}",
   "yearInReviewTagline": "Do zobaczenia w następnej pętli.",
   "yearInReviewPreview": "Utwórz moje podsumowanie",
   "yearInReviewSharePost": "Udostępnij post",
@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Opublikuj w Divine",
   "yearInReviewCommunity": "Rok Divine w pętlach",
   "yearInReviewPosts": "Moje opublikowane filmy",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Osoby, które oglądały od {date}",
   "yearInReviewClipsUnavailable": "Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu."
 }

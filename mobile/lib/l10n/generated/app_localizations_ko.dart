@@ -17728,6 +17728,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get yearInReviewPosts => '내가 올린 영상';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return '$date부터 시청한 사람';
   }

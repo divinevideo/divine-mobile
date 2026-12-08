@@ -21,6 +21,7 @@ import 'package:videos_repository/src/profile_video_merge.dart';
 import 'package:videos_repository/src/recommendation_session_seed.dart';
 import 'package:videos_repository/src/relay_read_unavailable_exception.dart';
 import 'package:videos_repository/src/seen_video_lookup.dart';
+import 'package:videos_repository/src/video_api_read_unavailable_exception.dart';
 import 'package:videos_repository/src/video_content_filter.dart';
 import 'package:videos_repository/src/video_event_filter.dart';
 import 'package:videos_repository/src/video_local_storage.dart';
@@ -1032,6 +1033,8 @@ class VideosRepository {
   /// reference it does not return, coordinates included. Only Funnelcake's
   /// copies carry its moderation labels, so a caller that must exclude
   /// moderated videos cannot accept a relay copy.
+  /// Throws [VideoApiReadUnavailableException] if that API is unavailable or
+  /// its read fails; a successful answer may still omit missing videos.
   Stream<List<VideoEvent>> watchVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
@@ -1121,9 +1124,9 @@ class VideosRepository {
   /// The videos Funnelcake holds for [eventIds], and the lowercased ids it
   /// answered for, including those whose videos this viewer's filters hide.
   ///
-  /// A request that fails answers for none of its ids, so the caller reads
-  /// them from relays, or leaves them out when [apiOnly]. Ids that are not
-  /// 64 hex characters are not asked for.
+  /// A failed ordinary request answers for none of its ids, so the caller
+  /// can read them from relays. An [apiOnly] failure throws instead. Ids that
+  /// are not 64 hex characters are not asked for.
   Future<({List<VideoEvent> videos, Set<String> answeredIds})>
   _listVideosFromApi(
     List<String> eventIds, {
@@ -1135,7 +1138,11 @@ class VideosRepository {
       for (final id in eventIds)
         if (_hex64.hasMatch(id)) id.toLowerCase(),
     }.toList();
-    if (ids.isEmpty || api == null || !api.isAvailable) {
+    if (ids.isEmpty) {
+      return (videos: const <VideoEvent>[], answeredIds: const <String>{});
+    }
+    if (api == null || !api.isAvailable) {
+      if (apiOnly) throw const VideoApiReadUnavailableException();
       return (videos: const <VideoEvent>[], answeredIds: const <String>{});
     }
 
@@ -1159,7 +1166,8 @@ class VideosRepository {
     );
   }
 
-  /// Funnelcake's videos for [eventIds], or `null` when the request fails.
+  /// Funnelcake's videos for [eventIds]. Failed API-only reads throw; other
+  /// callers receive `null` and can fall back to the relays.
   Future<List<VideoStats>?> _bulkVideosOrNull(
     FunnelcakeApiClient api,
     List<String> eventIds, {
@@ -1170,13 +1178,14 @@ class VideosRepository {
     } on Exception catch (error, stackTrace) {
       Log.warning(
         apiOnly
-            ? 'List videos API read failed; leaving these videos out'
+            ? 'API-only list video read failed; the caller must retry'
             : 'List videos API read failed; reading relays instead',
         name: 'VideosRepository',
         category: LogCategory.video,
         error: error,
         stackTrace: stackTrace,
       );
+      if (apiOnly) throw const VideoApiReadUnavailableException();
       return null;
     }
   }

@@ -18667,6 +18667,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get yearInReviewPosts => 'Video’s die ik plaatste';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return 'Mensen die sinds $date keken';
   }

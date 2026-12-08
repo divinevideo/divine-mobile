@@ -18957,6 +18957,11 @@ class AppLocalizationsTe extends AppLocalizations {
   String get yearInReviewPosts => 'నేను పోస్ట్ చేసిన వీడియోలు';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return '$date నుంచి చూసినవారు';
   }

@@ -17713,6 +17713,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get yearInReviewPosts => '投稿した動画';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return '$date以降に見てくれた人';
   }

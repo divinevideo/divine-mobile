@@ -7010,7 +7010,7 @@
   "yearInReviewUnavailable": "Retrospectiva ta nu este disponibilă.",
   "yearInReviewThrough": "Până la {date}",
   "yearInReviewIncludeStats": "Arată statisticile mele",
-  "yearInReviewTopVideos": "Top {count} dintre clipurile mele după aprecieri",
+  "yearInReviewTopVideos": "{count, plural, =1{Clipul meu cu cele mai multe aprecieri} few{Top {count} dintre clipurile mele după aprecieri} other{Top {count} dintre clipurile mele după aprecieri}}",
   "yearInReviewTagline": "Ne vedem în bucla următoare.",
   "yearInReviewPreview": "Creează-mi retrospectiva",
   "yearInReviewSharePost": "Distribuie postarea",
@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Publică pe Divine",
   "yearInReviewCommunity": "Anul Divine în bucle",
   "yearInReviewPosts": "Clipuri pe care le-am postat",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Persoane care au urmărit din {date}",
   "yearInReviewClipsUnavailable": "Unele videoclipuri nu erau disponibile și au fost omise din retrospectivă."
 }

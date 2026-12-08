@@ -18466,6 +18466,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get yearInReviewPosts => 'Paylaştığım videolar';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return '$date tarihinden beri izleyenler';
   }

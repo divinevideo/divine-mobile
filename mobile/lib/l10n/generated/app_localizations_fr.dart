@@ -18825,7 +18825,15 @@ class AppLocalizationsFr extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Mon top $countString des vidéos par nombre de J’aime';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mon top $countString des vidéos par nombre de J’aime',
+      many: 'Mon top $countString des vidéos par nombre de J’aime',
+      one: 'Ma vidéo avec le plus de J’aime',
+      zero: 'Mon top $countString des vidéos par nombre de J’aime',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -18849,6 +18857,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get yearInReviewPosts => 'Vidéos que j’ai publiées';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
 
   @override
   String yearInReviewViewersSince(String date) {

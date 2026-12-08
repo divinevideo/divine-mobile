@@ -99,6 +99,8 @@ final class YearInReviewRenderRequest {
   final String title;
   final String endTitle;
   final String creatorName;
+
+  /// Human identifier for the cover, or empty when none can be shown.
   final String creatorIdentifier;
   final String? rankingLabel;
   final List<YearInReviewRenderStat> stats;

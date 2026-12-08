@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Plaatsen op Divine",
   "yearInReviewCommunity": "Het jaar van Divine in loops",
   "yearInReviewPosts": "Video’s die ik plaatste",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Mensen die sinds {date} keken",
   "yearInReviewClipsUnavailable": "Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht."
 }

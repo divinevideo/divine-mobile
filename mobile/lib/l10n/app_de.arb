@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Auf Divine posten",
   "yearInReviewCommunity": "Divines Jahr in Loops",
   "yearInReviewPosts": "Videos, die ich gepostet habe",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Menschen, die seit {date} zugeschaut haben",
   "yearInReviewClipsUnavailable": "Einige Videos waren nicht verfügbar und fehlen in diesem Rückblick."
 }

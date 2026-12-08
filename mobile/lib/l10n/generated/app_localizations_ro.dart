@@ -18878,7 +18878,14 @@ class AppLocalizationsRo extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String countString = countNumberFormat.format(count);
 
-    return 'Top $countString dintre clipurile mele după aprecieri';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Top $countString dintre clipurile mele după aprecieri',
+      few: 'Top $countString dintre clipurile mele după aprecieri',
+      one: 'Clipul meu cu cele mai multe aprecieri',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -18902,6 +18909,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get yearInReviewPosts => 'Clipuri pe care le-am postat';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
 
   @override
   String yearInReviewViewersSince(String date) {

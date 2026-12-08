@@ -7010,7 +7010,7 @@
   "yearInReviewUnavailable": "Ton récap est indisponible.",
   "yearInReviewThrough": "Jusqu’au {date}",
   "yearInReviewIncludeStats": "Afficher mes stats",
-  "yearInReviewTopVideos": "Mon top {count} des vidéos par nombre de J’aime",
+  "yearInReviewTopVideos": "{count, plural, =0{Mon top {count} des vidéos par nombre de J’aime} =1{Ma vidéo avec le plus de J’aime} many{Mon top {count} des vidéos par nombre de J’aime} other{Mon top {count} des vidéos par nombre de J’aime}}",
   "yearInReviewTagline": "On se retrouve dans la prochaine boucle.",
   "yearInReviewPreview": "Créer mon récap",
   "yearInReviewSharePost": "Partager la publication",
@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Publier sur Divine",
   "yearInReviewCommunity": "L’année de Divine en boucles",
   "yearInReviewPosts": "Vidéos que j’ai publiées",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Personnes qui ont regardé depuis le {date}",
   "yearInReviewClipsUnavailable": "Certaines vidéos étaient indisponibles et ont été retirées du récap."
 }

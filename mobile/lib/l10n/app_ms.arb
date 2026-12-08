@@ -8263,6 +8263,7 @@
   "yearInReviewPost": "Siarkan di Divine",
   "yearInReviewCommunity": "Setahun Divine dalam gelung",
   "yearInReviewPosts": "Video yang saya kongsi",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Orang yang menonton sejak {date}",
   "yearInReviewClipsUnavailable": "Beberapa video tidak tersedia dan tidak disertakan dalam imbas kembali ini."
 }

@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Posting di Divine",
   "yearInReviewCommunity": "Setahun Divine dalam loop",
   "yearInReviewPosts": "Video yang saya bagikan",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Orang yang menonton sejak {date}",
   "yearInReviewClipsUnavailable": "Beberapa video tidak tersedia dan tidak disertakan dalam rekap ini."
 }

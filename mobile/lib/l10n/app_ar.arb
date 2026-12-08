@@ -7010,7 +7010,7 @@
   "yearInReviewUnavailable": "ملخّصك غير متاح.",
   "yearInReviewThrough": "حتى {date}",
   "yearInReviewIncludeStats": "عرض إحصاءاتي",
-  "yearInReviewTopVideos": "الأكثر إعجابًا من فيديوهاتي · أفضل {count}",
+  "yearInReviewTopVideos": "{count, plural, =1{الفيديو الأكثر إعجابًا من فيديوهاتي} zero{الأكثر إعجابًا من فيديوهاتي · أفضل {count}} two{الأكثر إعجابًا من فيديوهاتي · أفضل {count}} few{الأكثر إعجابًا من فيديوهاتي · أفضل {count}} many{الأكثر إعجابًا من فيديوهاتي · أفضل {count}} other{الأكثر إعجابًا من فيديوهاتي · أفضل {count}}}",
   "yearInReviewTagline": "إلى اللقاء في المقطع القادم.",
   "yearInReviewPreview": "أنشئ ملخّصي",
   "yearInReviewSharePost": "مشاركة المنشور",
@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "انشر على Divine",
   "yearInReviewCommunity": "عام Divine في مقاطع متكررة",
   "yearInReviewPosts": "فيديوهات نشرتها",
+  "yearInReviewApproximateValue": "{count}≈",
   "yearInReviewViewersSince": "أشخاص شاهدوا مقاطعي منذ {date}",
   "yearInReviewClipsUnavailable": "تعذّر الوصول إلى بعض الفيديوهات، فلم تُدرج في الملخّص."
 }

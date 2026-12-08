@@ -7071,6 +7071,7 @@
   "yearInReviewPost": "በDivine ላይ ለጥፍ",
   "yearInReviewCommunity": "የDivine ዓመት በሉፖች",
   "yearInReviewPosts": "የለጠፍኳቸው ቪዲዮዎች",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "ከ{date} ጀምሮ የተመለከቱ ሰዎች",
   "yearInReviewClipsUnavailable": "አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።"
 }

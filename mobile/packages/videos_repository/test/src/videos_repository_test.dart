@@ -6127,19 +6127,56 @@ void main() {
           );
 
           test(
-            'returns nothing for an API-only list when Funnelcake fails',
+            'reports a failed API-only read without asking relays',
             () async {
               final api = availableApi();
               answerApi(api, (_) async => throw Exception('down'));
 
-              final videos = await repositoryWith(
-                api,
-              ).getVideosForList([videoIdFor(1)], apiOnly: true);
-
-              expect(videos, isEmpty);
+              await expectLater(
+                repositoryWith(api).getVideosForList([
+                  videoIdFor(1),
+                ], apiOnly: true),
+                throwsA(isA<VideoApiReadUnavailableException>()),
+              );
               verifyNever(() => mockNostrClient.queryEvents(any()));
             },
           );
+
+          test('keeps a successful empty API-only answer empty', () async {
+            final api = availableApi();
+            answerApi(api, (_) async => []);
+
+            expect(
+              await repositoryWith(api).getVideosForList([
+                videoIdFor(1),
+              ], apiOnly: true),
+              isEmpty,
+            );
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          });
+
+          test('reports an unavailable API-only client', () async {
+            final api = availableApi();
+            when(() => api.isAvailable).thenReturn(false);
+
+            await expectLater(
+              repositoryWith(api).getVideosForList([
+                videoIdFor(1),
+              ], apiOnly: true),
+              throwsA(isA<VideoApiReadUnavailableException>()),
+            );
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          });
+
+          test('reports an absent API-only client', () async {
+            await expectLater(
+              VideosRepository(nostrClient: mockNostrClient).getVideosForList([
+                videoIdFor(1),
+              ], apiOnly: true),
+              throwsA(isA<VideoApiReadUnavailableException>()),
+            );
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          });
 
           test('keeps a relay-only list away from Funnelcake', () async {
             final api = availableApi();

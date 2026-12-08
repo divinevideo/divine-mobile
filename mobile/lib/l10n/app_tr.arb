@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Divine’da yayınla",
   "yearInReviewCommunity": "Döngülerle Divine’ın yılı",
   "yearInReviewPosts": "Paylaştığım videolar",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "{date} tarihinden beri izleyenler",
   "yearInReviewClipsUnavailable": "Bazı videolara ulaşılamadığı için özete eklenmedi."
 }

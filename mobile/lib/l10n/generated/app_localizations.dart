@@ -31058,6 +31058,12 @@ abstract class AppLocalizations {
   /// **'Videos I posted'**
   String get yearInReviewPosts;
 
+  /// Estimated viewer count used on the recap page and exported card. {count} is already formatted for the current locale; the message controls the approximation marker’s position, including for zero.
+  ///
+  /// In en, this message translates to:
+  /// **'≈{count}'**
+  String yearInReviewApproximateValue(String count);
+
   /// Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.
   ///
   /// In en, this message translates to:

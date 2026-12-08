@@ -18486,6 +18486,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get yearInReviewPosts => 'Video tôi đã đăng';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return 'Người đã xem kể từ $date';
   }

@@ -17487,6 +17487,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get yearInReviewPosts => '我发的视频';
 
   @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
   String yearInReviewViewersSince(String date) {
     return '自 $date 起看过的人';
   }

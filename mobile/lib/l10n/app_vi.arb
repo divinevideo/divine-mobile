@@ -8263,6 +8263,7 @@
   "yearInReviewPost": "Đăng lên Divine",
   "yearInReviewCommunity": "Một năm của Divine qua những vòng lặp",
   "yearInReviewPosts": "Video tôi đã đăng",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Người đã xem kể từ {date}",
   "yearInReviewClipsUnavailable": "Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết."
 }

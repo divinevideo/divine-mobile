@@ -7018,6 +7018,7 @@
   "yearInReviewPost": "Publicera på Divine",
   "yearInReviewCommunity": "Divines år i loopar",
   "yearInReviewPosts": "Videor jag la upp",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Personer som tittat sedan {date}",
   "yearInReviewClipsUnavailable": "Några videor var inte tillgängliga och utelämnades ur sammanfattningen."
 }

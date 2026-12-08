@@ -6571,6 +6571,7 @@
   "yearInReviewPost": "Divine에 게시",
   "yearInReviewCommunity": "루프로 돌아보는 Divine의 한 해",
   "yearInReviewPosts": "내가 올린 영상",
+  "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "{date}부터 시청한 사람",
   "yearInReviewClipsUnavailable": "일부 동영상을 사용할 수 없어 결산에서 제외했어요."
 }
