@@ -418,6 +418,27 @@ void main() {
             !relayEstablished,
           );
           verifyNever(() => followRepository.republishContactList());
+          if (!relayEstablished) {
+            ownList.add(
+              Event(
+                  ourPubkey,
+                  10000,
+                  [
+                    ['p', blockedFollow],
+                  ],
+                  '',
+                  createdAt: 6000,
+                )
+                ..id = 'later-remote-mute'
+                ..sig = 'sig',
+            );
+            await pumpEventQueue();
+            container.invalidate(blockedFollowReconcilerProvider);
+            container.read(blockedFollowReconcilerProvider);
+            await pumpEventQueue();
+            expect(blocklistRepository.isBlocked(blockedFollow), isTrue);
+            verifyNever(() => followRepository.republishContactList());
+          }
         },
       );
     }

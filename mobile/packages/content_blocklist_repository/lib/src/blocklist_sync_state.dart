@@ -63,6 +63,15 @@ class BlocklistSyncState {
   /// Exact acknowledged unblock timestamps and future edit ordering floors.
   final Map<String, int> accountedUnblocks = {};
 
+  /// Copies the committed record for one isolated persistence transaction.
+  BlocklistSyncState copy() => BlocklistSyncState()
+    ..remaining = remaining == null ? null : Set.of(remaining!)
+    ..relaySnapshot = relaySnapshot == null ? null : Set.of(relaySnapshot!)
+    ..relayEstablished.addAll(relayEstablished)
+    ..localDecisions.addAll(localDecisions)
+    ..accountedBlocks.addAll(accountedBlocks)
+    ..accountedUnblocks.addAll(accountedUnblocks);
+
   /// Produces one atomic recovery record.
   String encode() => jsonEncode({
     'version': 1,

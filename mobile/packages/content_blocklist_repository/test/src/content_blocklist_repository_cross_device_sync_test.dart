@@ -357,6 +357,280 @@ void main() {
       await repo.syncBlockListsInBackground(mockClient, mockSigner, ourPubkey);
     }
 
+    for (final throws in [false, true]) {
+      test(
+        'failed metadata writes cannot poison the preference hydration cache '
+        '(${throws ? 'exception' : 'refusal'})',
+        () async {
+          final cache = <String, String>{
+            'blocklist_active_pubkey': ourPubkey,
+            'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+            'blocklist_sync_state.$ourPubkey': syncState(
+              local: {targetA: true},
+            ),
+          };
+          final prefs = _MockPrefs();
+          when(
+            () => prefs.getString(any()),
+          ).thenAnswer((call) => cache[call.positionalArguments.single]);
+          when(() => prefs.getBool(any())).thenReturn(true);
+          when(() => prefs.setString(any(), any())).thenAnswer((call) async {
+            final key = call.positionalArguments[0] as String;
+            // SharedPreferences changes its cache before the platform result.
+            cache[key] = call.positionalArguments[1] as String;
+            if (throws) throw StateError('Platform write failed');
+            return false;
+          });
+          final repo = ContentBlocklistRepository(prefs: prefs);
+          addTearDown(repo.dispose);
+          expect(await repo.unblockUser(targetA), isFalse);
+          expect(repo.isBlocked(targetA), isTrue);
+          final recreated = ContentBlocklistRepository(prefs: prefs);
+          addTearDown(recreated.dispose);
+          expect(recreated.isBlocked(targetA), isTrue);
+        },
+      );
+    }
+
+    for (final reverse in [false, true]) {
+      for (final acceptFirst in [false, true]) {
+        for (final acceptSecond in [false, true]) {
+          test(
+            'distinct local holds commit only accepted decisions '
+            '(reverse=$reverse first=$acceptFirst second=$acceptSecond)',
+            () async {
+              final firstTarget = reverse ? targetB : targetA;
+              final secondTarget = reverse ? targetA : targetB;
+              final storage = <String, Object>{
+                'blocklist_active_pubkey': ourPubkey,
+                'blocked_users_list.$ourPubkey': jsonEncode([targetA, targetB]),
+                'blocklist_sync_state.$ourPubkey': syncState(
+                  local: {targetA: true, targetB: true},
+                ),
+              };
+              final firstStarted = Completer<void>();
+              final finishFirst = Completer<bool>();
+              final finishSecond = Completer<bool>();
+              var metadataWrites = 0;
+              final prefs = trackedPrefs(
+                storage,
+                writeString: (key, value) async {
+                  if (key != 'blocklist_sync_state.$ourPubkey') return true;
+                  final order = ++metadataWrites;
+                  if (order == 1) {
+                    firstStarted.complete();
+                    return finishFirst.future;
+                  }
+                  return finishSecond.future;
+                },
+              );
+              final repo = ContentBlocklistRepository(prefs: prefs);
+              addTearDown(repo.dispose);
+              final first = repo.unblockUser(firstTarget);
+              await firstStarted.future;
+              final second = repo.unblockUser(secondTarget);
+              await pumpEventQueue();
+              expect(repo.isBlocked(firstTarget), isFalse);
+              expect(repo.isBlocked(secondTarget), isFalse);
+              expect(
+                metadataWrites,
+                1,
+                reason: 'the later write cannot overtake the earlier write',
+              );
+              // Complete the later operation first; it must still use the
+              // committed result of the earlier operation.
+              finishSecond.complete(acceptSecond);
+              finishFirst.complete(acceptFirst);
+              expect(await first, acceptFirst);
+              expect(await second, acceptSecond);
+              expect(repo.isBlocked(firstTarget), !acceptFirst);
+              expect(repo.isBlocked(secondTarget), !acceptSecond);
+              final restarted = ContentBlocklistRepository(prefs: prefs);
+              addTearDown(restarted.dispose);
+              expect(restarted.isBlocked(firstTarget), !acceptFirst);
+              expect(restarted.isBlocked(secondTarget), !acceptSecond);
+            },
+          );
+        }
+      }
+    }
+
+    for (final acceptFirst in [false, true]) {
+      for (final acceptSecond in [false, true]) {
+        test('overlapping local unblocks retain the latest committed decision '
+            '(first=$acceptFirst second=$acceptSecond)', () async {
+          final storage = <String, Object>{
+            'blocklist_active_pubkey': ourPubkey,
+            'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+            'blocklist_sync_state.$ourPubkey': syncState(
+              local: {targetA: true},
+            ),
+          };
+          final started = Completer<void>();
+          final finish = Completer<bool>();
+          var writes = 0;
+          final prefs = trackedPrefs(
+            storage,
+            writeString: (key, value) async {
+              if (key != 'blocklist_sync_state.$ourPubkey') return true;
+              if (++writes == 1) {
+                started.complete();
+                return finish.future;
+              }
+              return acceptSecond;
+            },
+          );
+          final repo = ContentBlocklistRepository(prefs: prefs);
+          addTearDown(repo.dispose);
+          final first = repo.unblockUser(targetA);
+          await started.future;
+          final second = repo.unblockUser(targetA);
+          finish.complete(acceptFirst);
+          expect(await first, acceptFirst);
+          expect(await second, acceptSecond);
+          final protected = !acceptFirst && !acceptSecond;
+          expect(repo.isBlocked(targetA), protected);
+          final restarted = ContentBlocklistRepository(prefs: prefs);
+          addTearDown(restarted.dispose);
+          expect(restarted.isBlocked(targetA), protected);
+        });
+      }
+    }
+
+    test(
+      'an explicit unblock supersedes hold classification still being written',
+      () async {
+        final storage = <String, Object>{
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'block_list_migrated_to_mute_list.$ourPubkey': true,
+          'block_list_retired.$ourPubkey': true,
+        };
+        final started = Completer<void>();
+        final finish = Completer<void>();
+        final prefs = trackedPrefs(
+          storage,
+          writeString: (key, value) async {
+            if (key == 'blocklist_sync_state.$ourPubkey' &&
+                !started.isCompleted) {
+              started.complete();
+              await finish.future;
+            }
+            return true;
+          },
+        );
+        stubMuteRead(events: [buildOwnMuteList()]);
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await connect(repo);
+        final refreshing = repo.refreshOwnMuteList();
+        await started.future;
+        final unblocking = repo.unblockUser(targetA);
+        expect(repo.isBlocked(targetA), isFalse);
+        finish.complete();
+        expect(await refreshing, isTrue);
+        expect(await unblocking, isTrue);
+        await pumpEventQueue();
+        expect(repo.isBlocked(targetA), isFalse);
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        expect(restarted.isBlocked(targetA), isFalse);
+      },
+    );
+
+    test(
+      'a later remote mute cannot export a local-only hold to publishers',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'blocklist_sync_state.$ourPubkey': syncState(local: {targetA: true}),
+        });
+        stubMuteRead(
+          events: [
+            buildOwnMuteList(pubkeys: [targetA]),
+          ],
+        );
+        final sent = <Event>[];
+        stubSigningAndPublishing(
+          onPublish: (event) async {
+            sent.add(event);
+            return accepted(event);
+          },
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await connect(repo);
+        expect(await repo.refreshOwnMuteList(), isTrue);
+        expect(repo.isBlocked(targetA), isTrue);
+        expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
+        expect(await repo.blockUser(targetB), isTrue);
+        expect(sent.single.tags, [
+          ['p', targetA],
+          ['p', targetB],
+        ], reason: 'ordinary kind10000 writes preserve the remote mute');
+        expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), {targetB});
+      },
+    );
+
+    test(
+      'unblocking a restarted local hold preserves '
+      'its known remote mute intent',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'blocklist_sync_state.$ourPubkey': syncState(
+            snapshot: [targetA],
+            established: [targetA],
+            local: {targetA: true},
+          ),
+        });
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        expect(
+          await repo.unblockUser(targetA),
+          isFalse,
+          reason: 'removing a known remote mute still needs publication',
+        );
+        expect(
+          jsonDecode(prefs.getString('pending_unblocks.$ourPubkey')!) as Map,
+          contains(targetA),
+        );
+        final restarted = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(restarted.dispose);
+        expect(restarted.isBlocked(targetA), isFalse);
+        expect(restarted.isMutedByUs(targetA), isFalse);
+      },
+    );
+
+    test(
+      'a confirmed explicit global block supersedes its local-only hold',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'pending_blocks.$ourPubkey': jsonEncode({targetA: 1000}),
+          'blocklist_sync_state.$ourPubkey': syncState(local: {targetA: true}),
+        });
+        stubMuteRead(
+          events: [
+            buildOwnMuteList(pubkeys: [targetA]),
+          ],
+        );
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), {targetA});
+        await connect(repo);
+        expect(await repo.refreshOwnMuteList(), isTrue);
+        expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), {targetA});
+        final state =
+            jsonDecode(prefs.getString('blocklist_sync_state.$ourPubkey')!)
+                as Map;
+        expect(state['localDecisions'], isNot(contains(targetA)));
+      },
+    );
+
     test(
       'partial migration never imports an accounted entry after restart',
       () async {

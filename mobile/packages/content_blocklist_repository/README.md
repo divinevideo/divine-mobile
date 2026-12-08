@@ -20,6 +20,11 @@ refused completion-marker writes, and interrupted journal cleanup to recover
 without re-importing already accounted entries. New edits advance beyond persisted
 acknowledgment timestamps even when the device clock has not advanced.
 
+Recovery mutations copy the last committed record inside the local persistence
+queue and replace it only after a successful write. A refused local unblock
+cannot enter a later operation's metadata snapshot. A remote mute of a local-only
+hold remains on kind 10000, but never authorizes follow or comment-list changes.
+
 Unknown or malformed recovery records withhold destructive reconciliation and
 publication. Refused recovery writes retain pending intents. Normal sign-out and
 account switching preserve each account's local holds; explicit deletion of an

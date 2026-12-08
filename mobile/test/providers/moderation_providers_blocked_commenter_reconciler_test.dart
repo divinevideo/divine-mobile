@@ -405,6 +405,24 @@ void main() {
             expect(all, hasLength(1));
             expectUpdate(all.single, remove: {harasser});
           } else {
+            ownList.add(
+              Event(
+                  ourPubkey,
+                  10000,
+                  [
+                    ['p', harasser],
+                  ],
+                  '',
+                  createdAt: 6000,
+                )
+                ..id = 'later-remote-mute'
+                ..sig = 'sig',
+            );
+            await pumpEventQueue();
+            container.invalidate(blockedCommenterReconcilerProvider);
+            container.read(blockedCommenterReconcilerProvider);
+            await pumpEventQueue();
+            expect(blocklistRepository.isBlocked(harasser), isTrue);
             verifyNever(
               () => moderationRepository.updateAutoHiddenAuthors(
                 add: any(named: 'add'),
