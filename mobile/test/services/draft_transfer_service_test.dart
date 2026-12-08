@@ -25,6 +25,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -39,6 +40,19 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
 class _MockDio extends Mock implements Dio {}
+
+/// A verifier that reports [statusOf] each file.
+class _FakeVerifier extends Fake implements ClipProvenanceVerifier {
+  _FakeVerifier(this.statusOf);
+
+  final ClipProvenanceStatus Function(String path) statusOf;
+
+  @override
+  Future<ClipProvenanceResult> verify(
+    String filePath, {
+    bool unsettledSignerIsUnavailable = false,
+  }) async => ClipProvenanceResult(statusOf(filePath));
+}
 
 const _sender =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -736,6 +750,14 @@ void main() {
       });
 
       group('keeps no record of what a video was edited from', () {
+        // Every file passes, so only the edit-source rules are in play.
+        setUp(() {
+          transfer = DraftTransferService(
+            documentsPath: directory.path,
+            verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+        });
+
         /// [manifest] and [media] with one more video, the one an edit
         /// claims to come from, and that video's media reference.
         ({Map<String, dynamic> manifest, Uint8List media, String reference})
@@ -825,6 +847,104 @@ void main() {
             throwsFormatException,
           );
           expect(await recipientStorage.getDraftCount(), 0);
+        });
+      });
+
+      group('keeps a file the editor could swap in only with its own '
+          'credentials', () {
+        const swapBytes = [8, 8, 8];
+
+        /// A bundle whose first clip can swap in one more video, the other
+        /// direction of a reversed clip.
+        Future<Uint8List> withSwapFile() async {
+          final (:manifest, :media) = await exported();
+          final files = manifest['files'] as List;
+          files.add({'extension': '.mp4', 'size': swapBytes.length});
+          firstClip(manifest)['forwardVideoPath'] = '@${files.length - 1}';
+          return pack(manifest, [...media, ...swapBytes]);
+        }
+
+        Future<DivineVideoClip> importWith(
+          Uint8List bundle, {
+          ClipProvenanceVerifier? verifier,
+        }) async {
+          final draft =
+              await DraftTransferService(
+                documentsPath: directory.path,
+                verifier: verifier,
+              ).importDraft(
+                messageId: '6' * 64,
+                senderPubkey: _sender,
+                storage: recipientStorage,
+                download: () async => bundle,
+                stillWanted: () => true,
+              );
+          return draft.clips.first;
+        }
+
+        bool restoredSwapFile() => directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .any((file) => listEquals(file.readAsBytesSync(), swapBytes));
+
+        test('keeps one that carries valid credentials', () async {
+          final clip = await importWith(
+            await withSwapFile(),
+            verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+
+          expect(clip.forwardVideoPath, isNotNull);
+          expect(
+            File(clip.forwardVideoPath!).readAsBytesSync(),
+            swapBytes,
+          );
+        });
+
+        test('drops one without them and deletes its file', () async {
+          final clip = await importWith(
+            await withSwapFile(),
+            verifier: _FakeVerifier(
+              (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                  ? ClipProvenanceStatus.noCredentials
+                  : ClipProvenanceStatus.verified,
+            ),
+          );
+
+          expect(clip.forwardVideoPath, isNull);
+          expect(clip.hasResolvableVideoFile, isTrue);
+          expect(restoredSwapFile(), isFalse);
+          expect(await recipientStorage.getDraftCount(), 1);
+        });
+
+        test('drops one whose credentials cannot be checked', () async {
+          final clip = await importWith(
+            await withSwapFile(),
+            verifier: _FakeVerifier((_) => ClipProvenanceStatus.unavailable),
+          );
+
+          expect(clip.forwardVideoPath, isNull);
+          expect(restoredSwapFile(), isFalse);
+        });
+
+        test('keeps none where this platform cannot check', () async {
+          final clip = await importWith(await withSwapFile());
+
+          expect(clip.forwardVideoPath, isNull);
+          expect(restoredSwapFile(), isFalse);
+        });
+
+        test('keeps the file when the clip plays it too', () async {
+          final (:manifest, :media) = await exported();
+          final clipJson = firstClip(manifest);
+          clipJson['forwardVideoPath'] = clipJson['filePath'];
+
+          final clip = await importWith(
+            pack(manifest, media),
+            verifier: _FakeVerifier((_) => ClipProvenanceStatus.noCredentials),
+          );
+
+          expect(clip.forwardVideoPath, isNull);
+          expect(clip.hasResolvableVideoFile, isTrue);
         });
       });
 

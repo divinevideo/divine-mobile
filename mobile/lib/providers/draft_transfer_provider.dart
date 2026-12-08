@@ -2,6 +2,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/clip_provenance_providers.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -21,6 +22,9 @@ final draftTransferServiceProvider = Provider<DraftTransferService>((ref) {
   final binding = ref.read(c2paCreatorBindingFactoryProvider);
   return DraftTransferService(
     documentsPath: ref.watch(documentsPathProvider),
+    verifier: ClipProvenanceVerifier.isSupportedPlatform
+        ? ref.watch(clipProvenanceVerifierProvider)
+        : null,
     signOwnClips: canSign
         ? (clips, senderPubkey) =>
               NativeProofModeService.withCreatorBindingFactory(

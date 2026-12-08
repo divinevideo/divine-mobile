@@ -15,6 +15,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/utils/clip_swap_files.dart';
@@ -34,8 +35,13 @@ class DraftTransferService {
   /// [signOwnClips] and [signEditSteps] sign a draft before it is sent (see
   /// [signForTransfer]), binding each file to the sender's account only;
   /// leave them out where this device or build cannot sign.
+  ///
+  /// [verifier] checks the files a received draft's editor could swap in as
+  /// a clip's video (see [importDraft]); leave it out where this platform
+  /// cannot read C2PA, which keeps none of them.
   DraftTransferService({
     required this.documentsPath,
+    ClipProvenanceVerifier? verifier,
     Future<Set<String>> Function(
       List<DivineVideoClip> clips,
       String senderPubkey,
@@ -43,10 +49,12 @@ class DraftTransferService {
     signOwnClips,
     Future<Set<String>> Function(List<C2paEditStep> steps, String senderPubkey)?
     signEditSteps,
-  }) : _signOwnClips = signOwnClips,
+  }) : _verifier = verifier,
+       _signOwnClips = signOwnClips,
        _signEditSteps = signEditSteps;
 
   final String documentsPath;
+  final ClipProvenanceVerifier? _verifier;
   final Future<Set<String>> Function(
     List<DivineVideoClip> clips,
     String senderPubkey,
@@ -279,6 +287,11 @@ class DraftTransferService {
 
   /// Downloads only on request. Reopening the same message returns the
   /// recipient's existing copy, including any edits made since importing.
+  ///
+  /// A received clip counts as footage of its own file. A file its editor
+  /// could swap in as the clip's video (see [ClipSwapFile]) is kept only
+  /// when it carries valid credentials of its own, as for a restored library
+  /// backup; otherwise the edit stays and only undoing it is lost.
   Future<DivineVideoDraft> importDraft({
     required String messageId,
     required String senderPubkey,
@@ -417,15 +430,16 @@ class DraftTransferService {
           Uint8List.sublistView(bundle, entry.start, entry.end),
         );
       }
+      final kept = await _withoutUnprovenSwaps(restored, written: written);
       final now = DateTime.now().toIso8601String();
       final draft = DivineVideoDraft.fromJson({
-        ...restored,
+        ...kept,
         'id': id,
         'createdAt': now,
         'lastModified': now,
         'publishStatus': PublishStatus.draft.name,
         'clipSourceCredits': _creditSender(
-          ClipSourceCredit.listFromJson(restored['clipSourceCredits']),
+          ClipSourceCredit.listFromJson(kept['clipSourceCredits']),
           senderPubkey,
         ),
       }, documentsPath);
@@ -450,6 +464,59 @@ class DraftTransferService {
       rethrow;
     }
   }
+
+  /// [project] without the files the editor could swap in that carry no
+  /// valid credentials of their own (see [withoutSwapFiles]), or that are
+  /// not among the [written] files of this import. Each of those it wrote
+  /// that nothing else in [project] names is deleted.
+  Future<Map<String, dynamic>> _withoutUnprovenSwaps(
+    Map<String, dynamic> project, {
+    required List<File> written,
+  }) async {
+    final ownFiles = {for (final file in written) file.path: file};
+    final refused = <String>{};
+    for (final name in swapFileNamesIn(project)) {
+      final file = ownFiles[p.join(documentsPath, name)];
+      if (file == null || !await _hasOwnCredentials(file)) refused.add(name);
+    }
+    if (refused.isEmpty) return project;
+    Log.info(
+      'Leaving out ${refused.length} files a received draft could swap in, '
+      'which carry no valid credentials',
+      name: 'DraftTransferService',
+      category: LogCategory.video,
+    );
+    final kept =
+        withoutSwapFiles(project, (name) => !refused.contains(name))!
+            as Map<String, dynamic>;
+    await _deleteFiles([
+      for (final name in refused)
+        if (ownFiles[p.join(documentsPath, name)] case final file?
+            when !_mentions(kept, name))
+          file,
+    ]);
+    return kept;
+  }
+
+  /// Whether the received [file] carries valid credentials. None does where
+  /// this platform cannot check, or when the check cannot run.
+  Future<bool> _hasOwnCredentials(File file) async {
+    final verifier = _verifier;
+    if (verifier == null) return false;
+    final result = await verifier.verify(file.path);
+    return result.status == ClipProvenanceStatus.verified;
+  }
+
+  /// Whether any string in [json] names [name]. A received file's name
+  /// carries the import's nonce, so it matches no other text.
+  static bool _mentions(Object? json, String name) => switch (json) {
+    final String value => value.contains(name),
+    final Map<Object?, Object?> map => map.values.any(
+      (value) => _mentions(value, name),
+    ),
+    final List<Object?> list => list.any((value) => _mentions(value, name)),
+    _ => false,
+  };
 
   static const _projectKeys = {
     'clips',
