@@ -828,6 +828,40 @@ void main() {
       expect(proofData!.hasCreatorIdentityMetadata, isFalse);
     });
 
+    test(
+      'binds through the factory a caller pinned, not the live one',
+      () async {
+        const pinnedBinding = NostrCreatorBindingAssertion(
+          assertionLabel: NostrCreatorBindingService.assertionLabel,
+          payloadJson: '{"pubkey":"pinned"}',
+          signature: 'pinned-signature',
+          pubkey: 'pinned',
+        );
+        final pinnedPaths = <String>[];
+
+        await NativeProofModeService.withCreatorBindingFactory((path) async {
+          pinnedPaths.add(path);
+          return pinnedBinding;
+        }, () => NativeProofModeService.proofFile(video));
+
+        expect(pinnedPaths, equals([video.path]));
+        expect(boundPaths, isEmpty);
+        expect(c2paService.signedCreatorBinding, same(pinnedBinding));
+      },
+    );
+
+    test('binds through the live factory again once the pin ends', () async {
+      await NativeProofModeService.withCreatorBindingFactory(
+        (path) async => null,
+        () async {},
+      );
+
+      await NativeProofModeService.proofFile(video);
+
+      expect(boundPaths, equals([video.path]));
+      expect(c2paService.signedCreatorBinding, same(accountBinding));
+    });
+
     test('signs with the binding the caller passes instead', () async {
       final proofData = await NativeProofModeService.proofFile(
         video,

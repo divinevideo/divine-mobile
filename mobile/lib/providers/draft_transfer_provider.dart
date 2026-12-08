@@ -1,6 +1,7 @@
 // ABOUTME: Shares one project importer so repeat taps cannot race a save.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/documents_path_provider.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -14,9 +15,23 @@ final draftTransferServiceProvider = Provider<DraftTransferService>((ref) {
       ClipProvenanceVerifier.isSupportedPlatform &&
       C2paSigningService.isSigningConfigured &&
       C2paSigningService.hasSigningToken;
+  // Signing outlasts the share sheet, so an account switch can land while it
+  // runs. Every file is bound through this container's account, which is the
+  // sender's, never through whichever account is live by then.
+  final binding = ref.read(c2paCreatorBindingFactoryProvider);
   return DraftTransferService(
     documentsPath: ref.watch(documentsPathProvider),
-    signOwnClips: canSign ? NativeProofModeService.signOwnClips : null,
-    signEditSteps: canSign ? NativeProofModeService.signEditSteps : null,
+    signOwnClips: canSign
+        ? (clips) => NativeProofModeService.withCreatorBindingFactory(
+            binding.create,
+            () => NativeProofModeService.signOwnClips(clips),
+          )
+        : null,
+    signEditSteps: canSign
+        ? (steps) => NativeProofModeService.withCreatorBindingFactory(
+            binding.create,
+            () => NativeProofModeService.signEditSteps(steps),
+          )
+        : null,
   );
 });

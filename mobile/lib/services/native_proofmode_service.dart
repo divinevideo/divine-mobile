@@ -1,6 +1,7 @@
 // ABOUTME: Flutter platform channel for native ProofMode library integration
 // ABOUTME: Bridges Dart to native Android/iOS libProofMode implementations
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -48,6 +49,27 @@ class NativeProofModeService {
   /// without a binding.
   static Future<NostrCreatorBindingAssertion?> Function(String filePath)?
   creatorBindingFactory;
+
+  /// Runs [body] with every file it signs bound through [factory] instead
+  /// of [creatorBindingFactory], which resolves whichever account is live.
+  ///
+  /// Late signing of one account's files can outlast an account switch, so a
+  /// caller that signs on behalf of a particular account pins that account's
+  /// binding here rather than letting a later file name the incoming one.
+  static Future<T> withCreatorBindingFactory<T>(
+    Future<NostrCreatorBindingAssertion?> Function(String filePath) factory,
+    Future<T> Function() body,
+  ) => runZoned(body, zoneValues: {_pinnedBindingFactoryKey: factory});
+
+  static final Object _pinnedBindingFactoryKey = Object();
+
+  /// The binding factory for the current signing: the one pinned by
+  /// [withCreatorBindingFactory], or else [creatorBindingFactory].
+  static Future<NostrCreatorBindingAssertion?> Function(String filePath)?
+  get _activeBindingFactory =>
+      Zone.current[_pinnedBindingFactoryKey]
+          as Future<NostrCreatorBindingAssertion?> Function(String)? ??
+      creatorBindingFactory;
 
   /// Looks up the hashes the camera wrote the signed-in account's own
   /// recordings with, by file name, for [signOwnRecordings].
@@ -219,7 +241,7 @@ class NativeProofModeService {
           creatorBindingAssertion ??
           (derivedFrom?.isEmpty ?? false
               ? null
-              : await creatorBindingFactory?.call(videoFile.path));
+              : await _activeBindingFactory?.call(videoFile.path));
 
       // Replaces videoFile's bytes in place — deliberately, so the ProofMode
       // hash below covers the credentialed media.
