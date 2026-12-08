@@ -140,9 +140,14 @@ def zapstore_has(zapstore, version, *, exact_confirmed=True):
     return observed > target or (exact_confirmed and observed == target)
 
 
+def _upload_confirmed(operation):
+    """Only a finished signing job proves zsp uploaded the APK after its event."""
+    return operation.get("status") == "done" and operation.get("job_status") == "finished"
+
+
 def _catch_up_available(zapstore, version, operation):
     return zapstore_has(zapstore, version,
-                        exact_confirmed=operation is None or operation.get("status") == "done")
+                        exact_confirmed=operation is None or _upload_confirmed(operation))
 
 
 def _newer(build, version):
@@ -361,7 +366,9 @@ def reconcile_catch_up(key, operation, state, snapshot):
     has = zapstore_has(zapstore, action["version"])
     if operation.get("status") == "done":
         # Confirmed once; a relay that later lacks it needs a person, who can
-        # acknowledge the hold to sign it again under the attempt cap.
+        # acknowledge the hold to sign it again under the attempt cap. When a
+        # newer release superseded a failed upload, only a newer one counts.
+        has = _catch_up_available(zapstore, action["version"], operation)
         holds = state.setdefault("holds", {})
         if has is False:
             holds.setdefault(CATCH_UP, key)

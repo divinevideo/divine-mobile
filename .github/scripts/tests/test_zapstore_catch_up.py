@@ -265,6 +265,28 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertEqual(state["operations"][KEY]["status"], "done")
         self.assertEqual(catch_ups(plan_tick(snap, state, LEVELS)), [])
 
+    def test_failed_upload_held_when_the_superseding_release_leaves_the_relay(self):
+        from release_train.android_distribution import lag_alerts
+        state = self.dispatched()
+        snap = behind_snapshot()
+        snap["direct"]["zapstore"]["version"] = "1.0.30"
+        snap["cm"] = [self.job("failed")]
+        reconcile_operations(state, snap)
+        self.assertEqual(state["operations"][KEY]["status"], "done")
+
+        # Only the failed upload's own event remains: it proves no download.
+        only_failed = behind_snapshot()
+        only_failed["direct"]["zapstore"].update(version="1.0.29", has={"1.0.29": True})
+        only_failed["cm"] = [self.job("failed")]
+        reconcile_operations(state, only_failed)
+        self.assertEqual(state.get("holds"), {"zapstore-catch-up": KEY})
+        plan = plan_tick(only_failed, state, LEVELS)
+        self.assertEqual(catch_ups(plan), [])
+        self.assertTrue(any("acknowledge " + KEY in e for e in plan["errors"]), plan["errors"])
+        only_failed["direct"]["github"]["published_at"] = only_failed["now"] - 48 * 3600
+        self.assertTrue(any("Zapstore availability for 1.0.29" in a
+                            for a in lag_alerts(only_failed, state)))
+
     def test_completed_catch_up_stays_done_and_holds_when_relay_later_omits_version(self):
         state = self.dispatched()
         done_snap = behind_snapshot()
