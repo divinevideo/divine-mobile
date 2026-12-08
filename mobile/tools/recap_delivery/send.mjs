@@ -6,6 +6,8 @@ import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { nip19, SimplePool } from 'nostr-tools';
 import { BunkerSigner, parseBunkerInput } from 'nostr-tools/nip46';
+import { Relay } from 'nostr-tools/relay';
+import { normalizeURL } from 'nostr-tools/utils';
 import { deliver, deliveryAdapters, prepareDelivery, recapDigest } from './delivery.mjs';
 
 const maxBytes = 100 * 1024 * 1024;
@@ -19,6 +21,21 @@ const usage = [
   'Without --deliver the script validates the MP4 and recipients locally.',
   'Delivery credentials come from the configured secret environment.',
 ].join('\n');
+
+// SimplePool builds relays that print NOTICE text with the URL. Install a
+// quiet relay for each signer relay before the pool would create one.
+class QuietPool extends SimplePool {
+  async ensureRelay(url, params) {
+    const key = normalizeURL(url);
+    if (!this.relays.has(key)) {
+      const relay = new Relay(key);
+      relay.onnotice = () => {};
+      if (params?.connectionTimeout) relay.connectionTimeout = params.connectionTimeout;
+      this.relays.set(key, relay);
+    }
+    return super.ensureRelay(url, params);
+  }
+}
 
 function publicKey(value) {
   if (hexKey.test(value)) return value;
@@ -142,7 +159,7 @@ async function main() {
     }
     pointer = await parseBunkerInput(bunker);
     if (!pointer) throw Error('The Divine HQ remote signer configuration is invalid.');
-    pool = new SimplePool();
+    pool = new QuietPool();
     remote = new BunkerSigner(Buffer.from(clientKey, 'hex'), pointer, {
       pool,
       // The signer must be pre-authorized. Without this callback the library
