@@ -138,7 +138,7 @@ void main() {
   PushNotificationService buildService({
     String? token = testToken,
     bool includeDeviceMetadata = true,
-    bool supportsYearInReview = false,
+    bool Function()? readSupportsYearInReview,
     Future<String?> Function()? getToken,
     FutureOr<bool> Function()? isCurrent,
     int Function()? timeZoneOffsetMinutes,
@@ -162,7 +162,7 @@ void main() {
             )
           : null,
       isCurrent: isCurrent,
-      supportsYearInReview: supportsYearInReview,
+      readSupportsYearInReview: readSupportsYearInReview,
       timeZoneIdentifier: timeZoneIdentifier ?? () async => null,
       timeZoneOffsetMinutes:
           timeZoneOffsetMinutes ?? () => testTimeZoneOffsetMinutes,
@@ -228,26 +228,42 @@ void main() {
 
   group(PushNotificationService, () {
     group('register', () {
-      test('advertises recap delivery when the build supports it', () async {
-        stubSignAndPublish(
-          PushNotificationService.pushRegistrationKind,
-          [_FakeEvent()],
-          [acceptedOutcome],
-        );
-        final service = buildService(supportsYearInReview: true);
-        addTearDown(service.dispose);
-        await service.register(testPubkey);
-        final plaintext =
-            verify(
-                  () => mockNostrSigner.nip44Encrypt(
-                    testEnvironment.pushServicePubkey,
-                    captureAny(),
-                  ),
-                ).captured.single
-                as String;
-        final registration = jsonDecode(plaintext) as Map<String, dynamic>;
-        expect(registration['campaignTargetTypes'], contains('year_in_review'));
-      });
+      test(
+        'advertises the current recap capability on each registration',
+        () async {
+          stubSignAndPublish(
+            PushNotificationService.pushRegistrationKind,
+            [_FakeEvent(), _FakeEvent()],
+            [acceptedOutcome, acceptedOutcome],
+          );
+          var supportsRecap = true;
+          final service = buildService(
+            readSupportsYearInReview: () => supportsRecap,
+          );
+          addTearDown(service.dispose);
+          await service.register(testPubkey);
+          supportsRecap = false;
+          await service.register(testPubkey);
+          final payloads =
+              verify(
+                () => mockNostrSigner.nip44Encrypt(
+                  testEnvironment.pushServicePubkey,
+                  captureAny(),
+                ),
+              ).captured.map(
+                (value) => jsonDecode(value as String) as Map<String, dynamic>,
+              );
+          expect(payloads, hasLength(2));
+          expect(
+            payloads.first['campaignTargetTypes'],
+            contains('year_in_review'),
+          );
+          expect(
+            payloads.last['campaignTargetTypes'],
+            isNot(contains('year_in_review')),
+          );
+        },
+      );
 
       test('encrypts token JSON and publishes kind 3079 event to environment relay with OK timeout', () async {
         when(
