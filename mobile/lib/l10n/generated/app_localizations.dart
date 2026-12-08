@@ -25744,7 +25744,7 @@ abstract class AppLocalizations {
   /// **'Free space'**
   String get settingsStorageFreeLegend;
 
-  /// Name of the action that clears the cache and leftover files. Shown on the button while nothing is measured yet, and in settings search.
+  /// Name of the action that clears the cache and leftover files. Shown on the button while nothing is measured yet or there is nothing to free, and in settings search.
   ///
   /// In en, this message translates to:
   /// **'Free up space'**
