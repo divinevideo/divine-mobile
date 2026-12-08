@@ -9,7 +9,9 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
 import 'package:media_cache/media_cache.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Nip19;
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/features/year_in_review/year_in_review_publish_format.dart';
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
@@ -30,22 +32,26 @@ void main() {
     YearInReviewRenderRequest request(
       List<YearInReviewRenderClip> clips, {
       bool includeStats = true,
-      String rankingLabel = 'Top 10 by likes',
+      String creatorIdentifier = '@jamierivers',
+      String rankingLabel = 'My 10 most-liked videos',
       String clipsUnavailableLabel =
           'Some videos were unavailable and left out.',
       void Function(int)? onOmittedClips,
     }) {
       return YearInReviewRenderRequest(
-        title: 'Your 2026 in Loops',
-        endTitle: '2016 called. The loops are back.',
+        title: '2026 in Loops',
+        endTitle: 'See you in the next loop.',
         creatorName: 'Jamie Rivers',
-        creatorIdentifier: '@jamierivers',
+        creatorIdentifier: creatorIdentifier,
         rankingLabel: rankingLabel,
         clipsUnavailableLabel: clipsUnavailableLabel,
         stats: includeStats
             ? const [
-                YearInReviewRenderStat(value: '24', label: 'Divines posted'),
-                YearInReviewRenderStat(value: '3,810', label: 'Unique viewers'),
+                YearInReviewRenderStat(value: '24', label: 'Videos I posted'),
+                YearInReviewRenderStat(
+                  value: '3,810',
+                  label: 'People who watched',
+                ),
                 YearInReviewRenderStat(
                   value: '286',
                   label: 'Comments received',
@@ -184,7 +190,7 @@ void main() {
       },
     );
 
-    test('draws per-video metrics beneath the countdown header', () async {
+    test('keeps the countdown and metrics in a compact footer', () async {
       await renderer.render(
         request([
           YearInReviewRenderClip(
@@ -200,10 +206,73 @@ void main() {
         ]),
       );
       final overlay = editor.tasks.single.imageLayers!.single;
-      expect(overlay.size, const Size(624, 216));
+      expect(overlay.offset!.dy, greaterThan(1000));
+      expect(overlay.size!.height, lessThanOrEqualTo(80));
       expect(overlay.startTime, const Duration(seconds: 15));
       expect(overlay.endTime, const Duration(seconds: 21));
     });
+
+    test(
+      'fits square and wide clips over a muted moving blurred fill',
+      () async {
+        editor.sourceSizes.addAll({
+          'source_0.mp4': const Size(640, 640),
+          'source_1.mp4': const Size(1920, 1080),
+        });
+        await renderer.render(request([clip(3), clip(2), clip(1)]));
+        final task = editor.tasks.single;
+        final layers = task.composition!.layers;
+        expect(layers, hasLength(2));
+        final fill = layers.first;
+        final foreground = layers.last;
+        expect(foreground.transform!.fit, SegmentFit.contain);
+        expect(fill.transform!.fit, SegmentFit.cover);
+        expect(fill.clips, hasLength(2));
+        final masks = task.imageLayers!.where((layer) => layer.censor != null);
+        expect(masks, hasLength(2));
+        for (final (index, mask) in masks.indexed) {
+          final clip = foreground.clips[index + 1];
+          expect(fill.clips[index].video, clip.video);
+          expect(fill.clips[index].timelineStart, clip.timelineStart);
+          expect(fill.clips[index].endTime, clip.endTime);
+          expect(fill.clips[index].volume, 0);
+          expect(mask.startTime, clip.timelineStart);
+          expect(mask.endTime, clip.timelineStart! + clip.endTime!);
+          expect(mask.censor!.type, LayerCensorType.blur);
+          final pixels = img.decodePng(mask.image.byteArray!)!;
+          final top = index == 0 ? 280 : 437;
+          expect(pixels.getPixel(360, top - 1).a, 255);
+          expect(pixels.getPixel(360, top + 1).a, 0);
+          expect(pixels.getPixel(360, 1279 - top + 1).a, 255);
+          expect(pixels.getPixel(360, 1279 - top - 1).a, 0);
+        }
+      },
+    );
+
+    test(
+      'retains Nostr references for publishing and omits them from frames',
+      () async {
+        const id =
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+        final ref = 'nostr:${Nip19.encodeNoteId(id)}';
+        final npub = Nip19.encodePubKey(id);
+        final credits = [ref, id];
+        final render = await renderer.render(
+          request([
+            clip(1, includeAudio: true, soundCredits: credits),
+          ], creatorIdentifier: npub),
+        );
+        expect(render.soundCredits, credits);
+        expect(editor.tasks.single.imageLayers, hasLength(1));
+        final cover = editor.cards.first.frames.first.image.byteArray!;
+        final noIdentifier = await coverOf(
+          request([clip(1)], creatorIdentifier: ''),
+        );
+        expect(cover, orderedEquals(noIdentifier));
+        final named = await coverOf(request([clip(1)]));
+        expect(named, isNot(orderedEquals(noIdentifier)));
+      },
+    );
 
     test('bakes retained source credits into the shared video', () async {
       await renderer.render(
@@ -301,7 +370,7 @@ void main() {
           ..metadataFailure = editor.metadataFailure;
         ProVideoEditor.instance = secondEditor;
         await renderer.render(
-          request(rankedClips, rankingLabel: 'Top 4 by likes'),
+          request(rankedClips, rankingLabel: 'My 4 most-liked videos'),
         );
         expect(
           secondEditor.cards.first.frames.first.image.byteArray,
@@ -414,7 +483,7 @@ void main() {
 
         final first = await coverOf(request(complete));
         final second = await coverOf(
-          request(complete, rankingLabel: 'Top 2 by likes'),
+          request(complete, rankingLabel: 'My 2 most-liked videos'),
         );
 
         expect(second, isNot(orderedEquals(first)));
@@ -544,6 +613,7 @@ class _RecordingEditor extends ProVideoEditor {
   final cancelled = Completer<void>();
   bool holdRender = false;
   Duration sourceDuration = const Duration(seconds: 6);
+  final sourceSizes = <String, Size>{};
   int soundtrackBytes = 0;
   ({String file, String code})? metadataFailure;
 
@@ -568,7 +638,7 @@ class _RecordingEditor extends ProVideoEditor {
       },
       extension: 'mp4',
       fileSize: 1,
-      resolution: const Size(720, 1280),
+      resolution: sourceSizes[name] ?? const Size(720, 1280),
       rotation: 0,
       bitrate: 1,
     );
@@ -595,7 +665,7 @@ class _RecordingEditor extends ProVideoEditor {
     if (renderData.audioTracks case [final track]) {
       soundtrackBytes = await File(track.path).length();
     }
-    final segments = renderData.composition!.layers.single.clips;
+    final segments = renderData.composition!.layers.last.clips;
     for (final segment in segments.skip(1).take(segments.length - 2)) {
       sourceContents.add(await File(segment.video.file!.path).readAsString());
     }
