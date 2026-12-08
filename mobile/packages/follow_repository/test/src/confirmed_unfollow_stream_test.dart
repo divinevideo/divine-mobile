@@ -245,6 +245,16 @@ void main() {
       await repository.initialize();
       await pumpEventQueue();
 
+      // The read was made: the cached list, not a missing answer, is what
+      // keeps the list unsettled.
+      verify(
+        () => nostrClient.readEvents(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).called(1);
       expect(repository.followingPubkeys, [creatorPubkey]);
       expect(repository.isFollowingSettledByRelay, isFalse);
     });
@@ -476,6 +486,26 @@ void main() {
       blockedPubkeys.clear();
 
       expect(repository.followingPubkeys, [creatorPubkey]);
+      expect(repository.isFollowingSettledByRelay, isTrue);
+    });
+
+    test('a blocked account the relay copy still lists does not keep the '
+        'list unsettled', () async {
+      final event = ownContactList(createdAt: 2000000000, id: 'a' * 64);
+      SharedPreferences.setMockInitialValues({
+        FollowingCacheRecord.storageKey(ownerPubkey): FollowingCacheRecord(
+          pubkeys: const [],
+          createdAt: event.createdAt,
+          eventId: event.id,
+        ).encode(),
+      });
+      await repository.initialize();
+      contactListEvents.add(event);
+      expect(repository.isFollowingSettledByRelay, isFalse);
+
+      blockedPubkeys.add(creatorPubkey);
+
+      expect(repository.followingPubkeys, isEmpty);
       expect(repository.isFollowingSettledByRelay, isTrue);
     });
 
