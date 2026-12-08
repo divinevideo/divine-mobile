@@ -187,9 +187,9 @@ class _CheckLibraryTile extends StatelessWidget {
 /// the library lost track of them. Shown only when there are some.
 ///
 /// "Free up space" leaves them alone: they are original footage, and
-/// Developer Options → Clip recovery can bring most of them back, so deleting
-/// them is permanent in a way the routine clear is not, and the confirmation
-/// says so.
+/// Developer Options → Clip recovery can restore the takes among them, so
+/// deleting them is permanent in a way the routine clear is not, and the
+/// confirmation says so.
 class _UnclaimedRecordingsTile extends StatelessWidget {
   const _UnclaimedRecordingsTile();
 

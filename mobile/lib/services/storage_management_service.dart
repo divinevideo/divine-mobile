@@ -113,9 +113,10 @@ class CacheUsage extends Equatable {
 /// orphaned figures are media files nothing points at any more, which the
 /// Storage screen can remove (#7641). Camera recordings nothing points at are
 /// counted apart, as unclaimed recordings: they are the user's own footage,
-/// and Developer Options → Clip recovery can bring most of them back, so they
-/// are never removed alongside the orphans. Together the three add up to everything under the directory
-/// except the regenerable caches [CacheUsage] already covers.
+/// and Developer Options → Clip recovery can rebuild rows for the takes among
+/// them, so they are never removed alongside the orphans. Together the three
+/// add up to everything under the directory except the regenerable caches
+/// [CacheUsage] already covers.
 class DocumentsUsage extends Equatable {
   /// Creates a documents usage breakdown.
   const DocumentsUsage({
@@ -240,7 +241,7 @@ bool _isCameraRecording(String fileName) =>
 /// so a render still being written is safe even though its row does not
 /// exist yet. Camera recordings nothing references are left out: only
 /// [removeUnclaimedRecordings] deletes them, because they are original
-/// footage and Clip recovery can restore most of them to the library.
+/// footage and Clip recovery can restore the takes among them to the library.
 ///
 /// `docs/STORAGE_MANAGEMENT.md` lists every Storage action with what it
 /// removes and what it leaves alone.
