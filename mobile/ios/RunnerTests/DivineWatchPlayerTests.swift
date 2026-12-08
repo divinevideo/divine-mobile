@@ -167,9 +167,10 @@ private final class WatchPlayerClipWriter: @unchecked Sendable {
   private var frame = 0
   private let frameCount = 15
 
-  /// A write that stops making progress fails with its diagnostic instead of
-  /// holding the test run until the CI job's own limit. Far above any
-  /// encoder backpressure seen so far, so it does not grade encoder speed.
+  /// A write still unfinished this long after it started fails with its
+  /// diagnostic instead of holding the test run until the CI job's own limit.
+  /// Far above any encoder backpressure seen so far, so it does not grade
+  /// encoder speed.
   private static let stallLimit: DispatchTimeInterval = .seconds(120)
 
   init(url: URL, width: Int, height: Int, squarePixelAspect: Bool) throws {
@@ -219,7 +220,7 @@ private final class WatchPlayerClipWriter: @unchecked Sendable {
         }
         self.writer.startSession(atSourceTime: .zero)
         self.queue.asyncAfter(deadline: .now() + Self.stallLimit) { [weak self] in
-          self?.fail("Writer made no progress before the watchdog")
+          self?.fail("Writer did not finish before the watchdog")
         }
         self.input.requestMediaDataWhenReady(on: self.queue) { [weak self] in self?.appendReadyFrames() }
       }
