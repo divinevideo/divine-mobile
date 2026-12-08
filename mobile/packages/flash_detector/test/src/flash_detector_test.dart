@@ -162,8 +162,9 @@ void main() {
       });
 
       test('leaves the same area alone when it is spread too thin', () {
-        // Four 7 x 7 patches, one in each corner, 16 spots each, but no
-        // field reaches more than one of them.
+        // Four 7 x 7 patches, one in each corner, 16 spots each. A field
+        // reaching both top patches takes only part of each, so no field
+        // holds more than 16 of their spots.
         final result = _check(60, (f, x, y) {
           final nearX = x < 7 || x >= 25;
           final nearY = y < 7 || y >= 49;
