@@ -59,7 +59,7 @@ void main() {
       );
       expect(
         restrictLensSwitching,
-        isNot(contains('device.setPrimaryConstituentDeviceSwitchingBehavior(')),
+        isNot(contains('setPrimaryConstituentDeviceSwitchingBehavior(')),
       );
     });
 
@@ -67,6 +67,9 @@ void main() {
       final locked = restrictLensSwitching.indexOf(
         'try device.lockForConfiguration()',
       );
+      // The defer must follow the lock-failure return: inside the lock's
+      // `do` it would unlock the camera before the call.
+      final lockFailed = restrictLensSwitching.indexOf('return', locked);
       final released = restrictLensSwitching.indexOf(
         'defer { device.unlockForConfiguration() }',
       );
@@ -74,7 +77,8 @@ void main() {
         'DivineCameraLensSwitching.setSwitchingBehavior(',
       );
       expect(locked, greaterThan(-1));
-      expect(released, greaterThan(locked));
+      expect(lockFailed, greaterThan(locked));
+      expect(released, greaterThan(lockFailed));
       expect(restricted, greaterThan(released));
     });
 

@@ -1,5 +1,5 @@
 // ABOUTME: Sets a multi-lens camera's lens switching behavior and returns an
-// ABOUTME: error where AVFoundation raises an Objective-C exception instead
+// ABOUTME: error where the camera rejects it with NSInvalidArgumentException
 
 #import <AVFoundation/AVFoundation.h>
 
