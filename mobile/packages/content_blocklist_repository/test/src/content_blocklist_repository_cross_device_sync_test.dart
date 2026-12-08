@@ -611,6 +611,35 @@ void main() {
       },
     );
 
+    test(
+      'refreshOwnMuteList keeps pending local blocks unpublished while the '
+      'read is unsettled',
+      () async {
+        final prefs = await createPrefs({
+          'blocklist_active_pubkey': ourPubkey,
+          'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+          'pending_blocks.$ourPubkey': jsonEncode({targetA: 1000}),
+        });
+        stubMuteRead(timedOut: true);
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(repo.dispose);
+        await repo.syncMuteListsInBackground(mockClient, ourPubkey);
+        await repo.syncBlockListsInBackground(
+          mockClient,
+          mockSigner,
+          ourPubkey,
+        );
+
+        // A list we could not read must not be replaced (#6750).
+        expect(await repo.refreshOwnMuteList(), isFalse);
+        verifyNever(() => mockClient.publishEventAwaitOk(any()));
+        expect(
+          jsonDecode(prefs.getString('pending_blocks.$ourPubkey')!) as Map,
+          contains(targetA),
+        );
+      },
+    );
+
     test('a settled empty read keeps cached blocks local', () async {
       final prefs = await createPrefs({
         'blocklist_active_pubkey': ourPubkey,
