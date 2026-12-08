@@ -79,7 +79,8 @@ void main() {
         );
         expect(
           soundCreditLine(sound, includeOptionalAttribution: true),
-          '♪ Work: "Known Sound – Known Creator"; Licence: "Free license $_ccBy" (edited)',
+          '♪ Work: "Known Sound – Known Creator"; '
+          'Licence: "Free license $_ccBy" (edited)',
         );
         expect(
           soundCreditLine(
@@ -327,8 +328,6 @@ void main() {
       final sound = _sound(
         title: 'Track, live',
         creatorName: 'Doe, Jane',
-        licenseName: 'CC BY 4.0',
-        licenseUrl: _ccBy,
       ).copyWith(sourceUrl: 'https://sounds.example.com/track,part');
       final produced = soundCreditLine(
         sound,
