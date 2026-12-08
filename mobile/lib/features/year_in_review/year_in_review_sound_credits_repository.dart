@@ -17,6 +17,19 @@ class YearInReviewSoundCreditsRepository {
        _timeout = timeout;
 
   static final _eventId = RegExp(r'^[0-9a-fA-F]{64}$');
+
+  /// A sound event's labels are written by whoever published it, and end up
+  /// painted into the creator's video and signed into their caption. Control
+  /// and bidi characters are dropped, each label is capped, and a line that
+  /// is still too long falls back to the event reference.
+  static const maxLabelLength = 100;
+  static const maxLineLength = 300;
+  // Controls, and the bidi marks, embeddings, overrides and isolates that can
+  // reorder the rest of a line. Joiners stay: emoji and scripts need them.
+  static final _unsafeCharacters = RegExp(
+    r'[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]',
+    unicode: true,
+  );
   final Future<AudioEvent?> Function(String) _loadSound;
   final Duration _timeout;
 
@@ -42,11 +55,18 @@ class YearInReviewSoundCreditsRepository {
                 if (stopped || sound == null || sound.id.toLowerCase() != id) {
                   return null;
                 }
+                final cleaned = sound.copyWith(
+                  title: _label(sound.title),
+                  creatorName: _label(sound.creatorName),
+                  licenseName: _label(sound.licenseName),
+                );
                 final line = soundCreditLine(
-                  sound,
+                  cleaned,
                   includeOptionalAttribution: true,
                 );
-                return line == null ? null : MapEntry(id, line);
+                return line == null || line.length > maxLineLength
+                    ? null
+                    : MapEntry(id, line);
               } on Object catch (error, stackTrace) {
                 if (!stopped) {
                   Log.warning(
@@ -73,5 +93,15 @@ class YearInReviewSoundCreditsRepository {
         return const <String, String>{};
       }),
     ]);
+  }
+
+  /// An empty label clears the field rather than keeping the original.
+  static String? _label(String? value) {
+    if (value == null) return null;
+    final text = value.replaceAll(_unsafeCharacters, ' ').trim();
+    final runes = text.runes;
+    return runes.length <= maxLabelLength
+        ? text
+        : '${String.fromCharCodes(runes.take(maxLabelLength - 1)).trimRight()}…';
   }
 }
