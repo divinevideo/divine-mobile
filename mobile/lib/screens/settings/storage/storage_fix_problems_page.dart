@@ -244,9 +244,10 @@ class _UnclaimedRecordingsTile extends StatelessWidget {
 }
 
 /// Last-resort reset for a corrupted install. Unlike "Free up space" — which
-/// only trims downloaded media — this wipes the Hive boxes, Application Support
-/// and temp directories too. It stays clear of the word "cache" so it cannot
-/// be mistaken for a thorough variant of the routine clear.
+/// clears the media caches and leftover files — this wipes the Hive boxes,
+/// Application Support and temp directories too. It stays clear of the word
+/// "cache" so it cannot be mistaken for a thorough variant of the routine
+/// clear.
 class _ResetAppDataTile extends StatelessWidget {
   const _ResetAppDataTile();
 
