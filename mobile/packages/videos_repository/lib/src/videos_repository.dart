@@ -1275,6 +1275,7 @@ class VideosRepository {
           _listVideosFromApi(
             page,
             includeFeedShape: includeFeedShape,
+            apiOnly: apiOnly,
             onContentFiltered: onContentFiltered,
           ),
       ];
@@ -1360,7 +1361,8 @@ class VideosRepository {
   }
 
   /// Reads only valid hex IDs and video coordinates through the bulk API.
-  /// A failed batch answers none of its references, so they can use fallback.
+  /// A failed batch answers none of its references, so they can use fallback,
+  /// or leaves them out when [apiOnly].
   /// Answered references include policy-filtered videos so a relay cannot
   /// restore one the viewer hid. Missing media alone remains unanswered;
   /// labeled rows stay answered so fallback cannot discard known warnings.
@@ -1370,6 +1372,7 @@ class VideosRepository {
   _listVideosFromApi(
     List<String> refs, {
     required bool includeFeedShape,
+    required bool apiOnly,
     void Function(String videoId)? onContentFiltered,
   }) async {
     final api = _funnelcakeApiClient!;
@@ -1393,6 +1396,7 @@ class VideosRepository {
             () => api.getVideosByIds(
               ids.sublist(start, min(start + perRequest, ids.length)),
             ),
+            apiOnly: apiOnly,
           ),
       ]),
       Future.wait([
@@ -1405,6 +1409,7 @@ class VideosRepository {
                 min(start + perRequest, addresses.length),
               ),
             ),
+            apiOnly: apiOnly,
           ),
       ]),
     ).wait;
@@ -1471,13 +1476,18 @@ class VideosRepository {
   /// still propagate to the stream consumer.
   Future<List<VideoStats>> _readListBatch(
     String referenceKind,
-    Future<List<VideoStats>> Function() read,
-  ) async {
+    Future<List<VideoStats>> Function() read, {
+    required bool apiOnly,
+  }) async {
     try {
       return await read();
     } on Exception catch (error, stackTrace) {
       Log.warning(
-        'List videos $referenceKind API batch failed; reading relays instead',
+        apiOnly
+            ? 'List videos $referenceKind API batch failed; '
+                  'leaving these videos out'
+            : 'List videos $referenceKind API batch failed; '
+                  'reading relays instead',
         name: 'VideosRepository',
         category: LogCategory.video,
         error: error,
