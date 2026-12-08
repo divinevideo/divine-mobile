@@ -77,7 +77,8 @@ class FlashCheckService {
   ///
   /// * whatever the decoding throws, such as a `PlatformException` for a
   ///   video that cannot be read.
-  /// * a [StateError] when the worker isolate fails.
+  /// * a [StateError] when no frame could be read or the worker isolate
+  ///   fails.
   Future<ClipFlashCheck?> check(
     EditorVideo video, {
     bool Function()? isCancelled,
@@ -101,8 +102,8 @@ class FlashCheckService {
         if (running.flagged) break;
       }
       if (isCancelled?.call() ?? false) return null;
-      final result =
-          await worker?.finish() ?? const FlashDetectionResult(frameCount: 0);
+      if (worker == null) throw StateError('No frame could be read');
+      final result = await worker.finish();
       Log.info(
         '⚡ Flash check: ${result.kind?.name ?? 'within limits'} after '
         '${result.frameCount} frames in ${watch.elapsedMilliseconds} ms'
@@ -119,7 +120,10 @@ class FlashCheckService {
 
 /// A [FlashDetector] running in its own isolate, fed frame by frame.
 class _FlashWorker {
-  _FlashWorker._(this._messages);
+  _FlashWorker._(this._messages) {
+    // The worker can fail before [finish] listens, which then throws it.
+    _done.future.ignore();
+  }
 
   final ReceivePort _messages;
   final _toWorker = Completer<SendPort>();

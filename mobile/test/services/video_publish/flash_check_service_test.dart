@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flash_detector/flash_detector.dart';
@@ -63,12 +64,12 @@ void main() {
         );
       });
 
-      test('passes a video without frames', () async {
+      test('throws for a video without frames', () async {
         final service = FlashCheckService(
           readFrames: (_) => const Stream.empty(),
         );
 
-        expect(await service.check(video), const ClipFlashCheck());
+        await expectLater(service.check(video), throwsStateError);
       });
 
       test('reads small frames of the video, one decoder at a time', () async {
@@ -104,6 +105,26 @@ void main() {
           throwsA(isA<PlatformException>()),
         );
       });
+    });
+
+    test('throws once when the worker fails while frames still come', () async {
+      final reading = Completer<void>();
+      final service = FlashCheckService(
+        readFrames: (_) async* {
+          yield frame(1, 0);
+          // Not after the frame before it, which the detector refuses.
+          yield frame(0, 0);
+          await reading.future;
+        },
+      );
+
+      final check = service.check(video);
+      // The worker reports while the video is still being read. An error
+      // nobody listens for yet would fail this test on its own.
+      await pumpEventQueue(times: 2000);
+      reading.complete();
+
+      await expectLater(check, throwsStateError);
     });
 
     group('measureDraft', () {
@@ -185,6 +206,15 @@ void main() {
         expect(await service.measureDraft(checked), same(checked));
         expect(await service.measureDraft(frames), same(frames));
         expect(reads, 0);
+      });
+
+      test('returns the draft unchanged when no frame could be read', () async {
+        final service = FlashCheckService(
+          readFrames: (_) => const Stream.empty(),
+        );
+        final unmeasured = draft();
+
+        expect(await service.measureDraft(unmeasured), same(unmeasured));
       });
 
       test('returns the draft unchanged when the check fails', () async {
