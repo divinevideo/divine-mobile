@@ -274,6 +274,34 @@ void main() {
       },
     );
 
+    test(
+      'keeps credit words that only contain an identifier-like substring',
+      () async {
+        const hash =
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+        const url = 'https://media.example.com/$hash.mp3';
+        const lines = [
+          '♪ Night Shift – note1music, CC BY 4.0 $url',
+          '♪ Night Shift – CC BY 4.0 $url',
+          '♪ Night Shift – note1music, CC BY 4.0',
+        ];
+        await renderer.render(
+          request([
+            for (final (index, line) in lines.indexed)
+              clip(index + 1, includeAudio: true, soundCredits: [line]),
+          ]),
+        );
+
+        final credits = [
+          for (final layer in editor.tasks.single.imageLayers!)
+            if (layer.size?.width == 624) layer.image.byteArray!,
+        ];
+        expect(credits, hasLength(3));
+        expect(credits[0], isNot(orderedEquals(credits[1])));
+        expect(credits[0], isNot(orderedEquals(credits[2])));
+      },
+    );
+
     test('bakes retained source credits into the shared video', () async {
       await renderer.render(
         request([

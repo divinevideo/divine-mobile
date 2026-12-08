@@ -251,17 +251,23 @@ final class _RecapArtwork {
   );
 
   // An audio credit can be a bare event reference, and an identity fallback
-  // can be an npub. Keep those in the publishing data, off the artwork.
+  // can be an npub. Keep those in the publishing data, off the artwork. Only
+  // a word that is wholly an identifier goes: an artist or URL that merely
+  // contains one is attribution.
   static final _protocolIdentifier = RegExp(
-    r'nostr:|\b(?:npub|nprofile|note|nevent|naddr|nrelay|nsec|ncryptsec)1[0-9a-z]+|\b[0-9a-f]{64}\b',
+    r'^(?:nostr:\S+|(?:npub|nprofile|note|nevent|naddr|nrelay|nsec|ncryptsec)1[02-9ac-hj-np-z]{58,}|[0-9a-f]{64})$',
     caseSensitive: false,
   );
+  static final _trailingPunctuation = RegExp(r'[.,;:!?)\]]+$');
+
+  static bool _isProtocolIdentifier(String word) =>
+      _protocolIdentifier.hasMatch(word.replaceFirst(_trailingPunctuation, ''));
 
   static String _visibleText(String text) {
-    if (!_protocolIdentifier.hasMatch(text)) return text;
-    return text
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty && !_protocolIdentifier.hasMatch(word))
+    final words = text.split(RegExp(r'\s+'));
+    if (!words.any(_isProtocolIdentifier)) return text;
+    return words
+        .where((word) => word.isNotEmpty && !_isProtocolIdentifier(word))
         .join(' ');
   }
 
