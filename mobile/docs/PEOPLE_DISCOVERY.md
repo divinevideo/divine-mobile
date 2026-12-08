@@ -87,7 +87,10 @@ Policy version 2 requires:
    hidden. A new serving relay requires a complete history walk for its cohort.
    Replay expires after two minutes even during silence and starts coalesced
    history recovery with cancellable retries bounded from two seconds to one
-   minute. Every rebuilt tail uses a fresh subscription identity.
+   minute. Its deadline requests recovery once per unchanged live-request epoch;
+   healthy in-flight reads and completed author proofs remain valid while the
+   cohort finishes. Each history walk retains its own page/time limits, and failed
+   reads use the retry queue. Every rebuilt tail uses a fresh subscription identity.
    Followed labelers additionally need an observable, account-bound confirmed
    membership snapshot; optimistic changes cannot remove warning trust. A dropped
    or reconciling tail hides media immediately, including after a late stale EOSE.

@@ -26,6 +26,31 @@ void main() {
   final first = '11' * 32;
   final second = '22' * 32;
   group('ModerationLabelTailHistoryProof', () {
+    test(
+      'one epoch deadline preserves cohort progress until requests change',
+      () {
+        final proof = ModerationLabelTailHistoryProof();
+        proof.observe(_coverage(), requiredRelays: {_url}, connected: true);
+        expect(proof.needsReplayDeadline, isTrue);
+        expect(proof.beginRecovery(), isTrue);
+        final started = proof.beginHistory();
+        expect(proof.confirmHistory(first, started, {_url}), isTrue);
+        proof.observe(
+          _coverage(delivered: 10),
+          requiredRelays: {_url},
+          connected: true,
+        );
+        expect(proof.needsReplayDeadline, isFalse);
+        expect(proof.beginRecovery(), isFalse);
+        expect(proof.covers({first}), isTrue);
+        // A later author's healthy read retains its original epoch token.
+        expect(proof.confirmHistory(second, started, {_url}), isTrue);
+        expect(proof.covers({first, second}), isTrue);
+        proof.forget(second);
+        expect(proof.needsReplayDeadline, isFalse);
+        expect(proof.covers({first, second}), isFalse);
+      },
+    );
     test('complete uncapped coverage needs no additional history bridge', () {
       final proof = ModerationLabelTailHistoryProof();
       proof.observe(
@@ -34,6 +59,11 @@ void main() {
         connected: true,
       );
       expect(proof.covers({first, second}), isTrue);
+      expect(
+        proof.needsHistory(first),
+        isTrue,
+        reason: 'an uncapped EOSE cannot replace expired unapplied history',
+      );
     });
 
     test('a capped request requires a later full walk for every author', () {
@@ -95,6 +125,8 @@ void main() {
         final started = proof.beginHistory();
         expect(proof.confirmHistory(first, started, {_url}), isTrue);
         expect(proof.covers({first}), isTrue);
+        expect(proof.beginRecovery(), isTrue);
+        expect(proof.needsReplayDeadline, isFalse);
         if (boundary == 'reset') {
           proof.reset();
         } else {
@@ -119,6 +151,7 @@ void main() {
           );
         }
         expect(proof.covers({first}), isFalse);
+        expect(proof.needsReplayDeadline, isTrue);
         expect(proof.confirmHistory(second, started, {_url}), isFalse);
         // Returning to the old identity does not resurrect its retired proof.
         proof.observe(_coverage(), requiredRelays: {_url}, connected: true);

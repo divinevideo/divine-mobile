@@ -15,6 +15,7 @@ class ModerationLabelTailHistoryProof {
   Map<String, _Request?> _requests = {};
   final _authors = <String>{};
   bool _connected = false;
+  bool _recoveryRequested = false;
   int _epoch = 0;
 
   /// Observes current required requests, invalidating proofs when they change.
@@ -59,6 +60,20 @@ class ModerationLabelTailHistoryProof {
   /// Captures only requests whose stored phase ended before this read starts.
   int? beginHistory() => _settled ? _epoch : null;
 
+  /// Whether this author still lacks a post-EOSE history proof in this epoch.
+  bool needsHistory(String author) => !_authors.contains(author);
+
+  /// One replay deadline starts recovery for this request epoch's whole cohort.
+  bool get needsReplayDeadline => !_recoveryRequested;
+
+  /// Preserves completed proofs and healthy reads while the cohort recovers.
+  /// Individual history failures retry through their owner's bounded queue.
+  bool beginRecovery() {
+    if (_recoveryRequested) return false;
+    _recoveryRequested = true;
+    return true;
+  }
+
   /// Certifies a complete history walk only against its unchanged live request.
   bool confirmHistory(String author, int? started, Set<String> coveredRelays) {
     if (started == null ||
@@ -89,5 +104,6 @@ class ModerationLabelTailHistoryProof {
     _authors.clear();
     _requests = {};
     _connected = false;
+    _recoveryRequested = false;
   }
 }

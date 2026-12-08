@@ -23,15 +23,17 @@ const _target =
 class _Auth extends Mock implements AuthService {}
 
 class _Label extends Fake implements Event {
-  _Label(int sequence, this.createdAt, {this.value = 'spoiler'})
+  _Label(int sequence, this.createdAt, {this.value = 'spoiler', this.author})
     : id = sequence.toRadixString(16).padLeft(64, '0');
   @override
   final String id;
   @override
   final int createdAt;
   final String value;
+  final String? author;
   @override
-  String get pubkey => ModerationLabelService.fallbackModerationPubkeyHex;
+  String get pubkey =>
+      author ?? ModerationLabelService.fallbackModerationPubkeyHex;
   @override
   int get kind => 1985;
   @override
@@ -84,6 +86,10 @@ class _Client extends Mock implements NostrClient {
   final replaySizes = <int>[];
   int fullHistoryStarts = 0;
   int historyFailures = 0;
+  Duration recoveryPageLatency = Duration.zero;
+  final historyStartsByAuthor = <String, int>{};
+  final historyDurations = <Duration>[];
+  final _historyStartedAt = <String, DateTime>{};
   Completer<void>? historyGate;
   void Function()? beforeFirstReplay;
   final statuses =
@@ -123,12 +129,29 @@ class _Client extends Mock implements NostrClient {
     bool preserveAllPageEvents = false,
   }) async {
     final filter = filters.single;
-    if (filter.until == null) fullHistoryStarts++;
+    final author = filter.authors!.single;
+    if (filter.until == null) {
+      fullHistoryStarts++;
+      historyStartsByAuthor.update(
+        author,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+      _historyStartedAt[author] = clock.now();
+    }
+    if (tails.isNotEmpty && recoveryPageLatency > Duration.zero) {
+      final response = Completer<void>();
+      final timer = Timer(recoveryPageLatency, response.complete);
+      await response.future.whenComplete(timer.cancel);
+    }
     final limit = maxLimit != null && maxLimit! < filter.limit!
         ? maxLimit!
         : filter.limit!;
     final page = matching(filter).take(limit).toList();
     final capped = page.length >= limit;
+    if (!capped) {
+      historyDurations.add(clock.now().difference(_historyStartedAt[author]!));
+    }
     if (filter.until == null && fullHistoryStarts > 1) {
       final gate = historyGate;
       if (gate != null) await gate.future;
@@ -232,6 +255,163 @@ void _dispose(_Client client, ModerationLabelService service, FakeAsync async) {
 
 void main() {
   group('history coverage on a continuous live tail', () {
+    for (final authorCount in [4, 7, 16]) {
+      test(
+        '$authorCount healthy serial histories preserve cohort progress',
+        () async {
+          final extraAuthors = List.generate(
+            authorCount - 1,
+            (index) => (index + 100).toRadixString(16).padLeft(64, '0'),
+          );
+          SharedPreferences.setMockInitialValues({
+            ModerationLabelService.subscribedLabelersStorageKey: extraAuthors,
+          });
+          final preferences = await SharedPreferences.getInstance();
+          fakeAsync((async) {
+            final client = _Client(maxLimit: null)
+              ..recoveryPageLatency = const Duration(seconds: 1);
+            final authors = [
+              ...extraAuthors,
+              ModerationLabelService.fallbackModerationPubkeyHex,
+            ];
+            final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+            var sequence = 0;
+            for (final author in authors) {
+              for (var index = 0; index < 90; index++) {
+                client.events.add(
+                  _Label(
+                    ++sequence,
+                    now - 20 - index * 2,
+                    author: author,
+                    value: 'nudity',
+                  ),
+                );
+              }
+            }
+            final service = _service(client, preferences);
+            unawaited(service.initialize());
+            async.flushMicrotasks();
+            expect(client.tails, hasLength(1));
+            expect(client.replaySizes.single, authorCount * 90);
+            expect(service.previewLabelsReady(), isFalse);
+            final live = Timer.periodic(const Duration(seconds: 30), (_) {
+              client.receive(
+                _Label(++sequence, clock.now().millisecondsSinceEpoch ~/ 1000),
+              );
+            });
+            async.elapse(const Duration(minutes: 15));
+            async.flushMicrotasks();
+            final ready = service.previewLabelsReady();
+            live.cancel();
+            _dispose(client, service, async);
+            expect(ready, isTrue);
+            expect(client.fullHistoryStarts, authorCount * 2);
+            expect(client.historyStartsByAuthor.values, everyElement(2));
+            expect(client.tails, hasLength(1));
+            expect(client.historyDurations, hasLength(authorCount * 2));
+            expect(
+              client.historyDurations,
+              everyElement(lessThan(const Duration(seconds: 30))),
+            );
+            final recoveryDurations = client.historyDurations.where(
+              (duration) => duration > Duration.zero,
+            );
+            expect(recoveryDurations, hasLength(authorCount));
+            expect(
+              recoveryDurations.fold(
+                Duration.zero,
+                (sum, duration) => sum + duration,
+              ),
+              authorCount == 4
+                  ? lessThan(
+                      ModerationLabelService.defaultTailReplayMaxDuration,
+                    )
+                  : greaterThan(
+                      ModerationLabelService.defaultTailReplayMaxDuration,
+                    ),
+            );
+          });
+        },
+      );
+    }
+
+    test(
+      'a new epoch deadline preserves its current proofs and reads',
+      () async {
+        final extraAuthors = List.generate(
+          6,
+          (index) => (index + 100).toRadixString(16).padLeft(64, '0'),
+        );
+        SharedPreferences.setMockInitialValues({
+          ModerationLabelService.subscribedLabelersStorageKey: extraAuthors,
+        });
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          final client = _Client(maxLimit: null)
+            ..recoveryPageLatency = const Duration(seconds: 1);
+          final authors = [
+            ...extraAuthors,
+            ModerationLabelService.fallbackModerationPubkeyHex,
+          ];
+          final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+          var sequence = 0;
+          for (final author in authors) {
+            for (var index = 0; index < 90; index++) {
+              client.events.add(
+                _Label(
+                  ++sequence,
+                  now - 20 - index * 2,
+                  author: author,
+                  value: 'nudity',
+                ),
+              );
+            }
+          }
+          final service = _service(client, preferences);
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          final live = Timer.periodic(const Duration(seconds: 30), (_) {
+            client.receive(
+              _Label(++sequence, clock.now().millisecondsSinceEpoch ~/ 1000),
+            );
+          });
+          // Two author proofs have completed and the third walk is in flight.
+          async.elapse(const Duration(seconds: 170));
+          final tail = client.tails.single;
+          tail.generation++;
+          tail.state = SubscriptionRelayCoverageState.pending;
+          tail.report();
+          final replay = client.matching(tail.filter);
+          expect(replay, isNotEmpty);
+          replay.forEach(tail.deliver);
+          tail.state = SubscriptionRelayCoverageState.possiblyCapped;
+          tail.report();
+          tail.end?.call(
+            StoredEventsEnd(
+              deliveredEventCount: tail.delivered,
+              possiblyCappedRelays: {_url: replay.last.createdAt},
+            ),
+          );
+          async.flushMicrotasks();
+          expect(service.previewLabelsReady(), isFalse);
+          async.elapse(const Duration(minutes: 15));
+          final ready = service.previewLabelsReady();
+          live.cancel();
+          _dispose(client, service, async);
+          expect(ready, isTrue);
+          // Only the old epoch's first two proofs and interrupted third read
+          // need another walk. Work already in the new epoch is preserved.
+          for (var index = 0; index < authors.length; index++) {
+            expect(
+              client.historyStartsByAuthor[authors[index]],
+              index < 3 ? 3 : 2,
+            );
+          }
+          expect(client.tails, hasLength(1));
+        });
+      },
+    );
+
     for (final maxLimit in <int?>[null, 2]) {
       test('steady labels converge with relay max_limit=$maxLimit', () async {
         SharedPreferences.setMockInitialValues({});

@@ -584,14 +584,11 @@ class ModerationLabelService {
     }
   }
 
-  void _requireFreshHistories(
-    Iterable<String> pubkeys, {
-    bool newFault = false,
-  }) {
+  void _requireFreshHistories(Iterable<String> pubkeys) {
     for (final pubkey in pubkeys) {
-      _tailHistoryProof.forget(pubkey);
       _previewIncompleteHistories.add(pubkey);
-      if (_recoveringHistories.add(pubkey) || newFault) {
+      if (_recoveringHistories.add(pubkey)) {
+        _tailHistoryProof.forget(pubkey);
         _invalidateLabelerLoad(pubkey);
         _historyRecovery.request([pubkey]);
       }
@@ -889,14 +886,20 @@ class ModerationLabelService {
 
   void _onTailReplayExpired() {
     if (_disposed || !_tailActive) return;
-    _requireFreshHistories(_tailAuthors, newFault: true);
+    if (!_tailHistoryProof.beginRecovery()) return;
+    _requireFreshHistories(
+      _tailAuthors.where(_tailHistoryProof.needsHistory),
+    );
     _publishPreviewChange();
   }
 
-  void _snapshotTailReplayFloors() => _tailReplay.start({
-    for (final key in _tailAuthors)
-      if (_tailWatermark[key] != null) key: _tailWatermark[key]!,
-  });
+  void _snapshotTailReplayFloors() {
+    if (!_tailHistoryProof.needsReplayDeadline) return;
+    _tailReplay.start({
+      for (final key in _tailAuthors)
+        if (_tailWatermark[key] != null) key: _tailWatermark[key]!,
+    });
+  }
 
   int _tailAdmissionFloor(String pubkey, int watermark) =>
       _tailReplay.floor(pubkey, watermark);
