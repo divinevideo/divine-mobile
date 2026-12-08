@@ -2682,8 +2682,9 @@ double introOutroSwing(double progress, {required bool ending}) {
 /// Without [soundLevels], before the sound has been read, it keeps its
 /// strength.
 ///
-/// The export and the live preview both time effects this way, so the preview
-/// shows what the file will.
+/// The export and the live preview both time effects this way; the preview
+/// passes [TransitionTimelineMap.throughAllClips], so its effects run on past
+/// where the export stops.
 List<VideoEffect> videoEffectsOnOutput(
   List<EditorVideoEffect> effects,
   TransitionTimelineMap timelineMap, {
