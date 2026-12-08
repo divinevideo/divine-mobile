@@ -3377,9 +3377,9 @@ class FollowRepository {
   // The probe in flight, so that reads which each want one share it.
   Future<void>? _missingContactListProbe;
 
-  /// Starts [_probeForMissingContactList] unless the list is already settled
-  /// or a probe is running. Never awaited: the answer arrives on
-  /// [settledChanges].
+  /// Starts [_probeForMissingContactList] unless a relay already confirmed
+  /// the list or answered that there is none, or a probe is running. Never
+  /// awaited: the answer arrives on [settledChanges].
   void _startMissingContactListProbe(String pubkey) {
     if (_followingConfirmedByRelay ||
         _followingAnsweredEmpty ||

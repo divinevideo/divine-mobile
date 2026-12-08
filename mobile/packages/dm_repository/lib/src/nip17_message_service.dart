@@ -1832,6 +1832,7 @@ class NIP17MessageService {
   /// retry passes the first attempt's, so the same content and tags give the
   /// same rumor id and the recipient keeps one copy (A′ in
   /// `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  ///
   /// [publishRefusal] can cancel delivery after wrapping, before the first
   /// publish starts.
   @useResult
