@@ -933,6 +933,69 @@ void main() {
           expect(restoredSwapFile(), isFalse);
         });
 
+        test('deletes the poster only a dropped record named', () async {
+          const posterBytes = [7, 7, 7];
+          final (:manifest, :media) = await exported();
+          final files = manifest['files'] as List
+            ..add({'extension': '.mp4', 'size': swapBytes.length})
+            ..add({'extension': '.jpg', 'size': posterBytes.length});
+          final clipJson = firstClip(manifest);
+          clipJson['bakedChromaKey'] = {
+            'video': '@${files.length - 2}',
+            'source': clipJson['filePath'],
+            'chromaKey': <String, dynamic>{},
+            'thumbnail': '@${files.length - 1}',
+          };
+
+          await importWith(
+            pack(manifest, [...media, ...swapBytes, ...posterBytes]),
+            verifier: _FakeVerifier(
+              (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                  ? ClipProvenanceStatus.noCredentials
+                  : ClipProvenanceStatus.verified,
+            ),
+          );
+
+          final left = directory
+              .listSync(recursive: true)
+              .whereType<File>()
+              .map((file) => file.readAsBytesSync());
+          expect(left.any((bytes) => listEquals(bytes, swapBytes)), isFalse);
+          expect(left.any((bytes) => listEquals(bytes, posterBytes)), isFalse);
+        });
+
+        test('stops checking once the import is cancelled', () async {
+          final (:manifest, :media) = await exported();
+          final files = manifest['files'] as List
+            ..add({'extension': '.mp4', 'size': swapBytes.length});
+          final clipJson = firstClip(manifest);
+          clipJson['forwardVideoPath'] = '@${files.length - 1}';
+          clipJson['reversedVideoPath'] = clipJson['filePath'];
+          var wanted = true;
+          var checks = 0;
+
+          await expectLater(
+            DraftTransferService(
+              documentsPath: directory.path,
+              verifier: _FakeVerifier((_) {
+                checks++;
+                wanted = false;
+                return ClipProvenanceStatus.verified;
+              }),
+            ).importDraft(
+              messageId: '6' * 64,
+              senderPubkey: _sender,
+              storage: recipientStorage,
+              download: () async => pack(manifest, [...media, ...swapBytes]),
+              stillWanted: () => wanted,
+            ),
+            throwsStateError,
+          );
+          expect(checks, 1);
+          expect(await recipientStorage.getDraftCount(), 0);
+          expect(restoredSwapFile(), isFalse);
+        });
+
         test('keeps the file when the clip plays it too', () async {
           final (:manifest, :media) = await exported();
           final clipJson = firstClip(manifest);

@@ -430,7 +430,11 @@ class DraftTransferService {
           Uint8List.sublistView(bundle, entry.start, entry.end),
         );
       }
-      final kept = await _withoutUnprovenSwaps(restored, written: written);
+      final kept = await _withoutUnprovenSwaps(
+        restored,
+        written: written,
+        stillWanted: stillWanted,
+      );
       final now = DateTime.now().toIso8601String();
       final draft = DivineVideoDraft.fromJson({
         ...kept,
@@ -467,15 +471,18 @@ class DraftTransferService {
 
   /// [project] without the files the editor could swap in that carry no
   /// valid credentials of their own (see [withoutSwapFiles]), or that are
-  /// not among the [written] files of this import. Each of those it wrote
-  /// that nothing else in [project] names is deleted.
+  /// not among the [written] files of this import. Each file it wrote that
+  /// the result no longer names, such as the poster of a dropped record, is
+  /// deleted; it stays in [written], so a failed import retries the delete.
   Future<Map<String, dynamic>> _withoutUnprovenSwaps(
     Map<String, dynamic> project, {
     required List<File> written,
+    required bool Function() stillWanted,
   }) async {
     final ownFiles = {for (final file in written) file.path: file};
     final refused = <String>{};
     for (final name in swapFileNamesIn(project)) {
+      if (!stillWanted()) throw StateError('Draft import cancelled');
       final file = ownFiles[p.join(documentsPath, name)];
       if (file == null || !await _hasOwnCredentials(file)) refused.add(name);
     }
@@ -490,10 +497,8 @@ class DraftTransferService {
         withoutSwapFiles(project, (name) => !refused.contains(name))!
             as Map<String, dynamic>;
     await _deleteFiles([
-      for (final name in refused)
-        if (ownFiles[p.join(documentsPath, name)] case final file?
-            when !_mentions(kept, name))
-          file,
+      for (final file in written)
+        if (!_mentions(kept, p.relative(file.path, from: documentsPath))) file,
     ]);
     return kept;
   }
