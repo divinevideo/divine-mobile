@@ -11,6 +11,7 @@ SubscriptionCoverage _coverage({
   int generation = 1,
   int revision = 0,
   int delivered = 0,
+  bool storedEventsComplete = true,
 }) => SubscriptionCoverage(
   deliveredEventCount: delivered,
   relays: {
@@ -18,6 +19,7 @@ SubscriptionCoverage _coverage({
       connectionGeneration: generation,
       requestRevision: revision,
       state: state,
+      storedEventsComplete: storedEventsComplete,
     ),
   },
 );
@@ -51,7 +53,7 @@ void main() {
         expect(proof.covers({first, second}), isFalse);
       },
     );
-    test('complete uncapped coverage needs no additional history bridge', () {
+    test('an empty or explicitly finished answer needs no history bridge', () {
       final proof = ModerationLabelTailHistoryProof();
       proof.observe(
         _coverage(state: SubscriptionRelayCoverageState.complete),
@@ -62,8 +64,26 @@ void main() {
       expect(
         proof.needsHistory(first),
         isTrue,
-        reason: 'an uncapped EOSE cannot replace expired unapplied history',
+        reason: 'a finished EOSE cannot replace expired unapplied history',
       );
+    });
+
+    test('generic complete without exhaustion still requires every author', () {
+      final proof = ModerationLabelTailHistoryProof();
+      proof.observe(
+        _coverage(
+          state: SubscriptionRelayCoverageState.complete,
+          storedEventsComplete: false,
+        ),
+        requiredRelays: {_url},
+        connected: true,
+      );
+      expect(proof.covers({first, second}), isFalse);
+      final started = proof.beginHistory();
+      expect(proof.confirmHistory(first, started, {_url}), isTrue);
+      expect(proof.covers({first, second}), isFalse);
+      expect(proof.confirmHistory(second, started, {_url}), isTrue);
+      expect(proof.covers({first, second}), isTrue);
     });
 
     test('a capped request requires a later full walk for every author', () {

@@ -108,9 +108,11 @@ class RelayAnswerTally {
     return false;
   }
 
-  /// Stronger boundary evidence than merely not reaching the requested limit.
-  bool hasCompleteBoundary(Relay relay, List<Filter> filters) =>
+  /// Explicit exhaustion, independent of requested or advertised upper limits.
+  bool get hasExhaustiveFinish =>
+      hints.contains(finishHint) &&
+      !hints.contains(moreHint) &&
       !hints.contains('auth') &&
-      !mayBeCapped(relay, filters) &&
-      (hints.contains(finishHint) || relay.info?.maxLimit != null);
+      outsideFilter == 0 &&
+      rejected == 0;
 }

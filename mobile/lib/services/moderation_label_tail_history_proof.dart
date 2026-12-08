@@ -2,7 +2,7 @@
 // ABOUTME: Rejects evidence crossing a relay, socket, request or lifecycle boundary.
 import 'package:nostr_sdk/subscription.dart';
 
-typedef _Request = (int, int, SubscriptionRelayCoverageState);
+typedef _Request = (int, int, SubscriptionRelayCoverageState, bool);
 
 /// A full history walk begun after EOSE can fill a stored replay's gap.
 ///
@@ -31,6 +31,7 @@ class ModerationLabelTailHistoryProof {
             relay.connectionGeneration,
             relay.requestRevision,
             relay.state,
+            relay.storedEventsComplete,
           ),
           null => null,
         },
@@ -86,12 +87,13 @@ class ModerationLabelTailHistoryProof {
     return true;
   }
 
-  /// Complete stored answers stand alone; capped ones need every author bridged.
+  /// Exhaustive stored answers stand alone; others need every author bridged.
   bool covers(Set<String> authors) =>
       _settled &&
       _requests.values.every(
         (request) =>
-            request!.$3 == SubscriptionRelayCoverageState.complete ||
+            (request!.$3 == SubscriptionRelayCoverageState.complete &&
+                request.$4) ||
             authors.isNotEmpty && authors.every(_authors.contains),
       );
 

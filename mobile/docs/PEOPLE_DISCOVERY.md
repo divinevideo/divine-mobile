@@ -71,9 +71,10 @@ Policy version 2 requires:
    image. Unknown categories and bare warnings require at least Warn, even when Other is set to Show. Reveals reset on metadata,
    filter, label, account and age-policy changes. Persisted settings, all intended
    labeler histories and matching per-relay live-tail coverage must be ready.
-   Every required relay needs a complete stored answer, or complete gap-free
-   history walks for every intended labeler begun after that same live request's
-   EOSE. A capped answer alone is never proof. The latter keeps the
+   Every required relay needs an empty stored answer or a valid NIP-67 `finish`,
+   or complete gap-free history walks for every intended labeler begun after
+   that same live request's
+   EOSE. A nonempty plain EOSE alone is never proof. The latter keeps the
    request active, covering new arrivals while history fills a capped stored
    replay; it does not rebuild and repeat the same capped window. History starts
    without a time bound, including future-dated labels. All delivered callbacks
@@ -83,14 +84,14 @@ Policy version 2 requires:
    cannot certify a resent request. The shared live mirror has no aggregate
    500-event cap, so existing feed warnings are retained as well as preview labels.
    History paging keeps every returned warning and uses per-relay network cursors;
-   crossing a nonempty same-second boundary requires per-relay explicit finish
-   or the SDK's advertised-limit evidence. A short plain EOSE from a relay with
-   no known limit cannot prove that bucket complete, even for a singleton;
+   crossing a nonempty same-second boundary requires a valid per-relay NIP-67
+   `finish`. Requested limits and NIP-11 `max_limit` are upper bounds: a short
+   plain EOSE cannot prove that bucket complete, even for a singleton;
    earlier page sizes do not prove a later effective cap is unchanged. Such
    ambiguous history retains known warnings and keeps previews closed. Live
    resume watermarks never advance beyond an event's receipt time, so future
    creation timestamps cannot skip current warnings after a reconnect.
-   timestamp-bucket gaps, ignored cursors and failed saved-filter reads keep media
+   Timestamp-bucket gaps, ignored cursors and failed saved-filter reads keep media
    hidden. A new serving relay requires a complete history walk for its cohort.
    Replay expires after two minutes even during silence and starts coalesced
    history recovery with cancellable retries bounded from two seconds to one

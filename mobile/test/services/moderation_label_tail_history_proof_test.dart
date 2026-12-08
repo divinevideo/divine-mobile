@@ -58,6 +58,7 @@ class _Tail {
   );
   int delivered = 0;
   int generation = 1;
+  bool storedEventsComplete = false;
   SubscriptionRelayCoverageState state = SubscriptionRelayCoverageState.pending;
   void report() => coverage?.call(
     SubscriptionCoverage(
@@ -67,6 +68,7 @@ class _Tail {
           connectionGeneration: generation,
           requestRevision: 0,
           state: state,
+          storedEventsComplete: storedEventsComplete,
         ),
       },
     ),
@@ -83,10 +85,15 @@ class _Client extends Mock implements NostrClient {
     required this.maxLimit,
     this.advertiseLimit = true,
     this.historyFinishHints = true,
+    this.advertisedMaxLimit,
+    this.liveFinishHints = false,
   });
   final int? maxLimit;
   final bool advertiseLimit;
   final bool historyFinishHints;
+  final int? advertisedMaxLimit;
+  final bool liveFinishHints;
+  int? get knownLimit => advertiseLimit ? advertisedMaxLimit ?? maxLimit : null;
   final events = <Event>[];
   final tails = <_Tail>[];
   final replaySizes = <int>[];
@@ -158,9 +165,8 @@ class _Client extends Mock implements NostrClient {
     // This scripted relay emits NIP-67 finish only when configured and it
     // actually returned every match. A short plain EOSE never implies finish.
     final finish = historyFinishHints && page.length == eligible.length;
-    final knownLimit = advertiseLimit ? maxLimit : null;
-    final judgedLimit = knownLimit != null && knownLimit < filter.limit!
-        ? knownLimit
+    final judgedLimit = knownLimit != null && knownLimit! < filter.limit!
+        ? knownLimit!
         : filter.limit!;
     final capped = !finish && page.length >= judgedLimit;
     if (!capped) {
@@ -187,7 +193,7 @@ class _Client extends Mock implements NostrClient {
             url: _url,
             oldestCreatedAt: page.last.createdAt,
             capped: capped,
-            boundaryComplete: !capped && (knownLimit != null || finish),
+            boundaryComplete: !capped && finish,
           ),
       ],
     );
@@ -213,16 +219,19 @@ class _Client extends Mock implements NostrClient {
     scheduleMicrotask(() {
       if (tails.length == 1) beforeFirstReplay?.call();
       tail.report();
-      final page = matching(tail.filter)
-          .take(maxLimit ?? events.length)
-          .toList();
+      final eligible = matching(tail.filter);
+      final page = eligible.take(maxLimit ?? events.length).toList();
       replaySizes.add(page.length);
       if (page.isNotEmpty) onStoredEventsStart?.call();
       page.forEach(tail.deliver);
+      final finish = liveFinishHints && page.length == eligible.length;
       tail.state =
-          page.isNotEmpty && (maxLimit == null || page.length >= maxLimit!)
+          !finish &&
+              page.isNotEmpty &&
+              (knownLimit == null || page.length >= knownLimit!)
           ? SubscriptionRelayCoverageState.possiblyCapped
           : SubscriptionRelayCoverageState.complete;
+      tail.storedEventsComplete = page.isEmpty || finish;
       tail.report();
       onEose?.call();
       tail.end?.call(
@@ -308,7 +317,7 @@ void main() {
           SharedPreferences.setMockInitialValues({});
           final preferences = await SharedPreferences.getInstance();
           fakeAsync((async) {
-            final client = _Client(maxLimit: 100, historyFinishHints: false);
+            final client = _Client(maxLimit: 100, liveFinishHints: true);
             final now = clock.now().millisecondsSinceEpoch ~/ 1000;
             client.events.add(_Label(1, now));
             final service = _service(client, preferences, reconnectDelay: gap);
@@ -346,44 +355,80 @@ void main() {
     }
 
     for (final hiddenCap in [1, 2]) {
+      for (final advertise in [false, true]) {
+        test(
+          'hidden cap $hiddenCap advertised=$advertise cannot certify a same-second gap',
+          () async {
+            SharedPreferences.setMockInitialValues({});
+            final preferences = await SharedPreferences.getInstance();
+            fakeAsync((async) {
+              final client = _Client(
+                maxLimit: hiddenCap,
+                advertiseLimit: advertise,
+                advertisedMaxLimit: 100,
+                historyFinishHints: false,
+              );
+              final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+              for (var index = 0; index <= hiddenCap; index++) {
+                client.events.add(
+                  _Label(
+                    index + 1,
+                    now - 20,
+                    value: index == hiddenCap ? 'nudity' : 'spoiler',
+                  ),
+                );
+              }
+              final service = _service(client, preferences);
+              unawaited(service.initialize());
+              async.flushMicrotasks();
+              async.elapse(const Duration(minutes: 3));
+              final ready = service.previewLabelsReady();
+              final warnings = service.getContentWarnings(_target);
+              _dispose(client, service, async);
+              expect(warnings, isNotEmpty);
+              expect(
+                warnings.any((label) => label.labelValue == 'nudity'),
+                isFalse,
+              );
+              expect(
+                ready,
+                isFalse,
+                reason: 'short plain EOSE is not proof that a timestamp bucket is complete',
+              );
+            });
+          },
+        );
+      }
+    }
+
+    for (final finish in [false, true]) {
       test(
-        'unknown hidden cap $hiddenCap cannot certify a same-second gap',
+        'stored live evidence after an empty snapshot (finish=$finish)',
         () async {
           SharedPreferences.setMockInitialValues({});
           final preferences = await SharedPreferences.getInstance();
           fakeAsync((async) {
             final client = _Client(
-              maxLimit: hiddenCap,
-              advertiseLimit: false,
-              historyFinishHints: false,
+              maxLimit: finish ? 100 : 2,
+              advertisedMaxLimit: 100,
+              liveFinishHints: finish,
             );
             final now = clock.now().millisecondsSinceEpoch ~/ 1000;
-            for (var index = 0; index <= hiddenCap; index++) {
-              client.events.add(
-                _Label(
-                  index + 1,
-                  now - 20,
-                  value: index == hiddenCap ? 'nudity' : 'spoiler',
-                ),
-              );
-            }
+            client.beforeFirstReplay = () => client.events.addAll([
+              _Label(1, now),
+              _Label(2, now),
+              _Label(3, now, value: 'nudity'),
+            ]);
             final service = _service(client, preferences);
             unawaited(service.initialize());
             async.flushMicrotasks();
-            async.elapse(const Duration(minutes: 3));
             final ready = service.previewLabelsReady();
-            final warnings = service.getContentWarnings(_target);
+            final hasWarning = service
+                .getContentWarnings(_target)
+                .any((label) => label.labelValue == 'nudity');
             _dispose(client, service, async);
-            expect(warnings, isNotEmpty);
-            expect(
-              warnings.any((label) => label.labelValue == 'nudity'),
-              isFalse,
-            );
-            expect(
-              ready,
-              isFalse,
-              reason: 'short plain EOSE is not proof that a timestamp bucket is complete',
-            );
+            expect(hasWarning, finish);
+            expect(ready, finish);
           });
         },
       );

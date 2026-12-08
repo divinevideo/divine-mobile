@@ -191,11 +191,16 @@ class SubscriptionRelayCoverage {
     required this.connectionGeneration,
     required this.requestRevision,
     required this.state,
+    this.storedEventsComplete = false,
   });
 
   final int connectionGeneration;
   final int requestRevision;
   final SubscriptionRelayCoverageState state;
+
+  /// Positive evidence: an empty completed answer or valid NIP-67 finish.
+  /// [state] alone can classify a short answer below an advertised upper limit.
+  final bool storedEventsComplete;
 }
 
 /// Immutable current coverage plus the number of events delivered so far.

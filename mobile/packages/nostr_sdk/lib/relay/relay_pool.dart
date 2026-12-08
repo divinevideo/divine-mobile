@@ -2736,6 +2736,11 @@ class RelayPool {
               connectionGeneration: entry.value.generation,
               requestRevision: entry.value.revision,
               state: entry.value.state,
+              storedEventsComplete:
+                  entry.value.state ==
+                      SubscriptionRelayCoverageState.complete &&
+                  (entry.value.tally.events == 0 ||
+                      entry.value.tally.hasExhaustiveFinish),
             ),
         },
       ),

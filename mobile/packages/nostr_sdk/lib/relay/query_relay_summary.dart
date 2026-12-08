@@ -22,7 +22,7 @@ class QueryRelaySummary {
   final bool capped;
 
   /// Whether a same-second boundary has positive completion evidence.
-  /// A short plain EOSE with no advertised limit is insufficient. This follows
-  /// the SDK's existing advertised-limit contract or an explicit NIP-67 finish.
+  /// Only an explicit valid NIP-67 finish qualifies. Neither requested limits
+  /// nor advertised upper limits establish that a short answer was exhaustive.
   final bool boundaryComplete;
 }

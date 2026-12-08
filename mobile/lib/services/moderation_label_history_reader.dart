@@ -106,8 +106,8 @@ class ModerationLabelHistoryReader {
         );
       }
 
-      // Keep the network outcome and cap evidence: EOSE is not an exhaustive
-      // answer when a relay stopped at a smaller advertised result limit.
+      // Keep network completion evidence: plain EOSE can conceal an internal
+      // relay cap, including one below its advertised or requested limit.
       final result = await readPage([
         Filter(
           authors: [pubkey],

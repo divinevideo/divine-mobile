@@ -125,6 +125,9 @@ void main() {
                         connectionGeneration: generation ?? coverageGeneration,
                         requestRevision: 0,
                         state: state,
+                        // Positive fixture states model empty/finish answers.
+                        storedEventsComplete:
+                            state == SubscriptionRelayCoverageState.complete,
                       ),
                     ),
                   ),

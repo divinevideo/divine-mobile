@@ -482,6 +482,47 @@ void main() {
         },
       );
 
+      for (final scenario in [
+        (rows: 0, hints: <String>[], exhaustive: true),
+        (rows: 2, hints: <String>[], exhaustive: false),
+        (rows: 2, hints: ['finish'], exhaustive: true),
+        (rows: 2, hints: ['finish', 'more'], exhaustive: false),
+        (rows: 2, hints: ['finish', 'auth'], exhaustive: false),
+      ]) {
+        test(
+          'strict stored evidence rows=${scenario.rows} hints=${scenario.hints}',
+          () async {
+            final relay = _Relay('wss://short.example')
+              ..info = RelayInfo(
+                '',
+                '',
+                '',
+                '',
+                const [],
+                '',
+                '',
+                maxLimit: 100,
+              );
+            await nostr.relayPool.add(relay);
+            final id = subscribe();
+            await pumpEventQueue();
+            for (var i = 0; i < scenario.rows; i++) {
+              await relay.deliver(['EVENT', id, _event(100 + i)]);
+            }
+            await relay.deliver(['EOSE', id, scenario.hints]);
+            final answer = coverage.last.relays[relay.url]!;
+            expect(answer.storedEventsComplete, scenario.exhaustive);
+            if (scenario.hints.isEmpty) {
+              expect(
+                answer.state,
+                SubscriptionRelayCoverageState.complete,
+                reason: 'generic short-answer classification stays compatible',
+              );
+            }
+          },
+        );
+      }
+
       for (final rejected in [true, false]) {
         test(
           'unusable frames remain incomplete despite finish (rejected=$rejected)',
@@ -508,6 +549,10 @@ void main() {
             expect(
               coverage.last.relays[relay.url]!.state,
               SubscriptionRelayCoverageState.possiblyCapped,
+            );
+            expect(
+              coverage.last.relays[relay.url]!.storedEventsComplete,
+              isFalse,
             );
             expect(coverage.last.deliveredEventCount, 0);
           },

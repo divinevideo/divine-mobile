@@ -23,6 +23,7 @@ QueryRelaySummary _summary(
   String url,
   List<Event> events, {
   bool capped = false,
+  bool finish = false,
 }) => QueryRelaySummary(
   url: url,
   oldestCreatedAt: events
@@ -31,7 +32,7 @@ QueryRelaySummary _summary(
         (a, b) => a < b ? a : b,
       ),
   capped: capped,
-  boundaryComplete: !capped,
+  boundaryComplete: finish,
 );
 
 QueryResult _page(
@@ -56,7 +57,10 @@ QueryResult _page(
   confirmedExhaustive: finish,
   relays:
       relays ??
-      [if (events.isNotEmpty) _summary(_relayA, events, capped: capped)],
+      [
+        if (events.isNotEmpty)
+          _summary(_relayA, events, capped: capped, finish: finish),
+      ],
   sentTo: sentTo,
   cappedWithoutEvents: cappedWithoutEvents,
 );
@@ -91,8 +95,8 @@ void main() {
             sentTo: [_relayA, _relayB],
             relays: [
               if (fromRecent.isNotEmpty)
-                _summary(_relayA, fromRecent, capped: capped),
-              if (fromOld.isNotEmpty) _summary(_relayB, fromOld),
+                _summary(_relayA, fromRecent, capped: capped, finish: !capped),
+              if (fromOld.isNotEmpty) _summary(_relayB, fromOld, finish: true),
             ],
           );
         },
@@ -201,7 +205,7 @@ void main() {
     );
 
     test(
-      'a short EOSE page repeats its boundary before proving exhaustion',
+      'short plain EOSE pages retain a gap at the repeated boundary',
       () async {
         final a = _Event('aa' * 32, 3);
         final b = _Event('bb' * 32, 2);
@@ -224,7 +228,7 @@ void main() {
         expect(cursors, [null, 2, 1]);
         expect(result.events, [a, b]);
         expect(result.stop, LabelerHistoryStop.complete);
-        expect(result.completeForPreview, isTrue);
+        expect(result.completeForPreview, isFalse);
       },
     );
 

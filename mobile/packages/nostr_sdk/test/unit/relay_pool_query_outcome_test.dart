@@ -237,7 +237,7 @@ void main() {
 
     for (final scenario in [
       (maximum: null, hints: <String>[], boundary: false, capped: false),
-      (maximum: 10, hints: <String>[], boundary: true, capped: false),
+      (maximum: 10, hints: <String>[], boundary: false, capped: false),
       (maximum: 2, hints: <String>[], boundary: false, capped: true),
       (maximum: null, hints: ['finish'], boundary: true, capped: false),
       (maximum: null, hints: ['finish', 'more'], boundary: false, capped: true),

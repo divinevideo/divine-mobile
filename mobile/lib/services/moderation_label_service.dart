@@ -161,14 +161,14 @@ class ModerationLabelService {
       _tailReconnectTimer = null;
       _tailReconnectAttempt = 0;
     } else if (_tailCoverage case final coverage?) {
-      // Coverage becomes pending before a reconnected relay sends any stored
-      // event. Bound silence and capped EOSEs without extending an active
-      // window. A disconnected status alone is not a new request: its last
-      // completed round must not acquire a deadline during the offline gap.
+      // Bound pending and uncertified stored answers without extending a window.
+      // A pure disconnect is not a new request and must not arm its deadline.
       if (coverage.relays.values.any(
             (relay) =>
                 relay.state == SubscriptionRelayCoverageState.pending ||
-                relay.state == SubscriptionRelayCoverageState.possiblyCapped,
+                relay.state == SubscriptionRelayCoverageState.possiblyCapped ||
+                (relay.state == SubscriptionRelayCoverageState.complete &&
+                    !relay.storedEventsComplete),
           ) ||
           _tailAppliedCount < coverage.deliveredEventCount) {
         _snapshotTailReplayFloors();
