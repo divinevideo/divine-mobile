@@ -243,24 +243,24 @@ void main() {
         );
       });
 
-      test('restores a cached available update within the 24h TTL', () async {
+      test('restores cached updates with the current store URL', () async {
         SharedPreferences.setMockInitialValues({
           UpdatePrefsKeys.lastChecked: DateTime.now()
               .subtract(const Duration(hours: 1))
               .toIso8601String(),
           UpdatePrefsKeys.latestVersion: '1.0.8',
-          UpdatePrefsKeys.downloadUrl: DownloadUrls.playStore,
+          UpdatePrefsKeys.downloadUrl: DownloadUrls.github,
         });
         prefs = await SharedPreferences.getInstance();
 
-        final repo = buildRepo(installSource: InstallSource.playStore);
+        final repo = buildRepo(installSource: InstallSource.zapstore);
         final result = await repo.checkForUpdate();
 
         expect(
           result,
           const UpdateCheckResult(
             urgency: UpdateUrgency.none,
-            downloadUrl: DownloadUrls.playStore,
+            downloadUrl: DownloadUrls.zapstore,
             latestVersion: '1.0.8',
           ),
         );
