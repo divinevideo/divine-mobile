@@ -126,8 +126,11 @@ The fixture now follows AVFoundation's pull-source contract:
 yields when the input is not ready, and finishes after all 15 frames. Encoder
 speed is no longer graded by a per-frame wall-clock deadline on the main actor.
 Startup, allocation, append, terminal writer status, and completion failures
-throw diagnostics containing the stage, frame, writer status, and underlying
-AVFoundation error. Existing fallback and playback assertions remain intact;
+throw diagnostics containing the stage, frame, and writer status, plus the
+underlying AVFoundation error when the writer reports one. Setup failures
+before writing name the fixture dimensions instead. A write that stops making
+progress fails after 120 seconds with the same diagnostic, rather than holding
+the run until the CI job limit. Existing fallback and playback assertions remain intact;
 there is no timeout increase, skipped test, or retry.
 
 With that producer, the isolated native suite passes all 67 tests. A separate
