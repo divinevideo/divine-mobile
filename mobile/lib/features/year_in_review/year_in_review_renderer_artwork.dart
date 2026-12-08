@@ -158,6 +158,7 @@ final class _RecapArtwork {
     final rankSize = _rankSize(clip);
     final creditLines = clip.includeAudio
         ? clip.soundCredits
+              .map(soundCreditDisplayLine)
               .map(_visibleText)
               .where((line) => line.isNotEmpty)
               .toList()

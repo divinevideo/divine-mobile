@@ -11,6 +11,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart' show PlatformException, rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:media_cache/media_cache.dart';
+import 'package:models/models.dart' show soundCreditDisplayLine;
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart'

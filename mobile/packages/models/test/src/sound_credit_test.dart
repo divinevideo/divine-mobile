@@ -64,7 +64,7 @@ void main() {
         expect(soundCreditLine(creatorOnly), isNull);
         expect(
           soundCreditLine(creatorOnly, includeOptionalAttribution: true),
-          '♪ Known Creator (edited)',
+          '♪ Work: "Known Creator" (edited)',
         );
       },
     );
@@ -79,7 +79,7 @@ void main() {
         );
         expect(
           soundCreditLine(sound, includeOptionalAttribution: true),
-          '♪ Known Sound – Known Creator, Free license $_ccBy (edited)',
+          '♪ Work: "Known Sound – Known Creator"; Licence: "Free license $_ccBy" (edited)',
         );
         expect(
           soundCreditLine(
@@ -235,6 +235,140 @@ void main() {
         ),
       );
     });
+  });
+
+  group('optional sound credit round trips', () {
+    final cases =
+        <
+          ({
+            String name,
+            String? title,
+            String? creator,
+            String? license,
+            String work,
+          })
+        >[
+          (
+            name: 'title comma',
+            title: 'Part One, Part Two',
+            creator: null,
+            license: null,
+            work: 'Part One, Part Two',
+          ),
+          (
+            name: 'creator comma',
+            title: null,
+            creator: 'Doe, Jane',
+            license: null,
+            work: 'Doe, Jane',
+          ),
+          (
+            name: 'both commas',
+            title: 'Track, live',
+            creator: 'Doe, Jane',
+            license: null,
+            work: 'Track, live – Doe, Jane',
+          ),
+          (
+            name: 'custom licence comma',
+            title: 'Track',
+            creator: 'Jane',
+            license: 'Custom terms, personal use',
+            work: 'Track – Jane',
+          ),
+          (
+            name: 'known licence',
+            title: 'Track, live',
+            creator: 'Doe, Jane',
+            license: 'CC BY 4.0',
+            work: 'Track, live – Doe, Jane',
+          ),
+          (
+            name: 'licence only',
+            title: null,
+            creator: null,
+            license: 'Custom terms, personal use',
+            work: '',
+          ),
+          (
+            name: 'escaped punctuation',
+            title: r'Track \"quoted\"; Licence: text',
+            creator: 'Doe, Jane\nAnd Others',
+            license: r'Custom \"terms\", personal use',
+            work: r'Track \"quoted\"; Licence: text – Doe, Jane And Others',
+          ),
+        ];
+    for (final value in cases) {
+      test('preserves ${value.name} without inventing licence metadata', () {
+        final sound = _sound(
+          title: value.title,
+          creatorName: value.creator,
+          licenseName: value.license,
+          licenseUrl: null,
+        );
+        final produced = soundCreditLine(
+          sound,
+          includeOptionalAttribution: true,
+        )!;
+        final parsed = soundCreditsFromContent(produced).single;
+        expect(parsed.line, produced);
+        expect(parsed.work, value.work);
+        expect(parsed.license, value.license);
+        expect(parsed.credits(sound), isTrue);
+        final visible = [
+          value.work,
+          value.license ?? '',
+        ].where((part) => part.isNotEmpty).join(', ');
+        expect(soundCreditDisplayLine(produced), '♪ $visible (edited)');
+      });
+    }
+
+    test('keeps full source and licence URLs in the readable artwork line', () {
+      final sound = _sound(
+        title: 'Track, live',
+        creatorName: 'Doe, Jane',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: _ccBy,
+      ).copyWith(sourceUrl: 'https://sounds.example.com/track,part');
+      final produced = soundCreditLine(
+        sound,
+        includeOptionalAttribution: true,
+      )!;
+      final parsed = soundCreditsFromContent(produced).single;
+      expect(parsed.work, 'Track, live – Doe, Jane');
+      expect(parsed.license, 'CC BY 4.0');
+      expect(
+        soundCreditDisplayLine(produced),
+        '♪ Track, live – Doe, Jane https://sounds.example.com/track,part, CC BY 4.0 $_ccBy (edited)',
+      );
+    });
+
+    test('leaves malformed optional encoding readable without throwing', () {
+      const malformed = r'♪ Work: "Track\q" (edited)';
+      expect(
+        soundCreditsFromContent(malformed).single.work,
+        r'Work: "Track\q"',
+      );
+      expect(soundCreditDisplayLine(malformed), malformed);
+    });
+
+    test(
+      'keeps mandatory producer bytes and literal legacy quotes unchanged',
+      () {
+        final sound = _sound(
+          title: '"Track"',
+          creatorName: null,
+          licenseName: '"Attribution"',
+          licenseUrl: null,
+        );
+        const legacy = '♪ "Track", "Attribution" (edited)';
+        expect(soundCreditLine(sound), legacy);
+        expect(soundCreditDisplayLine(legacy), legacy);
+        final parsed = soundCreditsFromContent(legacy).single;
+        expect(parsed.work, '"Track"');
+        expect(parsed.license, '"Attribution"');
+      },
+    );
   });
 
   group('soundCreditLines', () {
