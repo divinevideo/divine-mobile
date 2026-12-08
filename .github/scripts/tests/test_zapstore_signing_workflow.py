@@ -15,9 +15,13 @@ import test_zapstore_catch_up as catch_up_tests
 class VerifiedCatchUpSigningTest(unittest.TestCase):
     APK = b"the retained release APK"
 
-    def run_signing_step(self, downloaded=None):
+    def run_signing_step(self, downloaded=None, github_latest="1.0.29"):
         script = catch_up_tests.CatchUpWorkflowTest().signing_script()
-        script = script.split('cd "$CM_BUILD_DIR"', 1)[1]
+        # Use the real tag guard and signer invocation without downloading zsp.
+        setup, publish = script.split('cd "$CM_BUILD_DIR"', 1)
+        setup = setup[setup.index("set -euo pipefail"):setup.index('echo "Publishing')]
+        setup = setup.replace("${{ inputs.RELEASE_CHANNEL }}", "PRODUCTION")
+        script = setup + 'cd "$CM_BUILD_DIR"\n' + publish
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "zapstore.yaml").write_text(
@@ -29,6 +33,10 @@ class VerifiedCatchUpSigningTest(unittest.TestCase):
             gh.write_text(f"#!{sys.executable}\n" + textwrap.dedent('''\
                 import os, shutil, sys
                 args = sys.argv[1:]
+                if args[:3] == ['release', 'view', '--repo']:
+                    assert args[-4:] == ['--json', 'tagName', '--jq', '.tagName'], args
+                    print(os.environ['TEST_LATEST'])
+                    sys.exit()
                 assert args[:3] in (['release', 'download', '1.0.29'],
                                     ['release', 'view', '1.0.29']), args
                 if args[1] == 'download':
@@ -60,11 +68,13 @@ class VerifiedCatchUpSigningTest(unittest.TestCase):
             zsp.chmod(0o755)
             env = {
                 "PATH": str(root) + os.pathsep + os.environ["PATH"],
-                "CM_BUILD_DIR": str(root), "CM_REPO_SLUG": "example/app", "TAG": "1.0.29",
+                "CM_BUILD_DIR": str(root), "CM_REPO_SLUG": "example/app",
+                "ANDROID_DISTRIBUTION_VERSION": "1.0.29",
                 "ZAPSTORE_CATCH_UP_VERSION": "1.0.29",
                 "ZAPSTORE_CATCH_UP_ARM64_SHA256": hashlib.sha256(self.APK).hexdigest(),
                 "ZSP_BIN": str(zsp), "ZAPSTORE_NSEC": "stub", "GITHUB_TOKEN": "stub",
                 "TEST_DOWNLOAD": str(downloaded_apk), "TEST_CAPTURE": str(capture),
+                "TEST_LATEST": github_latest,
             }
             result = subprocess.run(["bash", "-c", "set -euo pipefail\n" + script],
                                     cwd=root, env=env, capture_output=True, text=True)
@@ -88,6 +98,13 @@ class VerifiedCatchUpSigningTest(unittest.TestCase):
     def test_replaced_apk_is_rejected_before_any_publisher_invocation(self):
         result, calls, leftovers = self.run_signing_step(downloaded=b"replacement APK")
         self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(calls, [])
+        self.assertEqual(leftovers, [])
+
+    def test_github_latest_change_stops_before_signing(self):
+        result, calls, leftovers = self.run_signing_step(github_latest="1.0.30")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("expected '1.0.29'", result.stdout)
         self.assertEqual(calls, [])
         self.assertEqual(leftovers, [])
 

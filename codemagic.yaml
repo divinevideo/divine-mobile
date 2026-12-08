@@ -627,8 +627,13 @@ definitions:
         # so a stale or missing release would publish someone else's APK under
         # this signing key. Only publish when the newest release is the one
         # this job selected. Drafts and betas are excluded, matching zsp.
-        REMOTE_TAG=$(gh release list --repo "$CM_REPO_SLUG" --limit 1 \
-          --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName')
+        if [ -n "${ZAPSTORE_CATCH_UP_VERSION:-}" ]; then
+          # Catch-up targets GitHub Latest, which may differ from list order.
+          REMOTE_TAG=$(gh release view --repo "$CM_REPO_SLUG" --json tagName --jq .tagName)
+        else
+          REMOTE_TAG=$(gh release list --repo "$CM_REPO_SLUG" --limit 1 \
+            --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName')
+        fi
         if [ "$REMOTE_TAG" != "$TAG" ]; then
           echo "Newest release is '$REMOTE_TAG', expected '$TAG'. Refusing to publish."
           exit 1
