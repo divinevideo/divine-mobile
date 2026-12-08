@@ -1366,6 +1366,67 @@ void main() {
           expect(draft.editorStateHistory, isNot(contains('widgetRecords')));
         });
 
+
+        test(
+          'drops a layer whose picture carries none from every undo step',
+          () async {
+            final base = await exported();
+            final (:manifest, :media, :reference) = withFile(
+              base.manifest,
+              base.media,
+              extraBytes,
+              extension: '.png',
+            );
+            final project = manifest['project'] as Map;
+            project['editorStateHistory'] = {
+              'position': 1,
+              'references': {
+                'picture': {
+                  'id': 'picture',
+                  'type': 'image',
+                  'image': reference,
+                },
+                'caption': {'id': 'caption', 'type': 'text', 'text': 'Hi'},
+              },
+              'history': [
+                {
+                  'layers': [
+                    {'id': 'picture'},
+                  ],
+                },
+                {
+                  'layers': [
+                    {'id': 'picture', 'x': 4},
+                    {'id': 'caption'},
+                  ],
+                },
+              ],
+            };
+
+            final draft = await importWith(
+              pack(manifest, media),
+              rejecting(extraBytes),
+            );
+
+            final history = draft.editorStateHistory;
+            expect((history['references'] as Map).keys, ['caption']);
+            expect(
+              [
+                for (final step in history['history'] as List)
+                  [
+                    for (final layer in (step as Map)['layers'] as List)
+                      (layer as Map)['id'],
+                  ],
+              ],
+              [
+                <Object?>[],
+                ['caption'],
+              ],
+            );
+            expect(restored(extraBytes), isFalse);
+          },
+        );
+
         test(
           'refuses a draft that names a file without them where nothing '
           'can go',

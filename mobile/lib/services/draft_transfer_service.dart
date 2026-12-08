@@ -613,6 +613,13 @@ class DraftTransferService {
     }
 
     var removed = 0;
+    final droppedLayers = <String>{};
+    void noteDropped(Object? item) {
+      if (item is Map && !_isClipJson(item) && item['id'] is String) {
+        droppedLayers.add(item['id'] as String);
+      }
+    }
+
     kept =
         rewriteJsonMaps(kept, (map) {
               Map<String, dynamic>? copy;
@@ -623,14 +630,19 @@ class DraftTransferService {
                         _usesMedia(value) &&
                         namesUnproven(value))) {
                   (copy ??= Map<String, dynamic>.from(map)).remove(key);
+                  noteDropped(value);
                   removed++;
                   continue;
                 }
                 if (value is! List) continue;
-                final remaining = [
-                  for (final item in value)
-                    if (!_usesMedia(item) || !namesUnproven(item)) item,
-                ];
+                final remaining = <Object?>[];
+                for (final item in value) {
+                  if (_usesMedia(item) && namesUnproven(item)) {
+                    noteDropped(item);
+                  } else {
+                    remaining.add(item);
+                  }
+                }
                 if (remaining.length == value.length) continue;
                 removed += value.length - remaining.length;
                 (copy ??= Map<String, dynamic>.from(map))[key! as String] =
@@ -639,6 +651,7 @@ class DraftTransferService {
               return copy;
             })!
             as Map<String, dynamic>;
+    kept = _withoutLayers(kept, droppedLayers);
     if (namesUnproven(kept)) {
       throw const FormatException('Unproven media');
     }
@@ -665,6 +678,41 @@ class DraftTransferService {
           file,
     ]);
     return kept;
+  }
+
+  /// [project] without the editor layers [ids] anywhere in its editor
+  /// history.
+  ///
+  /// The editor keeps a layer in full once under `references`, and each undo
+  /// step lists it by id, usually without what it shows. A step that still
+  /// named a dropped layer would load it empty, and the draft could not be
+  /// posted until it was opened in the editor.
+  static Map<String, dynamic> _withoutLayers(
+    Map<String, dynamic> project,
+    Set<String> ids,
+  ) {
+    final history = project['editorStateHistory'];
+    if (ids.isEmpty || history is! Map) return project;
+    bool isDropped(Object? layer) => layer is Map && ids.contains(layer['id']);
+    final kept = rewriteJsonMaps(history, (map) {
+      Map<String, dynamic>? copy;
+      final layers = map['layers'];
+      if (layers is List && layers.any(isDropped)) {
+        copy = Map<String, dynamic>.from(map)
+          ..['layers'] = [
+            for (final layer in layers)
+              if (!isDropped(layer)) layer,
+          ];
+      }
+      final references = map['references'];
+      if (references is Map && references.keys.any(ids.contains)) {
+        (copy ??= Map<String, dynamic>.from(map))['references'] =
+            Map<String, dynamic>.from(references)
+              ..removeWhere((id, _) => ids.contains(id));
+      }
+      return copy;
+    });
+    return {...project, 'editorStateHistory': kept};
   }
 
   /// Whether [item], an entry of a list, is something a draft can do
