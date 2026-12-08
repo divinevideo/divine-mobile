@@ -52,7 +52,7 @@ from release_train.providers import (
     request_json,
     verify_bundle,
 )
-from release_train.android_distribution import SIGNING_KINDS, abandoned
+from release_train.android_distribution import CATCH_UP, SIGNING_KINDS, TERMINAL_JOBS, abandoned
 from release_train.store_review import STORE_ACTIONS, screen as screen_store_review
 from release_train.versions import parse_version
 
@@ -1061,9 +1061,37 @@ class Runtime:
             except ProviderError as error:
                 snapshot[platform] = {"error": str(error)}
         if levels.get("android") in {"production", "dry-run"}:
+            self.collect_missing_catch_up_jobs(snapshot, state)
             self.collect_distribution(snapshot, state)
             self.collect_direct(snapshot)
         return snapshot
+
+    def collect_missing_catch_up_jobs(self, snapshot, state):
+        """Look up known job IDs before treating absent inventory as an unknown result."""
+        builds = snapshot["cm"]
+        listed = {build["id"] for build in builds}
+        for operation in state.get("operations", {}).values():
+            action = operation["action"]
+            job_id = operation.get("build_id") or operation.get("result", {}).get("build_id")
+            if (action["kind"] != CATCH_UP or operation.get("status") != "deferred"
+                    or operation.get("job_status") in TERMINAL_JOBS
+                    or not job_id or job_id in listed):
+                continue
+            try:
+                build = self.cm("GET", "/builds/" + urllib.parse.quote(job_id, safe=""))["data"]
+                status = build["status"]
+                if (build.get("id") != job_id or build.get("app_id") != CM_APP_ID
+                        or build.get("workflow", {}).get("id") != "zapstore-publish"
+                        or status not in ACTIVE | TERMINAL_JOBS):
+                    raise ProviderError("Unexpected Codemagic catch-up job")
+            except NotFound:
+                continue
+            except (ProviderError, AttributeError, KeyError, TypeError, ValueError):
+                snapshot.setdefault("unreadable_catch_up_jobs", []).append(job_id)
+                continue
+            builds.append({"id": job_id, "platform": CATCH_UP, "status": status,
+                           "version": action["version"], "sha": action["sha"],
+                           "attempt": action["attempt"]})
 
     def collect_distribution(self, snapshot, state):
         """Read scheduled candidates from the ledger; Play state is not consulted."""

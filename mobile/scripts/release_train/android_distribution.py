@@ -19,6 +19,8 @@ CATCH_UP = "zapstore-catch-up"
 # candidate's attempts.
 SIGNING_KINDS = (KIND, CATCH_UP)
 SIGNING_PLATFORMS = (KIND, CATCH_UP)
+FAILED_JOBS = {"failed", "canceled", "timeout", "skipped"}
+TERMINAL_JOBS = FAILED_JOBS | {"finished"}
 MAX_ATTEMPTS = 3
 HOUR = 3600
 # Mirrors Play's internal soak and production cadence, without asking Play.
@@ -122,7 +124,8 @@ def _may_still_sign(key, operation, holds):
     """Could this journaled job still be signing? Held or finished jobs cannot."""
     if not _in_flight(operation) or key in holds.values():
         return False
-    return not (operation["action"]["kind"] == CATCH_UP and operation.get("job_finished"))
+    return not (operation["action"]["kind"] == CATCH_UP
+                and operation.get("job_status") in TERMINAL_JOBS)
 
 
 def zapstore_has(zapstore, version, *, exact_confirmed=True):
@@ -166,6 +169,8 @@ def plan_distribution(snapshot, state, levels):
     zapstore = snapshot.get("direct", {}).get("zapstore", {})
     if zapstore.get("error"):
         result["errors"].append("Zapstore: " + str(zapstore["error"]))
+    if snapshot.get("unreadable_catch_up_jobs"):
+        result["errors"].append("Zapstore catch-up: Codemagic job status could not be verified")
     holds = state.get("holds", {})
     if holds.get(CATCH_UP):
         result["errors"].append("Zapstore catch-up held: acknowledge " + str(holds[CATCH_UP])
@@ -372,18 +377,27 @@ def reconcile_catch_up(key, operation, state, snapshot):
         state.setdefault("holds", {})[CATCH_UP] = key
         return
     job = jobs[0] if jobs else None
+    if job:
+        operation["build_id"] = job["id"]
+        operation["job_status"] = job["status"]
+    # Reuse a terminal observation for this attempt after inventory forgets it.
+    # A last-known active status alone cannot resolve an absent job.
+    status = operation.get("job_status")
+    if not job and status not in TERMINAL_JOBS:
+        status = None
+    job_id = operation.get("build_id") or operation.get("result", {}).get("build_id")
+    if status is None and job_id in snapshot.get("unreadable_catch_up_jobs", ()):
+        # Keep the last state while the lookup is unavailable.
+        return
     # zsp publishes the relay event before uploading its only download. A
     # successful job confirms that upload; a newer release can supersede it.
-    if (not job or job["status"] not in ACTIVE) and zapstore_has(
-            zapstore, action["version"], exact_confirmed=bool(job and job["status"] == "finished")):
+    if status not in ACTIVE and zapstore_has(
+            zapstore, action["version"], exact_confirmed=status == "finished"):
         operation["status"] = "done"
         operation.pop("retryable", None)
-    elif job:
-        operation["build_id"] = job["id"]
-        operation["job_finished"] = job["status"] not in ACTIVE
-        failed = job["status"] in {"failed", "canceled", "timeout", "skipped"} or (
-            job["status"] == "finished" and has is False)
-        if job["status"] in ACTIVE or not failed:
+    elif status:
+        failed = status in FAILED_JOBS or (status == "finished" and has is False)
+        if not failed:
             # Running, or finished while the relay is unreadable: wait, but a
             # finished job no longer blocks GitHub candidates.
             operation["status"] = "deferred"
@@ -394,7 +408,8 @@ def reconcile_catch_up(key, operation, state, snapshot):
         else:
             state.setdefault("holds", {})[CATCH_UP] = key
             return
-    elif operation["status"] in {"started", "ambiguous"}:
+    else:
+        # A job missing from Codemagic's inventory has an unknown outcome.
         state.setdefault("holds", {})[CATCH_UP] = key
         return
     if state.get("holds", {}).get(CATCH_UP) == key:
@@ -425,7 +440,7 @@ def reconcile_distribution(key, operation, state, snapshot):
         elif job["status"] in ACTIVE:
             operation["status"] = "deferred"
             operation.pop("retryable", None)
-        elif job["status"] in {"failed", "canceled", "timeout", "skipped"} and attempt < MAX_ATTEMPTS:
+        elif job["status"] in FAILED_JOBS and attempt < MAX_ATTEMPTS:
             operation["status"] = "deferred"
             operation["retryable"] = True
         else:

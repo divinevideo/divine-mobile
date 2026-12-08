@@ -159,6 +159,9 @@ is not verified.
 
 Only one signing job runs at a time. A lost dispatch response is reconciled by
 its exact provider label; it never triggers a blind second signing job.
+If a catch-up job is missing from inventory before its result is known, the
+train checks its Codemagic build ID directly. A job Codemagic no longer has
+raises only a catch-up hold. The hold clears if the job reappears.
 Confirmed failed jobs retry the same files up to three attempts. Candidate
 distribution and catch-up then hold separately: a held candidate also stops
 catch-up, but a held catch-up never stops GitHub candidate publishing, and a

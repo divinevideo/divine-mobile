@@ -219,6 +219,19 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
         self.assertEqual(catch_ups(plan_tick(behind_snapshot(), state, LEVELS)), [])
 
+    def test_missing_accepted_job_holds_only_catch_up_until_it_reappears(self):
+        state = self.dispatched()
+        snap = CatchUpCannotBlockGitHubTest().candidate_snapshot()
+        reconcile_operations(state, snap)
+        self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
+        self.assertEqual([a["kind"] for a in plan_tick(snap, state, LEVELS)["actions"]],
+                         ["android-distribution"])
+
+        snap["cm"] = [self.job("building")]
+        reconcile_operations(state, snap)
+        self.assertNotIn("zapstore-catch-up", state.get("holds", {}))
+        self.assertEqual(plan_tick(snap, state, LEVELS)["actions"], [])
+
     def test_relay_confirmation_completes_the_catch_up(self):
         state = self.dispatched()
         snap = behind_snapshot()
@@ -329,6 +342,20 @@ class CatchUpJournalTest(unittest.TestCase):
         self.assertEqual(state["operations"][KEY]["status"], "deferred")
         self.assertNotIn("retryable", state["operations"][KEY])
 
+        # The terminal outcome still applies if the job left inventory.
+        for visible in (False, True):
+            with self.subTest(visible=visible):
+                tracked = copy.deepcopy(state)
+                recovered = behind_snapshot()
+                recovered["direct"]["zapstore"]["has"]["1.0.29"] = visible
+                reconcile_operations(tracked, recovered)
+                plan = plan_tick(recovered, tracked, LEVELS)
+                if visible:
+                    self.assertEqual(tracked["operations"][KEY]["status"], "done")
+                    self.assertFalse(catch_ups(plan))
+                else:
+                    self.assertEqual([a["attempt"] for a in catch_ups(plan)], [2])
+
     def test_failures_retry_the_same_tag_at_most_three_times(self):
         state = self.dispatched()
         for attempt in (1, 2, 3):
@@ -360,6 +387,9 @@ class CatchUpJournalTest(unittest.TestCase):
         snap = behind_snapshot()
         snap["direct"]["zapstore"]["version"] = "1.0.29"
         snap["cm"] = [self.job("failed", 3)]
+        reconcile_operations(state, snap)
+        self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
+        snap["cm"] = []
         reconcile_operations(state, snap)
         self.assertEqual(state["holds"], {"zapstore-catch-up": KEY})
         acknowledge(state, KEY, snap)
@@ -404,6 +434,37 @@ class CatchUpRuntimeTest(unittest.TestCase):
 
     def action(self):
         return catch_ups(plan_tick(behind_snapshot(), {}, LEVELS))[0]
+
+    def test_inventory_omission_checks_the_dispatched_id_before_allowing_another_job(self):
+        from unittest.mock import Mock
+        from release_train.providers import NotFound
+        from release_train.runner import CM_APP_ID
+
+        runtime = self.runtime()
+        candidate = CatchUpCannotBlockGitHubTest().candidate_snapshot
+        active = {"id": "zapstore-job", "status": "building", "app_id": CM_APP_ID,
+                  "workflow": {"id": "zapstore-publish"}}
+
+        for mode, failure in (("active", None), ("unreadable", ProviderError("unavailable")),
+                              ("absent", NotFound("missing"))):
+            with self.subTest(mode=mode):
+                state = {"operations": {KEY: {"action": self.action(), "status": "deferred",
+                                             "result": {"build_id": "zapstore-job"}}}}
+                snap = candidate()
+                if mode == "unreadable":
+                    snap["direct"]["zapstore"]["version"] = "1.0.30"
+                runtime.cm = Mock(return_value={"data": active}, side_effect=failure)
+                runtime.collect_missing_catch_up_jobs(snap, state)
+                runtime.cm.assert_called_once_with("GET", "/builds/zapstore-job")
+                reconcile_operations(state, snap)
+                plan = plan_tick(snap, state, LEVELS)
+                self.assertEqual([action["kind"] for action in plan["actions"]],
+                                 ["android-distribution"] if mode == "absent" else [])
+                self.assertEqual(state.get("holds", {}),
+                                 {"zapstore-catch-up": KEY} if mode == "absent" else {})
+                if mode == "unreadable":
+                    self.assertTrue(any("job status could not be verified" in error
+                                        for error in plan["errors"]))
 
     def test_dispatch_names_the_exact_tag_source_and_digest(self):
         from unittest.mock import patch
