@@ -8813,9 +8813,12 @@ final class MetalPreviewEffectTests: XCTestCase {
     let output = buffer(width: width, height: height) { _, _ in [0, 0, 0] }
     // The comic draws first, so a failure after it must not hand over a
     // frame missing the second effect.
-    let steps: [MetalFrameEffectRenderer.Step] = [
+    let effects: [MetalVideoFrameEffect] = [
       ComicVideoEffect(params: ["intensity": 1.0]), FailingMetalEffect(),
-    ].map { .init(effect: $0, history: [], timeUs: 0, effectTimeUs: 0) }
+    ]
+    let steps = effects.map {
+      MetalFrameEffectRenderer.Step(effect: $0, history: [], timeUs: 0, effectTimeUs: 0)
+    }
     XCTAssertEqual(renderer.draw(steps, over: source, into: output), .failed)
   }
 
