@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
@@ -60,6 +61,22 @@ void main() {
 
     test('draws the artist again over a solid pill', () {
       expect(linesPainted(InfoStickerStyle.brand, overFrames: true), 2);
+    });
+  });
+
+  group('soundCreditLevels', () {
+    test("matches the export's before where it stops, also when the preview "
+        'reads louder sound past it', () {
+      final exported =
+          audioBandRowsUntil(VideoEditorConstants.maxDuration) * audioBandCount;
+      final previewed = Float32List(exported * 2)
+        ..fillRange(0, exported, 0.01)
+        ..fillRange(exported, exported * 2, 1);
+
+      final levels = soundCreditLevels(previewed);
+      final exportLevels = soundCreditLevels(previewed.sublist(0, exported));
+
+      expect(levels.sublist(0, exportLevels.length), exportLevels);
     });
   });
 
