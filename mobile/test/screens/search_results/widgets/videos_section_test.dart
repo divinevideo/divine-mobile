@@ -176,7 +176,6 @@ void main() {
       Future<void> pumpLoading(
         WidgetTester tester, {
         required double width,
-        required bool largeScreenLayout,
       }) async {
         when(
           () => mockBloc.state,
@@ -186,7 +185,6 @@ void main() {
         setTestWindowSize(tester, width);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: largeScreenLayout,
             home: Scaffold(
               body: BlocProvider<VideoSearchBloc>.value(
                 value: mockBloc,
@@ -206,7 +204,7 @@ void main() {
       );
 
       testWidgets('shows two rows of two on a phone', (tester) async {
-        await pumpLoading(tester, width: 402, largeScreenLayout: true);
+        await pumpLoading(tester, width: 402);
 
         final grid = skeletonGrid(tester);
         final delegate =
@@ -219,23 +217,13 @@ void main() {
         tester,
       ) async {
         // 1000 pt less the padding crosses two breakpoints: 2 + 2 columns.
-        await pumpLoading(tester, width: 1000, largeScreenLayout: true);
+        await pumpLoading(tester, width: 1000);
 
         final grid = skeletonGrid(tester);
         final delegate =
             grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
         expect(delegate.crossAxisCount, equals(4));
         expect(grid.semanticChildCount, equals(8));
-      });
-
-      testWidgets('keeps two rows of two with the flag off', (tester) async {
-        await pumpLoading(tester, width: 1000, largeScreenLayout: false);
-
-        final grid = skeletonGrid(tester);
-        final delegate =
-            grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
-        expect(delegate.crossAxisCount, equals(2));
-        expect(grid.semanticChildCount, equals(4));
       });
     });
 

@@ -179,7 +179,6 @@ class _VideosGrid extends StatelessWidget {
         gridDelegate: AdaptiveMasonryColumns(
           layout: context.adaptiveLayout,
           compactColumns: _compactColumns,
-          largeColumnsWithoutFlag: 3,
         ),
         mainAxisSpacing: _gridSpacing,
         crossAxisSpacing: _gridSpacing,

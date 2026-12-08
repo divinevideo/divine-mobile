@@ -902,7 +902,6 @@ void main() {
       /// layouts.
       Future<void> pumpWide(
         WidgetTester tester, {
-        required bool largeScreenLayout,
         required ListsDiscoveryState state,
       }) async {
         whenListen(
@@ -913,7 +912,6 @@ void main() {
         setTestWindowSize(tester, 1300);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: largeScreenLayout,
             overrides: getStandardTestOverrides(),
             home: Scaffold(
               body: BlocProvider<ListsDiscoveryCubit>.value(
@@ -948,7 +946,7 @@ void main() {
       testWidgets('gives the video lists the odd column of five', (
         tester,
       ) async {
-        await pumpWide(tester, largeScreenLayout: true, state: loaded);
+        await pumpWide(tester, state: loaded);
 
         final firstRow = [
           for (final name in [
@@ -979,7 +977,6 @@ void main() {
       ) async {
         await pumpWide(
           tester,
-          largeScreenLayout: true,
           state: const ListsDiscoveryState(
             videoStatus: ListsDiscoveryColumnStatus.loading,
             peopleStatus: ListsDiscoveryColumnStatus.loading,
@@ -988,22 +985,6 @@ void main() {
 
         // Four silhouettes in each of the five columns.
         expect(find.byType(DivineListThumbnailSkeleton), findsNWidgets(20));
-      });
-
-      testWidgets('keeps one video and one people column with the flag off', (
-        tester,
-      ) async {
-        await pumpWide(tester, largeScreenLayout: false, state: loaded);
-
-        final a = card(tester, 'Video a');
-        final b = card(tester, 'Video b');
-        final x = card(tester, 'People x');
-        // (1268 - 16) / 2, as before the large-screen layouts.
-        expect(a.width, moreOrLessEquals(626));
-        expect(x.width, moreOrLessEquals(626));
-        expect(x.top, equals(a.top));
-        expect(b.left, equals(a.left));
-        expect(b.top, greaterThan(a.bottom));
       });
     });
 

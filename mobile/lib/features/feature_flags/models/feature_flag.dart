@@ -157,14 +157,6 @@ enum FeatureFlag {
     'Let a parent record and submit a consent video in the app for a '
         'Divine Greenlight account review.',
   ),
-  largeScreenLayout(
-    'Large Screen Layout',
-    'Layouts for tablets and foldables like the iPhone Duo: whole videos '
-        'instead of cropped ones, more grid columns, rotation on large '
-        'screens, and side navigation with comments beside the video in '
-        'landscape. Turning it off cannot lock an iPad running windowed apps '
-        'to portrait, so it shows the phone layout in landscape there.',
-  ),
   videoSeries(
     'Video Series',
     'Post a video as the next episode of one of your series, or start a new '
