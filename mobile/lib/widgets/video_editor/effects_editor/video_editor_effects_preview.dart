@@ -1,5 +1,5 @@
 // ABOUTME: Shows the editor's video effects (glitch, VHS, pixelate) over the
-// ABOUTME: canvas video, frame for frame what the export renders.
+// ABOUTME: canvas video as the export renders them, also past where it stops.
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
