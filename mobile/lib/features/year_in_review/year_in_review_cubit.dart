@@ -5,7 +5,11 @@ import 'dart:io';
 
 import 'package:bloc/bloc.dart';
 import 'package:models/models.dart'
-    show VineSound, hasSoundCreditPrefix, withSoundCreditLines;
+    show
+        VineSound,
+        hasSoundCreditPrefix,
+        soundCreditDisplayLine,
+        withSoundCreditLines;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
@@ -159,10 +163,11 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   }
 
   static bool _needsReferencedCredit(YearInReviewRenderClip clip) =>
-      clip.includeAudio &&
-      clip.soundEventId != null &&
-      !clip.soundCredits.any(hasSoundCreditPrefix);
+      clip.includeAudio && clip.soundEventId != null;
 
+  /// Adds a resolved credit unless the clip already carries that credit as
+  /// shown, links aside. A credit for other music keeps both lines: a
+  /// duplicate is safer than a missing credit.
   Future<YearInReviewRenderRequest> _withReferencedSoundCredits(
     YearInReviewRenderRequest request,
   ) async {
@@ -177,7 +182,8 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       List.unmodifiable([
         for (final clip in request.clips)
           if (credits[clip.soundEventId?.toLowerCase()] case final credit?
-              when _needsReferencedCredit(clip))
+              when _needsReferencedCredit(clip) &&
+                  !_carriesCredit(clip.soundCredits, credit))
             clip.withSoundCredits(
               List.unmodifiable({
                 ...clip.soundCredits,
@@ -189,6 +195,18 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ]),
     );
   }
+
+  static bool _carriesCredit(List<String> lines, String resolved) {
+    final key = _comparable(resolved);
+    return lines.any((line) => _comparable(line) == key);
+  }
+
+  // Compares credits as artwork shows them, so the optional and publisher
+  // formats meet. Stops at a comma so a licence separator after a link
+  // survives; a link holding one leaves a remainder and keeps both lines.
+  static String _comparable(String line) => soundCreditDisplayLine(
+    line,
+  ).replaceAll(RegExp(r'\s+https://[^\s,]*'), '');
 
   Future<void> publish({required String title, required String caption}) async {
     final recap = state.recap;
