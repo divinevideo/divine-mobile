@@ -140,7 +140,10 @@ class PushNotificationSessionCoordinator {
     }
   }
 
-  void handleReadiness(NostrSessionReadiness readiness) {
+  void handleReadiness(
+    NostrSessionReadiness readiness, {
+    bool registrationMetadataChanged = false,
+  }) {
     final readyPubkey = readiness.pubkey;
     if (!readiness.isReadyForActiveClient || readyPubkey == null) {
       _invalidateActiveRegistrations();
@@ -199,6 +202,7 @@ class PushNotificationSessionCoordinator {
       client: readiness.client!,
       pushService: pushService,
       identity: identity,
+      registrationMetadataChanged: registrationMetadataChanged,
     );
   }
 
@@ -208,6 +212,7 @@ class PushNotificationSessionCoordinator {
     required PushNotificationService pushService,
     required NostrIdentity identity,
     String? token,
+    bool registrationMetadataChanged = false,
   }) {
     final existing = _activeRegistrations.where(
       (operation) =>
@@ -217,9 +222,9 @@ class PushNotificationSessionCoordinator {
     );
     if (existing.isNotEmpty) {
       final operation = existing.single;
-      if (token != null) {
+      if (token != null || registrationMetadataChanged) {
         operation.generation += 1;
-        operation.pendingToken = token;
+        if (token != null) operation.pendingToken = token;
         operation.uncertainRetryCount = 0;
         operation.wakeRetry();
       }

@@ -48,6 +48,10 @@ import 'package:unified_logger/unified_logger.dart';
 
 part 'notifications_providers.g.dart';
 
+final bool _buildSupportsYearInReview = const BuildConfiguration().getDefault(
+  FeatureFlag.yearInReview,
+);
+
 final notificationContentPreloaderProvider =
     Provider<NotificationContentPreloader>((ref) {
       final preloader = NotificationContentPreloader(
@@ -128,8 +132,8 @@ final pushNotificationServiceProvider = Provider<PushNotificationService?>((
     notificationService: notificationService,
     environmentConfig: envConfig,
     getToken: firebaseMessaging.getToken,
-    supportsYearInReview:
-        const BuildConfiguration().getDefault(FeatureFlag.yearInReview) &&
+    readSupportsYearInReview: () =>
+        _buildSupportsYearInReview &&
         ref.read(isFeatureEnabledProvider(FeatureFlag.yearInReview)),
     deviceMetadata: PushDeviceMetadata.resolve(
       platform: defaultTargetPlatform,
@@ -570,6 +574,14 @@ PushNotificationSessionCoordinator? pushNotificationSync(Ref ref) {
   ref.listen<NostrSessionReadiness>(nostrSessionProvider, (_, next) {
     coordinator.handleReadiness(next);
   });
+  if (_buildSupportsYearInReview) {
+    ref.listen(isFeatureEnabledProvider(FeatureFlag.yearInReview), (_, _) {
+      coordinator.handleReadiness(
+        ref.read(nostrSessionProvider),
+        registrationMetadataChanged: true,
+      );
+    });
+  }
 
   final lifecycle = AppLifecycleListener(
     onResume: () => runProviderDetached(
