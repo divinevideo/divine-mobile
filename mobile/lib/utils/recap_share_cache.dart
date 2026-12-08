@@ -26,6 +26,14 @@ Future<void> pruneRecapShareCache() async {
   if (root.existsSync()) await _removeExpiredExports(root);
 }
 
+/// Deletes every recap export. Exports carry no owner, so removing any
+/// account clears them all rather than leave a decrypted copy behind.
+Future<void> clearRecapShareCache() async {
+  if (kIsWeb) return;
+  final root = await _recapShareRoot();
+  if (root.existsSync()) await root.delete(recursive: true);
+}
+
 Future<void> _removeExpiredExports(Directory root) async {
   final cutoff = DateTime.now().subtract(const Duration(days: 1));
   await for (final entry in root.list(followLinks: false)) {

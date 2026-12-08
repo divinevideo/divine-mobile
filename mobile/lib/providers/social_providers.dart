@@ -961,6 +961,8 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             'keptDmVideos',
             () => DmVideoStore.deleteOwner(userPubkey),
           );
+          // Shared recap exports are decrypted copies of those videos.
+          await safeCleanup('recapShareExports', clearRecapShareCache);
           // The decrypted parts of Together rooms, other people's videos
           // included, go with the account too. Unlike the video DMs, no
           // launch sweep follows up: a delete that fails is not retried.
