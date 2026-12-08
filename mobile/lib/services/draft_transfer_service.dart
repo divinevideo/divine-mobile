@@ -643,7 +643,10 @@ class DraftTransferService {
                 if (value is! List) continue;
                 final remaining = <Object?>[];
                 for (final item in value) {
-                  if (_usesMedia(item) && namesUnproven(item)) {
+                  // A step that changes a layer lists only what changed, with
+                  // no type.
+                  final isLayer = key == 'layers' && item is Map;
+                  if ((isLayer || _usesMedia(item)) && namesUnproven(item)) {
                     noteDropped(item);
                   } else {
                     remaining.add(item);

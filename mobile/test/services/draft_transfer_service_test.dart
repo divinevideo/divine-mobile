@@ -1383,6 +1383,66 @@ void main() {
         });
 
         test(
+          'drops a layer an undo step changed to a picture that carries none',
+          () async {
+            final base = await exported();
+            final (:manifest, :media, :reference) = withFile(
+              base.manifest,
+              base.media,
+              extraBytes,
+              extension: '.png',
+            );
+            final project = manifest['project'] as Map;
+            project['editorStateHistory'] = {
+              'position': 1,
+              'references': {
+                'layer': {'id': 'layer', 'type': 'text', 'text': 'Hi'},
+                'caption': {'id': 'caption', 'type': 'text', 'text': 'Yo'},
+              },
+              'history': [
+                {
+                  'layers': [
+                    {'id': 'layer'},
+                    {'id': 'caption'},
+                  ],
+                },
+                {
+                  'layers': [
+                    {
+                      'id': 'layer',
+                      'meta': {'backgroundImage': reference},
+                    },
+                    {'id': 'caption'},
+                  ],
+                },
+              ],
+            };
+
+            final draft = await importWith(
+              pack(manifest, media),
+              rejecting(extraBytes),
+            );
+
+            final history = draft.editorStateHistory;
+            expect((history['references'] as Map).keys, ['caption']);
+            expect(
+              [
+                for (final step in history['history'] as List)
+                  [
+                    for (final layer in (step as Map)['layers'] as List)
+                      (layer as Map)['id'],
+                  ],
+              ],
+              [
+                ['caption'],
+                ['caption'],
+              ],
+            );
+            expect(restored(extraBytes), isFalse);
+          },
+        );
+
+        test(
           'drops a layer whose picture carries none from every undo step',
           () async {
             final base = await exported();
