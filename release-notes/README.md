@@ -162,15 +162,21 @@ is not verified.
 
 Only one signing job runs at a time. A lost dispatch response is reconciled by
 its exact provider label; it never triggers a blind second signing job.
+Two labelled jobs for the same build or version, source and attempt hold that
+channel until someone inspects them and acknowledges the hold.
 If a catch-up job is missing from labelled inventory before its result is known, the train checks its Codemagic build ID directly. An unreadable response leaves the job pending and defers other signing jobs, including GitHub candidate publishing, until a readable result arrives. A build Codemagic reports as missing raises a catch-up hold. The train clears that hold when it can reconcile the job again.
 Confirmed failed jobs retry the same files up to three attempts. Candidate
 distribution and catch-up then hold separately: a held candidate also stops
 catch-up, but a held catch-up never stops GitHub candidate publishing, and a
 finished catch-up job waiting on the relay does not count as a running one.
+A candidate job that finishes without its completion receipt holds
+distribution; that hold clears by itself once the matching receipt is read.
 Catch-up completes when its signing job succeeds and the relay shows the
 version, or when the relay shows a newer release. A failed mirror upload
 still counts as a failed attempt even if the relay already shows the release,
 and if the newer release that superseded it later goes missing, catch-up holds.
+A release the train already confirmed that later leaves the relay also holds
+catch-up; that hold clears by itself when the release returns.
 No retry rebuilds APKs or replaces GitHub release assets, notes or tag targets.
 
 For a held catch-up, inspect the named signing job before acknowledging it. A plain acknowledgement closes the attempt. The train retries only while the target is still GitHub Latest and has fewer than three attempts. A successful upload whose signed release reappears needs no retry.
