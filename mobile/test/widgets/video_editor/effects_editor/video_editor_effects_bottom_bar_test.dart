@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -13,6 +14,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
@@ -24,9 +26,11 @@ void main() {
   group(VideoEditorEffectsBottomBar, () {
     late VideoEditorEffectsCubit cubit;
     late EffectShortcutsCubit shortcuts;
+    late VideoEditorAudioVisualizerCubit visualizer;
 
     setUp(() async {
       cubit = VideoEditorEffectsCubit()..startEditing();
+      visualizer = VideoEditorAudioVisualizerCubit();
       SharedPreferences.setMockInitialValues({});
       shortcuts = EffectShortcutsCubit(
         repository: EffectShortcutsRepository(
@@ -37,6 +41,7 @@ void main() {
     tearDown(() async {
       await cubit.close();
       await shortcuts.close();
+      await visualizer.close();
     });
 
     /// [navigationBarHeight] is the system navigation bar the bar reaches
@@ -65,6 +70,7 @@ void main() {
                     providers: [
                       BlocProvider.value(value: cubit),
                       BlocProvider.value(value: shortcuts),
+                      BlocProvider.value(value: visualizer),
                     ],
                     child: const VideoEditorEffectsBottomBar(),
                   ),
@@ -396,6 +402,34 @@ void main() {
 
       await tester.tap(tile(l10n.videoEditorEffectCrt));
       expect(cubit.state.selectedType?.builtIn, VideoEffectType.crt);
+    });
+
+    testWidgets('shows the settings of the picked effect while they are open, '
+        'and the picker where it was left once they close', (tester) async {
+      usePhoneSize(tester);
+      await tester.pumpWidget(buildWidget());
+      cubit.selectType(EditorEffectType.shockwave);
+      await tester.pumpAndSettle();
+      await tapTab(tester, EditorEffectCategory.distort);
+      final headerTop = tester
+          .getTopLeft(header(EditorEffectCategory.distort))
+          .dy;
+
+      cubit.setSettingsOpen(open: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoEditorEffectSettingsPanel), findsOneWidget);
+      expect(find.byType(SliverGrid), findsNothing);
+
+      cubit.setSettingsOpen(open: false);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoEditorEffectSettingsPanel), findsNothing);
+      expect(isTabHighlighted(tester, EditorEffectCategory.distort), isTrue);
+      expect(
+        tester.getTopLeft(header(EditorEffectCategory.distort)).dy,
+        headerTop,
+      );
     });
 
     group('a picked effect', () {
