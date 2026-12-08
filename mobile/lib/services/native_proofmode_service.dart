@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:math';
 
 import 'package:c2pa_flutter/c2pa.dart';
 import 'package:crypto/crypto.dart' as crypto;
@@ -583,72 +582,44 @@ class NativeProofModeService {
   /// [recordCapturedPhoto] records one for each photo the camera takes, so
   /// nothing else is ever signed as a capture. Returns the paths that
   /// qualify but are still unsigned afterwards, for example offline. A
-  /// failure on one photo is logged and does not stop the others. Up to four
-  /// photos are signed at a time.
+  /// failure on one photo is logged and does not stop the others.
   static Future<Set<String>> signOwnPhotos(Iterable<String> paths) async {
-    final photos = [
-      for (final path in paths.toSet())
-        if (C2paSigningService.photoMimeTypeFor(path) != null) path,
-    ];
     C2paSigningService? signingService;
-    C2paSigningService signer() => signingService ??=
-        c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
     final pending = <String>{};
-    // Each photo waits on the signing server, so a long stop-motion draft
-    // signed one photo at a time could keep the sender waiting for minutes.
-    var next = 0;
-    Future<void> signRest() async {
-      while (next < photos.length) {
-        final path = photos[next++];
-        if (!await _signOwnPhoto(path, signer)) pending.add(path);
+    for (final path in paths.toSet()) {
+      if (C2paSigningService.photoMimeTypeFor(path) == null) continue;
+      try {
+        if (!File(path).existsSync()) continue;
+        final hash = await generateSha256FileHash(path);
+        final proof = await readProofMetadata(hash, warnIfMissing: false);
+        // The hash alone is always there; a proof adds its files.
+        if (proof == null || proof.length < 2) continue;
+        signingService ??=
+            c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
+        final manifest = await signingService.readManifest(path);
+        if (manifest?.activeManifest != null) continue;
+        Log.info(
+          '🔐 Signing photo "$path" that was left unsigned',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+        );
+        final result = await signingService.signPhotoInPlace(
+          photoPath: path,
+          creatorBindingAssertion: await _activeBindingFactory?.call(path),
+        );
+        if (!result.success) pending.add(path);
+      } on Exception catch (error, stackTrace) {
+        Log.warning(
+          'Could not sign photo "$path": $error',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        pending.add(path);
       }
     }
-
-    await Future.wait([
-      for (var i = 0; i < min(_photoSigningConcurrency, photos.length); i++)
-        signRest(),
-    ]);
     return pending;
-  }
-
-  /// How many photos [signOwnPhotos] signs at a time.
-  static const int _photoSigningConcurrency = 4;
-
-  /// Signs the photo at [path] for [signOwnPhotos] when it qualifies.
-  ///
-  /// Returns false only when it qualifies and is still unsigned afterwards.
-  static Future<bool> _signOwnPhoto(
-    String path,
-    C2paSigningService Function() signer,
-  ) async {
-    try {
-      if (!File(path).existsSync()) return true;
-      final hash = await generateSha256FileHash(path);
-      final proof = await readProofMetadata(hash, warnIfMissing: false);
-      // The hash alone is always there; a proof adds its files.
-      if (proof == null || proof.length < 2) return true;
-      final manifest = await signer().readManifest(path);
-      if (manifest?.activeManifest != null) return true;
-      Log.info(
-        '🔐 Signing photo "$path" that was left unsigned',
-        name: 'NativeProofModeService',
-        category: LogCategory.video,
-      );
-      final result = await signer().signPhotoInPlace(
-        photoPath: path,
-        creatorBindingAssertion: await _activeBindingFactory?.call(path),
-      );
-      return result.success;
-    } on Exception catch (error, stackTrace) {
-      Log.warning(
-        'Could not sign photo "$path": $error',
-        name: 'NativeProofModeService',
-        category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return false;
-    }
   }
 
   /// Signs [clip] as an edit of its [DivineVideoClip.derivedFrom] sources
