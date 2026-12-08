@@ -460,13 +460,15 @@ class ClipProvenanceVerifier {
 ///
 /// A capture is `c2pa.created` with the `digitalCapture` source type; its
 /// ingredients are not followed. An edit starts with `c2pa.opened` and has
-/// exactly one `parentOf` video. A composite is `c2pa.created` with the
+/// exactly one `parentOf` video or photo, such as a still taken out of a
+/// video or a photo turned on its side. A composite is `c2pa.created` with the
 /// `compositeCapture` source type and at least one video component. Every
-/// video ingredient must lead back to captures the same way, and its manifest
-/// must be signed by a trusted signer and must have validated when it was
-/// added. An image or a sound without a manifest is a declared component and
-/// is accepted, while one with a manifest is covered by the source-type check
-/// over every manifest in the store.
+/// video ingredient, and the photo an edit was made from, must lead back to
+/// captures the same way, and its manifest must be signed by a trusted signer
+/// and must have validated when it was added. Any other image, or a sound,
+/// without a manifest is a declared component and is accepted, while one with
+/// a manifest is covered by the source-type check over every manifest in the
+/// store.
 class _HistoryWalk {
   _HistoryWalk(this._manifests, this._trustedLabels);
 
@@ -540,7 +542,7 @@ class _HistoryWalk {
             .where((ingredient) => ingredient['relationship'] == 'parentOf')
             .toList();
         return parents.length == 1 &&
-            _isVideo(parents.single) &&
+            _isFootage(parents.single) &&
             ingredients.every(
               (ingredient) => _ingredientLeadsToCaptures(ingredient, depth),
             );
@@ -554,7 +556,7 @@ class _HistoryWalk {
     int depth,
   ) {
     if (ingredient['relationship'] == 'inputTo') return false;
-    if (!_isVideo(ingredient)) return true;
+    if (!_isFootage(ingredient)) return true;
     final label = ingredient['active_manifest'];
     if (label is! String) return false;
     final recordedFailures = ClipProvenanceVerifier._failureCodes(
@@ -571,8 +573,18 @@ class _HistoryWalk {
     return leadsToCaptures(label, depth: depth + 1);
   }
 
-  static bool _isVideo(Map<dynamic, dynamic> ingredient) {
+  /// Whether [ingredient] is footage the result was made from, whose history
+  /// must lead back to captures: a video, or the photo an edit was made from.
+  static bool _isFootage(Map<dynamic, dynamic> ingredient) =>
+      _isVideo(ingredient) ||
+      (ingredient['relationship'] == 'parentOf' &&
+          _hasFormat(ingredient, 'image/'));
+
+  static bool _isVideo(Map<dynamic, dynamic> ingredient) =>
+      _hasFormat(ingredient, 'video/');
+
+  static bool _hasFormat(Map<dynamic, dynamic> ingredient, String prefix) {
     final format = ingredient['format'];
-    return format is String && format.startsWith('video/');
+    return format is String && format.startsWith(prefix);
   }
 }

@@ -548,6 +548,67 @@ class NativeProofModeService {
     return pending;
   }
 
+  /// Records a ProofMode proof of a photo the camera just took, so
+  /// [signOwnPhotos] can sign it as a camera capture before it leaves the
+  /// app.
+  ///
+  /// The proof is all that tells a photo the app took from any other picture
+  /// on the device, so only call this right after the camera wrote [path].
+  /// Best effort: where ProofMode is unavailable, or proving fails, the photo
+  /// is never signed, and nothing is thrown.
+  static Future<void> recordCapturedPhoto(String path) async {
+    if (!await isAvailable()) return;
+    await generateProof(path);
+  }
+
+  /// Signs the photos among [paths] that the camera took and that are still
+  /// without a C2PA manifest as camera captures, so they can leave the app
+  /// with credentials.
+  ///
+  /// Only a photo whose file still hashes to a ProofMode proof qualifies:
+  /// [recordCapturedPhoto] records one for each photo the camera takes, so
+  /// nothing else is ever signed as a capture. Returns the paths that
+  /// qualify but are still unsigned afterwards, for example offline. A
+  /// failure on one photo is logged and does not stop the others.
+  static Future<Set<String>> signOwnPhotos(Iterable<String> paths) async {
+    C2paSigningService? signingService;
+    final pending = <String>{};
+    for (final path in paths.toSet()) {
+      if (C2paSigningService.photoMimeTypeFor(path) == null) continue;
+      try {
+        if (!File(path).existsSync()) continue;
+        final hash = await generateSha256FileHash(path);
+        final proof = await readProofMetadata(hash, warnIfMissing: false);
+        // The hash alone is always there; a proof adds its files.
+        if (proof == null || proof.length < 2) continue;
+        signingService ??=
+            c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
+        final manifest = await signingService.readManifest(path);
+        if (manifest?.activeManifest != null) continue;
+        Log.info(
+          '🔐 Signing photo "$path" that was left unsigned',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+        );
+        final result = await signingService.signPhotoInPlace(
+          photoPath: path,
+          creatorBindingAssertion: await _activeBindingFactory?.call(path),
+        );
+        if (!result.success) pending.add(path);
+      } on Exception catch (error, stackTrace) {
+        Log.warning(
+          'Could not sign photo "$path": $error',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        pending.add(path);
+      }
+    }
+    return pending;
+  }
+
   /// Signs [clip] as an edit of its [DivineVideoClip.derivedFrom] sources
   /// when it is an edit the app rendered and left unsigned.
   ///

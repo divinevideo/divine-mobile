@@ -552,6 +552,48 @@ void main() {
       );
     });
 
+    group('signPhotoInPlace', () {
+      test('signs a photo as a captured image of its own type', () async {
+        final photo = writeFile('backdrop.png', const [0, 1, 2, 3]);
+        final c2pa = _WritingC2pa(const [7, 8, 9]);
+        final service = C2paSigningService(
+          signingToken: _testSigningToken,
+          c2pa: c2pa,
+        );
+
+        final result = await service.signPhotoInPlace(photoPath: photo.path);
+
+        expect(result.success, isTrue);
+        expect(result.signedFilePath, photo.path);
+        expect(photo.readAsBytesSync(), equals([7, 8, 9]));
+        expect(c2pa.lastDestPath, endsWith('.png'));
+        final manifest = jsonDecode(c2pa.lastManifestJson!) as Map;
+        expect(manifest['format'], 'image/png');
+        expect(
+          jsonEncode(manifest['assertions']),
+          allOf(contains('c2pa.created'), contains('digitalCapture')),
+        );
+        expect(signedLeftovers(), isEmpty);
+      });
+
+      test('leaves a file that is not a photo it signs alone', () async {
+        final animation = writeFile('sticker.gif', const [0, 1, 2, 3]);
+        final c2pa = _WritingC2pa(const [7, 8, 9]);
+        final service = C2paSigningService(
+          signingToken: _testSigningToken,
+          c2pa: c2pa,
+        );
+
+        final result = await service.signPhotoInPlace(
+          photoPath: animation.path,
+        );
+
+        expect(result.success, isFalse);
+        expect(c2pa.lastManifestJson, isNull);
+        expect(animation.readAsBytesSync(), equals([0, 1, 2, 3]));
+      });
+    });
+
     group('resignDerived', () {
       test(
         'does not contact the signer or change either file without a token',
@@ -975,6 +1017,102 @@ void main() {
         expect(output.readAsBytesSync(), equals([1, 2]));
       });
 
+      group('a still or still video made from one photo', () {
+        test('is signed as an edit of that photo, in its own format', () async {
+          final output = writeFile('turned.jpg', const [1]);
+          final photo = writeFile('photo.jpg', const [2]);
+          stubSourcesAttested();
+          final builder = stubBuilder(signedBytes: const [8]);
+
+          final result = await service.signEditInPlace(
+            outputPath: output.path,
+            sources: [
+              C2paEditSource(path: photo.path, kind: C2paSourceKind.image),
+            ],
+          );
+
+          expect(result.success, isTrue);
+          expect(output.readAsBytesSync(), equals([8]));
+          verify(() => builder.setIntent(ManifestIntent.edit)).called(1);
+          final config =
+              verify(
+                    () => builder.addIngredientFromFile(
+                      path: photo.path,
+                      config: captureAny(named: 'config'),
+                    ),
+                  ).captured.single
+                  as IngredientConfig;
+          expect(config.relationship, Relationship.parentOf);
+          final manifest = jsonDecode(
+            verify(
+                  () => mockC2pa.createBuilder(captureAny()),
+                ).captured.single
+                as String,
+          ) as Map<String, dynamic>;
+          expect(manifest['format'], 'image/jpeg');
+          final destPath =
+              verify(
+                    () => builder.signFile(
+                      sourcePath: any(named: 'sourcePath'),
+                      destPath: captureAny(named: 'destPath'),
+                      signer: any(named: 'signer'),
+                    ),
+                  ).captured.single
+                  as String;
+          expect(destPath, endsWith('.jpg'));
+          expect(signedLeftovers(), isEmpty);
+        });
+
+        test('is not signed when no ProofSign signer made the photo', () async {
+          final output = writeFile('turned.jpg', const [1]);
+          final photo = writeFile('photo.jpg', const [2]);
+          stubSourcesAttested();
+          final checkedService = C2paSigningService(
+            signingToken: _testSigningToken,
+            c2pa: mockC2pa,
+            checkSource:
+                (path, {required unsettledSignerIsUnavailable}) async =>
+                    const ClipProvenanceResult(
+                      ClipProvenanceStatus.untrustedSigner,
+                    ),
+          );
+
+          final result = await checkedService.signEditInPlace(
+            outputPath: output.path,
+            sources: [
+              C2paEditSource(path: photo.path, kind: C2paSourceKind.image),
+            ],
+          );
+
+          expect(result.success, isFalse);
+          expect(
+            result.failureReason,
+            C2paSigningFailureReason.sourceUnattested,
+          );
+          verifyNever(() => mockC2pa.createBuilder(any()));
+          expect(output.readAsBytesSync(), equals([1]));
+        });
+
+        test('is not signed when the photo carries no manifest', () async {
+          final output = writeFile('placeholder.mp4', const [1]);
+          final photo = writeFile('photo.jpg', const [2]);
+          stubSourcesAttested(unattested: {photo.path});
+
+          final result = await service.signEditInPlace(
+            outputPath: output.path,
+            sources: [
+              C2paEditSource(path: photo.path, kind: C2paSourceKind.image),
+            ],
+          );
+
+          expect(
+            result.failureReason,
+            C2paSigningFailureReason.sourceUnattested,
+          );
+          verifyNever(() => mockC2pa.createBuilder(any()));
+        });
+      });
+
       test('declares an image without a manifest instead of embedding it, and '
           'records who made the edit', () async {
         final output = writeFile('keyed.mp4', const [1]);
@@ -1192,6 +1330,8 @@ class _WritingC2pa extends C2pa {
   final ManifestStoreInfo? manifest;
   int readManifestCallCount = 0;
   C2paSigner? lastSigner;
+  String? lastDestPath;
+  String? lastManifestJson;
 
   @override
   Future<void> signFile({
@@ -1201,6 +1341,8 @@ class _WritingC2pa extends C2pa {
     required C2paSigner signer,
   }) async {
     lastSigner = signer;
+    lastDestPath = destPath;
+    lastManifestJson = manifestJson;
     File(destPath).writeAsBytesSync(bytes);
   }
 

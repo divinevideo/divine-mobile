@@ -13,6 +13,7 @@ import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 
 export 'package:openvine/models/c2pa_edit_source.dart';
@@ -209,6 +210,67 @@ class C2paSigningService {
     NostrCreatorBindingAssertion? creatorBindingAssertion,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
+  }) => _signCaptureInPlace(
+    videoPath,
+    format: _videoMimeType,
+    extension: 'mp4',
+    creatorBindingAssertion: creatorBindingAssertion,
+    cawgIdentityAssertion: cawgIdentityAssertion,
+    enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
+  );
+
+  /// Signs the photo at [photoPath] as a camera capture and replaces it with
+  /// the signed bytes, as [signVideoInPlace] does for a recording.
+  ///
+  /// Only a JPEG, PNG, WebP or HEIC photo is signed; any other file is left
+  /// as it is and reported as [C2paSigningFailureReason.other].
+  ///
+  /// Signing is best-effort and never throws.
+  Future<C2paSigningResult> signPhotoInPlace({
+    required String photoPath,
+    NostrCreatorBindingAssertion? creatorBindingAssertion,
+  }) {
+    final extension = p.extension(photoPath).replaceFirst('.', '');
+    final format = photoMimeTypeFor(photoPath);
+    if (format == null) {
+      return Future.value(
+        C2paSigningResult(
+          signedFilePath: photoPath,
+          success: false,
+          error: 'Not a photo this app signs',
+          failureReason: C2paSigningFailureReason.other,
+        ),
+      );
+    }
+    return _signCaptureInPlace(
+      photoPath,
+      format: format,
+      extension: extension,
+      creatorBindingAssertion: creatorBindingAssertion,
+    );
+  }
+
+  /// The MIME type of the photo at [path] by its extension, or null when it
+  /// is not a photo this app signs.
+  static String? photoMimeTypeFor(String path) =>
+      switch (p.extension(path).toLowerCase()) {
+        '.jpg' || '.jpeg' => 'image/jpeg',
+        '.png' => 'image/png',
+        '.webp' => 'image/webp',
+        '.heic' => 'image/heic',
+        _ => null,
+      };
+
+  /// Signs the file at [videoPath] in place as a camera capture of
+  /// [format], writing the signed copy with [extension] before it replaces
+  /// the input.
+  Future<C2paSigningResult> _signCaptureInPlace(
+    String videoPath, {
+    required String format,
+    required String extension,
+    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    Map<String, dynamic>? cawgIdentityAssertion,
+    bool enableAdvancedCawgEmbedding = false,
   }) async {
     // Declared outside the try so every failure exit can clean up a partial
     // output the native call may already have created (#7739).
@@ -257,12 +319,13 @@ class C2paSigningService {
       // Generate output path for signed video
       final directory = inputFile.parent.path;
       final timestamp = DateTime.now().millisecondsSinceEpoch;
-      signedPath = '$directory/c2pa_signed_$timestamp.mp4';
+      signedPath = '$directory/c2pa_signed_$timestamp.$extension';
 
       final filename = inputFile.path.split('/').last;
       final manifestResult = _manifestService.buildCreatedVideoManifest(
         claimGenerator: claimGenerator,
         title: filename,
+        format: format,
         sourceType: DigitalSourceType.digitalCapture,
         creatorBindingAssertion: creatorBindingAssertion,
         cawgIdentityAssertion: cawgIdentityAssertion,
@@ -408,12 +471,15 @@ class C2paSigningService {
     actions: [action],
   );
 
-  /// Signs [outputPath] in place as a video made from [sources].
+  /// Signs [outputPath] in place as a video, or a still, made from
+  /// [sources].
   ///
   /// The output is recorded as what it is rather than as a fresh camera
   /// capture. Made from one video, it is an edit of that video: the source is
   /// its `parentOf` ingredient, [actions] record what was done, and C2PA adds
-  /// a `c2pa.opened` action for the source. Made from several videos, it is a
+  /// a `c2pa.opened` action for the source. Made from one photo and nothing
+  /// else, it is an edit of that photo, which is checked like a video
+  /// source. Made from several videos, it is a
   /// composite: it is `c2pa.created` and every video is a `componentOf`
   /// ingredient. Its source type is `compositeCapture` when every history it
   /// embeds names nothing but captures, and the plain `composite` otherwise,
@@ -521,6 +587,17 @@ class C2paSigningService {
           );
         }
       }
+      // Made from one photo alone, such as a still turned on its side or a
+      // photo held as a still video, the output is an edit of that photo,
+      // which then has to be a capture this app signed, like a video source.
+      if (videos.isEmpty &&
+          attested.length == 1 &&
+          attested.single.kind == C2paSourceKind.image) {
+        final photo = attested.removeLast();
+        final unsigned = await _unsignedBySourceCheck(photo, outputPath);
+        if (unsigned != null) return unsigned;
+        videos.add(photo);
+      }
       if (videos.isEmpty) {
         return C2paSigningResult(
           signedFilePath: outputPath,
@@ -530,12 +607,15 @@ class C2paSigningService {
         );
       }
 
+      // A still keeps its picture format; anything else is a video.
+      final photoFormat = photoMimeTypeFor(outputPath);
       final packageInfo = await PackageInfo.fromPlatform();
       final claimGenerator = '${packageInfo.appName}/${packageInfo.version}';
       final manifestJson = _manifestService
           .buildDerivedVideoManifest(
             claimGenerator: claimGenerator,
             title: outputFile.path.split('/').last,
+            format: photoFormat ?? _videoMimeType,
             creatorBindingAssertion: creatorBindingAssertion,
             declaredIngredients: declared,
           )
@@ -583,9 +663,12 @@ class C2paSigningService {
           );
         }
 
+        final extension = photoFormat == null
+            ? '.mp4'
+            : p.extension(outputPath).toLowerCase();
         signedPath =
             '${outputFile.parent.path}/'
-            'c2pa_signed_${DateTime.now().millisecondsSinceEpoch}.mp4';
+            'c2pa_signed_${DateTime.now().millisecondsSinceEpoch}$extension';
         final signFuture = builder.signFile(
           sourcePath: outputPath,
           destPath: signedPath,

@@ -1434,17 +1434,25 @@ void main() {
       late List<String> calls;
       late List<DivineVideoClip> signedClips;
       late List<C2paEditStep> signedSteps;
+      late List<String> signedPhotos;
       late Future<Set<String>> Function() signClipsResult;
       late List<String> signedFor;
 
       setUp(() {
         calls = [];
         signedFor = [];
+        signedPhotos = [];
         signedClips = [];
         signedSteps = [];
         signClipsResult = () async => const {};
         transfer = DraftTransferService(
           documentsPath: directory.path,
+          signOwnPhotos: (photos, senderPubkey) async {
+            calls.add('photos');
+            signedFor.add(senderPubkey);
+            signedPhotos = photos;
+            return const {};
+          },
           signOwnClips: (clips, senderPubkey) {
             calls.add('clips');
             signedFor.add(senderPubkey);
@@ -1488,6 +1496,26 @@ void main() {
         expect(signedSteps.single.sources, [
           C2paEditSource(path: recording.path),
         ]);
+      });
+
+      test('signs the photos it sends first, and no poster', () async {
+        final poster = document('poster.jpg', [9]);
+        final sent = makeDraft();
+        final draft = sent.copyWith(
+          clips: [
+            ...sent.clips,
+            editedClip(
+              'posted',
+              document('posted.mp4', [8]),
+            ).copyWith(thumbnailPath: poster.path),
+          ],
+        );
+
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
+
+        expect(calls.first, 'photos');
+        expect(signedFor.first, _sender);
+        expect(signedPhotos, [p.join(directory.path, 'frame.jpg')]);
       });
 
       test('signs no edit of footage someone else sent', () async {

@@ -25,6 +25,13 @@ final draftTransferServiceProvider = Provider<DraftTransferService>((ref) {
     verifier: ClipProvenanceVerifier.isSupportedPlatform
         ? ref.watch(clipProvenanceVerifierProvider)
         : null,
+    signOwnPhotos: canSign
+        ? (photos, senderPubkey) =>
+              NativeProofModeService.withCreatorBindingFactory(
+                binding.boundTo(senderPubkey),
+                () => NativeProofModeService.signOwnPhotos(photos),
+              )
+        : null,
     signOwnClips: canSign
         ? (clips, senderPubkey) =>
               NativeProofModeService.withCreatorBindingFactory(

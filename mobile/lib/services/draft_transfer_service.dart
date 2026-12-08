@@ -10,13 +10,13 @@ import 'package:crypto/crypto.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/aid.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
-import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
+import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -34,9 +34,9 @@ import 'package:uuid/uuid.dart';
 class DraftTransferService {
   /// Creates a [DraftTransferService] for the files under [documentsPath].
   ///
-  /// [signOwnClips] and [signEditSteps] sign a draft before it is sent (see
-  /// [signForTransfer]), binding each file to the sender's account only;
-  /// leave them out where this device or build cannot sign.
+  /// [signOwnPhotos], [signOwnClips] and [signEditSteps] sign a draft before
+  /// it is sent (see [signForTransfer]), binding each file to the sender's
+  /// account only; leave them out where this device or build cannot sign.
   ///
   /// [verifier] checks the files a received draft's editor could swap in as
   /// a clip's video (see [importDraft]); leave it out where this platform
@@ -44,6 +44,8 @@ class DraftTransferService {
   DraftTransferService({
     required this.documentsPath,
     ClipProvenanceVerifier? verifier,
+    Future<Set<String>> Function(List<String> photos, String senderPubkey)?
+    signOwnPhotos,
     Future<Set<String>> Function(
       List<DivineVideoClip> clips,
       String senderPubkey,
@@ -52,11 +54,14 @@ class DraftTransferService {
     Future<Set<String>> Function(List<C2paEditStep> steps, String senderPubkey)?
     signEditSteps,
   }) : _verifier = verifier,
+       _signOwnPhotos = signOwnPhotos,
        _signOwnClips = signOwnClips,
        _signEditSteps = signEditSteps;
 
   final String documentsPath;
   final ClipProvenanceVerifier? _verifier;
+  final Future<Set<String>> Function(List<String> photos, String senderPubkey)?
+  _signOwnPhotos;
   final Future<Set<String>> Function(
     List<DivineVideoClip> clips,
     String senderPubkey,
@@ -104,8 +109,12 @@ class DraftTransferService {
     '.aiff',
   };
 
-  /// Signs what [draft] holds of this device's own footage and edits that is
-  /// still without a C2PA manifest, before the draft is sent.
+  /// Signs what [draft] holds of this device's own photos, footage and edits
+  /// that is still without a C2PA manifest, before the draft is sent.
+  ///
+  /// The recipient keeps only pictures and videos that carry valid
+  /// credentials (see [importDraft]), so a photo the camera took and could
+  /// not sign then, or never signs, is signed now as a capture.
   ///
   /// A received copy keeps no record of what its videos were edited from, so
   /// its recipient can only sign an edit against the files themselves. A
@@ -123,9 +132,14 @@ class DraftTransferService {
     DivineVideoDraft draft, {
     required String senderPubkey,
   }) async {
+    final signOwnPhotos = _signOwnPhotos;
     final signOwnClips = _signOwnClips;
     final signEditSteps = _signEditSteps;
-    if (signOwnClips == null || signEditSteps == null) return;
+    if (signOwnPhotos == null ||
+        signOwnClips == null ||
+        signEditSteps == null) {
+      return;
+    }
     try {
       final clips = [
         for (final clip in clipsOfDraft(draft, documentsPath)) ...[
@@ -133,8 +147,6 @@ class DraftTransferService {
           ?clip.secondaryCamera?.clip,
         ],
       ];
-      // Recordings first: the edits are signed against them.
-      await signOwnClips(clips, senderPubkey);
       // A clip and its undo copies, and split halves, name a file twice.
       final steps = <String, C2paEditStep>{
         for (final clip in clips)
@@ -146,6 +158,18 @@ class DraftTransferService {
           for (final step in editStepOf(clip, file) ?? const <C2paEditStep>[])
             step.path: step,
       };
+      // Photos first, those the draft sends and those its edits were made
+      // from, such as a still before it was turned: an edit is signed against
+      // them, and one signed after them carries their credentials.
+      final photos = {
+        ..._photosOf(draft),
+        for (final step in steps.values)
+          for (final source in step.sources)
+            if (source.kind == C2paSourceKind.image) source.path,
+      }.toList();
+      if (photos.isNotEmpty) await signOwnPhotos(photos, senderPubkey);
+      // Recordings next: the edits are signed against them.
+      await signOwnClips(clips, senderPubkey);
       if (steps.isNotEmpty) {
         await signEditSteps(steps.values.toList(), senderPubkey);
       }
@@ -158,6 +182,25 @@ class DraftTransferService {
         stackTrace: stackTrace,
       );
     }
+  }
+
+  /// The pictures [draft] sends: every file it names that is not a sound
+  /// or a poster, and that has a photo's extension.
+  List<String> _photosOf(DivineVideoDraft draft) {
+    final photos = <String>{};
+    _rewriteMedia(_projectFields(draft.toJson()), (
+      value, {
+      required audio,
+      required optional,
+    }) {
+      if (!audio &&
+          !optional &&
+          C2paSigningService.photoMimeTypeFor(value) != null) {
+        photos.add(p.join(documentsPath, p.basename(value)));
+      }
+      return value;
+    });
+    return photos.toList();
   }
 
   /// Creates an owned temporary project file. The caller deletes or transfers it.

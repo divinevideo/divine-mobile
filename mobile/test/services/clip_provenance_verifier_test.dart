@@ -390,6 +390,41 @@ void main() {
           expect(result.status, equals(ClipProvenanceStatus.verified));
         });
 
+        test('verifies a still edited from a photo the camera took', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'turned': _edit([_ingredient('photo', format: 'image/jpeg')]),
+              'photo': _capture(),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.verified));
+        });
+
+        test('rejects an edit of a photo with no manifest', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'turned': _edit([_ingredient(null, format: 'image/jpeg')]),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
+        });
+
+        test('rejects an edit of a photo an untrusted signer signed', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain(
+              {
+                'turned': _edit([_ingredient('photo', format: 'image/jpeg')]),
+                'photo': _capture(),
+              },
+              untrusted: {'photo'},
+            ),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.untrustedSigner));
+        });
+
         test('rejects an edit of a video with no manifest', () {
           final result = ClipProvenanceVerifier.evaluate(
             _chain({
