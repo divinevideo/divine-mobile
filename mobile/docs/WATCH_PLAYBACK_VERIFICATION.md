@@ -111,3 +111,32 @@ with the actual iPhone app. Physical Watch speaker/headphone routing, Silent
 Mode, mixing with other audio, and wrist-down behavior still require an iPhone
 and Watch with a build from the supported Xcode toolchain. A maintainer with that
 pair should verify these before treating hardware behavior as validated.
+
+## Generated-asset readiness
+
+The native CI run at `e99a5fde01a0a8733ee9392130d146e19bb4e213` failed while
+creating a fixture at the per-frame `isReadyForMoreMediaData` wait rather than
+at a playback assertion. The log reported an eight-second poll timeout without
+the writer's state, frame, or underlying error; it cannot establish why the
+writer was not ready. Twenty local diagnostic iterations did not reproduce the timeout, but did
+observe valid backpressure with writer status `writing` and no error.
+
+The fixture now follows AVFoundation's pull-source contract:
+`requestMediaDataWhenReady(on:using:)` drains frames on a dedicated serial queue,
+yields when the input is not ready, and finishes after all 15 frames. Encoder
+speed is no longer graded by a per-frame wall-clock deadline on the main actor.
+Startup, allocation, append, terminal writer status, and completion failures
+throw diagnostics containing the stage, frame, writer status, and underlying
+AVFoundation error. Existing fallback and playback assertions remain intact;
+there is no timeout increase, skipped test, or retry.
+
+With that producer, the isolated native suite passes all 67 tests. A separate
+20-iteration diagnostic run of all seven player cases passes 140 executions
+without changing the test or timeout configuration used by CI. Both runs use
+local Xcode 26.2; a fresh hosted RunnerTests run on the CI toolchain remains
+required. The complete Watch source build also passes.
+
+This producer supersedes the global 60-second deadline introduced in
+`702f345de6a783bf7f0dc33e5051d132447b9bb6`. The playback assertion helper keeps
+its prior eight-second deadline. Fixture backpressure is coordinated by the
+writer's readiness callbacks rather than by relaxing playback assertions.
