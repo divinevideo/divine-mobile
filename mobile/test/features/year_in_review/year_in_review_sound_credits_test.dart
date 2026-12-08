@@ -1,7 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
+
+// The merged runner shares rootBundle with widget tests, whose cached futures
+// can belong to a fake-async zone that has already stopped.
+class _ManifestBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) async =>
+      ByteData.sublistView(await File(key).readAsBytes());
+}
 
 class _MissingBundle extends CachingAssetBundle {
   @override
@@ -14,7 +24,7 @@ void main() {
 
   group('loadYearInReviewManifestSounds', () {
     test('reads the shipped manifest, including its CC BY sounds', () async {
-      final sounds = await loadYearInReviewManifestSounds();
+      final sounds = await loadYearInReviewManifestSounds(_ManifestBundle());
 
       final yay = sounds['freesound_yay'];
       expect(yay, isNotNull);
