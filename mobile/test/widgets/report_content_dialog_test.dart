@@ -1464,6 +1464,7 @@ void main() {
         expect(find.text(offered), findsOneWidget, reason: offered);
       }
       for (final withheld in [
+        l10n.reportReasonImpersonation,
         l10n.reportReasonCopyright,
         l10n.reportReasonAiGenerated,
         l10n.reportReasonUnderageUser,
