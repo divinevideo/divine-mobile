@@ -21,8 +21,8 @@ typedef ColorFrameReader = Stream<ColorFrame> Function(ColorFrameConfigs);
 /// filmed, or a clip from the library.
 ///
 /// Every frame is decoded down to [analysisSize] and checked by a
-/// [FlashDetector] in a worker isolate. Reading stops at the first frame that
-/// exceeds a threshold.
+/// [FlashDetector] in a worker isolate. Reading stops once the worker reports
+/// a frame that exceeds a threshold.
 class FlashCheckService {
   /// Creates a [FlashCheckService]; [readFrames] defaults to the platform's
   /// color frame stream.
