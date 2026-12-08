@@ -398,6 +398,73 @@ void main() {
         );
       });
 
+      testWidgets('the field slides in as the header grows to fit it, and '
+          'out again as the search closes', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        double gridTop() => tester.getTopLeft(grid()).dy;
+        final closedTop = gridTop();
+
+        await tester.tap(headerButton(l10n.videoEditorFilterSearchHint));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final halfwayTop = gridTop();
+        expect(find.byType(TabBar), findsOneWidget);
+        expect(field(), findsOneWidget);
+        expect(halfwayTop, greaterThan(closedTop));
+
+        await tester.pumpAndSettle();
+        final openTop = gridTop();
+        expect(openTop, greaterThan(halfwayTop));
+        expect(find.byType(TabBar), findsNothing);
+
+        await tester.tap(headerButton(l10n.videoEditorPickerSearchClose));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.byType(TabBar), findsOneWidget);
+        expect(field(), findsOneWidget);
+        expect(gridTop(), inExclusiveRange(closedTop, openTop));
+
+        await tester.pumpAndSettle();
+        expect(field(), findsNothing);
+        expect(gridTop(), closedTop);
+      });
+
+      testWidgets('puts the field in place of the tabs at once when motion '
+          'is reduced', (tester) async {
+        usePhoneSize(tester);
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(buildWidget());
+
+        await tester.tap(headerButton(l10n.videoEditorFilterSearchHint));
+        await tester.pump();
+
+        expect(find.byType(TabBar), findsNothing);
+        expect(field(), findsOneWidget);
+      });
+
+      testWidgets('scrolling the grid, or what the search found, leaves the '
+          'keyboard up', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await openSearch(tester);
+        double offset() =>
+            tester.widget<CustomScrollView>(grid()).controller!.offset;
+
+        await scrollGridBy(tester, -200);
+        expect(offset(), greaterThan(0));
+        expect(tester.testTextInput.isVisible, isTrue);
+
+        await search(tester, 'a');
+        await scrollGridBy(tester, -100);
+        expect(offset(), greaterThan(0));
+        expect(tester.testTextInput.isVisible, isTrue);
+      });
+
       testWidgets('shows only the filter a misspelled name finds', (
         tester,
       ) async {
@@ -437,7 +504,8 @@ void main() {
         expect(shownTiles(tester), isEmpty);
       });
 
-      testWidgets('tapping a filter it found picks it, and keeps the search', (
+      testWidgets('tapping a filter it found picks it, puts the keyboard down '
+          'and keeps the search', (
         tester,
       ) async {
         usePhoneSize(tester);
@@ -454,6 +522,8 @@ void main() {
           isSemantics(isSelected: true, isButton: true),
         );
         expect(shownTiles(tester), ['Ruby']);
+        // Out of the way of the preview the pick shows on.
+        expect(tester.testTextInput.isVisible, isFalse);
       });
 
       testWidgets('closing the search puts the tabs back, and the grid where '

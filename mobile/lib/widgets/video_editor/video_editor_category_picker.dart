@@ -3,8 +3,10 @@
 // ABOUTME: a local search that shows what it finds in place of the sections.
 
 import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -157,6 +159,14 @@ const double _searchFieldMargin = 8;
 /// would sit.
 const double _resultsTopPadding = 12;
 
+/// How long the search field takes to take the tabs' place, and to give it
+/// back.
+const Duration _searchRevealDuration = Duration(milliseconds: 250);
+
+/// How far the tabs and the search field slide sideways as one gives way to
+/// the other.
+const double _searchRevealSlide = 16;
+
 /// The width and height of a tile's preview frame, border included.
 const double _previewSize = 52;
 
@@ -207,6 +217,23 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
   /// The search field's focus, asked for when the search button opens it.
   final _searchFocusNode = FocusNode(debugLabel: 'video-editor-picker-search');
 
+  /// Runs from the tabs (0) to the search field (1) as the search opens, and
+  /// back as it closes.
+  late final AnimationController _searchReveal = AnimationController(
+    vsync: this,
+    duration: _searchRevealDuration,
+  );
+  late final Animation<double> _searchProgress = CurvedAnimation(
+    parent: _searchReveal,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+
+  /// The finger that last touched the grid, and where, until it lifts: if it
+  /// lifts without having moved, it tapped, and the keyboard goes down.
+  int? _gridPointer;
+  Offset? _gridPointerStart;
+
   /// The width [build] last laid the grid out across.
   double? _width;
 
@@ -227,6 +254,12 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
   void initState() {
     super.initState();
     _gridController.addListener(_onScroll);
+    // A search left open when the picker gave way to a pick's settings is
+    // open from the start.
+    if (widget.picker.search != null &&
+        context.read<VideoEditorPickerSearchCubit<T>>().state.isOpen) {
+      _searchReveal.value = 1;
+    }
     if (_initialIndex case final index?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _scrollGridTo(index, animate: false);
@@ -239,6 +272,7 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
     super.didChangeDependencies();
     syncTabController();
     _syncSearchEntries();
+    _syncSearchReveal();
   }
 
   @override
@@ -304,6 +338,7 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
       ..removeListener(_onScroll)
       ..dispose();
     _searchFocusNode.dispose();
+    _searchReveal.dispose();
     super.dispose();
   }
 
@@ -315,6 +350,44 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
     context.read<VideoEditorPickerSearchCubit<T>>().updateEntries(
       search.entries,
     );
+  }
+
+  /// Moves the header towards the search field while the search is open, and
+  /// back to the tabs once it closes. Called whenever the search opens or
+  /// closes, as [build] depends on that.
+  void _syncSearchReveal() {
+    if (widget.picker.search == null) return;
+    _searchReveal.duration = _searchRevealDuration.autoReduceMotion(context);
+    final isOpen = context.read<VideoEditorPickerSearchCubit<T>>().state.isOpen;
+    if (isOpen == _searchReveal.isForwardOrCompleted) return;
+    runDetached(
+      isOpen ? _searchReveal.forward() : _searchReveal.reverse(),
+      isOpen ? 'reveal the picker search' : 'hide the picker search',
+      logName: 'VideoEditorCategoryPicker',
+      category: LogCategory.video,
+    );
+  }
+
+  void _onGridPointerDown(PointerDownEvent event) {
+    if (_gridPointer != null) return;
+    _gridPointer = event.pointer;
+    _gridPointerStart = event.position;
+  }
+
+  void _onGridPointerUp(PointerUpEvent event) {
+    if (event.pointer != _gridPointer) return;
+    final start = _gridPointerStart;
+    _gridPointer = null;
+    _gridPointerStart = null;
+    if (start != null && (event.position - start).distance < kTouchSlop) {
+      _searchFocusNode.unfocus();
+    }
+  }
+
+  void _onGridPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _gridPointer) return;
+    _gridPointer = null;
+    _gridPointerStart = null;
   }
 
   void _openSearch() {
@@ -396,9 +469,6 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
         context.select(
           (VideoEditorPickerSearchCubit<T> cubit) => cubit.state.showsResults,
         );
-    final headerExtent = isSearchOpen
-        ? metrics.searchExtent
-        : metrics.tabsExtent;
     // The grid fills the bar, which beside the preview of a wide window is
     // narrower than the screen.
     return LayoutBuilder(
@@ -417,180 +487,251 @@ class _CategoryPickerState<C, T> extends State<_CategoryPicker<C, T>>
           highlightHeight: metrics.highlightHeight,
           onTap: (index) => _scrollGridTo(index, animate: true),
         );
-        return SizedBox(
-          height: metrics.barExtent + bottomInset,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                top: headerExtent,
-                child: Stack(
-                  fit: .expand,
-                  children: [
-                    // Kept, though hidden, while the search shows what it
-                    // found, so closing the search finds the grid where it
-                    // was left.
-                    Visibility(
-                      visible: !showsResults,
-                      maintainState: true,
-                      child: NotificationListener<UserScrollNotification>(
-                        onNotification: (notification) {
-                          if (notification.direction != ScrollDirection.idle) {
-                            _followScroll = true;
-                          }
-                          return false;
-                        },
-                        child: CustomScrollView(
-                          controller: _gridController,
-                          keyboardDismissBehavior: .onDrag,
-                          slivers: [
-                            // Keyed, so a section that comes or goes above
-                            // keeps the others' tiles, and the state they
-                            // hold.
-                            for (final (index, category)
-                                in categories.indexed) ...[
-                              SliverToBoxAdapter(
-                                key: ValueKey(('title', category)),
-                                child: SizedBox(
-                                  height: metrics.headerExtentOf(index),
-                                  child: _SectionHeader(
-                                    label: picker.categoryLabel(
-                                      context,
-                                      category,
-                                    ),
-                                    isFirst: index == 0,
-                                  ),
-                                ),
-                              ),
-                              SliverPadding(
-                                key: ValueKey(('items', category)),
-                                padding: const .symmetric(
-                                  horizontal: _gridPadding,
-                                ),
-                                sliver: SliverGrid.builder(
-                                  gridDelegate:
-                                      SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: _layout.columns,
-                                        mainAxisExtent: metrics.rowExtent,
-                                        mainAxisSpacing: _rowSpacing,
-                                        crossAxisSpacing: _columnSpacing,
-                                      ),
-                                  itemCount: _layout.itemCountOf(index),
-                                  itemBuilder: (context, itemIndex) {
-                                    final item =
-                                        picker.sections[category]![itemIndex];
-                                    final isSelected = picker.isSelected(item);
-                                    return Listener(
-                                      onPointerDown: (_) =>
-                                          _touchedSection = category,
-                                      child: _RevealWhenSelected(
-                                        isSelected: isSelected,
-                                        // Not while hidden behind what the
-                                        // search found, where the pick was.
-                                        mayReveal:
-                                            !showsResults &&
-                                            (_touchedSection == null ||
-                                                _touchedSection == category),
-                                        child: picker.tileBuilder(
-                                          context,
-                                          item,
-                                          isSelected,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                            // The last row can scroll clear of the navigation
-                            // bar.
-                            SliverPadding(
-                              padding: .only(
-                                bottom: _gridBottomPadding + bottomInset,
-                              ),
+        final grid = Stack(
+          fit: .expand,
+          children: [
+            // Kept, though hidden, while the search shows what it found, so
+            // closing the search finds the grid where it was left.
+            Visibility(
+              visible: !showsResults,
+              maintainState: true,
+              child: NotificationListener<UserScrollNotification>(
+                onNotification: (notification) {
+                  if (notification.direction != ScrollDirection.idle) {
+                    _followScroll = true;
+                  }
+                  return false;
+                },
+                child: CustomScrollView(
+                  controller: _gridController,
+                  slivers: [
+                    // Keyed, so a section that comes or goes above
+                    // keeps the others' tiles, and the state they
+                    // hold.
+                    for (final (index, category) in categories.indexed) ...[
+                      SliverToBoxAdapter(
+                        key: ValueKey(('title', category)),
+                        child: SizedBox(
+                          height: metrics.headerExtentOf(index),
+                          child: _SectionHeader(
+                            label: picker.categoryLabel(
+                              context,
+                              category,
                             ),
-                          ],
+                            isFirst: index == 0,
+                          ),
                         ),
                       ),
-                    ),
-                    if (search != null && showsResults)
-                      _SearchResults<C, T>(
-                        picker: picker,
-                        columns: _layout.columns,
-                        rowExtent: metrics.rowExtent,
-                        noResultsText: search.noResultsText,
+                      SliverPadding(
+                        key: ValueKey(('items', category)),
+                        padding: const .symmetric(
+                          horizontal: _gridPadding,
+                        ),
+                        sliver: SliverGrid.builder(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: _layout.columns,
+                                mainAxisExtent: metrics.rowExtent,
+                                mainAxisSpacing: _rowSpacing,
+                                crossAxisSpacing: _columnSpacing,
+                              ),
+                          itemCount: _layout.itemCountOf(index),
+                          itemBuilder: (context, itemIndex) {
+                            final item = picker.sections[category]![itemIndex];
+                            final isSelected = picker.isSelected(item);
+                            return Listener(
+                              onPointerDown: (_) => _touchedSection = category,
+                              child: _RevealWhenSelected(
+                                isSelected: isSelected,
+                                // Not while hidden behind what the
+                                // search found, where the pick was.
+                                mayReveal:
+                                    !showsResults &&
+                                    (_touchedSection == null ||
+                                        _touchedSection == category),
+                                child: picker.tileBuilder(
+                                  context,
+                                  item,
+                                  isSelected,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
+                    ],
+                    // The last row can scroll clear of the navigation
+                    // bar.
+                    SliverPadding(
+                      padding: .only(
+                        bottom: _gridBottomPadding + bottomInset,
+                      ),
+                    ),
                   ],
                 ),
               ),
-              // The tabs' shadow on the tiles scrolled under them. A gradient
-              // rather than a box shadow: a soft drop shadow is lost on the dark
-              // surface.
-              Positioned(
-                top: headerExtent,
-                left: 0,
-                right: 0,
-                height: _shadowExtent,
-                child: IgnorePointer(
-                  child: AnimatedOpacity(
-                    opacity: _scrolledUnder && !showsResults ? 1 : 0,
-                    duration: const Duration(milliseconds: 150)
-                        .autoReduceMotion(context),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: .topCenter,
-                          end: .bottomCenter,
-                          colors: [
-                            VineTheme.scrim50,
-                            VineTheme.scrim50.withValues(alpha: 0),
-                          ],
+            ),
+            if (search != null && showsResults)
+              _SearchResults<C, T>(
+                picker: picker,
+                columns: _layout.columns,
+                rowExtent: metrics.rowExtent,
+                noResultsText: search.noResultsText,
+              ),
+          ],
+        );
+        // A touch on the grid is not one outside the search field, which would
+        // put the keyboard down as soon as a scroll starts; only a tap does.
+        final gridArea = search == null
+            ? grid
+            : TextFieldTapRegion(
+                child: Listener(
+                  onPointerDown: _onGridPointerDown,
+                  onPointerUp: _onGridPointerUp,
+                  onPointerCancel: _onGridPointerCancel,
+                  child: grid,
+                ),
+              );
+        // The tabs' shadow on the tiles scrolled under them. A gradient rather
+        // than a box shadow: a soft drop shadow is lost on the dark surface.
+        final shadow = IgnorePointer(
+          child: AnimatedOpacity(
+            opacity: _scrolledUnder && !showsResults ? 1 : 0,
+            duration: const Duration(milliseconds: 150).autoReduceMotion(
+              context,
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: .topCenter,
+                  end: .bottomCenter,
+                  colors: [
+                    VineTheme.scrim50,
+                    VineTheme.scrim50.withValues(alpha: 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        final searchButton = search == null
+            ? null
+            : Row(
+                crossAxisAlignment: .end,
+                children: [
+                  // Level with the tab labels, above the padding the tabs keep
+                  // below them.
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 4,
+                      bottom: _tabIndicatorWeight,
+                    ),
+                    child: SizedBox(
+                      height: metrics.tabHeight,
+                      child: Center(
+                        child: _PickerHeaderButton(
+                          icon: .search,
+                          label: search.hintText,
+                          onPressed: _openSearch,
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: headerExtent,
-                child: ColoredBox(
-                  color: context.vineColors.surfaceContainerHigh,
-                  child: switch (search) {
-                    null => Align(alignment: .bottomCenter, child: tabBar),
-                    _ when isSearchOpen => _SearchField<T>(
-                      hintText: search.hintText,
-                      focusNode: _searchFocusNode,
-                    ),
-                    _ => Row(
-                      crossAxisAlignment: .end,
-                      children: [
-                        // Level with the tab labels, above the padding the
-                        // tabs keep below them.
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: 4,
-                            bottom: _tabIndicatorWeight,
-                          ),
-                          child: SizedBox(
-                            height: metrics.tabHeight,
-                            child: Center(
-                              child: _PickerHeaderButton(
-                                icon: .search,
-                                label: search.hintText,
-                                onPressed: _openSearch,
-                              ),
+                  Expanded(child: tabBar),
+                ],
+              );
+        final searchField = search == null
+            ? null
+            : _SearchField<T>(
+                hintText: search.hintText,
+                focusNode: _searchFocusNode,
+              );
+        return SizedBox(
+          height: metrics.barExtent + bottomInset,
+          child: AnimatedBuilder(
+            animation: _searchProgress,
+            builder: (context, _) {
+              final progress = _searchProgress.value;
+              final headerExtent = lerpDouble(
+                metrics.tabsExtent,
+                metrics.searchExtent,
+                progress,
+              )!;
+              final slide =
+                  _searchRevealSlide *
+                  (Directionality.of(context) == .rtl ? -1 : 1);
+              return Stack(
+                children: [
+                  Positioned.fill(top: headerExtent, child: gridArea),
+                  Positioned(
+                    top: headerExtent,
+                    left: 0,
+                    right: 0,
+                    height: _shadowExtent,
+                    child: shadow,
+                  ),
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: headerExtent,
+                    child: ColoredBox(
+                      color: context.vineColors.surfaceContainerHigh,
+                      child: searchButton == null || searchField == null
+                          ? Align(alignment: .bottomCenter, child: tabBar)
+                          // Both stay at the foot of the header as it grows
+                          // and shrinks; the field, which is taller than the
+                          // tabs, is cut off at the top until it has room.
+                          : Stack(
+                              children: [
+                                if (!_searchReveal.isCompleted)
+                                  // Keyed, so the field keeps its state, and
+                                  // its focus, as the tabs leave.
+                                  Positioned(
+                                    key: const ValueKey('tabs'),
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    height: metrics.tabsExtent,
+                                    child: IgnorePointer(
+                                      ignoring: isSearchOpen,
+                                      child: Opacity(
+                                        opacity: 1 - progress,
+                                        child: Transform.translate(
+                                          offset: Offset(slide * progress, 0),
+                                          child: searchButton,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                if (isSearchOpen || !_searchReveal.isDismissed)
+                                  Positioned(
+                                    key: const ValueKey('search'),
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    height: metrics.searchExtent,
+                                    child: IgnorePointer(
+                                      ignoring: !isSearchOpen,
+                                      child: Opacity(
+                                        opacity: progress,
+                                        child: Transform.translate(
+                                          offset: Offset(
+                                            -slide * (1 - progress),
+                                            0,
+                                          ),
+                                          child: searchField,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                          ),
-                        ),
-                        Expanded(child: tabBar),
-                      ],
                     ),
-                  },
-                ),
-              ),
-            ],
+                  ),
+                ],
+              );
+            },
           ),
         );
       },
@@ -646,7 +787,6 @@ class _SearchResultsState<C, T> extends State<_SearchResults<C, T>> {
           ? _NoResults(text: widget.noResultsText)
           : CustomScrollView(
               controller: _controller,
-              keyboardDismissBehavior: .onDrag,
               slivers: [
                 SliverPadding(
                   // The last row can scroll clear of the navigation bar, or
@@ -749,34 +889,43 @@ class _SearchFieldState<T> extends State<_SearchField<T>> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        4,
-        _searchFieldMargin,
-        _gridPadding,
-        _searchFieldMargin,
-      ),
-      child: Row(
-        spacing: 4,
-        children: [
-          _PickerHeaderButton(
-            icon: .caretLeft,
-            label: context.l10n.videoEditorPickerSearchClose,
-            onPressed: _close,
-          ),
-          Expanded(
-            child: DivineSearchBar(
-              controller: _controller,
-              focusNode: widget.focusNode,
-              hintText: widget.hintText,
-              onChanged: _search,
-              suffixIcon: SearchClearButton(
+    return BlocListener<
+      VideoEditorPickerSearchCubit<T>,
+      VideoEditorPickerSearchState<T>
+    >(
+      listenWhen: (previous, current) => !previous.isOpen && current.isOpen,
+      // Opened again while the field was still fading out with what it held
+      // when the search closed.
+      listener: (context, state) => _controller.text = state.query,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          4,
+          _searchFieldMargin,
+          _gridPadding,
+          _searchFieldMargin,
+        ),
+        child: Row(
+          spacing: 4,
+          children: [
+            _PickerHeaderButton(
+              icon: .caretLeft,
+              label: context.l10n.videoEditorPickerSearchClose,
+              onPressed: _close,
+            ),
+            Expanded(
+              child: DivineSearchBar(
                 controller: _controller,
-                onCleared: () => _search(''),
+                focusNode: widget.focusNode,
+                hintText: widget.hintText,
+                onChanged: _search,
+                suffixIcon: SearchClearButton(
+                  controller: _controller,
+                  onCleared: () => _search(''),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
