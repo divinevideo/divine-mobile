@@ -21,6 +21,7 @@ import 'package:openvine/screens/category_gallery_screen.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/widgets/categories/category_glyph.dart';
 
+import '../helpers/large_screen_layout.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockCategoriesRepository extends Mock implements CategoriesRepository {}
@@ -731,6 +732,7 @@ void main() {
         'cached tiles wait for refresh ${refreshFails ? 'failure' : 'success'} '
         'before opening fullscreen',
         (tester) async {
+          _usePhoneWindow(tester);
           final results = StreamController<CacheResult<CategoryVideosPage>>();
           addTearDown(results.close);
           when(
@@ -841,6 +843,7 @@ void main() {
     Future<({Uri uri, PooledFullscreenVideoFeedArgs args})> tapAllowedVideo(
       WidgetTester tester,
     ) async {
+      _usePhoneWindow(tester);
       Uri? pushedUri;
       PooledFullscreenVideoFeedArgs? pushedArgs;
       final router = GoRouter(
@@ -986,6 +989,13 @@ void main() {
 
 const _viewerPubkey =
     '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef';
+
+/// Gives the test a phone-sized window.
+///
+/// With no AdaptiveLayoutScope above it the gallery draws two columns at any
+/// width, so in the 800 px default window a tile ends below the window.
+void _usePhoneWindow(WidgetTester tester) =>
+    setTestWindowSize(tester, 402, height: 874);
 
 VideoEvent _video({
   required String id,
