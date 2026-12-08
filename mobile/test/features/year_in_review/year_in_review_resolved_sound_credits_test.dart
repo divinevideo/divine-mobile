@@ -23,7 +23,8 @@ const _missing =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 const _failed =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
-const _credit = '♪ Known Sound – Known Creator, CC BY 4.0 (edited)';
+const _credit =
+    '♪ Work: "Known Sound – Known Creator"; Licence: "CC BY 4.0" (edited)';
 
 AudioEvent _sound(String id) => AudioEvent(
   id: id,
