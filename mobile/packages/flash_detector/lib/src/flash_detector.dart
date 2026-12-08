@@ -61,8 +61,9 @@ class FlashDetector {
   FlashKind? _kind;
   Duration? _flaggedAt;
 
-  /// What the frames handed in so far show. Once a threshold is exceeded the
-  /// result no longer changes, so a caller can stop reading frames.
+  /// What the frames handed in so far show. Once a threshold is exceeded,
+  /// [FlashDetectionResult.kind] and [FlashDetectionResult.flaggedAt] no
+  /// longer change, so a caller can stop reading frames.
   FlashDetectionResult get result => FlashDetectionResult(
     kind: _kind,
     flaggedAt: _flaggedAt,

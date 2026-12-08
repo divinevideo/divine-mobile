@@ -28,7 +28,8 @@ class FlashDetectionResult {
   /// threshold, or null when it never did.
   final Duration? flaggedAt;
 
-  /// How many frames were checked.
+  /// How many frames were handed in, including any after the threshold was
+  /// exceeded, which are not analysed.
   final int frameCount;
 
   /// Whether the flashing exceeds a WCAG 2.3.1 threshold, so the video needs
