@@ -662,6 +662,11 @@ definitions:
         ZAPSTORE_CONFIG=$(mktemp "$CM_BUILD_DIR/.zapstore-publish.XXXXXX")
         trap 'rm -f "$ZAPSTORE_CONFIG" "$ZAPSTORE_CONFIG.apk" "$ZAPSTORE_CONFIG.md"' EXIT
         set --
+        if [ -n "${APPROVED_BUILD_NUMBER:-}${ZAPSTORE_CATCH_UP_VERSION:-}" ] ||
+          [ "${ZAPSTORE_REPUBLISH:-false}" = true ]; then
+          # A prior attempt may have published only the asset event.
+          set -- --overwrite-release
+        fi
         if [ -n "${ZAPSTORE_CATCH_UP_VERSION:-}" ]; then
           # Sign this checked copy instead of letting zsp download the asset
           # again after the trusted-digest check. Local sources use its mirror.
@@ -669,8 +674,6 @@ definitions:
             --pattern app-arm64-v8a-release.apk --output "$ZAPSTORE_CONFIG.apk"
           printf '%s  %s\n' "$ZAPSTORE_CATCH_UP_ARM64_SHA256" "$ZAPSTORE_CONFIG.apk" | shasum -a 256 -c -
           gh release view "$TAG" --repo "$CM_REPO_SLUG" --json body --jq .body > "$ZAPSTORE_CONFIG.md"
-          # A prior attempt may have published only the asset event.
-          set -- --overwrite-release
         fi
         ruby -ryaml -e '
           config = YAML.safe_load(File.read(ARGV.fetch(0)))
@@ -1315,6 +1318,8 @@ workflows:
         options:
           - PRODUCTION
     environment:
+      vars:
+        ZAPSTORE_REPUBLISH: "true"
       groups:
         - github_credentials
         - zapstore_credentials
