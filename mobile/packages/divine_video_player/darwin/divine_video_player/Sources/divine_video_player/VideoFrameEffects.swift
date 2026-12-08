@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import Foundation
+import Metal
 
 /// An effect the app draws on the player's frames, registered by id with
 /// ``VideoFrameEffects`` and switched on from Dart with `setFrameEffects`.
@@ -346,6 +347,10 @@ final class VideoFrameEffectProcessor {
       requestFill(beforeUs: timeUs, clip: clip)
     }
 
+    if let drawn = drawWithMetal(buffer, timeUs: timeUs, clip: clip) {
+      return drawn
+    }
+
     let image = CIImage(cvPixelBuffer: buffer)
     let extent = image.extent
     lastFrameSize = extent.size
@@ -564,6 +569,12 @@ final class VideoFrameEffectProcessor {
   }
 
   private func render(_ image: CIImage, size: CGSize) -> CVPixelBuffer? {
+    guard let buffer = outputBuffer(size: size) else { return nil }
+    context.render(image, to: buffer)
+    return buffer
+  }
+
+  private func outputBuffer(size: CGSize) -> CVPixelBuffer? {
     if outputPool == nil || outputSize != size {
       outputPool = Self.makePool(size: size)
       outputSize = size
@@ -573,8 +584,52 @@ final class VideoFrameEffectProcessor {
     guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess,
       let buffer
     else { return nil }
-    context.render(image, to: buffer)
     return buffer
+  }
+
+  /// Draws effects that support it with Metal instead of Core Image (see
+  /// ``MetalVideoFrameEffect``). Made with the system device, the one Core
+  /// Image draws with, the first time an effect is drawn.
+  private lazy var metal: MetalFrameEffectRenderer? = {
+    guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+    return MetalFrameEffectRenderer(device: device) { [unowned self] image, buffer in
+      self.context.render(image, to: buffer)
+    }
+  }()
+
+  /// `buffer` with the active effects drawn by Metal, `buffer` itself when
+  /// none changed it, or `nil` when Core Image has to draw them: an effect
+  /// cannot draw with Metal, is limited to a shape, or Metal failed.
+  private func drawWithMetal(_ buffer: CVPixelBuffer, timeUs: Int64, clip: Int) -> CVPixelBuffer? {
+    var steps: [MetalFrameEffectRenderer.Step] = []
+    for stage in stages where stage.isActive(atUs: timeUs) {
+      guard let effect = stage.effect as? MetalVideoFrameEffect, stage.mask(atUs: timeUs) == nil
+      else { return nil }
+      let history: [CVPixelBuffer?] = stage.offsetsUs.map { offset in
+        let wantedUs = timeUs - offset
+        return newest(in: stage.history, atOrBeforeUs: wantedUs + Self.toleranceUs)?.buffer
+          ?? nearestDecoded(forUs: wantedUs, clip: clip)?.buffer
+      }
+      steps.append(
+        .init(
+          effect: effect, history: history, timeUs: timeUs,
+          effectTimeUs: timeUs - (stage.startUs ?? 0)))
+    }
+    let size = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+    var shown = buffer
+    if !steps.isEmpty {
+      guard let metal, let output = outputBuffer(size: size) else { return nil }
+      switch metal.draw(steps, over: buffer, into: output) {
+      case .drawn: shown = output
+      case .unchanged: break
+      case .failed: return nil
+      }
+    }
+    lastFrameSize = size
+    if !histories.isEmpty, lastKept?.timeUs != timeUs {
+      keep(CIImage(cvPixelBuffer: buffer), timeUs: timeUs, clip: clip)
+    }
+    return shown
   }
 
   /// A pool of BGRA, IOSurface-backed buffers, the shape the Flutter texture

@@ -96,6 +96,7 @@ xcrun swiftc -parse-as-library "$SOURCES/AudioOverlaySeekLead.swift" \
 "$DIAGNOSTICS_DIR/audio_overlay_seek_lead_tests"
 
 xcrun swiftc "$SOURCES/VideoFrameEffects.swift" \
+  "$SOURCES/MetalFrameEffects.swift" \
   "$SOURCES/DivineVideoPlayerLog.swift" \
   "$SCRIPT_DIR/Tests/VideoFrameEffectsTests.swift" \
   -o "$DIAGNOSTICS_DIR/video_frame_effects_tests"
