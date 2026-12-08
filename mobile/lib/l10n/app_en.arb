@@ -12842,7 +12842,7 @@
   },
   "settingsStorageContentSectionTitle": "Your clips and drafts",
   "@settingsStorageContentSectionTitle": {
-    "description": "Section header on the Storage screen for the user's own recordings, drafts and sounds — the content the app cannot re-create."
+    "description": "Legend label on the Storage screen's bar for the user's own recordings, drafts and sounds — the content the app cannot re-create, including recordings no clip uses."
   },
   "settingsStorageLibraryDescription": "Check for broken clips whose video file is missing.",
   "@settingsStorageLibraryDescription": {

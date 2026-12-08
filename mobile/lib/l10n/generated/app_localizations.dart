@@ -25876,7 +25876,7 @@ abstract class AppLocalizations {
   /// **'Measuring…'**
   String get settingsStorageMeasuring;
 
-  /// Section header on the Storage screen for the user's own recordings, drafts and sounds — the content the app cannot re-create.
+  /// Legend label on the Storage screen's bar for the user's own recordings, drafts and sounds — the content the app cannot re-create, including recordings no clip uses.
   ///
   /// In en, this message translates to:
   /// **'Your clips and drafts'**
