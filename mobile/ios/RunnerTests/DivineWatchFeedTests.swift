@@ -879,6 +879,23 @@ final class DivineWatchFeedModelTests: XCTestCase {
     XCTAssertEqual(player.played, [id(1)])
   }
 
+  func testRetryAfterTheLastVideoFailedAtTheEndPlaysItAgain() async {
+    let feed = Feed([0: page(videos(1...1), next: nil)])
+    let player = Player()
+    let model = WatchFeedModel(feed: feed, player: player)
+    model.setActive(true)
+    await waitUntil(model.phase == .playing)
+
+    player.onFailure?(model.videos[0])
+    XCTAssertEqual(model.phase, .failed)
+    XCTAssertEqual(model.videos, [])
+
+    model.retry()
+    await waitUntil(model.phase == .playing)
+    XCTAssertEqual(model.current?.id, id(1))
+    XCTAssertEqual(player.played, [id(1), id(1)])
+  }
+
   func testPagesWithEveryVideoWithheldAreSkippedButNotForever() async {
     let empty = { (next: Int?) in page([], next: next) }
     let found = Feed([

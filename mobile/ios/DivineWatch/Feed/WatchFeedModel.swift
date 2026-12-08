@@ -116,7 +116,11 @@ final class WatchFeedModel: ObservableObject {
     failuresInARow = 0
     if videos.isEmpty {
       phase = .loading
-      if nextCursor == nil { nextCursor = .start }
+      if nextCursor == nil {
+        // Starting over: a video dropped on the way to the end may play now.
+        nextCursor = .start
+        seen.removeAll()
+      }
       loadMore()
     } else {
       phase = .playing
