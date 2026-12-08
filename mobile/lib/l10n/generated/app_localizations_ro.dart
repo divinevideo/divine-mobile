@@ -15595,87 +15595,140 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settingsStorageTitle => 'Stocare';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media din cache';
+  String get settingsStorageUsedByDivine => 'Folosit de Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Videoclipuri din feed, miniaturi și randări temporare din cache. Ștergerea lor este sigură – sunt descărcate sau regenerate din nou când e nevoie.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Alte aplicații și sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Spațiu liber';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Eliberează spațiu';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Eliberează $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Clipurile și schițele tale rămân.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Eliberezi $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Se șterg videoclipurile din cache, miniaturile și fișierele pe care nu le mai folosește niciun clip sau nicio schiță. Clipurile și schițele tale rămân.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Eliberează';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'S-au eliberat $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Videoclipurile pe care le vezi sunt păstrate o vreme ca să pornească imediat data viitoare.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automat, până la $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Până la $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Rezolvă probleme';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Verifică clipurile sau resetează datele aplicației';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de clipuri nu pot fi redate',
+      few: '$count clipuri nu pot fi redate',
+      one: '$count clip nu poate fi redat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Lipsește fișierul video. Atinge pentru a-l elimina.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de înregistrări nu sunt în biblioteca ta',
+      few: '$count înregistrări nu sunt în biblioteca ta',
+      one: '$count înregistrare nu e în biblioteca ta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size utilizați. Atinge pentru a șterge.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Ștergi $count de înregistrări?',
+      few: 'Ștergi $count înregistrări?',
+      one: 'Ștergi $count înregistrare?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Niciun clip sau schiță nu folosește aceste înregistrări, dar sunt tot videoclipurile tale. Ștergerea eliberează $size. Nu poate fi anulată.',
+      few:
+          'Niciun clip sau schiță nu folosește aceste înregistrări, dar sunt tot videoclipurile tale. Ștergerea eliberează $size. Nu poate fi anulată.',
+      one:
+          'Niciun clip sau schiță nu folosește această înregistrare, dar e tot videoclipul tău. Ștergerea eliberează $size. Nu poate fi anulată.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Înregistrări șterse';
+
+  @override
+  String get settingsStorageChecking => 'Se verifică…';
 
   @override
   String get settingsStorageMeasuring => 'Se calculează…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size utilizați';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Golește cache-ul';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Golești media din cache?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Astfel eliberezi $size. Biblioteca ta de clipuri nu este afectată.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Golește';
-
-  @override
-  String get settingsStorageCleared => 'Cache golit';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Clipurile și schițele tale';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Înregistrări, schițe și sunete create de tine. Golirea cache-ului nu le atinge niciodată – șterge clipuri din bibliotecă pentru a elibera spațiu aici.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Niciun fișier rămas';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count de fișiere rămase, $size',
-      few: '$count fișiere rămase, $size',
-      one: '$count fișier rămas, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Elimină fișierele rămase';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Elimini fișierele rămase?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Se șterg $count de fișiere pe care niciun clip, schiță sau încărcare nu le mai folosește și se eliberează $size. Nu se poate anula.',
-      few:
-          'Se șterg $count fișiere pe care niciun clip, schiță sau încărcare nu le mai folosește și se eliberează $size. Nu se poate anula.',
-      one:
-          'Se șterge $count fișier pe care niciun clip, schiță sau încărcare nu îl mai folosește și se eliberează $size. Nu se poate anula.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Fișierele rămase au fost eliminate';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Bibliotecă de clipuri';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15687,15 +15740,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'Nu s-au găsit clipuri deteriorate';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Clipuri deteriorate găsite: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton =>
-      'Elimină clipurile deteriorate';
 
   @override
   String get settingsStorageBrokenClipsRemoved =>
@@ -15731,9 +15775,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Elimini clipurile deteriorate?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Repară instalarea';
 
   @override
   String get settingsStorageRepairDescription =>

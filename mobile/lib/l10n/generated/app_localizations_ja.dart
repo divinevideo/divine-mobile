@@ -14591,81 +14591,115 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsStorageTitle => 'ストレージ';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'キャッシュされたメディア';
+  String get settingsStorageUsedByDivine => 'Divineの使用量';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'キャッシュされたフィード動画、サムネイル、一時レンダー。削除しても安全です。必要なときに再ダウンロードまたは再生成されます。';
+  String get settingsStorageCacheLegend => 'キャッシュ';
+
+  @override
+  String get settingsStorageOtherLegend => '他のアプリとシステム';
+
+  @override
+  String get settingsStorageFreeLegend => '空き容量';
+
+  @override
+  String get settingsStorageFreeUpSpace => '空き容量を増やす';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$sizeを解放';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'クリップと下書きは残ります。';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$sizeを解放しますか？';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'キャッシュされた動画、サムネイル、どのクリップや下書きにも使われていないファイルを削除します。クリップと下書きは残ります。';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => '解放';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$sizeを解放しました';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => '動画キャッシュ';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      '視聴した動画はしばらく保存され、次回すぐに再生できます。';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return '自動（最大$size）';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return '最大$size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => '問題を解決';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle => 'クリップの確認やアプリデータのリセット';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count本のクリップを再生できません';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle => '動画ファイルがありません。タップして削除します。';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return 'ライブラリにない録画が$count件あります';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size 使用中。タップして削除します。';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '$count件の録画を削除しますか？';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'これらの録画はどのクリップや下書きにも使われていませんが、あなたの動画です。削除すると$sizeの空きができます。元に戻すことはできません。',
+      one:
+          'この録画はどのクリップや下書きにも使われていませんが、あなたの動画です。削除すると$sizeの空きができます。元に戻すことはできません。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => '録画を削除しました';
+
+  @override
+  String get settingsStorageChecking => '確認中…';
 
   @override
   String get settingsStorageMeasuring => '計算中…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size 使用中';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'キャッシュを消去';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'キャッシュされたメディアを消去しますか？';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return '$size を解放します。クリップライブラリには影響しません。';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => '消去';
-
-  @override
-  String get settingsStorageCleared => 'キャッシュを消去しました';
-
-  @override
   String get settingsStorageContentSectionTitle => 'クリップと下書き';
-
-  @override
-  String get settingsStorageContentDescription =>
-      '自分で作った録画、下書き、サウンド。キャッシュを消してもここには触れません。ここの容量を空けるには、ライブラリからクリップを削除してください。';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => '残ったファイルはありません';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '残ったファイル $count 件、$size',
-      one: '残ったファイル $count 件、$size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => '残ったファイルを削除';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => '残ったファイルを削除しますか？';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'どのクリップ・下書き・アップロードにも使われていないファイル $count 件を削除し、$size を解放します。元に戻せません。',
-      one: 'どのクリップ・下書き・アップロードにも使われていないファイル $count 件を削除し、$size を解放します。元に戻せません。',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => '残ったファイルを削除しました';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'クリップライブラリ';
 
   @override
   String get settingsStorageLibraryDescription => '動画ファイルが見つからない壊れたクリップを確認します。';
@@ -14675,14 +14709,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => '壊れたクリップは見つかりませんでした';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return '見つかった壊れたクリップ: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => '壊れたクリップを削除';
 
   @override
   String get settingsStorageBrokenClipsRemoved => '壊れたクリップを削除しました';
@@ -14715,9 +14741,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => '壊れたクリップを削除しますか？';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'インストールを修復';
 
   @override
   String get settingsStorageRepairDescription =>

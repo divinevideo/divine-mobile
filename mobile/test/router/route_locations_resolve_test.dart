@@ -98,7 +98,9 @@ final _locations = <String, List<String>>{
   'settingsHelpAbout': [RoutePaths.settingsHelpAbout],
   'settingsNostrNetwork': [RoutePaths.settingsNostrNetwork],
   'settingsViewing': [RoutePaths.settingsViewing],
+  'storageFixProblems': [RoutePaths.storageFixProblems],
   'storageManagement': [RoutePaths.storageManagement],
+  'storageVideoCache': [RoutePaths.storageVideoCache],
   'supportCenter': [RoutePaths.supportCenter],
   'supportReportBug': [RoutePaths.supportReportBug],
   'videoEditor': [RoutePaths.videoEditor],
@@ -199,6 +201,8 @@ const _notLocations = {
   'addSoundSubpath',
   'monetizationLinksSettingsSubpath',
   'nip05SettingsSubpath',
+  'storageFixProblemsSubpath',
+  'storageVideoCacheSubpath',
   // The literal subject segment of followingNew, which is checked itself.
   'followingNewSubject',
   // A route pattern with an :npub placeholder; its builder is checked instead.

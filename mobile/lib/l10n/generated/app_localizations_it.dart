@@ -15494,83 +15494,140 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settingsStorageTitle => 'Archiviazione';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media in cache';
+  String get settingsStorageUsedByDivine => 'Usato da Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Video del feed, miniature e render temporanei in cache. Eliminarli è sicuro: vengono riscaricati o rigenerati quando servono.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Altre app e sistema';
+
+  @override
+  String get settingsStorageFreeLegend => 'Spazio libero';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Libera spazio';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Libera $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'I tuoi clip e le bozze restano.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Liberare $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Verranno eliminati i video in cache, le miniature e i file che nessun clip o bozza usa più. I tuoi clip e le bozze restano.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Libera';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Liberati $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'I video che guardi vengono conservati per un po\', così la prossima volta partono subito.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatica, fino a $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Fino a $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Risolvi problemi';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Controlla i tuoi clip o azzera i dati dell\'app';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clip non possono essere riprodotti',
+      many: '$count clip non possono essere riprodotti',
+      one: '$count clip non può essere riprodotto',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Il file video non c\'è più. Tocca per rimuoverlo.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count registrazioni non sono nella tua libreria',
+      many: '$count registrazioni non sono nella tua libreria',
+      one: '$count registrazione non è nella tua libreria',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size in uso. Tocca per eliminare.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Eliminare $count registrazioni?',
+      many: 'Eliminare $count registrazioni?',
+      one: 'Eliminare $count registrazione?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Nessuna clip o bozza usa queste registrazioni, ma sono sempre tuoi video. Eliminarle libera $size. Non si può annullare.',
+      many:
+          'Nessuna clip o bozza usa queste registrazioni, ma sono sempre tuoi video. Eliminarle libera $size. Non si può annullare.',
+      one:
+          'Nessuna clip o bozza usa questa registrazione, ma è sempre un tuo video. Eliminarla libera $size. Non si può annullare.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Registrazioni eliminate';
+
+  @override
+  String get settingsStorageChecking => 'Controllo in corso…';
 
   @override
   String get settingsStorageMeasuring => 'Calcolo in corso…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size in uso';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Svuota cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Svuotare i media in cache?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Libera $size. La tua libreria di clip non viene toccata.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Svuota';
-
-  @override
-  String get settingsStorageCleared => 'Cache svuotata';
-
-  @override
   String get settingsStorageContentSectionTitle => 'I tuoi clip e le bozze';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Registrazioni, bozze e suoni che hai creato. Svuotare la cache non li tocca mai: elimina clip dalla tua libreria per liberare spazio qui.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Nessun file residuo';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count file residui, $size',
-      one: '$count file residuo, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Rimuovi i file residui';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Rimuovere i file residui?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Elimina $count file che nessun clip, bozza o caricamento usa più e libera $size. Non si può annullare.',
-      one:
-          'Elimina $count file che nessun clip, bozza o caricamento usa più e libera $size. Non si può annullare.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'File residui rimossi';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Libreria di clip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15582,14 +15639,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'Nessuna clip danneggiata trovata';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Clip danneggiate trovate: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Rimuovi clip danneggiate';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Clip danneggiate rimosse';
@@ -15625,9 +15674,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Rimuovere le clip danneggiate?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Ripara l\'installazione';
 
   @override
   String get settingsStorageRepairDescription =>

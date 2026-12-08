@@ -7072,67 +7072,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "存储",
+  "settingsStorageUsedByDivine": "Divine 已使用",
+  "settingsStorageCacheLegend": "缓存",
+  "settingsStorageOtherLegend": "其他应用和系统",
+  "settingsStorageFreeLegend": "可用空间",
+  "settingsStorageFreeUpSpace": "释放空间",
+  "settingsStorageFreeUpButton": "释放 {size}",
+  "settingsStorageFreeUpHint": "你的片段和草稿会保留。",
+  "settingsStorageFreeUpConfirmTitle": "释放 {size}？",
+  "settingsStorageFreeUpConfirmMessage": "这会删除缓存的视频、缩略图，以及不再被任何片段或草稿使用的文件。你的片段和草稿会保留。",
+  "settingsStorageFreeUpConfirmAction": "释放",
+  "settingsStorageFreedUp": "已释放 {size}",
+  "settingsStorageVideoCacheTitle": "视频缓存",
+  "settingsStorageVideoCacheDescription": "你看过的视频会保存一段时间，下次可以立即播放。",
+  "settingsStorageVideoCacheAutomatic": "自动，最多 {size}",
+  "settingsStorageVideoCacheFixed": "最多 {size}",
+  "settingsStorageFixProblemsTitle": "解决问题",
+  "settingsStorageFixProblemsSubtitle": "检查片段或重置应用数据",
+  "settingsStorageBrokenClipsTitle": "{count} 个片段无法播放",
+  "settingsStorageBrokenClipsSubtitle": "视频文件丢失。点按即可移除。",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} 条录像不在你的片段库中",
+  "settingsStorageUnclaimedRecordingsSubtitle": "已用 {size}。点按即可删除。",
+  "settingsStorageRemoveRecordingsConfirmTitle": "删除 {count} 条录像？",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{没有片段或草稿在用这条录像，但它仍是你的视频。删除后可腾出 {size}。此操作无法撤销。} other{没有片段或草稿在用这些录像，但它们仍是你的视频。删除后可腾出 {size}。此操作无法撤销。}}",
+  "settingsStorageRecordingsRemoved": "录像已删除",
+  "settingsStorageChecking": "正在检查…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "缓存的媒体",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "缓存的信息流视频、缩略图和临时渲染文件。清除它们很安全——需要时会重新下载或生成。",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "正在计算…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "已用 {size}",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "清除缓存",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "清除缓存的媒体？",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "这能释放 {size}。你的片段库不受影响。",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "清除",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "缓存已清除",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "你的片段和草稿",
-  "settingsStorageContentDescription": "你制作的录像、草稿和声音。清除缓存从不会动它们——想在这里腾出空间，就从片段库里删除片段。",
-  "settingsStorageNoOrphanedFiles": "没有残留文件",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} 个残留文件，{size}} other{{count} 个残留文件，{size}}}",
-  "settingsStorageRemoveOrphanedButton": "移除残留文件",
-  "settingsStorageRemoveOrphanedConfirmTitle": "移除残留文件？",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{这会删除 {count} 个已不被任何片段、草稿或上传使用的文件，释放 {size}。无法撤销。} other{这会删除 {count} 个已不被任何片段、草稿或上传使用的文件，释放 {size}。无法撤销。}}",
-  "settingsStorageOrphanedFilesRemoved": "残留文件已移除",
-  "settingsStorageLibrarySectionTitle": "片段库",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "检查视频文件丢失的损坏片段。",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7144,19 +7116,6 @@
   "settingsStorageLibraryHealthy": "没有发现损坏片段",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "发现损坏片段：{count} 个",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "移除损坏片段",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "损坏片段已移除",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7184,7 +7143,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "修复安装",
   "settingsStorageRepairDescription": "如果应用总是崩溃或行为异常，重置本地数据通常能解决。你的片段和草稿会保留。",
   "settingsStorageRepairButton": "重置应用数据",
   "settingsStorageRepairConfirmTitle": "要重置应用数据吗？",

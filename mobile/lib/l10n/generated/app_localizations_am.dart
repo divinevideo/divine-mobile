@@ -14939,82 +14939,135 @@ class AppLocalizationsAm extends AppLocalizations {
   String get settingsStorageTitle => 'ማከማቻ';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'የተሸጎጠ ሚዲያ';
+  String get settingsStorageUsedByDivine => 'Divine የሚጠቀመው';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'የተሸጎጡ የፊድ ቪዲዮዎች፣ ድንክዬዎች እና ጊዜያዊ ሬንደሮች። ማጽዳት ደህና ነው — ሲያስፈልግ እንደገና ይወርዳሉ ወይም ይፈጠራሉ።';
+  String get settingsStorageCacheLegend => 'መሸጎጫ';
+
+  @override
+  String get settingsStorageOtherLegend => 'ሌሎች መተግበሪያዎችና ሲስተም';
+
+  @override
+  String get settingsStorageFreeLegend => 'ነፃ ቦታ';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'ቦታ አስለቅቅ';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size አስለቅቅ';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'የእርስዎ ክሊፖችና ረቂቆች ይቆያሉ።';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size ይለቀቅ?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'ይህ የተሸጎጡ ቪዲዮዎችን፣ ድንክዬዎችን እና ማንኛውም ክሊፕ ወይም ረቂቅ የማይጠቀምባቸውን ፋይሎች ያስወግዳል። የእርስዎ ክሊፖችና ረቂቆች ይቆያሉ።';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'አስለቅቅ';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size ተለቋል';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'የቪዲዮ መሸጎጫ';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'የሚመለከቷቸው ቪዲዮዎች በሚቀጥለው ጊዜ ወዲያውኑ እንዲጀምሩ ለተወሰነ ጊዜ ይቀመጣሉ።';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'ራስ-ሰር፣ እስከ $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'እስከ $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'ችግሮችን ፍታ';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'ክሊፖችዎን ይፈትሹ ወይም የመተግበሪያ ውሂብን ዳግም ያስጀምሩ';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ክሊፖች መጫወት አይችሉም',
+      one: '$count ክሊፕ መጫወት አይችልም',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'የቪዲዮ ፋይሉ የለም። ለማስወገድ መታ ያድርጉ።';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች በቤተ-መጻሕፍትዎ ውስጥ የሉም',
+      one: '$count ቅጂ በቤተ-መጻሕፍትዎ ውስጥ የለም',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ጥቅም ላይ ውሏል። ለመሰረዝ መታ ያድርጉ።';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ቅጂዎች ይሰረዙ?',
+      one: '$count ቅጂ ይሰረዝ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'እነዚህን ቅጂዎች ምንም ክሊፕ ወይም ረቂቅ አይጠቀማቸውም፣ ግን አሁንም የእርስዎ ቪዲዮዎች ናቸው። መሰረዛቸው $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+      one:
+          'ይህን ቅጂ ምንም ክሊፕ ወይም ረቂቅ አይጠቀመውም፣ ግን አሁንም የእርስዎ ቪዲዮ ነው። መሰረዙ $size ያስለቅቃል። ይህ መመለስ አይቻልም።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'ቅጂዎቹ ተሰርዘዋል';
+
+  @override
+  String get settingsStorageChecking => 'በመፈተሽ ላይ…';
 
   @override
   String get settingsStorageMeasuring => 'በማስላት ላይ…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size ጥቅም ላይ ውሏል';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'መሸጎጫ አጽዳ';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'የተሸጎጠውን ሚዲያ ማጽዳት?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'ይህ $size ነጻ ያደርጋል። የክሊፕ ቤተ-መጻሕፍትህ አይነካም።';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'አጽዳ';
-
-  @override
-  String get settingsStorageCleared => 'መሸጎጫ ጸድቷል';
-
-  @override
   String get settingsStorageContentSectionTitle => 'የእርስዎ ክሊፖችና ረቂቆች';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'እርስዎ የሠሯቸው ቅጂዎች፣ ረቂቆችና ድምጾች። መሸጎጫን ማጽዳት እነዚህን በፍጹም አይነካም — እዚህ ቦታ ለማስለቀቅ ከቤተ-መጻሕፍትዎ ክሊፖችን ይሰርዙ።';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'የተረፉ ፋይሎች የሉም';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count የተረፉ ፋይሎች፣ $size',
-      one: '$count የተረፈ ፋይል፣ $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'የተረፉ ፋይሎችን ያስወግዱ';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => 'የተረፉ ፋይሎች ይወገዱ?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'ይህ በማንኛውም ክሊፕ፣ ረቂቅ ወይም ስቀላ የማይጠቀምባቸውን $count ፋይሎች ይሰርዛል እና $size ያስለቅቃል። መመለስ አይቻልም።',
-      one:
-          'ይህ በማንኛውም ክሊፕ፣ ረቂቅ ወይም ስቀላ የማይጠቀምበትን $count ፋይል ይሰርዛል እና $size ያስለቅቃል። መመለስ አይቻልም።',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'የተረፉ ፋይሎች ተወግደዋል';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'የክሊፕ ቤተ-መጻሕፍት';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15025,14 +15078,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'የተበላሹ ክሊፖች አልተገኙም';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'የተገኙ የተበላሹ ክሊፖች፦ $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'የተበላሹ ክሊፖችን አስወግድ';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'የተበላሹ ክሊፖች ተወግደዋል';
@@ -15066,9 +15111,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => 'የተበላሹ ክሊፖችን ማስወገድ?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'ጭነትን ጠግን';
 
   @override
   String get settingsStorageRepairDescription =>

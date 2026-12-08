@@ -970,8 +970,9 @@ class ClipLibraryService {
   ///
   /// Files go through [FileCleanupService], which checks every remaining row
   /// and draft first, so a recording a library clip still uses survives. A row
-  /// too corrupt to parse leaves its files to the Storage screen's leftover
-  /// sweep, which reports them once no row points at them.
+  /// too corrupt to parse leaves its files to the Storage screen, which reports
+  /// them once no row points at them: camera recordings as unclaimed
+  /// recordings under Fix problems, everything else as leftover files.
   ///
   /// Returns the number of rows removed.
   Future<int> purgeOrphanedDraftClips() async {

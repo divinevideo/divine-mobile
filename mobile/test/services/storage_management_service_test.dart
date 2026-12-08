@@ -549,6 +549,28 @@ void main() {
 
         expect(await service.documentsUsage(), DocumentsUsage.empty);
       });
+
+      test('counts recordings no row uses apart from the orphans', () async {
+        // Both names the camera writes: Android, then iOS and macOS.
+        writeFile('${docs.path}/VID_20260814_113531.mp4', 300, age: old);
+        writeFile('${docs.path}/VID_1786700133469.mp4', 200, age: old);
+        // The second camera's file of a dual-camera take.
+        writeFile('${docs.path}/VID_20260814_113531_second.mp4', 100, age: old);
+        writeFile('${docs.path}/divine_abandoned.mp4', 1000, age: old);
+        // Named after a take, but not a file the camera writes.
+        writeFile('${docs.path}/VID_1786700133469_copy.mp4', 20, age: old);
+        // Still being recorded or saved, so not judged yet.
+        writeFile('${docs.path}/VID_1786700999999.mp4', 50, age: fresh);
+
+        final usage = await service.documentsUsage();
+
+        expect(usage.unclaimedRecordingCount, 3);
+        expect(usage.unclaimedRecordingBytes, 600);
+        expect(usage.orphanedFileCount, 2);
+        expect(usage.orphanedBytes, 1020);
+        expect(usage.contentBytes, 50);
+        expect(usage.totalBytes, 1670);
+      });
     });
 
     group('removeOrphanedFiles', () {
@@ -639,6 +661,33 @@ void main() {
         },
       );
 
+      test('keeps camera recordings no row uses', () async {
+        // Original footage, mostly restorable by Clip recovery, so the
+        // routine sweep must leave it for the separate, confirmed removal.
+        final recording = writeFile(
+          '${docs.path}/VID_1786700133469.mp4',
+          300,
+          age: old,
+        );
+        final secondCamera = writeFile(
+          '${docs.path}/VID_1786700133469_second.mp4',
+          100,
+          age: old,
+        );
+        final orphan = writeFile(
+          '${docs.path}/divine_abandoned.mp4',
+          1000,
+          age: old,
+        );
+
+        expect(await service.removeOrphanedFiles(), 1000);
+
+        expect(orphan.existsSync(), isFalse);
+        expect(recording.existsSync(), isTrue);
+        expect(secondCamera.existsSync(), isTrue);
+        expect((await service.documentsUsage()).unclaimedRecordingCount, 2);
+      });
+
       test('keeps a file that gained a row since it was measured', () async {
         final file = writeFile('${docs.path}/divine_late.mp4', 10, age: old);
         expect((await service.documentsUsage()).orphanedFileCount, 1);
@@ -659,6 +708,78 @@ void main() {
         expect(await service.removeOrphanedFiles(), 0);
         expect(file.existsSync(), isTrue);
       });
+    });
+
+    group('removeUnclaimedRecordings', () {
+      const stale = StorageManagementService.orphanGraceAge;
+      final old = stale + const Duration(minutes: 1);
+      final fresh = stale - const Duration(minutes: 1);
+
+      Future<void> insertClipFor(String filePath) => db.clipsDao.upsertClip(
+        id: filePath,
+        orderIndex: 0,
+        durationMs: 1000,
+        recordedAt: DateTime(2026),
+        data: '{}',
+        filePath: filePath,
+        thumbnailPath: null,
+      );
+
+      test('deletes only the recordings no row uses', () async {
+        final unclaimed = writeFile(
+          '${docs.path}/VID_20260814_113531.mp4',
+          300,
+          age: old,
+        );
+        final referenced = writeFile(
+          '${docs.path}/VID_1786700133469.mp4',
+          200,
+          age: old,
+        );
+        await insertClipFor('VID_1786700133469.mp4');
+        final secondCamera = writeFile(
+          '${docs.path}/VID_20260814_113531_second.mp4',
+          100,
+          age: old,
+        );
+        final inFlight = writeFile(
+          '${docs.path}/VID_1786700999999.mp4',
+          50,
+          age: fresh,
+        );
+        final orphan = writeFile(
+          '${docs.path}/divine_abandoned.mp4',
+          1000,
+          age: old,
+        );
+
+        expect(await service.removeUnclaimedRecordings(), 400);
+
+        expect(unclaimed.existsSync(), isFalse);
+        expect(secondCamera.existsSync(), isFalse);
+        expect(referenced.existsSync(), isTrue);
+        expect(inFlight.existsSync(), isTrue);
+        expect(orphan.existsSync(), isTrue);
+        expect((await service.documentsUsage()).unclaimedRecordingCount, 0);
+      });
+
+      test(
+        'keeps a recording that gained a row since it was measured',
+        () async {
+          final recording = writeFile(
+            '${docs.path}/VID_1786700133469.mp4',
+            300,
+            age: old,
+          );
+          expect((await service.documentsUsage()).unclaimedRecordingCount, 1);
+
+          // Clip recovery rebuilds the row between the readout and the tap.
+          await insertClipFor('VID_1786700133469.mp4');
+
+          expect(await service.removeUnclaimedRecordings(), 0);
+          expect(recording.existsSync(), isTrue);
+        },
+      );
     });
 
     group('findBrokenClips', () {

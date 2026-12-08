@@ -14413,80 +14413,112 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStorageTitle => '存储';
 
   @override
-  String get settingsStorageCacheSectionTitle => '缓存的媒体';
+  String get settingsStorageUsedByDivine => 'Divine 已使用';
 
   @override
-  String get settingsStorageCacheDescription =>
-      '缓存的信息流视频、缩略图和临时渲染文件。清除它们很安全——需要时会重新下载或生成。';
+  String get settingsStorageCacheLegend => '缓存';
+
+  @override
+  String get settingsStorageOtherLegend => '其他应用和系统';
+
+  @override
+  String get settingsStorageFreeLegend => '可用空间';
+
+  @override
+  String get settingsStorageFreeUpSpace => '释放空间';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '释放 $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => '你的片段和草稿会保留。';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '释放 $size？';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      '这会删除缓存的视频、缩略图，以及不再被任何片段或草稿使用的文件。你的片段和草稿会保留。';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => '释放';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '已释放 $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => '视频缓存';
+
+  @override
+  String get settingsStorageVideoCacheDescription => '你看过的视频会保存一段时间，下次可以立即播放。';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return '自动，最多 $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return '最多 $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => '解决问题';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle => '检查片段或重置应用数据';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count 个片段无法播放';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle => '视频文件丢失。点按即可移除。';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count 条录像不在你的片段库中';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '已用 $size。点按即可删除。';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return '删除 $count 条录像？';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '没有片段或草稿在用这些录像，但它们仍是你的视频。删除后可腾出 $size。此操作无法撤销。',
+      one: '没有片段或草稿在用这条录像，但它仍是你的视频。删除后可腾出 $size。此操作无法撤销。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => '录像已删除';
+
+  @override
+  String get settingsStorageChecking => '正在检查…';
 
   @override
   String get settingsStorageMeasuring => '正在计算…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '已用 $size';
-  }
-
-  @override
-  String get settingsStorageClearButton => '清除缓存';
-
-  @override
-  String get settingsStorageClearConfirmTitle => '清除缓存的媒体？';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return '这能释放 $size。你的片段库不受影响。';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => '清除';
-
-  @override
-  String get settingsStorageCleared => '缓存已清除';
-
-  @override
   String get settingsStorageContentSectionTitle => '你的片段和草稿';
-
-  @override
-  String get settingsStorageContentDescription =>
-      '你制作的录像、草稿和声音。清除缓存从不会动它们——想在这里腾出空间，就从片段库里删除片段。';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => '没有残留文件';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 个残留文件，$size',
-      one: '$count 个残留文件，$size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => '移除残留文件';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => '移除残留文件？';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '这会删除 $count 个已不被任何片段、草稿或上传使用的文件，释放 $size。无法撤销。',
-      one: '这会删除 $count 个已不被任何片段、草稿或上传使用的文件，释放 $size。无法撤销。',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => '残留文件已移除';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => '片段库';
 
   @override
   String get settingsStorageLibraryDescription => '检查视频文件丢失的损坏片段。';
@@ -14496,14 +14528,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => '没有发现损坏片段';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return '发现损坏片段：$count 个';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => '移除损坏片段';
 
   @override
   String get settingsStorageBrokenClipsRemoved => '损坏片段已移除';
@@ -14535,9 +14559,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => '移除损坏片段？';
-
-  @override
-  String get settingsStorageRepairSectionTitle => '修复安装';
 
   @override
   String get settingsStorageRepairDescription =>

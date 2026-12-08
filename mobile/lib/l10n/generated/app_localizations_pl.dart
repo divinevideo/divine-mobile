@@ -15594,92 +15594,147 @@ class AppLocalizationsPl extends AppLocalizations {
   String get settingsStorageTitle => 'Pamięć';
 
   @override
-  String get settingsStorageCacheSectionTitle =>
-      'Multimedia w pamięci podręcznej';
+  String get settingsStorageUsedByDivine => 'Używane przez Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Filmy z kanału, miniatury i tymczasowe rendery w pamięci podręcznej. Ich wyczyszczenie jest bezpieczne – zostaną ponownie pobrane lub wygenerowane w razie potrzeby.';
+  String get settingsStorageCacheLegend => 'Pamięć podręczna';
+
+  @override
+  String get settingsStorageOtherLegend => 'Inne aplikacje i system';
+
+  @override
+  String get settingsStorageFreeLegend => 'Wolne miejsce';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Zwolnij miejsce';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Zwolnij $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Twoje klipy i wersje robocze zostaną.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Zwolnić $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Spowoduje to usunięcie filmów z pamięci podręcznej, miniatur i plików, których nie używa już żaden klip ani wersja robocza. Twoje klipy i wersje robocze zostaną.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Zwolnij';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Zwolniono $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Pamięć podręczna wideo';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Oglądane filmy są przez jakiś czas zapisywane, żeby następnym razem od razu się włączały.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatycznie, do $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Do $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Rozwiąż problemy';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Sprawdź klipy lub zresetuj dane aplikacji';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nie można odtworzyć $count klipu',
+      many: 'Nie można odtworzyć $count klipów',
+      few: 'Nie można odtworzyć $count klipów',
+      one: 'Nie można odtworzyć $count klipu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Brak pliku wideo. Stuknij, aby usunąć.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nagrania jest poza twoją biblioteką',
+      many: '$count nagrań jest poza twoją biblioteką',
+      few: '$count nagrania są poza twoją biblioteką',
+      one: '$count nagranie jest poza twoją biblioteką',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return 'Zajęte: $size. Stuknij, aby usunąć.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Usunąć $count nagrania?',
+      many: 'Usunąć $count nagrań?',
+      few: 'Usunąć $count nagrania?',
+      one: 'Usunąć $count nagranie?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      many:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      few:
+          'Żaden klip ani wersja robocza nie używa tych nagrań, ale to nadal twoje filmy. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+      one:
+          'Żaden klip ani wersja robocza nie używa tego nagrania, ale to nadal twój film. Usunięcie zwolni $size. Tego nie da się cofnąć.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Nagrania usunięte';
+
+  @override
+  String get settingsStorageChecking => 'Sprawdzanie…';
 
   @override
   String get settingsStorageMeasuring => 'Obliczanie…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return 'Zajęte: $size';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Wyczyść pamięć podręczną';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'Wyczyścić multimedia z pamięci podręcznej?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'To zwolni $size. Twoja biblioteka klipów nie zostanie naruszona.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Wyczyść';
-
-  @override
-  String get settingsStorageCleared => 'Pamięć podręczna wyczyszczona';
-
-  @override
   String get settingsStorageContentSectionTitle =>
       'Twoje klipy i wersje robocze';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Nagrania, wersje robocze i dźwięki, które stworzyłeś(-aś). Czyszczenie pamięci podręcznej ich nie dotyka – usuń klipy z biblioteki, żeby zwolnić tu miejsce.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Brak pozostałych plików';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count pozostałego pliku, $size',
-      many: '$count pozostałych plików, $size',
-      few: '$count pozostałe pliki, $size',
-      one: '$count pozostały plik, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Usuń pozostałe pliki';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Usunąć pozostałe pliki?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'To usunie $count pliku, którego nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-      many:
-          'To usunie $count plików, których nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-      few:
-          'To usunie $count pliki, których nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-      one:
-          'To usunie $count plik, którego nie używa już żaden klip, wersja robocza ani przesyłanie, i zwolni $size. Nie da się tego cofnąć.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'Pozostałe pliki usunięte';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Biblioteka klipów';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15691,14 +15746,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get settingsStorageLibraryHealthy =>
       'Nie znaleziono uszkodzonych klipów';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Znalezione uszkodzone klipy: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Usuń uszkodzone klipy';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Uszkodzone klipy usunięte';
@@ -15734,9 +15781,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Usunąć uszkodzone klipy?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Napraw instalację';
 
   @override
   String get settingsStorageRepairDescription =>

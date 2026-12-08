@@ -15190,82 +15190,117 @@ class AppLocalizationsId extends AppLocalizations {
   String get settingsStorageTitle => 'Penyimpanan';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media tersimpan';
+  String get settingsStorageUsedByDivine => 'Dipakai Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Video feed, thumbnail, dan render sementara yang tersimpan. Menghapusnya aman — akan diunduh atau dibuat ulang saat diperlukan.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Aplikasi lain dan sistem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Ruang kosong';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Kosongkan ruang';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Kosongkan $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Klip dan draf kamu tetap aman.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Kosongkan $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Ini menghapus video yang di-cache, thumbnail, dan file yang tidak lagi dipakai klip atau draf mana pun. Klip dan draf kamu tetap aman.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Kosongkan';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size dikosongkan';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Video yang kamu tonton disimpan sebentar supaya langsung diputar lain kali.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Otomatis, hingga $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Hingga $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Atasi masalah';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Periksa klip atau reset data aplikasi';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    return '$count klip tidak bisa diputar';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'File video hilang. Ketuk untuk menghapus.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    return '$count rekaman tidak ada di pustakamu';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size terpakai. Ketuk untuk menghapus.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    return 'Hapus $count rekaman?';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Tidak ada klip atau draf yang memakai rekaman-rekaman ini, tapi semuanya tetap videomu. Menghapusnya membebaskan $size. Ini tidak bisa dibatalkan.',
+      one:
+          'Tidak ada klip atau draf yang memakai rekaman ini, tapi ini tetap videomu. Menghapusnya membebaskan $size. Ini tidak bisa dibatalkan.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Rekaman dihapus';
+
+  @override
+  String get settingsStorageChecking => 'Memeriksa…';
 
   @override
   String get settingsStorageMeasuring => 'Menghitung…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size terpakai';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Hapus cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Hapus media tersimpan?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Ini mengosongkan $size. Pustaka klipmu tidak terpengaruh.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Hapus';
-
-  @override
-  String get settingsStorageCleared => 'Cache dihapus';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Klip dan draf kamu';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Rekaman, draf, dan suara yang kamu buat. Menghapus cache tidak pernah menyentuhnya — hapus klip dari pustakamu untuk membebaskan ruang di sini.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Tidak ada file sisa';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count file sisa, $size',
-      one: '$count file sisa, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton => 'Hapus file sisa';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle => 'Hapus file sisa?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Ini menghapus $count file yang sudah tidak dipakai klip, draf, atau unggahan mana pun, dan membebaskan $size. Tidak bisa dibatalkan.',
-      one:
-          'Ini menghapus $count file yang sudah tidak dipakai klip, draf, atau unggahan mana pun, dan membebaskan $size. Tidak bisa dibatalkan.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved => 'File sisa dihapus';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Pustaka klip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15276,14 +15311,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Tidak ada klip rusak ditemukan';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Klip rusak ditemukan: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Hapus klip rusak';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Klip rusak dihapus';
@@ -15317,9 +15344,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get settingsStorageRemoveBrokenConfirmTitle => 'Hapus klip rusak?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Perbaiki instalasi';
 
   @override
   String get settingsStorageRepairDescription =>

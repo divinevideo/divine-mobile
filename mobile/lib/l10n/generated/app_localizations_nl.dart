@@ -15371,85 +15371,136 @@ class AppLocalizationsNl extends AppLocalizations {
   String get settingsStorageTitle => 'Opslag';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Media in cache';
+  String get settingsStorageUsedByDivine => 'Gebruikt door Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Feedvideo\'s, miniaturen en tijdelijke renders in cache. Wissen is veilig: ze worden opnieuw gedownload of gegenereerd wanneer nodig.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Andere apps en systeem';
+
+  @override
+  String get settingsStorageFreeLegend => 'Vrije ruimte';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Ruimte vrijmaken';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size vrijmaken';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Je clips en concepten blijven bewaard.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size vrijmaken?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Hiermee worden gecachete video\'s, miniaturen en bestanden verwijderd die geen clip of concept meer gebruikt. Je clips en concepten blijven bewaard.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Vrijmaken';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size vrijgemaakt';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Videocache';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Video\'s die je bekijkt worden een tijdje bewaard, zodat ze de volgende keer meteen starten.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatisch, tot $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Tot $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Problemen oplossen';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Controleer je clips of reset app-gegevens';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips kunnen niet worden afgespeeld',
+      one: '$count clip kan niet worden afgespeeld',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Het videobestand ontbreekt. Tik om te verwijderen.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count opnames staan niet in je bibliotheek',
+      one: '$count opname staat niet in je bibliotheek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size in gebruik. Tik om te verwijderen.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count opnames verwijderen?',
+      one: '$count opname verwijderen?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Geen clip of concept gebruikt deze opnames, maar het zijn nog steeds je video\'s. Verwijderen maakt $size vrij. Dit kan niet ongedaan worden gemaakt.',
+      one:
+          'Geen clip of concept gebruikt deze opname, maar het is nog steeds je video. Verwijderen maakt $size vrij. Dit kan niet ongedaan worden gemaakt.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Opnames verwijderd';
+
+  @override
+  String get settingsStorageChecking => 'Controleren…';
 
   @override
   String get settingsStorageMeasuring => 'Berekenen…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size in gebruik';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Cache wissen';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Media in cache wissen?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Dit maakt $size vrij. Je clipbibliotheek blijft ongemoeid.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Wissen';
-
-  @override
-  String get settingsStorageCleared => 'Cache gewist';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Je clips en concepten';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Opnames, concepten en geluiden die je hebt gemaakt. Cache wissen raakt ze nooit aan – verwijder clips uit je bibliotheek om hier ruimte vrij te maken.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Geen achtergebleven bestanden';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count achtergebleven bestanden, $size',
-      one: '$count achtergebleven bestand, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Achtergebleven bestanden verwijderen';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Achtergebleven bestanden verwijderen?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Dit verwijdert $count bestanden die geen clip, concept of upload meer gebruikt en maakt $size vrij. Dit kun je niet ongedaan maken.',
-      one:
-          'Dit verwijdert $count bestand dat geen clip, concept of upload meer gebruikt en maakt $size vrij. Dit kun je niet ongedaan maken.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Achtergebleven bestanden verwijderd';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Clipbibliotheek';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15460,14 +15511,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Geen kapotte clips gevonden';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Kapotte clips gevonden: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Kapotte clips verwijderen';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Kapotte clips verwijderd';
@@ -15502,9 +15545,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Kapotte clips verwijderen?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Installatie repareren';
 
   @override
   String get settingsStorageRepairDescription =>

@@ -7072,67 +7072,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "Storan",
+  "settingsStorageUsedByDivine": "Digunakan oleh Divine",
+  "settingsStorageCacheLegend": "Cache",
+  "settingsStorageOtherLegend": "Apl lain dan sistem",
+  "settingsStorageFreeLegend": "Ruang kosong",
+  "settingsStorageFreeUpSpace": "Kosongkan ruang",
+  "settingsStorageFreeUpButton": "Kosongkan {size}",
+  "settingsStorageFreeUpHint": "Klip dan draf anda kekal.",
+  "settingsStorageFreeUpConfirmTitle": "Kosongkan {size}?",
+  "settingsStorageFreeUpConfirmMessage": "Ini memadam video cache, lakaran kecil dan fail yang tidak lagi digunakan oleh mana-mana klip atau draf. Klip dan draf anda kekal.",
+  "settingsStorageFreeUpConfirmAction": "Kosongkan",
+  "settingsStorageFreedUp": "{size} dikosongkan",
+  "settingsStorageVideoCacheTitle": "Cache video",
+  "settingsStorageVideoCacheDescription": "Video yang anda tonton disimpan seketika supaya ia bermula serta-merta lain kali.",
+  "settingsStorageVideoCacheAutomatic": "Automatik, sehingga {size}",
+  "settingsStorageVideoCacheFixed": "Sehingga {size}",
+  "settingsStorageFixProblemsTitle": "Selesaikan masalah",
+  "settingsStorageFixProblemsSubtitle": "Semak klip anda atau set semula data apl",
+  "settingsStorageBrokenClipsTitle": "{count} klip tidak dapat dimainkan",
+  "settingsStorageBrokenClipsSubtitle": "Fail video tiada. Ketik untuk mengalih keluar.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} rakaman tiada dalam pustaka anda",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} digunakan. Ketik untuk memadam.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "Padam {count} rakaman?",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{Tiada klip atau draf yang menggunakan rakaman ini, tetapi ia masih video anda. Memadamnya membebaskan {size}. Ini tidak boleh dibuat asal.} other{Tiada klip atau draf yang menggunakan rakaman-rakaman ini, tetapi semuanya masih video anda. Memadamnya membebaskan {size}. Ini tidak boleh dibuat asal.}}",
+  "settingsStorageRecordingsRemoved": "Rakaman dipadam",
+  "settingsStorageChecking": "Menyemak…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "Media cache",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "Video suapan cache, lakaran kecil dan render sementara. Mengosongkannya adalah selamat — ia dimuat turun semula atau dijana semula apabila diperlukan.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "Mengukur…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size} digunakan",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "Kosongkan cache",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "Kosongkan media cache?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "Ini mengosongkan {size}. Pustaka klip anda tidak terjejas.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "Kosongkan",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "Cache dikosongkan",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "Klip dan draf anda",
-  "settingsStorageContentDescription": "Rakaman, draf dan bunyi yang anda buat. Mengosongkan cache tidak pernah menyentuhnya — padam klip daripada pustaka anda untuk membebaskan ruang di sini.",
-  "settingsStorageNoOrphanedFiles": "Tiada fail tertinggal",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} fail tertinggal, {size}} other{{count} fail tertinggal, {size}}}",
-  "settingsStorageRemoveOrphanedButton": "Buang fail tertinggal",
-  "settingsStorageRemoveOrphanedConfirmTitle": "Buang fail tertinggal?",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{Ini memadam {count} fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan {size}. Tidak boleh dibuat asal.} other{Ini memadam {count} fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan {size}. Tidak boleh dibuat asal.}}",
-  "settingsStorageOrphanedFilesRemoved": "Fail tertinggal dibuang",
-  "settingsStorageLibrarySectionTitle": "Pustaka klip",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "Semak klip rosak yang fail videonya hilang.",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7144,19 +7116,6 @@
   "settingsStorageLibraryHealthy": "Tiada klip rosak ditemui",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "Klip rosak ditemui: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "Alih keluar klip rosak",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "Klip rosak dialih keluar",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7184,7 +7143,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "Baiki pemasangan",
   "settingsStorageRepairDescription": "Kalau apl kerap crash atau berkelakuan pelik, set semula data setempat biasanya membantu. Klip dan draf anda kekal.",
   "settingsStorageRepairButton": "Set semula data apl",
   "settingsStorageRepairConfirmTitle": "Set semula data apl?",

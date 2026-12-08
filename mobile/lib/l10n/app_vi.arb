@@ -7072,67 +7072,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "Dung lượng",
+  "settingsStorageUsedByDivine": "Divine đang dùng",
+  "settingsStorageCacheLegend": "Bộ nhớ đệm",
+  "settingsStorageOtherLegend": "Ứng dụng khác và hệ thống",
+  "settingsStorageFreeLegend": "Dung lượng trống",
+  "settingsStorageFreeUpSpace": "Giải phóng dung lượng",
+  "settingsStorageFreeUpButton": "Giải phóng {size}",
+  "settingsStorageFreeUpHint": "Clip và bản nháp của bạn vẫn được giữ.",
+  "settingsStorageFreeUpConfirmTitle": "Giải phóng {size}?",
+  "settingsStorageFreeUpConfirmMessage": "Thao tác này xóa video đã lưu đệm, hình thu nhỏ và các tệp không còn được clip hay bản nháp nào sử dụng. Clip và bản nháp của bạn vẫn được giữ.",
+  "settingsStorageFreeUpConfirmAction": "Giải phóng",
+  "settingsStorageFreedUp": "Đã giải phóng {size}",
+  "settingsStorageVideoCacheTitle": "Bộ nhớ đệm video",
+  "settingsStorageVideoCacheDescription": "Video bạn xem được lưu một thời gian để lần sau phát ngay.",
+  "settingsStorageVideoCacheAutomatic": "Tự động, tối đa {size}",
+  "settingsStorageVideoCacheFixed": "Tối đa {size}",
+  "settingsStorageFixProblemsTitle": "Khắc phục sự cố",
+  "settingsStorageFixProblemsSubtitle": "Kiểm tra clip hoặc đặt lại dữ liệu ứng dụng",
+  "settingsStorageBrokenClipsTitle": "{count} clip không phát được",
+  "settingsStorageBrokenClipsSubtitle": "Thiếu tệp video. Nhấn để xóa.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} bản ghi không có trong thư viện của bạn",
+  "settingsStorageUnclaimedRecordingsSubtitle": "Đang dùng {size}. Nhấn để xóa.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "Xóa {count} bản ghi?",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{Không clip hay bản nháp nào dùng bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng {size}. Không thể hoàn tác.} other{Không clip hay bản nháp nào dùng các bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng {size}. Không thể hoàn tác.}}",
+  "settingsStorageRecordingsRemoved": "Đã xóa bản ghi",
+  "settingsStorageChecking": "Đang kiểm tra…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "Media đã lưu đệm",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "Video bảng tin, ảnh thu nhỏ và bản kết xuất tạm đã lưu đệm. Xóa chúng là an toàn — chúng sẽ được tải lại hoặc tạo lại khi cần.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "Đang đo…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "Đang dùng {size}",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "Xóa bộ nhớ đệm",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "Xóa media đã lưu đệm?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "Thao tác này giải phóng {size}. Thư viện clip của bạn không bị ảnh hưởng.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "Xóa",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "Đã xóa bộ nhớ đệm",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "Clip và bản nháp của bạn",
-  "settingsStorageContentDescription": "Bản ghi, bản nháp và âm thanh bạn đã tạo. Xóa bộ nhớ đệm không bao giờ đụng đến chúng — xóa clip khỏi thư viện để giải phóng dung lượng ở đây.",
-  "settingsStorageNoOrphanedFiles": "Không có tệp còn sót lại",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} tệp còn sót lại, {size}} other{{count} tệp còn sót lại, {size}}}",
-  "settingsStorageRemoveOrphanedButton": "Xóa tệp còn sót lại",
-  "settingsStorageRemoveOrphanedConfirmTitle": "Xóa tệp còn sót lại?",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{Thao tác này xóa {count} tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng {size}. Không thể hoàn tác.} other{Thao tác này xóa {count} tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng {size}. Không thể hoàn tác.}}",
-  "settingsStorageOrphanedFilesRemoved": "Đã xóa các tệp còn sót lại",
-  "settingsStorageLibrarySectionTitle": "Thư viện clip",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "Kiểm tra các clip hỏng bị thiếu tệp video.",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7144,19 +7116,6 @@
   "settingsStorageLibraryHealthy": "Không tìm thấy clip hỏng",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "Tìm thấy clip hỏng: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "Xóa clip hỏng",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "Đã xóa clip hỏng",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7184,7 +7143,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "Sửa bản cài đặt",
   "settingsStorageRepairDescription": "Nếu ứng dụng cứ bị lỗi hoặc chạy lạ, đặt lại dữ liệu cục bộ thường sẽ khắc phục được. Clip và bản nháp của bạn vẫn còn.",
   "settingsStorageRepairButton": "Đặt lại dữ liệu ứng dụng",
   "settingsStorageRepairConfirmTitle": "Đặt lại dữ liệu ứng dụng?",

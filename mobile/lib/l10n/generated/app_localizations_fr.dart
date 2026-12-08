@@ -15536,85 +15536,140 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsStorageTitle => 'Stockage';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Médias en cache';
+  String get settingsStorageUsedByDivine => 'Utilisé par Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Vidéos du fil, miniatures et rendus temporaires en cache. Les effacer est sans risque : ils sont retéléchargés ou régénérés si nécessaire.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Autres apps et système';
+
+  @override
+  String get settingsStorageFreeLegend => 'Espace libre';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Libérer de l\'espace';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Libérer $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint => 'Tes clips et brouillons restent.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Libérer $size ?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Ça supprime les vidéos en cache, les miniatures et les fichiers qu\'aucun clip ni brouillon n\'utilise plus. Tes clips et brouillons restent.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Libérer';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size libérés';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache vidéo';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Les vidéos que tu regardes sont gardées un moment pour démarrer tout de suite la prochaine fois.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatique, jusqu\'à $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Jusqu\'à $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Résoudre un problème';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Vérifie tes clips ou réinitialise les données';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clips ne peuvent pas être lus',
+      many: '$count clips ne peuvent pas être lus',
+      one: '$count clip ne peut pas être lu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Le fichier vidéo est introuvable. Touche pour le supprimer.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count enregistrements ne sont pas dans ta bibliothèque',
+      many: '$count enregistrements ne sont pas dans ta bibliothèque',
+      one: '$count enregistrement n\'est pas dans ta bibliothèque',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size utilisés. Touche pour supprimer.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Supprimer $count enregistrements ?',
+      many: 'Supprimer $count enregistrements ?',
+      one: 'Supprimer $count enregistrement ?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Aucun clip ni brouillon n\'utilise ces enregistrements, mais ce sont toujours tes vidéos. Les supprimer libère $size. C\'est irréversible.',
+      many:
+          'Aucun clip ni brouillon n\'utilise ces enregistrements, mais ce sont toujours tes vidéos. Les supprimer libère $size. C\'est irréversible.',
+      one:
+          'Aucun clip ni brouillon n\'utilise cet enregistrement, mais c\'est toujours ta vidéo. Le supprimer libère $size. C\'est irréversible.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Enregistrements supprimés';
+
+  @override
+  String get settingsStorageChecking => 'Vérification…';
 
   @override
   String get settingsStorageMeasuring => 'Calcul en cours…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size utilisés';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Vider le cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Vider les médias en cache ?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Cela libère $size. Votre bibliothèque de clips n\'est pas affectée.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Vider';
-
-  @override
-  String get settingsStorageCleared => 'Cache vidé';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Tes clips et brouillons';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Enregistrements, brouillons et sons que tu as créés. Vider le cache n\'y touche jamais : supprime des clips de ta bibliothèque pour libérer de la place ici.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Aucun fichier orphelin';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count fichiers orphelins, $size',
-      one: '$count fichier orphelin, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Supprimer les fichiers orphelins';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Supprimer les fichiers orphelins ?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Cela supprime $count fichiers qu\'aucun clip, brouillon ou envoi n\'utilise plus, et libère $size. C\'est irréversible.',
-      one:
-          'Cela supprime $count fichier qu\'aucun clip, brouillon ou envoi n\'utilise plus, et libère $size. C\'est irréversible.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Fichiers orphelins supprimés';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Bibliothèque de clips';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15625,15 +15680,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Aucun clip défectueux trouvé';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Clips défectueux trouvés : $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton =>
-      'Supprimer les clips défectueux';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Clips défectueux supprimés';
@@ -15669,9 +15715,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Supprimer les clips défectueux ?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Réparer l\'installation';
 
   @override
   String get settingsStorageRepairDescription =>

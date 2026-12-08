@@ -7072,67 +7072,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "اسٹوریج",
+  "settingsStorageUsedByDivine": "Divine کا استعمال",
+  "settingsStorageCacheLegend": "کیش",
+  "settingsStorageOtherLegend": "دیگر ایپس اور سسٹم",
+  "settingsStorageFreeLegend": "خالی جگہ",
+  "settingsStorageFreeUpSpace": "جگہ خالی کریں",
+  "settingsStorageFreeUpButton": "{size} خالی کریں",
+  "settingsStorageFreeUpHint": "آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔",
+  "settingsStorageFreeUpConfirmTitle": "{size} خالی کریں؟",
+  "settingsStorageFreeUpConfirmMessage": "یہ کیش شدہ ویڈیوز، تھمب نیلز اور وہ فائلیں حذف کر دے گا جو اب کوئی کلپ یا ڈرافٹ استعمال نہیں کرتا۔ آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔",
+  "settingsStorageFreeUpConfirmAction": "خالی کریں",
+  "settingsStorageFreedUp": "{size} خالی ہو گئی",
+  "settingsStorageVideoCacheTitle": "ویڈیو کیش",
+  "settingsStorageVideoCacheDescription": "آپ جو ویڈیوز دیکھتے ہیں وہ کچھ دیر کے لیے محفوظ رہتی ہیں تاکہ اگلی بار فوراً چلیں۔",
+  "settingsStorageVideoCacheAutomatic": "خودکار، زیادہ سے زیادہ {size}",
+  "settingsStorageVideoCacheFixed": "زیادہ سے زیادہ {size}",
+  "settingsStorageFixProblemsTitle": "مسائل حل کریں",
+  "settingsStorageFixProblemsSubtitle": "اپنی کلپس چیک کریں یا ایپ ڈیٹا ری سیٹ کریں",
+  "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} کلپ چل نہیں سکتی} other{{count} کلپس چل نہیں سکتیں}}",
+  "settingsStorageBrokenClipsSubtitle": "ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔",
+  "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} ریکارڈنگ آپ کی لائبریری میں نہیں ہے} other{{count} ریکارڈنگز آپ کی لائبریری میں نہیں ہیں}}",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} استعمال میں۔ حذف کرنے کے لیے ٹیپ کریں۔",
+  "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{{count} ریکارڈنگ حذف کریں؟} other{{count} ریکارڈنگز حذف کریں؟}}",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{کوئی کلپ یا ڈرافٹ یہ ریکارڈنگ استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیو ہے۔ حذف کرنے سے {size} خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔} other{کوئی کلپ یا ڈرافٹ یہ ریکارڈنگز استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیوز ہیں۔ حذف کرنے سے {size} خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔}}",
+  "settingsStorageRecordingsRemoved": "ریکارڈنگز حذف ہو گئیں",
+  "settingsStorageChecking": "چیک ہو رہا ہے…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "کیش شدہ میڈیا",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "کیش شدہ فیڈ ویڈیوز، تھمب نیلز اور عارضی رینڈرز۔ انہیں صاف کرنا محفوظ ہے — ضرورت پڑنے پر یہ دوبارہ ڈاؤن لوڈ یا بن جائیں گے۔",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "ناپا جا رہا ہے…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size} استعمال میں",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "کیش صاف کریں",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "کیش شدہ میڈیا صاف کریں؟",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "اس سے {size} جگہ خالی ہوگی۔ آپ کی کلپ لائبریری متاثر نہیں ہوگی۔",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "صاف کریں",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "کیش صاف ہو گئی",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "آپ کی کلپس اور ڈرافٹس",
-  "settingsStorageContentDescription": "آپ کی بنائی ہوئی ریکارڈنگز، ڈرافٹس اور آوازیں۔ کیش صاف کرنے سے ان پر کوئی اثر نہیں پڑتا — یہاں جگہ خالی کرنے کے لیے اپنی لائبریری سے کلپس حذف کریں۔",
-  "settingsStorageNoOrphanedFiles": "کوئی بچی ہوئی فائل نہیں",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} بچی ہوئی فائل، {size}} other{{count} بچی ہوئی فائلیں، {size}}}",
-  "settingsStorageRemoveOrphanedButton": "بچی ہوئی فائلیں ہٹائیں",
-  "settingsStorageRemoveOrphanedConfirmTitle": "بچی ہوئی فائلیں ہٹائیں؟",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{اس سے {count} فائل حذف ہو جائے گی جسے اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور {size} خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔} other{اس سے {count} فائلیں حذف ہو جائیں گی جنہیں اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور {size} خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔}}",
-  "settingsStorageOrphanedFilesRemoved": "بچی ہوئی فائلیں ہٹا دی گئیں",
-  "settingsStorageLibrarySectionTitle": "کلپ لائبریری",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "ٹوٹی ہوئی کلپس چیک کریں جن کی ویڈیو فائل غائب ہے۔",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7144,19 +7116,6 @@
   "settingsStorageLibraryHealthy": "کوئی ٹوٹی ہوئی کلپ نہیں ملی",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "ٹوٹی ہوئی کلپس ملی ہیں: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "ٹوٹی ہوئی کلپس ہٹائیں",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "ٹوٹی ہوئی کلپس ہٹا دی گئیں",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7184,7 +7143,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "انسٹالیشن کی مرمت",
   "settingsStorageRepairDescription": "اگر ایپ بار بار بند ہو رہی ہے یا عجیب چل رہی ہے تو مقامی ڈیٹا ری سیٹ کرنے سے عموماً مسئلہ حل ہو جاتا ہے۔ آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔",
   "settingsStorageRepairButton": "ایپ ڈیٹا ری سیٹ کریں",
   "settingsStorageRepairConfirmTitle": "ایپ ڈیٹا ری سیٹ کریں؟",
