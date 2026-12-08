@@ -1,0 +1,26 @@
+# Content blocklist synchronization
+
+The repository reads the current own kind 10000 list from every configured relay
+before pruning or publishing. A missing or failed relay response leaves local
+protection and explicit edits pending. Signed events preserve other public tags
+and encrypted content. Only an accepted publication or an exhaustive current
+version read can confirm a captured edit revision.
+
+Old device-cached blocks that have no established relay provenance remain hidden
+locally until explicitly unblocked on this device. They never become pending
+publications simply because a refresh omits them. Publishing an unrelated block
+uses the current relay list and explicit pending edits, excluding these local-only
+holds. Entries established on a relay continue to follow cross-device unblocks.
+
+An account-scoped `blocklist_sync_state` record stores the last confirmed public
+membership, relay provenance, local-only decisions (including explicit-unblock tombstones), and the remaining legacy kind
+30000 migration cohort. Each confirmation durably accounts for its exact intent
+timestamps before retiring separate journals. This allows partial migrations,
+refused completion-marker writes, and interrupted journal cleanup to recover
+without re-importing already accounted entries. New edits advance beyond persisted
+acknowledgment timestamps even when the device clock has not advanced.
+
+Unknown or malformed recovery records withhold destructive reconciliation and
+publication. Refused recovery writes retain pending intents. Normal sign-out and
+account switching preserve each account's local holds; explicit deletion of an
+account's local data removes only that account's blocklist key family.

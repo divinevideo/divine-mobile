@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:content_blocklist_repository/src/blocklist_change.dart';
+import 'package:content_blocklist_repository/src/blocklist_sync_state.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -51,6 +52,9 @@ const _pendingBlocksPrefsKey = 'pending_blocks';
 /// persisted sets belong to. Written on identity adoption so the next
 /// construction hydrates the right account before auth resolves.
 const _activePubkeyPrefsKey = 'blocklist_active_pubkey';
+
+// Account-scoped provenance, local-only decisions and migration progress.
+const _syncStatePrefsKey = 'blocklist_sync_state';
 
 /// SharedPreferences key prefix recording that the one-time migration of a
 /// legacy kind 30000 (d=block) block list into the standard kind 10000 mute
@@ -116,6 +120,7 @@ class ContentBlocklistRepository {
     _loadMutedUsers();
     _loadPendingBlocks();
     _loadPendingUnblocks();
+    _loadSyncState();
     _reconcileLoadedPendingIntents();
     Log.info(
       'ContentBlocklistRepository initialized with '
@@ -124,6 +129,22 @@ class ContentBlocklistRepository {
       category: LogCategory.system,
     );
   }
+
+  /// Persisted keys removed only when this account's local data is erased.
+  /// Ordinary sign-out and switching retain this account's local protections.
+  static List<String> localAccountKeys(String pubkey) => [
+    for (final base in [
+      _blockedUsersPrefsKey,
+      _mutedUsersPrefsKey,
+      _pendingBlocksPrefsKey,
+      _pendingUnblocksPrefsKey,
+      _syncStatePrefsKey,
+      _blockListMigratedPrefsKeyBase,
+      _blockListRetiredPrefsKeyBase,
+      _retiredSeveredFollowersPrefsKey,
+    ])
+      '$base.$pubkey',
+  ];
 
   final SharedPreferences? _prefs;
   final void Function()? _onChanged;
@@ -174,6 +195,10 @@ class ContentBlocklistRepository {
   // Retained after a failed migration publish so a later ACK or exhaustive
   // confirmation can finish the cutover before retiring its intents.
   Set<String>? _legacyMigrationTargets;
+  BlocklistSyncState _syncState = BlocklistSyncState();
+  bool _syncStateValid = true;
+  Map<String, int> _recoveredBlockIntents = {};
+  Map<String, int> _recoveredUnblockIntents = {};
   ({String owner, NostrClient client, Future<CurrentVersionRead> result})?
   _legacyMigrationRead;
 
@@ -357,6 +382,10 @@ class ContentBlocklistRepository {
       _pendingUnblocks.clear();
       _pendingBlocks.clear();
       _legacyMigrationTargets = null;
+      _syncState = BlocklistSyncState();
+      _syncStateValid = true;
+      _recoveredBlockIntents = {};
+      _recoveredUnblockIntents = {};
       _legacyMigrationRead = null;
       _pendingUnblockRevisions.clear();
       _pendingBlockRevisions.clear();
@@ -390,6 +419,7 @@ class ContentBlocklistRepository {
       _loadMutedUsers();
       _loadPendingBlocks();
       _loadPendingUnblocks();
+      _loadSyncState();
       _reconcileLoadedPendingIntents();
       Log.info(
         'Adopted new identity; blocklist state reset and reloaded '
@@ -533,6 +563,7 @@ class ContentBlocklistRepository {
     await pendingBlocksMigration;
     await pendingUnblocksMigration;
     if (_activeAccountPubkey == null || _activeAccountPubkey == pubkey) {
+      _discardRecoveredLegacyIntents();
       _reconcileLoadedPendingIntents();
     }
   }
@@ -659,6 +690,150 @@ class ContentBlocklistRepository {
   /// immediate app kill.
   Future<void> _saveBlockedUsers() =>
       _saveListState(_blockedUsersPrefsKey, _runtimeBlocklist.toList());
+
+  void _loadSyncState() {
+    try {
+      final encoded = _prefs?.getString(_scopedKey(_syncStatePrefsKey));
+      _syncState = encoded == null
+          ? BlocklistSyncState()
+          : BlocklistSyncState.decode(encoded);
+      _syncStateValid = true;
+      _recoveredBlockIntents = Map.of(_syncState.accountedBlocks);
+      _recoveredUnblockIntents = Map.of(_syncState.accountedUnblocks);
+      _applySyncStateRecovery();
+    } on Object catch (error) {
+      // Unknown/corrupt metadata cannot establish migration ownership or
+      // authorize removal/republication of cached protections.
+      _syncStateValid = false;
+      Log.error(
+        'Invalid blocklist sync state; withholding reconciliation',
+        name: 'ContentBlocklistRepository',
+        category: LogCategory.system,
+        error: error,
+      );
+    }
+  }
+
+  void _applySyncStateRecovery() {
+    if (!_syncStateValid) return;
+    _legacyMigrationTargets = _syncState.remaining == null
+        ? null
+        : Set.of(_syncState.remaining!);
+    // Exact durable acknowledgments may outlive the separate journal write.
+    // Newer edits use the persisted floor and cannot alias an acknowledgment.
+    for (final entry in _syncState.accountedBlocks.entries) {
+      if (_pendingBlocks[entry.key] == entry.value) {
+        _pendingBlocks.remove(entry.key);
+        _pendingBlockRevisions.remove(entry.key);
+      }
+    }
+    for (final entry in _syncState.accountedUnblocks.entries) {
+      if (_pendingUnblocks[entry.key] == entry.value) {
+        _pendingUnblocks.remove(entry.key);
+        _pendingUnblockRevisions.remove(entry.key);
+      }
+      if (!_pendingBlocks.containsKey(entry.key) &&
+          !(_syncState.relaySnapshot?.contains(entry.key) ?? false) &&
+          entry.value > (_syncState.accountedBlocks[entry.key] ?? -1)) {
+        _runtimeBlocklist.remove(entry.key);
+        _mutedPubkeys.remove(entry.key);
+      }
+    }
+    _muteListPublishPending =
+        _pendingBlocks.isNotEmpty || _pendingUnblocks.isNotEmpty;
+    for (final entry in _syncState.localDecisions.entries) {
+      if (entry.value) {
+        if (!_pendingUnblocks.containsKey(entry.key)) {
+          _runtimeBlocklist.add(entry.key);
+        }
+      } else if (!_pendingBlocks.containsKey(entry.key)) {
+        _runtimeBlocklist.remove(entry.key);
+      }
+    }
+    final snapshot = _syncState.relaySnapshot;
+    if (snapshot != null) {
+      _mutedPubkeys
+        ..clear()
+        ..addAll(
+          snapshot.where(
+            (key) =>
+                !_runtimeBlocklist.contains(key) &&
+                !_pendingBlocks.containsKey(key) &&
+                !_pendingUnblocks.containsKey(key),
+          ),
+        );
+    }
+  }
+
+  void _discardRecoveredLegacyIntents() {
+    if (!_syncStateValid) return;
+    var discarded = false;
+    // Legacy-key loading may replay journals already accounted at hydration.
+    // Only that durable startup record may discard them during this merge.
+    for (final entry in _recoveredBlockIntents.entries) {
+      if (_pendingBlocks[entry.key] == entry.value) {
+        _pendingBlocks.remove(entry.key);
+        _pendingBlockRevisions.remove(entry.key);
+        discarded = true;
+      }
+    }
+    for (final entry in _recoveredUnblockIntents.entries) {
+      if (_pendingUnblocks[entry.key] == entry.value) {
+        _pendingUnblocks.remove(entry.key);
+        _pendingUnblockRevisions.remove(entry.key);
+        discarded = true;
+      }
+    }
+    if (discarded) {
+      _muteListPublishPending =
+          _pendingBlocks.isNotEmpty || _pendingUnblocks.isNotEmpty;
+    }
+    for (final entry in _syncState.localDecisions.entries) {
+      if (!entry.value && !_pendingBlocks.containsKey(entry.key)) {
+        _runtimeBlocklist.remove(entry.key);
+      }
+    }
+  }
+
+  Future<bool> _saveSyncState() {
+    if (!_syncStateValid) return Future.value(false);
+    final prefs = _prefs;
+    if (prefs == null) return Future.value(true);
+    final key = _scopedKey(_syncStatePrefsKey);
+    final encoded = _syncState.encode();
+    final write = _listStateWrites.then((_) async {
+      try {
+        final saved = await prefs.setString(key, encoded);
+        if (!saved) {
+          Log.error(
+            'Blocklist sync state write refused; keeping edits pending',
+            name: 'ContentBlocklistRepository',
+            category: LogCategory.system,
+          );
+        }
+        return saved;
+      } on Object catch (error, stackTrace) {
+        Log.error(
+          'Failed to persist blocklist sync state; keeping edits pending',
+          name: 'ContentBlocklistRepository',
+          category: LogCategory.system,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        return false;
+      }
+    });
+    _listStateWrites = write.then((_) {});
+    return write;
+  }
+
+  int _nextIntentTimestamp(String pubkey) => [
+    DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    (_pendingBlocks[pubkey] ?? 0) + 1,
+    (_pendingUnblocks[pubkey] ?? 0) + 1,
+    (_syncState.accountedBlocks[pubkey] ?? 0) + 1,
+    (_syncState.accountedUnblocks[pubkey] ?? 0) + 1,
+  ].reduce(math.max);
 
   Future<void> _saveListState(String base, Object state) {
     final prefs = _prefs;
@@ -1027,10 +1202,10 @@ class ContentBlocklistRepository {
       if (outcome.acceptedByAny && stillLatest) {
         final publishedPubkeys = _extractPubkeyTags(event, owner);
         final migrationRecorded = await _confirmLegacyMigration(
-          nostrClient,
           owner,
           publishedPubkeys,
-          capturedPendingUnblocks,
+          _currentUnblockIntents(capturedUnblockRevisions),
+          capturedBlockRevisions,
         );
         if (!migrationRecorded ||
             !_isStillActiveAccount(owner) ||
@@ -1072,7 +1247,6 @@ class ContentBlocklistRepository {
         _applyOwnMuteListEvent(
           event,
           pruneLocalBlocks: false,
-          confirmPendingIntents: false,
         );
         await saveBlocks;
         await saveUnblocks;
@@ -1126,6 +1300,11 @@ class ContentBlocklistRepository {
     required String ownerPubkey,
   }) async {
     final ourPubkey = ownerPubkey;
+    if (!await _ensureLegacyMigrationOwnership(nostrClient, ourPubkey)) {
+      return false;
+    }
+    final readBlockRevisions = Map<String, int>.of(_pendingBlockRevisions);
+    final readUnblockRevisions = Map<String, int>.of(_pendingUnblockRevisions);
 
     final result = await nostrClient.readCurrentVersion(
       kind: 10000,
@@ -1156,12 +1335,25 @@ class ContentBlocklistRepository {
       return false;
     }
 
-    if (newest != null && newest != _latestOwnMuteListEvent) {
+    if (newest == null) {
       if (!await _confirmLegacyMigration(
-        nostrClient,
+        ourPubkey,
+        const {},
+        _currentUnblockIntents(readUnblockRevisions),
+        readBlockRevisions,
+      )) {
+        return false;
+      }
+      return _isStillActiveAccount(ourPubkey) &&
+          identical(_nostrClient, nostrClient) &&
+          !_hasNewerReplayedOwnMuteListThan(null);
+    }
+    if (newest != _latestOwnMuteListEvent) {
+      if (!await _confirmLegacyMigration(
         ourPubkey,
         _extractPubkeyTags(newest, ourPubkey),
-        _pendingUnblocks.keys.toSet(),
+        _currentUnblockIntents(readUnblockRevisions),
+        readBlockRevisions,
       )) {
         return false;
       }
@@ -1170,18 +1362,21 @@ class ContentBlocklistRepository {
           _hasNewerReplayedOwnMuteListThan(newest)) {
         return false;
       }
-      _applyOwnMuteListEvent(newest);
+      _applyOwnMuteListEvent(
+        newest,
+        confirmedBlockRevisions: readBlockRevisions,
+        confirmedUnblockRevisions: readUnblockRevisions,
+      );
     }
 
     return true;
   }
 
-  Future<bool> _confirmLegacyMigration(
+  Future<bool> _ensureLegacyMigrationOwnership(
     NostrClient nostrClient,
     String owner,
-    Set<String> published,
-    Set<String> unblocked,
   ) async {
+    if (!_syncStateValid) return false;
     final prefs = _prefs;
     if (prefs == null ||
         (prefs.getBool('$_blockListMigratedPrefsKeyBase.$owner') ?? false)) {
@@ -1197,36 +1392,98 @@ class ContentBlocklistRepository {
         return false;
       }
     }
-    if (prefs.getBool('$_blockListMigratedPrefsKeyBase.$owner') ?? false) {
-      return true;
+    if (_legacyMigrationTargets == null) return false;
+    if (_syncState.remaining != null || _legacyMigrationTargets!.isNotEmpty) {
+      _syncState.remaining ??= Set.of(_legacyMigrationTargets!);
+      if (!await _saveSyncState()) return false;
     }
+    return _isStillActiveAccount(owner) && identical(_nostrClient, nostrClient);
+  }
+
+  Set<String> _currentUnblockIntents(Map<String, int> revisions) => {
+    for (final entry in revisions.entries)
+      if (_pendingUnblockRevisions[entry.key] == entry.value) entry.key,
+  };
+
+  Future<bool> _confirmLegacyMigration(
+    String owner,
+    Set<String> published,
+    Set<String> unblocked,
+    Map<String, int> blockRevisions,
+  ) async {
+    if (!_syncStateValid) return false;
+    final client = _nostrClient;
+    final signer = _signer;
+    final prefs = _prefs;
     final targets = _legacyMigrationTargets;
-    if (targets == null) return false;
-    if (targets.isEmpty) return true;
-    if (!targets.every(
-      (key) => published.contains(key) || unblocked.contains(key),
-    )) {
-      return true;
-    }
-    try {
-      if (!await prefs.setBool(
-        '$_blockListMigratedPrefsKeyBase.$owner',
-        true,
-      )) {
-        throw StateError('The platform refused the migration completion write');
-      }
-      if (_isStillActiveAccount(owner)) _legacyMigrationTargets = null;
-      return true;
-    } on Object catch (error, stackTrace) {
-      Log.error(
-        'Failed to record legacy block-list migration; keeping edits pending',
-        name: 'ContentBlocklistRepository',
-        category: LogCategory.system,
-        error: error,
-        stackTrace: stackTrace,
-      );
+    if (prefs != null &&
+        !(prefs.getBool('$_blockListMigratedPrefsKeyBase.$owner') ?? false) &&
+        targets == null) {
       return false;
     }
+    // Record provenance before cache pruning or retiring any journal entry.
+    // A local-only hold stays local even if a later relay list also names it.
+    _syncState.relaySnapshot = Set.of(published);
+    _syncState.relayEstablished
+      ..addAll(published)
+      ..addAll(_mutedPubkeys);
+    for (final key in _runtimeBlocklist) {
+      if (!published.contains(key) &&
+          !_pendingBlocks.containsKey(key) &&
+          !_pendingUnblocks.containsKey(key) &&
+          !(targets?.contains(key) ?? false) &&
+          !_syncState.relayEstablished.contains(key)) {
+        _syncState.localDecisions.putIfAbsent(key, () => true);
+      }
+    }
+    if (targets != null) {
+      final remaining = Set<String>.of(targets)
+        ..removeWhere(
+          (key) => published.contains(key) || unblocked.contains(key),
+        );
+      // Once discovered, the remaining cohort only shrinks across restarts.
+      if (_syncState.remaining != null || targets.isNotEmpty) {
+        _syncState.remaining = remaining;
+      }
+      _legacyMigrationTargets = remaining;
+    }
+    for (final key in published) {
+      final timestamp = _pendingBlocks[key];
+      if (timestamp != null &&
+          _pendingBlockRevisions[key] == blockRevisions[key] &&
+          blockRevisions.containsKey(key)) {
+        _syncState.accountedBlocks[key] = timestamp;
+        if (_syncState.localDecisions[key] == false) {
+          _syncState.localDecisions.remove(key);
+        }
+      }
+    }
+    for (final key in unblocked.difference(published)) {
+      final timestamp = _pendingUnblocks[key];
+      if (timestamp != null) _syncState.accountedUnblocks[key] = timestamp;
+    }
+    if (!await _saveSyncState()) return false;
+    if (!_isStillActiveAccount(owner) ||
+        !identical(client, _nostrClient) ||
+        !identical(signer, _signer)) {
+      return false;
+    }
+    if (_syncState.remaining?.isEmpty ?? false) {
+      try {
+        if (prefs != null &&
+            !(prefs.getBool('$_blockListMigratedPrefsKeyBase.$owner') ??
+                false) &&
+            !await prefs.setBool(
+              '$_blockListMigratedPrefsKeyBase.$owner',
+              true,
+            )) {
+          return false;
+        }
+      } on Object {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Refreshes this account's own kind-10000 mute list from relays, applies
@@ -1690,8 +1947,6 @@ class ContentBlocklistRepository {
     var recordedPendingBlock = false;
     // Confirmed unless a publish is attempted and comes back unconfirmed.
     var published = true;
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
     for (final pubkey in pubkeys) {
       if (pubkey.isEmpty) continue;
       if (selfPubkey != null && pubkey == selfPubkey) {
@@ -1703,6 +1958,7 @@ class ContentBlocklistRepository {
       if (addedBlock) {
         newlyBlocked.add(pubkey);
       }
+      final nextTimestamp = _nextIntentTimestamp(pubkey);
       final unblockedAt = _pendingUnblocks.remove(pubkey);
       if (unblockedAt != null) {
         _pendingUnblockRevisions.remove(pubkey);
@@ -1710,7 +1966,7 @@ class ContentBlocklistRepository {
       }
       if (addedBlock || unblockedAt != null) {
         // Make opposite toggles sortable on disk even in the same second.
-        _pendingBlocks[pubkey] = math.max(now, (unblockedAt ?? now - 1) + 1);
+        _pendingBlocks[pubkey] = nextTimestamp;
         _pendingBlockRevisions[pubkey] = ++_intentRevision;
         recordedPendingBlock = true;
       }
@@ -1795,6 +2051,36 @@ class ContentBlocklistRepository {
     // coverage:ignore-end
 
     final owner = _ourPubkey;
+    if (_syncState.localDecisions[pubkey] == true) {
+      if (!_syncStateValid) return false;
+      final localOnly =
+          !_latestOwnMuteListCarries(pubkey) &&
+          !_pendingBlocks.containsKey(pubkey) &&
+          !_mutedPubkeys.contains(pubkey);
+      _syncState.localDecisions[pubkey] = false;
+      if (localOnly) {
+        _runtimeBlocklist.remove(pubkey);
+        if (!await _saveSyncState()) {
+          if (owner == _ourPubkey && !_pendingBlocks.containsKey(pubkey)) {
+            _syncState.localDecisions[pubkey] = true;
+            _runtimeBlocklist.add(pubkey);
+          }
+          return false;
+        }
+        if (owner != _ourPubkey) return false;
+        await _saveBlockedUsers();
+        if (owner != _ourPubkey) return false;
+        if (!isBlocked(pubkey)) {
+          _emitChange(
+            BlocklistChange(pubkey: pubkey, op: BlocklistOp.unblocked),
+          );
+        }
+        _notifyChanged();
+        return true;
+      }
+      unawaited(_saveSyncState());
+    }
+    final nextTimestamp = _nextIntentTimestamp(pubkey);
     final removedBlock = _runtimeBlocklist.remove(pubkey);
     final removedMute = _mutedPubkeys.remove(pubkey);
     final blockedAt = _pendingBlocks.remove(pubkey);
@@ -1828,9 +2114,7 @@ class ContentBlocklistRepository {
     // list still carries the `p` tag does. It orders this unblock against a
     // pending block on reload and breaks ties in the legacy-key merge, so
     // keep it monotonic.
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final recordedAt = _pendingUnblocks[pubkey] ?? now;
-    _pendingUnblocks[pubkey] = math.max(recordedAt, (blockedAt ?? now - 1) + 1);
+    _pendingUnblocks[pubkey] = nextTimestamp;
     _pendingUnblockRevisions[pubkey] = ++_intentRevision;
     // Queue the whole edit before yielding, including the cache and any
     // superseded block. Live confirmation must retire it only after both.
@@ -2278,7 +2562,7 @@ class ContentBlocklistRepository {
     NostrClient nostrClient,
     BlockListSigner signer,
     String ourPubkey,
-  ) async {
+  ) => _enqueueSyncWork<void>(() async {
     final prefs = _prefs;
     if (prefs == null) return;
     bool isCurrent() =>
@@ -2309,6 +2593,10 @@ class ContentBlocklistRepository {
       //    list we could not see -- step 4 republishes the whole event, and
       //    the completion flag below stays unset so the next launch retries
       //    (#6750).
+      final readBlockRevisions = Map<String, int>.of(_pendingBlockRevisions);
+      final readUnblockRevisions = Map<String, int>.of(
+        _pendingUnblockRevisions,
+      );
       final muteRead = await nostrClient.readCurrentVersion(
         kind: 10000,
         pubkey: ourPubkey,
@@ -2332,29 +2620,30 @@ class ContentBlocklistRepository {
 
       if (prefs.getBool(flagKey) ?? false) return;
 
-      // 3. Journal the legacy entries before applying the authoritative
-      //    mute list so reconciliation keeps those blocks while removing
-      //    stale cache entries.
-      final legacyBlocks = relayBlocks.difference(
-        _pendingUnblocks.keys.toSet(),
-      );
-      (_legacyMigrationTargets ??= <String>{}).addAll(legacyBlocks);
+      // 3. Journal remaining legacy entries before applying the mute list.
+      if (!await _ensureLegacyMigrationOwnership(nostrClient, ourPubkey)) {
+        return;
+      }
+      if (!isCurrent()) return;
+      final legacyBlocks = (_legacyMigrationTargets ?? const <String>{})
+          .difference(_pendingUnblocks.keys.toSet());
       final newlyBlocked = legacyBlocks.difference(_runtimeBlocklist);
       _runtimeBlocklist.addAll(legacyBlocks);
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       for (final pubkey in legacyBlocks) {
-        _pendingBlocks[pubkey] = math.max(_pendingBlocks[pubkey] ?? now, now);
+        if (_pendingBlocks.containsKey(pubkey)) continue;
+        _pendingBlocks[pubkey] = _nextIntentTimestamp(pubkey);
         _pendingBlockRevisions[pubkey] = ++_intentRevision;
+        readBlockRevisions[pubkey] = _intentRevision;
       }
       await _savePendingBlocks();
       if (!isCurrent()) return;
       if (newestMuteList != null &&
           !_hasNewerReplayedOwnMuteListThan(newestMuteList)) {
         if (!await _confirmLegacyMigration(
-          nostrClient,
           ourPubkey,
           _extractPubkeyTags(newestMuteList, ourPubkey),
-          _pendingUnblocks.keys.toSet(),
+          _currentUnblockIntents(readUnblockRevisions),
+          readBlockRevisions,
         )) {
           return;
         }
@@ -2364,14 +2653,23 @@ class ContentBlocklistRepository {
             _hasNewerReplayedOwnMuteListThan(newestMuteList)) {
           return;
         }
-        _applyOwnMuteListEvent(newestMuteList);
+        _applyOwnMuteListEvent(
+          newestMuteList,
+          confirmedBlockRevisions: readBlockRevisions,
+          confirmedUnblockRevisions: readUnblockRevisions,
+        );
       }
       await _saveBlockedUsers();
       if (!isCurrent()) return;
 
       // 4. Republish the unified kind 10000 mute list. Only record the
       //    migration as done once the relay accepts it, so a failure retries.
-      final published = await _publishMuteListToNostr();
+      final published = await _publishMuteListToNostrLocked(
+        owner: ourPubkey,
+        signer: signer,
+        nostrClient: nostrClient,
+        alreadyRefreshed: true,
+      );
       if (!published) {
         Log.warning(
           'Legacy block-list migration publish failed; retrying next launch',
@@ -2401,7 +2699,7 @@ class ContentBlocklistRepository {
         category: LogCategory.system,
       );
     }
-  }
+  });
 
   /// Handle incoming kind 10000 mute list events.
   ///
@@ -2487,7 +2785,7 @@ class ContentBlocklistRepository {
   }
 
   /// Replace our muted-authors set from our latest kind 10000 event, and
-  /// drop cached blocks that list no longer carries.
+  /// remove relay-established cached blocks that list no longer carries.
   ///
   /// Kind 10000 is replaceable, so the newest own event is the complete
   /// list and replaces [_mutedPubkeys] wholesale, guarded by `created_at`
@@ -2516,7 +2814,8 @@ class ContentBlocklistRepository {
   void _applyOwnMuteListEvent(
     Event event, {
     bool pruneLocalBlocks = true,
-    bool confirmPendingIntents = true,
+    Map<String, int> confirmedBlockRevisions = const {},
+    Map<String, int> confirmedUnblockRevisions = const {},
   }) {
     final ourPubkey = event.pubkey;
     if (_ourPubkey != null && ourPubkey != _ourPubkey) return;
@@ -2544,7 +2843,11 @@ class ContentBlocklistRepository {
           continue;
         }
         // The tag is gone, so the unblock landed.
-        if (confirmPendingIntents) retired.add(entry.key);
+        if (confirmedUnblockRevisions.containsKey(entry.key) &&
+            _pendingUnblockRevisions[entry.key] ==
+                confirmedUnblockRevisions[entry.key]) {
+          retired.add(entry.key);
+        }
       }
       if (retired.isNotEmpty) {
         for (final pubkey in retired) {
@@ -2558,10 +2861,12 @@ class ContentBlocklistRepository {
     // Explicit pending blocks are durable local user intent (#10812). Retire
     // any entry already confirmed on the relay list; republish only when
     // explicit pending blocks are still missing from it.
-    if (confirmPendingIntents && _pendingBlocks.isNotEmpty) {
+    if (_pendingBlocks.isNotEmpty) {
       final confirmed = <String>[];
       for (final pubkey in _pendingBlocks.keys) {
-        if (relayMuted.contains(pubkey)) {
+        if (relayMuted.contains(pubkey) &&
+            confirmedBlockRevisions.containsKey(pubkey) &&
+            _pendingBlockRevisions[pubkey] == confirmedBlockRevisions[pubkey]) {
           confirmed.add(pubkey);
         }
       }
@@ -2575,15 +2880,17 @@ class ContentBlocklistRepository {
     }
 
     // Cached local blocks that are absent from the authoritative own kind
-    // 10000 event and are NOT explicit pending blocks were unblocked on
-    // another device (or are unmatched legacy cache entries). Drop them
-    // locally instead of republishing them back onto the account (#10812).
+    // 10000 event and are neither pending edits nor old local-only holds
+    // were unblocked on another device. Remove the relay-established cache
+    // without republishing it onto the account (#10812).
     final remotelyUnblocked = pruneLocalBlocks
         ? _runtimeBlocklist
               .where(
                 (pubkey) =>
                     !relayMuted.contains(pubkey) &&
-                    !_pendingBlocks.containsKey(pubkey),
+                    !_pendingBlocks.containsKey(pubkey) &&
+                    !(_legacyMigrationTargets?.contains(pubkey) ?? false) &&
+                    _syncState.localDecisions[pubkey] != true,
               )
               .toList(growable: false)
         : const <String>[];

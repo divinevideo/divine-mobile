@@ -1069,6 +1069,9 @@ void main() {
       when(() => mockPrefs.getString(any())).thenReturn(null);
       when(
         () => mockPrefs.setString(any(), any()),
+      ).thenAnswer((_) async => true);
+      when(
+        () => mockPrefs.setString('muted_users_list.$ourPubkey', any()),
       ).thenThrow(Exception('disk full'));
 
       final failingService = ContentBlocklistRepository(prefs: mockPrefs);
@@ -5219,7 +5222,7 @@ void main() {
             final pending =
                 jsonDecode(prefs.getString('pending_unblocks.$ourPubkey')!)
                     as Map<String, dynamic>;
-            expect(pending[target], 99999999999);
+            expect(pending[target], 100000000000);
           },
         );
 

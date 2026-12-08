@@ -2,6 +2,7 @@
 // ABOUTME: Blocking must republish kind 3 without the blocked account.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -323,88 +324,103 @@ void main() {
       verify(() => followRepository.republishContactList()).called(2);
     });
 
-    test(
-      'does not republish stale cached blocks before own-list reconciliation '
-      '(#10812)',
-      () async {
-        followingPubkeys = <String>[blockedFollow, otherFollow];
-        SharedPreferences.setMockInitialValues(<String, Object>{
-          'blocklist_active_pubkey': ourPubkey,
-          'blocked_users_list.$ourPubkey': '["$blockedFollow"]',
-        });
-        final prefs = await SharedPreferences.getInstance();
-        final ownList = StreamController<Event>.broadcast();
-        addTearDown(ownList.close);
+    for (final relayEstablished in [false, true]) {
+      test(
+        'does not republish stale cached blocks before own-list reconciliation '
+        '(${relayEstablished ? 'relay-backed' : 'local-only'}; #10812)',
+        () async {
+          followingPubkeys = <String>[blockedFollow, otherFollow];
+          SharedPreferences.setMockInitialValues(<String, Object>{
+            'blocklist_active_pubkey': ourPubkey,
+            'blocked_users_list.$ourPubkey': '["$blockedFollow"]',
+            if (relayEstablished)
+              'blocklist_sync_state.$ourPubkey': jsonEncode({
+                'version': 1,
+                'remaining': null,
+                'relaySnapshot': null,
+                'relayEstablished': [blockedFollow],
+                'localDecisions': <String, bool>{},
+                'accountedBlocks': <String, int>{},
+                'accountedUnblocks': <String, int>{},
+              }),
+          });
+          final prefs = await SharedPreferences.getInstance();
+          final ownList = StreamController<Event>.broadcast();
+          addTearDown(ownList.close);
 
-        nostrClient = _MockNostrClient();
-        when(() => nostrClient.publicKey).thenReturn(ourPubkey);
-        when(() => nostrClient.hasKeys).thenReturn(true);
-        stubBlocklistMuteSubscription(nostrClient);
-        when(
-          () => nostrClient.subscribe(any()),
-        ).thenAnswer((_) => ownList.stream);
+          nostrClient = _MockNostrClient();
+          when(() => nostrClient.publicKey).thenReturn(ourPubkey);
+          when(() => nostrClient.hasKeys).thenReturn(true);
+          stubBlocklistMuteSubscription(nostrClient);
+          when(
+            () => nostrClient.subscribe(any()),
+          ).thenAnswer((_) => ownList.stream);
 
-        followRepository = _MockFollowRepository();
-        when(
-          () => followRepository.followingPubkeys,
-        ).thenAnswer((_) => followingPubkeys);
-        when(
-          () => followRepository.followingStream,
-        ).thenAnswer((_) => followingController.stream);
-        when(() => followRepository.isInitialized).thenAnswer((_) => true);
-        when(
-          () => followRepository.initialized,
-        ).thenAnswer((_) => initializedCompleter.future);
-        when(
-          () => followRepository.republishContactList(),
-        ).thenAnswer((_) async {});
+          followRepository = _MockFollowRepository();
+          when(
+            () => followRepository.followingPubkeys,
+          ).thenAnswer((_) => followingPubkeys);
+          when(
+            () => followRepository.followingStream,
+          ).thenAnswer((_) => followingController.stream);
+          when(() => followRepository.isInitialized).thenAnswer((_) => true);
+          when(
+            () => followRepository.initialized,
+          ).thenAnswer((_) => initializedCompleter.future);
+          when(
+            () => followRepository.republishContactList(),
+          ).thenAnswer((_) async {});
 
-        blocklistRepository = ContentBlocklistRepository(prefs: prefs);
-        addTearDown(blocklistRepository.dispose);
-        await blocklistRepository.syncMuteListsInBackground(
-          nostrClient,
-          ourPubkey,
-        );
+          blocklistRepository = ContentBlocklistRepository(prefs: prefs);
+          addTearDown(blocklistRepository.dispose);
+          await blocklistRepository.syncMuteListsInBackground(
+            nostrClient,
+            ourPubkey,
+          );
 
-        final container = ProviderContainer(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            nostrServiceProvider.overrideWithValue(nostrClient),
-            nostrSessionProvider.overrideWith(
-              () => FixedNostrSession(
-                NostrSessionReadiness.nostrReady(
-                  pubkey: ourPubkey,
-                  client: nostrClient,
+          final container = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              nostrServiceProvider.overrideWithValue(nostrClient),
+              nostrSessionProvider.overrideWith(
+                () => FixedNostrSession(
+                  NostrSessionReadiness.nostrReady(
+                    pubkey: ourPubkey,
+                    client: nostrClient,
+                  ),
                 ),
               ),
-            ),
-            followRepositoryProvider.overrideWithValue(followRepository),
-            contentBlocklistRepositoryProvider.overrideWithValue(
-              blocklistRepository,
-            ),
-          ],
-        );
-        addTearDown(container.dispose);
+              followRepositoryProvider.overrideWithValue(followRepository),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                blocklistRepository,
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
 
-        container.read(blockedFollowReconcilerProvider);
-        await pumpEventQueue();
+          container.read(blockedFollowReconcilerProvider);
+          await pumpEventQueue();
 
-        // Stale cached block must not publish a kind-3 removal before relay
-        // reconciliation confirms it is still blocked.
-        verifyNever(() => followRepository.republishContactList());
+          // Stale cached block must not publish a kind-3 removal before relay
+          // reconciliation confirms it is still blocked.
+          verifyNever(() => followRepository.republishContactList());
 
-        // Remote unblock arrives from another device: stays unfollowed-free.
-        ownList.add(
-          Event(ourPubkey, 10000, const [], '', createdAt: 5000)
-            ..id = 'remote-unblock-event'
-            ..sig = 'sig',
-        );
-        await pumpEventQueue();
+          // A relay omission must never publish an old local-only hold.
+          ownList.add(
+            Event(ourPubkey, 10000, const [], '', createdAt: 5000)
+              ..id = 'remote-unblock-event'
+              ..sig = 'sig',
+          );
+          await pumpEventQueue();
 
-        expect(blocklistRepository.isBlocked(blockedFollow), isFalse);
-        verifyNever(() => followRepository.republishContactList());
-      },
-    );
+          expect(
+            blocklistRepository.isBlocked(blockedFollow),
+            !relayEstablished,
+          );
+          verifyNever(() => followRepository.republishContactList());
+        },
+      );
+    }
 
     test(
       'reconciles cached blocks once own-list sync confirms them (#10812)',

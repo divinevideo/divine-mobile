@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:creator_sync/creator_sync.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -518,6 +519,9 @@ class UserDataCleanupService {
     if (!await CuratedListRelayEvidence.removeOwner(_prefs, userPubkey)) {
       throw const CuratedListRecoveryException();
     }
+    for (final key in ContentBlocklistRepository.localAccountKeys(userPubkey)) {
+      await remove(key);
+    }
     await remove(ClassicsWarmup.storageKey(userPubkey));
     await remove(SavedSoundsService.accountStorageKey(userPubkey));
     await remove(
@@ -853,6 +857,11 @@ class UserDataCleanupService {
       await remove(ClassicsWarmup.storageKey(userPubkey));
     }
     if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
+      for (final key in ContentBlocklistRepository.localAccountKeys(
+        userPubkey,
+      )) {
+        await remove(key);
+      }
       await remove(PrefsCuratedListStore.pendingDefaultDeletionKey(userPubkey));
       await remove(SavedSoundsService.accountStorageKey(userPubkey));
       for (final kind in SyncItemKind.values) {
