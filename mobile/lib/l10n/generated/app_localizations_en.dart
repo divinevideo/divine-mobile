@@ -13739,6 +13739,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stays on: your video has a flashing effect';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Stays on: your video flashes rapidly';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'We added a flashing lights warning';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Your video flashes fast enough to affect people who are sensitive to flashing light.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Let others save and reuse this video\'s audio.';
 

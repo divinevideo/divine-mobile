@@ -13562,6 +13562,18 @@ class AppLocalizationsTr extends AppLocalizations {
       'Açık kalır: videonda yanıp sönen bir efekt var';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Açık kalır: videon hızlı yanıp sönüyor';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Yanıp sönen ışık uyarısı ekledik';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Videon, yanıp sönen ışığa duyarlı kişileri etkileyebilecek kadar hızlı yanıp sönüyor.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Başkalarının bu videonun sesini kaydedip yeniden kullanmasına izin ver.';
 

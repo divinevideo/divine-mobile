@@ -13767,6 +13767,18 @@ class AppLocalizationsBg extends AppLocalizations {
       'Остава включено: видеото ти има мигащ ефект';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Остава включено: видеото ти мига бързо';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Добавихме предупреждение за мигащи светлини';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Видеото ти мига достатъчно бързо, за да засегне хора, които са чувствителни към мигаща светлина.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Позволи на другите да запазват и използват повторно звука на това видео.';
 

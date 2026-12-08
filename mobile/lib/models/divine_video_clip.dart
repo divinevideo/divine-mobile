@@ -17,6 +17,7 @@ import 'package:openvine/models/clip_gallery_backup.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/clip_loop_alignment.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
@@ -79,6 +80,7 @@ class DivineVideoClip {
     this.galleryBackup,
     this.assetRecoveryAttempts = 0,
     this.stickerRegions = const [],
+    this.flashCheck,
     this.importedSource = false,
     this.secondaryCamera,
     this.captureLook,
@@ -447,6 +449,11 @@ class DivineVideoClip {
   /// Where a viewer can tap the stickers on this clip once it is published;
   /// set only on a final render, from the layers it was rendered with.
   final List<model.VideoStickerRegion> stickerRegions;
+
+  /// Whether [video] flashes beyond WCAG 2.3.1, as measured after the render;
+  /// set only on a final render. Null until it is measured, and dropped with
+  /// a new [video], so a changed file is measured again.
+  final ClipFlashCheck? flashCheck;
 
   /// The second camera's recording of a dual-camera take.
   ///
@@ -949,6 +956,8 @@ class DivineVideoClip {
     bool clearGalleryBackup = false,
     int? assetRecoveryAttempts,
     List<model.VideoStickerRegion>? stickerRegions,
+    ClipFlashCheck? flashCheck,
+    bool clearFlashCheck = false,
     // Provenance is copied as a whole list: the scalar source fields are a
     // read-only view of its first entry, so setting one here could only mean
     // "replace the whole list with a single credit" — which silently drops the
@@ -1059,6 +1068,10 @@ class DivineVideoClip {
           ? 0
           : (assetRecoveryAttempts ?? this.assetRecoveryAttempts),
       stickerRegions: stickerRegions ?? this.stickerRegions,
+      // A check describes the file it measured: a new video has none yet.
+      flashCheck: clearFlashCheck || (video != null && flashCheck == null)
+          ? null
+          : (flashCheck ?? this.flashCheck),
       importedSource: importedSource ?? this.importedSource,
       secondaryCamera: isNewLogicalClip
           ? null
@@ -1140,6 +1153,7 @@ class DivineVideoClip {
         'assetRecoveryAttempts': assetRecoveryAttempts,
       if (stickerRegions.isNotEmpty)
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
+      if (flashCheck case final check?) 'flashCheck': check.toJson(),
       if (importedSource) 'importedSource': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
       if (captureLook case final look?) captureLookJsonKey: look.toJson(),
@@ -1351,6 +1365,7 @@ class DivineVideoClip {
         useOriginalPath: useOriginalPath,
       ),
       assetRecoveryAttempts: json['assetRecoveryAttempts'] as int? ?? 0,
+      flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
       importedSource: json['importedSource'] == true,
       secondaryCamera: SecondaryCameraTake.fromJson(
         json['secondaryCamera'],

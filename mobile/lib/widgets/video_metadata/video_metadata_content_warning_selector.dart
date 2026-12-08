@@ -37,7 +37,8 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
       showDragHandle: false,
       buildScrollBody: (scrollController) => _ContentWarningMultiSelect(
         selected: state.contentWarnings,
-        required: state.requiredContentWarnings,
+        requiredByEffect: state.effectContentWarnings,
+        requiredByMeasurement: state.measuredContentWarnings,
         scrollController: scrollController,
       ),
     );
@@ -72,17 +73,25 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
 
 /// Multi-select bottom sheet for choosing content warning labels.
 ///
-/// Pops the creator's own picks only. Labels in [required] show as checked
-/// and cannot be turned off; they are added at publish time.
+/// Pops the creator's own picks only. Labels in [requiredByEffect] or
+/// [requiredByMeasurement] show as checked and cannot be turned off; they are
+/// added at publish time.
 class _ContentWarningMultiSelect extends StatefulWidget {
   const _ContentWarningMultiSelect({
     required this.selected,
-    required this.required,
+    required this.requiredByEffect,
+    required this.requiredByMeasurement,
     required this.scrollController,
   });
 
   final Set<ContentLabel> selected;
-  final Set<ContentLabel> required;
+
+  /// Labels the video's effects make mandatory.
+  final Set<ContentLabel> requiredByEffect;
+
+  /// Labels the measurement of the final render makes mandatory.
+  final Set<ContentLabel> requiredByMeasurement;
+
   final ScrollController scrollController;
 
   @override
@@ -154,11 +163,17 @@ class _ContentWarningMultiSelectState
             ),
             itemBuilder: (_, index) {
               final label = ContentLabel.values[index];
-              final isRequired = widget.required.contains(label);
+              // An effect is the reason the creator can act on, so it is
+              // named first.
+              final requiredReason = widget.requiredByEffect.contains(label)
+                  ? context.l10n.videoMetadataContentWarningRequiredByEffect
+                  : widget.requiredByMeasurement.contains(label)
+                  ? context.l10n.videoMetadataContentWarningRequiredByFlashing
+                  : null;
               return _ContentLabelTile(
                 label: label,
-                isChecked: isRequired || _selected.contains(label),
-                isRequired: isRequired,
+                isChecked: requiredReason != null || _selected.contains(label),
+                requiredReason: requiredReason,
                 onTap: () => _toggle(label),
               );
             },
@@ -193,16 +208,18 @@ class _ContentLabelTile extends StatelessWidget {
   const _ContentLabelTile({
     required this.label,
     required this.isChecked,
-    required this.isRequired,
+    required this.requiredReason,
     required this.onTap,
   });
 
   final ContentLabel label;
   final bool isChecked;
 
-  /// Whether the video's effects make this label mandatory, which locks it
-  /// on and says why.
-  final bool isRequired;
+  /// Why the video makes this label mandatory, which locks it on, or null
+  /// while the creator may turn it off.
+  final String? requiredReason;
+
+  bool get isRequired => requiredReason != null;
 
   final VoidCallback onTap;
 
@@ -244,11 +261,9 @@ class _ContentLabelTile extends StatelessWidget {
                             color: context.vineColors.onSurface,
                           ),
                         ),
-                        if (isRequired)
+                        if (requiredReason case final reason?)
                           Text(
-                            context
-                                .l10n
-                                .videoMetadataContentWarningRequiredByEffect,
+                            reason,
                             style: VineTheme.bodySmallFont(
                               color: context.vineColors.secondaryText,
                             ),

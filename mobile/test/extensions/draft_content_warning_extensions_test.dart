@@ -1,8 +1,14 @@
+import 'dart:io';
+
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -65,6 +71,62 @@ void main() {
 
       expect(calm.requiredContentWarnings, isEmpty);
       expect(calm.effectiveContentWarnings, {ContentLabel.nudity});
+    });
+
+    group('with a measured final render', () {
+      DivineVideoDraft measured(
+        ClipFlashCheck check, {
+        Map<String, dynamic> editorEditingParameters = const {},
+      }) => DivineVideoDraft.create(
+        clips: const [],
+        title: '',
+        description: '',
+        hashtags: const {},
+        selectedApproach: 'native',
+        contentWarning: 'nudity',
+        editorEditingParameters: editorEditingParameters,
+        finalRenderedClip: DivineVideoClip(
+          id: 'render',
+          video: EditorVideo.file(File('/tmp/render.mp4')),
+          duration: const Duration(seconds: 6),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          flashCheck: check,
+        ),
+      );
+
+      test('adds flashing lights when the flash check flagged it', () {
+        final flashing = measured(const ClipFlashCheck(kind: FlashKind.red));
+
+        expect(flashing.requiredContentWarnings, {ContentLabel.flashingLights});
+        expect(flashing.effectiveContentWarnings, {
+          ContentLabel.nudity,
+          ContentLabel.flashingLights,
+        });
+      });
+
+      test('adds flashing lights next to what the effects require', () {
+        final flashing = measured(
+          const ClipFlashCheck(kind: FlashKind.general),
+          editorEditingParameters: {
+            'meta': {
+              VideoEditorConstants.effectsStateHistoryKey: [
+                const VideoEffect.strobe().toMap(),
+              ],
+            },
+          },
+        );
+
+        expect(flashing.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('adds nothing for a render within the limits', () {
+        final calm = measured(const ClipFlashCheck());
+
+        expect(calm.requiredContentWarnings, isEmpty);
+        expect(calm.effectiveContentWarnings, {ContentLabel.nudity});
+      });
     });
 
     test('requires nothing for a draft without editor parameters', () {

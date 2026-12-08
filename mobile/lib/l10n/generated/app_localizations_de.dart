@@ -13805,6 +13805,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bleibt an: dein Video hat einen blinkenden Effekt';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Bleibt an: dein Video blinkt schnell';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Wir haben eine Warnung vor Blitzlichtern hinzugefügt';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Dein Video blinkt so schnell, dass es Menschen beeinträchtigen kann, die empfindlich auf Lichtblitze reagieren.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Lass andere den Audio dieses Videos speichern und wiederverwenden.';
 

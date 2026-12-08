@@ -13675,6 +13675,18 @@ class AppLocalizationsAr extends AppLocalizations {
       'يبقى مفعّلًا: يحتوي الفيديو على تأثير وامض';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'يبقى مفعّلًا: الفيديو يومض بسرعة';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'تمت إضافة تحذير الأضواء الوامضة';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'يومض الفيديو بسرعة قد تؤثر على الأشخاص الحساسين للضوء الوامض.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'اسمح للآخرين بحفظ صوت هذا الفيديو وإعادة استخدامه.';
 

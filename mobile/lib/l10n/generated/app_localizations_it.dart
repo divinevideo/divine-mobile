@@ -13821,6 +13821,18 @@ class AppLocalizationsIt extends AppLocalizations {
       'Resta attivo: il tuo video ha un effetto lampeggiante';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Resta attivo: il tuo video lampeggia rapidamente';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Abbiamo aggiunto un avviso di luci lampeggianti';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Il tuo video lampeggia abbastanza velocemente da poter causare problemi alle persone sensibili alla luce lampeggiante.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Lascia che altri salvino e riutilizzino l\'audio di questo video.';
 

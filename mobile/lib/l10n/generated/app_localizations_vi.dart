@@ -13597,6 +13597,18 @@ class AppLocalizationsVi extends AppLocalizations {
       'Luôn bật: video của bạn có hiệu ứng nhấp nháy';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Luôn bật: video của bạn nhấp nháy nhanh';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Chúng tôi đã thêm cảnh báo ánh sáng nhấp nháy';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Video của bạn nhấp nháy đủ nhanh để có thể ảnh hưởng đến những người nhạy cảm với ánh sáng nhấp nháy.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Cho phép người khác lưu và dùng lại âm thanh của video này.';
 

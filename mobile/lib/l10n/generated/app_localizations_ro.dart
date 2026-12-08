@@ -13918,6 +13918,18 @@ class AppLocalizationsRo extends AppLocalizations {
       'Rămâne activ: videoclipul tău are un efect intermitent';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Rămâne activ: videoclipul tău clipește rapid';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Am adăugat un avertisment de lumini intermitente';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Videoclipul tău clipește suficient de repede încât să afecteze persoanele sensibile la lumina intermitentă.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Permite altora să salveze și să reutilizeze audio-ul acestui videoclip.';
 

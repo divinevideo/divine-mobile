@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:db_client/db_client.dart' show ScheduledPost;
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart'
@@ -21,6 +22,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -1710,6 +1712,65 @@ void main() {
           ),
         ).captured;
         expect(captured.single, ContentLabel.flashingLights.value);
+      });
+
+      group('flash check', () {
+        setUp(() {
+          _setupSuccessfulPublish(
+            mockAuthService: mockAuthService,
+            mockUploadManager: mockUploadManager,
+            mockDraftService: mockDraftService,
+            mockVideoEventPublisher: mockVideoEventPublisher,
+          );
+        });
+
+        test('posts the draft the check returns, with the flashing lights '
+            'warning and the check kept on the draft', () async {
+          const flagged = ClipFlashCheck(kind: FlashKind.general);
+          final measured = <DivineVideoDraft>[];
+          final measuring = VideoPublishService(
+            isDmRestricted: () => dmRestricted,
+            draftMaterializer: mockDraftMaterializer,
+            uploadManager: mockUploadManager,
+            authService: mockAuthService,
+            videoEventPublisher: mockVideoEventPublisher,
+            blossomService: mockBlossomService,
+            draftService: mockDraftService,
+            checkFlashes: (draft) async {
+              measured.add(draft);
+              return draft.copyWith(
+                finalRenderedClip: draft.finalRenderedClip!.copyWith(
+                  flashCheck: flagged,
+                ),
+              );
+            },
+            onProgressChanged: ({required draftId, required progress}) {},
+          );
+          final draft = _createTestDraft().copyWith(
+            finalRenderedClip: _createTestClip(),
+          );
+
+          final result = await measuring.publishVideo(draft: draft);
+
+          expect(result, isA<PublishSuccess>());
+          expect(measured.map((d) => d.id), [draft.id]);
+          final warning = verify(
+            () => _verifyPublishVideoEvent(
+              mockVideoEventPublisher,
+              textTrackRefs: any(named: 'textTrackRefs'),
+              textTrackLang: any(named: 'textTrackLang'),
+              contentWarning: captureAny(named: 'contentWarning'),
+            ),
+          ).captured.single;
+          expect(warning, ContentLabel.flashingLights.value);
+          final saved = verify(
+            () => mockDraftService.saveDraft(captureAny()),
+          ).captured.cast<DivineVideoDraft>();
+          expect(
+            saved.map((draft) => draft.finalRenderedClip?.flashCheck),
+            everyElement(flagged),
+          );
+        });
       });
 
       test('hands the music added in the editor to the credit', () async {

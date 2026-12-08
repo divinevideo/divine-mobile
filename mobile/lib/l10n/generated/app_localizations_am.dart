@@ -13345,6 +13345,18 @@ class AppLocalizationsAm extends AppLocalizations {
       'እንደበራ ይቆያል፦ ቪዲዮዎ ብልጭ ድርግም የሚል ኢፌክት አለው';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'እንደበራ ይቆያል፦ ቪዲዮዎ በፍጥነት ብልጭ ድርግም ይላል';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'የብልጭ ድርግም መብራቶች ማስጠንቀቂያ አክለናል';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'ቪዲዮዎ ለብልጭታ ብርሃን ተጋላጭ የሆኑ ሰዎችን ሊጎዳ በሚችል ፍጥነት ብልጭ ድርግም ይላል።';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'ሌሎች የዚህን ቪዲዮ ድምፅ እንዲያስቀምጡ እና እንደገና እንዲጠቀሙ ፍቀድ።';
 

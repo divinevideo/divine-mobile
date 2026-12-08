@@ -10,6 +10,7 @@ import 'package:characters/characters.dart';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show BuildContext, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,14 +21,17 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -38,6 +42,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/editor_background_work.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -50,6 +55,7 @@ import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
@@ -156,6 +162,26 @@ class _ReadyToPostEditorNotifier extends VideoEditorNotifier {
   }
 }
 
+/// Answers flash checks with [pending], or as given up without one, and
+/// records what it was asked to measure.
+class _FakeFlashCheckService extends FlashCheckService {
+  _FakeFlashCheckService() : super(readFrames: (_) => const Stream.empty());
+
+  final List<EditorVideo> measured = [];
+  final List<bool Function()> cancellations = [];
+  Completer<ClipFlashCheck?>? pending;
+
+  @override
+  Future<ClipFlashCheck?> check(
+    EditorVideo video, {
+    bool Function()? isCancelled,
+  }) {
+    measured.add(video);
+    cancellations.add(isCancelled ?? () => false);
+    return pending?.future ?? Future.value();
+  }
+}
+
 /// Records the drafts it is asked to publish instead of publishing them.
 class _RecordingVideoPublishNotifier extends VideoPublishNotifier {
   final List<DivineVideoDraft> published = [];
@@ -174,14 +200,17 @@ void main() {
   group('VideoEditorProvider', () {
     late ProviderContainer container;
     late _RecordingPerformanceMonitor performanceMonitor;
+    late _FakeFlashCheckService flashChecks;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       performanceMonitor = _RecordingPerformanceMonitor();
+      flashChecks = _FakeFlashCheckService();
       container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          flashCheckServiceProvider.overrideWithValue(flashChecks),
           performanceMonitoringServiceProvider.overrideWithValue(
             performanceMonitor,
           ),
@@ -948,6 +977,110 @@ void main() {
           identical(container.read(videoEditorProvider), stateBefore),
           isTrue,
         );
+      });
+    });
+
+    group('flash check', () {
+      const flagged = ClipFlashCheck(kind: FlashKind.general);
+
+      DivineVideoClip renderedClip([ClipFlashCheck? check]) => DivineVideoClip(
+        id: 'rendered',
+        video: EditorVideo.file('/docs/rendered.mp4'),
+        duration: const Duration(seconds: 2),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+        flashCheck: check,
+      );
+
+      tearDown(() {
+        VideoEditorRenderService.renderVideoToClipOverride = null;
+      });
+
+      test('measures a finished render and keeps the result on it', () async {
+        final rendered = renderedClip();
+        container
+            .read(clipManagerProvider.notifier)
+            .addClip(
+              limitClipDuration: false,
+              video: EditorVideo.file('/docs/clip.mp4'),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+              duration: const Duration(seconds: 2),
+            );
+        VideoEditorRenderService.renderVideoToClipOverride = ({
+          required clips,
+          required editorStateHistory,
+          parameters,
+          taskId,
+        }) async => (rendered, null);
+        final pending = flashChecks.pending = Completer();
+
+        await container.read(videoEditorProvider.notifier).startRenderVideo();
+
+        expect(flashChecks.measured, [same(rendered.video)]);
+        expect(
+          container.read(videoEditorProvider).requiredContentWarnings,
+          isEmpty,
+        );
+
+        pending.complete(flagged);
+        await pumpEventQueue();
+
+        final state = container.read(videoEditorProvider);
+        expect(state.finalRenderedClip?.flashCheck, flagged);
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('measures a restored render once Post details opens it', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        final restored = renderedClip();
+        notifier.state = notifier.state.copyWith(finalRenderedClip: restored);
+
+        await notifier.startRenderVideo();
+
+        expect(flashChecks.measured, [same(restored.video)]);
+      });
+
+      test('leaves a render with a current check alone', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          finalRenderedClip: renderedClip(flagged),
+        );
+
+        await notifier.startRenderVideo();
+
+        expect(flashChecks.measured, isEmpty);
+      });
+
+      test('measures a render once while its check runs', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          finalRenderedClip: renderedClip(),
+        );
+        flashChecks.pending = Completer();
+
+        await notifier.startRenderVideo();
+        await notifier.startRenderVideo();
+
+        expect(flashChecks.measured, hasLength(1));
+      });
+
+      test('drops the result once the render is thrown away', () async {
+        final notifier = container.read(videoEditorProvider.notifier);
+        notifier.state = notifier.state.copyWith(
+          finalRenderedClip: renderedClip(),
+        );
+        final pending = flashChecks.pending = Completer();
+        await notifier.startRenderVideo();
+        expect(flashChecks.cancellations.single(), isFalse);
+
+        notifier.state = notifier.state.copyWith(clearFinalRenderedClip: true);
+        expect(flashChecks.cancellations.single(), isTrue);
+
+        pending.complete(flagged);
+        await pumpEventQueue();
+        expect(container.read(videoEditorProvider).finalRenderedClip, isNull);
       });
     });
 
@@ -5840,6 +5973,7 @@ void main() {
       VideoEditorNotifier Function()? editor,
       VideoPublishNotifier Function()? publish,
       bool seriesEnabled = true,
+      FlashCheckService? flashChecks,
     }) async {
       final prefs = await SharedPreferences.getInstance();
       final container = ProviderContainer(
@@ -5858,6 +5992,8 @@ void main() {
             ).overrideWithValue(false),
           if (editor != null) videoEditorProvider.overrideWith(editor),
           if (publish != null) videoPublishProvider.overrideWith(publish),
+          if (flashChecks != null)
+            flashCheckServiceProvider.overrideWithValue(flashChecks),
         ],
       );
       addTearDown(container.dispose);
@@ -6073,6 +6209,43 @@ void main() {
       });
 
       expect(publish.published, isEmpty);
+    });
+
+    testWidgets('postVideo waits for a running flash check and posts its '
+        'result', (tester) async {
+      await tester.pumpWidget(const SizedBox());
+      final context = tester.element(find.byType(SizedBox));
+      final publish = _RecordingVideoPublishNotifier();
+      const flagged = ClipFlashCheck(kind: FlashKind.red);
+
+      await tester.runAsync(() async {
+        // Made here, not in the test's fake-async zone, so completing it
+        // resumes the post that waits on it.
+        final flashChecks = _FakeFlashCheckService();
+        final pending = flashChecks.pending = Completer();
+        final container = await containerFor(
+          editor: () => _ReadyToPostEditorNotifier(requested),
+          publish: () => publish,
+          seriesEnabled: false,
+          flashChecks: flashChecks,
+        );
+        final notifier = container.read(videoEditorProvider.notifier);
+        await notifier.startRenderVideo();
+        final posting = notifier.postVideo(context);
+        await pumpEventQueue();
+
+        expect(publish.published, isEmpty);
+
+        pending.complete(flagged);
+        await posting;
+      });
+
+      final draft = publish.published.single;
+      expect(draft.finalRenderedClip?.flashCheck, flagged);
+      expect(
+        draft.effectiveContentWarnings,
+        contains(ContentLabel.flashingLights),
+      );
     });
 
     testWidgets(

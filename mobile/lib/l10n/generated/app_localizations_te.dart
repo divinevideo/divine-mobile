@@ -13968,6 +13968,18 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఆన్‌లోనే ఉంటుంది: మీ వీడియోలో మెరిసే ఎఫెక్ట్ ఉంది';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'ఆన్‌లోనే ఉంటుంది: మీ వీడియో వేగంగా మెరుస్తోంది';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'మేము ఫ్లాషింగ్ లైట్ల హెచ్చరికను జోడించాము';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'మెరిసే కాంతికి సున్నితంగా ఉండే వారిని ప్రభావితం చేసేంత వేగంగా మీ వీడియో మెరుస్తోంది.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'ఇతరులను ఈ వీడియో ఆడియోను సేవ్ చేసి, మళ్లీ ఉపయోగించనివ్వండి.';
 

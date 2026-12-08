@@ -11685,6 +11685,18 @@
   "@videoMetadataContentWarningRequiredByEffect": {
     "description": "Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) from the editor."
   },
+  "videoMetadataContentWarningRequiredByFlashing": "Stays on: your video flashes rapidly",
+  "@videoMetadataContentWarningRequiredByFlashing": {
+    "description": "Note under the Flashing Lights content warning, which is locked on because the flash check measured the posted video flashing faster than three times a second over a large area, whether from an effect or from what was filmed."
+  },
+  "videoMetadataFlashingNoticeTitle": "We added a flashing lights warning",
+  "@videoMetadataFlashingNoticeTitle": {
+    "description": "Title of the notice on Post details once the flash check found the video flashing beyond the photosensitivity limits and added the Flashing Lights content warning."
+  },
+  "videoMetadataFlashingNoticeMessage": "Your video flashes fast enough to affect people who are sensitive to flashing light.",
+  "@videoMetadataFlashingNoticeMessage": {
+    "description": "Body of the notice on Post details once the flash check added the Flashing Lights content warning. 'Sensitive to flashing light' means photosensitive, for example people with photosensitive epilepsy."
+  },
   "videoMetadataAudioReuseSubtitle": "Let others save and reuse this video's audio.",
   "videoMetadataVideoReuseTitle": "Allow others to use this video",
   "@videoMetadataVideoReuseTitle": {

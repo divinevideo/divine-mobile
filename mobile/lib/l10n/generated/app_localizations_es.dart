@@ -13798,6 +13798,18 @@ class AppLocalizationsEs extends AppLocalizations {
       'Se queda activado: tu video tiene un efecto parpadeante';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Se queda activado: tu video parpadea rápido';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Agregamos una advertencia de luces intermitentes';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Tu video parpadea lo bastante rápido como para afectar a personas sensibles a las luces intermitentes.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       'Permite que otros guarden y reutilicen el audio de este video.';
 

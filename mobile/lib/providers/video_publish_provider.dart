@@ -34,6 +34,7 @@ import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/post_publish_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
@@ -194,6 +195,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             .read(clipManagerProvider.notifier)
             .bakeCapturedChromaKey,
       ).renderDraft,
+      checkFlashes: ref.read(flashCheckServiceProvider).measureDraft,
       uploadManager: ref.read(uploadManagerProvider),
       authService: ref.read(authServiceProvider),
       videoEventPublisher: ref.read(videoEventPublisherProvider),

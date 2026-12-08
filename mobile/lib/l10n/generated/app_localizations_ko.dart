@@ -13047,6 +13047,17 @@ class AppLocalizationsKo extends AppLocalizations {
       '켜진 상태로 유지돼요: 영상에 깜빡이는 효과가 있어요';
 
   @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      '켜진 상태로 유지돼요: 영상이 빠르게 깜빡여요';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle => '번쩍이는 빛 경고를 추가했어요';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      '영상이 깜빡이는 빛에 민감한 사람에게 영향을 줄 수 있을 만큼 빠르게 깜빡여요.';
+
+  @override
   String get videoMetadataAudioReuseSubtitle =>
       '다른 사람들이 이 동영상의 오디오를 저장하고 재사용할 수 있도록 합니다.';
 
