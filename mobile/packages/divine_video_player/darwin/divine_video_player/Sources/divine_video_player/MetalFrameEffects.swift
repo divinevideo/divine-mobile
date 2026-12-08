@@ -17,7 +17,10 @@ public protocol MetalVideoFrameEffect: VideoFrameEffect {
   /// `commandBuffer`. Returns `false`, having encoded nothing, to leave the
   /// frame as it is, as ``VideoFrameEffect/render(_:history:timeUs:effectTimeUs:)``
   /// returns its image unchanged.
-  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) -> Bool
+  ///
+  /// Throws when Metal cannot draw the effect, such as a texture or kernel
+  /// it could not set up; the frame is then drawn through Core Image.
+  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool
 }
 
 /// What a ``MetalVideoFrameEffect`` draws from and into.
@@ -110,18 +113,32 @@ final class MetalFrameEffectRenderer {
       let commandBuffer = queue.makeCommandBuffer()
     else { return .failed }
 
+    // Nothing encoded so far is committed when a step fails.
     var current = source
     for step in steps {
       let into = scratch[0] === current ? scratch[1] : scratch[0]
+      var history: [MTLTexture?] = []
+      for kept in step.history {
+        guard let kept else {
+          history.append(nil)
+          continue
+        }
+        guard let wrapped = texture(kept) else { return .failed }
+        history.append(wrapped)
+      }
       let frame = MetalVideoFrame(
         source: current,
         target: into,
-        history: step.history.map { $0.flatMap(texture) },
+        history: history,
         timeUs: step.timeUs,
         effectTimeUs: step.effectTimeUs,
         texture: imageTexture)
-      if step.effect.encode(frame, on: commandBuffer) {
-        current = into
+      do {
+        if try step.effect.encode(frame, on: commandBuffer) {
+          current = into
+        }
+      } catch {
+        return .failed
       }
     }
     guard current !== source else { return .unchanged }

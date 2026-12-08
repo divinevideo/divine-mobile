@@ -174,12 +174,15 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
 
   /// Encodes the kernel and its passes for the editor preview, binding the
   /// same textures and values ``render(_:history:timeUs:effectTimeUs:)``
-  /// hands it through Core Image.
-  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) -> Bool {
+  /// hands it through Core Image. Throws when an image it reads, a pass
+  /// texture or a kernel cannot be set up.
+  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
     guard let values = values(effectTimeUs: frame.effectTimeUs) else { return false }
     var extras: [MTLTexture] = []
     for image in textures() {
-      guard let texture = frame.texture(image) else { return false }
+      guard let texture = frame.texture(image) else {
+        throw ShaderVideoEffectKernel.Failure.noTexture
+      }
       extras.append(texture)
     }
     extras += historyOffsetsUs.indices.map { k in
@@ -188,20 +191,16 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
     let width = frame.source.width
     let height = frame.source.height
     let extent = CGRect(x: 0, y: 0, width: width, height: height)
-    do {
-      try ShaderVideoEffectKernel.encode(
-        function: function, code: source, settings: values,
-        extent: extent, outputOrigin: .zero, inputRegion: extent,
-        source: frame.source, target: frame.target, extras: extras,
-        passes: passes(width: width, height: height),
-        passTexture: { [self] index, pass in
-          try passTexture(index, pass, device: commandBuffer.device)
-        },
-        on: commandBuffer)
-      return true
-    } catch {
-      return false
-    }
+    try ShaderVideoEffectKernel.encode(
+      function: function, code: source, settings: values,
+      extent: extent, outputOrigin: .zero, inputRegion: extent,
+      source: frame.source, target: frame.target, extras: extras,
+      passes: passes(width: width, height: height),
+      passTexture: { [self] index, pass in
+        try passTexture(index, pass, device: commandBuffer.device)
+      },
+      on: commandBuffer)
+    return true
   }
 
   private func passTexture(
@@ -403,8 +402,10 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
     /// The context rendering the frame does not run on Metal.
     case noMetal
     case missingFunction
-    /// A pass's texture could not be created.
+    /// A pass's texture, or an image the kernel reads, could not be created.
     case noTexture
+    /// The command buffer would not make a compute encoder.
+    case noEncoder
   }
 
   private struct PipelineKey: Hashable {
@@ -489,7 +490,8 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   /// Encodes `function` from `code`, after `passes`, over `source` into
   /// `target`, with `extras` bound after them. `extent` is the frame's,
   /// `inputRegion` the part of it `source` holds and `outputOrigin` where
-  /// `target` starts. Encodes nothing when a kernel fails to build.
+  /// `target` starts. Encodes nothing when a kernel fails to build or a
+  /// pass's texture cannot be created.
   static func encode(
     function: String, code: String, settings: [Double],
     extent: CGRect, outputOrigin: CGPoint, inputRegion: CGRect,
@@ -511,15 +513,15 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
       try pipeline(for: device, function: $0.function, source: code)
     }
     let main = try pipeline(for: device, function: function, source: code)
+    let passTextures = try passes.enumerated().map { try passTexture($0.offset, $0.element) }
     var written: [MTLTexture] = []
-    for (index, (pass, passPipeline)) in zip(passes, passPipelines).enumerated() {
-      let texture = try passTexture(index, pass)
-      dispatch(
+    for (passPipeline, texture) in zip(passPipelines, passTextures) {
+      try dispatch(
         passPipeline, on: commandBuffer,
         textures: [source, texture] + extras + written, values: &values)
       written.append(texture)
     }
-    dispatch(
+    try dispatch(
       main, on: commandBuffer, textures: [source, target] + extras + written, values: &values)
   }
 
@@ -528,8 +530,10 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   private static func dispatch(
     _ pipeline: MTLComputePipelineState, on commandBuffer: MTLCommandBuffer,
     textures: [MTLTexture], values: inout [Float]
-  ) {
-    guard let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
+  ) throws {
+    guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
+      throw Failure.noEncoder
+    }
     encoder.setComputePipelineState(pipeline)
     for (index, texture) in textures.enumerated() {
       encoder.setTexture(texture, index: index)

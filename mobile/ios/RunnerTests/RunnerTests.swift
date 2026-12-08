@@ -8808,6 +8808,33 @@ final class MetalPreviewEffectTests: XCTestCase {
     XCTAssertEqual(renderer.draw([step], over: source, into: output), .unchanged)
   }
 
+  func testFailsWhenAnEffectCannotDrawWithMetal() {
+    let source = frame()
+    let output = buffer(width: width, height: height) { _, _ in [0, 0, 0] }
+    // The comic draws first, so a failure after it must not hand over a
+    // frame missing the second effect.
+    let steps: [MetalFrameEffectRenderer.Step] = [
+      ComicVideoEffect(params: ["intensity": 1.0]), FailingMetalEffect(),
+    ].map { .init(effect: $0, history: [], timeUs: 0, effectTimeUs: 0) }
+    XCTAssertEqual(renderer.draw(steps, over: source, into: output), .failed)
+  }
+
+  /// An effect whose Metal setup fails, as a texture it could not create.
+  private final class FailingMetalEffect: MetalVideoFrameEffect {
+    let historyOffsetsUs: [Int64] = []
+    let historyScale = 1.0
+
+    func render(_ image: CIImage, history: [CIImage?], timeUs: Int64, effectTimeUs: Int64)
+      -> CIImage
+    {
+      image
+    }
+
+    func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
+      throw ShaderVideoEffectKernel.Failure.noTexture
+    }
+  }
+
   // MARK: Helpers
 
   /// Draws `effect` over `frame()` at 1.5 s through Core Image, as the

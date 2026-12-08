@@ -91,7 +91,7 @@ final class EchoVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
   }
 
   /// The same blend in one Metal pass, for the editor preview.
-  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) -> Bool {
+  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
     let shown = fade.at(frame.effectTimeUs)
     var settings = [Double](repeating: 0, count: Self.maxCopies)
     var earlier: [MTLTexture] = []
@@ -105,17 +105,13 @@ final class EchoVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
     }
     guard settings.contains(where: { $0 > 0 }) else { return false }
     let extent = CGRect(x: 0, y: 0, width: frame.source.width, height: frame.source.height)
-    do {
-      try ShaderVideoEffectKernel.encode(
-        function: Self.function, code: Self.source, settings: settings,
-        extent: extent, outputOrigin: .zero, inputRegion: extent,
-        source: frame.source, target: frame.target, extras: earlier, passes: [],
-        passTexture: { _, _ in throw ShaderVideoEffectKernel.Failure.noTexture },
-        on: commandBuffer)
-      return true
-    } catch {
-      return false
-    }
+    try ShaderVideoEffectKernel.encode(
+      function: Self.function, code: Self.source, settings: settings,
+      extent: extent, outputOrigin: .zero, inputRegion: extent,
+      source: frame.source, target: frame.target, extras: earlier, passes: [],
+      passTexture: { _, _ in throw ShaderVideoEffectKernel.Failure.noTexture },
+      on: commandBuffer)
+    return true
   }
 
   static let function = "divineEchoPreview"
