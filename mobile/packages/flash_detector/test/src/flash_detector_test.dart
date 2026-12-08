@@ -92,7 +92,7 @@ void main() {
       });
 
       test('leaves a low-contrast flicker at 5 Hz alone', () {
-        // Relative luminance 0.214 and 0.262: a change of 0.05.
+        // Relative luminance 0.216 and 0.262: a change of 0.046.
         final result = _check(
           60,
           (f, _, _) => _on(f, 5) ? [140, 140, 140] : [128, 128, 128],
@@ -324,7 +324,7 @@ void main() {
       });
 
       test('leaves an unsaturated red switching with grey alone', () {
-        // Red is 0.6 of R + G + B: not saturated.
+        // Red is about 0.73 of R + G + B in linear light: not saturated.
         final result = _check(
           60,
           (f, _, _) => _on(f, 5) ? [255, 120, 120] : [170, 170, 170],
