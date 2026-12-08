@@ -119,7 +119,9 @@ distribution of already-retained candidates or Zapstore catch-up.
 Direct distribution keeps Play's soak and cadence without asking Play: a
 candidate waits six hours after its build, and a new version goes out at most
 once every 48 hours. The newest qualifying candidate newer than GitHub Latest
-wins. The `zapstore-publish` workflow then publishes those original APKs as a
+wins, unless an earlier candidate that is not behind GitHub Latest has a retry
+pending: that retry goes first, and the three-attempt cap bounds how long the
+newer build waits. The `zapstore-publish` workflow then publishes those original APKs as a
 stable GitHub release before signing that exact release for Zapstore. It
 reuses the retained English Android notes and identifies their original store
 baseline. Because GitHub Latest drives the in-app update prompt for every
