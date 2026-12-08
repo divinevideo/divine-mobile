@@ -12,8 +12,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/storage_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -45,9 +43,6 @@ class StorageManagementPage extends ConsumerWidget {
     final service = ref.watch(storageManagementServiceProvider);
     final recoverAllCaches = ref.watch(recoverAllCachesProvider);
     final readDeviceStorage = ref.watch(readDeviceStorageProvider);
-    final showLibraryBackup = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.libraryBackup),
-    );
     return BlocProvider(
       key: ValueKey((service, recoverAllCaches, readDeviceStorage)),
       create: (_) {
@@ -59,7 +54,7 @@ class StorageManagementPage extends ConsumerWidget {
         unawaited(cubit.loadAll());
         return cubit;
       },
-      child: StorageManagementView(showLibraryBackup: showLibraryBackup),
+      child: const StorageManagementView(),
     );
   }
 }
@@ -69,10 +64,7 @@ class StorageManagementPage extends ConsumerWidget {
 class StorageManagementView extends StatelessWidget {
   /// Creates the view.
   @visibleForTesting
-  const StorageManagementView({super.key, this.showLibraryBackup = false});
-
-  /// Whether the row that opens the library backup is shown.
-  final bool showLibraryBackup;
+  const StorageManagementView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -104,12 +96,12 @@ class StorageManagementView extends StatelessWidget {
               padding: EdgeInsets.only(
                 bottom: 32 + MediaQuery.viewPaddingOf(context).bottom,
               ),
-              children: [
-                const _UsageOverview(),
-                const _BrokenClipsTile(),
-                const _VideoCacheTile(),
-                if (showLibraryBackup) const _LibraryBackupTile(),
-                const _FixProblemsTile(),
+              children: const [
+                _UsageOverview(),
+                _BrokenClipsTile(),
+                _VideoCacheTile(),
+                _LibraryBackupTile(),
+                _FixProblemsTile(),
               ],
             ),
           ),

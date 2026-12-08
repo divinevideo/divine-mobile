@@ -171,13 +171,6 @@ enum FeatureFlag {
         'series while posting. Off until posting into a series is ready to '
         'ship (#11402).',
     audience: FeatureFlagAudience.internal,
-  ),
-  libraryBackup(
-    'Library Backup',
-    'Back up every clip and draft to one encrypted file and restore it on '
-        'another device, content credentials included. Off until it has been '
-        'tested on devices (#11841).',
-    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(
