@@ -194,6 +194,22 @@ void main() {
       expect(visualizer.levels.any((level) => level > 0), isTrue);
     });
 
+    test("draws the export's levels before where it stops, also when the "
+        'preview reads louder sound past it', () {
+      final exported =
+          audioBandRowsUntil(VideoEditorConstants.maxDuration) * audioBandCount;
+      final previewed = Float32List(exported * 2)
+        ..fillRange(0, exported, 0.01)
+        ..fillRange(exported, exported * 2, 1);
+
+      final levels = _ring.visualizerFor(previewed).levels;
+      final exportLevels = _ring
+          .visualizerFor(previewed.sublist(0, exported))
+          .levels;
+
+      expect(levels.sublist(0, exportLevels.length), exportLevels);
+    });
+
     test('takes another color when given one', () {
       const data = AudioVisualizerLayerData(style: AudioVisualizerStyle.wave);
       final faded = VineTheme.whiteText.withValues(alpha: 0.5);

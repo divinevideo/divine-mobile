@@ -4,6 +4,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 
@@ -74,6 +75,18 @@ void main() {
       expect(
         EffectSoundLevels.of(energies),
         isNot(same(EffectSoundLevels.of(bass([1, 1])))),
+      );
+    });
+
+    test("are the export's before where it stops, also when the preview reads "
+        'louder sound past it', () {
+      final exported = audioBandRowsUntil(VideoEditorConstants.maxDuration);
+      final quiet = [for (var row = 0; row < exported; row++) 0.1];
+      final previewed = EffectSoundLevels.of(bass([...quiet, 1, 1, 1]));
+
+      expect(
+        previewed.levelsOf(EffectSoundBand.bass).sublist(0, exported),
+        EffectSoundLevels.of(bass(quiet)).levelsOf(EffectSoundBand.bass),
       );
     });
 
