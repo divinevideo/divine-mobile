@@ -164,8 +164,8 @@ class _VideoEditorSettingsTransitionState
 ///
 /// While [hidden], the [child] stays built, but neither paints, takes part in
 /// semantics nor runs its tickers. While not [interactive], it takes no
-/// touches and is left out of semantics, so a screen reader only finds the
-/// side the switch is heading to.
+/// touches and no focus and is left out of semantics, so a keyboard or a
+/// screen reader only finds the side the switch is heading to.
 ///
 /// The widgets around the [child] stay the same whatever the values, so the
 /// [child] keeps its state all the way.
@@ -197,22 +197,26 @@ class _Layer extends StatelessWidget {
         enabled: !hidden,
         child: IgnorePointer(
           ignoring: !interactive,
-          child: ExcludeSemantics(
+          // A hidden side could still take the keyboard focus otherwise.
+          child: ExcludeFocus(
             excluding: !interactive,
-            child: FractionalTranslation(
-              translation: Offset(slide, 0),
-              child: Transform.scale(
-                scale: scale,
-                child: Opacity(
-                  opacity: opacity,
-                  child: ImageFiltered(
-                    enabled: blur > 0.05,
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: blur,
-                      sigmaY: blur,
-                      tileMode: .decal,
+            child: ExcludeSemantics(
+              excluding: !interactive,
+              child: FractionalTranslation(
+                translation: Offset(slide, 0),
+                child: Transform.scale(
+                  scale: scale,
+                  child: Opacity(
+                    opacity: opacity,
+                    child: ImageFiltered(
+                      enabled: blur > 0.05,
+                      imageFilter: ui.ImageFilter.blur(
+                        sigmaX: blur,
+                        sigmaY: blur,
+                        tileMode: .decal,
+                      ),
+                      child: child,
                     ),
-                    child: child,
                   ),
                 ),
               ),

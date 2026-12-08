@@ -8,16 +8,24 @@ import 'package:openvine/widgets/video_editor/video_editor_settings_transition.d
 void main() {
   group(VideoEditorSettingsTransition, () {
     late ScrollController pickerController;
+    late FocusNode pickerFocus;
+    late FocusNode settingsFocus;
     late int pickerTaps;
     late bool? pickerTickersEnabled;
 
     setUp(() {
       pickerController = ScrollController();
+      pickerFocus = FocusNode();
+      settingsFocus = FocusNode();
       pickerTaps = 0;
       pickerTickersEnabled = null;
     });
 
-    tearDown(() => pickerController.dispose());
+    tearDown(() {
+      pickerController.dispose();
+      pickerFocus.dispose();
+      settingsFocus.dispose();
+    });
 
     Widget buildWidget({
       required bool showsSettings,
@@ -35,21 +43,27 @@ void main() {
                 return GestureDetector(
                   behavior: .opaque,
                   onTap: () => pickerTaps++,
-                  child: ListView(
-                    controller: pickerController,
-                    children: [
-                      for (var i = 0; i < 50; i++)
-                        SizedBox(height: 50, child: Text('Item $i')),
-                    ],
+                  child: Focus(
+                    focusNode: pickerFocus,
+                    child: ListView(
+                      controller: pickerController,
+                      children: [
+                        for (var i = 0; i < 50; i++)
+                          SizedBox(height: 50, child: Text('Item $i')),
+                      ],
+                    ),
                   ),
                 );
               },
             ),
-            settings: const Column(
-              children: [
-                VideoEditorSettingsEntrance(order: 0, child: Text('Header')),
-                VideoEditorSettingsEntrance(order: 3, child: Text('Card')),
-              ],
+            settings: Focus(
+              focusNode: settingsFocus,
+              child: const Column(
+                children: [
+                  VideoEditorSettingsEntrance(order: 0, child: Text('Header')),
+                  VideoEditorSettingsEntrance(order: 3, child: Text('Card')),
+                ],
+              ),
             ),
           ),
         ),
@@ -134,6 +148,30 @@ void main() {
         await tester.tap(find.text('Item 2'), warnIfMissed: false);
 
         expect(pickerTaps, 1);
+      });
+
+      testWidgets('keeps the keyboard focus to the side the switch is heading '
+          'to', (tester) async {
+        await tester.pumpWidget(buildWidget(showsSettings: false));
+        pickerFocus.requestFocus();
+        await tester.pump();
+        expect(pickerFocus.hasFocus, isTrue);
+
+        await tester.pumpWidget(buildWidget(showsSettings: true));
+        await tester.pump();
+        expect(pickerFocus.hasFocus, isFalse);
+
+        await tester.pumpAndSettle();
+        pickerFocus.requestFocus();
+        settingsFocus.requestFocus();
+        await tester.pump();
+        expect(pickerFocus.canRequestFocus, isFalse);
+        expect(settingsFocus.hasFocus, isTrue);
+
+        await tester.pumpWidget(buildWidget(showsSettings: false));
+        await tester.pump();
+        expect(settingsFocus.hasFocus, isFalse);
+        expect(pickerFocus.canRequestFocus, isTrue);
       });
 
       testWidgets('starts the motion from the picker however long the frame '
