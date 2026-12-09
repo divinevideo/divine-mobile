@@ -1,6 +1,7 @@
 // ABOUTME: Tests for the voice-message audio a DmVideoStore keeps: one fetch
 // ABOUTME: per message, named for its container, deleted as its videos are.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_store.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 final String _owner = 'e' * 64;
 final Uint8List _audio = Uint8List.fromList(List<int>.generate(64, (i) => i));
@@ -46,6 +48,114 @@ final class _WriteLog extends IOOverrides {
     return super.createFile(path);
   }
 }
+
+/// A folder that is there and can be written to, but cannot be listed, as
+/// when the process has too many files open.
+class _UnlistableDirectory implements Directory {
+  _UnlistableDirectory(this._real);
+
+  final Directory _real;
+
+  @override
+  String get path => _real.path;
+
+  @override
+  Uri get uri => _real.uri;
+
+  @override
+  bool existsSync() => _real.existsSync();
+
+  @override
+  Future<Directory> create({bool recursive = false}) =>
+      _real.create(recursive: recursive);
+
+  @override
+  Stream<FileSystemEntity> list({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => _real.list(recursive: recursive, followLinks: followLinks);
+
+  @override
+  List<FileSystemEntity> listSync({
+    bool recursive = false,
+    bool followLinks = true,
+  }) => throw FileSystemException(
+    'Directory listing failed',
+    path,
+    const OSError('Too many open files', 24),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Makes the one folder whose path ends in [suffix] unlistable.
+final class _UnlistableFolder extends IOOverrides {
+  _UnlistableFolder(this.suffix);
+
+  final String suffix;
+
+  @override
+  Directory createDirectory(String path) {
+    final real = super.createDirectory(path);
+    return path.endsWith(suffix) ? _UnlistableDirectory(real) : real;
+  }
+}
+
+/// A file whose writes fail as on a full disk.
+class _FullDiskFile implements File {
+  _FullDiskFile(this._real);
+
+  final File _real;
+
+  @override
+  String get path => _real.path;
+
+  @override
+  Directory get parent => _real.parent;
+
+  @override
+  Uri get uri => _real.uri;
+
+  @override
+  bool existsSync() => _real.existsSync();
+
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) => throw FileSystemException(
+    'writeFrom failed',
+    path,
+    const OSError('No space left on device', 28),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Fills the disk for the file being written under a name that holds
+/// [nameHolds], and for no other.
+final class _FullDiskFor extends IOOverrides {
+  _FullDiskFor(this.nameHolds);
+
+  final String nameHolds;
+
+  @override
+  File createFile(String path) {
+    final real = super.createFile(path);
+    return path.endsWith('.part') && path.contains(nameHolds)
+        ? _FullDiskFile(real)
+        : real;
+  }
+}
+
+/// Everything logged since the last clear, error text included.
+List<String> _loggedLines() => [
+  for (final entry in LogCaptureService().getRecentLogs())
+    '${entry.message} ${entry.error}',
+];
 
 void main() {
   group(DmVideoStore, () {
@@ -235,6 +345,123 @@ void main() {
         final audio = await createStore().audioFor(message);
 
         expect(audio.path, equals('${ownerDir().path}/${message.id}.m4a'));
+      });
+
+      test('fetches once for callers asking at once, and each holds the '
+          'audio', () async {
+        final store = createStore();
+        final message = _voiceMessage();
+        final fetched = Completer<DmPlayableAudio>();
+        fetch = (_) => fetched.future;
+
+        final first = store.audioFor(message);
+        final second = store.audioFor(message);
+        fetched.complete((bytes: _audio, fileExtension: 'm4a'));
+        final audio = await first;
+
+        expect(fetches, equals(1));
+        expect((await second).path, equals(audio.path));
+        keptOverAMonthAgo(audio);
+        store.releaseAudio(audio);
+        expect(audio.existsSync(), isTrue);
+        store.releaseAudio(audio);
+        expect(keptFiles(), isEmpty);
+      });
+
+      test('fails every caller asking at once when their one fetch fails, '
+          'and holds the audio once for the next', () async {
+        final store = createStore();
+        final message = _voiceMessage();
+        final fetched = Completer<DmPlayableAudio>();
+        final asked = Completer<void>();
+        fetch = (_) {
+          asked.complete();
+          return fetched.future;
+        };
+        final first = store.audioFor(message);
+        final second = store.audioFor(message);
+        final bothFail = Future.wait([
+          expectLater(first, throwsA(isA<DmVideoUnavailableException>())),
+          expectLater(second, throwsA(isA<DmVideoUnavailableException>())),
+        ]);
+        await asked.future;
+        fetched.completeError(
+          const DmVideoUnavailableException(
+            'the server did not answer',
+            mayPass: true,
+          ),
+        );
+        await bothFail;
+        expect(fetches, equals(1));
+        expect(keptFiles(), isEmpty);
+        fetch = (_) async => (bytes: _audio, fileExtension: 'm4a');
+
+        final audio = await store.audioFor(message);
+
+        expect(fetches, equals(2));
+        // Held once: letting go of it once is enough for its age to count.
+        keptOverAMonthAgo(audio);
+        store.releaseAudio(audio);
+        expect(keptFiles(), isEmpty);
+      });
+
+      test('holds the audio once for each call in turn', () async {
+        final store = createStore();
+        final message = _voiceMessage();
+        final first = await store.audioFor(message);
+        store.releaseAudio(first);
+
+        final second = await store.audioFor(message);
+
+        expect(fetches, equals(1));
+        expect(second.path, equals(first.path));
+        keptOverAMonthAgo(second);
+        store.releaseAudio(second);
+        expect(keptFiles(), isEmpty);
+      });
+
+      test('keeps nothing of audio that cannot be written, not the record '
+          'of it either, and names no file', () async {
+        final store = createStore();
+
+        Object? error;
+        await IOOverrides.runWithIOOverrides(() async {
+          try {
+            await store.audioFor(_voiceMessage());
+          } on DmVideoUnavailableException catch (caught) {
+            error = caught;
+          }
+        }, _FullDiskFor('.m4a.'));
+
+        expect(
+          error,
+          isA<DmVideoUnavailableException>().having(
+            (error) => error.mayPass,
+            'mayPass',
+            isTrue,
+          ),
+        );
+        expect('$error', isNot(contains(root.path)));
+        expect(keptFiles(), isEmpty);
+      });
+
+      test('fetches the audio, and says why, when its folder cannot be '
+          'listed', () async {
+        await LogCaptureService().clearAllLogs();
+
+        final audio = await IOOverrides.runWithIOOverrides(
+          () => createStore().audioFor(_voiceMessage()),
+          _UnlistableFolder(_owner),
+        );
+
+        expect(fetches, equals(1));
+        expect(audio.readAsBytesSync(), equals(_audio));
+        final lines = _loggedLines().where(
+          (line) => line.contains('kept voice-message audio'),
+        );
+        expect(lines, hasLength(1));
+        expect(lines.single, contains('Too many open files'));
+        expect(lines.single, isNot(contains(root.path)));
       });
 
       test('refuses when it was given no way to fetch audio', () async {

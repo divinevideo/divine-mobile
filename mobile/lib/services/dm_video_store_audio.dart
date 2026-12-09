@@ -22,9 +22,9 @@ extension DmVideoStoreAudio on DmVideoStore {
 
   /// [message]'s decrypted audio, fetched the first time and kept after that
   /// under the extension its fetch names: a player reads the container from
-  /// the file's name.
+  /// the file's name. Callers asking at once share one fetch.
   ///
-  /// The caller holds the audio until it lets go with [releaseAudio]:
+  /// Each caller holds the audio until it lets go with [releaseAudio]:
   /// meanwhile it is not deleted for its age or the cap, though it still goes
   /// when its message does. A copy kept past [DmVideoStore.maxAge] that
   /// nothing uses is fetched again rather than handed out.
@@ -32,29 +32,59 @@ extension DmVideoStoreAudio on DmVideoStore {
   /// Throws whatever the fetcher throws, a [DmVideoGoneException] when the
   /// message was retracted or removed with its conversation, or a
   /// [DmVideoUnavailableException] when the store was given no fetcher or the
-  /// audio cannot be stored, naming the cause but not the file. Nothing is
-  /// kept on a failure.
-  Future<File> audioFor(DmMessage message) async {
+  /// audio cannot be stored, naming the cause but not the file. Audio that
+  /// could not be stored is not kept.
+  Future<File> audioFor(DmMessage message) {
     final fetch = _fetchAudio;
     if (fetch == null) {
-      throw const DmVideoUnavailableException('no audio fetcher was given');
+      return Future.error(
+        const DmVideoUnavailableException('no audio fetcher was given'),
+        StackTrace.current,
+      );
     }
-    final dir = await _ownerDirectory();
+    final id = message.id;
+    _videoCallers.update(id, (count) => count + 1, ifAbsent: () => 1);
+    // A message is a video or audio, never both, so the two share the map of
+    // fetches under way.
+    return _videosInFlight[id] ??= _heldAudioFor(message, fetch);
+  }
+
+  /// [message]'s audio, held once for every caller that asked for it while
+  /// this ran.
+  Future<File> _heldAudioFor(DmMessage message, DmAudioFetcher fetch) async {
+    final id = message.id;
     final leased = <File>[];
+    Directory? dir;
     try {
+      // Nothing above this await throws, so what follows a failure below
+      // never runs before [audioFor] has put this future on the map.
+      dir = await _ownerDirectory();
       final audio = await _obtainAudio(message, fetch, dir, leased);
-      _holds.update(audio.path, (count) => count + 1, ifAbsent: () => 1);
+      // Counted and taken off the map together, with nothing awaited between:
+      // a caller that asks after this starts a turn of its own.
+      final callers = _videoCallers.remove(id) ?? 1;
+      _videosInFlight.removeWhere((key, _) => key == id);
+      _holds.update(
+        audio.path,
+        (count) => count + callers,
+        ifAbsent: () => callers,
+      );
       return audio;
     } on Object {
+      _videoCallers.remove(id);
+      _videosInFlight.removeWhere((key, _) => key == id);
       _releaseAll(leased);
       // A record written for audio that never landed describes nothing.
       try {
-        _deleteOrphanedSatellites(dir, {
-          for (final path in _leases.keys)
-            DmVideoStore._messageIdOf(File(path)),
-        });
+        if (dir != null) {
+          _deleteOrphanedSatellites(dir, {
+            for (final path in _leases.keys)
+              DmVideoStore._messageIdOf(File(path)),
+          });
+        }
       } on FileSystemException {
-        // No folder to list: the next prune deletes what is left.
+        // The folder cannot be listed: the next prune deletes what is left,
+        // and logs why if it cannot either. What failed above is rethrown.
       }
       rethrow;
     } finally {
@@ -128,8 +158,17 @@ extension DmVideoStoreAudio on DmVideoStore {
     final List<File> files;
     try {
       files = dir.listSync().whereType<File>().toList();
-    } on FileSystemException {
-      // Nothing was kept yet, or the folder cannot be read: fetched instead.
+    } on PathNotFoundException {
+      // Nothing was ever kept for the account: there is nothing to find.
+      return null;
+    } on FileSystemException catch (error) {
+      // Fetched instead, which a log has to be able to explain.
+      Log.warning(
+        'Could not list kept voice-message audio, so it is fetched again: '
+        '${dmVideoFileErrorCause(error)}',
+        name: DmVideoStore._logName,
+        category: LogCategory.video,
+      );
       return null;
     }
     for (final file in files) {
