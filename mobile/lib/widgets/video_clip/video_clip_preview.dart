@@ -340,7 +340,7 @@ class _ClipHero extends StatelessWidget {
           fit: BoxFit.cover,
           cacheHeight: cacheHeight,
           excludeFromSemantics: true,
-          placeholder: const VideoClipThumbnailPlaceholder(),
+          placeholder: VideoClipThumbnailPlaceholder(seed: clip.id),
         ),
       ),
       child: child,
