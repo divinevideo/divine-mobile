@@ -137,8 +137,11 @@ List<int> _element(List<int> id, List<int> body) {
 }
 
 /// A WebM file of one Opus packet in a block group that discards
-/// [paddingNanoseconds] of it.
-Uint8List _webmDiscarding(int paddingNanoseconds) {
+/// [paddingNanoseconds] of it, after [before], more of its cluster.
+Uint8List _webmDiscarding(
+  int paddingNanoseconds, {
+  List<int> before = const [],
+}) {
   // A 20 ms packet, and before it the track number, its time and no flags.
   final block = [0x81, 0, 0, 0, 0x08, 1, 2, 3];
   final padding = (ByteData(
@@ -160,6 +163,7 @@ Uint8List _webmDiscarding(int paddingNanoseconds) {
       ),
     ),
     ...[0x1F, 0x43, 0xB6, 0x75, 0xFF],
+    ...before,
     ..._element(
       [0xA0],
       [
@@ -300,6 +304,22 @@ void main() {
       expect(caf.framesPerPacket, equals(960));
       expect(caf.validFrames, equals(960 - 240));
       expect(caf.remainderFrames, equals(240));
+    });
+
+    test('takes only the blocks of the Opus track from a WebM file', () {
+      final caf = _Caf(
+        dmOpusToCaf(
+          _webmDiscarding(
+            0,
+            // A block of a second track: its number, time, flags, a frame.
+            before: _element([0xA3], [0x82, 0, 0, 0, 9, 9, 9]),
+          ),
+          DmAudioContainer.webmOpus,
+        )!,
+      );
+
+      expect(caf.packets, equals(1));
+      expect(caf.audio, equals([0x08, 1, 2, 3]));
     });
 
     test('keeps the whole audio when what a WebM block says to discard is '
