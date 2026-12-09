@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -101,7 +102,10 @@ class DmVideoPlayView extends StatelessWidget {
     final status = context.select(
       (DmVideoPlaybackCubit cubit) => cubit.state.status,
     );
-    final isCreatorRecap = context.read<DmVideoPlaybackCubit>().isCreatorRecap;
+    // The Linux share sheet cannot accept files.
+    final canShareRecap =
+        defaultTargetPlatform != TargetPlatform.linux &&
+        context.read<DmVideoPlaybackCubit>().isCreatorRecap;
     return BlocListener<DmVideoPlaybackCubit, DmVideoPlaybackState>(
       listenWhen: (previous, current) =>
           previous.saveStatus != current.saveStatus,
@@ -112,7 +116,7 @@ class DmVideoPlayView extends StatelessWidget {
           backgroundColor: VineTheme.transparent,
           foregroundColor: VineTheme.whiteText,
           actions: [
-            if (status == DmVideoPlaybackStatus.ready && isCreatorRecap)
+            if (status == DmVideoPlaybackStatus.ready && canShareRecap)
               const _ShareRecapButton(),
             if (status == DmVideoPlaybackStatus.ready)
               _SaveButton(canAddToClips: canAddToClips),

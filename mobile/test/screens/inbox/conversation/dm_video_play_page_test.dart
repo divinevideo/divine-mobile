@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -667,6 +669,35 @@ void main() {
         }
         expect(sharedPaths.map(path.basename).toSet(), hasLength(2));
       });
+
+      testWidgets(
+        'keeps save available when Linux cannot share a recap file',
+        (tester) async {
+          final recap = _videoMessage(sender: kHqPubkeyHex, isRecap: true);
+          stubKeptVideo(() async => expectedClipPath());
+          installMockDivineVideoPlayer();
+          await tester.pumpWidget(host(message: recap));
+          await tester.pumpAndSettle();
+
+          expect(find.bySemanticsLabel(l10n.shareVideoLabel), findsOneWidget);
+
+          // Keep the initialized test player while rebuilding the toolbar for
+          // Linux. The Linux video backend needs native libraries.
+          debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+          try {
+            tester.element(find.byType(DmVideoPlayView)).markNeedsBuild();
+            await tester.pump();
+
+            expect(
+              find.bySemanticsLabel(l10n.shareSheetSaveVideo),
+              findsOneWidget,
+            );
+            expect(find.bySemanticsLabel(l10n.shareVideoLabel), findsNothing);
+          } finally {
+            debugDefaultTargetPlatformOverride = null;
+          }
+        },
+      );
 
       testWidgets(
         'does not offer sharing for a recap tag from another sender',

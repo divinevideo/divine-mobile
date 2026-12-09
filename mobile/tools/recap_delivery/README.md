@@ -5,7 +5,8 @@ for the recipient, uploads the ciphertext to `media.divine.video`, and sends
 a NIP-17 video attachment from Divine HQ. Once an inbox relay acknowledges
 the message, the tool requests the standard private DM push. Tapping that
 push takes the creator to the message in Divine. The native DM player plays
-the full file and lets the creator share the decrypted MP4.
+the full file and lets the creator share the decrypted MP4 on platforms with
+file sharing. On Linux, use Save Video to export the MP4 to Downloads.
 
 The approved generation job supplies a delivery manifest. Bind the MP4's hash
 to its creator at render time. Fill the relay lists from verified NIP-17 inbox
