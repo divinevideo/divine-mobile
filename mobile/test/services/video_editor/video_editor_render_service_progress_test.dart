@@ -3,15 +3,18 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
@@ -19,6 +22,12 @@ import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show
+        CompleteParameters,
+        ExportedLayer,
+        WidgetLayer,
+        WidgetLayerExportConfigs;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 import '../../mocks/mock_path_provider_platform.dart';
@@ -772,6 +781,75 @@ void main() {
         expect(unmarked.hasBakedFlashingEffects, isFalse);
       },
     );
+  });
+
+  group('final render detached video warnings', () {
+    late ProVideoEditor original;
+    late _ProgressProVideoEditor editor;
+    setUp(() {
+      original = ProVideoEditor.instance;
+      editor = _ProgressProVideoEditor();
+      ProVideoEditor.instance = editor;
+      NativeProofModeService.proofFileOverride = (
+        videoFile, {
+        required enableAdvancedCawgEmbedding,
+        creatorBindingAssertion,
+        cawgIdentityAssertion,
+        verifiedIdentityBundle,
+        clips,
+        editorStateHistory,
+        derivedFrom,
+      }) async => const model.NativeProofData(videoHash: 'proof');
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '${Directory.systemTemp.path}/detached-render.mp4';
+    });
+    tearDown(() async {
+      VideoEditorRenderService.renderVideoOverride = null;
+      NativeProofModeService.proofFileOverride = null;
+      await editor.dispose();
+      ProVideoEditor.instance = original;
+    });
+    for (final marked in [true, false]) {
+      test(
+        'propagates detached video mark $marked to the final output',
+        () async {
+          final meta = DetachedClipLayerData(
+            clip: _createClip(1).copyWith(hasBakedFlashingEffects: marked),
+            layerId: 'detached-1',
+          ).toMeta();
+          final parameters = CompleteParameters.fromMap(const {}).copyWith(
+            bodySize: const Size(100, 200),
+            capturedLayers: [
+              ExportedLayer(
+                layer: WidgetLayer(
+                  widget: const SizedBox.shrink(),
+                  meta: meta,
+                  exportConfigs: WidgetLayerExportConfigs(
+                    id: 'detached-1',
+                    meta: meta,
+                  ),
+                ),
+                bytes: Uint8List(0),
+                logicalSize: const Size(10, 10),
+              ),
+            ],
+          );
+          final (result, _) = await VideoEditorRenderService.renderVideoToClip(
+            clips: [_createClip(0)],
+            editorStateHistory: const {},
+            parameters: parameters,
+            taskId: 'detached-final-$marked',
+          );
+          expect(result.hasBakedFlashingEffects, marked);
+        },
+      );
+    }
   });
 
   group('VideoEditorRenderService limitClipDuration', () {

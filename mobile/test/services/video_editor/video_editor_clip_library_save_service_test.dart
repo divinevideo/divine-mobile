@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio, ClipSourceCredit;
@@ -13,7 +14,9 @@ import 'package:models/models.dart'
     show AudioEvent, EqualizerSettings, NativeProofData;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
@@ -24,6 +27,7 @@ import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
 import 'package:openvine/services/video_editor/video_editor_clip_library_save_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_image_editor/pro_image_editor.dart'
@@ -61,6 +65,34 @@ DivineVideoClip _createClip({
     volume: volume,
     thumbnailPath: thumbnailPath,
   );
+}
+
+ExportedLayer _detachedLayer({required bool marked}) {
+  final meta = DetachedClipLayerData(
+    clip: _createClip(id: 'layer').copyWith(hasBakedFlashingEffects: marked),
+    layerId: 'layer-1',
+  ).toMeta();
+  return ExportedLayer(
+    layer: WidgetLayer(
+      widget: const SizedBox.shrink(),
+      meta: meta,
+      exportConfigs: WidgetLayerExportConfigs(id: 'layer-1', meta: meta),
+    ),
+    bytes: Uint8List(0),
+    logicalSize: const Size(10, 10),
+  );
+}
+
+class _FixedDraftRenderParametersService extends DraftRenderParametersService {
+  _FixedDraftRenderParametersService({
+    required super.rasterizer,
+    required this.parameters,
+  });
+  final CompleteParameters parameters;
+
+  @override
+  Future<CompleteParameters?> buildForDraft(DivineVideoDraft draft) async =>
+      parameters;
 }
 
 void main() {
@@ -583,6 +615,50 @@ void main() {
       expect(result!.hasBakedFlashingEffects, isFalse);
     });
 
+    for (final (baseMarked, layerMarked, expected) in [
+      (false, true, true),
+      (true, false, true),
+      (false, false, false),
+    ]) {
+      test('library save keeps baked marks from base $baseMarked and '
+          'detached video $layerMarked', () async {
+        VideoEditorRenderService.renderVideoOverride = ({
+          required clips,
+          required usePersistentStorage,
+          aspectRatio,
+          parameters,
+          taskId,
+          maxOutputDuration,
+        }) async => '/documents/flattened.mp4';
+        final saved =
+            await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
+              clip: _createClip().copyWith(hasBakedFlashingEffects: baseMarked),
+              renderId: 'save-detached',
+              overlays: EditorOverlaySnapshot(
+                bodySize: const Size(100, 200),
+                capturedLayers: [_detachedLayer(marked: layerMarked)],
+              ),
+            );
+        expect(saved!.hasBakedFlashingEffects, expected);
+        final draft = DivineVideoDraft.create(
+          clips: [saved],
+          title: '',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'video',
+          finalRenderedClip: saved,
+        );
+        final failedCheck = FlashCheckService(
+          readFrames: (_) => Stream.error(PlatformException(code: 'DECODE')),
+        );
+        final unmeasured = await failedCheck.measureDraft(draft);
+        expect(
+          unmeasured.requiredContentWarnings,
+          expected ? {ContentLabel.flashingLights} : isEmpty,
+        );
+      });
+    }
+
     test('bakes the echo trail over the clip', () async {
       CompleteParameters? forwardedParameters;
       VideoEditorRenderService.renderVideoOverride =
@@ -866,6 +942,25 @@ void main() {
         ]);
         expect(result.clip.hasBakedFlashingEffects, isTrue);
       });
+
+      for (final marked in [true, false]) {
+        test('draft conversion retains detached video mark $marked', () async {
+          final parameters = CompleteParameters.fromMap(const {}).copyWith(
+            capturedLayers: [_detachedLayer(marked: marked)],
+            bodySize: const Size(100, 200),
+          );
+          final result =
+              await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+                draft: draft(clips: [_createClip()]),
+                renderParameters: _FixedDraftRenderParametersService(
+                  rasterizer: rasterizer,
+                  parameters: parameters,
+                ),
+                renderId: 'convert-detached',
+              );
+          expect(result.clip.hasBakedFlashingEffects, marked);
+        });
+      }
 
       test('marks a draft under a blast such as plasma', () async {
         final result =

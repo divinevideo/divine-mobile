@@ -636,6 +636,15 @@ class DetachedClipLayerData {
     return isDetachedClipMeta(own) ? own : null;
   }
 
+  /// The detached video that [layer] composites into a render, or `null`
+  /// when it is an ordinary layer or has no readable video. Keep metadata
+  /// consumers on the same classification as the composition pass: a still
+  /// used as a rescued poster does not contribute flashing video frames.
+  static DetachedClipLayerData? videoOf(Layer layer, String documentsPath) {
+    final data = fromMeta(metaOf(layer), documentsPath);
+    return data?.clip.video == null ? null : data;
+  }
+
   /// Every file owned by a detached clip anywhere in serialized editor state.
   ///
   /// The whole history is walked, not only its active position: undo and redo

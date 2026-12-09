@@ -49,6 +49,7 @@ import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/baked_flashing_effects.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:path/path.dart' as path;
@@ -380,8 +381,10 @@ class VideoEditorRenderService {
         targetAspectRatio: renderClips.first.targetAspectRatio,
         thumbnailPath: cover?.path ?? renderClips.first.thumbnailPath,
         thumbnailTimestamp: cover?.timestamp,
-        hasBakedFlashingEffects: renderClips.any(
-          (clip) => clip.hasBakedFlashingEffects,
+        hasBakedFlashingEffects: hasBakedFlashingEffects(
+          clips: renderClips,
+          layers:
+              parameters?.capturedLayers.map((item) => item.layer) ?? const [],
         ),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],

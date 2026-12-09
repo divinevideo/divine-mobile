@@ -17,6 +17,7 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
 import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/baked_flashing_effects.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
@@ -122,7 +123,12 @@ class VideoEditorClipLibrarySaveService {
       thumbnailTimestamp: thumbnail?.timestamp,
       lensMetadata: clip.lensMetadata,
       hasBakedFlashingEffects:
-          clip.hasBakedFlashingEffects ||
+          hasBakedFlashingEffects(
+            clips: [clip],
+            layers:
+                parameters?.capturedLayers.map((item) => item.layer) ??
+                const [],
+          ) ||
           (overlays?.hasFlashingEffects ?? false),
       // A flatten re-renders the same logical clip, so every imported-source
       // credit carries over unchanged — a merged clip keeps all of them, since
@@ -212,7 +218,12 @@ class VideoEditorClipLibrarySaveService {
       sourceCredits: DivineVideoClip.combinedSourceCredits(draft.clips),
       hasBakedFlashingEffects:
           _hasFlashingEffects(parameters) ||
-          draft.clips.any((clip) => clip.hasBakedFlashingEffects),
+          hasBakedFlashingEffects(
+            clips: draft.clips,
+            layers:
+                parameters?.capturedLayers.map((item) => item.layer) ??
+                const [],
+          ),
       // Its hash lets an offline conversion be signed later, as a flattened
       // clip is.
       proofManifestJson: proofJson,
