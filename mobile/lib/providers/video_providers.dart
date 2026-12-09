@@ -50,6 +50,7 @@ import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
+import 'package:openvine/services/dm_audio_fetcher.dart';
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
@@ -619,9 +620,11 @@ final dmVideoStoreProvider = Provider<DmVideoStore?>((ref) {
   final owner = ref.watch(currentAccountIdProvider);
   if (owner == null || owner.isEmpty) return null;
   final db = ref.watch(databaseProvider);
+  final decryptor = ref.watch(dmVideoDecryptorProvider);
   final store = DmVideoStore(
     ownerPubkey: owner,
-    fetchVideo: ref.watch(dmVideoDecryptorProvider).decrypt,
+    fetchVideo: decryptor.decrypt,
+    fetchAudio: dmAudioFetcherFor(decryptor),
     isMessageGone: dmVideoMessageGone(db, owner),
     isConversationRemoved: dmVideoConversationRemoved(db, owner),
     findMessageLocation: (messageId) async {
