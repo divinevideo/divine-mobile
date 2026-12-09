@@ -32,6 +32,34 @@ HomeFeedResult _page(
 void main() {
   group('StarterClassicsFeedMixer', () {
     test(
+      'shares a pending starter read and order across concurrent preparations',
+      () async {
+        final starters = [_video(501), _video(502), _video(503)];
+        final response = Completer<List<VideoEvent>>();
+        var reads = 0;
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () {
+            reads++;
+            return response.future;
+          },
+          isWatched: (_) => false,
+          random: Random(11),
+        );
+
+        final first = mixer.decorate(_page([1]));
+        final second = mixer.decorate(_page([2]));
+        response.complete(starters);
+        final [firstPage, secondPage] = await Future.wait([first, second]);
+
+        final shuffled = List<VideoEvent>.of(starters)..shuffle(Random(11));
+        expect(firstPage.videos, [...shuffled, _video(1)]);
+        expect(secondPage.videos, [...shuffled, _video(2)]);
+        expect(reads, 1);
+      },
+    );
+
+    test(
       'shuffles starter classics first and mixes tutorials only after them',
       () async {
         final starters = [for (var i = 1; i <= 6; i++) _video(500 + i)];
