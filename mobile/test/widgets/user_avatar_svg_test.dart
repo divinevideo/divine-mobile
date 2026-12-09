@@ -6,6 +6,8 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
@@ -98,6 +100,7 @@ void main() {
   Widget buildAvatar({
     String? imageUrl,
     AvatarSvgRepository? avatarSvgRepository,
+    Widget? loadingContent,
   }) {
     return MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
@@ -107,6 +110,7 @@ void main() {
           imageUrl: imageUrl,
           name: 'Test User',
           avatarSvgRepository: avatarSvgRepository,
+          loadingContent: loadingContent,
         ),
       ),
     );
@@ -116,9 +120,14 @@ void main() {
     WidgetTester tester, {
     required String imageUrl,
     required AvatarSvgRepository repository,
+    Widget? loadingContent,
   }) async {
     await tester.pumpWidget(
-      buildAvatar(imageUrl: imageUrl, avatarSvgRepository: repository),
+      buildAvatar(
+        imageUrl: imageUrl,
+        avatarSvgRepository: repository,
+        loadingContent: loadingContent,
+      ),
     );
     await tester.pump();
   }
@@ -171,6 +180,113 @@ void main() {
   });
 
   group('UserAvatar rendering', () {
+    for (final injectRepository in [true, false]) {
+      final repositorySource = injectRepository ? 'injected' : 'provided';
+      group('$repositorySource SVG repository', () {
+        for (final succeeds in [true, false]) {
+          testWidgets(
+            'shows loadingContent until the SVG ${succeeds ? 'loads' : 'is rejected'}',
+            (tester) async {
+              final response = Completer<http.Response>();
+              final client = MockClient((_) => response.future);
+              addTearDown(client.close);
+              final repository = HttpAvatarSvgRepository(client: client);
+              const loadingKey = Key('avatar-loading');
+              const imageUrl = 'https://divine.video/pending-avatar.svg';
+              late final Future<Uint8List?> fetch;
+              // Start the body stream outside the widget's fake async zone.
+              await tester.runAsync(() async {
+                fetch = repository.load(imageUrl);
+              });
+              final avatar = buildAvatar(
+                imageUrl: imageUrl,
+                avatarSvgRepository: injectRepository ? repository : null,
+                loadingContent: const SizedBox(key: loadingKey),
+              );
+
+              await tester.pumpWidget(
+                injectRepository
+                    ? avatar
+                    : ProviderScope(
+                        overrides: [
+                          avatarSvgRepositoryProvider.overrideWithValue(
+                            repository,
+                          ),
+                        ],
+                        child: avatar,
+                      ),
+              );
+              await tester.pump();
+
+              expect(find.byKey(loadingKey), findsOneWidget);
+              expect(
+                tester.getSize(find.byKey(loadingKey)),
+                const Size(44, 44),
+              );
+              expect(gradientPlaceholderFinder(), findsNothing);
+              expect(find.byType(SvgPicture), findsNothing);
+
+              await tester.runAsync(() async {
+                response.complete(
+                  http.Response.bytes(
+                    validSvgBytes,
+                    succeeds ? 200 : 503,
+                    headers: {'content-type': 'image/svg+xml'},
+                  ),
+                );
+                await fetch;
+              });
+              await tester.pumpAndSettle();
+
+              expect(find.byKey(loadingKey), findsNothing);
+              expect(
+                find.byType(SvgPicture),
+                succeeds ? findsOneWidget : findsNothing,
+              );
+              expect(
+                gradientPlaceholderFinder(),
+                succeeds ? findsNothing : findsAtLeastNWidgets(1),
+              );
+              expect(tester.takeException(), isNull);
+            },
+          );
+        }
+      });
+    }
+
+    testWidgets(
+      'keeps the generated placeholder when loadingContent is absent',
+      (tester) async {
+        final response = Completer<http.Response>();
+        final client = MockClient((_) => response.future);
+        addTearDown(client.close);
+        final repository = HttpAvatarSvgRepository(client: client);
+        const imageUrl = 'https://divine.video/default-pending-avatar.svg';
+        late final Future<Uint8List?> fetch;
+        await tester.runAsync(() async {
+          fetch = repository.load(imageUrl);
+        });
+
+        await pumpAvatarWithSvgRepository(
+          tester,
+          imageUrl: imageUrl,
+          repository: repository,
+        );
+
+        expect(gradientPlaceholderFinder(), findsAtLeastNWidgets(1));
+        expect(find.byType(SvgPicture), findsNothing);
+
+        await tester.runAsync(() async {
+          response.complete(http.Response.bytes(validSvgBytes, 200));
+          await fetch;
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SvgPicture), findsOneWidget);
+        expect(gradientPlaceholderFinder(), findsNothing);
+      },
+    );
+
     testWidgets('skips SvgPicture for cached failed SVG avatar URLs', (
       tester,
     ) async {
@@ -264,21 +380,26 @@ void main() {
 
     testWidgets('SVG render failures are cached briefly', (tester) async {
       const failedUrl = 'https://divine.video/divine-logo.svg';
+      const loadingKey = Key('avatar-loading');
 
       await pumpAvatarWithSvgRepository(
         tester,
         imageUrl: failedUrl,
         repository: _FakeAvatarSvgRepository(validSvgBytes),
+        loadingContent: const SizedBox(key: loadingKey),
       );
       final svg = tester.widget<SvgPicture>(find.byType(SvgPicture));
 
-      svg.errorBuilder!(
+      final fallback = svg.errorBuilder!(
         tester.element(find.byType(SvgPicture)),
         Exception('HTTP 503'),
         StackTrace.current,
       );
 
       expect(AvatarFailureCache.instance.isFailed(failedUrl), isTrue);
+      await tester.pumpWidget(MaterialApp(home: fallback));
+      expect(find.byKey(loadingKey), findsNothing);
+      expect(gradientPlaceholderFinder(), findsAtLeastNWidgets(1));
     });
 
     testWidgets('caches malformed SVG errors from the real parser', (

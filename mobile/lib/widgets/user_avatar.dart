@@ -249,11 +249,13 @@ class UserAvatar extends StatelessWidget {
           imageUrl: imageUrl!,
           repository: repository,
           placeholderBuilder: _buildPlaceholder,
+          loadingContent: loadingContent,
         );
       }
       return _ProvidedAvatarSvgContent(
         imageUrl: imageUrl!,
         placeholderBuilder: _buildPlaceholder,
+        loadingContent: loadingContent,
       );
     }
 
@@ -307,10 +309,12 @@ class _ProvidedAvatarSvgContent extends ConsumerWidget {
   const _ProvidedAvatarSvgContent({
     required this.imageUrl,
     required this.placeholderBuilder,
+    this.loadingContent,
   });
 
   final String imageUrl;
   final Widget Function() placeholderBuilder;
+  final Widget? loadingContent;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -318,6 +322,7 @@ class _ProvidedAvatarSvgContent extends ConsumerWidget {
       imageUrl: imageUrl,
       repository: ref.watch(avatarSvgRepositoryProvider),
       placeholderBuilder: placeholderBuilder,
+      loadingContent: loadingContent,
     );
   }
 }
@@ -327,11 +332,13 @@ class _AvatarSvgContent extends StatelessWidget {
     required this.imageUrl,
     required this.repository,
     required this.placeholderBuilder,
+    this.loadingContent,
   });
 
   final String imageUrl;
   final AvatarSvgRepository repository;
   final Widget Function() placeholderBuilder;
+  final Widget? loadingContent;
 
   @override
   Widget build(BuildContext context) {
@@ -349,6 +356,11 @@ class _AvatarSvgContent extends StatelessWidget {
       },
       child: BlocBuilder<AvatarSvgCubit, AvatarSvgState>(
         builder: (context, state) {
+          if (state.status == AvatarSvgStatus.initial ||
+              state.status == AvatarSvgStatus.loading) {
+            return loadingContent ?? placeholderBuilder();
+          }
+
           final bytes = state.bytes;
           if (state.status != AvatarSvgStatus.ready || bytes == null) {
             return placeholderBuilder();
