@@ -35,6 +35,12 @@ and only appears when there are some. *Video cache* opens the size setting,
 *Fix problems* opens the library check, the removal of unclaimed recordings and
 Reset app data.
 
+Before the app opens, interrupted library-restore staging is removed without
+requiring a signed-in account. Cleanup only removes directories with the exact
+reserved UUID names created for a restore; saved clips and drafts, symbolic
+links, ordinary files and similarly named directories remain untouched. A
+storage error does not prevent the existing library from opening.
+
 ## Actions
 
 ### Clear cache

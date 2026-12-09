@@ -614,14 +614,39 @@ class LibraryBackupService {
   );
 
   /// Deletes staging directories a restore that was interrupted left behind.
-  Future<void> deleteStaleStaging() async {
+  Future<void> deleteStaleStaging() =>
+      deleteInterruptedStaging(documentsPath: documentsPath);
+
+  /// Removes interrupted restores before startup creates account containers.
+  ///
+  /// Does not need a signed-in account or a ready signer. Only the exact
+  /// reserved UUID names [newStagingPath] creates are disposable; similarly
+  /// named directories, ordinary files and symbolic links are kept. Call
+  /// before a restore can start, so an active job is never mistaken for debris.
+  static Future<void> deleteInterruptedStaging({
+    required String documentsPath,
+  }) async {
+    if (documentsPath.isEmpty) return;
     final documents = Directory(documentsPath);
-    if (!documents.existsSync()) return;
-    await for (final entity in documents.list()) {
-      if (entity is Directory &&
-          p.basename(entity.path).startsWith(stagingDirectoryPrefix)) {
-        await _deleteQuietly(entity);
+    final stagingName = RegExp(
+      '^${RegExp.escape(stagingDirectoryPrefix)}'
+      r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+    try {
+      if (!documents.existsSync()) return;
+      await for (final entity in documents.list(followLinks: false)) {
+        if (entity is Directory &&
+            stagingName.hasMatch(p.basename(entity.path))) {
+          await _deleteQuietly(entity);
+        }
       }
+    } on FileSystemException catch (error) {
+      // A storage failure must not prevent the app opening its existing library.
+      Log.warning(
+        'Could not inspect restore staging: ${error.osError?.errorCode}',
+        name: 'LibraryBackupService',
+        category: LogCategory.storage,
+      );
     }
   }
 
