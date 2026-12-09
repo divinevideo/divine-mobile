@@ -95,6 +95,11 @@ class DivineTextField extends StatelessWidget {
   final int? maxLength;
 
   /// Whether the text field is enabled.
+  ///
+  /// A disabled field is styled through the palette's `disabled` content
+  /// colour — label, hint, affixes, floating label and input text — so it
+  /// reads as untouchable in both dark and light mode instead of relying
+  /// on Material's dimming, which dark mode swallows.
   final bool? enabled;
 
   /// Whether to enable autocorrect.
@@ -223,6 +228,18 @@ class DivineTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    // A disabled field has to read as disabled. Material's only built-in
+    // cue is a 38% wash of the theme's body text, which in dark mode
+    // lands inside the palette's ordinary muted-text range, so the field
+    // still looks editable there. Route every piece of disabled text
+    // through [VineThemeColors.disabled], the colour the rest of the
+    // design system already uses for the state, so both appearances show
+    // it. Enabled rendering is untouched.
+    final fieldEnabled = enabled ?? true;
+    final labelColor = fieldEnabled ? colors.onSurfaceVariant : colors.disabled;
+    final mutedColor = fieldEnabled ? colors.onSurfaceMuted : colors.disabled;
+
     return TextField(
       controller: controller,
       focusNode: focusNode,
@@ -247,6 +264,10 @@ class DivineTextField extends StatelessWidget {
       contentInsertionConfiguration: contentInsertionConfiguration,
       onTap: onTap,
       onEditingComplete: onEditingComplete,
+      // Colour only: every other property stays Material's, so the
+      // enabled field keeps rendering exactly as before and the disabled
+      // one swaps Material's 38% wash for the palette's disabled token.
+      style: fieldEnabled ? null : TextStyle(color: colors.disabled),
       decoration: InputDecoration(
         labelText: labelText,
         hintText: hintText,
@@ -255,20 +276,12 @@ class DivineTextField extends StatelessWidget {
         suffixIcon: suffixIcon,
         prefixText: prefixText,
         suffixText: suffixText,
-        prefixStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceMuted,
-        ),
-        suffixStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceMuted,
-        ),
-        labelStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceVariant,
-        ),
-        hintStyle: VineTheme.bodyLargeFont(
-          color: context.vineColors.onSurfaceMuted,
-        ),
+        prefixStyle: VineTheme.bodyLargeFont(color: mutedColor),
+        suffixStyle: VineTheme.bodyLargeFont(color: mutedColor),
+        labelStyle: VineTheme.bodyLargeFont(color: labelColor),
+        hintStyle: VineTheme.bodyLargeFont(color: mutedColor),
         helperStyle: VineTheme.labelSmallFont(
-          color: context.vineColors.onSurfaceMuted,
+          color: colors.onSurfaceMuted,
         ),
         // The fill takes its shape from the border's outer path, and every
         // state needs it — InputBorder.none paints a plain rectangle, so a
@@ -277,11 +290,17 @@ class DivineTextField extends StatelessWidget {
         enabledBorder: filled ? _fillBorder : InputBorder.none,
         focusedBorder: filled ? _fillBorder : InputBorder.none,
         filled: filled,
-        fillColor: filled
-            ? (fillColor ?? context.vineColors.containerLow)
-            : null,
+        fillColor: filled ? (fillColor ?? colors.containerLow) : null,
         contentPadding: contentPadding,
         floatingLabelStyle: WidgetStateTextStyle.resolveWith((states) {
+          // Disabled comes first: a disabled field cannot focus or act,
+          // so it never shows the focused or "filled" accent colours.
+          if (states.contains(WidgetState.disabled)) {
+            return VineTheme.labelSmallFont(color: colors.disabled).copyWith(
+              // The TextField scale the floating-label by a factor of 0.75.
+              fontSize: 11 / 0.75,
+            );
+          }
           // Why: the resolver reads `controller?.text` synchronously on each
           // Material rebuild without subscribing to the controller. Safe
           // because Flutter's [TextField] re-resolves this style whenever
@@ -291,7 +310,7 @@ class DivineTextField extends StatelessWidget {
           return VineTheme.labelSmallFont(
             color: states.contains(WidgetState.focused) || isFilled
                 ? VineTheme.primary
-                : context.vineColors.onSurfaceVariant,
+                : colors.onSurfaceVariant,
           ).copyWith(
             // The TextField scale the floating-label by a factor of 0.75.
             fontSize: 11 / 0.75,

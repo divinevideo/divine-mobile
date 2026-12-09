@@ -342,6 +342,137 @@ void main() {
       );
     });
 
+    group('disabled appearance', () {
+      Widget buildField({required bool enabled, ThemeData? theme}) {
+        return MaterialApp(
+          theme: theme ?? VineTheme.theme,
+          home: Scaffold(
+            body: DivineTextField(
+              labelText: 'Handle',
+              hintText: 'example.bsky.social',
+              prefixText: '@',
+              suffixText: '.divine.video',
+              filled: true,
+              enabled: enabled,
+            ),
+          ),
+        );
+      }
+
+      InputDecoration decorationOf(WidgetTester tester) =>
+          tester.widget<TextField>(find.byType(TextField)).decoration!;
+
+      testWidgets('routes disabled text through the disabled token', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildField(enabled: false));
+
+        // Material's built-in disabled cue is a 38% wash of the body
+        // text, which dark mode's muted-text palette swallows. The whole
+        // field reads through the palette's disabled colour instead.
+        final disabled = VineTheme.darkColors.disabled;
+        final decoration = decorationOf(tester);
+        expect(decoration.labelStyle!.color, disabled);
+        expect(decoration.hintStyle!.color, disabled);
+        expect(decoration.prefixStyle!.color, disabled);
+        expect(decoration.suffixStyle!.color, disabled);
+
+        final floatingStyle =
+            decoration.floatingLabelStyle! as WidgetStateTextStyle;
+        expect(
+          floatingStyle.resolve(<WidgetState>{WidgetState.disabled}).color,
+          disabled,
+        );
+
+        // The typed value dims through the same token, not Material's wash.
+        expect(
+          tester.widget<EditableText>(find.byType(EditableText)).style.color,
+          disabled,
+        );
+      });
+
+      testWidgets('keeps the disabled cue in light mode', (tester) async {
+        await tester.pumpWidget(
+          buildField(enabled: false, theme: VineTheme.lightTheme),
+        );
+
+        final disabled = VineTheme.lightColors.disabled;
+        final decoration = decorationOf(tester);
+        expect(decoration.labelStyle!.color, disabled);
+        expect(decoration.hintStyle!.color, disabled);
+
+        final floatingStyle =
+            decoration.floatingLabelStyle! as WidgetStateTextStyle;
+        expect(
+          floatingStyle.resolve(<WidgetState>{WidgetState.disabled}).color,
+          disabled,
+        );
+
+        expect(
+          tester.widget<EditableText>(find.byType(EditableText)).style.color,
+          disabled,
+        );
+      });
+
+      testWidgets('leaves the enabled field on its enabled colors', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildField(enabled: true));
+
+        final decoration = decorationOf(tester);
+        expect(
+          decoration.labelStyle!.color,
+          VineTheme.darkColors.onSurfaceVariant,
+        );
+        expect(
+          decoration.hintStyle!.color,
+          VineTheme.darkColors.onSurfaceMuted,
+        );
+        expect(
+          decoration.prefixStyle!.color,
+          VineTheme.darkColors.onSurfaceMuted,
+        );
+        // No explicit style: Material's own body text colour shows through.
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).style,
+          isNull,
+        );
+        expect(
+          tester.widget<EditableText>(find.byType(EditableText)).style.color,
+          VineTheme.darkColors.primaryText,
+        );
+      });
+
+      testWidgets(
+        'a disabled field never shows the filled accent on its label',
+        (tester) async {
+          final controller = TextEditingController(text: 'handle');
+          addTearDown(controller.dispose);
+
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: Scaffold(
+                body: DivineTextField(
+                  labelText: 'Handle',
+                  controller: controller,
+                  primaryWhenFilled: true,
+                  enabled: false,
+                ),
+              ),
+            ),
+          );
+
+          final floatingStyle =
+              decorationOf(tester).floatingLabelStyle! as WidgetStateTextStyle;
+          expect(
+            floatingStyle.resolve(<WidgetState>{WidgetState.disabled}).color,
+            VineTheme.darkColors.disabled,
+          );
+        },
+      );
+    });
+
     group('spellCheckConfiguration', () {
       test('default config is enabled and carries a spell check service', () {
         final config = DivineTextField.defaultSpellCheckConfiguration;
