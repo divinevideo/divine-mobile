@@ -51,6 +51,7 @@ import 'package:openvine/services/device_memory_service.dart';
 import 'package:openvine/services/device_storage_service.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
 import 'package:openvine/services/install_source_service.dart';
+import 'package:openvine/services/library_backup_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/media_cache_budget.dart';
 import 'package:openvine/services/pro_video_editor_log_forwarder.dart';
@@ -66,7 +67,6 @@ import 'package:openvine/startup/database_bootstrap_failure_app.dart';
 import 'package:openvine/startup/image_cache_budget.dart';
 import 'package:openvine/startup/startup_coordinator_factory.dart';
 import 'package:openvine/startup/window_size_constants.dart';
-import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/app_uptime.dart';
 import 'package:openvine/utils/cache_manager_flutter_error.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -760,16 +760,17 @@ Future<void> startOpenVineApp({
   // defaults on web/desktop/unsupported native shells (#6296).
   final installSource = await const InstallSourceService().resolve();
 
-  // Asked before the first frame, so a tablet that ignores the portrait lock
-  // (Android 16) starts in the large-screen layout instead of switching to it
-  // (#11471).
-  final ignoresOrientationLockOnLargeScreens =
-      await resolveIgnoresOrientationLockOnLargeScreens();
-
   // Resolved once here so synchronous readers can rebase persisted absolute
   // paths without awaiting: iOS rewrites the container path on every app
   // update, and the plugin lookup behind it is a Future.
   final documentsPath = await getDocumentsPath();
+  // A killed restore cannot clean its staging. Finish that cleanup before any
+  // account container or UI can start another restore, including when signed out.
+  if (!kIsWeb) {
+    await LibraryBackupService.deleteInterruptedStaging(
+      documentsPath: documentsPath,
+    );
+  }
   await AppEngagementStore(
     sharedPreferences: sharedPreferences,
   ).recordSession();
@@ -795,7 +796,6 @@ Future<void> startOpenVineApp({
     // local release build for performance collection (#7302).
     shorebirdAvailable:
         (startupShorebirdUpdater ??= ShorebirdUpdater()).isAvailable,
-    ignoresOrientationLockOnLargeScreens: ignoresOrientationLockOnLargeScreens,
     playerCacheBudgetBytes: playerCacheBudgetBytes,
     accountOverrides: [
       // Screenshot mode: lead the 01_classics OG-Viner row with returning

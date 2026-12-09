@@ -591,12 +591,10 @@ void main() {
         WidgetTester tester, {
         required double windowWidth,
         required double gridWidth,
-        required bool largeScreenLayout,
       }) async {
         setTestWindowSize(tester, windowWidth);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: largeScreenLayout,
             overrides: _gridOverrides(mockTracker),
             home: Scaffold(
               body: Align(
@@ -619,32 +617,12 @@ void main() {
         return delegate.crossAxisCount;
       }
 
-      testWidgets('follows its own width with the large-screen layouts', (
-        tester,
-      ) async {
+      testWidgets('follows its own width', (tester) async {
         // Beside the side navigation and a comments panel the grid is far
         // narrower than the window: 676 pt between its padding is one
         // breakpoint, not the window's three.
         expect(
-          await columnsOf(
-            tester,
-            windowWidth: 1300,
-            gridWidth: 700,
-            largeScreenLayout: true,
-          ),
-          equals(3),
-        );
-      });
-
-      testWidgets('keeps the window rule with the flag off', (tester) async {
-        // A tablet window gave every grid its tablet count before the flag.
-        expect(
-          await columnsOf(
-            tester,
-            windowWidth: 700,
-            gridWidth: 500,
-            largeScreenLayout: false,
-          ),
+          await columnsOf(tester, windowWidth: 1300, gridWidth: 700),
           equals(3),
         );
       });

@@ -27,13 +27,19 @@ apps and system** and the empty **Free space** from `DeviceStorageService`;
 Divine's parts keep a minimum width so they stay visible on a large disk. Web
 and desktop report no disk figures and show Divine's two parts alone.
 
-Below it sit one button and three rows, four with the `libraryBackup` flag
-on. *Free up space* runs Clear cache and Remove leftover files together, after
-one confirmation that names the total. A row warns about broken clips, found
-by a check that runs when the screen opens, and only appears when there are
-some. *Video cache* opens the size setting, *Back up or restore* (flag only)
-opens the library backup, and *Fix problems* opens the library check, the
-removal of unclaimed recordings and Reset app data.
+Below it sit one button and four rows. *Free up space* runs Clear cache and
+Remove leftover files together, after one confirmation that names the total. A
+row warns about broken clips, found by a check that runs when the screen opens,
+and only appears when there are some. *Video cache* opens the size setting,
+*Back up or restore* (Android and iOS only) opens the library backup, and
+*Fix problems* opens the library check, the removal of unclaimed recordings and
+Reset app data.
+
+Before the app opens, interrupted library-restore staging is removed without
+requiring a signed-in account. Cleanup only removes directories with the exact
+reserved UUID names created for a restore; saved clips and drafts, symbolic
+links, ordinary files and similarly named directories remain untouched. A
+storage error does not prevent the existing library from opening.
 
 ## Actions
 

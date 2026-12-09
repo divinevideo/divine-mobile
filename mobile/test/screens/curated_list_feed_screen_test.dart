@@ -42,6 +42,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/finders.dart';
 import '../helpers/go_router.dart';
+import '../helpers/large_screen_layout.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -87,6 +88,13 @@ class _DeferredCuratedListsState extends CuratedListsState {
   @override
   Future<List<CuratedList>> build() => _read;
 }
+
+/// Gives the test a phone-sized window.
+///
+/// With no AdaptiveLayoutScope above it the grid draws two columns at any
+/// width, so in the 800 px default window a tile ends below the window.
+void _usePhoneWindow(WidgetTester tester) =>
+    setTestWindowSize(tester, 402, height: 874);
 
 VideoEvent _videoEvent({String id = 'video-one'}) => VideoEvent(
   id: id,
@@ -1869,6 +1877,7 @@ void main() {
       testWidgets('numbers its episodes, keeping a gap for a missing one', (
         tester,
       ) async {
+        _usePhoneWindow(tester);
         await tester.pumpWidget(
           buildSubject(
             videoIds: references,
@@ -2437,6 +2446,7 @@ void main() {
 
       testWidgets('removes an addressable post the list holds by its '
           'coordinate (#7135)', (tester) async {
+        _usePhoneWindow(tester);
         final video = _videoEvent(
           id: 'a' * 64,
         ).copyWith(addressableDTag: 'clip');
@@ -2509,6 +2519,7 @@ void main() {
 
       testWidgets('removing an addressable post drops an older version the '
           'list holds by event id (#7135)', (tester) async {
+        _usePhoneWindow(tester);
         final video = _videoEvent(
           id: 'a' * 64,
         ).copyWith(addressableDTag: 'clip');
@@ -2551,6 +2562,7 @@ void main() {
       testWidgets('removal refreshes the id provider so the tile disappears', (
         tester,
       ) async {
+        _usePhoneWindow(tester);
         stubOwnedListHolding('a' * 64);
 
         final video = VideoEvent(
@@ -2615,6 +2627,7 @@ void main() {
       testWidgets(
         'removal refreshes the grid when navigated with frozen ids (feed chip)',
         (tester) async {
+          _usePhoneWindow(tester);
           stubOwnedListHolding('a' * 64);
 
           final video = _videoEvent(id: 'a' * 64);
@@ -2670,6 +2683,7 @@ void main() {
       testWidgets('back is held while a removal is in flight', (
         tester,
       ) async {
+        _usePhoneWindow(tester);
         // Completer-gated so the test holds the racer at the race instead of
         // depending on wall-clock timing.
         final removal = Completer<bool>();

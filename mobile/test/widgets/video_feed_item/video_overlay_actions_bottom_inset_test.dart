@@ -8,8 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
@@ -51,7 +49,6 @@ void main() {
     WidgetTester tester, {
     required double bottomInset,
     Size surfaceSize = _duoLandscape,
-    bool largeScreenLayout = true,
   }) async {
     tester.view.physicalSize = surfaceSize;
     tester.view.devicePixelRatio = 1;
@@ -72,11 +69,6 @@ void main() {
     await tester.pumpWidget(
       testProviderScope(
         mockFollowRepository: follow,
-        additionalOverrides: [
-          isFeatureEnabledProvider(
-            FeatureFlag.largeScreenLayout,
-          ).overrideWithValue(largeScreenLayout),
-        ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -121,19 +113,6 @@ void main() {
             tester,
             bottomInset: 34,
             surfaceSize: _phone,
-          ),
-          equals(54),
-        );
-      });
-
-      testWidgets('adds the 20 px to a home indicator with the flag off', (
-        tester,
-      ) async {
-        expect(
-          await actionColumnGap(
-            tester,
-            bottomInset: 34,
-            largeScreenLayout: false,
           ),
           equals(54),
         );

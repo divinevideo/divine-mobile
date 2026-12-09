@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,8 +13,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/storage_providers.dart';
 import 'package:openvine/router/route_paths.dart';
@@ -45,9 +44,6 @@ class StorageManagementPage extends ConsumerWidget {
     final service = ref.watch(storageManagementServiceProvider);
     final recoverAllCaches = ref.watch(recoverAllCachesProvider);
     final readDeviceStorage = ref.watch(readDeviceStorageProvider);
-    final showLibraryBackup = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.libraryBackup),
-    );
     return BlocProvider(
       key: ValueKey((service, recoverAllCaches, readDeviceStorage)),
       create: (_) {
@@ -59,7 +55,7 @@ class StorageManagementPage extends ConsumerWidget {
         unawaited(cubit.loadAll());
         return cubit;
       },
-      child: StorageManagementView(showLibraryBackup: showLibraryBackup),
+      child: const StorageManagementView(),
     );
   }
 }
@@ -69,10 +65,7 @@ class StorageManagementPage extends ConsumerWidget {
 class StorageManagementView extends StatelessWidget {
   /// Creates the view.
   @visibleForTesting
-  const StorageManagementView({super.key, this.showLibraryBackup = false});
-
-  /// Whether the row that opens the library backup is shown.
-  final bool showLibraryBackup;
+  const StorageManagementView({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +101,7 @@ class StorageManagementView extends StatelessWidget {
                 const _UsageOverview(),
                 const _BrokenClipsTile(),
                 const _VideoCacheTile(),
-                if (showLibraryBackup) const _LibraryBackupTile(),
+                if (_libraryBackupSupported) const _LibraryBackupTile(),
                 const _FixProblemsTile(),
               ],
             ),
@@ -568,6 +561,13 @@ class _VideoCacheTile extends StatelessWidget {
     );
   }
 }
+
+/// Whether this build can save and open backup files: only the Android and
+/// iOS apps answer `LibraryBackupFiles`.
+bool get _libraryBackupSupported =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
 
 /// Opens the screen that backs up the clips and drafts to one file and
 /// restores them. The figures refresh on return, since a restore adds clips.

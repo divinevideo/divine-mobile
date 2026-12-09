@@ -20,8 +20,8 @@ The current inventory is defined by [FeatureFlag](models/feature_flag.dart),
 with build defaults in [BuildConfiguration](services/build_configuration.dart).
 Internal flags allow device overrides only in Developer Mode.
 
-Video replies and profile tip/support links are always on and are not feature
-flags.
+Video replies, profile tip/support links, library backup (Android and iOS) and
+the large-screen layouts are always on and are not feature flags.
 
 ## Quick Start
 
@@ -83,7 +83,7 @@ Feature flags have build-time defaults that can be configured per environment:
 bool getDefault(FeatureFlag flag) {
   switch (flag) {
     case FeatureFlag.debugTools:
-      return const bool.fromEnvironment('FF_DEBUG_TOOLS', defaultValue: true);
+      return const bool.fromEnvironment('FF_DEBUG_TOOLS');
     case FeatureFlag.blueskyPublishing:
       return const bool.fromEnvironment('FF_BLUESKY_PUBLISHING');
     // ... other flags
@@ -221,19 +221,6 @@ continue through the canonical upload flow, and signed post URLs remain canonica
 a newly published video can select Bunny after server enrollment is verified.
 Deploy the selection endpoint and verified publisher before testing this flag.
 There is no visual change outside the developer flag entry.
-
-## Library backup
-
-`libraryBackup` is an internal flag, off by default (#11841). Enable it per
-device in Developer Mode, or use `--dart-define=FF_LIBRARY_BACKUP=true` in a
-test build. It adds a **Back up or restore** row to **Settings → Storage**,
-which opens a screen that writes every clip and draft to one encrypted
-`.divinebackup` file and restores such a file on another device. Clip files are
-copied byte for byte, so their content credentials stay valid. The file's key
-is wrapped to the signed-in account, so only that account can restore it.
-
-Turning the flag off only hides the row; backups already saved stay
-restorable once it is on again.
 
 ## Song catalog
 
