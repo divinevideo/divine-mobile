@@ -97,6 +97,20 @@ void main() {
         expect(DmAudioContainer.detect(file), isNull);
       });
 
+      test('refuses a WebM file that carries a video track', () {
+        final file = _bytes([
+          [0x1A, 0x45, 0xDF, 0xA3, 0x9F, 0x42, 0x82, 0x84],
+          'webm',
+          List<int>.filled(32, 0),
+          'V_VP9',
+          List<int>.filled(8, 0),
+          'A_OPUS',
+          List<int>.filled(32, 0),
+        ]);
+
+        expect(DmAudioContainer.detect(file), isNull);
+      });
+
       test('refuses bytes too short to be any container', () {
         expect(DmAudioContainer.detect(Uint8List(0)), isNull);
         expect(DmAudioContainer.detect(_bytes(['RIFF'])), isNull);
