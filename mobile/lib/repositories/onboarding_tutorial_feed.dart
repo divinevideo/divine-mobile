@@ -22,24 +22,22 @@ const String starterClassicsListDTag = 'list_1786035330778';
 
 bool _isTutorial(VideoEvent video) => video.pubkey == onboardingTutorialAuthor;
 
-/// Drops watched tutorials and starter classics from a saved Classics window,
-/// or all tutorials when the account has finished warmup.
-List<VideoEvent> filterCachedOnboardingTutorials(
+/// Drops warmup videos already watched from a saved Classics window before
+/// the starter list loads, or removes tutorials outside active warmup.
+List<VideoEvent> filterCachedClassicsForWarmup(
   List<VideoEvent> videos, {
   required SharedPreferences? preferences,
   required String? viewerPubkey,
-  bool Function(VideoEvent)? isStarterClassic,
 }) {
-  final watched = ClassicsWarmup.activeViews(preferences, viewerPubkey);
-  return videos
-      .where(
-        (video) => keepsOnboardingVideo(
-          video,
-          watched,
-          isStarterClassic: isStarterClassic,
-        ),
-      )
-      .toList();
+  final watched = ClassicsWarmup.activeViews(
+    preferences,
+    viewerPubkey,
+  )?.toSet();
+  return videos.where((video) {
+    return watched != null
+        ? !watched.contains(video.feedDedupKey)
+        : !_isTutorial(video);
+  }).toList();
 }
 
 /// Whether a video can appear in the upcoming Classics queue.

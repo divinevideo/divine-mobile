@@ -187,7 +187,7 @@ void main() {
       );
 
       test(
-        'filters watched starter classics from the archive resume window',
+        'filters a watched starter revision on cold resume before list hydration',
         () async {
           final viewer = _id(1000);
           final preferences = await SharedPreferences.getInstance();
@@ -195,15 +195,24 @@ void main() {
           final history = ClassicsWarmup(preferences, viewer);
           addTearDown(history.close);
 
-          final watchedStarter = _video(_id(501));
+          final watchedStarter = _video(_id(501)).copyWith(
+            addressableDTag: 'starter',
+          );
+          final watchedRevision = watchedStarter.copyWith(id: _id(504));
           final unseenStarter = _video(_id(502));
           final classic = _video(_id(1));
-          final starterIds = {watchedStarter.id, unseenStarter.id};
           await history.recordView(watchedStarter.feedDedupKey);
+          final starterResult = Completer<List<VideoEvent>>();
+          final starterMixer = StarterClassicsFeedMixer(
+            isEnabled: () => true,
+            loadStarterClassics: () => starterResult.future,
+            isWatched: (video) =>
+                video.feedDedupKey == watchedStarter.feedDedupKey,
+          );
 
           when(
             () => homeFeedCache.readVideos(pubkey: viewer, mode: 'classic'),
-          ).thenAnswer((_) async => [watchedStarter, unseenStarter, classic]);
+          ).thenAnswer((_) async => [watchedRevision, unseenStarter, classic]);
           when(
             () => videosRepository.getClassicVideos(archiveOnly: true),
           ).thenAnswer((_) => freshResult.future);
@@ -211,13 +220,15 @@ void main() {
           final bloc = buildBloc(
             preferences: preferences,
             viewer: viewer,
-            isStarterClassic: (video) => starterIds.contains(video.id),
+            decorateClassicPage: starterMixer.prepare,
+            isStarterClassic: starterMixer.isStarterClassic,
           );
           addTearDown(bloc.close);
           bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
           await pumpEventQueue();
           final restoredVideos = bloc.state.videos;
           freshResult.complete(const HomeFeedResult(videos: []));
+          starterResult.complete([watchedRevision, unseenStarter]);
           await pumpEventQueue();
 
           expect(restoredVideos, [unseenStarter, classic]);

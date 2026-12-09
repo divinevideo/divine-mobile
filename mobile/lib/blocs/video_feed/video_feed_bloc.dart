@@ -2552,11 +2552,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
 
     final survivingVideos = _withoutRemovedVideos(
       source.type == VideoFeedSourceType.classic
-          ? filterCachedOnboardingTutorials(
+          ? filterCachedClassicsForWarmup(
               cachedValid,
               preferences: _sharedPreferences,
               viewerPubkey: _userPubkey,
-              isStarterClassic: _isStarterClassic,
             )
           : cachedValid,
     );
