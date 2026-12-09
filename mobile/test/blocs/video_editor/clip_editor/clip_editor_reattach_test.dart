@@ -328,7 +328,7 @@ void main() {
       }
 
       test('swaps the baked file back in', () async {
-        final clip = await reattach();
+        final clip = await reattach(signsAsEdit: true);
 
         // A timeline clip only carries a key baked in, and the layer kept the
         // file that has it, so nothing is rendered again.
@@ -357,6 +357,18 @@ void main() {
           expect(clip.signingSources, [C2paEditSource(path: bakedPath)]);
         });
       }
+
+      test('signs a key that came with a restored clip against the baked '
+          'file alone', () async {
+        // A backup restore drops the flag, and the clip is not marked as
+        // received: which footage the key was baked from is only the
+        // backup's word.
+        final clip = await reattach();
+
+        expect(clip.video?.file?.path, bakedPath);
+        expect(clip.derivedFrom, isNull);
+        expect(clip.signingSources, [C2paEditSource(path: bakedPath)]);
+      });
 
       test('signs a key baked here on a received clip as the edit it '
           'was', () async {

@@ -2284,6 +2284,76 @@ void main() {
         },
       );
 
+      // A cached direction the clip arrived with (received or restored) was
+      // never rendered from its file, so a later toggle must not swap it in.
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'caches only the file it reversed and the render, not a forward file '
+        'the clip came with',
+        build: () => buildBloc(reverseClip: _fakeReverseClip),
+        seed: () => ClipEditorState(
+          clips: [
+            _createClipWithFile(
+              trimStart: Duration.zero,
+              trimEnd: Duration.zero,
+            ).copyWith(forwardVideoPath: '/elsewhere/forward.mp4'),
+          ],
+        ),
+        act: (bloc) => bloc.add(
+          const ClipEditorClipReverseRequested(clipId: 'clip-local'),
+        ),
+        skip: 1,
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.clips.first.reversed, 'reversed', isTrue)
+              .having(
+                (s) => s.clips.first.forwardVideoPath,
+                'forwardVideoPath',
+                '/path/clip-local.mp4',
+              )
+              .having(
+                (s) => s.clips.first.reversedVideoPath,
+                'reversedVideoPath',
+                '/reversed/clip-local_clip-local.mp4',
+              ),
+        ],
+      );
+
+      blocTest<ClipEditorBloc, ClipEditorState>(
+        'caches only the file it reversed and the render, not a reversed file '
+        'the clip came with',
+        build: () => buildBloc(reverseClip: _fakeReverseClip),
+        seed: () => ClipEditorState(
+          clips: [
+            _createClipWithFile(
+              trimStart: Duration.zero,
+              trimEnd: Duration.zero,
+            ).copyWith(
+              video: EditorVideo.file('/path/clip-local-reversed.mp4'),
+              reversed: true,
+              reversedVideoPath: '/elsewhere/reversed.mp4',
+            ),
+          ],
+        ),
+        act: (bloc) => bloc.add(
+          const ClipEditorClipReverseRequested(clipId: 'clip-local'),
+        ),
+        skip: 1,
+        expect: () => [
+          isA<ClipEditorState>()
+              .having((s) => s.clips.first.reversed, 'reversed', isFalse)
+              .having(
+                (s) => s.clips.first.forwardVideoPath,
+                'forwardVideoPath',
+                '/reversed/clip-local_clip-local.mp4',
+              )
+              .having(
+                (s) => s.clips.first.reversedVideoPath,
+                'reversedVideoPath',
+                '/path/clip-local-reversed.mp4',
+              ),
+        ],
+      );
+
       // Splitting a reversed clip accumulates sourceStartOffset in
       // reversed-file coordinates and clears both cache paths, so
       // un-reversing goes through the render path. The fresh forward mirror

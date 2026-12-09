@@ -2134,11 +2134,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
         forwardVideoPath = null;
         reversedVideoPath = null;
       } else if (clip.reversed) {
-        forwardVideoPath = renderedPath ?? currentClip.forwardVideoPath;
-        reversedVideoPath = currentClip.reversedVideoPath ?? videoPath;
+        // Only the file just reversed and its render: a cached direction that
+        // came with a received or restored clip was never rendered from it.
+        forwardVideoPath = renderedPath;
+        reversedVideoPath = videoPath;
       } else {
-        forwardVideoPath = currentClip.forwardVideoPath ?? videoPath;
-        reversedVideoPath = renderedPath ?? currentClip.reversedVideoPath;
+        forwardVideoPath = videoPath;
+        reversedVideoPath = renderedPath;
       }
 
       final updatedClip = currentClip.copyWith(
@@ -3542,15 +3544,13 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
       );
       return clip;
     }
-    // A key that came with a received clip is footage of its own file: the
-    // baked file was checked on import, but which footage it was keyed from
-    // is only the sender's word. A key baked on this device signs as the
-    // edit it was.
-    final received =
-        (clip.importedSource || clip.isImportedClip) && !baked.signsAsEdit;
-    final sources = received
-        ? null
-        : clip.sourcesWithChromaKey(baked.chromaKey);
+    // A key baked on this device signs as the edit it was. One that came
+    // with a received or restored clip is footage of its own file: the baked
+    // file was checked on arrival, but which footage it was keyed from is only
+    // the file's word, and both drop the flag.
+    final sources = baked.signsAsEdit
+        ? clip.sourcesWithChromaKey(baked.chromaKey)
+        : null;
     return clip.copyWith(
       video: EditorVideo.file(baked.videoPath),
       chromaKey: baked.chromaKey,
