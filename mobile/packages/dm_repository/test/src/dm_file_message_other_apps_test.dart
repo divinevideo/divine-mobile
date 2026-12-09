@@ -386,6 +386,22 @@ void main() {
         expect(message?.fileMetadata?.fileType, equals('video/mp4'));
       });
 
+      test('take the type from m when file-type is empty', () async {
+        final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
+
+        final message = await receive(
+          inbox,
+          digit: '7',
+          fileTags: [
+            ..._nospeakTags(fileType: ''),
+            ['m', 'audio/webm'],
+          ],
+        );
+
+        expect(message?.fileMetadata?.fileType, equals('audio/webm'));
+        expect(message?.fileMetadata?.isAudio, isTrue);
+      });
+
       test(
         'are dropped for an editing project that carries no x tag',
         () async {

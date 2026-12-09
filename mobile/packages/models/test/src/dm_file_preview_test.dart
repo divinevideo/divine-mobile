@@ -8,26 +8,35 @@ void main() {
   group(DmFilePreview, () {
     group('forMimeType', () {
       test('is a photo for an image type', () {
-        expect(DmFilePreview.forMimeType('image/jpeg'), DmFilePreview.photo);
+        expect(
+          DmFilePreview.forMimeType('image/jpeg'),
+          equals(DmFilePreview.photo),
+        );
       });
 
       test('is a video for a video type', () {
-        expect(DmFilePreview.forMimeType('video/mp4'), DmFilePreview.video);
+        expect(
+          DmFilePreview.forMimeType('video/mp4'),
+          equals(DmFilePreview.video),
+        );
       });
 
       test('is audio for an audio type', () {
-        expect(DmFilePreview.forMimeType('audio/mp4'), DmFilePreview.audio);
+        expect(
+          DmFilePreview.forMimeType('audio/mp4'),
+          equals(DmFilePreview.audio),
+        );
       });
 
       test('is a plain file for any other type', () {
         expect(
           DmFilePreview.forMimeType('application/pdf'),
-          DmFilePreview.file,
+          equals(DmFilePreview.file),
         );
       });
 
       test('is a plain file when the type is unknown', () {
-        expect(DmFilePreview.forMimeType(null), DmFilePreview.file);
+        expect(DmFilePreview.forMimeType(null), equals(DmFilePreview.file));
       });
     });
 
@@ -47,19 +56,19 @@ void main() {
       test('reads the English text earlier builds stored', () {
         expect(
           DmFilePreview.fromStoredPreview('Sent a file'),
-          DmFilePreview.file,
+          equals(DmFilePreview.file),
         );
         expect(
           DmFilePreview.fromStoredPreview('Sent a photo'),
-          DmFilePreview.photo,
+          equals(DmFilePreview.photo),
         );
         expect(
           DmFilePreview.fromStoredPreview('Sent a video'),
-          DmFilePreview.video,
+          equals(DmFilePreview.video),
         );
         expect(
           DmFilePreview.fromStoredPreview('Sent an audio message'),
-          DmFilePreview.audio,
+          equals(DmFilePreview.audio),
         );
       });
 

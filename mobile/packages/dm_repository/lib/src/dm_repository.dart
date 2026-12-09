@@ -17229,7 +17229,10 @@ class DmRepository {
       }
     }
 
-    final type = fileType ?? mediaType;
+    // An empty file-type names nothing, so it does not hide the type in m.
+    final type = fileType == null || fileType.isEmpty
+        ? mediaType ?? fileType
+        : fileType;
     if (type == null ||
         encryptionAlgorithm == null ||
         decryptionKey == null ||

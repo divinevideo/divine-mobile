@@ -26,6 +26,9 @@ enum DmFilePreview {
 
   /// The English text builds before the token stored in its place. A preview
   /// stored then stays until its conversation's preview is next rebuilt.
+  ///
+  /// Kept for good, not until a migration: nothing rewrites those stored
+  /// previews, so a conversation with no newer message still holds one.
   final String earlierText;
 
   /// The preview of a file whose MIME type is [mimeType].
