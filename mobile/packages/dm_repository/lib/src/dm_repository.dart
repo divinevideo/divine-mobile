@@ -5495,7 +5495,7 @@ class DmRepository {
             encryptionAlgorithm: fileMetadata?.encryptionAlgorithm,
             decryptionKey: fileMetadata?.decryptionKey,
             decryptionNonce: fileMetadata?.decryptionNonce,
-            fileHash: fileMetadata?.fileHash,
+            fileHash: fileMetadata?.encryptedFileHash,
             originalFileHash: fileMetadata?.originalFileHash,
             fileSize: fileMetadata?.fileSize,
             dimensions: fileMetadata?.dimensions,
@@ -12831,7 +12831,7 @@ class DmRepository {
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
     }
-    final fileHash = fileMetadata.fileHash;
+    final fileHash = fileMetadata.encryptedFileHash;
     if (fileHash == null) {
       // Never quotes the metadata: it carries the decryption key.
       throw ArgumentError("fileMetadata must carry the encrypted file's hash");
@@ -13041,7 +13041,7 @@ class DmRepository {
             encryptionAlgorithm: fileMetadata.encryptionAlgorithm,
             decryptionKey: fileMetadata.decryptionKey,
             decryptionNonce: fileMetadata.decryptionNonce,
-            fileHash: fileMetadata.fileHash,
+            fileHash: fileMetadata.encryptedFileHash,
             originalFileHash: fileMetadata.originalFileHash,
             fileSize: fileMetadata.fileSize,
             dimensions: fileMetadata.dimensions,

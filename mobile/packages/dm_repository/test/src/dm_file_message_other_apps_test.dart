@@ -460,7 +460,8 @@ void main() {
 
         expect(messages, hasLength(1));
         expect(messages.single.fileMetadata?.isAudio, isTrue);
-        expect(messages.single.fileMetadata?.fileHash, isNull);
+        expect(messages.single.fileMetadata?.encryptedFileHash, isNull);
+        expect(messages.single.fileMetadata?.fileHash, isEmpty);
       });
 
       test(

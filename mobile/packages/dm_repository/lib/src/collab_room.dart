@@ -166,7 +166,7 @@ class CollabRoomPart extends Equatable {
 
   /// Identity of the uploaded file: two parts with the same hash are the
   /// same take.
-  String get fileHash => metadata.fileHash ?? '';
+  String get fileHash => metadata.fileHash;
 
   Map<String, Object?> _toJson() => {
     'p': pubkey,
@@ -632,7 +632,7 @@ CollabRoomMessage? parseCollabRoomMessage(
     final metadata = message.fileMetadata;
     if (metadata == null ||
         !metadata.isVideo ||
-        !NostrHexUtils.isValidHex32(metadata.fileHash ?? '') ||
+        !NostrHexUtils.isValidHex32(metadata.fileHash) ||
         !message.content.startsWith('https://')) {
       return null;
     }

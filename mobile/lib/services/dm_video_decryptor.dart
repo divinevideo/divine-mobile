@@ -191,7 +191,7 @@ class DmVideoDecryptor {
 
     return compute(_verifyAndDecrypt, (
       ciphertext: ciphertext,
-      expectedHash: metadata.fileHash?.toLowerCase(),
+      expectedHash: metadata.encryptedFileHash?.toLowerCase(),
       expectedPlainHash: null,
       hexKey: metadata.decryptionKey,
       hexNonce: metadata.decryptionNonce,
@@ -247,7 +247,7 @@ class DmVideoDecryptor {
       );
     }
 
-    final cipherHash = metadata.fileHash?.toLowerCase();
+    final cipherHash = metadata.encryptedFileHash?.toLowerCase();
     final plainHash = metadata.originalFileHash?.toLowerCase();
     final (:bytes, :container) = await compute(_decryptAudio, (
       ciphertext: ciphertext,
