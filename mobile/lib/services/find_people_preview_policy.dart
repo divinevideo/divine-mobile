@@ -13,6 +13,7 @@ FindPeoplePreviewDecision evaluateFindPeoplePreviewLabels({
 }) {
   var preference = ContentFilterPreference.show;
   final warnings = <String>{};
+  final rawWarnings = <String>{};
   void consider(String value, {required bool creator}) {
     final normalized = value.trim().toLowerCase();
     final adultMarker = normalized.startsWith('#')
@@ -43,6 +44,7 @@ FindPeoplePreviewDecision evaluateFindPeoplePreviewLabels({
         preference = ContentFilterPreference.warn;
       }
       warnings.add(label.value);
+      rawWarnings.add(normalized);
     }
   }
 
@@ -52,5 +54,9 @@ FindPeoplePreviewDecision evaluateFindPeoplePreviewLabels({
   for (final label in [...trustedLabels, ...moderationLabels]) {
     consider(label, creator: false);
   }
-  return (preference: preference, warnLabels: List.unmodifiable(warnings));
+  return (
+    preference: preference,
+    warnLabels: List.unmodifiable(warnings),
+    rawWarnLabels: List.unmodifiable(rawWarnings.toList()..sort()),
+  );
 }

@@ -21,6 +21,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/find_people/find_people_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/moderation_label.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -90,6 +91,7 @@ void main() {
   var repositoryReady = false;
   var cubitReady = false;
   late StreamController<int> labelChanges;
+  late List<ModerationLabel> trustedWarnings;
 
   Future<void> prepare({
     int creatorCount = 3,
@@ -112,6 +114,9 @@ void main() {
     labelChanges = StreamController<int>.broadcast(sync: true);
     addTearDown(labelChanges.close);
     final labels = createMockModerationLabelService();
+    trustedWarnings = [];
+    when(() => labels.getContentWarnings(previewId))
+        .thenAnswer((_) => trustedWarnings);
     final auth = createMockAuthService();
     when(() => auth.currentPublicKeyHex).thenReturn(owner);
     when(labels.ensureLoaded).thenAnswer((_) async {});
@@ -336,11 +341,11 @@ void main() {
             await tester.tap(reveal);
             await tester.pumpAndSettle();
             expect(image, findsOneWidget);
+            // Unrelated label traffic refreshes policy, without changing this
+            // card's warning or revoking the reveal.
             labelChanges.add(1);
             await tester.pumpAndSettle();
-            expect(image, findsNothing);
-            await tester.tap(reveal);
-            await tester.pumpAndSettle();
+            expect(image, findsOneWidget);
             await filters.setPreference(
               ContentLabel.flashingLights,
               ContentFilterPreference.hide,
@@ -354,6 +359,49 @@ void main() {
         }
       });
     }
+
+    testWidgets('a different unknown personal warning requires a new reveal', (
+      tester,
+    ) async {
+      try {
+        await prepare();
+        void warn(String value) {
+          trustedWarnings = [
+            ModerationLabel(
+              labelerPubkey: owner,
+              labelValue: value,
+              targetEventId: previewId,
+            ),
+          ];
+          labelChanges.add(1);
+        }
+
+        warn('first-unknown');
+        await tester.pumpWidget(subject());
+        await tester.pumpAndSettle();
+        final card = find.byKey(const ValueKey('creator-card:$firstKey'));
+        final image = find.descendant(
+          of: card,
+          matching: find.byType(PassiveAuthThumbnailImage),
+        );
+        final reveal = find.descendant(
+          of: card,
+          matching: find.text('View Anyway'),
+        );
+        await tester.tap(reveal);
+        await tester.pumpAndSettle();
+        expect(image, findsOneWidget);
+        warn('  FIRST-UNKNOWN  ');
+        await tester.pumpAndSettle();
+        expect(image, findsOneWidget);
+        warn('second-unknown');
+        await tester.pumpAndSettle();
+        expect(image, findsNothing);
+        expect(reveal, findsOneWidget);
+      } finally {
+        await cleanup(tester);
+      }
+    });
 
     testWidgets(
       'waits for label readiness and retires a reveal on age revocation',
