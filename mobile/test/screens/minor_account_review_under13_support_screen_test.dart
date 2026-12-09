@@ -81,8 +81,7 @@ void main() {
     testWidgets('opens email with the prepared under-13 guidance', (
       tester,
     ) async {
-      // See the surface-size note above: keeps "Open email app" (a bottom
-      // button in a scrollable ListView) fully hittable in CI.
+      // See the surface-size note above for the scrollable screen's CI size.
       await tester.binding.setSurfaceSize(const Size(800, 1600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       String? sentToEmail;
@@ -264,13 +263,15 @@ void main() {
       final l10n = AppLocalizations.of(
         tester.element(find.byType(MinorAccountReviewUnder13SupportScreen)),
       );
-      final cta = find.text(l10n.authOpenEmailApp);
+      final cta = find.widgetWithText(DivineButton, l10n.authOpenEmailApp);
 
       expect(cta, findsOneWidget);
-      expect(
-        tester.getRect(cta).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(Scrollable).first).bottom),
-      );
+      final actionBounds = tester.getRect(cta);
+      final viewportBounds = tester.getRect(find.byType(Scrollable).first);
+      expect(actionBounds.top, greaterThanOrEqualTo(viewportBounds.top));
+      expect(actionBounds.bottom, lessThanOrEqualTo(viewportBounds.bottom));
+      expect(actionBounds.left, greaterThanOrEqualTo(viewportBounds.left));
+      expect(actionBounds.right, lessThanOrEqualTo(viewportBounds.right));
     });
   });
 }
