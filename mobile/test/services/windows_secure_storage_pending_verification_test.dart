@@ -70,7 +70,7 @@ class _WholeMapStorage extends FlutterSecureStoragePlatform {
     try {
       final snapshot = Map<String, String>.of(disk);
       await beforeWrite?.call(key);
-      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue(times: 1);
       change(snapshot);
       if (key == _pointer && failPointerWrite && !commitBeforeFailure) {
         throw StateError('synthetic pointer refusal');

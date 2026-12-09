@@ -144,7 +144,7 @@ void main() {
               12,
               (index) => transaction.runPlatformOperation(() async {
                 final snapshot = List<int>.of(values);
-                await Future<void>.delayed(Duration.zero);
+                await pumpEventQueue(times: 1);
                 values
                   ..clear()
                   ..addAll([...snapshot, index]);
@@ -173,7 +173,7 @@ void main() {
         await transaction.run(() async {
           events.add('outer-start');
           resume.complete();
-          await Future<void>.delayed(Duration.zero);
+          await pumpEventQueue(times: 1);
           events.add('outer-end');
         });
         await lateCall;
