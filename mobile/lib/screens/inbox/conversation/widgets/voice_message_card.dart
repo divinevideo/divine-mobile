@@ -3,6 +3,7 @@
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show SliderInteraction;
 import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 
@@ -38,6 +39,14 @@ class VoiceMessageCard extends StatelessWidget {
   /// caption, within a text bubble's cap on the narrowest phones.
   static const double width = 232;
 
+  /// Height the bar is given above the caption.
+  static const double _barHeight = 32;
+
+  /// Height of the box the seek bar takes touches in. It is centred on the
+  /// bar, so it reaches down over the caption: the part of it inside the
+  /// card is 48 high, while the bar stays where it is drawn.
+  static const double _seekReach = 64;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
@@ -45,6 +54,9 @@ class VoiceMessageCard extends StatelessWidget {
     // is drawn on it takes the fixed ink; a received one follows the palette.
     final ink = isOnSentFill ? VineTheme.onPrimary : colors.onSurface;
     final mutedInk = isOnSentFill ? VineTheme.onPrimary : colors.onSurfaceMuted;
+    final length = playback.duration;
+    final seek = onSeek;
+    final canSeek = playback.isLoaded && length != null && seek != null;
     return SizedBox(
       width: width,
       child: Row(
@@ -56,17 +68,47 @@ class VoiceMessageCard extends StatelessWidget {
             onToggle: onToggle,
           ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+            child: Stack(
+              // The seek bar reaches past the top of this, and its thumb
+              // past both ends of the bar: neither is cut off.
+              clipBehavior: Clip.none,
               children: [
-                _PositionBar(
-                  playback: playback,
-                  ink: ink,
-                  isOnSentFill: isOnSentFill,
-                  onSeek: onSeek,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: _barHeight,
+                      // The seek bar is drawn over this space once there is
+                      // audio to move through.
+                      child: canSeek ? null : _RestingBar(ink: ink),
+                    ),
+                    _Caption(playback: playback, color: mutedInk),
+                  ],
                 ),
-                _Caption(playback: playback, color: mutedInk),
+                if (canSeek) ...[
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: (_barHeight - _seekReach) / 2,
+                    height: _seekReach,
+                    child: _SeekBar(
+                      progress: playback.progress,
+                      length: length,
+                      ink: ink,
+                      isOnSentFill: isOnSentFill,
+                      onSeek: seek,
+                    ),
+                  ),
+                  // After the bar, so that a tap is this one's to take.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: (_barHeight - _seekReach) / 2,
+                    height: _seekReach,
+                    child: _TapToSeek(length: length, onSeek: seek),
+                  ),
+                ],
               ],
             ),
           ),
@@ -77,6 +119,9 @@ class VoiceMessageCard extends StatelessWidget {
 }
 
 /// A position or a length as minutes and seconds, such as `0:07`.
+///
+/// Minutes are not wrapped at an hour, as `TimeFormatter.formatMinutesSeconds`
+/// wraps them: a voice message can run longer than one.
 String _clock(Duration time) {
   final seconds = (time.inSeconds % 60).toString().padLeft(2, '0');
   return '${time.inMinutes}:$seconds';
@@ -135,64 +180,103 @@ class _Control extends StatelessWidget {
   }
 }
 
-/// The bar that shows the position and, once the audio is loaded, moves it.
-class _PositionBar extends StatelessWidget {
-  const _PositionBar({
-    required this.playback,
+/// How faint the part of the bar not yet played is, against its ink.
+const double _restAlpha = 0.3;
+
+const double _trackHeight = 4;
+
+/// The bar of a message with no audio loaded: flat, with nothing to move
+/// and nothing for a screen reader.
+class _RestingBar extends StatelessWidget {
+  const _RestingBar({required this.ink});
+
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Center(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: ink.withValues(alpha: _restAlpha),
+            borderRadius: BorderRadius.circular(_trackHeight / 2),
+          ),
+          child: const SizedBox(height: _trackHeight, width: .infinity),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bar of the loaded message: shows how far playback is, and moves it
+/// as a finger slides along it or a screen reader asks.
+///
+/// A touch alone moves nothing. The bar sits in a bubble that takes a long
+/// press and in a list that scrolls, and a slider that moved playback to
+/// wherever a finger came down would do so before either was known to be
+/// what the finger began. A tap is [_TapToSeek]'s.
+class _SeekBar extends StatelessWidget {
+  const _SeekBar({
+    required this.progress,
+    required this.length,
     required this.ink,
     required this.isOnSentFill,
     required this.onSeek,
   });
 
-  final DmVoicePlaybackState playback;
+  final double progress;
+  final Duration length;
   final Color ink;
   final bool isOnSentFill;
-  final ValueChanged<Duration>? onSeek;
-
-  static const double _trackHeight = 4;
-
-  /// Tall enough to drag and to tap, whatever the track's own height.
-  static const double _height = 32;
+  final ValueChanged<Duration> onSeek;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final restColor = ink.withValues(alpha: 0.3);
-    final length = playback.duration;
-    final seek = onSeek;
-    if (!playback.isLoaded || length == null || seek == null) {
-      // Nothing to move yet: a flat bar, with nothing for a screen reader.
-      return ExcludeSemantics(
-        child: SizedBox(
-          height: _height,
-          child: Center(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: restColor,
-                borderRadius: BorderRadius.circular(_trackHeight / 2),
-              ),
-              child: const SizedBox(height: _trackHeight, width: .infinity),
-            ),
-          ),
-        ),
-      );
-    }
     Duration at(double share) => length * share;
-    return SizedBox(
-      height: _height,
-      child: DivineSlider(
-        value: playback.progress,
-        trackHeight: _trackHeight,
-        thumbHeight: 16,
-        activeColor: isOnSentFill ? ink : VineTheme.primary,
-        inactiveColor: restColor,
-        thumbColor: ink,
-        semanticLabel: l10n.inboxVoiceMessagePosition,
-        semanticValue: (share) => l10n.inboxVoiceMessagePositionValue(
-          _clock(at(share)),
-          _clock(length),
-        ),
-        onChanged: (share) => seek(at(share)),
+    return DivineSlider(
+      value: progress,
+      trackHeight: _trackHeight,
+      thumbHeight: 16,
+      activeColor: isOnSentFill ? ink : VineTheme.primary,
+      inactiveColor: ink.withValues(alpha: _restAlpha),
+      thumbColor: ink,
+      semanticLabel: l10n.inboxVoiceMessagePosition,
+      semanticValue: (share) => l10n.inboxVoiceMessagePositionValue(
+        _clock(at(share)),
+        _clock(length),
+      ),
+      allowedInteraction: SliderInteraction.slideOnly,
+      onChanged: (share) => onSeek(at(share)),
+    );
+  }
+}
+
+/// Moves playback to where a tap on the bar's strip was lifted.
+///
+/// It takes nothing else: a long press stays the bubble's, a scroll the
+/// list's and a slide the bar's. A screen reader moves the position through
+/// the bar itself, so this is kept out of what it reads.
+class _TapToSeek extends StatelessWidget {
+  const _TapToSeek({required this.length, required this.onSeek});
+
+  final Duration length;
+  final ValueChanged<Duration> onSeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final leftToRight = Directionality.of(context) == TextDirection.ltr;
+    return LayoutBuilder(
+      builder: (context, constraints) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        onTapUp: (details) {
+          final along = (details.localPosition.dx / constraints.maxWidth).clamp(
+            0.0,
+            1.0,
+          );
+          onSeek(length * (leftToRight ? along : 1 - along));
+        },
       ),
     );
   }
@@ -221,11 +305,23 @@ class _Caption extends StatelessWidget {
         ),
       );
     }
-    return Text(switch (playback.status) {
+    final problem = switch (playback.status) {
       DmVoicePlaybackStatus.failed => l10n.inboxVoiceMessageFailed,
       DmVoicePlaybackStatus.gone => l10n.inboxVoiceMessageGone,
       DmVoicePlaybackStatus.unplayable => l10n.inboxVoiceMessageUnplayable,
-      _ => length == null ? l10n.inboxVoiceMessageLabel : _clock(length),
-    }, style: style);
+      _ => null,
+    };
+    if (problem != null) {
+      // Said aloud as it appears: nothing else tells a screen reader that
+      // the tap played nothing.
+      return Semantics(
+        liveRegion: true,
+        child: Text(problem, style: style),
+      );
+    }
+    return Text(
+      length == null ? l10n.inboxVoiceMessageLabel : _clock(length),
+      style: style,
+    );
   }
 }
