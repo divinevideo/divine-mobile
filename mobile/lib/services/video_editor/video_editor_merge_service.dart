@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -13,8 +14,10 @@ class VideoEditorMergeService {
   /// [clips] with every flash transition turned into a dissolve of the same
   /// duration, for a render whose output keeps no record of its transitions.
   ///
-  /// Baked pixels carry no editable flash timing, so a later edit could
-  /// neither space nor beat-limit the flash against its own.
+  /// A flash transition requires the Flashing Lights warning until the flash
+  /// check of the final render decides (see `showsFlashTransition`). Baked
+  /// pixels keep no record of it, so a video made from them would post without
+  /// the warning whenever that check fails.
   static List<DivineVideoClip> withoutFlashTransitions(
     List<DivineVideoClip> clips,
   ) {
@@ -37,15 +40,14 @@ class VideoEditorMergeService {
   ///
   /// Each clip's trim/speed/volume/equalizer/reverse is baked into the output
   /// by the underlying [VideoEditorRenderService.renderVideo] pipeline, so the
-  /// merged clip carries no residual trim, speed or equalizer. The merged duration is the full
-  /// sum of the inputs' [DivineVideoClip.playbackDuration] — the render is
-  /// uncapped (`maxOutputDuration: null`) because the merged clip is an
+  /// merged clip carries no residual trim, speed or equalizer. Its duration
+  /// follows the renderer's transition mapping, including the loop seam.
+  /// The render is uncapped (`maxOutputDuration: null`) because this is an
   /// intermediate editor clip the user can still trim, not the final export
   /// (which applies the duration cap on its own).
   ///
-  /// Flash transitions become dissolves of the same duration. The merged
-  /// pixels carry no editable flash timing, so later spacing and beat
-  /// limiting cannot account for a flash baked into this intermediate.
+  /// Flash transitions become dissolves of the same duration; see
+  /// [withoutFlashTransitions].
   ///
   /// Returns `null` when fewer than two clips are supplied, or when the render
   /// is cancelled / fails (both already surface as a `null` output path from
@@ -62,9 +64,8 @@ class VideoEditorMergeService {
       category: LogCategory.video,
     );
 
-    // Never bake a flash transition whose timing the next edit cannot see.
-    // This also prevents subset-only clamping from restoring a flash
-    // suppressed by the surrounding timeline.
+    // Never bake a flash transition the next edit cannot see; see
+    // [withoutFlashTransitions].
     final outputPath = await VideoEditorRenderService.renderVideo(
       clips: withoutFlashTransitions(clips),
       usePersistentStorage: true,
@@ -86,10 +87,7 @@ class VideoEditorMergeService {
         ? NativeProofModeService.editSources(clips: clips)
         : null;
 
-    final mergedDuration = clips.fold(
-      Duration.zero,
-      (sum, clip) => sum + clip.playbackDuration,
-    );
+    final mergedDuration = renderedOutputDuration(clips);
 
     final first = clips.first;
     return DivineVideoClip(

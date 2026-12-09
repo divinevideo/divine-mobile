@@ -10570,14 +10570,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Разбъркай';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Само един мигащ ефект наведнъж. Прекаленото мигане може да навреди на чувствителни хора, затова тук заменихме другия.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Само един мигащ ефект наведнъж. Прекаленото мигане може да навреди на чувствителни хора.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Само един ефект от „Време“ или „Датамош“ наведнъж. Два заедно биха изглеждали различно след експортиране, затова тук заменихме другия.';
 
@@ -12536,10 +12528,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Куб';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'На по-малко от секунда от друга светкавица, затова тук се показва като преливане. Прекаленото мигане може да навреди на чувствителни хора.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

@@ -10549,14 +10549,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorDropsShuffle => 'I-shuffle';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Isang kumikislap na effect lang sa isang pagkakataon. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito, kaya pinalitan namin ang isa pa dito.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Isang kumikislap na effect lang sa isang pagkakataon. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Isang Oras effect o Datamosh lang sa isang pagkakataon. Iba ang magiging itsura ng dalawang magkasabay kapag na-export, kaya pinalitan namin ang isa pa dito.';
 
@@ -12524,10 +12516,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Wala pang isang segundo mula sa isa pang flash, kaya dissolve ang lalabas dito. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

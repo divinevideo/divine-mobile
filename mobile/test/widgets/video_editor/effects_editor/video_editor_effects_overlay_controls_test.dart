@@ -22,8 +22,7 @@ import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show VideoEffect, VideoEffectType;
+import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
@@ -719,27 +718,25 @@ void main() {
         ]);
       });
 
-      testWidgets('done explains when a flashing effect replaced another', (
+      testWidgets('done explains when a Time effect replaced another', (
         tester,
       ) async {
         cubit
-          ..syncApplied(const [
-            EditorVideoEffect(
-              id: 'negative',
-              effect: VideoEffect.negativeFlash(),
+          ..syncApplied([
+            EditorVideoEffect.of(
+              id: 'echo',
+              type: EditorEffectType.echo,
+              intensity: 0.5,
             ),
           ])
-          ..selectType(const EditorEffectType.builtIn(VideoEffectType.strobe));
+          ..selectType(EditorEffectType.timeWarp);
         await tester.pumpWidget(buildWidget());
         await tester.pumpAndSettle();
 
         await tester.tap(find.bySemanticsLabel(doneLabel));
         await tester.pump();
 
-        expect(
-          find.text(l10n.videoEditorEffectsFlashingReplaced),
-          findsOneWidget,
-        );
+        expect(find.text(l10n.videoEditorEffectsTimeReplaced), findsOneWidget);
       });
 
       testWidgets('close discards the pick without touching the history', (

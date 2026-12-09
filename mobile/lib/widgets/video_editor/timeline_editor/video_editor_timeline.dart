@@ -1153,9 +1153,8 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     }
   }
 
-  /// Once a gesture ends, lets a flashing effect replace any other flashing
-  /// effect it now overlaps, and an effect that reads earlier frames any other
-  /// such effect, and says why.
+  /// Once a gesture ends, lets an effect that reads earlier frames replace any
+  /// other such effect it now overlaps, and says why.
   void _separateExclusiveEffects(ProImageEditorState editor, String id) {
     if (editor.separateExclusiveVideoEffects(id) case final group?) {
       showExclusiveEffectReplacedSnackBar(context, group);

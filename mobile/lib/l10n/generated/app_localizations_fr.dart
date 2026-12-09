@@ -10641,14 +10641,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Mélanger';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un seul effet clignotant à la fois. Trop de clignotements peuvent faire du mal aux personnes sensibles, alors on a remplacé l\'autre ici.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un seul effet clignotant à la fois. Trop de clignotements peuvent faire du mal aux personnes sensibles.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Un seul effet Temps ou Datamosh à la fois. Deux ensemble auraient un autre rendu une fois exportés, alors on a remplacé l\'autre ici.';
 
@@ -12619,10 +12611,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'À moins d\'une seconde d\'un autre flash, il s\'affiche donc ici en fondu enchaîné. Trop de clignotements peuvent faire du mal aux personnes sensibles.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

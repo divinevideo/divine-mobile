@@ -10386,14 +10386,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Acak';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Satu efek berkedip dalam satu waktu. Kedipan berlebihan bisa membahayakan orang yang sensitif, jadi kami mengganti efek lainnya di sini.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Satu efek berkedip dalam satu waktu. Kedipan berlebihan bisa membahayakan orang yang sensitif.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Satu efek Waktu atau Datamosh dalam satu waktu. Dua sekaligus akan terlihat berbeda setelah diekspor, jadi kami mengganti efek lainnya di sini.';
 
@@ -12339,10 +12331,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kubus';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Kurang dari sedetik dari kilat lain, jadi di sini diputar sebagai larut. Kedipan berlebihan bisa membahayakan orang yang sensitif.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transisi';

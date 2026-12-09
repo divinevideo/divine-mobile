@@ -10482,14 +10482,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Kocok';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif, jadi kami menggantikan yang satu lagi di sini.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.';
 
@@ -12442,10 +12434,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kiub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Kurang daripada sesaat dari kilat lain, jadi di sini ia dimainkan sebagai larut. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sunting peralihan';

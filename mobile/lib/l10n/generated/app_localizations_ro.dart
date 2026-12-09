@@ -10702,14 +10702,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Amestecă';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un singur efect intermitent odată. Prea multe clipiri pot face rău persoanelor sensibile, așa că l-am înlocuit aici pe celălalt.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un singur efect intermitent odată. Prea multe clipiri pot face rău persoanelor sensibile.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Un singur efect Timp sau Datamosh odată. Două împreună ar arăta altfel după export, așa că l-am înlocuit aici pe celălalt.';
 
@@ -12675,10 +12667,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'La mai puțin de o secundă de alt bliț, așa că aici apare ca disolvare. Prea multe clipiri pot face rău persoanelor sensibile.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editează tranziția';

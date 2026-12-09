@@ -9901,14 +9901,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorDropsShuffle => '随机排列';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人，所以我们在这里替换了另一个。';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人。';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       '时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样，所以我们在这里替换了另一个。';
 
@@ -11743,10 +11735,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '立方体';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '与另一个闪光相隔不到一秒，所以这里会以叠化播放。闪烁太多可能会伤害对闪光敏感的人。';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '编辑转场';

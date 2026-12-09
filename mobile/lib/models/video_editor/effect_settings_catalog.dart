@@ -1652,14 +1652,14 @@ const _pulseTempo = EffectSliderSetting(
   shownWhen: _whenNotOnBeat,
 );
 
-/// How often the strobe flashes, up to twice a second on its own. The output
-/// planner accounts for other flashes around it.
+/// How often the strobe flashes: twice a second at 1, up to eight at 4.
 const _strobeTempo = EffectSliderSetting(
   key: VideoEffectParams.tempo,
   label: EffectSettingLabel.tempo,
   group: EffectSettingGroup.motion,
   defaultValue: 1,
   min: 0.5,
+  max: 4,
   shownWhen: _whenNotOnBeat,
 );
 

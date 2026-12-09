@@ -5104,8 +5104,6 @@
   "videoEditorDropsFrostLabel": "Mờ sương",
   "videoEditorDropsFringesLabel": "Viền màu",
   "videoEditorDropsShuffle": "Xáo trộn",
-  "videoEditorEffectsFlashingReplaced": "Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm, nên chúng mình đã thay hiệu ứng kia ở đây.",
-  "videoEditorEffectsFlashingNotDuplicated": "Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.",
   "videoEditorEffectsTimeReplaced": "Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất, nên chúng mình đã thay hiệu ứng kia ở đây.",
   "videoEditorEffectsTimeNotDuplicated": "Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất.",
   "videoEditorEffectsOnBeat": "Theo nhịp",
@@ -5866,7 +5864,6 @@
   "videoEditorTransitionDiagonalWipe": "Quét chéo",
   "videoEditorTransitionFlip": "Lật",
   "videoEditorTransitionCube": "Khối lập phương",
-  "videoEditorTransitionFlashTooClose": "Cách một lần lóe sáng khác chưa đến một giây, nên ở đây sẽ phát dạng hòa tan. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

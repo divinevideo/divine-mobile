@@ -26,11 +26,10 @@ import pro_video_editor
 /// squeezes its 0.8 s animation (see ``BassHits``), and the look the user set
 /// (see ``HitLook``): where it bursts, how far it spreads, how hard the picture
 /// rattles and punches in, and its colour, each style's own by default. Each
-/// style flashes, so the Dart side times the strikes, on the beat, once or
-/// again and again, within three flashes a second together with the video's
-/// other flashes, and this draws them as they come. `fadeInUs`, `fadeOutUs`
-/// and `durationUs` soften the blasts towards the ends of the effect's window,
-/// at each moment by as far as it has faded; see ``EffectFade``.
+/// style flashes. The Dart side times the strikes, on the beat, once or again
+/// and again, and this draws them as they come. `fadeInUs`, `fadeOutUs` and
+/// `durationUs` soften the blasts towards the ends of the effect's window, at
+/// each moment by as far as it has faded; see ``EffectFade``.
 final class BlastVideoEffect: ShaderVideoEffect {
   /// How the blast looks; the raw value is what the shader branches on.
   enum Style: Double, CaseIterable {

@@ -206,8 +206,8 @@ const double _loudnessFallPerSecond = 2.5;
 /// to fall: as long as a full swing up and back down. A small swing can turn
 /// back sooner than a full one; without the wait, drumming makes the level
 /// wobble several times a second. With it, an effect that follows the sound
-/// pulses at most twice a second, however small the swing, within the three
-/// flashes a second WCAG 2.3.1 allows.
+/// pulses at most twice a second, however small the swing, so it moves with
+/// the music rather than jittering.
 const double _loudnessPulseSeconds =
     1 / _loudnessRisePerSecond + 1 / _loudnessFallPerSecond;
 

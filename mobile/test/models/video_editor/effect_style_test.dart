@@ -237,7 +237,7 @@ void main() {
         expect(windowsOf(placed), [(start: s(3), end: s(4))]);
       });
 
-      test('keeps flashing effects a shorter video pushes together apart', () {
+      test('preserves flashing overlap when a shorter video pushes windows together', () {
         final style = EffectStyle(
           effects: [
             effect('first', strobe, start: Duration.zero, end: s(3)),
@@ -248,13 +248,40 @@ void main() {
 
         final placed = style.placedOn(videoEnd: s(4), createId: idsFrom('x'));
 
-        // The outro-like flash keeps its two seconds up to the end, so it
-        // would start inside the first one; it starts where that one ends.
+        // The outro-like flash keeps its two seconds up to the end, even
+        // when that overlaps the first effect.
+        expect(windowsOf(placed), [
+          (start: Duration.zero, end: s(3)),
+          (start: s(2), end: null),
+        ]);
+        expect(placed.map((e) => e.type), [strobe, negativeFlash]);
+      });
+
+      test('keeps earlier-frame effects apart when a shorter video pushes '
+          'windows together', () {
+        final style = EffectStyle(
+          effects: [
+            effect(
+              'first',
+              EditorEffectType.echo,
+              start: Duration.zero,
+              end: s(3),
+            ),
+            effect('second', EditorEffectType.datamosh, start: s(4)),
+          ],
+          videoEnd: s(6),
+        );
+
+        final placed = style.placedOn(videoEnd: s(4), createId: idsFrom('x'));
+
         expect(windowsOf(placed), [
           (start: Duration.zero, end: s(3)),
           (start: s(3), end: null),
         ]);
-        expect(placed.map((e) => e.type), [strobe, negativeFlash]);
+        expect(placed.map((e) => e.type), [
+          EditorEffectType.echo,
+          EditorEffectType.datamosh,
+        ]);
       });
 
       test('shows the day the video was recorded on a date stamp that '

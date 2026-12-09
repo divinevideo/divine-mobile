@@ -2255,9 +2255,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Hands the effects Divine renders itself to the native player, which
   /// draws them on the preview (#9708), with their windows, and the beats of
-  /// an effect on the beat, moved onto the player's timeline. Lightning
-  /// and the blasts strike clear of the flashes of the built-in effects the
-  /// preview shows, as in the export (see `flashStrikesOnOutput`).
+  /// an effect on the beat, moved onto the player's timeline.
   ///
   /// The effects that read earlier frames come first, the looks after the
   /// other effects, and the Adjust sets' highlights, shadows, vibrance and
@@ -2294,16 +2292,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         .read<VideoEditorAudioVisualizerCubit>()
         .state
         .effectSoundLevels;
-    final strikes = flashStrikesOnOutput(
-      effects,
-      timelineMap,
-      beats: state.beats,
-      flashingEffects: videoEffectsOnOutput(
-        state.previewEffects,
-        timelineMap,
-        beats: state.beats,
-      ),
-    );
     int? onPlayer(Duration? time) => time == null
         ? null
         : _composition.timelineToPlayer(time).inMicroseconds;
@@ -2317,7 +2305,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     state.beats,
                     toPlayer: _composition.timelineToPlayer,
                     fromPlayer: _composition.playerToTimeline,
-                    strikes: strikes[effect],
                     soundLevels: soundLevels,
                   )
                   case final params?)
@@ -3402,13 +3389,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 previous.previewCustomEffects,
                 current.previewCustomEffects,
               ) ||
-              !listEquals(previous.beats, current.beats) ||
-              // Lightning and the blasts strike clear of the built-in
-              // effects' flashes.
-              (current.previewCustomEffects.any(
-                    (effect) => isFlashingCustomVideoEffect(effect.id),
-                  ) &&
-                  !listEquals(previous.previewEffects, current.previewEffects)),
+              !listEquals(previous.beats, current.beats),
           listener: (context, state) => _syncFrameEffects(),
         ),
         // An effect that follows the sound needs it read.
