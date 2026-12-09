@@ -323,3 +323,9 @@ When writing or reviewing code, flag these patterns as potential performance iss
 - **`compute()` on trivial work** (simple map/filter) → remove isolate overhead
 
 Don't add speculative optimizations. Flag the pattern and let the developer decide based on profiling data.
+
+---
+
+## Measuring on Devices
+
+A change that claims to save battery, frames or heat shows before/after numbers from the same real device, brightness and session. [`mobile/docs/BATTERY_AND_HEAT_MEASUREMENT.md`](../../mobile/docs/BATTERY_AND_HEAT_MEASUREMENT.md) describes how to read current, temperatures, GPU load, display rate, frames and CPU on Android, and Energy Impact on iOS.
