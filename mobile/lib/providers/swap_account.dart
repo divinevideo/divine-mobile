@@ -526,7 +526,6 @@ Future<void> swapAccount({
         suspendedOutgoingLabels?.resume();
         suspendedOutgoingReports?.resume();
         suspendedOutgoingDeletions?.resume();
-        suspendedOutgoingPreferences?.resumeProjection();
         try {
           if (failedTicket == null) {
             throw const AccountActivationRetiredException();
@@ -583,6 +582,12 @@ Future<void> swapAccount({
             stackTrace: rollbackStack,
           );
         } finally {
+          // Session restoration reloads the shared preference cache. Resume its
+          // projection afterward so that readback cannot replace freshly restored
+          // account choices with the earlier empty cleanup snapshot.
+          if (outgoingCommit.isCurrent) {
+            suspendedOutgoingPreferences?.resumeProjection();
+          }
           if (outgoingVideoSendsQuiesced && current != null) {
             // A failed switch leaves this container active. Give it a fresh
             // outbox; cancelled attempts can never rejoin the restored queue.

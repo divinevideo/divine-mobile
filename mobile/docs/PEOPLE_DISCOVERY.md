@@ -88,6 +88,10 @@ Policy version 2 requires:
    an unreadable document requires explicit choices or resets for every category.
    The older adult-preference migration also preserves unreadable category
    policy before account binding, rather than replacing it with migrated defaults.
+   All three readers share alias normalization and last-valid duplicate precedence;
+   an unreadable recognized representation keeps that category unknown. Valid old
+   adult choices fill known-missing categories in either hydration order. Durable
+   explicit recovery retires the older producer before projecting reset defaults.
    The shared live request uses no creation-time floor and `limit: 0`:
    [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md#communication-between-clients-and-relays)
    requires relays to skip stored rows and keep newly received matching events

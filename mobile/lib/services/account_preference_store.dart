@@ -8,6 +8,7 @@ import 'package:account_state_repository/account_state_repository.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -127,6 +128,7 @@ class AccountPreferenceStore {
   bool _legacySeedComplete = false;
   bool _legacySnapshotUnreadable = false;
   Set<String> _legacyUnknownCategories = {};
+  Map<String, Object?> _legacyUncertainChoices = {};
   bool _projectionSuspended = false;
   int _generation = 0;
 
@@ -168,7 +170,14 @@ class AccountPreferenceStore {
               entry.key.substring('trusted_labeler/'.length),
         ];
       }
-      final value = _repository?.value(key);
+      final repository = _repository;
+      if (_legacyImportPending &&
+          _legacyUncertainChoices.containsKey(key) &&
+          repository != null &&
+          !repository.contains(key)) {
+        return _legacyUncertainChoices[key];
+      }
+      final value = repository?.value(key);
       return AccountPreferenceRegistry.accepts(key, value) ? value : null;
     }
     return _preferences.get(key);
@@ -233,6 +242,7 @@ class AccountPreferenceStore {
     _legacySeedComplete = !_legacyImportPending;
     _legacySnapshotUnreadable = false;
     _legacyUnknownCategories = {};
+    _legacyUncertainChoices = {};
     _bound = true;
     _repository = repository;
     // Reads serve this account from here on, so notify now: listeners that
@@ -276,6 +286,7 @@ class AccountPreferenceStore {
     if (_legacyImportPending) {
       final legacy = <String, Object?>{};
       Object? categorySource;
+      int? olderAdultIndex;
       if (hasLegacySnapshot) {
         final snapshot = _readLegacySnapshot(
           _preferences.get(legacyImportStorageKey(repository.pubkey)),
@@ -286,6 +297,7 @@ class AccountPreferenceStore {
         }
         legacy.addAll(snapshot.values);
         categorySource = snapshot.categorySource;
+        olderAdultIndex = snapshot.adultPreference;
       } else {
         for (final key in AccountPreferenceRegistry.keys) {
           if (key.contains('/')) continue;
@@ -303,10 +315,27 @@ class AccountPreferenceStore {
             legacy[key] = true;
           }
         }
-        categorySource = _preferences.get('content_filter_prefs');
+        categorySource = _preferences.get(
+          LegacyContentFilterPreferences.storageKey,
+        );
+        if (_preferences.get(
+              LegacyContentFilterPreferences.migrationStorageKey,
+            ) !=
+            true) {
+          final older = _preferences.get(
+            LegacyContentFilterPreferences.adultPreferenceStorageKey,
+          );
+          if (LegacyContentFilterPreferences.adultPreference(older) != null) {
+            olderAdultIndex = older! as int;
+          }
+        }
       }
-      final categories = _readLegacyCategories(categorySource);
+      final categories = _readLegacyCategories(
+        categorySource,
+        older: LegacyContentFilterPreferences.adultPreference(olderAdultIndex),
+      );
       _legacyUnknownCategories = categories.unknown;
+      _legacyUncertainChoices = categories.uncertain;
       if (categories.unknown.isNotEmpty && !hasLegacySnapshot) {
         // Preserve before seeding or projecting: another account may replace
         // the shared device keys before this owner returns. Include the other
@@ -318,6 +347,7 @@ class AccountPreferenceStore {
             'version': 1,
             'values': legacy,
             'categorySource': categorySource,
+            'adultPreference': olderAdultIndex,
           }),
         );
         if (_closed || generation != _generation) return;
@@ -351,7 +381,11 @@ class AccountPreferenceStore {
     }
   }
 
-  static ({Map<String, Object?> values, Object? categorySource})?
+  static ({
+    Map<String, Object?> values,
+    Object? categorySource,
+    int? adultPreference,
+  })?
   _readLegacySnapshot(Object? raw) {
     if (raw is! String) return null;
     try {
@@ -372,41 +406,48 @@ class AccountPreferenceStore {
       }
       final categorySource = snapshot['categorySource'];
       if (_readLegacyCategories(categorySource).unknown.isEmpty) return null;
-      return (values: values, categorySource: categorySource);
+      final adult = snapshot['adultPreference'];
+      if (adult != null &&
+          (adult is! int ||
+              LegacyContentFilterPreferences.adultPreference(adult) == null)) {
+        return null;
+      }
+      return (
+        values: values,
+        categorySource: categorySource,
+        adultPreference: adult as int?,
+      );
     } on FormatException {
       return null;
     }
   }
 
-  static ({Map<String, Object?> values, Set<String> unknown})
-  _readLegacyCategories(Object? source) {
-    final values = <String, Object?>{};
-    final allCategories = {
-      for (final label in ContentLabel.values) 'content_filter/${label.value}',
-    };
-    if (source == null) return (values: values, unknown: <String>{});
-    if (source is! String) return (values: values, unknown: allCategories);
-    final dynamic categories;
-    try {
-      categories = jsonDecode(source);
-    } on FormatException {
-      return (values: values, unknown: allCategories);
-    }
-    if (categories is! Map) return (values: values, unknown: allCategories);
-    final unknown = <String>{};
-    // Unknown future categories retain the previous migration behavior.
-    for (final label in ContentLabel.values) {
-      if (!categories.containsKey(label.value)) continue;
-      final key = 'content_filter/${label.value}';
-      final value = categories[label.value];
-      if (value is! String || !AccountPreferenceRegistry.accepts(key, value)) {
-        unknown.add(key);
-      } else if (value !=
-          (contentFilterDefaults[label] ?? ContentFilterPreference.show).name) {
-        values[key] = value;
-      }
-    }
-    return (values: values, unknown: unknown);
+  static ({
+    Map<String, Object?> values,
+    Set<String> unknown,
+    Map<String, Object?> uncertain,
+  })
+  _readLegacyCategories(Object? source, {ContentFilterPreference? older}) {
+    final policy = LegacyContentFilterPreferences.decode(source)
+        .withAdultPreference(older);
+    return (
+      values: {
+        for (final entry in policy.choices.entries)
+          if (!policy.unknown.contains(entry.key) &&
+              entry.value !=
+                  (contentFilterDefaults[entry.key] ??
+                      ContentFilterPreference.show))
+            'content_filter/${entry.key.value}': entry.value.name,
+      },
+      unknown: {
+        for (final label in policy.unknown) 'content_filter/${label.value}',
+      },
+      uncertain: {
+        for (final entry in policy.choices.entries)
+          if (policy.unknown.contains(entry.key))
+            'content_filter/${entry.key.value}': entry.value.name,
+      },
+    );
   }
 
   /// Migrates an explicitly present Hive push record only with the same
@@ -521,6 +562,20 @@ class AccountPreferenceStore {
       if (!_projects(generation) || _legacyImportPending) return;
       final repository = _repository;
       if (repository == null) return;
+      // The bound journal now owns known policy, including explicit resets.
+      // Retire the older producer before projecting defaults that it could
+      // otherwise reinterpret as missing choices on the next initialization.
+      if (_preferences.get(
+            LegacyContentFilterPreferences.migrationStorageKey,
+          ) !=
+          true) {
+        await _writeOwnedProjection(
+          repository,
+          LegacyContentFilterPreferences.migrationStorageKey,
+          true,
+        );
+        if (!_projects(generation)) return;
+      }
       final legacyKey = legacyImportStorageKey(repository.pubkey);
       if (_preferences.containsKey(legacyKey)) {
         // Journal recovery already completed. Keep the source if finalization
@@ -557,7 +612,7 @@ class AccountPreferenceStore {
       }
       await _writeOwnedProjection(
         repository,
-        'content_filter_prefs',
+        LegacyContentFilterPreferences.storageKey,
         jsonEncode(categories),
       );
       if (!_closed && generation == _generation) _notifyChanges();

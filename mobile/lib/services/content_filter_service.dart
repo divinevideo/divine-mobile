@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/models/content_filter_preference.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/legacy_content_filter_preferences.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -98,21 +99,23 @@ class ContentFilterService extends ChangeNotifier {
 
   /// Public so `UserDataCleanupService` can clear it by reference.
   /// A copied literal cannot detect that this key was renamed (#8314).
-  static const String filterPrefsStorageKey = 'content_filter_prefs';
+  static const String filterPrefsStorageKey =
+      LegacyContentFilterPreferences.storageKey;
 
   /// One-shot migration flag for [filterPrefsStorageKey].
   ///
   /// Must be cleared *with* the preferences it guards. Clearing the
   /// preferences alone leaves this set, the migration never re-runs, and
   /// the next account gets an empty map instead of the defaults.
-  static const String filterMigratedStorageKey = 'content_filter_migrated';
+  static const String filterMigratedStorageKey =
+      LegacyContentFilterPreferences.migrationStorageKey;
 
   /// Legacy adult-content preference migrated into [filterPrefsStorageKey].
   ///
   /// This must be cleared with the migration flag at an account boundary so
   /// one account cannot seed the next account's filter defaults.
   static const String legacyAdultContentPreferenceStorageKey =
-      'adult_content_preference';
+      LegacyContentFilterPreferences.adultPreferenceStorageKey;
 
   final AgeVerificationService ageVerificationService;
   final Future<void> Function()? _onAdultMediaAccessRevoked;
@@ -126,11 +129,8 @@ class ContentFilterService extends ChangeNotifier {
   Future<void>? _initializeFuture;
 
   /// Categories considered "adult content" — locked to hide unless 18+ verified.
-  static const Set<ContentLabel> adultCategories = {
-    ContentLabel.nudity,
-    ContentLabel.sexual,
-    ContentLabel.porn,
-  };
+  static const Set<ContentLabel> adultCategories =
+      LegacyContentFilterPreferences.adultCategories;
 
   /// Adult categories the user can actually opt into for generic protected
   /// media playback. [ContentLabel.porn] stays in [adultCategories] so label
@@ -241,22 +241,13 @@ class ContentFilterService extends ChangeNotifier {
       await _migrateFromOldPreferences(prefs);
 
       // Load saved preferences
-      final json = prefs.getString(filterPrefsStorageKey);
+      final policy = LegacyContentFilterPreferences.decode(
+        prefs.get(filterPrefsStorageKey),
+      );
       // An unreadable entry must not discard the valid saved entries after it,
       // but it does mean the saved policy is not fully known.
-      var sawInvalidPreference = false;
-      if (json != null) {
-        final map = jsonDecode(json) as Map<String, dynamic>;
-        for (final entry in map.entries) {
-          final label = ContentLabel.fromValue(entry.key);
-          final pref = _preferenceFromString(entry.value as String);
-          if (label != null && pref == null) {
-            sawInvalidPreference = true;
-          } else if (label != null && pref != null) {
-            _preferences[label] = pref;
-          }
-        }
-      }
+      final sawInvalidPreference = !policy.isReadable;
+      _preferences.addAll(policy.choices);
 
       // Fill in defaults for any missing categories
       for (final label in ContentLabel.values) {
@@ -526,42 +517,23 @@ class ContentFilterService extends ChangeNotifier {
     final oldPreferenceIndex = prefs.getInt(
       legacyAdultContentPreferenceStorageKey,
     );
-    final newPref = switch (oldPreferenceIndex) {
-      0 => ContentFilterPreference.show,
-      1 => ContentFilterPreference.warn,
-      2 => ContentFilterPreference.hide,
-      _ => null,
-    };
+    final newPref = LegacyContentFilterPreferences.adultPreference(
+      oldPreferenceIndex,
+    );
 
     if (newPref != null) {
-      final persistedPreferences = <String, String>{};
-      final savedPreferencesJson = prefs.get(filterPrefsStorageKey);
-      if (savedPreferencesJson != null) {
-        // This runs before account binding can preserve unknown legacy policy.
-        // Do not replace an unreadable document or known-category choice with
-        // the old integer's adult defaults, or mark that migration complete.
-        if (savedPreferencesJson is! String) return;
-        try {
-          final savedPreferences = jsonDecode(savedPreferencesJson);
-          if (savedPreferences is! Map<String, dynamic>) return;
-          for (final entry in savedPreferences.entries) {
-            if (ContentLabel.fromValue(entry.key) == null) continue;
-            final value = entry.value;
-            if (value is! String || _preferenceFromString(value) == null) {
-              return;
-            }
-            persistedPreferences[entry.key] = value;
-          }
-        } on FormatException {
-          return;
-        }
-      }
+      final policy = LegacyContentFilterPreferences.decode(
+        prefs.get(filterPrefsStorageKey),
+      );
+      // Account binding must see the same unreadable source as initialization.
+      if (!policy.isReadable) return;
+      final migrated = policy.withAdultPreference(newPref);
+      final persistedPreferences = {
+        for (final entry in migrated.choices.entries)
+          entry.key.value: entry.value.name,
+      };
 
-      // Apply to all adult categories
-      for (final label in adultCategories) {
-        _preferences[label] = newPref;
-        persistedPreferences.putIfAbsent(label.value, () => newPref.name);
-      }
+      _preferences.addAll(migrated.choices);
 
       await prefs.setString(
         filterPrefsStorageKey,
@@ -640,9 +612,6 @@ class ContentFilterService extends ChangeNotifier {
 
   /// Parse a preference from its string name.
   static ContentFilterPreference? _preferenceFromString(String value) {
-    for (final pref in ContentFilterPreference.values) {
-      if (pref.name == value) return pref;
-    }
-    return null;
+    return LegacyContentFilterPreferences.preference(value);
   }
 }
