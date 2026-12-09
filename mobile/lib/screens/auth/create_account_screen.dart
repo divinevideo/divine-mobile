@@ -107,7 +107,6 @@ class _CreateAccountView extends StatelessWidget {
           TextInput.finishAutofillContext();
           EmailVerificationRouteData(
             attempt: state.attemptId,
-            restored: 'true',
           ).go(context);
         }
       },

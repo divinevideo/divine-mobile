@@ -870,7 +870,6 @@ void main() {
           verifyEmailQuery,
           equals(<String, String>{
             'attempt': 'pending_verification_record_test',
-            'restored': 'true',
           }),
         );
       });
