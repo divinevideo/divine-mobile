@@ -3,6 +3,7 @@
 
 import 'dart:ui';
 
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/extensions/layer_mask_keyframes.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -60,23 +61,12 @@ class EditorOverlaySnapshot {
       customEffects.isEmpty &&
       blur == 0;
 
-  /// A copy without the flashing effects (see [isFlashingVideoEffect] and
-  /// [isFlashingCustomVideoEffect]).
-  EditorOverlaySnapshot withoutFlashingEffects() => EditorOverlaySnapshot(
-    capturedLayers: capturedLayers,
-    filterStates: filterStates,
-    tuneAdjustments: tuneAdjustments,
-    effects: [
-      for (final effect in effects)
-        if (!isFlashingVideoEffect(effect.type)) effect,
-    ],
-    customEffects: [
-      for (final effect in customEffects)
-        if (!isFlashingCustomVideoEffect(effect.id)) effect,
-    ],
-    blur: blur,
-    bodySize: bodySize,
-  );
+  /// Whether any effect flashes (see [isFlashingVideoEffect] and
+  /// [isFlashingCustomVideoEffect]), so a clip they are baked into carries
+  /// `DivineVideoClip.hasBakedFlashingEffects`.
+  bool get hasFlashingEffects =>
+      effects.any((effect) => isFlashingVideoEffect(effect.type)) ||
+      customEffects.any((effect) => isFlashingCustomVideoEffect(effect.id));
 
   /// Returns the overlays visible between [start] and [end] on the editor
   /// timeline, rebased so the window starts at zero.
@@ -121,12 +111,18 @@ class EditorOverlaySnapshot {
             tune.copyWith(startTime: w.start, endTime: w.end),
       ],
       // A saved clip is a video of its own, so an effect's animation starts
-      // over with it.
+      // over with it; the motion of its shape mask stays on its frames.
       effects: [
         for (final effect in effects)
           if (_windowFor(effect.startTime, effect.endTime, start, end)
               case final w?)
-            effect.copyWith(startTime: w.start, endTime: w.end),
+            effect.copyWith(
+              startTime: w.start,
+              endTime: w.end,
+              shapeMask: effect.shapeMask?.shiftedBy(
+                (effect.startTime ?? Duration.zero) - start - w.start,
+              ),
+            ),
       ],
       customEffects: [
         for (final effect in customEffects)
@@ -137,6 +133,9 @@ class EditorOverlaySnapshot {
               params: effect.params,
               startTime: w.start,
               endTime: w.end,
+              shapeMask: effect.shapeMask?.shiftedBy(
+                (effect.startTime ?? Duration.zero) - start - w.start,
+              ),
             ),
       ],
       blur: blur,

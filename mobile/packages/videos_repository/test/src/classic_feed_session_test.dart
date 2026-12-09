@@ -26,6 +26,141 @@ HomeFeedResult _page(List<int> ids, {String? cursor = 'next'}) =>
 
 void main() {
   group('ClassicFeedSession', () {
+    for (final change in ['navigation', 'removal', 'revision']) {
+      test('preserves live $change during tutorial decoration', () async {
+        final entered = Completer<void>();
+        final pending = Completer<void>();
+        var reads = 0;
+        var decorations = 0;
+        final original = _video(2).copyWith(addressableDTag: 'editable');
+        final edited = original.copyWith(id: _id(102), eventCreatedAt: 2);
+        final session = ClassicFeedSession(
+          loadPage: (_) async => reads++ == 0
+              ? HomeFeedResult(
+                  videos: [
+                    _video(1),
+                    original,
+                    _video(3),
+                    _video(4),
+                    _video(5),
+                  ],
+                  paginationCursor: 'next',
+                  hasMore: true,
+                  recommendationPageCount: 1,
+                )
+              : _page([6, 7, 8, 9, 10]),
+          decoratePage: (page, preceding) async {
+            if (++decorations == 2) {
+              entered.complete();
+              await pending.future;
+            }
+            return (_) => page;
+          },
+        );
+        addTearDown(session.dispose);
+        await session.loadInitial();
+        session.activate(1);
+        await entered.future;
+        switch (change) {
+          case 'navigation':
+            session.activate(3);
+          case 'removal':
+            session.reapplyFilters(keep: (v) => v.id != _id(1));
+          case 'revision':
+            session.replaceVideoRevision(edited);
+        }
+        pending.complete();
+        await session.settled;
+        expect(
+          session.state.videos[session.state.currentIndex].id,
+          _id(
+            change == 'navigation'
+                ? 4
+                : change == 'revision'
+                ? 102
+                : 2,
+          ),
+        );
+        if (change == 'removal') {
+          expect(
+            session.state.videos.map((v) => v.id),
+            isNot(contains(_id(1))),
+          );
+        }
+        if (change == 'revision') {
+          expect(session.state.videos, contains(edited));
+        }
+      });
+    }
+
+    test('counts unique classics when tutorial pages overlap', () async {
+      final mixer = TutorialFeedMixer(
+        isEnabled: () => true,
+        isTutorial: (v) => v.id == _id(101),
+        loadTutorials: () async => [_video(101)],
+      );
+      final session = ClassicFeedSession(
+        decoratePage: mixer.prepare,
+        loadPage: (r) async => r.cursor == null
+            ? _page([1, 2, 3, 4])
+            : _page([4, 5], cursor: null),
+      );
+      addTearDown(session.dispose);
+      await session.loadInitial();
+      await session.loadMore();
+      expect(
+        session.state.videos.map((v) => v.id),
+        [1, 2, 3, 4, 5, 101].map(_id),
+      );
+    });
+
+    test(
+      'mixes tutorials across archive pages using the retained queue',
+      () async {
+        final tutorial = _video(101);
+        final mixer = TutorialFeedMixer(
+          isEnabled: () => true,
+          isTutorial: (video) => video.id == tutorial.id,
+          loadTutorials: () async => [tutorial],
+        );
+        final session = ClassicFeedSession(
+          decoratePage: mixer.prepare,
+          loadPage: (request) async => request.cursor == null
+              ? _page([1, 2, 3, 4])
+              : _page([5, 6], cursor: null),
+        );
+        addTearDown(session.dispose);
+        await session.loadInitial();
+        await session.loadMore();
+        expect(
+          session.state.videos.map((v) => v.id),
+          [1, 2, 3, 4, 5, 101, 6].map(_id),
+        );
+        expect(session.state.hasMore, isFalse);
+      },
+    );
+
+    test(
+      'discards decorated pages when disposed during tutorial reads',
+      () async {
+        final decorating = Completer<ClassicFeedPageMix>();
+        final entered = Completer<void>();
+        final session = ClassicFeedSession(
+          loadPage: (_) async => _page([1, 2, 3, 4, 5]),
+          decoratePage: (page, preceding) {
+            entered.complete();
+            return decorating.future;
+          },
+        );
+        final loading = session.loadInitial();
+        await entered.future;
+        await session.dispose();
+        decorating.complete((_) => _page([1, 2, 3, 4, 5, 101]));
+        await loading;
+        expect(session.state.videos, isEmpty);
+      },
+    );
+
     test('keeps the active slot and filters a republished Classic', () async {
       final original = _video(1).copyWith(addressableDTag: 'classic');
       final next = _video(2);
@@ -950,6 +1085,68 @@ void main() {
             requests.last.recentInteractions.map((i) => i.videoId),
             [_id(2)],
           );
+        },
+      );
+
+      test(
+        'preserves leading protected starter prefix during tail adaptation '
+        'while sending starter feedback',
+        () async {
+          final starters = [_video(501), _video(502), _video(503), _video(504)];
+          final starterIds = {for (final s in starters) s.id};
+          final requests = <ClassicRecommendationsRequest>[];
+          var callCount = 0;
+
+          final session = ClassicFeedSession(
+            isProtectedPrefix: (video) => starterIds.contains(video.id),
+            decoratePage: (page, preceding) async =>
+                (List<VideoEvent> latestPreceding) {
+                  if (latestPreceding.isNotEmpty) return page;
+                  return page.withVideos([...starters, ...page.videos]);
+                },
+            loadPage: (request) async {
+              requests.add(request);
+              callCount++;
+              return callCount == 1 ? _page([1, 2, 3]) : _page([10, 11, 12]);
+            },
+          );
+          addTearDown(session.dispose);
+
+          await session.loadInitial();
+          expect(session.state.videos.map((v) => v.id), [
+            _id(501),
+            _id(502),
+            _id(503),
+            _id(504),
+            _id(1),
+            _id(2),
+            _id(3),
+          ]);
+
+          // Interacting with starter #1 adapts the general-classics tail behind
+          // starter #4 without overwriting starters #2..#4.
+          session.recordInteraction(
+            ClassicFeedInteraction(
+              videoId: _id(501),
+              signal: ClassicFeedSignal.positive,
+            ),
+          );
+          await session.settled;
+
+          expect(requests, hasLength(2));
+          expect(
+            requests.last.recentInteractions.map((i) => i.videoId),
+            [_id(501)],
+          );
+          expect(session.state.videos.map((v) => v.id), [
+            _id(501),
+            _id(502),
+            _id(503),
+            _id(504),
+            _id(10),
+            _id(11),
+            _id(12),
+          ]);
         },
       );
     });

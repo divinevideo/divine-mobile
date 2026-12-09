@@ -91,10 +91,7 @@ PartitionedLayers partitionDetachedClipLayers(
   final above = <ExportedLayer>[];
 
   for (final item in layers) {
-    final meta = DetachedClipLayerData.metaOf(item.layer);
-    final data = meta == null
-        ? null
-        : DetachedClipLayerData.fromMeta(meta, documentsPath);
+    final data = DetachedClipLayerData.videoOf(item.layer, documentsPath);
     final clip = data?.clip;
 
     if (clip == null || clip.video == null) {

@@ -1,5 +1,5 @@
-// ABOUTME: Tests for the frame-rate playhead interpolator between native
-// ABOUTME: player reports: anchoring, speed, clamping, stop and re-anchor.
+// ABOUTME: Tests for the frame-by-frame playhead clock between native player
+// ABOUTME: reports: anchoring, speed, clamping, wrapping, stop and re-anchor.
 
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,8 +21,14 @@ class _Recorder {
 }
 
 void main() {
-  const frame = Duration(milliseconds: 16);
   const maxDuration = Duration(seconds: 10);
+
+  // Frames 31 and 32 of the editor's 30 fps grid, rounded up to the
+  // microsecond, and how long one frame takes to come due from the start of
+  // the one before.
+  const frame31 = Duration(microseconds: 1033334);
+  const frame32 = Duration(microseconds: 1066667);
+  const frameDue = Duration(milliseconds: 34);
 
   group(PlayheadInterpolator, () {
     late _Recorder recorder;
@@ -34,12 +40,12 @@ void main() {
     /// resolve to the binding's fake clock.
     void build() => interpolator = recorder.build();
 
-    /// A ticker left running fails the binding's leak check before any
-    /// [addTearDown] runs, so every test releases it explicitly.
+    /// A step left scheduled fails the binding's pending-timer check before
+    /// any [addTearDown] runs, so every test releases it explicitly.
     tearDown(() => interpolator.dispose());
 
     group('anchor', () {
-      testWidgets('starts ticking and advances from the anchor at 1x', (
+      testWidgets('steps to the start of each frame the playhead reaches', (
         tester,
       ) async {
         build();
@@ -52,11 +58,29 @@ void main() {
         expect(interpolator.isActive, isTrue);
         expect(recorder.advancing, [true]);
 
-        await tester.pump(frame);
-        await tester.pump(frame);
+        await tester.pump(frameDue - const Duration(milliseconds: 1));
+        expect(recorder.ticks, isEmpty);
 
-        expect(recorder.ticks, hasLength(2));
-        expect(recorder.ticks.last, const Duration(seconds: 1) + frame * 2);
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.pump(const Duration(milliseconds: 33));
+
+        expect(recorder.ticks, [frame31, frame32]);
+        interpolator.stop();
+      });
+
+      testWidgets('asks for no frame between two steps', (tester) async {
+        build();
+        interpolator.anchor(
+          position: const Duration(seconds: 1),
+          speed: 1,
+          maxDuration: maxDuration,
+        );
+
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await tester.pump(frameDue);
+
+        expect(recorder.ticks, [frame31]);
+        expect(tester.binding.hasScheduledFrame, isFalse);
         interpolator.stop();
       });
 
@@ -68,12 +92,10 @@ void main() {
           maxDuration: maxDuration,
         );
 
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 17));
+        await tester.pump(const Duration(milliseconds: 17));
 
-        expect(
-          recorder.ticks.single,
-          const Duration(seconds: 1, milliseconds: 200),
-        );
+        expect(recorder.ticks, [frame31, frame32]);
         interpolator.stop();
       });
 
@@ -85,36 +107,35 @@ void main() {
           maxDuration: maxDuration,
         );
 
-        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(frameDue);
 
-        expect(
-          recorder.ticks.single,
-          const Duration(seconds: 1, milliseconds: 100),
-        );
+        expect(recorder.ticks, [frame31]);
         interpolator.stop();
       });
 
-      testWidgets('clamps the interpolated position to the duration', (
+      testWidgets('parks at the duration until the next report', (
         tester,
       ) async {
         build();
         interpolator.anchor(
-          position: maxDuration - const Duration(milliseconds: 50),
+          position: maxDuration - const Duration(milliseconds: 20),
           speed: 1,
           maxDuration: maxDuration,
         );
 
+        await tester.pump(const Duration(milliseconds: 20));
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(recorder.ticks.single, maxDuration);
+        expect(recorder.ticks, [maxDuration]);
+        expect(tester.binding.hasScheduledFrame, isFalse);
         interpolator.stop();
       });
 
       testWidgets('wraps around the duration instead of parking when asked', (
         tester,
       ) async {
-        // A four-frame loop, anchored 20ms before its end: the next tick is
-        // already in the next pass, and the one after keeps going.
+        // A four-frame loop, anchored 20ms before its end: the next step is
+        // the start of the next pass, and the one after keeps going.
         const loop = Duration(milliseconds: 130);
         build();
         interpolator.anchor(
@@ -124,12 +145,12 @@ void main() {
           wrap: true,
         );
 
-        await tester.pump(const Duration(milliseconds: 50));
-        await tester.pump(const Duration(milliseconds: 50));
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.pump(frameDue);
 
         expect(recorder.ticks, [
-          const Duration(milliseconds: 30),
-          const Duration(milliseconds: 80),
+          Duration.zero,
+          const Duration(microseconds: 33334),
         ]);
         interpolator.stop();
       });
@@ -151,17 +172,38 @@ void main() {
           speed: 1,
           maxDuration: maxDuration,
         );
-        await tester.pump(frame);
+        await tester.pump(frameDue);
 
-        expect(recorder.ticks, hasLength(2));
-        expect(recorder.ticks.last, const Duration(seconds: 1) + frame);
+        expect(recorder.ticks, [const Duration(milliseconds: 1100), frame31]);
         expect(recorder.advancing, [true, true]);
+        interpolator.stop();
+      });
+
+      testWidgets('does not report a frame twice when a report pulls the '
+          'clock back into it', (tester) async {
+        build();
+        interpolator.anchor(
+          position: const Duration(seconds: 1),
+          speed: 1,
+          maxDuration: maxDuration,
+        );
+        await tester.pump(frameDue);
+
+        interpolator.anchor(
+          position: const Duration(milliseconds: 1030),
+          speed: 1,
+          maxDuration: maxDuration,
+        );
+        await tester.pump(const Duration(milliseconds: 4));
+        await tester.pump(const Duration(milliseconds: 33));
+
+        expect(recorder.ticks, [frame31, frame32]);
         interpolator.stop();
       });
     });
 
     group('stop', () {
-      testWidgets('halts ticking and reports the playhead as idle', (
+      testWidgets('halts stepping and reports the playhead as idle', (
         tester,
       ) async {
         build();
@@ -170,11 +212,10 @@ void main() {
           speed: 1,
           maxDuration: maxDuration,
         );
-        await tester.pump(frame);
+        await tester.pump(frameDue);
 
         interpolator.stop();
-        await tester.pump(frame);
-        await tester.pump(frame);
+        await tester.pump(const Duration(milliseconds: 100));
 
         expect(interpolator.isActive, isFalse);
         expect(recorder.ticks, hasLength(1));
@@ -202,7 +243,7 @@ void main() {
           speed: 1,
           maxDuration: maxDuration,
         );
-        await tester.pump(frame);
+        await tester.pump(frameDue);
         interpolator.stop();
         await tester.pump(const Duration(seconds: 1));
 
@@ -211,15 +252,15 @@ void main() {
           speed: 1,
           maxDuration: maxDuration,
         );
-        await tester.pump(frame);
+        await tester.pump(frameDue);
 
-        expect(recorder.ticks.last, const Duration(seconds: 5) + frame);
+        expect(recorder.ticks.last, const Duration(microseconds: 5033334));
         interpolator.stop();
       });
     });
 
     group('dispose', () {
-      testWidgets('releases the ticker so no further frames tick', (
+      testWidgets('releases the scheduler so no further steps run', (
         tester,
       ) async {
         build();
@@ -228,10 +269,10 @@ void main() {
           speed: 1,
           maxDuration: maxDuration,
         );
-        await tester.pump(frame);
+        await tester.pump(frameDue);
 
         interpolator.dispose();
-        await tester.pump(frame);
+        await tester.pump(const Duration(milliseconds: 100));
 
         expect(interpolator.isActive, isFalse);
         expect(recorder.ticks, hasLength(1));

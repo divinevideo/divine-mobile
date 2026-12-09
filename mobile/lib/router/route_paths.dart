@@ -35,6 +35,10 @@ abstract final class RoutePaths {
   static const contentPreferences = '/content-preferences';
   static const createPeopleList = '/people-lists/new';
   static const creatorAnalytics = '/creator-analytics';
+
+  /// Every series a creator made, behind "See all" on their profile's
+  /// series shelf.
+  static const creatorSeries = '/series/:pubkey';
   static const crosspostingSettings = '/crossposting-settings';
   static const curatedListFeedBase = '/list';
   static const developerOptions = '/developer-options';
@@ -62,6 +66,7 @@ abstract final class RoutePaths {
   static const keyImport = '/import-key';
   static const keyManagement = '/key-management';
   static const legal = '/legal';
+  static const libraryBackup = '/library-backup';
   static const libraryClips = '/clips';
   static const libraryClipsOnly = '/clips-only';
   static const libraryDrafts = '/drafts';
@@ -109,6 +114,12 @@ abstract final class RoutePaths {
   static const settingsHelpAbout = '/settings/help-about';
   static const soundDetailBase = '/sound';
   static const storageManagement = '/storage-management';
+  static const storageFixProblems =
+      '$storageManagement/$storageFixProblemsSubpath';
+  static const storageFixProblemsSubpath = 'fix-problems';
+  static const storageVideoCache =
+      '$storageManagement/$storageVideoCacheSubpath';
+  static const storageVideoCacheSubpath = 'video-cache';
   static const subtitleEditor = '/subtitle-edit';
   static const accountStatus = '/settings/account-status';
   static const accountStatusSubpath = 'account-status';
@@ -158,6 +169,10 @@ abstract final class RoutePaths {
         '/${Uri.encodeComponent(listId)}';
     return play == null ? path : '$path?play=$play';
   }
+
+  /// Every series by the creator with [pubkey], `/series/{pubkey}`.
+  static String creatorSeriesFor(String pubkey) =>
+      '/series/${Uri.encodeComponent(pubkey)}';
 
   /// A people list at the web's address, `/people-lists/{pubkey}/{listId}`,
   /// beside [curatedListByAuthorFor]: the shape `divine.video` routes and the

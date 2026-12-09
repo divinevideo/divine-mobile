@@ -1,26 +1,48 @@
 import 'dart:math';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
+import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
+import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('en'));
 
   group(VideoEditorEffectsBottomBar, () {
     late VideoEditorEffectsCubit cubit;
+    late EffectShortcutsCubit shortcuts;
+    late VideoEditorAudioVisualizerCubit visualizer;
 
-    setUp(() => cubit = VideoEditorEffectsCubit()..startEditing());
-    tearDown(() => cubit.close());
+    setUp(() async {
+      cubit = VideoEditorEffectsCubit()..startEditing();
+      visualizer = VideoEditorAudioVisualizerCubit();
+      SharedPreferences.setMockInitialValues({});
+      shortcuts = EffectShortcutsCubit(
+        repository: EffectShortcutsRepository(
+          await SharedPreferences.getInstance(),
+        ),
+      );
+    });
+    tearDown(() async {
+      await cubit.close();
+      await shortcuts.close();
+      await visualizer.close();
+    });
 
     /// [navigationBarHeight] is the system navigation bar the bar reaches
     /// under, set inside the Scaffold, which adjusts the padding it hands its
@@ -44,8 +66,12 @@ void main() {
                 ),
                 child: Align(
                   alignment: .bottomCenter,
-                  child: BlocProvider.value(
-                    value: cubit,
+                  child: MultiBlocProvider(
+                    providers: [
+                      BlocProvider.value(value: cubit),
+                      BlocProvider.value(value: shortcuts),
+                      BlocProvider.value(value: visualizer),
+                    ],
                     child: const VideoEditorEffectsBottomBar(),
                   ),
                 ),
@@ -99,16 +125,28 @@ void main() {
       matching: find.text(label),
     );
 
-    bool isTabHighlighted(WidgetTester tester, EditorEffectCategory category) =>
-        tester.widget<TabBar>(find.byType(TabBar)).controller!.index ==
-        category.index;
+    int highlightedTab(WidgetTester tester) =>
+        tester.widget<TabBar>(find.byType(TabBar)).controller!.index;
 
+    /// A Favorites tab comes first, before the categories, once there is a
+    /// favorite.
+    bool isTabHighlighted(WidgetTester tester, EditorEffectCategory category) =>
+        highlightedTab(tester) ==
+        (shortcuts.state.favorites.isEmpty ? 0 : 1) + category.index;
+
+    bool isFavoritesTabHighlighted(WidgetTester tester) =>
+        highlightedTab(tester) == 0;
+
+    /// The shadow is the fading gradient; the search button fades too.
     bool tabsCastShadow(WidgetTester tester) =>
         tester
             .widget<AnimatedOpacity>(
               find.descendant(
                 of: find.byType(VideoEditorEffectsBottomBar),
-                matching: find.byType(AnimatedOpacity),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is AnimatedOpacity && widget.child is DecoratedBox,
+                ),
               ),
             )
             .opacity ==
@@ -242,7 +280,10 @@ void main() {
 
       await tester.drag(grid(), const Offset(0, 5000));
       await tester.pumpAndSettle();
-      expect(isTabHighlighted(tester, EditorEffectCategory.retro), isTrue);
+      expect(
+        isTabHighlighted(tester, EditorEffectCategory.values.first),
+        isTrue,
+      );
     });
 
     testWidgets('scrolling the grid highlights the section at its top, and '
@@ -270,7 +311,10 @@ void main() {
 
       await tester.drag(grid(), const Offset(0, 2000));
       await tester.pumpAndSettle();
-      expect(isTabHighlighted(tester, EditorEffectCategory.retro), isTrue);
+      expect(
+        isTabHighlighted(tester, EditorEffectCategory.values.first),
+        isTrue,
+      );
       expect(isTabHighlighted(tester, EditorEffectCategory.glitch), isFalse);
       expect(tabsCastShadow(tester), isFalse);
     });
@@ -286,23 +330,16 @@ void main() {
           .controller!
           .position;
 
-      final highlighted = <EditorEffectCategory>[
-        EditorEffectCategory.values[tester
-            .widget<TabBar>(find.byType(TabBar))
-            .controller!
-            .index],
-      ];
+      final highlighted = [highlightedTab(tester)];
       while (position.pixels < position.maxScrollExtent) {
         await scrollGridBy(tester, -20);
-        final current =
-            EditorEffectCategory.values[tester
-                .widget<TabBar>(find.byType(TabBar))
-                .controller!
-                .index];
+        final current = highlightedTab(tester);
         if (current != highlighted.last) highlighted.add(current);
       }
 
-      expect(highlighted, EditorEffectCategory.values);
+      expect(highlighted, [
+        for (var tab = 0; tab < EditorEffectCategory.values.length; tab++) tab,
+      ]);
     });
 
     for (final (type, label) in [
@@ -371,6 +408,117 @@ void main() {
       expect(cubit.state.selectedType?.builtIn, VideoEffectType.crt);
     });
 
+    group('search', () {
+      /// The tiles the grid shows, by name.
+      List<String> shownTiles(WidgetTester tester) => [
+        for (final tile in tester.widgetList<VideoEditorCategoryPickerTile>(
+          find.descendant(
+            of: find.byType(SliverGrid),
+            matching: find.byType(VideoEditorCategoryPickerTile),
+          ),
+        ))
+          tile.label,
+      ];
+
+      Future<void> search(WidgetTester tester, String query) async {
+        await tester.tap(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIconButton &&
+                widget.semanticLabel == l10n.videoEditorEffectSearchHint,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(DivineSearchBar),
+            matching: find.byType(TextField),
+          ),
+          query,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('finds an effect by its name, misspelled, and picks it', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        await search(tester, 'kaleidoskop');
+        expect(shownTiles(tester), [l10n.videoEditorEffectKaleidoscope]);
+
+        await tester.tap(tile(l10n.videoEditorEffectKaleidoscope));
+        expect(
+          cubit.state.selectedType?.builtIn,
+          VideoEffectType.kaleidoscope,
+        );
+      });
+
+      testWidgets("finds a category's effects by its name, in picker "
+          'order', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        final context = tester.element(
+          find.byType(VideoEditorEffectsBottomBar),
+        );
+        final outros = [
+          for (final type in EditorEffectCategory.outro.types)
+            videoEffectLabel(context, type),
+        ];
+
+        await search(tester, l10n.videoEditorEffectCategoryOutro);
+
+        final shown = shownTiles(tester);
+        expect(shown, isNotEmpty);
+        expect(shown, outros.take(shown.length));
+      });
+
+      testWidgets('finds an effect once, though it is also a favorite', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        const kaleidoscope = EditorEffectType.builtIn(
+          VideoEffectType.kaleidoscope,
+        );
+        await shortcuts.toggleFavorite(kaleidoscope);
+        await tester.pumpWidget(buildWidget());
+        expect(shortcuts.state.favorites, [kaleidoscope]);
+
+        await search(tester, 'kaleidoscope');
+
+        expect(shownTiles(tester), [l10n.videoEditorEffectKaleidoscope]);
+      });
+    });
+
+    testWidgets('shows the settings of the picked effect while they are open, '
+        'and the picker where it was left once they close', (tester) async {
+      usePhoneSize(tester);
+      await tester.pumpWidget(buildWidget());
+      cubit.selectType(EditorEffectType.shockwave);
+      await tester.pumpAndSettle();
+      await tapTab(tester, EditorEffectCategory.distort);
+      final headerTop = tester
+          .getTopLeft(header(EditorEffectCategory.distort))
+          .dy;
+
+      cubit.setSettingsOpen(open: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoEditorEffectSettingsPanel), findsOneWidget);
+      expect(find.byType(SliverGrid), findsNothing);
+
+      cubit.setSettingsOpen(open: false);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoEditorEffectSettingsPanel), findsNothing);
+      expect(isTabHighlighted(tester, EditorEffectCategory.distort), isTrue);
+      expect(
+        tester.getTopLeft(header(EditorEffectCategory.distort)).dy,
+        headerTop,
+      );
+    });
+
     group('a picked effect', () {
       const navigationBarHeight = 48.0;
       const navigationBarTop = 600 - navigationBarHeight;
@@ -425,13 +573,239 @@ void main() {
         await tester.pumpAndSettle();
 
         // Scrolling under the tabs rebuilds the grid with VHS still picked.
-        await scrollGridBy(tester, -60);
+        await scrollGridBy(
+          tester,
+          tester.getRect(grid()).top -
+              tester.getRect(wholeTile(l10n.videoEditorEffectVhs)).top -
+              20,
+        );
 
         expect(tabsCastShadow(tester), isTrue);
         expect(
           tester.getRect(wholeTile(l10n.videoEditorEffectVhs)).top,
           lessThan(tester.getRect(grid()).top),
         );
+      });
+    });
+
+    group('favorites and recent effects', () {
+      const vhs = EditorEffectType.builtIn(VideoEffectType.vhs);
+
+      Finder title(String label) => find.descendant(
+        of: find.byType(SliverToBoxAdapter, skipOffstage: false),
+        matching: find.text(label, skipOffstage: false),
+        skipOffstage: false,
+      );
+
+      Finder tabLabel(String label) =>
+          find.descendant(of: find.byType(TabBar), matching: find.text(label));
+
+      Finder favoriteBadges() => find.byWidgetPredicate(
+        (widget) =>
+            widget is DivineIcon && widget.icon == DivineIconName.starFill,
+      );
+
+      testWidgets('show no Favorites tab or section while there is no '
+          'favorite', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        expect(tabLabel(l10n.videoEditorEffectCategoryFavorites), findsNothing);
+        expect(title(l10n.videoEditorEffectCategoryFavorites), findsNothing);
+        expect(find.text(l10n.videoEditorEffectCategoryRecent), findsNothing);
+        expect(highlightedTab(tester), 0);
+        expect(isTabHighlighted(tester, EditorEffectCategory.retro), isTrue);
+      });
+
+      testWidgets('lead with a Favorites tab once there is a favorite', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await shortcuts.toggleFavorite(vhs);
+        await tester.pumpWidget(buildWidget());
+
+        expect(
+          tester
+              .getRect(tabLabel(l10n.videoEditorEffectCategoryFavorites))
+              .right,
+          lessThanOrEqualTo(
+            tester.getRect(tab(EditorEffectCategory.retro)).left,
+          ),
+        );
+        expect(isFavoritesTabHighlighted(tester), isTrue);
+        final favoriteTile = tester.getRect(
+          tile(l10n.videoEditorEffectVhs).first,
+        );
+        expect(
+          favoriteTile.top,
+          greaterThanOrEqualTo(
+            tester
+                .getRect(title(l10n.videoEditorEffectCategoryFavorites))
+                .bottom,
+          ),
+        );
+        expect(
+          favoriteTile.bottom,
+          lessThanOrEqualTo(
+            tester.getRect(header(EditorEffectCategory.retro)).top,
+          ),
+        );
+      });
+
+      testWidgets('show the effects used last in one row over the favorites, '
+          'the latest first, under the Favorites tab', (tester) async {
+        usePhoneSize(tester);
+        final used = EditorEffectCategory.art.types
+            .take(EffectShortcutsRepository.maxRecent)
+            .toList();
+        for (final type in used.reversed) {
+          await shortcuts.recordUse(type);
+        }
+        await shortcuts.toggleFavorite(vhs);
+        await tester.pumpWidget(buildWidget());
+        final context = tester.element(
+          find.byType(VideoEditorEffectsBottomBar),
+        );
+
+        final recentTitle = tester.getRect(
+          title(l10n.videoEditorEffectCategoryRecent),
+        );
+        final favoritesTitle = tester.getRect(
+          title(l10n.videoEditorEffectCategoryFavorites),
+        );
+        final tiles = find.byType(VideoEditorCategoryPickerTile);
+        final row = [
+          for (var i = 0; i < tiles.evaluate().length; i++)
+            if (tester.getRect(tiles.at(i)) case final rect
+                when rect.top > recentTitle.bottom &&
+                    rect.bottom < favoritesTitle.top)
+              (rect, tester.widget<VideoEditorCategoryPickerTile>(tiles.at(i))),
+        ]..sort((a, b) => a.$1.left.compareTo(b.$1.left));
+
+        // Five fit across this phone.
+        expect(row.map((tile) => tile.$2.label), [
+          for (final type in used.take(5)) videoEffectLabel(context, type),
+        ]);
+        expect(row.map((tile) => tile.$1.top).toSet(), hasLength(1));
+        expect(tabLabel(l10n.videoEditorEffectCategoryRecent), findsNothing);
+        expect(isFavoritesTabHighlighted(tester), isTrue);
+      });
+
+      testWidgets("show the effects used last under the first category's "
+          'tab while there is no favorite', (tester) async {
+        usePhoneSize(tester);
+        await shortcuts.recordUse(EditorEffectType.fisheye);
+        await tester.pumpWidget(buildWidget());
+
+        expect(
+          tester.getRect(title(l10n.videoEditorEffectCategoryRecent)).bottom,
+          lessThanOrEqualTo(
+            tester.getRect(header(EditorEffectCategory.retro)).top,
+          ),
+        );
+        expect(tabLabel(l10n.videoEditorEffectCategoryRecent), findsNothing);
+        expect(highlightedTab(tester), 0);
+      });
+
+      testWidgets('picking a favorite leaves the grid where it is, though the '
+          'effect is built further down in its category too', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        final context = tester.element(
+          find.byType(VideoEditorEffectsBottomBar),
+        );
+        final gridBottom = tester.getRect(grid()).bottom;
+        Finder wholeTile(String label) => find.ancestor(
+          of: find.descendant(
+            of: find.byType(SliverGrid, skipOffstage: false),
+            matching: find.text(label, skipOffstage: false),
+            skipOffstage: false,
+          ),
+          matching: find.byType(
+            VideoEditorCategoryPickerTile,
+            skipOffstage: false,
+          ),
+        );
+        final hidden = EditorEffectType.values.firstWhere((type) {
+          final category = wholeTile(videoEffectLabel(context, type));
+          return tester.any(category) &&
+              tester.getRect(category.first).top > gridBottom;
+        });
+
+        await shortcuts.toggleFavorite(hidden);
+        await tester.pumpAndSettle();
+        // The new Favorites section opened above the grid; scroll up to it.
+        await tester.drag(grid(), const Offset(0, 2000));
+        await tester.pumpAndSettle();
+        await tester.tap(tile(videoEffectLabel(context, hidden)));
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selectedType, hidden);
+        expect(
+          tester.widget<CustomScrollView>(grid()).controller!.position.pixels,
+          0,
+        );
+      });
+
+      testWidgets('pressing and holding a tile stars its effect under a new '
+          'Favorites tab, and doing it again unstars it, with a snack bar '
+          'each time and the tile where it was', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        final added = l10n.videoEditorEffectAddedToFavorites(
+          l10n.videoEditorEffectVhs,
+        );
+        final removed = l10n.videoEditorEffectRemovedFromFavorites(
+          l10n.videoEditorEffectVhs,
+        );
+        final before = tester.getRect(tile(l10n.videoEditorEffectVhs));
+
+        await tester.longPress(tile(l10n.videoEditorEffectVhs));
+        await tester.pumpAndSettle();
+
+        expect(shortcuts.state.favorites, const [vhs]);
+        expect(tester.getRect(tile(l10n.videoEditorEffectVhs).last), before);
+        expect(
+          tabLabel(l10n.videoEditorEffectCategoryFavorites),
+          findsOneWidget,
+        );
+        expect(isTabHighlighted(tester, EditorEffectCategory.retro), isTrue);
+        expect(favoriteBadges(), findsWidgets);
+        expect(find.text(added), findsOneWidget);
+
+        await tester.longPress(tile(l10n.videoEditorEffectVhs).last);
+        await tester.pumpAndSettle();
+
+        expect(shortcuts.state.favorites, isEmpty);
+        expect(tester.getRect(tile(l10n.videoEditorEffectVhs)), before);
+        expect(tabLabel(l10n.videoEditorEffectCategoryFavorites), findsNothing);
+        expect(favoriteBadges(), findsNothing);
+        expect(find.text(removed), findsOneWidget);
+        expect(find.text(added), findsNothing);
+      });
+
+      testWidgets('starring an effect further down keeps the grid and its '
+          'tab where they were', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        await tapTab(tester, EditorEffectCategory.light);
+        final context = tester.element(
+          find.byType(VideoEditorEffectsBottomBar),
+        );
+        final label = videoEffectLabel(
+          context,
+          EditorEffectCategory.light.types[1],
+        );
+        final before = tester.getRect(tile(label));
+
+        await tester.longPress(tile(label));
+        await tester.pumpAndSettle();
+
+        expect(shortcuts.state.favorites, [
+          EditorEffectCategory.light.types[1],
+        ]);
+        expect(tester.getRect(tile(label).last), before);
+        expect(isTabHighlighted(tester, EditorEffectCategory.light), isTrue);
       });
     });
 
@@ -453,6 +827,8 @@ void main() {
           l10n.videoEditorEffectMotionOnly,
           l10n.videoEditorEffectStutter,
           l10n.videoEditorEffectTimeWarp,
+          l10n.videoEditorEffectCloneTrail,
+          l10n.videoEditorEffectTapeRewind,
           l10n.videoEditorEffectDatamosh,
           l10n.videoEditorEffectPixelSort,
           l10n.videoEditorEffectEightBit,
@@ -918,6 +1294,44 @@ void main() {
       );
     });
 
+    // The clone trail tile's subject stands at 72% of the width, and its
+    // oldest clone six times the default five frames behind it.
+    test('walks six clones of the clone trail tile across the thumbnail, '
+        'all of them inside it, at the default spacing', () {
+      const type = EditorEffectType.cloneTrail;
+      final tile = shaderTileOf(type)!;
+      final [copies, shift, spacing] = tile.values;
+
+      expect(tile.asset, 'shaders/clone_trail.frag');
+      expect(copies, 6);
+      expect(
+        spacing,
+        effectSettingDefaultOf<double>(
+          type,
+          EffectSettingKeys.spacing,
+          fallback: -1,
+        ),
+      );
+      expect(shift, greaterThan(0));
+      expect(0.72 - copies * 5 * spacing * shift, greaterThan(0));
+    });
+
+    // The native TapeRewindSweep gives frame 1 of a window noise pattern 1
+    // and half the burst of the jump back.
+    test('draws the tape rewind tile a frame after it starts, with that '
+        "frame's noise and burst", () {
+      expect(
+        shaderTileOf(EditorEffectType.tapeRewind),
+        isA<ShaderTile>()
+            .having((tile) => tile.asset, 'asset', 'shaders/tape_rewind.frag')
+            .having((tile) => tile.values, 'values', [
+              closeTo(1 / 30, 1e-9),
+              1.0,
+              0.5,
+            ]),
+      );
+    });
+
     group('handheldSwayTileOf', () {
       final sway = HandheldSway(
         loopSeconds: HandheldSwayTile.loop.inMicroseconds / 1e6,
@@ -1057,6 +1471,10 @@ void main() {
           isSelected: true,
           hasSelectedState: true,
           hasTapAction: true,
+          hasLongPressAction: true,
+          onLongPressHint: l10n.videoEditorEffectAddToFavorites(
+            l10n.videoEditorEffectVignette,
+          ),
         ),
       );
       expect(

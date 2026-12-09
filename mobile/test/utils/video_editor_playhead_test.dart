@@ -1,5 +1,5 @@
 // ABOUTME: Tests for the video editor playhead position helpers
-// ABOUTME: Covers speed-scaled interpolation and stop-motion loop wrapping
+// ABOUTME: Covers interpolation, the 30 fps step grid and loop wrapping
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/utils/video_editor_playhead.dart';
@@ -83,6 +83,19 @@ void main() {
       );
     });
 
+    test('is back at the start of the loop at its end', () {
+      expect(
+        interpolatePlayheadPosition(
+          anchor: const Duration(milliseconds: 110),
+          elapsed: const Duration(milliseconds: 20),
+          speed: 1,
+          maxDuration: const Duration(milliseconds: 130),
+          wrap: true,
+        ),
+        Duration.zero,
+      );
+    });
+
     test('still clamps when wrapping around nothing', () {
       expect(
         interpolatePlayheadPosition(
@@ -97,39 +110,93 @@ void main() {
     });
   });
 
-  group('playheadEmitDue', () {
-    const interval = Duration(milliseconds: 40);
-
-    test('skips a step forward shorter than the interval', () {
+  group('playheadFrameStart', () {
+    test('rounds a position down to the start of its frame', () {
+      // Frame 31 at 30 fps starts at 1.0333… s, rounded up to the
+      // microsecond.
       expect(
-        playheadEmitDue(
-          last: const Duration(milliseconds: 100),
-          next: const Duration(milliseconds: 139),
-          interval: interval,
-        ),
-        isFalse,
+        playheadFrameStart(const Duration(milliseconds: 1050)),
+        const Duration(microseconds: 1033334),
       );
     });
 
-    test('pushes a step forward of at least the interval', () {
+    test('keeps a position at the start of its frame', () {
       expect(
-        playheadEmitDue(
-          last: const Duration(milliseconds: 100),
-          next: const Duration(milliseconds: 140),
-          interval: interval,
-        ),
-        isTrue,
+        playheadFrameStart(const Duration(microseconds: 1033334)),
+        const Duration(microseconds: 1033334),
+      );
+      expect(
+        playheadFrameStart(const Duration(seconds: 1)),
+        const Duration(seconds: 1),
       );
     });
 
-    test('always pushes a step backwards, which is the loop wrapping', () {
+    test('puts a position a microsecond before a frame in the one before', () {
       expect(
-        playheadEmitDue(
-          last: const Duration(milliseconds: 120),
-          next: const Duration(milliseconds: 5),
-          interval: interval,
+        playheadFrameStart(const Duration(microseconds: 1033333)),
+        const Duration(seconds: 1),
+      );
+    });
+
+    test('never returns a negative position', () {
+      expect(
+        playheadFrameStart(const Duration(milliseconds: -20)),
+        Duration.zero,
+      );
+    });
+  });
+
+  group('playheadStepDelay', () {
+    const end = Duration(seconds: 6);
+
+    test('waits until the next frame starts at 1x', () {
+      expect(
+        playheadStepDelay(
+          position: const Duration(milliseconds: 1010),
+          end: end,
+          speed: 1,
         ),
-        isTrue,
+        const Duration(microseconds: 23334),
+      );
+    });
+
+    test('waits a whole frame from the start of one', () {
+      expect(
+        playheadStepDelay(
+          position: const Duration(seconds: 1),
+          end: end,
+          speed: 1,
+        ),
+        const Duration(microseconds: 33334),
+      );
+    });
+
+    test('scales the wait by the playback speed', () {
+      expect(
+        playheadStepDelay(
+          position: const Duration(seconds: 1),
+          end: end,
+          speed: 2,
+        ),
+        const Duration(microseconds: 16667),
+      );
+    });
+
+    test('stops at the end when it comes before the next frame', () {
+      expect(
+        playheadStepDelay(
+          position: const Duration(milliseconds: 110),
+          end: const Duration(milliseconds: 130),
+          speed: 1,
+        ),
+        const Duration(milliseconds: 20),
+      );
+    });
+
+    test('is zero once the position has reached the end', () {
+      expect(
+        playheadStepDelay(position: end, end: end, speed: 1),
+        Duration.zero,
       );
     });
   });

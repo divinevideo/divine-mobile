@@ -58,6 +58,25 @@
   "videoSeriesChipSemanticLabel": "Loạt video {seriesName}, tập {episode}/{total}",
   "videoSeriesEpisodeBadge": "Tập {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "Tập {episode}",
+  "seriesStripLabel": "Các tập",
+  "seriesStripEpisodeWatched": "Tập {episode}, đã xem",
+  "seriesStripEpisodePlaying": "Tập {episode}, đang phát",
+  "seriesStripEpisodeNotWatched": "Tập {episode}, chưa xem",
+  "seriesStripEpisodeNew": "Tập {episode}, mới",
+  "seriesStripEpisodeUnavailable": "Tập {episode}, không khả dụng",
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} tập} other{{formatted} tập}}",
+  "seriesSheetSummary": "{episodes} · {author}",
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "seriesSheetSeriesPage": "Trang loạt video",
+  "seriesSheetPlaying": "Đang phát",
+  "seriesStripShowAllEpisodes": "Xem tất cả các tập",
+  "seriesStartNudgeMessage": "Bắt đầu từ tập {episode}?",
+  "seriesStartNudgeAction": "Xem từ tập {first}",
+  "seriesStripNotifyNextEpisode": "Nhận thông báo khi tập {episode} ra mắt",
+  "seriesShelfTitle": "Loạt video",
+  "seriesShelfSeeAll": "Xem tất cả",
+  "seriesShelfProgress": "Đã xem đến tập {episode}/{total}",
+  "seriesShelfEmpty": "Chưa có loạt video nào",
   "videoSeriesNotCreated": "Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.",
   "videoSeriesScheduled": "Các tập được đăng ngay, nên tập này không thể đặt giờ đăng. Hãy đăng ngay bây giờ hoặc bỏ nó khỏi loạt video.",
   "videoMetadataSeriesLabel": "Loạt video",
@@ -443,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "Báo cáo {displayName}",
+  "profileAwardBadgeDisplayName": "Trao huy hiệu cho {displayName}",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -989,6 +1009,7 @@
     "description": "Short caption shown beneath the Report icon in the video overlay action column."
   },
   "videoActionReport": "Báo cáo video",
+  "videoActionSave": "Lưu video",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },
@@ -2571,6 +2592,8 @@
   "reportDetailsTextOnly": "Chỉ văn bản — không thể đính kèm ảnh hoặc GIF ở đây.",
   "reportReasonSpam": "Spam hoặc nội dung không mong muốn",
   "reportReasonSpamSubtitle": "Nội dung không mong muốn hoặc lặp lại",
+  "reportReasonImpersonation": "Mạo danh",
+  "reportReasonImpersonationSubtitle": "Giả vờ là người khác",
   "reportReasonHarassment": "Quấy rối, bắt nạt hoặc đe dọa",
   "reportReasonHarassmentSubtitle": "Trả lời hoặc nhắc đến có hại và không mong muốn",
   "reportReasonViolence": "Nội dung bạo lực hoặc cực đoan",
@@ -2724,7 +2747,6 @@
   "saveOriginalSavingVideo": "Đang lưu video gốc vào thư viện ảnh của bạn...",
   "soundTitle": "Âm thanh",
   "soundOriginalSound": "Âm thanh gốc",
-  "soundVideosUsingThisSound": "Video dùng âm thanh này",
   "soundSourceVideo": "Video nguồn",
   "soundNoVideosYet": "Chưa có video nào",
   "soundBeFirstToUse": "Hãy là người đầu tiên dùng âm thanh này!",
@@ -4815,6 +4837,11 @@
   "videoRecorderCameraSettingsFocusSection": "Lấy nét",
   "videoRecorderCameraSettingsFocusLockLabel": "Khóa lấy nét",
   "videoRecorderCameraSettingsFocusLockHint": "Giữ lấy nét ở khoảng cách hiện tại",
+  "videoRecorderCameraSettingsManualFocusLabel": "Lấy nét thủ công",
+  "videoRecorderCameraSettingsManualFocusHint": "Tự lấy nét. Các cạnh sắc nét sẽ sáng màu đỏ khi bạn kéo.",
+  "videoRecorderCameraSettingsFocusDistanceLabel": "Khoảng cách",
+  "videoRecorderCameraSettingsFocusNear": "Gần",
+  "videoRecorderCameraSettingsFocusFar": "Xa",
   "videoRecorderCameraSettingsWhiteBalanceSection": "Cân bằng trắng",
   "videoRecorderCameraSettingsLightLabel": "Ánh sáng",
   "videoRecorderWhiteBalanceAuto": "Tự động",
@@ -4825,6 +4852,9 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Khóa cân bằng trắng",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Giữ màu sắc như nhau giữa các clip",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Chỉ khi ở Tự động",
+  "videoRecorderCameraSettingsManualWhiteBalanceLabel": "Cân bằng trắng thủ công",
+  "videoRecorderCameraSettingsManualWhiteBalanceHint": "Tự đặt nhiệt độ màu và sắc màu.",
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "Phong cách",
   "videoRecorderCameraSettingsSharpenHint": "Hiện trong trình chỉnh sửa, không hiện ở khung ngắm",
   "videoRecorderCameraSettingsViewfinderSection": "Khung ngắm",
@@ -4832,6 +4862,11 @@
   "videoRecorderCameraSettingsLevelHint": "Hiện một đường kẻ chuyển sang màu xanh lá khi camera thẳng",
   "videoRecorderCameraSettingsLowLightLabel": "Tăng sáng khi thiếu sáng",
   "videoRecorderCameraSettingsLowLightHint": "Làm sáng cảnh tối, nhưng video có thể bị giật ở đó",
+  "videoRecorderCameraSettingsManualExposureLabel": "Phơi sáng thủ công",
+  "videoRecorderCameraSettingsManualExposureHint": "Tự đặt ISO và tốc độ màn trập. Độ sáng, tăng sáng khi thiếu sáng và đèn flash tự động sẽ tắt.",
+  "videoRecorderCameraSettingsIsoLabel": "ISO",
+  "videoRecorderCameraSettingsShutterLabel": "Tốc độ màn trập",
+  "videoRecorderCameraSettingsShutterSemanticValue": "1/{denominator} giây",
   "videoRecorderCameraSettingsMicrophoneSection": "Micrô",
   "videoRecorderCameraSettingsMicrophoneAutomatic": "Tự động",
   "videoRecorderCameraSettingsMicrophoneAutomaticHint": "Camera tự chọn micrô",
@@ -4918,6 +4953,8 @@
   "videoEditorEffectMotionOnly": "Chỉ chuyển động",
   "videoEditorEffectStutter": "Giật hình",
   "videoEditorEffectTimeWarp": "Bẻ cong thời gian",
+  "videoEditorEffectCloneTrail": "Vệt nhân bản",
+  "videoEditorEffectTapeRewind": "Tua lại băng",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Sắp xếp điểm ảnh",
   "videoEditorEffectFisheye": "Mắt cá",
@@ -5011,6 +5048,13 @@
   "videoEditorEffectCategoryLooks": "Tông màu",
   "videoEditorEffectCategoryIntro": "Mở đầu",
   "videoEditorEffectCategoryOutro": "Kết thúc",
+  "videoEditorEffectCategoryFavorites": "Yêu thích",
+  "videoEditorEffectCategoryRecent": "Gần đây",
+  "videoEditorEffectAddToFavorites": "Thêm {effect} vào yêu thích",
+  "videoEditorEffectRemoveFromFavorites": "Xóa {effect} khỏi yêu thích",
+  "videoEditorEffectAddedToFavorites": "Đã thêm {effect} vào yêu thích",
+  "videoEditorEffectRemovedFromFavorites": "Đã xóa {effect} khỏi yêu thích",
+  "videoEditorEffectFavoriteFailed": "Không cập nhật được mục yêu thích. Thử lại nhé.",
   "videoEditorEffectShapeFadeColor": "Màu chuyển, từ đen sang trắng",
   "videoEditorEffectShapeCircleSoftness": "Độ mềm của viền",
   "videoEditorEffectShapeCinemaBars": "Số thanh",
@@ -5044,6 +5088,11 @@
   "videoEditorFilterCategoryVintage": "Cổ điển",
   "videoEditorFilterCategoryBlackAndWhite": "Đen trắng",
   "videoEditorFilterCategoryTints": "Tông màu",
+  "videoEditorEffectSearchHint": "Tìm hiệu ứng",
+  "videoEditorEffectSearchNoResults": "Không tìm thấy hiệu ứng. Thử từ khác nhé.",
+  "videoEditorFilterSearchHint": "Tìm bộ lọc",
+  "videoEditorFilterSearchNoResults": "Không tìm thấy bộ lọc. Thử từ khác nhé.",
+  "videoEditorPickerSearchClose": "Đóng tìm kiếm",
   "videoEditorFilterSettingsOpen": "Cài đặt bộ lọc",
   "videoEditorFilterLightTitle": "Ánh sáng",
   "videoEditorFilterLightReset": "Đặt lại ánh sáng",
@@ -5069,6 +5118,14 @@
   "videoEditorEffectsOnBeatFinding": "Đang tìm nhịp…",
   "videoEditorEffectsOnBeatNoBeat": "Âm thanh này không có nhịp đều",
   "videoEditorEffectsOnBeatNoSound": "Thêm nhạc hoặc bật âm thanh của một clip",
+  "videoEditorEffectsFollowSound": "Theo âm thanh",
+  "videoEditorEffectsFollowSoundOff": "Tắt",
+  "videoEditorEffectsFollowSoundWhole": "Tất cả",
+  "videoEditorEffectsFollowSoundBass": "Trầm",
+  "videoEditorEffectsFollowSoundMids": "Trung",
+  "videoEditorEffectsFollowSoundHighs": "Cao",
+  "videoEditorEffectsFollowSoundListening": "Đang nghe âm thanh…",
+  "videoEditorEffectsFollowSoundFailed": "Không đọc được âm thanh nên hiệu ứng giữ nguyên",
   "videoEditorEffectSettingsOpen": "Cài đặt hiệu ứng",
   "videoEditorEffectSettingsTitle": "Cài đặt: {effect}",
   "videoEditorEffectSeconds": "{seconds} giây",
@@ -5240,6 +5297,12 @@
   "videoEditorTitleStylesButtonSemanticLabel": "Kiểu đã lưu cho chữ này",
   "videoEditorTitleSavedStylesEmpty": "Chưa lưu gì cả. Tạo kiểu chữ theo ý bạn, lưu vào đây rồi dùng lại diện mạo đó cho video tiếp theo.",
   "videoEditorTitleSavedStyleDeleteConfirmMessage": "Chữ đang dùng kiểu này vẫn giữ nguyên diện mạo.",
+  "videoEditorEffectStylesButtonSemanticLabel": "Kiểu hiệu ứng đã lưu",
+  "videoEditorEffectStylesSaveCurrent": "Lưu hiệu ứng của video này",
+  "videoEditorEffectStylesApplyReplaces": "Áp dụng một kiểu sẽ thay thế các hiệu ứng của video này. Dùng Hoàn tác để lấy lại.",
+  "videoEditorEffectStylesNothingToSave": "Hãy thêm một hiệu ứng vào video này trước, rồi lưu diện mạo đó ở đây.",
+  "videoEditorEffectStylesEmpty": "Chưa lưu gì cả. Lưu bộ hiệu ứng của bạn vào đây và cho video tiếp theo cùng diện mạo chỉ với một chạm.",
+  "videoEditorEffectStyleDeleteConfirmMessage": "Video đang dùng kiểu này vẫn giữ nguyên hiệu ứng.",
   "videoEditorCaptionsPresetClassic": "Cổ điển",
   "videoEditorCaptionsPresetKaraoke": "Karaoke",
   "videoEditorCaptionsPresetPop": "Pop",
@@ -6274,6 +6337,19 @@
   "videoEditorHueSemanticLabel": "Tông màu",
   "videoEditorLevelSemanticLabel": "Mức",
   "videoEditorBrushSizeSemanticLabel": "Kích thước cọ",
+  "videoEditorDrawFrameSettingsSemanticLabel": "Cài đặt hoạt ảnh",
+  "videoEditorDrawFrameSettingsTitle": "Hoạt ảnh",
+  "videoEditorDrawFrameModeLabel": "Vẽ từng khung hình",
+  "videoEditorDrawFrameModeDescription": "Mỗi hình vẽ hiện trong giây lát rồi hình tiếp theo thay thế, như một cuốn sách lật.",
+  "videoEditorDrawFrameLengthLabel": "Độ dài khung hình",
+  "videoEditorDrawFrameLengthToEnd": "Đến cuối",
+  "videoEditorDrawOnionSkinLabel": "Hiện các khung hình trước",
+  "videoEditorDrawOnionSkinOff": "Tắt",
+  "videoEditorDrawOptionSemanticLabel": "{setting}: {value}",
+  "videoEditorDrawFrameIndicator": "Khung {current}/{total}",
+  "videoEditorDrawFrameIndicatorSemanticLabel": "Khung hình {current} trên {total}",
+  "videoEditorDrawPreviousFrameSemanticLabel": "Khung hình trước",
+  "videoEditorDrawNextFrameSemanticLabel": "Khung hình tiếp theo",
   "videoMetadataClosePostDetailsSemanticLabel": "Đóng chi tiết bài đăng",
   "videoMetadataDismissHelpDialogSemanticLabel": "Đóng hộp thoại trợ giúp",
   "videoMetadataGotItButton": "Đã hiểu!",
@@ -6295,6 +6371,9 @@
   "videoMetadataSelectContentWarningsSemanticLabel": "Chọn cảnh báo nội dung",
   "videoMetadataContentWarningSelectAllThatApply": "Chọn tất cả những gì áp dụng",
   "videoMetadataContentWarningRequiredByEffect": "Luôn bật: video của bạn có hiệu ứng nhấp nháy",
+  "videoMetadataContentWarningRequiredByFlashing": "Luôn bật: video của bạn nhấp nháy nhanh",
+  "videoMetadataFlashingNoticeTitle": "Chúng tôi đã thêm cảnh báo ánh sáng nhấp nháy",
+  "videoMetadataFlashingNoticeMessage": "Video của bạn nhấp nháy đủ nhanh để có thể ảnh hưởng đến những người nhạy cảm với ánh sáng nhấp nháy.",
   "videoMetadataAudioReuseSubtitle": "Cho phép người khác lưu và dùng lại âm thanh của video này.",
   "videoMetadataVideoReuseTitle": "Cho phép người khác dùng video này",
   "videoMetadataVideoReuseSubtitle": "Họ có thể thêm video vào clip của họ và đăng lên, kèm ghi công cho bạn.",
@@ -6444,6 +6523,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Chọn ít nhất một người.",
   "badgeAwardSubmitAction": "{count, plural, =0{Trao huy hiệu} =1{Trao cho 1 người} other{Trao cho {count} người}}",
+  "badgeAwardToProfileAction": "Trao",
+  "badgeAwardToProfileAwarded": "Đã trao",
+  "badgeAwardToProfileSuccess": "Đã trao huy hiệu",
   "profileBadgeAwardedBy": "Trao bởi",
   "profileBadgeRecipients": "Người nhận",
   "profileBadgeMoreRecipients": "+{count} người nữa",
@@ -7024,67 +7106,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "Dung lượng",
+  "settingsStorageUsedByDivine": "Divine đang dùng",
+  "settingsStorageCacheLegend": "Bộ nhớ đệm",
+  "settingsStorageOtherLegend": "Ứng dụng khác và hệ thống",
+  "settingsStorageFreeLegend": "Dung lượng trống",
+  "settingsStorageFreeUpSpace": "Giải phóng dung lượng",
+  "settingsStorageFreeUpButton": "Giải phóng {size}",
+  "settingsStorageFreeUpHint": "Clip và bản nháp của bạn vẫn được giữ.",
+  "settingsStorageFreeUpConfirmTitle": "Giải phóng {size}?",
+  "settingsStorageFreeUpConfirmMessage": "Thao tác này xóa video đã lưu đệm, hình thu nhỏ và các tệp không còn được clip hay bản nháp nào sử dụng. Clip và bản nháp của bạn vẫn được giữ.",
+  "settingsStorageFreeUpConfirmAction": "Giải phóng",
+  "settingsStorageFreedUp": "Đã giải phóng {size}",
+  "settingsStorageVideoCacheTitle": "Bộ nhớ đệm video",
+  "settingsStorageVideoCacheDescription": "Video bạn xem được lưu một thời gian để lần sau phát ngay.",
+  "settingsStorageVideoCacheAutomatic": "Tự động, tối đa {size}",
+  "settingsStorageVideoCacheFixed": "Tối đa {size}",
+  "settingsStorageFixProblemsTitle": "Khắc phục sự cố",
+  "settingsStorageFixProblemsSubtitle": "Kiểm tra clip hoặc đặt lại dữ liệu ứng dụng",
+  "settingsStorageBrokenClipsTitle": "{count} clip không phát được",
+  "settingsStorageBrokenClipsSubtitle": "Thiếu tệp video. Nhấn để xóa.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} bản ghi không có trong thư viện của bạn",
+  "settingsStorageUnclaimedRecordingsSubtitle": "Đang dùng {size}. Nhấn để xóa.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "Xóa {count} bản ghi?",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{Không clip hay bản nháp nào dùng bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng {size}. Không thể hoàn tác.} other{Không clip hay bản nháp nào dùng các bản ghi này, nhưng đây vẫn là video của bạn. Xóa sẽ giải phóng {size}. Không thể hoàn tác.}}",
+  "settingsStorageRecordingsRemoved": "Đã xóa bản ghi",
+  "settingsStorageChecking": "Đang kiểm tra…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "Media đã lưu đệm",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "Video bảng tin, ảnh thu nhỏ và bản kết xuất tạm đã lưu đệm. Xóa chúng là an toàn — chúng sẽ được tải lại hoặc tạo lại khi cần.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "Đang đo…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "Đang dùng {size}",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "Xóa bộ nhớ đệm",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "Xóa media đã lưu đệm?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "Thao tác này giải phóng {size}. Thư viện clip của bạn không bị ảnh hưởng.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "Xóa",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "Đã xóa bộ nhớ đệm",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "Clip và bản nháp của bạn",
-  "settingsStorageContentDescription": "Bản ghi, bản nháp và âm thanh bạn đã tạo. Xóa bộ nhớ đệm không bao giờ đụng đến chúng — xóa clip khỏi thư viện để giải phóng dung lượng ở đây.",
-  "settingsStorageNoOrphanedFiles": "Không có tệp còn sót lại",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} tệp còn sót lại, {size}} other{{count} tệp còn sót lại, {size}}}",
-  "settingsStorageRemoveOrphanedButton": "Xóa tệp còn sót lại",
-  "settingsStorageRemoveOrphanedConfirmTitle": "Xóa tệp còn sót lại?",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{Thao tác này xóa {count} tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng {size}. Không thể hoàn tác.} other{Thao tác này xóa {count} tệp không còn được clip, bản nháp hay lượt tải lên nào dùng nữa và giải phóng {size}. Không thể hoàn tác.}}",
-  "settingsStorageOrphanedFilesRemoved": "Đã xóa các tệp còn sót lại",
-  "settingsStorageLibrarySectionTitle": "Thư viện clip",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "Kiểm tra các clip hỏng bị thiếu tệp video.",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7096,19 +7150,6 @@
   "settingsStorageLibraryHealthy": "Không tìm thấy clip hỏng",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "Tìm thấy clip hỏng: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "Xóa clip hỏng",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "Đã xóa clip hỏng",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7136,7 +7177,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "Sửa bản cài đặt",
   "settingsStorageRepairDescription": "Nếu ứng dụng cứ bị lỗi hoặc chạy lạ, đặt lại dữ liệu cục bộ thường sẽ khắc phục được. Clip và bản nháp của bạn vẫn còn.",
   "settingsStorageRepairButton": "Đặt lại dữ liệu ứng dụng",
   "settingsStorageRepairConfirmTitle": "Đặt lại dữ liệu ứng dụng?",
@@ -8199,5 +8239,50 @@
   "findPeopleContinueWatching": "Tiếp tục xem",
   "settingsSearchHint": "Tìm trong cài đặt",
   "settingsSearchNoResults": "Không tìm thấy cài đặt. Thử từ khác nhé.",
-  "settingsSearchAppearanceKeywords": "chủ đề chế độ tối chế độ sáng màu sắc"
+  "settingsSearchAppearanceKeywords": "chủ đề chế độ tối chế độ sáng màu sắc",
+  "libraryBackupTitle": "Sao lưu thư viện",
+  "settingsStorageBackupDescription": "Chuyển clip và bản nháp của bạn sang thiết bị khác. Chứng nhận nội dung đi kèm theo.",
+  "settingsStorageBackupButton": "Sao lưu hoặc khôi phục",
+  "libraryBackupIntro": "Lưu clip và bản nháp của bạn vào một tệp, rồi khôi phục trên thiết bị khác. Chứng nhận nội dung vẫn đi cùng clip của bạn.",
+  "libraryBackupEncryptionNote": "Tệp được mã hóa. Chỉ tài khoản của bạn mới mở được.",
+  "libraryBackupBackUpButton": "Sao lưu thư viện",
+  "libraryBackupRestoreButton": "Khôi phục từ bản sao lưu",
+  "libraryBackupPreparing": "Đang chuẩn bị thư viện của bạn…",
+  "libraryBackupWriting": "Đang lưu bản sao lưu…",
+  "libraryBackupReading": "Đang mở bản sao lưu…",
+  "libraryBackupRestoring": "Đang khôi phục thư viện…",
+  "libraryBackupProgress": "{done} / {total}",
+  "libraryBackupKeepOpen": "Hãy giữ Divine mở cho đến khi xong.",
+  "libraryBackupSavedTitle": "Đã lưu bản sao lưu",
+  "libraryBackupRestoredTitle": "Đã khôi phục thư viện",
+  "libraryBackupSizeLabel": "Dung lượng",
+  "libraryBackupLeftOutTitle": "Một số clip sẽ không được đưa vào",
+  "libraryBackupLeftOutIntro": "Bản sao lưu chỉ chứa clip có chứng nhận nội dung và bản nháp có mọi clip đều có chứng nhận, để mọi thứ được khôi phục vẫn chứng minh được là quay bằng Divine. Những mục này không thể đưa vào:",
+  "libraryBackupLeftOutLabel": "Clip không được đưa vào",
+  "libraryBackupBackUpRestButton": "Sao lưu phần còn lại",
+  "libraryBackupNothingLeft": "Chưa có gì có thể đưa vào bản sao lưu.",
+  "libraryBackupLeftOutMissingFootage": "Tệp video của clip không còn trên thiết bị này.",
+  "libraryBackupLeftOutSigningUnavailable": "Chưa thể thêm chứng nhận nội dung lúc này, có thể vì bạn đang ngoại tuyến. Hãy sao lưu lại sau để đưa clip vào.",
+  "libraryBackupLeftOutSigningUnsupported": "Phiên bản Divine này không thể thêm chứng nhận nội dung.",
+  "libraryBackupLeftOutStopMotion": "Clip stop-motion được tạo từ ảnh, mà ảnh thì không thể mang chứng nhận nội dung.",
+  "libraryBackupLeftOutNoProof": "Clip không có chứng nhận nội dung, và Divine không thể thêm sau.",
+  "libraryBackupLeftOutNotVerified": "Chứng nhận nội dung của clip không xác nhận được là quay bằng Divine.",
+  "libraryBackupLeftOutDraftsLabel": "Bản nháp không được đưa vào",
+  "libraryBackupLeftOutDraftMissingFootage": "Một clip trong bản nháp không còn trên thiết bị này.",
+  "libraryBackupLeftOutDraftSigningUnavailable": "Chưa thể thêm chứng nhận nội dung cho một clip trong bản nháp lúc này, có thể vì bạn đang ngoại tuyến. Hãy sao lưu lại sau để đưa bản nháp vào.",
+  "libraryBackupLeftOutDraftNoProof": "Một clip trong bản nháp không có chứng nhận nội dung, và Divine không thể thêm sau.",
+  "libraryBackupLeftOutDraftNotVerified": "Chứng nhận nội dung của một clip trong bản nháp không xác nhận được là quay bằng Divine.",
+  "libraryBackupAlreadyHereLabel": "Đã có trên thiết bị này",
+  "libraryBackupUnreadableLabel": "Bị bỏ qua, không đọc được",
+  "libraryBackupUnprovenLabel": "Bị bỏ qua, không có chứng nhận nội dung hợp lệ",
+  "libraryBackupDoneButton": "Xong",
+  "libraryBackupUnavailable": "Tài khoản của bạn chưa sẵn sàng. Hãy thử lại sau giây lát.",
+  "libraryBackupNothingToBackUp": "Chưa có gì để sao lưu.",
+  "libraryBackupSignerFailed": "Không truy cập được khóa của tài khoản bạn. Hãy kiểm tra kết nối và thử lại.",
+  "libraryBackupCheckUnavailable": "Không kiểm tra được chứng nhận nội dung. Hãy kết nối internet và thử lại.",
+  "libraryBackupWrongAccount": "Bản sao lưu này thuộc về tài khoản khác. Hãy đăng nhập bằng tài khoản đó để khôi phục.",
+  "libraryBackupNotABackup": "Tệp này không phải bản sao lưu của Divine.",
+  "libraryBackupNewerVersion": "Bản sao lưu này từ phiên bản Divine mới hơn. Hãy cập nhật ứng dụng rồi thử lại.",
+  "libraryBackupDamaged": "Bản sao lưu này bị hỏng. Không có gì được khôi phục.",
+  "libraryBackupStorageFailed": "Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại."
 }

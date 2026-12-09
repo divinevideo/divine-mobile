@@ -124,8 +124,8 @@ class AppUpdateRepository {
 
   Future<UpdateCheckResult?> _restoreCachedUpdate() async {
     final latestVersion = _prefs.getString(UpdatePrefsKeys.latestVersion);
-    final downloadUrl = _prefs.getString(UpdatePrefsKeys.downloadUrl);
-    if (latestVersion == null || downloadUrl == null) return null;
+    final cachedDownloadUrl = _prefs.getString(UpdatePrefsKeys.downloadUrl);
+    if (latestVersion == null || cachedDownloadUrl == null) return null;
     if (!isOlderThan(_currentVersion, latestVersion)) {
       await _clearCachedUpdate();
       return null;
@@ -133,9 +133,10 @@ class AppUpdateRepository {
 
     // The cache keeps Settings useful between network checks without replaying
     // a transient banner or dialog on every app launch.
+    // The current install source may have changed since the update was cached.
     return UpdateCheckResult(
       urgency: UpdateUrgency.none,
-      downloadUrl: downloadUrl,
+      downloadUrl: DownloadUrls.forSource(_installSource),
       latestVersion: latestVersion,
     );
   }

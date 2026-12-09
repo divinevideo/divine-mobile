@@ -1025,9 +1025,10 @@ void main() {
   // from the drawn strip by a gap width near each boundary.
   //
   //   clips: c0 = 4 s, c1 = 4 s with a 500 ms dissolve loop wrap
-  //   → consumed = 1 s per side, display c0 = 3 s, c1 = 3 s, seam = 1.5 s
+  //   → headConsumed = 500 ms, tailConsumed = 1 s, display c0 = 3.5 s,
+  //     c1 = 3 s, seam = 1 s
   //   display layout @ pps 52, clipGap 1:
-  //     [0…156 px] gap [157…313 px]  seam [313…391 px]  (total 7.5 s → 390 px)
+  //     [0…182 px] gap [183…339 px]  seam [339…391 px]  (total 7.5 s → 390 px)
   group('loop-wrap-aware geometry', () {
     const dissolve = ClipTransition(type: ClipTransitionType.dissolve);
     final wrapClips = [
@@ -1044,38 +1045,39 @@ void main() {
     const displayTotal = Duration(milliseconds: 7500);
     const clipGap = 1.0;
 
-    test('LoopWrapDisplay carries the expected consumed span', () {
-      expect(wrap.consumedPerSide, equals(const Duration(seconds: 1)));
+    test('LoopWrapDisplay carries the expected consumed spans', () {
+      expect(wrap.headConsumed, equals(const Duration(milliseconds: 500)));
+      expect(wrap.tailConsumed, equals(const Duration(seconds: 1)));
       expect(wrap.displayTotal(wrapClips), equals(displayTotal));
     });
 
     test('positionToOffset counts the gap on the display boundary', () {
-      // 3.5 s is 0.5 s into c1 on the display axis (c1 starts at display 3 s),
-      // so the gap after c0 is already crossed → +1 gap.
-      const pos = Duration(milliseconds: 3500);
+      // 3.75 s is 0.25 s into c1 on the display axis (c1 starts at display
+      // 3.5 s, matching export), so the gap after c0 is already crossed → +1.
+      const pos = Duration(milliseconds: 3750);
       expect(
         timelinePositionToScrollOffset(wrapClips, pos, pps, wrap: wrap),
-        equals(3.5 * pps + clipGap),
+        equals(3.75 * pps + clipGap),
       );
     });
 
     test('positionToOffset without the wrap misses the display gap', () {
-      // Without the wrap the raw c0 duration (4 s) still contains 3.5 s, so the
-      // gap is not counted — the drift the wrap parameter fixes.
-      const pos = Duration(milliseconds: 3500);
+      // Without the wrap the raw c0 duration (4 s) still contains 3.75 s, so
+      // the gap is not counted — the drift the wrap parameter fixes.
+      const pos = Duration(milliseconds: 3750);
       expect(
         timelinePositionToScrollOffset(wrapClips, pos, pps),
-        equals(3.5 * pps),
+        equals(3.75 * pps),
       );
     });
 
     test('positionToOffset maps the seam region past every clip gap', () {
-      // 6.5 s is 0.5 s into the seam (bodies end at display 6 s); one gap sits
-      // before it (between c0 and c1).
-      const pos = Duration(milliseconds: 6500);
+      // 6.75 s is 0.25 s into the seam (bodies end at display 6.5 s); one gap
+      // sits before it (between c0 and c1).
+      const pos = Duration(milliseconds: 6750);
       expect(
         timelinePositionToScrollOffset(wrapClips, pos, pps, wrap: wrap),
-        equals(6.5 * pps + clipGap),
+        equals(6.75 * pps + clipGap),
       );
     });
 

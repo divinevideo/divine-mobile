@@ -24,6 +24,7 @@ import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
@@ -32,6 +33,7 @@ import 'package:openvine/services/video_editor/clip_normalization_models.dart';
 import 'package:openvine/services/video_editor/clip_normalization_render.dart';
 import 'package:openvine/services/video_editor/detached_clip_composite.dart';
 import 'package:openvine/services/video_editor/detached_clip_render_pass.dart';
+import 'package:openvine/services/video_editor/effect_mask_render.dart';
 import 'package:openvine/services/video_editor/image_layer_sequence.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/native_render_task_registry.dart';
@@ -47,6 +49,7 @@ import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/baked_flashing_effects.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:openvine/utils/sticker_emoji_font.dart';
 import 'package:path/path.dart' as path;
@@ -378,6 +381,11 @@ class VideoEditorRenderService {
         targetAspectRatio: renderClips.first.targetAspectRatio,
         thumbnailPath: cover?.path ?? renderClips.first.thumbnailPath,
         thumbnailTimestamp: cover?.timestamp,
+        hasBakedFlashingEffects: hasBakedFlashingEffects(
+          clips: renderClips,
+          layers:
+              parameters?.capturedLayers.map((item) => item.layer) ?? const [],
+        ),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,
@@ -640,6 +648,7 @@ class VideoEditorRenderService {
         audioFetcher: audioFetcher,
         tempFilePaths: tempFilePaths,
         logName: _logName,
+        effectsFollowSound: parameters?.effectsFollowSoundFromMeta ?? false,
       );
 
       await _concatenateSegments(
@@ -958,10 +967,37 @@ class VideoEditorRenderService {
     final videoSize =
         renderResolution ??
         VideoEditorConstants.quality.resolutionForAspectRatio(aspectRatio);
-    final effects = buildVideoEffects(
-      effects: effectEntries,
-      timelineMap: timelineMap,
+    final soundLevels = EffectSoundLevels.maybeOf(audioEnergies);
+    final timedEffects = videoEffectsOnOutput(
+      effectEntries,
+      timelineMap,
       beats: beats,
+      soundLevels: soundLevels,
+    );
+    // The effects that read earlier frames first, the looks after the effects
+    // editor's other effects, and Adjust after all of them, as in the preview;
+    // see customVideoEffectsInRenderOrder and adjustVideoEffectsOf for why.
+    // Lightning and the blasts keep clear of the flashes of the built-in
+    // effects. A shape an effect is limited to moves into the frame the
+    // renderer draws effects on.
+    final (:effects, :customEffects) = await withEffectMasksInRenderFrame(
+      effects: timedEffects,
+      customEffects: customVideoEffectsOnOutput(
+        [
+          ...customVideoEffectsInRenderOrder(
+            parameters?.customVideoEffectsFromCompleteMeta ?? const [],
+          ),
+          ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
+        ],
+        timelineMap,
+        beats: beats,
+        flashingEffects: timedEffects,
+        soundLevels: soundLevels,
+      ),
+      segments: volumeSegments,
+      frameSize: renderResolution,
+      fallbackSize: videoSize,
+      targetAspectRatio: aspectRatio.value,
     );
 
     final task = VideoRenderData(
@@ -989,23 +1025,12 @@ class VideoEditorRenderService {
         timelineMap: timelineMap,
       ),
       effects: effects,
-      // The effects that read earlier frames first, the looks after the
-      // effects editor's other effects, and Adjust after all of them, as in
-      // the preview; see customVideoEffectsInRenderOrder and
-      // adjustVideoEffectsOf for why. Lightning and the blasts keep clear of
-      // the flashes of the built-in effects.
-      customEffects: customVideoEffectsOnOutput(
-        [
-          ...customVideoEffectsInRenderOrder(
-            parameters?.customVideoEffectsFromCompleteMeta ?? const [],
-          ),
-          ...adjustVideoEffectsOf(parameters?.tuneAdjustments ?? const []),
-        ],
-        timelineMap,
-        beats: beats,
-        flashingEffects: effects,
-      ),
+      customEffects: customEffects,
       imageBytesWithCropping: true,
+      // Every frame on the editor's grid, where drawings, layers and effects
+      // are timed: Android cameras record at a variable frame rate, so a
+      // drawing shown for one frame could otherwise land on none or two.
+      constantFrameRate: VideoEditorConstants.editorFps,
       qualityConfig: VideoQualityConfig.custom(
         bitrate: VideoEditorConstants.quality.bitrate,
         resolution: VideoEditorConstants.quality.resolutionForAspectRatio(
@@ -1329,20 +1354,6 @@ class VideoEditorRenderService {
             endTime: timelineMap.editorToOutputOrNull(filter.endTime),
           ),
     ];
-  }
-
-  /// Maps each video effect's editor-timeline window onto the output axis,
-  /// like [buildColorFilters]. A `null` start/end stays open, so a
-  /// whole-video effect runs from the first output frame, which is also where
-  /// the preview starts its animation. An effect on the beat fires on
-  /// [beats], which are on the output axis already.
-  @visibleForTesting
-  static List<VideoEffect> buildVideoEffects({
-    required List<EditorVideoEffect> effects,
-    required TransitionTimelineMap timelineMap,
-    List<Duration> beats = const [],
-  }) {
-    return videoEffectsOnOutput(effects, timelineMap, beats: beats);
   }
 
   // ─────────────────────────────────────────────────────────────────────────

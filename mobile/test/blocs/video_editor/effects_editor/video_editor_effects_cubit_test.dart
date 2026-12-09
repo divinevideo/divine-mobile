@@ -7,12 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -502,6 +505,35 @@ void main() {
         expect(edited.fadeOut, const Duration(seconds: 1));
       });
 
+      test('keeps the shape an edited effect is limited to, and previews it '
+          'there', () {
+        const mask = LayerShapeMask(
+          shape: LayerShapeMaskShape.heart,
+          keyframes: [
+            LayerShapeMaskKeyframe(
+              time: Duration(seconds: 1),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+        final cubit = buildCubit()
+          ..syncApplied([vhs.withShapeMask(mask), vignette])
+          ..startEditing(effectId: 'vhs')
+          ..selectType(EditorEffectType.swirl)
+          ..setIntensity(0.9);
+        addTearDown(cubit.close);
+
+        // The pick previews over the whole video, so the mask's keyframe,
+        // a second after the effect's start at 1 s, is 2 s from there.
+        expect(
+          cubit.state.selection!.shapeMask!.keyframes.single.time,
+          const Duration(seconds: 2),
+        );
+        final edited = cubit.confirm().effects.first;
+        expect(edited.type, EditorEffectType.swirl);
+        expect(edited.shapeMask, mask);
+      });
+
       test('removes an edited effect dialed down to no intensity', () {
         final cubit = buildCubit()
           ..syncApplied(const [vhs, vignette])
@@ -515,6 +547,46 @@ void main() {
           ..setIntensity(0);
         expect(cubit.confirm().effects, isEmpty);
         expect(cubit.state.applied, isEmpty);
+      });
+
+      group('names the effect it put on the video, for the recent effects', () {
+        test('a new one', () {
+          final cubit = buildCubit()
+            ..startEditing()
+            ..selectType(EditorEffectType.swirl);
+          addTearDown(cubit.close);
+
+          expect(cubit.confirm().used, EditorEffectType.swirl);
+        });
+
+        test('the type an edited effect was switched to', () {
+          final cubit = buildCubit()
+            ..syncApplied(const [vhs])
+            ..startEditing(effectId: 'vhs')
+            ..selectType(EditorEffectType.swirl);
+          addTearDown(cubit.close);
+
+          expect(cubit.confirm().used, EditorEffectType.swirl);
+        });
+
+        test('none when an edited effect only changed its intensity', () {
+          final cubit = buildCubit()
+            ..syncApplied(const [vhs])
+            ..startEditing(effectId: 'vhs')
+            ..setIntensity(0.2);
+          addTearDown(cubit.close);
+
+          final result = cubit.confirm();
+          expect(result.effects.single.intensity, 0.2);
+          expect(result.used, isNull);
+        });
+
+        test('none when nothing was picked', () {
+          final cubit = buildCubit()..startEditing();
+          addTearDown(cubit.close);
+
+          expect(cubit.confirm().used, isNull);
+        });
       });
 
       test('lets a new flashing effect replace another one in its window, '
@@ -726,6 +798,77 @@ void main() {
         await cubit.close();
       });
 
+      test('finds the beats through every clip the preview plays, while an '
+          'outro is placed against where the export stops', () async {
+        final cubit = buildWithMusic()
+          ..syncBeatSource(
+            sounds: [music],
+            clips: [mutedClip.copyWith(duration: const Duration(seconds: 10))],
+          )
+          ..startEditing()
+          ..selectType(
+            const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+          )
+          ..setOnBeat(onBeat: true);
+        final state = await settled(cubit);
+
+        expect(state.beats.last, greaterThan(VideoEditorConstants.maxDuration));
+        expect(state.timelineEnd, VideoEditorConstants.maxDuration);
+        await cubit.close();
+      });
+
+      test('finds the beats the export finds before where it stops, also '
+          'when the music swells past it', () async {
+        // Quiet kicks every half second, 46 dB louder from 8 s on: read
+        // through all ten seconds, the quiet ones fall below the floor.
+        Uint8List swellingDrums(AudioExtractConfigs configs) {
+          final from = configs.startTime ?? Duration.zero;
+          final to = configs.endTime ?? const Duration(seconds: 30);
+          final samples = silentAudio(to - from);
+          for (
+            var kick = const Duration(milliseconds: 250);
+            kick < to;
+            kick += const Duration(milliseconds: 500)
+          ) {
+            if (kick < from) continue;
+            addKick(
+              samples,
+              kick - from,
+              level: kick < const Duration(seconds: 8) ? 0.02 : 4,
+            );
+          }
+          return wavBytes(samples, bits: 32, float: true);
+        }
+
+        final cubit =
+            VideoEditorEffectsCubit(
+                createId: () => 'new',
+                beatResolver: VideoEditorBeatResolver(
+                  extractAudio: (configs) async => swellingDrums(configs),
+                ),
+              )
+              ..syncBeatSource(
+                sounds: [music],
+                clips: [
+                  mutedClip.copyWith(duration: const Duration(seconds: 10)),
+                ],
+              )
+              ..startEditing()
+              ..selectType(
+                const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+              )
+              ..setOnBeat(onBeat: true);
+        final state = await settled(cubit);
+
+        // A kick every half second from 0.25 s, as the export reads them.
+        expect(
+          state.beats.where((beat) => beat < VideoEditorConstants.maxDuration),
+          hasLength(13),
+        );
+        expect(state.beats.last, greaterThan(const Duration(seconds: 8)));
+        await cubit.close();
+      });
+
       test('says when nothing makes a sound or the music cannot be '
           'read', () async {
         final silent = buildWithMusic()
@@ -910,7 +1053,7 @@ void main() {
           'opens or closes', () async {
         final cubit = buildCubit()
           ..startEditing()
-          ..selectType(EditorEffectType.tealOrange)
+          ..selectType(EditorEffectType.introFade)
           ..setSettingsOpen(open: true);
         expect(cubit.state.showsSettings, isFalse);
 
@@ -1595,6 +1738,36 @@ void main() {
         ]);
       });
 
+      test('keeps the shape of an outro turned into an effect over the whole '
+          'video on the frames it was set on, as it previews it', () {
+        const mask = LayerShapeMask(
+          shape: LayerShapeMaskShape.heart,
+          keyframes: [
+            LayerShapeMaskKeyframe(
+              time: Duration(milliseconds: 500),
+              center: Offset(0.75, 0.5),
+            ),
+          ],
+        );
+        final outro = introOutro(
+          'outro',
+          EditorEffectType.outroFade,
+          startTime: const Duration(seconds: 5),
+        ).withShapeMask(mask);
+        final cubit = editing(applied: [outro], effectId: 'outro')
+          ..selectType(const EditorEffectType.builtIn(VideoEffectType.vhs));
+
+        // Half a second into the outro at 5 s is 5.5 s into the whole video.
+        const onFrames = Duration(milliseconds: 5500);
+        expect(
+          cubit.state.selection!.shapeMask!.keyframes.single.time,
+          onFrames,
+        );
+        final edited = cubit.confirm().effects.single;
+        expect(edited.startTime, isNull);
+        expect(edited.shapeMask!.keyframes.single.time, onFrames);
+      });
+
       test('keeps the trimmed window of an intro switched to another '
           'intro', () {
         final trimmed = introOutro(
@@ -1749,6 +1922,147 @@ void main() {
           cubit.selectType(EditorEffectType.snow);
           expect(cubit.state.introOutroPreviewPosition(playing: true), isNull);
         });
+      });
+    });
+
+    group('following the sound', () {
+      final glow = EditorVideoEffect.of(
+        id: 'glow',
+        type: EditorEffectType.tealOrange,
+        intensity: 0.5,
+        soundBand: EffectSoundBand.mids,
+      );
+
+      test('setSoundBand makes the picked effect follow a part of the sound, '
+          'which confirm commits', () async {
+        final cubit = buildCubit()
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.bass);
+
+        expect(cubit.state.selection?.soundBand, EffectSoundBand.bass);
+        expect(cubit.state.hasSettings, isTrue);
+        expect(cubit.confirm().effects.single.soundBand, EffectSoundBand.bass);
+        await cubit.close();
+      });
+
+      test('startEditing restores the part a committed effect follows, and '
+          'an untouched one is committed as it was', () async {
+        final cubit = buildCubit()
+          ..syncApplied([glow])
+          ..startEditing(effectId: glow.id);
+
+        expect(cubit.state.soundBand, EffectSoundBand.mids);
+        expect(cubit.confirm().effects, [glow]);
+
+        cubit
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange);
+        expect(cubit.state.soundBand, isNull);
+        await cubit.close();
+      });
+
+      test('commits an effect turned back to its intensity', () async {
+        final cubit = buildCubit()
+          ..syncApplied([glow])
+          ..startEditing(effectId: glow.id)
+          ..setSoundBand(null);
+
+        expect(cubit.confirm().effects.single.soundBand, isNull);
+        await cubit.close();
+      });
+
+      test('keeps the part when another effect that can follow it is '
+          'picked, and ignores it for one that cannot', () async {
+        final cubit = buildCubit()
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange)
+          ..setSoundBand(EffectSoundBand.highs)
+          ..selectType(EditorEffectType.shockwave);
+        expect(cubit.state.selection?.soundBand, EffectSoundBand.highs);
+
+        cubit.selectType(EditorEffectType.introFade);
+        expect(cubit.state.selection?.soundBand, isNull);
+        expect(cubit.state.needsSoundLevels, isFalse);
+        await cubit.close();
+      });
+
+      test('needs the sound read while a committed or picked effect follows '
+          'it', () async {
+        final cubit = buildCubit()
+          ..startEditing()
+          ..selectType(EditorEffectType.tealOrange);
+        expect(cubit.state.needsSoundLevels, isFalse);
+
+        cubit.setSoundBand(EffectSoundBand.whole);
+        expect(cubit.state.needsSoundLevels, isTrue);
+
+        cubit.cancel();
+        expect(cubit.state.needsSoundLevels, isFalse);
+
+        cubit.syncApplied([glow]);
+        expect(cubit.state.needsSoundLevels, isTrue);
+        await cubit.close();
+      });
+    });
+
+    group('styles', () {
+      const videoEnd = Duration(seconds: 3);
+      final outro = EditorVideoEffect.of(
+        id: 'outro',
+        type: EditorEffectType.outroFade,
+        intensity: 1,
+        startTime: const Duration(seconds: 5),
+      );
+
+      VideoEditorEffectsCubit buildNumbered() {
+        var next = 0;
+        final cubit = VideoEditorEffectsCubit(createId: () => 'style-${++next}')
+          ..emit(
+            const VideoEditorEffectsState(
+              timelineEnd: videoEnd,
+              applied: [vignette, vhs],
+            ),
+          );
+        addTearDown(cubit.close);
+        return cubit;
+      }
+
+      test('lifts the committed effects off with where the video ends', () {
+        final cubit = buildNumbered();
+
+        expect(
+          cubit.state.appliedStyle,
+          const EffectStyle(effects: [vignette, vhs], videoEnd: videoEnd),
+        );
+      });
+
+      test('replaces every committed effect with the style placed on this '
+          'video', () {
+        final cubit = buildNumbered();
+
+        final effects = cubit.applyStyle(
+          EffectStyle(effects: [outro], videoEnd: const Duration(seconds: 6)),
+        );
+
+        expect(effects.map((e) => e.id), ['style-1']);
+        expect(effects.single.startTime, const Duration(seconds: 2));
+        expect(cubit.state.applied, effects);
+      });
+
+      test('closes the editor and drops the picked effect', () {
+        final cubit = buildNumbered()
+          ..startEditing()
+          ..selectType(const EditorEffectType.builtIn(VideoEffectType.glitch));
+        expect(cubit.state.isEditing, isTrue);
+
+        final effects = cubit.applyStyle(
+          const EffectStyle(effects: [vhs], videoEnd: Duration(seconds: 6)),
+        );
+
+        expect(cubit.state.isEditing, isFalse);
+        expect(effects.map((e) => e.type), [vhs.type]);
+        expect(cubit.state.previewEffects, effects);
       });
     });
   });

@@ -10,10 +10,17 @@ void main() {
       );
     });
 
-    test('returns zapstore for com.zapstore.app', () {
+    test('returns zapstore for dev.zapstore.app', () {
+      expect(
+        resolveAndroidInstallSource('dev.zapstore.app'),
+        equals(InstallSource.zapstore),
+      );
+    });
+
+    test('returns sideload for com.zapstore.app, which is not Zapstore', () {
       expect(
         resolveAndroidInstallSource('com.zapstore.app'),
-        equals(InstallSource.zapstore),
+        equals(InstallSource.sideload),
       );
     });
 

@@ -60,6 +60,7 @@ void main() {
       targetRelays: any(named: 'targetRelays'),
       timeout: any(named: 'timeout'),
       diagnosticTag: any(named: 'diagnosticTag'),
+      canPublish: any(named: 'canPublish'),
     ),
   );
 

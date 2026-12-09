@@ -94,7 +94,10 @@ class _AudioVisualizerLayerViewState extends State<AudioVisualizerLayerView> {
   LayerAudioVisualizer? _visualizerFor(Float32List? energies) {
     _builtFrom = energies;
     if (energies == null) return null;
-    return widget.data.visualizerFor(energies);
+    return widget.data.visualizerFor(
+      energies,
+      loudestWithin: _cubit?.state.loudestWithin,
+    );
   }
 
   @override

@@ -1,18 +1,22 @@
 // ABOUTME: Bottom bar of the video effects editor: a category picker of
-// ABOUTME: preview tiles, each showing its effect on the first clip.
+// ABOUTME: preview tiles, each showing its effect on the first clip, led by
+// ABOUTME: the creator's recent and favourite effects.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
-import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
@@ -22,8 +26,11 @@ import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/utils/local_search.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show VideoEffect, VideoEffectPreview, VideoEffectType;
 import 'package:unified_logger/unified_logger.dart';
@@ -33,6 +40,16 @@ import 'package:unified_logger/unified_logger.dart';
 /// the timeline, the grid starts at that effect's section. While the picked
 /// effect's settings are open (see [VideoEditorEffectsState.showsSettings]),
 /// the [VideoEditorEffectSettingsPanel] takes the picker's place.
+///
+/// The categories are led by the creator's own effects, from the
+/// [EffectShortcutsCubit]: one row of the effects they used last, and their
+/// favourites under a Favorites tab, shown once there is one. Pressing and
+/// holding a tile stars its effect, or unstars it, with the feedback of
+/// [toggleFavoriteEffect]; a favourite's tile wears a small star, which pops
+/// when the effect is starred.
+///
+/// The effects can be searched by name, or by their category's name; see
+/// [VideoEditorCategoryPickerSearch].
 ///
 /// Each tile shows its effect on the first clip's thumbnail, at full strength
 /// and at the start of the effect, where the glitch always bursts. An intro or
@@ -59,23 +76,65 @@ class VideoEditorEffectsBottomBar extends ConsumerWidget {
     final showsSettings = context.select(
       (VideoEditorEffectsCubit c) => c.state.showsSettings,
     );
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 200).autoReduceMotion(context),
-      child: showsSettings
-          ? const VideoEditorEffectSettingsPanel()
-          : VideoEditorCategoryPicker<EditorEffectCategory, EditorEffectType>(
-              sections: _sections,
-              categoryLabel: _categoryLabel,
-              initialCategory: selectedType?.category,
-              isSelected: (type) => type == selectedType,
-              tileBuilder: (context, type, isSelected) => _EffectItem(
-                type: type,
-                isSelected: isSelected,
-                thumbnailPath: thumbnailPath,
-              ),
-            ),
+    final shortcuts = context.select((EffectShortcutsCubit c) => c.state);
+    // Above the transition, so a search outlasts a pick's settings.
+    return BlocProvider(
+      create: (_) => VideoEditorPickerSearchCubit<EditorEffectType>(),
+      child: VideoEditorSettingsTransition(
+        showsSettings: showsSettings,
+        settings: const VideoEditorEffectSettingsPanel(),
+        picker: VideoEditorCategoryPicker<Object, EditorEffectType>(
+          sections: {
+            if (shortcuts.recent.isNotEmpty)
+              EffectShortcutSection.recent: shortcuts.recent,
+            if (shortcuts.favorites.isNotEmpty)
+              EffectShortcutSection.favorites: shortcuts.favorites,
+            ..._sections,
+          },
+          sectionsWithoutTab: const {EffectShortcutSection.recent},
+          singleRowSections: const {EffectShortcutSection.recent},
+          categoryLabel: _sectionLabel,
+          initialCategory: selectedType?.category,
+          isSelected: (type) => type == selectedType,
+          tileBuilder: (context, type, isSelected) => _EffectItem(
+            type: type,
+            isSelected: isSelected,
+            thumbnailPath: thumbnailPath,
+          ),
+          search: VideoEditorCategoryPickerSearch(
+            entries: _searchEntries(context),
+            hintText: context.l10n.videoEditorEffectSearchHint,
+            noResultsText: context.l10n.videoEditorEffectSearchNoResults,
+          ),
+        ),
+      ),
     );
   }
+}
+
+/// Every effect of the categories, findable by its name and its category's.
+List<LocalSearchEntry<EditorEffectType>> _searchEntries(
+  BuildContext context,
+) => [
+  for (final MapEntry(key: category, value: types) in _sections.entries)
+    for (final type in types)
+      LocalSearchEntry(
+        item: type,
+        name: videoEffectLabel(context, type),
+        keywords: [_categoryLabel(context, category)],
+      ),
+];
+
+/// The sections of the effects picker before its categories.
+enum EffectShortcutSection {
+  /// One row of the effects used last, the latest first. Shown once there is
+  /// one, under the tab of the section after it: the [favorites], or the
+  /// first category while there are none.
+  recent,
+
+  /// The creator's favourite effects, in the order they were added. Shown,
+  /// with a tab of its own, once there is one.
+  favorites,
 }
 
 /// The effects of each category, in picker order.
@@ -109,10 +168,18 @@ class _EffectItem extends StatelessWidget {
       (VideoEditorEffectsCubit cubit) =>
           cubit.state.emojiImages[EffectEmojiSetting.defaultEmoji],
     );
-    return VideoEditorCategoryPickerTile(
-      label: videoEffectLabel(context, type),
+    final isFavorite = context.select(
+      (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
+    );
+    final label = videoEffectLabel(context, type);
+    final tile = VideoEditorCategoryPickerTile(
+      label: label,
       isSelected: isSelected,
       onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
+      onLongPress: () => toggleFavoriteEffect(context, type, label: label),
+      longPressHint: isFavorite
+          ? context.l10n.videoEditorEffectRemoveFromFavorites(label)
+          : context.l10n.videoEditorEffectAddToFavorites(label),
       preview: path == null || path.isEmpty
           ? const SizedBox.expand()
           : type == EditorEffectType.echo
@@ -143,6 +210,64 @@ class _EffectItem extends StatelessWidget {
                 child: _Thumbnail(path: path),
               ),
             },
+    );
+    // The badge stays in the tree, so it can pop when the effect is starred.
+    return Stack(
+      fit: .expand,
+      clipBehavior: .none,
+      children: [
+        tile,
+        _FavoriteBadge(isFavorite: isFavorite),
+      ],
+    );
+  }
+}
+
+/// The small star in the top corner of a favourite effect's tile. It pops in
+/// when the effect is starred on this tile; see [FavoritePop].
+class _FavoriteBadge extends StatelessWidget {
+  const _FavoriteBadge({required this.isFavorite});
+
+  final bool isFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    // The tile tells screen readers what a press and hold does instead.
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: .topCenter,
+          child: SizedBox.square(
+            dimension: VideoEditorCategoryPickerTile.previewSize,
+            child: Align(
+              alignment: AlignmentDirectional.topEnd,
+              child: Padding(
+                padding: const .all(5),
+                child: FavoritePop(
+                  isFavorite: isFavorite,
+                  appear: true,
+                  child: isFavorite
+                      ? const DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: VineTheme.scrim50,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Padding(
+                            padding: .all(2),
+                            child: DivineIcon(
+                              icon: .starFill,
+                              size: 12,
+                              color: VineTheme.accentYellow,
+                            ),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -523,6 +648,16 @@ const _smokeBurstTileSeconds = 0.3;
 /// three steps, as a share of the thumbnail's shorter side.
 const _datamoshTileShift = 0.06;
 
+/// How far the clone trail tile's subject walks to the right each frame, as a
+/// share of the thumbnail's width: a tenth of it between the default clones,
+/// five frames apart.
+const _cloneTrailTileShift = 0.02;
+
+/// The tape rewind tile's moment: the second frame of its first sweep, a
+/// thirtieth of a second in, with the noise pattern of that frame and the
+/// bands still half widened by the jump back.
+const _tapeRewindTileValues = <double>[1 / 30, 1.0, 0.5];
+
 /// The lightning tile: its first bolt at full brightness, with the picture
 /// half lit by the flash, as just after a strike.
 final List<double> _lightningTileValues = [0.45, 1.0, ...lightningBolt(0)];
@@ -572,9 +707,12 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
 /// first colours with the ball or the fan where it starts; the Time effects
 /// stand the thumbnail in for their earlier frames, shifted as if the picture
 /// moved to the right by their last value, a share of its width each frame,
-/// and the datamosh stands it in for its reference, with the middle of the
-/// picture slid to the right as if it moved, so its blocks drag the pixels
-/// beside them along; the pixel sort sorts the thumbnail as natively;
+/// except the clone trail, which has a disc cut from the middle of the
+/// thumbnail walk to the right, its second value a share of the width each
+/// frame, and leave its clones behind, and the tape rewind, which draws its
+/// tape over the thumbnail a frame after it starts; the datamosh stands it in
+/// for its reference, with the middle of the picture slid to the right as if
+/// it moved, so its blocks drag the pixels beside them along; the pixel sort sorts the thumbnail as natively;
 /// lightning shows its first bolt (see [lightningBolt]) just after it strikes;
 /// the lens flare flares on the brightest spot of the thumbnail at full
 /// sensitivity, so a dim one shows it too; the police lights show the
@@ -626,6 +764,19 @@ ShaderTile? shaderTileOf(
   timeWarpVideoEffectId => (
     asset: 'shaders/time_warp.frag',
     values: const [7.0, 0.009, 0.0, -1.0, 1.0],
+  ),
+  // At full strength six clones follow the subject.
+  cloneTrailVideoEffectId => (
+    asset: 'shaders/clone_trail.frag',
+    values: [
+      6.0,
+      _cloneTrailTileShift,
+      ..._settingDefaults(type, const [EffectSettingKeys.spacing]),
+    ],
+  ),
+  tapeRewindVideoEffectId => (
+    asset: 'shaders/tape_rewind.frag',
+    values: _tapeRewindTileValues,
   ),
   datamoshVideoEffectId => (
     asset: 'shaders/datamosh.frag',
@@ -1516,6 +1667,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     motionOnlyVideoEffectId => context.l10n.videoEditorEffectMotionOnly,
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
     timeWarpVideoEffectId => context.l10n.videoEditorEffectTimeWarp,
+    cloneTrailVideoEffectId => context.l10n.videoEditorEffectCloneTrail,
+    tapeRewindVideoEffectId => context.l10n.videoEditorEffectTapeRewind,
     datamoshVideoEffectId => context.l10n.videoEditorEffectDatamosh,
     pixelSortVideoEffectId => context.l10n.videoEditorEffectPixelSort,
     fisheyeVideoEffectId => context.l10n.videoEditorEffectFisheye,
@@ -1618,6 +1771,16 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     _ => context.l10n.videoEditorEffectEcho,
   };
 }
+
+/// The localized name of the picker section [section]: an
+/// [EffectShortcutSection] or an [EditorEffectCategory].
+String _sectionLabel(BuildContext context, Object section) => switch (section) {
+  EffectShortcutSection.recent => context.l10n.videoEditorEffectCategoryRecent,
+  EffectShortcutSection.favorites =>
+    context.l10n.videoEditorEffectCategoryFavorites,
+  final EditorEffectCategory category => _categoryLabel(context, category),
+  _ => throw ArgumentError.value(section, 'section', 'Not a picker section'),
+};
 
 /// The localized name of [category].
 String _categoryLabel(

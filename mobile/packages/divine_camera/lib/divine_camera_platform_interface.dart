@@ -126,11 +126,13 @@ abstract class DivineCameraPlatform extends PlatformInterface {
   }
 
   /// Applies exposure compensation, the exposure, focus and white balance
-  /// locks, and the white balance mode as one set.
+  /// locks, the white balance mode and the manual values as one set.
   ///
   /// The platform clamps values the active camera cannot do (an exposure
-  /// offset outside its range, an unsupported lock or white balance mode) and
-  /// keeps the set for later binds. Returns the camera state with the applied
+  /// offset outside its range, an unsupported lock, white balance mode or
+  /// manual control, an ISO or shutter speed out of range), fills in unset
+  /// manual values with what the camera metered, and keeps the set for later
+  /// binds. Returns the camera state with the applied
   /// [CameraState.pictureSettings], or `null` when nothing could be applied.
   Future<CameraState?> setPictureSettings(CameraPictureSettings settings) {
     throw UnimplementedError('setPictureSettings() has not been implemented.');

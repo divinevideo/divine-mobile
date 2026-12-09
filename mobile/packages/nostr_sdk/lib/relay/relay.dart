@@ -2,6 +2,7 @@
 // ABOUTME: Manages subscriptions, queries, COUNT queries, and pending messages.
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:developer';
 
 import 'package:meta/meta.dart';
@@ -22,6 +23,24 @@ typedef SavedPublish = ({List<dynamic> message, DateTime deadline});
 typedef SavedPublishes = Map<String, SavedPublish>;
 
 enum WriteAccess { readOnly, writeOnly, readWrite, nothing }
+
+/// The original EVENT frame and its synchronous write permission. Saved
+/// publishes, AUTH retries, and socket replacements keep this object until
+/// settlement. JSON encoding includes only its list elements.
+class GuardedPublishFrame extends UnmodifiableListView<dynamic> {
+  GuardedPublishFrame(super.source, this._canPublish);
+
+  final bool Function() _canPublish;
+
+  bool canPublish() {
+    try {
+      return _canPublish();
+    } on Object {
+      // A discarded owner or an unreadable policy cannot authorize a write.
+      return false;
+    }
+  }
+}
 
 abstract class Relay {
   final String url;
@@ -244,7 +263,7 @@ abstract class Relay {
         continue;
       }
       try {
-        final sent = await send(
+        final sent = await sendFrame(
           publish.message,
           queueIfFailed: false,
           skipReconnect: true,
@@ -332,18 +351,23 @@ abstract class Relay {
     }
 
     for (var message in messagesToSend) {
+      if (message is GuardedPublishFrame && !message.canPublish()) continue;
       if (_isReqNaming(message, reissuedIds)) continue;
       if (dropQueuedCloses && _isClose(message)) continue;
       final eventId = _extractEventId(message);
       final recorded = !relayStatus.authed && eventId != null;
       if (recorded) recordSentFrame(message);
       try {
-        final result = await send(
+        final result = await sendFrame(
           message,
           queueIfFailed: false,
           skipReconnect: true,
         );
         if (!result) {
+          if (message is GuardedPublishFrame && !message.canPublish()) {
+            if (recorded) takeSentFrame(eventId);
+            continue;
+          }
           requeueFailed(message, eventId: eventId, recorded: recorded);
           log("message send fail onConnected");
         } else {
@@ -480,6 +504,28 @@ abstract class Relay {
       return event['id'] as String;
     }
     return null;
+  }
+
+  /// True only if this transport can check a guarded frame synchronously at
+  /// its socket write. An isolate worker cannot read the owning app's lease.
+  bool get supportsGuardedPublish => false;
+
+  Future<bool> sendFrame(
+    List<dynamic> message, {
+    bool queueIfFailed = true,
+    bool skipReconnect = false,
+    DateTime? deadline,
+  }) {
+    if (message is GuardedPublishFrame &&
+        (!supportsGuardedPublish || !message.canPublish())) {
+      return Future.value(false);
+    }
+    return send(
+      message,
+      queueIfFailed: queueIfFailed,
+      skipReconnect: skipReconnect,
+      deadline: deadline,
+    );
   }
 
   /// Sends [message] to this relay.

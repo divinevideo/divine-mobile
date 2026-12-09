@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
@@ -666,6 +667,284 @@ void main() {
         expect(pending, {clip.id});
       });
     });
+
+    group('signEditSteps', () {
+      const sources = [C2paEditSource(path: '/clips/signed.mp4')];
+      late File step;
+
+      setUp(() async {
+        step = File('${directory.path}/reversed.mp4');
+        await step.writeAsBytes(const [7, 8, 9]);
+      });
+
+      test('signs a step as an edit of its sources', () async {
+        final recorded = <String>[];
+        NativeProofModeService.lateProofRecorder = (path, _) async =>
+            recorded.add(path);
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, equals([sources]));
+        expect(c2paService.signVideoInPlaceCallCount, 0);
+        expect(pending, isEmpty);
+        expect(recorded, equals([step.path]));
+      });
+
+      test('signs a file two steps name once', () async {
+        await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, hasLength(1));
+      });
+
+      test('leaves a step that is already signed alone', () async {
+        c2paService.sourcesWithManifest.add(step.path);
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, isEmpty);
+        expect(pending, isEmpty);
+      });
+
+      test('leaves footage named among its own sources alone', () async {
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: [C2paEditSource(path: step.path)]),
+          (path: step.path, sources: const []),
+        ]);
+
+        expect(c2paService.editSources, isEmpty);
+        expect(c2paService.signVideoInPlaceCallCount, 0);
+        expect(pending, isEmpty);
+      });
+
+      test('keeps a step pending while its signing cannot run', () async {
+        c2paService.editFailure = C2paSigningFailureReason.network;
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(pending, {step.path});
+      });
+
+      test('does not keep a step of unproven footage pending', () async {
+        c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, hasLength(1));
+        expect(pending, isEmpty);
+      });
+
+      test('skips a step whose file is gone', () async {
+        await step.delete();
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (path: step.path, sources: sources),
+        ]);
+
+        expect(c2paService.editSources, isEmpty);
+        expect(pending, isEmpty);
+      });
+    });
+  });
+
+  group('photos the camera took', () {
+    const binding = NostrCreatorBindingAssertion(
+      assertionLabel: NostrCreatorBindingService.assertionLabel,
+      payloadJson: '{"pubkey":"sender"}',
+      signature: 'sender-signature',
+      pubkey: 'sender',
+    );
+
+    late Directory directory;
+    late File photo;
+    late _EditC2paSigningService c2paService;
+    late List<String> provenPaths;
+    late bool available;
+
+    Future<void> prove(File file) async {
+      final hash = await NativeProofModeService.generateSha256FileHash(
+        file.path,
+      );
+      final proofDir = Directory('${directory.path}/$hash');
+      await proofDir.create();
+      await File('${proofDir.path}/$hash.asc').writeAsString('signature');
+    }
+
+    setUp(() async {
+      directory = await Directory.systemTemp.createTemp(
+        'native-proofmode-photo-test-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      photo = File('${directory.path}/still.jpg');
+      await photo.writeAsBytes(const [1, 2, 3]);
+      c2paService = _EditC2paSigningService();
+      NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
+          c2paService;
+      provenPaths = [];
+      available = true;
+
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(proofModeChannel, (call) async {
+            final args = call.arguments as Map<Object?, Object?>?;
+            switch (call.method) {
+              case 'isAvailable':
+                return available;
+              case 'generateProof':
+                provenPaths.add(args!['mediaPath']! as String);
+                return 'a' * 64;
+              case 'getProofDir':
+                final dir = Directory(
+                  '${directory.path}/${args!['proofHash']}',
+                );
+                return dir.existsSync() ? dir.path : null;
+              default:
+                fail('Unexpected proof mode method call: ${call.method}');
+            }
+          });
+    });
+
+    group('recordCapturedPhoto', () {
+      test('proves the photo', () async {
+        await NativeProofModeService.recordCapturedPhoto(photo.path);
+
+        expect(provenPaths, equals([photo.path]));
+      });
+
+      test('proves nothing where ProofMode is unavailable', () async {
+        available = false;
+
+        await NativeProofModeService.recordCapturedPhoto(photo.path);
+
+        expect(provenPaths, isEmpty);
+      });
+    });
+
+    group('signOwnPhotos', () {
+      test('never signs a still whose signing as an edit failed', () async {
+        c2paService.editFailure = C2paSigningFailureReason.network;
+
+        final pending = await NativeProofModeService.signEditSteps([
+          (
+            path: photo.path,
+            sources: const [C2paEditSource(path: '/clips/footage.mp4')],
+          ),
+        ]);
+        await NativeProofModeService.signOwnPhotos([photo.path]);
+
+        expect(c2paService.editSources, hasLength(1));
+        expect(pending, equals({photo.path}));
+        expect(provenPaths, isEmpty);
+        expect(c2paService.signedPhotos, isEmpty);
+      });
+
+      test(
+        'leaves a still made from unattested sources unsigned for good',
+        () async {
+          c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
+
+          final pending = await NativeProofModeService.signEditSteps([
+            (
+              path: photo.path,
+              sources: const [C2paEditSource(path: '/clips/footage.mp4')],
+            ),
+          ]);
+
+          expect(pending, isEmpty);
+          expect(provenPaths, isEmpty);
+        },
+      );
+
+      test('signs a proven photo once as a capture', () async {
+        await prove(photo);
+
+        final pending = await NativeProofModeService.signOwnPhotos([
+          photo.path,
+          photo.path,
+        ]);
+
+        expect(c2paService.signedPhotos.map((signed) => signed.$1), [
+          photo.path,
+        ]);
+        expect(pending, isEmpty);
+      });
+
+      test('leaves a photo without a proof alone', () async {
+        final pending = await NativeProofModeService.signOwnPhotos([
+          photo.path,
+        ]);
+
+        expect(c2paService.signedPhotos, isEmpty);
+        expect(pending, isEmpty);
+      });
+
+      test('leaves a proven video alone', () async {
+        // A rendered edit has a proof too, and is no photo the camera took.
+        final render = File('${directory.path}/render.mp4');
+        await render.writeAsBytes(const [4, 5, 6]);
+        await prove(render);
+
+        await NativeProofModeService.signOwnPhotos([render.path]);
+
+        expect(c2paService.signedPhotos, isEmpty);
+        expect(c2paService.signVideoInPlaceCallCount, 0);
+      });
+
+      test('leaves a signed photo alone', () async {
+        await prove(photo);
+        c2paService.sourcesWithManifest.add(photo.path);
+
+        final pending = await NativeProofModeService.signOwnPhotos([
+          photo.path,
+        ]);
+
+        expect(c2paService.signedPhotos, isEmpty);
+        expect(pending, isEmpty);
+      });
+
+      test('keeps a photo pending while its signing cannot run', () async {
+        await prove(photo);
+        c2paService.photoSigningFails = true;
+
+        final pending = await NativeProofModeService.signOwnPhotos([
+          photo.path,
+        ]);
+
+        expect(pending, {photo.path});
+      });
+
+      test('binds the photo to the account it is signed for', () async {
+        await prove(photo);
+
+        await NativeProofModeService.withCreatorBindingFactory(
+          (_) async => binding,
+          () => NativeProofModeService.signOwnPhotos([photo.path]),
+        );
+
+        expect(c2paService.signedPhotos.single.$2, binding);
+      });
+
+      test('leaves a photo unsigned once the account changed', () async {
+        await prove(photo);
+
+        final pending = await NativeProofModeService.withCreatorBindingFactory(
+          (_) async => throw const CreatorBindingAccountChangedException(),
+          () => NativeProofModeService.signOwnPhotos([photo.path]),
+        );
+
+        expect(c2paService.signedPhotos, isEmpty);
+        expect(pending, {photo.path});
+      });
+    });
   });
 
   group('proofFile creator binding', () {
@@ -738,6 +1017,40 @@ void main() {
       // recording's proof reads exactly as it did before bindings existed.
       expect(proofData, isNotNull);
       expect(proofData!.hasCreatorIdentityMetadata, isFalse);
+    });
+
+    test(
+      'binds through the factory a caller pinned, not the live one',
+      () async {
+        const pinnedBinding = NostrCreatorBindingAssertion(
+          assertionLabel: NostrCreatorBindingService.assertionLabel,
+          payloadJson: '{"pubkey":"pinned"}',
+          signature: 'pinned-signature',
+          pubkey: 'pinned',
+        );
+        final pinnedPaths = <String>[];
+
+        await NativeProofModeService.withCreatorBindingFactory((path) async {
+          pinnedPaths.add(path);
+          return pinnedBinding;
+        }, () => NativeProofModeService.proofFile(video));
+
+        expect(pinnedPaths, equals([video.path]));
+        expect(boundPaths, isEmpty);
+        expect(c2paService.signedCreatorBinding, same(pinnedBinding));
+      },
+    );
+
+    test('binds through the live factory again once the pin ends', () async {
+      await NativeProofModeService.withCreatorBindingFactory(
+        (path) async => null,
+        () async {},
+      );
+
+      await NativeProofModeService.proofFile(video);
+
+      expect(boundPaths, equals([video.path]));
+      expect(c2paService.signedCreatorBinding, same(accountBinding));
     });
 
     test('signs with the binding the caller passes instead', () async {
@@ -928,8 +1241,22 @@ class _SuccessfulC2paSigningService extends C2paSigningService {
 class _EditC2paSigningService extends C2paSigningService {
   final editSources = <List<C2paEditSource>>[];
   final sourcesWithManifest = <String>{};
+  final signedPhotos = <(String, NostrCreatorBindingAssertion?)>[];
   C2paSigningFailureReason? editFailure;
+  bool photoSigningFails = false;
   int signVideoInPlaceCallCount = 0;
+
+  @override
+  Future<C2paSigningResult> signPhotoInPlace({
+    required String photoPath,
+    NostrCreatorBindingAssertion? creatorBindingAssertion,
+  }) async {
+    if (photoSigningFails) {
+      return C2paSigningResult(signedFilePath: photoPath, success: false);
+    }
+    signedPhotos.add((photoPath, creatorBindingAssertion));
+    return C2paSigningResult(signedFilePath: photoPath, success: true);
+  }
 
   /// The manifest a capture is signed with; null fails it, as offline.
   String? captureManifest;

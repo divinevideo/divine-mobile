@@ -298,10 +298,7 @@ class _BadgeDetailBody extends StatelessWidget {
                       coordinate: state.coordinate,
                     ),
                     SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 24),
-                        child: _BadgeIssuer(coordinate: state.coordinate),
-                      ),
+                      child: _BadgeIssuer(coordinate: state.coordinate),
                     ),
                     if (!detail.isOwner)
                       SliverToBoxAdapter(
@@ -848,26 +845,39 @@ class _BadgeHero extends StatelessWidget {
   }
 }
 
-class _BadgeIssuer extends StatelessWidget {
+class _BadgeIssuer extends ConsumerWidget {
   const _BadgeIssuer({required this.coordinate});
 
   final BadgeCoordinate coordinate;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(
-        context.l10n.badgeDetailMadeBy,
-        style: VineTheme.titleSmallFont(color: context.vineColors.primaryText),
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(blocklistVersionProvider);
+    final blocklist = ref.watch(contentBlocklistRepositoryProvider);
+    if (blocklist.shouldFilterFromFeeds(coordinate.pubkey)) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            context.l10n.badgeDetailMadeBy,
+            style: VineTheme.titleSmallFont(
+              color: context.vineColors.primaryText,
+            ),
+          ),
+          UserProfileTile(
+            pubkey: coordinate.pubkey,
+            showFollowButton: false,
+            padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
+          ),
+        ],
       ),
-      UserProfileTile(
-        pubkey: coordinate.pubkey,
-        showFollowButton: false,
-        padding: const EdgeInsets.fromLTRB(0, 12, 16, 12),
-      ),
-    ],
-  );
+    );
+  }
 }
 
 class _BadgeArtwork extends StatelessWidget {

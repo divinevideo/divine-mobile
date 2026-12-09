@@ -58,6 +58,25 @@
   "videoSeriesChipSemanticLabel": "సిరీస్ {seriesName}, {total}లో ఎపిసోడ్ {episode}",
   "videoSeriesEpisodeBadge": "ఎపిసోడ్ {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "ఎపిసోడ్ {episode}",
+  "seriesStripLabel": "ఎపిసోడ్‌లు",
+  "seriesStripEpisodeWatched": "ఎపిసోడ్ {episode}, చూశారు",
+  "seriesStripEpisodePlaying": "ఎపిసోడ్ {episode}, ప్లే అవుతోంది",
+  "seriesStripEpisodeNotWatched": "ఎపిసోడ్ {episode}, ఇంకా చూడలేదు",
+  "seriesStripEpisodeNew": "ఎపిసోడ్ {episode}, కొత్తది",
+  "seriesStripEpisodeUnavailable": "ఎపిసోడ్ {episode}, అందుబాటులో లేదు",
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} ఎపిసోడ్} other{{formatted} ఎపిసోడ్‌లు}}",
+  "seriesSheetSummary": "{episodes} · {author}",
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "seriesSheetSeriesPage": "సిరీస్ పేజీ",
+  "seriesSheetPlaying": "ప్లే అవుతోంది",
+  "seriesStripShowAllEpisodes": "అన్ని ఎపిసోడ్‌లను చూపించు",
+  "seriesStartNudgeMessage": "ఎపిసోడ్ {episode} నుంచి మొదలుపెడుతున్నారా?",
+  "seriesStartNudgeAction": "ఎపిసోడ్ {first} నుంచి మొదలుపెట్టండి",
+  "seriesStripNotifyNextEpisode": "ఎపిసోడ్ {episode} వచ్చినప్పుడు నోటిఫికేషన్ పొందండి",
+  "seriesShelfTitle": "సిరీస్‌లు",
+  "seriesShelfSeeAll": "అన్నీ చూడండి",
+  "seriesShelfProgress": "{total}లో ఎపిసోడ్ {episode} వరకు",
+  "seriesShelfEmpty": "ఇంకా సిరీస్‌లు లేవు",
   "videoSeriesNotCreated": "మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.",
   "videoSeriesScheduled": "ఎపిసోడ్‌లు వెంటనే పోస్ట్ అవుతాయి, కాబట్టి దీనికి పోస్ట్ సమయం ఉండకూడదు. ఇప్పుడే పోస్ట్ చేయండి లేదా సిరీస్ నుండి తీసివేయండి.",
   "videoMetadataSeriesLabel": "సిరీస్",
@@ -572,6 +591,7 @@
     }
   },
   "profileReportDisplayName": "నివేదిక {displayName}",
+  "profileAwardBadgeDisplayName": "{displayName}కి బ్యాడ్జ్ ఇవ్వండి",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -1223,6 +1243,7 @@
     "description": "Short caption shown beneath the Report icon in the video overlay action column."
   },
   "videoActionReport": "వీడియోను నివేదించండి",
+  "videoActionSave": "వీడియోను సేవ్ చేయండి",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },
@@ -2993,6 +3014,8 @@
   },
   "reportReasonSpam": "స్పామ్ లేదా అవాంఛిత కంటెంట్",
   "reportReasonSpamSubtitle": "అవాంఛిత లేదా పునరావృత కంటెంట్",
+  "reportReasonImpersonation": "వేరొకరిలా నటించడం",
+  "reportReasonImpersonationSubtitle": "మరొక వ్యక్తిగా నటిస్తున్న ఖాతా",
   "reportReasonHarassment": "వేధింపులు, బెదిరింపులు లేదా బెదిరింపులు",
   "reportReasonHarassmentSubtitle": "హానికరమైన మరియు అవాంఛిత ప్రత్యుత్తరాలు లేదా ప్రస్తావనలు",
   "reportReasonViolence": "హింసాత్మక లేదా తీవ్రవాద కంటెంట్",
@@ -3182,7 +3205,6 @@
   "saveOriginalSavingVideo": "ఒరిజినల్ వీడియోని మీ కెమెరా రోల్‌లో సేవ్ చేస్తోంది...",
   "soundTitle": "ధ్వని",
   "soundOriginalSound": "అసలు ధ్వని",
-  "soundVideosUsingThisSound": "ఈ ధ్వనిని ఉపయోగించే వీడియోలు",
   "soundSourceVideo": "మూల వీడియో",
   "soundNoVideosYet": "ఇంకా వీడియోలు లేవు",
   "soundBeFirstToUse": "ఈ ధ్వనిని ఉపయోగించిన మొదటి వ్యక్తి అవ్వండి!",
@@ -5572,6 +5594,11 @@
   "videoRecorderCameraSettingsFocusSection": "ఫోకస్",
   "videoRecorderCameraSettingsFocusLockLabel": "ఫోకస్‌ను లాక్ చేయండి",
   "videoRecorderCameraSettingsFocusLockHint": "ఫోకస్‌ను ప్రస్తుత దూరంలో ఉంచుతుంది",
+  "videoRecorderCameraSettingsManualFocusLabel": "మాన్యువల్ ఫోకస్",
+  "videoRecorderCameraSettingsManualFocusHint": "ఫోకస్‌ను మీరే సెట్ చేయండి. మీరు లాగుతున్నప్పుడు పదునైన అంచులు ఎరుపు రంగులో వెలుగుతాయి.",
+  "videoRecorderCameraSettingsFocusDistanceLabel": "దూరం",
+  "videoRecorderCameraSettingsFocusNear": "దగ్గర",
+  "videoRecorderCameraSettingsFocusFar": "దూరంగా",
   "videoRecorderCameraSettingsWhiteBalanceSection": "వైట్ బ్యాలెన్స్",
   "videoRecorderCameraSettingsLightLabel": "కాంతి",
   "videoRecorderWhiteBalanceAuto": "ఆటో",
@@ -5582,6 +5609,9 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "వైట్ బ్యాలెన్స్‌ను లాక్ చేయండి",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "క్లిప్ నుండి క్లిప్‌కు రంగులను ఒకేలా ఉంచుతుంది",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "ఆటోతో మాత్రమే పనిచేస్తుంది",
+  "videoRecorderCameraSettingsManualWhiteBalanceLabel": "మాన్యువల్ వైట్ బ్యాలెన్స్",
+  "videoRecorderCameraSettingsManualWhiteBalanceHint": "రంగు ఉష్ణోగ్రత మరియు టింట్‌ను మీరే సెట్ చేయండి.",
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "లుక్",
   "videoRecorderCameraSettingsSharpenHint": "వ్యూఫైండర్‌లో కాదు, ఎడిటర్‌లో కనిపిస్తుంది",
   "videoRecorderCameraSettingsViewfinderSection": "వ్యూఫైండర్",
@@ -5589,6 +5619,11 @@
   "videoRecorderCameraSettingsLevelHint": "కెమెరా నిటారుగా ఉన్నప్పుడు ఆకుపచ్చగా మారే గీతను చూపిస్తుంది",
   "videoRecorderCameraSettingsLowLightLabel": "తక్కువ వెలుతురు బూస్ట్",
   "videoRecorderCameraSettingsLowLightHint": "చీకటి దృశ్యాలను ప్రకాశవంతం చేస్తుంది, కానీ అక్కడ వీడియో ఆగి ఆగి కనిపించవచ్చు",
+  "videoRecorderCameraSettingsManualExposureLabel": "మాన్యువల్ ఎక్స్‌పోజర్",
+  "videoRecorderCameraSettingsManualExposureHint": "ISO మరియు షట్టర్ స్పీడ్‌ను మీరే సెట్ చేయండి. ప్రకాశం, తక్కువ వెలుతురు బూస్ట్ మరియు ఆటో ఫ్లాష్ ఆఫ్ అవుతాయి.",
+  "videoRecorderCameraSettingsIsoLabel": "ISO",
+  "videoRecorderCameraSettingsShutterLabel": "షట్టర్ స్పీడ్",
+  "videoRecorderCameraSettingsShutterSemanticValue": "సెకనులో 1/{denominator} వంతు",
   "videoRecorderCameraSettingsMicrophoneSection": "మైక్రోఫోన్",
   "videoRecorderCameraSettingsMicrophoneAutomatic": "ఆటోమేటిక్",
   "videoRecorderCameraSettingsMicrophoneAutomaticHint": "కెమెరా మైక్‌ను ఎంచుకుంటుంది",
@@ -5705,6 +5740,8 @@
   "videoEditorEffectMotionOnly": "కదలిక మాత్రమే",
   "videoEditorEffectStutter": "తడబాటు",
   "videoEditorEffectTimeWarp": "టైమ్ వార్ప్",
+  "videoEditorEffectCloneTrail": "క్లోన్ ట్రెయిల్",
+  "videoEditorEffectTapeRewind": "టేప్ రివైండ్",
   "videoEditorEffectDatamosh": "డేటామోష్",
   "videoEditorEffectPixelSort": "పిక్సెల్ సార్ట్",
   "videoEditorEffectFisheye": "ఫిష్‌ఐ",
@@ -5798,6 +5835,13 @@
   "videoEditorEffectCategoryLooks": "లుక్స్",
   "videoEditorEffectCategoryIntro": "ఇంట్రో",
   "videoEditorEffectCategoryOutro": "అవుట్రో",
+  "videoEditorEffectCategoryFavorites": "ఇష్టమైనవి",
+  "videoEditorEffectCategoryRecent": "ఇటీవలివి",
+  "videoEditorEffectAddToFavorites": "{effect}ను ఇష్టమైనవాటికి జోడించండి",
+  "videoEditorEffectRemoveFromFavorites": "{effect}ను ఇష్టమైనవాటి నుండి తీసివేయండి",
+  "videoEditorEffectAddedToFavorites": "{effect} ఇష్టమైనవాటికి జోడించబడింది",
+  "videoEditorEffectRemovedFromFavorites": "{effect} ఇష్టమైనవాటి నుండి తీసివేయబడింది",
+  "videoEditorEffectFavoriteFailed": "మీ ఇష్టమైనవాటిని అప్‌డేట్ చేయడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి.",
   "videoEditorEffectShapeFadeColor": "ఫేడ్ రంగు, నలుపు నుండి తెలుపు",
   "videoEditorEffectShapeCircleSoftness": "అంచు మృదుత్వం",
   "videoEditorEffectShapeCinemaBars": "బార్‌ల సంఖ్య",
@@ -5831,6 +5875,11 @@
   "videoEditorFilterCategoryVintage": "వింటేజ్",
   "videoEditorFilterCategoryBlackAndWhite": "నలుపు తెలుపు",
   "videoEditorFilterCategoryTints": "రంగులు",
+  "videoEditorEffectSearchHint": "ఎఫెక్ట్‌లను శోధించండి",
+  "videoEditorEffectSearchNoResults": "ఎఫెక్ట్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.",
+  "videoEditorFilterSearchHint": "ఫిల్టర్‌లను శోధించండి",
+  "videoEditorFilterSearchNoResults": "ఫిల్టర్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.",
+  "videoEditorPickerSearchClose": "శోధనను మూసివేయండి",
   "videoEditorFilterSettingsOpen": "ఫిల్టర్ సెట్టింగ్‌లు",
   "videoEditorFilterLightTitle": "వెలుతురు",
   "videoEditorFilterLightReset": "వెలుతురును రీసెట్ చేయి",
@@ -5856,6 +5905,14 @@
   "videoEditorEffectsOnBeatFinding": "బీట్‌ను వెతుకుతోంది…",
   "videoEditorEffectsOnBeatNoBeat": "ఈ ధ్వనిలో స్థిరమైన బీట్ లేదు",
   "videoEditorEffectsOnBeatNoSound": "సంగీతాన్ని జోడించండి లేదా ఒక క్లిప్ ధ్వనిని ఆన్ చేయండి",
+  "videoEditorEffectsFollowSound": "ధ్వనిని అనుసరించండి",
+  "videoEditorEffectsFollowSoundOff": "ఆఫ్",
+  "videoEditorEffectsFollowSoundWhole": "అన్నీ",
+  "videoEditorEffectsFollowSoundBass": "బాస్",
+  "videoEditorEffectsFollowSoundMids": "మధ్యస్థం",
+  "videoEditorEffectsFollowSoundHighs": "హై",
+  "videoEditorEffectsFollowSoundListening": "ధ్వనిని వింటోంది…",
+  "videoEditorEffectsFollowSoundFailed": "ధ్వనిని చదవలేకపోయాం, కాబట్టి ఎఫెక్ట్ స్థిరంగా ఉంటుంది",
   "videoEditorEffectSettingsOpen": "ఎఫెక్ట్ సెట్టింగ్‌లు",
   "videoEditorEffectSettingsTitle": "సెట్టింగ్‌లు: {effect}",
   "videoEditorEffectSeconds": "{seconds} సె",
@@ -6027,6 +6084,12 @@
   "videoEditorTitleStylesButtonSemanticLabel": "ఈ వచనానికి సేవ్ చేసిన శైలులు",
   "videoEditorTitleSavedStylesEmpty": "ఇంకా ఏమీ సేవ్ చేయలేదు. మీ వచనానికి నచ్చిన లుక్ ఇచ్చి, ఇక్కడ సేవ్ చేయండి; తర్వాతి వీడియోలో అదే లుక్‌ను మళ్లీ వాడుకోవచ్చు.",
   "videoEditorTitleSavedStyleDeleteConfirmMessage": "ఈ శైలిని ఇప్పటికే వాడుతున్న వచనం తన లుక్‌ను అలాగే ఉంచుకుంటుంది.",
+  "videoEditorEffectStylesButtonSemanticLabel": "సేవ్ చేసిన ఎఫెక్ట్ శైలులు",
+  "videoEditorEffectStylesSaveCurrent": "ఈ వీడియో ఎఫెక్ట్‌లను సేవ్ చేయండి",
+  "videoEditorEffectStylesApplyReplaces": "శైలిని వర్తింపజేస్తే ఈ వీడియో ఎఫెక్ట్‌లు మారిపోతాయి. అన్డుతో వాటిని తిరిగి పొందవచ్చు.",
+  "videoEditorEffectStylesNothingToSave": "ముందుగా ఈ వీడియోకు ఒక ఎఫెక్ట్‌ను జోడించండి, తర్వాత ఆ లుక్‌ను ఇక్కడ సేవ్ చేయండి.",
+  "videoEditorEffectStylesEmpty": "ఇంకా ఏమీ సేవ్ చేయలేదు. మీ ఎఫెక్ట్‌ల మిక్స్‌ను ఇక్కడ సేవ్ చేసి, తర్వాతి వీడియోకు ఒక్క ట్యాప్‌తో అదే లుక్ ఇవ్వండి.",
+  "videoEditorEffectStyleDeleteConfirmMessage": "ఈ శైలిని ఇప్పటికే వాడుతున్న వీడియోలు తమ ఎఫెక్ట్‌లను అలాగే ఉంచుకుంటాయి.",
   "videoEditorCaptionsPresetClassic": "క్లాసిక్",
   "videoEditorCaptionsPresetKaraoke": "కరోకే",
   "videoEditorCaptionsPresetPop": "పాప్",
@@ -7070,6 +7133,19 @@
   "videoEditorHueSemanticLabel": "రంగు",
   "videoEditorLevelSemanticLabel": "స్థాయి",
   "videoEditorBrushSizeSemanticLabel": "బ్రష్ పరిమాణం",
+  "videoEditorDrawFrameSettingsSemanticLabel": "యానిమేషన్ సెట్టింగ్‌లు",
+  "videoEditorDrawFrameSettingsTitle": "యానిమేషన్",
+  "videoEditorDrawFrameModeLabel": "ఫ్రేమ్ తర్వాత ఫ్రేమ్ గీయండి",
+  "videoEditorDrawFrameModeDescription": "ప్రతి డ్రాయింగ్ ఒక క్షణం కనిపిస్తుంది, ఆపై తదుపరిది దాని స్థానంలో వస్తుంది, ఫ్లిప్‌బుక్ లాగా.",
+  "videoEditorDrawFrameLengthLabel": "ఫ్రేమ్ నిడివి",
+  "videoEditorDrawFrameLengthToEnd": "చివరి వరకు",
+  "videoEditorDrawOnionSkinLabel": "మునుపటి ఫ్రేమ్‌లను చూపండి",
+  "videoEditorDrawOnionSkinOff": "ఆఫ్",
+  "videoEditorDrawOptionSemanticLabel": "{setting}: {value}",
+  "videoEditorDrawFrameIndicator": "ఫ్రేమ్ {current}/{total}",
+  "videoEditorDrawFrameIndicatorSemanticLabel": "{total}లో ఫ్రేమ్ {current}",
+  "videoEditorDrawPreviousFrameSemanticLabel": "మునుపటి ఫ్రేమ్",
+  "videoEditorDrawNextFrameSemanticLabel": "తదుపరి ఫ్రేమ్",
   "videoMetadataClosePostDetailsSemanticLabel": "పోస్ట్ వివరాలను మూసివేయండి",
   "videoMetadataDismissHelpDialogSemanticLabel": "సహాయ డైలాగ్‌ను తీసివేయండి",
   "videoMetadataGotItButton": "అర్థమైంది!",
@@ -7091,6 +7167,9 @@
   "videoMetadataSelectContentWarningsSemanticLabel": "కంటెంట్ హెచ్చరికలను ఎంచుకోండి",
   "videoMetadataContentWarningSelectAllThatApply": "వర్తించే అన్నింటినీ ఎంచుకోండి",
   "videoMetadataContentWarningRequiredByEffect": "ఆన్‌లోనే ఉంటుంది: మీ వీడియోలో మెరిసే ఎఫెక్ట్ ఉంది",
+  "videoMetadataContentWarningRequiredByFlashing": "ఆన్‌లోనే ఉంటుంది: మీ వీడియో వేగంగా మెరుస్తోంది",
+  "videoMetadataFlashingNoticeTitle": "మేము ఫ్లాషింగ్ లైట్ల హెచ్చరికను జోడించాము",
+  "videoMetadataFlashingNoticeMessage": "మెరిసే కాంతికి సున్నితంగా ఉండే వారిని ప్రభావితం చేసేంత వేగంగా మీ వీడియో మెరుస్తోంది.",
   "videoMetadataAudioReuseSubtitle": "ఇతరులను ఈ వీడియో ఆడియోను సేవ్ చేసి, మళ్లీ ఉపయోగించనివ్వండి.",
   "videoMetadataVideoReuseTitle": "ఈ వీడియోను ఉపయోగించడానికి ఇతరులను అనుమతించండి",
   "videoMetadataVideoReuseSubtitle": "వారు దీన్ని తమ క్లిప్‌లకు జోడించి పోస్ట్ చేయవచ్చు, మీకు క్రెడిట్ ఇస్తారు.",
@@ -7301,6 +7380,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "కనీసం ఒక వ్యక్తిని ఎంచుకోండి.",
   "badgeAwardSubmitAction": "{count, plural, =0{అవార్డు బ్యాడ్జ్} =1{అవార్డు 1 వ్యక్తికి} other{అవార్డు {count}వ్యక్తులు}}",
+  "badgeAwardToProfileAction": "ఇవ్వండి",
+  "badgeAwardToProfileAwarded": "ఇచ్చారు",
+  "badgeAwardToProfileSuccess": "బ్యాడ్జ్ ఇవ్వబడింది",
   "@badgeAwardSubmitAction": {
     "description": "Confirm button on the award badge screen, counting the selected recipients.",
     "placeholders": {
@@ -7963,67 +8045,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "నిల్వ",
+  "settingsStorageUsedByDivine": "Divine ఉపయోగిస్తున్నది",
+  "settingsStorageCacheLegend": "కాష్",
+  "settingsStorageOtherLegend": "ఇతర యాప్‌లు మరియు సిస్టమ్",
+  "settingsStorageFreeLegend": "ఖాళీ స్థలం",
+  "settingsStorageFreeUpSpace": "స్థలాన్ని ఖాళీ చేయండి",
+  "settingsStorageFreeUpButton": "{size} ఖాళీ చేయండి",
+  "settingsStorageFreeUpHint": "మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.",
+  "settingsStorageFreeUpConfirmTitle": "{size} ఖాళీ చేయాలా?",
+  "settingsStorageFreeUpConfirmMessage": "ఇది కాష్ చేసిన వీడియోలు, థంబ్‌నెయిల్‌లు మరియు ఏ క్లిప్ లేదా చిత్తుప్రతి ఇకపై ఉపయోగించని ఫైల్‌లను తొలగిస్తుంది. మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.",
+  "settingsStorageFreeUpConfirmAction": "ఖాళీ చేయండి",
+  "settingsStorageFreedUp": "{size} ఖాళీ చేయబడింది",
+  "settingsStorageVideoCacheTitle": "వీడియో కాష్",
+  "settingsStorageVideoCacheDescription": "మీరు చూసే వీడియోలు కొంతకాలం భద్రపరచబడతాయి, కాబట్టి తదుపరిసారి వెంటనే ప్రారంభమవుతాయి.",
+  "settingsStorageVideoCacheAutomatic": "ఆటోమేటిక్, గరిష్టంగా {size}",
+  "settingsStorageVideoCacheFixed": "గరిష్టంగా {size}",
+  "settingsStorageFixProblemsTitle": "సమస్యలను పరిష్కరించండి",
+  "settingsStorageFixProblemsSubtitle": "మీ క్లిప్‌లను తనిఖీ చేయండి లేదా యాప్ డేటాను రీసెట్ చేయండి",
+  "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} క్లిప్ ప్లే కావడం లేదు} other{{count} క్లిప్‌లు ప్లే కావడం లేదు}}",
+  "settingsStorageBrokenClipsSubtitle": "వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} రికార్డింగ్ మీ లైబ్రరీలో లేదు} other{{count} రికార్డింగ్‌లు మీ లైబ్రరీలో లేవు}}",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} ఉపయోగంలో ఉంది. తొలగించడానికి నొక్కండి.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{{count} రికార్డింగ్‌ను తొలగించాలా?} other{{count} రికార్డింగ్‌లను తొలగించాలా?}}",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌ను ఉపయోగించడం లేదు, కానీ ఇది ఇప్పటికీ మీ వీడియోనే. తొలగిస్తే {size} ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.} other{ఏ క్లిప్ లేదా చిత్తుప్రతి ఈ రికార్డింగ్‌లను ఉపయోగించడం లేదు, కానీ అవి ఇప్పటికీ మీ వీడియోలే. తొలగిస్తే {size} ఖాళీ అవుతుంది. దీన్ని రద్దు చేయలేరు.}}",
+  "settingsStorageRecordingsRemoved": "రికార్డింగ్‌లు తొలగించబడ్డాయి",
+  "settingsStorageChecking": "తనిఖీ చేస్తోంది…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "కాష్ చేయబడిన మీడియా",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "కాష్ చేసిన ఫీడ్ వీడియోలు, థంబ్‌నెయిల్‌లు మరియు తాత్కాలిక రెండర్‌లు. వాటిని క్లియర్ చేయడం సురక్షితం - అవసరమైనప్పుడు అవి మళ్లీ డౌన్‌లోడ్ చేయబడతాయి లేదా పునరుత్పత్తి చేయబడతాయి.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "కొలుస్తోంది…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size}ఉపయోగంలో ఉంది",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "కాష్‌ని క్లియర్ చేయండి",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "కాష్ చేసిన మీడియాను క్లియర్ చేయాలా?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "ఇది ఖాళీ చేస్తుంది {size}. మీ క్లిప్ లైబ్రరీ ప్రభావితం కాలేదు.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "క్లియర్",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "కాష్ క్లియర్ చేయబడింది",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "మీ క్లిప్‌లు మరియు చిత్తుప్రతులు",
-  "settingsStorageContentDescription": "మీరు చేసిన రికార్డింగ్‌లు, చిత్తుప్రతులు మరియు శబ్దాలు. కాష్ క్లియర్ చేయడం వీటిని ఎప్పుడూ తాకదు — ఇక్కడ స్థలం ఖాళీ చేయడానికి మీ లైబ్రరీ నుండి క్లిప్‌లను తొలగించండి.",
-  "settingsStorageNoOrphanedFiles": "మిగిలిపోయిన ఫైల్‌లు లేవు",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} మిగిలిపోయిన ఫైల్, {size}} other{{count} మిగిలిపోయిన ఫైల్‌లు, {size}}}",
-  "settingsStorageRemoveOrphanedButton": "మిగిలిపోయిన ఫైల్‌లను తీసివేయండి",
-  "settingsStorageRemoveOrphanedConfirmTitle": "మిగిలిపోయిన ఫైల్‌లను తీసివేయాలా?",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని {count} ఫైల్‌ను తొలగించి {size} ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.} other{ఇది ఏ క్లిప్, చిత్తుప్రతి లేదా అప్‌లోడ్ ఇకపై ఉపయోగించని {count} ఫైల్‌లను తొలగించి {size} ఖాళీ చేస్తుంది. దీన్ని రద్దు చేయలేరు.}}",
-  "settingsStorageOrphanedFilesRemoved": "మిగిలిపోయిన ఫైల్‌లు తీసివేయబడ్డాయి",
-  "settingsStorageLibrarySectionTitle": "క్లిప్ లైబ్రరీ",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "వీడియో ఫైల్ తప్పిపోయిన విరిగిన క్లిప్‌ల కోసం తనిఖీ చేయండి.",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -8035,19 +8089,6 @@
   "settingsStorageLibraryHealthy": "విరిగిన క్లిప్‌లు ఏవీ కనుగొనబడలేదు",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "విరిగిన క్లిప్‌లు కనుగొనబడ్డాయి: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "విరిగిన క్లిప్‌లను తొలగించండి",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "విరిగిన క్లిప్‌లు తీసివేయబడ్డాయి",
   "@settingsStorageBrokenClipsRemoved": {
@@ -8077,10 +8118,6 @@
   "settingsStorageRemoveBrokenConfirmTitle": "విరిగిన క్లిప్‌లను తీసివేయాలా?",
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
-  },
-  "settingsStorageRepairSectionTitle": "రిపేర్ ఇన్‌స్టాల్",
-  "@settingsStorageRepairSectionTitle": {
-    "description": "Section header for the last-resort local-data reset on the Storage screen."
   },
   "settingsStorageRepairDescription": "యాప్ క్రాష్ అవుతూ ఉంటే లేదా వింతగా వ్యవహరిస్తుంటే, దాని స్థానిక డేటాను రీసెట్ చేయడం సాధారణంగా దాన్ని పరిష్కరిస్తుంది. మీ క్లిప్‌లు మరియు చిత్తుప్రతులు అలాగే ఉంటాయి.",
   "@settingsStorageRepairDescription": {
@@ -9822,5 +9859,50 @@
   "findPeopleContinueWatching": "చూడటం కొనసాగించండి",
   "settingsSearchHint": "సెట్టింగ్‌లలో వెతుకు",
   "settingsSearchNoResults": "సెట్టింగ్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.",
-  "settingsSearchAppearanceKeywords": "థీమ్ చీకటి మోడ్ కాంతి మోడ్ రంగులు"
+  "settingsSearchAppearanceKeywords": "థీమ్ చీకటి మోడ్ కాంతి మోడ్ రంగులు",
+  "libraryBackupTitle": "లైబ్రరీ బ్యాకప్",
+  "settingsStorageBackupDescription": "మీ క్లిప్‌లు మరియు చిత్తుప్రతులను మరో పరికరానికి తరలించండి. వాటి కంటెంట్ ఆధారాలు కూడా వాటితో వస్తాయి.",
+  "settingsStorageBackupButton": "బ్యాకప్ చేయండి లేదా పునరుద్ధరించండి",
+  "libraryBackupIntro": "మీ క్లిప్‌లు మరియు చిత్తుప్రతులను ఒకే ఫైల్‌లో సేవ్ చేసి, మరో పరికరంలో పునరుద్ధరించండి. కంటెంట్ ఆధారాలు మీ క్లిప్‌లతోనే ఉంటాయి.",
+  "libraryBackupEncryptionNote": "ఫైల్ ఎన్‌క్రిప్ట్ చేయబడింది. మీ ఖాతా మాత్రమే దాన్ని తెరవగలదు.",
+  "libraryBackupBackUpButton": "లైబ్రరీని బ్యాకప్ చేయండి",
+  "libraryBackupRestoreButton": "బ్యాకప్ నుండి పునరుద్ధరించండి",
+  "libraryBackupPreparing": "మీ లైబ్రరీని సిద్ధం చేస్తోంది…",
+  "libraryBackupWriting": "బ్యాకప్‌ను సేవ్ చేస్తోంది…",
+  "libraryBackupReading": "బ్యాకప్‌ను తెరుస్తోంది…",
+  "libraryBackupRestoring": "లైబ్రరీని పునరుద్ధరిస్తోంది…",
+  "libraryBackupProgress": "{total}లో {done}",
+  "libraryBackupKeepOpen": "పూర్తయ్యే వరకు Divineను తెరిచి ఉంచండి.",
+  "libraryBackupSavedTitle": "బ్యాకప్ సేవ్ చేయబడింది",
+  "libraryBackupRestoredTitle": "లైబ్రరీ పునరుద్ధరించబడింది",
+  "libraryBackupSizeLabel": "పరిమాణం",
+  "libraryBackupLeftOutTitle": "కొన్ని క్లిప్‌లు బ్యాకప్‌లో చేరవు",
+  "libraryBackupLeftOutIntro": "కంటెంట్ ఆధారాలు ఉన్న క్లిప్‌లు, అన్ని క్లిప్‌లకు ఆధారాలు ఉన్న చిత్తుప్రతులు మాత్రమే బ్యాకప్‌లో ఉంటాయి, తద్వారా పునరుద్ధరించిన ప్రతిదీ Divineతో చిత్రీకరించబడిందని రుజువు చేస్తూనే ఉంటుంది. వీటిని చేర్చలేము:",
+  "libraryBackupLeftOutLabel": "వదిలేసిన క్లిప్‌లు",
+  "libraryBackupBackUpRestButton": "మిగిలినవాటిని బ్యాకప్ చేయండి",
+  "libraryBackupNothingLeft": "ఇంకా ఏదీ బ్యాకప్‌లో చేరదు.",
+  "libraryBackupLeftOutMissingFootage": "దీని వీడియో ఫైల్ ఇప్పుడు ఈ పరికరంలో లేదు.",
+  "libraryBackupLeftOutSigningUnavailable": "దీని కంటెంట్ ఆధారాలను ఇప్పుడు జోడించలేకపోయాం, బహుశా మీరు ఆఫ్‌లైన్‌లో ఉన్నందువల్ల. దీన్ని చేర్చడానికి తర్వాత మళ్లీ బ్యాకప్ చేయండి.",
+  "libraryBackupLeftOutSigningUnsupported": "Divine యొక్క ఈ వెర్షన్ కంటెంట్ ఆధారాలను జోడించలేదు.",
+  "libraryBackupLeftOutStopMotion": "స్టాప్-మోషన్ క్లిప్‌లు ఫోటోలతో తయారవుతాయి, ఫోటోలు కంటెంట్ ఆధారాలను మోయలేవు.",
+  "libraryBackupLeftOutNoProof": "దీనికి కంటెంట్ ఆధారాలు లేవు, Divine వాటిని తర్వాత జోడించలేదు.",
+  "libraryBackupLeftOutNotVerified": "దీని కంటెంట్ ఆధారాలు ఇది Divineతో చిత్రీకరించబడిందని నిర్ధారించవు.",
+  "libraryBackupLeftOutDraftsLabel": "వదిలేసిన చిత్తుప్రతులు",
+  "libraryBackupLeftOutDraftMissingFootage": "దీనిలోని ఒక క్లిప్ ఇప్పుడు ఈ పరికరంలో లేదు.",
+  "libraryBackupLeftOutDraftSigningUnavailable": "దీనిలోని ఒక క్లిప్‌కు కంటెంట్ ఆధారాలను ఇప్పుడు జోడించలేకపోయాం, బహుశా మీరు ఆఫ్‌లైన్‌లో ఉన్నందువల్ల. దీన్ని చేర్చడానికి తర్వాత మళ్లీ బ్యాకప్ చేయండి.",
+  "libraryBackupLeftOutDraftNoProof": "దీనిలోని ఒక క్లిప్‌కు కంటెంట్ ఆధారాలు లేవు, Divine వాటిని తర్వాత జోడించలేదు.",
+  "libraryBackupLeftOutDraftNotVerified": "దీనిలోని ఒక క్లిప్ కంటెంట్ ఆధారాలు అది Divineతో చిత్రీకరించబడిందని నిర్ధారించవు.",
+  "libraryBackupAlreadyHereLabel": "ఇప్పటికే ఈ పరికరంలో ఉన్నాయి",
+  "libraryBackupUnreadableLabel": "దాటవేయబడింది, చదవలేకపోయింది",
+  "libraryBackupUnprovenLabel": "దాటవేయబడింది, చెల్లుబాటు అయ్యే కంటెంట్ ఆధారాలు లేవు",
+  "libraryBackupDoneButton": "పూర్తయింది",
+  "libraryBackupUnavailable": "మీ ఖాతా ఇంకా సిద్ధంగా లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",
+  "libraryBackupNothingToBackUp": "బ్యాకప్ చేయడానికి ఇంకా ఏమీ లేదు.",
+  "libraryBackupSignerFailed": "మీ ఖాతా కీని చేరుకోలేకపోయాం. మీ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+  "libraryBackupCheckUnavailable": "కంటెంట్ ఆధారాలను తనిఖీ చేయలేకపోయాం. ఇంటర్నెట్‌కు కనెక్ట్ అయి మళ్లీ ప్రయత్నించండి.",
+  "libraryBackupWrongAccount": "ఈ బ్యాకప్ మరో ఖాతాకు చెందినది. దాన్ని పునరుద్ధరించడానికి ఆ ఖాతాతో సైన్ ఇన్ చేయండి.",
+  "libraryBackupNotABackup": "ఈ ఫైల్ Divine బ్యాకప్ కాదు.",
+  "libraryBackupNewerVersion": "ఈ బ్యాకప్ Divine యొక్క కొత్త వెర్షన్ నుండి వచ్చింది. యాప్‌ను అప్‌డేట్ చేసి మళ్లీ ప్రయత్నించండి.",
+  "libraryBackupDamaged": "ఈ బ్యాకప్ పాడైంది. ఏమీ పునరుద్ధరించబడలేదు.",
+  "libraryBackupStorageFailed": "ఫైల్‌ను చదవడం లేదా రాయడం సాధ్యం కాలేదు. తగినంత స్థలం ఉందో లేదో తనిఖీ చేసి మళ్లీ ప్రయత్నించండి."
 }

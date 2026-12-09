@@ -89,7 +89,7 @@ void main() {
     });
 
     test(
-      'global feed bridge replays latest state and re-emits updates',
+      'global feed stream replays latest state and re-emits updates',
       () async {
         final feed = container.read(
           newVideosFeedProvider(PublicationFeed.latest).notifier,
@@ -116,7 +116,7 @@ void main() {
       },
     );
 
-    test('global feed bridge closes its streams when disposed', () async {
+    test('global feed stream closes its streams when disposed', () async {
       var videosDone = false;
       var hasMoreDone = false;
       repository
@@ -134,7 +134,7 @@ void main() {
     });
 
     test(
-      'global feed bridge closes streams that already replayed a value',
+      'global feed stream closes streams that already replayed a value',
       () async {
         final feed = container.read(
           newVideosFeedProvider(PublicationFeed.latest).notifier,
@@ -166,15 +166,11 @@ void main() {
       },
     );
 
-    // #6949. The bridge is created lazily on the first watchView, i.e. the
-    // moment the user taps a grid tile. If that tap lands while the feed
-    // provider is reloading, `asData` is null even though the grid is still
-    // rendering the previous list from `value` — the bridge would then hold
-    // no value, its BehaviorSubject would replay nothing, and the fullscreen
-    // feed would sit on its loading placeholder instead of the list the user
-    // just tapped in.
+    // #6949. Opening playback during a dependency reload must receive the
+    // previous list the grid still renders through `value`, even though
+    // `asData` is null. Otherwise fullscreen stays on its loading placeholder.
     test(
-      'global feed bridge replays the previous list when the feed is '
+      'global feed stream replays the previous list when the feed is '
       'reloading at subscribe time',
       () async {
         final feed = container.read(
@@ -194,7 +190,7 @@ void main() {
         addTearDown(() => _pendingBuild = null);
         container.read(_reloadTrigger.notifier).state++;
 
-        // Sanity: this is the state that used to be dropped — a reload that
+        // Sanity: this is a reload that
         // still carries the value the grid is rendering.
         final reloading = container.read(
           newVideosFeedProvider(PublicationFeed.latest),
@@ -209,6 +205,88 @@ void main() {
         );
       },
     );
+
+    for (final publicationFeed in PublicationFeed.values) {
+      test('playback keeps receiving ${publicationFeed.name} pages after '
+          'the launching route pauses', () async {
+        final source = publicationFeed == PublicationFeed.newCreators
+            ? const NewCreatorsViewSource()
+            : const NewVideosViewSource();
+        final owner = container.listen(feedRepositoryProvider, (_, _) {});
+        final feed = container.read(
+          newVideosFeedProvider(publicationFeed).notifier,
+        ) as _TestNewVideosFeed;
+        await container.read(newVideosFeedProvider(publicationFeed).future);
+        feed.emit([_video('1')], hasMore: true);
+
+        final videos = <List<VideoEvent>>[];
+        final hasMore = <bool>[];
+        final videoSubscription = repository
+            .watchView(source)
+            .listen(videos.add);
+        final moreSubscription = repository
+            .watchHasMore(source)
+            .listen(hasMore.add);
+        addTearDown(videoSubscription.cancel);
+        addTearDown(moreSubscription.cancel);
+        await pumpEventQueue();
+        expect(videos.last.map((v) => v.id), ['1']);
+
+        owner.pause();
+        feed.emit([_video('1'), _video('2')], hasMore: false);
+        await pumpEventQueue();
+
+        expect(videos.last.map((v) => v.id), ['1', '2']);
+        expect(hasMore.last, isFalse);
+      });
+    }
+
+    test('keeps the feed active until both playback streams detach', () async {
+      var feedActive = false;
+      container.dispose();
+      container = ProviderContainer(
+        overrides: [
+          newCreatorsVisibleFeedProvider.overrideWith((ref) {
+            feedActive = true;
+            ref.onCancel(() => feedActive = false);
+            ref.onResume(() => feedActive = true);
+            return const AsyncData(
+              VideoFeedState(videos: [], hasMoreContent: true),
+            );
+          }),
+        ],
+      );
+      repository = container.read(feedRepositoryProvider);
+      const source = NewCreatorsViewSource();
+      final videos = repository.watchView(source).listen((_) {});
+      final hasMore = repository.watchHasMore(source).listen((_) {});
+      await pumpEventQueue();
+      expect(feedActive, isTrue);
+
+      await videos.cancel();
+      expect(feedActive, isTrue);
+      await hasMore.cancel();
+      await pumpEventQueue();
+      expect(feedActive, isFalse);
+    });
+
+    test('reopening playback starts with the current page', () async {
+      const source = NewVideosViewSource();
+      final feed = container.read(
+        newVideosFeedProvider(PublicationFeed.latest).notifier,
+      ) as _TestNewVideosFeed;
+      await container.read(
+        newVideosFeedProvider(PublicationFeed.latest).future,
+      );
+      feed.emit([_video('1')], hasMore: true);
+      final first = await repository.watchView(source).first;
+      expect(first.map((v) => v.id), ['1']);
+      await pumpEventQueue();
+      feed.emit([_video('1'), _video('2')], hasMore: false);
+
+      final reopened = await repository.watchView(source).first;
+      expect(reopened.map((v) => v.id), ['1', '2']);
+    });
 
     test('throws for scoped sources that are not globally resolvable', () {
       expect(

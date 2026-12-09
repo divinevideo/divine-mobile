@@ -125,6 +125,15 @@ class SocketException implements Exception {
   String toString() => 'SocketException: $message';
 }
 
+// Web never constructs dart:io TLS exceptions. This stub keeps native-only
+// classification type checks compilable, like SocketException above.
+class HandshakeException implements Exception {
+  const HandshakeException([this.message = '', this.osError]);
+
+  final String message;
+  final OSError? osError;
+}
+
 // HttpException stub for web platform. Web has no dart:io HTTP client, so this
 // is never thrown or instantiated — it exists so `is HttpException` checks
 // compile for web and correctly evaluate to false. `toString()` mirrors

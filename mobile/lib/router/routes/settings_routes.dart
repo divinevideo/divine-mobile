@@ -21,6 +21,7 @@ import 'package:openvine/screens/badges/badge_detail_screen.dart';
 import 'package:openvine/screens/badges/badge_editor_screen.dart';
 import 'package:openvine/screens/badges/badge_videos_screen.dart';
 import 'package:openvine/screens/badges/badges_screen.dart';
+import 'package:openvine/screens/badges/profile_badge_award_screen.dart';
 import 'package:openvine/screens/blossom_settings_screen.dart';
 import 'package:openvine/screens/clip_recovery_screen.dart';
 import 'package:openvine/screens/content_filters_screen.dart';
@@ -48,10 +49,14 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
+import 'package:openvine/screens/settings/storage/library_backup_page.dart';
+import 'package:openvine/screens/settings/storage/storage_fix_problems_page.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
+import 'package:openvine/screens/settings/storage/video_cache_settings_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/utils/npub_hex.dart';
 import 'package:openvine/widgets/bug_report_dialog.dart';
 import 'package:openvine/widgets/feature_request_dialog.dart';
 
@@ -320,6 +325,28 @@ class BadgeAwardRouteData extends GoRouteData with $BadgeAwardRouteData {
   );
 }
 
+/// The viewer's own badges, each awardable to the person at `npub` in one tap.
+///
+/// Opened from that person's profile menu. An identifier that does not decode
+/// to a pubkey falls back to the badge dashboard, as [_badgeScreen] does.
+@TypedGoRoute<ProfileBadgeAwardRouteData>(
+  path: ProfileBadgeAwardScreen.path,
+  name: ProfileBadgeAwardScreen.routeName,
+)
+class ProfileBadgeAwardRouteData extends GoRouteData
+    with $ProfileBadgeAwardRouteData {
+  const ProfileBadgeAwardRouteData({required this.npub});
+
+  final String npub;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    final pubkey = npubToHexOrNull(npub);
+    if (pubkey == null) return const BadgesScreen();
+    return ProfileBadgeAwardScreen(recipientPubkey: pubkey);
+  }
+}
+
 /// Builds a badge route's screen from its `naddr` path parameter, which holds
 /// an naddr or, for an identifier too long for NIP-19, a raw coordinate.
 ///
@@ -425,9 +452,7 @@ class FeatureRequestRouteData extends GoRouteData
   name: LegalScreen.routeName,
 )
 class LegalRouteData extends GoRouteData with $LegalRouteData {
-  const LegalRouteData({
-    @TypedQueryParameter(name: 'setting') this.setting,
-  });
+  const LegalRouteData({@TypedQueryParameter(name: 'setting') this.setting});
 
   final String? setting;
 
@@ -522,9 +547,21 @@ class AppearanceSettingsRouteData extends GoRouteData
       );
 }
 
+/// The Storage screen, with its video-cache and troubleshooting screens
+/// nested under it so back from a cold entry returns to Storage.
 @TypedGoRoute<StorageManagementRouteData>(
   path: StorageManagementPage.path,
   name: StorageManagementPage.routeName,
+  routes: [
+    TypedGoRoute<StorageVideoCacheRouteData>(
+      path: VideoCacheSettingsPage.subpath,
+      name: VideoCacheSettingsPage.routeName,
+    ),
+    TypedGoRoute<StorageFixProblemsRouteData>(
+      path: StorageFixProblemsPage.subpath,
+      name: StorageFixProblemsPage.routeName,
+    ),
+  ],
 )
 class StorageManagementRouteData extends GoRouteData
     with $StorageManagementRouteData {
@@ -540,6 +577,50 @@ class StorageManagementRouteData extends GoRouteData
         setting: setting,
         child: const StorageManagementPage(),
       );
+}
+
+class StorageVideoCacheRouteData extends GoRouteData
+    with $StorageVideoCacheRouteData {
+  const StorageVideoCacheRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      SettingsSearchDestination(
+        setting: setting,
+        child: const VideoCacheSettingsPage(),
+      );
+}
+
+class StorageFixProblemsRouteData extends GoRouteData
+    with $StorageFixProblemsRouteData {
+  const StorageFixProblemsRouteData({
+    @TypedQueryParameter(name: 'setting') this.setting,
+  });
+
+  final String? setting;
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      SettingsSearchDestination(
+        setting: setting,
+        child: const StorageFixProblemsPage(),
+      );
+}
+
+@TypedGoRoute<LibraryBackupRouteData>(
+  path: LibraryBackupPage.path,
+  name: LibraryBackupPage.routeName,
+)
+class LibraryBackupRouteData extends GoRouteData with $LibraryBackupRouteData {
+  const LibraryBackupRouteData();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const LibraryBackupPage();
 }
 
 @TypedGoRoute<MonetizationLinksSettingsRouteData>(

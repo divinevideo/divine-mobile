@@ -56,12 +56,11 @@ extension VideoFeedSourceTypeAnalytics on VideoFeedSourceType {
   /// ones.
   ///
   /// [VideoFeedSourceType.subscribedList] deliberately reports the bare `list`
-  /// rather than the list id, unlike the hashtag and search-query call sites
-  /// that pass their discriminating value. A list id is unbounded in
-  /// cardinality and closer to user data than a public hashtag is, and the
-  /// question this field answers — which of the home modes served the view —
-  /// is answered without it. [VideoFeedSourceType.peopleList] reports the bare
-  /// `peoplelist` for the same reason.
+  /// rather than the list id. A list id is unbounded in cardinality and close
+  /// to user data, and the question this field answers — which of the home
+  /// modes served the view — is answered without it.
+  /// [VideoFeedSourceType.peopleList] reports the bare `peoplelist` for the
+  /// same reason.
   String get analyticsTag => switch (this) {
     VideoFeedSourceType.forYou => 'foryou',
     VideoFeedSourceType.following => 'following',

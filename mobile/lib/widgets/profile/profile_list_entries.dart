@@ -35,14 +35,20 @@ final class ProfilePeopleListEntry extends ProfileListEntry {
 ///
 /// Lists created at the same instant keep their source order, video lists
 /// before people lists, so equal timestamps never reshuffle between builds.
+/// Series whose ids are in [seriesOnShelf] are left out, because the
+/// profile's series shelf shows them instead. Every other series stays, so
+/// one the shelf has not read, or could not, is never missing from both.
 List<ProfileListEntry> mergeProfileLists({
   required List<CuratedList> videoLists,
   required List<UserList> peopleLists,
+  Set<String> seriesOnShelf = const {},
 }) {
   final indexed =
       <(int, ProfileListEntry)>[
         ...<ProfileListEntry>[
-          for (final list in videoLists) ProfileVideoListEntry(list),
+          for (final list in videoLists)
+            if (!list.isSeries || !seriesOnShelf.contains(list.id))
+              ProfileVideoListEntry(list),
           for (final list in peopleLists) ProfilePeopleListEntry(list),
         ].indexed,
       ]..sort((a, b) {

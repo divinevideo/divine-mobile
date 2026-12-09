@@ -92,6 +92,7 @@ void main() {
             any(),
             targetRelays: any(named: 'targetRelays'),
             timeout: any(named: 'timeout'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer((invocation) async {
           final wrap = invocation.positionalArguments.single as Event;
@@ -110,6 +111,7 @@ void main() {
           () => client.publishEvent(
             any(),
             targetRelays: any(named: 'targetRelays'),
+            canPublish: any(named: 'canPublish'),
           ),
         ).thenAnswer(
           (invocation) async => PublishSuccess(

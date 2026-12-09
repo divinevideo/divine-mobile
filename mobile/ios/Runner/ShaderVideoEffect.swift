@@ -19,7 +19,10 @@ import pro_video_editor
 /// No stock Core Image filter draws these effects, and runtime-compiled Core
 /// Image Metal kernels need an A13 or later, so ``ShaderVideoEffectKernel``
 /// runs a plain Metal compute shader on the frame instead, as
-/// `DropsVideoEffect` does. Plain Metal compiles on every device.
+/// `DropsVideoEffect` does. Plain Metal compiles on every device. The export
+/// runs that kernel inside Core Image; the preview encodes the same kernel
+/// straight into Metal through ``encode(_:on:)``, which skips the copies Core
+/// Image makes around every effect (see `MetalVideoFrameEffect`).
 ///
 /// Each subclass's kernel is the Android effect's fragment shader of the same
 /// name, line for line, and the picker tile's `shaders/<name>.frag`.
@@ -28,7 +31,7 @@ import pro_video_editor
 /// them as further textures after ``textures()``, newest first, each at
 /// ``historyScale`` of the frame's size. One the clip has not played far
 /// enough back for yet is the current frame, as on Android.
-class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
+class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
   /// The intensity a new effect starts at, as in the Dart editor.
   static let defaultIntensity = 0.7
 
@@ -166,6 +169,66 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
     draw(image, history: history, effectTimeUs: effectTimeUs)
   }
 
+  /// The textures the passes write, kept between frames for the preview.
+  private var passTextures: [MTLTexture] = []
+
+  /// Every kernel measures in the frame's pixels through `pixelOf`, `tap`
+  /// and `earlierAt`, so the preview may draw it at the size the video shows
+  /// at. An effect whose detail is finer than a pixel of that smaller
+  /// picture says otherwise; `MetalPreviewEffectTests` compares each one.
+  var drawsSmaller: Bool { true }
+
+  /// Encodes the kernel and its passes for the editor preview, binding the
+  /// same textures and values ``render(_:history:timeUs:effectTimeUs:)``
+  /// hands it through Core Image. Throws when an image it reads, a pass
+  /// texture or a kernel cannot be set up.
+  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
+    guard let values = values(effectTimeUs: frame.effectTimeUs) else { return false }
+    var extras: [MTLTexture] = []
+    for image in textures() {
+      guard let texture = frame.texture(image) else {
+        throw ShaderVideoEffectKernel.Failure.noTexture
+      }
+      extras.append(texture)
+    }
+    extras += historyOffsetsUs.indices.map { k in
+      (k < frame.history.count ? frame.history[k] : nil) ?? frame.source
+    }
+    // The kernel draws in the frame's pixels however small the textures are,
+    // as the export does, so it looks the same at the preview's size.
+    let width = Int(frame.size.width)
+    let height = Int(frame.size.height)
+    let extent = CGRect(x: 0, y: 0, width: width, height: height)
+    try ShaderVideoEffectKernel.encode(
+      function: function, code: source, settings: values,
+      extent: extent, outputOrigin: .zero, inputRegion: extent,
+      pixelScale: ShaderVideoEffectKernel.pixelScale(of: frame),
+      source: frame.source, target: frame.target, extras: extras,
+      passes: passes(width: width, height: height),
+      passTexture: { [self] index, pass in
+        try passTexture(index, pass, device: commandBuffer.device)
+      },
+      on: commandBuffer)
+    return true
+  }
+
+  private func passTexture(
+    _ index: Int, _ pass: ShaderVideoEffectKernel.Pass, device: MTLDevice
+  ) throws -> MTLTexture {
+    if index < passTextures.count, passTextures[index].width == pass.width,
+      passTextures[index].height == pass.height
+    {
+      return passTextures[index]
+    }
+    let texture = try ShaderVideoEffectKernel.makePassTexture(pass, device: device)
+    if index < passTextures.count {
+      passTextures[index] = texture
+    } else {
+      passTextures.append(texture)
+    }
+    return texture
+  }
+
   private func draw(_ image: CIImage, history: [CIImage?], effectTimeUs: Int64) -> CIImage {
     let extent = image.extent
     guard !extent.isEmpty, !extent.isInfinite, let values = values(effectTimeUs: effectTimeUs)
@@ -210,7 +273,8 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 
 /// How far an effect has faded in or out at a moment of its window, from 0
 /// (none of it) to 1 (all of it), read from the `fadeInUs`, `fadeOutUs` and
-/// `durationUs` params the Dart editor adds to an effect that fades (#11690).
+/// `durationUs` params the Dart editor adds to an effect that fades (#11690),
+/// times how loud the sound it follows is (#11693).
 ///
 /// The effect's strength rises along an ease-in-out curve over the first
 /// `fadeInUs` of its window and falls back over the last `fadeOutUs` of its
@@ -218,16 +282,28 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, VideoFrameEffect {
 /// until they meet. Without a window length a fade out is dropped, and
 /// without any fade it stays at 1. The Android `EffectFade` and
 /// pro_video_editor's built-in effects ramp along the same curve.
+///
+/// An effect that follows the sound also gets `soundLevels`, the share of its
+/// strength the sound leaves it from 0 to 1, one every `soundLevelStepUs` of
+/// its window from its start, and is scaled by them on a straight line
+/// between two; past the last one it keeps the last.
 struct EffectFade {
   static let fadeInParam = "fadeInUs"
   static let fadeOutParam = "fadeOutUs"
   static let durationParam = "durationUs"
+  static let soundLevelsParam = "soundLevels"
+  static let soundLevelStepParam = "soundLevelStepUs"
 
   private let inUs: Double
   private let outUs: Double
   private let durationUs: Double
+  private let levels: [Double]?
+  private let levelStepUs: Double
 
-  init(fadeInUs: Double, fadeOutUs: Double, durationUs: Double) {
+  init(
+    fadeInUs: Double, fadeOutUs: Double, durationUs: Double,
+    soundLevels: [Double]? = nil, soundLevelStepUs: Double = 0
+  ) {
     var fadeIn = fadeInUs.isFinite ? max(0, fadeInUs) : 0
     var fadeOut = fadeOutUs.isFinite ? max(0, fadeOutUs) : 0
     let duration = durationUs.isFinite ? max(0, durationUs) : 0
@@ -241,6 +317,10 @@ struct EffectFade {
     inUs = fadeIn
     outUs = fadeOut
     self.durationUs = duration
+    let hasLevels =
+      soundLevels.map { !$0.isEmpty } == true && soundLevelStepUs.isFinite && soundLevelStepUs > 0
+    levels = hasLevels ? soundLevels : nil
+    levelStepUs = soundLevelStepUs
   }
 
   /// The fade in `params`; one that ``isNone`` when they hold none.
@@ -249,11 +329,18 @@ struct EffectFade {
     return EffectFade(
       fadeInUs: number(fadeInParam),
       fadeOutUs: number(fadeOutParam),
-      durationUs: number(durationParam))
+      durationUs: number(durationParam),
+      soundLevels: levels(params[soundLevelsParam]),
+      soundLevelStepUs: number(soundLevelStepParam))
+  }
+
+  /// The levels a channel sends, a list of numbers.
+  private static func levels(_ value: Any?) -> [Double]? {
+    (value as? [Any])?.map { ($0 as? NSNumber)?.doubleValue ?? 0 }
   }
 
   /// Whether the effect always shows at full strength.
-  var isNone: Bool { inUs <= 0 && outUs <= 0 }
+  var isNone: Bool { inUs <= 0 && outUs <= 0 && levels == nil }
 
   /// The share of the effect's strength `effectTimeUs` after its window
   /// started.
@@ -264,7 +351,18 @@ struct EffectFade {
     if inUs > 0 { x = min(x, t / inUs) }
     if outUs > 0 { x = min(x, (durationUs - t) / outUs) }
     x = min(1, max(0, x))
-    return x * x * (3 - 2 * x)
+    return x * x * (3 - 2 * x) * level(at: t)
+  }
+
+  /// How loud the sound the effect follows is `t` µs into its window; 1
+  /// without one.
+  private func level(at t: Double) -> Double {
+    guard let levels else { return 1 }
+    let position = min(Double(levels.count - 1), max(0, t / levelStepUs))
+    let index = Int(position)
+    let next = min(index + 1, levels.count - 1)
+    let level = levels[index] + (levels[next] - levels[index]) * (position - Double(index))
+    return min(1, max(0, level))
   }
 }
 
@@ -313,8 +411,10 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
     /// The context rendering the frame does not run on Metal.
     case noMetal
     case missingFunction
-    /// A pass's texture could not be created.
+    /// A pass's texture, or an image the kernel reads, could not be created.
     case noTexture
+    /// The command buffer would not make a compute encoder.
+    case noEncoder
   }
 
   private struct PipelineKey: Hashable {
@@ -371,37 +471,80 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
       guard let texture = extra.metalTexture else { throw Failure.noMetal }
       return texture
     }
+    let functions = arguments?[passesKey] as? [String] ?? []
+    let sizes = arguments?[passSizesKey] as? [CIVector] ?? []
+    let passes = zip(functions, sizes).map {
+      Pass(function: $0, width: Int($1.x), height: Int($1.y))
+    }
+    try encode(
+      function: function, code: code, settings: settings,
+      extent: extent, outputOrigin: output.region.origin, inputRegion: input.region,
+      source: source, target: target, extras: extras, passes: passes,
+      passTexture: { _, pass in try makePassTexture(pass, device: commandBuffer.device) },
+      on: commandBuffer)
+  }
 
+  /// A texture for `pass` to write and the kernels after it to read.
+  static func makePassTexture(_ pass: Pass, device: MTLDevice) throws -> MTLTexture {
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .rgba8Unorm, width: pass.width, height: pass.height, mipmapped: false)
+    descriptor.usage = [.shaderRead, .shaderWrite]
+    descriptor.storageMode = .private
+    guard let texture = device.makeTexture(descriptor: descriptor) else {
+      throw Failure.noTexture
+    }
+    return texture
+  }
+
+  /// How many of the frame's pixels one pixel of `frame.target` spans
+  /// across and up: 1 at the frame's size, more when the preview draws it
+  /// smaller.
+  static func pixelScale(of frame: MetalVideoFrame) -> CGSize {
+    CGSize(
+      width: frame.size.width / CGFloat(frame.target.width),
+      height: frame.size.height / CGFloat(frame.target.height))
+  }
+
+  /// Encodes `function` from `code`, after `passes`, over `source` into
+  /// `target`, with `extras` bound after them. `extent` is the frame's,
+  /// `inputRegion` the part of it `source` holds and `outputOrigin` where
+  /// `target` starts, all in the frame's pixels; `pixelScale` is how many of
+  /// those one pixel of `target` spans (see ``pixelScale(of:)``). Encodes
+  /// nothing when a kernel fails to build or a pass's texture cannot be
+  /// created.
+  static func encode(
+    function: String, code: String, settings: [Double],
+    extent: CGRect, outputOrigin: CGPoint, inputRegion: CGRect,
+    pixelScale: CGSize = CGSize(width: 1, height: 1),
+    source: MTLTexture, target: MTLTexture, extras: [MTLTexture], passes: [Pass],
+    passTexture: (Int, Pass) throws -> MTLTexture,
+    on commandBuffer: MTLCommandBuffer
+  ) throws {
     var values: [Float] = [
       Float(extent.minX), Float(extent.minY), Float(extent.width), Float(extent.height),
-      Float(output.region.minX), Float(output.region.minY),
-      Float(input.region.minX), Float(input.region.minY),
-      Float(input.region.width), Float(input.region.height), 0, 0,
+      Float(outputOrigin.x), Float(outputOrigin.y),
+      Float(inputRegion.minX), Float(inputRegion.minY),
+      Float(inputRegion.width), Float(inputRegion.height),
+      Float(pixelScale.width), Float(pixelScale.height),
     ]
     values += settings.map(Float.init)
     values += [Float](repeating: 0, count: (4 - values.count % 4) % 4)
 
     let device = commandBuffer.device
-    let functions = arguments?[passesKey] as? [String] ?? []
-    let sizes = arguments?[passSizesKey] as? [CIVector] ?? []
-    var passes: [MTLTexture] = []
-    for (passFunction, size) in zip(functions, sizes) {
-      let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-        pixelFormat: .rgba8Unorm, width: Int(size.x), height: Int(size.y), mipmapped: false)
-      descriptor.usage = [.shaderRead, .shaderWrite]
-      descriptor.storageMode = .private
-      guard let texture = device.makeTexture(descriptor: descriptor) else {
-        throw Failure.noTexture
-      }
-      try dispatch(
-        pipeline(for: device, function: passFunction, source: code), on: commandBuffer,
-        textures: [source, texture] + extras + passes, values: &values)
-      passes.append(texture)
+    let passPipelines = try passes.map {
+      try pipeline(for: device, function: $0.function, source: code)
     }
-
+    let main = try pipeline(for: device, function: function, source: code)
+    let passTextures = try passes.enumerated().map { try passTexture($0.offset, $0.element) }
+    var written: [MTLTexture] = []
+    for (passPipeline, texture) in zip(passPipelines, passTextures) {
+      try dispatch(
+        passPipeline, on: commandBuffer,
+        textures: [source, texture] + extras + written, values: &values)
+      written.append(texture)
+    }
     try dispatch(
-      pipeline(for: device, function: function, source: code), on: commandBuffer,
-      textures: [source, target] + extras + passes, values: &values)
+      main, on: commandBuffer, textures: [source, target] + extras + written, values: &values)
   }
 
   /// Runs `pipeline` once for each pixel of `textures[1]`, its output, with
@@ -409,8 +552,10 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   private static func dispatch(
     _ pipeline: MTLComputePipelineState, on commandBuffer: MTLCommandBuffer,
     textures: [MTLTexture], values: inout [Float]
-  ) {
-    guard let encoder = commandBuffer.makeComputeCommandEncoder() else { return }
+  ) throws {
+    guard let encoder = commandBuffer.makeComputeCommandEncoder() else {
+      throw Failure.noEncoder
+    }
     encoder.setComputePipelineState(pipeline)
     for (index, texture) in textures.enumerated() {
       encoder.setTexture(texture, index: index)
@@ -447,6 +592,12 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   /// What every effect shader starts with: the frame's layout, and a `tap`
   /// that reads the frame at a point in pixels with y up from the bottom
   /// left, clamped to the frame's edge pixels, as Android's does.
+  ///
+  /// `pixelOf` places each pixel of the output in the frame's pixels, which
+  /// one output pixel spans `u[2].zw` of: 1 in the export, more when the
+  /// preview draws the effect smaller than the video. A kernel that measures
+  /// only through `pixelOf`, `tap` and `earlierAt` therefore draws the same
+  /// picture at any output size.
   static let prelude = """
     #include <metal_stdlib>
     using namespace metal;
@@ -468,8 +619,8 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
     // y axis points up.
     static float2 pixelOf(constant float4 *u, uint2 gid, uint height) {
       return float2(
-        u[1].x + float(gid.x) + 0.5,
-        u[1].y + float(height) - float(gid.y) - 0.5) - u[0].xy;
+        u[1].x + (float(gid.x) + 0.5) * u[2].z,
+        u[1].y + (float(height) - float(gid.y) - 0.5) * u[2].w) - u[0].xy;
     }
 
     static float3 tap(texture2d<float, access::sample> frame, Frame f, float2 q) {

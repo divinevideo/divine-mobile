@@ -10,6 +10,7 @@ import 'package:openvine/blocs/storage/storage_cubit.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/storage_footprint.dart';
+import 'package:openvine/services/device_storage_service.dart';
 import 'package:openvine/services/storage_management_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' as editor;
 
@@ -131,83 +132,6 @@ void main() {
       );
     });
 
-    group('clearCaches', () {
-      blocTest<StorageCubit, StorageState>(
-        'emits clearing then ready with the refreshed size',
-        setUp: () {
-          when(service.clearCaches).thenAnswer((_) async {});
-          when(service.cacheUsage).thenAnswer((_) async => CacheUsage.empty);
-          when(service.videoCacheLimitBytes).thenReturn(
-            kCacheLimitDefaultBytes,
-          );
-          when(service.isVideoCacheLimitAutomatic).thenReturn(true);
-        },
-        build: build,
-        seed: () => const StorageState(cacheSizeBytes: 4096),
-        act: (cubit) => cubit.clearCaches(),
-        expect: () => const [
-          StorageState(
-            cacheStatus: StorageCacheStatus.clearing,
-            cacheSizeBytes: 4096,
-          ),
-          StorageState(cacheStatus: StorageCacheStatus.cleared),
-        ],
-      );
-
-      blocTest<StorageCubit, StorageState>(
-        'refreshes the automatic cache budget when clearing frees space',
-        setUp: () {
-          when(service.clearCaches).thenAnswer((_) async {});
-          when(service.cacheUsage).thenAnswer((_) async => CacheUsage.empty);
-          when(service.videoCacheLimitBytes).thenReturn(
-            kCacheLimitDefaultBytes,
-          );
-          when(service.isVideoCacheLimitAutomatic).thenReturn(true);
-        },
-        build: build,
-        seed: () => const StorageState(
-          cacheSizeBytes: 4096,
-          videoCacheLimitBytes: 64 * 1024 * 1024,
-        ),
-        act: (cubit) => cubit.clearCaches(),
-        expect: () => const [
-          StorageState(
-            cacheStatus: StorageCacheStatus.clearing,
-            cacheSizeBytes: 4096,
-            videoCacheLimitBytes: 64 * 1024 * 1024,
-          ),
-          StorageState(cacheStatus: StorageCacheStatus.cleared),
-        ],
-      );
-
-      test('completing after close does not emit', () async {
-        final clear = Completer<void>();
-        when(service.clearCaches).thenAnswer((_) => clear.future);
-        when(service.cacheUsage).thenAnswer((_) async => CacheUsage.empty);
-        when(service.videoCacheLimitBytes).thenReturn(kCacheLimitDefaultBytes);
-        when(service.isVideoCacheLimitAutomatic).thenReturn(true);
-        final cubit = build();
-
-        final clearing = cubit.clearCaches();
-        await cubit.close();
-        clear.complete();
-
-        await expectLater(clearing, completes);
-      });
-
-      test('failing after close does not emit', () async {
-        final clear = Completer<void>();
-        when(service.clearCaches).thenAnswer((_) => clear.future);
-        final cubit = build();
-
-        final clearing = cubit.clearCaches();
-        await cubit.close();
-        clear.completeError(Exception('boom'));
-
-        await expectLater(clearing, completes);
-      });
-    });
-
     group('loadDocumentsUsage', () {
       const usage = DocumentsUsage(
         contentBytes: 8192,
@@ -257,75 +181,471 @@ void main() {
       );
     });
 
-    group('removeOrphanedFiles', () {
-      const before = DocumentsUsage(
+    group('freeUpSpace', () {
+      const leftovers = DocumentsUsage(
         contentBytes: 8192,
         orphanedFileCount: 3,
         orphanedBytes: 1024,
       );
-      const after = DocumentsUsage(
+      const noLeftovers = DocumentsUsage(
         contentBytes: 8192,
         orphanedFileCount: 0,
         orphanedBytes: 0,
       );
 
+      void stubRemeasure() {
+        when(service.cacheUsage).thenAnswer((_) async => CacheUsage.empty);
+        when(service.documentsUsage).thenAnswer((_) async => noLeftovers);
+        when(service.videoCacheLimitBytes).thenReturn(kCacheLimitDefaultBytes);
+        when(service.isVideoCacheLimitAutomatic).thenReturn(true);
+      }
+
       blocTest<StorageCubit, StorageState>(
-        'emits removing then removed with the re-measured usage',
+        'clears the caches and the leftover files, then reports what it freed',
         setUp: () {
+          when(service.clearCaches).thenAnswer((_) async {});
           when(service.removeOrphanedFiles).thenAnswer((_) async => 1024);
-          when(service.documentsUsage).thenAnswer((_) async => after);
+          stubRemeasure();
+        },
+        build: build,
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          cacheSizeBytes: 4096,
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: leftovers,
+        ),
+        act: (cubit) => cubit.freeUpSpace(),
+        // The caches and the documents are re-measured in parallel, so only
+        // the first and the last state have a fixed order.
+        expect: () => [
+          const StorageState(
+            cacheStatus: StorageCacheStatus.ready,
+            cacheSizeBytes: 4096,
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: leftovers,
+            freeUpStatus: StorageFreeUpStatus.freeing,
+          ),
+          isA<StorageState>(),
+          isA<StorageState>(),
+          const StorageState(
+            cacheStatus: StorageCacheStatus.ready,
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: noLeftovers,
+            freeUpStatus: StorageFreeUpStatus.freed,
+            freedBytes: 4096 + 1024,
+          ),
+        ],
+        verify: (_) {
+          verify(service.clearCaches).called(1);
+          verify(service.removeOrphanedFiles).called(1);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'skips the leftover sweep when there are no leftover files',
+        setUp: () {
+          when(service.clearCaches).thenAnswer((_) async {});
+          stubRemeasure();
+        },
+        build: build,
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          cacheSizeBytes: 4096,
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: noLeftovers,
+        ),
+        act: (cubit) => cubit.freeUpSpace(),
+        verify: (cubit) {
+          verifyNever(service.removeOrphanedFiles);
+          expect(cubit.state.freeUpStatus, StorageFreeUpStatus.freed);
+          expect(cubit.state.freedBytes, 4096);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'refreshes the automatic cache budget when clearing frees space',
+        setUp: () {
+          when(service.clearCaches).thenAnswer((_) async {});
+          stubRemeasure();
+        },
+        build: build,
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          cacheSizeBytes: 4096,
+          videoCacheLimitBytes: 64 * 1024 * 1024,
+        ),
+        act: (cubit) => cubit.freeUpSpace(),
+        verify: (cubit) => expect(
+          cubit.state.videoCacheLimitBytes,
+          kCacheLimitDefaultBytes,
+        ),
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'reports failure and what a partial clear freed when clearing throws',
+        setUp: () {
+          when(service.clearCaches).thenThrow(Exception('boom'));
+          stubRemeasure();
+          // The throw skipped the leftover files, so they are still there.
+          when(service.documentsUsage).thenAnswer((_) async => leftovers);
+        },
+        build: build,
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          cacheSizeBytes: 4096,
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: leftovers,
+        ),
+        act: (cubit) => cubit.freeUpSpace(),
+        errors: () => [isA<Exception>()],
+        verify: (cubit) {
+          expect(cubit.state.freeUpStatus, StorageFreeUpStatus.failure);
+          expect(cubit.state.freedBytes, 4096);
+          expect(cubit.state.cacheSizeBytes, 0);
+          verify(service.cacheUsage).called(1);
+          verifyNever(service.removeOrphanedFiles);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'ignores a second request while one is running',
+        build: build,
+        seed: () => const StorageState(
+          cacheSizeBytes: 4096,
+          freeUpStatus: StorageFreeUpStatus.freeing,
+        ),
+        act: (cubit) => cubit.freeUpSpace(),
+        expect: () => const <StorageState>[],
+        verify: (_) => verifyNever(service.clearCaches),
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'leaves recordings no row uses for their own removal',
+        setUp: () {
+          when(service.clearCaches).thenAnswer((_) async {});
+          when(service.removeOrphanedFiles).thenAnswer((_) async => 1024);
+          stubRemeasure();
+          when(service.documentsUsage).thenAnswer(
+            (_) async => const DocumentsUsage(
+              contentBytes: 8192,
+              orphanedFileCount: 0,
+              orphanedBytes: 0,
+              unclaimedRecordingCount: 2,
+              unclaimedRecordingBytes: 300,
+            ),
+          );
+        },
+        build: build,
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          cacheSizeBytes: 4096,
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: DocumentsUsage(
+            contentBytes: 8192,
+            orphanedFileCount: 3,
+            orphanedBytes: 1024,
+            unclaimedRecordingCount: 2,
+            unclaimedRecordingBytes: 300,
+          ),
+        ),
+        act: (cubit) => cubit.freeUpSpace(),
+        verify: (cubit) {
+          verifyNever(service.removeUnclaimedRecordings);
+          expect(cubit.state.freedBytes, 4096 + 1024);
+          expect(cubit.state.reclaimableBytes, 0);
+          expect(cubit.state.keptBytes, 8192 + 300);
+        },
+      );
+
+      test('completing after close does not emit', () async {
+        final clear = Completer<void>();
+        when(service.clearCaches).thenAnswer((_) => clear.future);
+        stubRemeasure();
+        final cubit = build();
+
+        final freeing = cubit.freeUpSpace();
+        await cubit.close();
+        clear.complete();
+
+        await expectLater(freeing, completes);
+      });
+
+      test('failing after close does not emit', () async {
+        final clear = Completer<void>();
+        when(service.clearCaches).thenAnswer((_) => clear.future);
+        stubRemeasure();
+        final cubit = build();
+
+        final freeing = cubit.freeUpSpace();
+        await cubit.close();
+        clear.completeError(Exception('boom'));
+
+        await expectLater(freeing, completes);
+      });
+    });
+
+    group('device storage', () {
+      const phone = DeviceStorageSpace(
+        totalBytes: 128 * 1024 * 1024 * 1024,
+        freeBytes: 40 * 1024 * 1024 * 1024,
+      );
+
+      setUp(() {
+        when(service.videoCacheLimitBytes).thenReturn(configuredVideoLimit);
+        when(service.isVideoCacheLimitAutomatic).thenReturn(false);
+        when(service.cacheUsage).thenAnswer((_) async => cacheUsage);
+      });
+
+      blocTest<StorageCubit, StorageState>(
+        'reads the phone with the caches and emits both at once',
+        build: () => StorageCubit(
+          service: service,
+          readDeviceStorage: () async => phone,
+        ),
+        act: (cubit) => cubit.loadCacheSize(),
+        expect: () => [
+          isA<StorageState>()
+              .having(
+                (s) => s.cacheStatus,
+                'cacheStatus',
+                StorageCacheStatus.loading,
+              )
+              .having((s) => s.deviceStorage, 'deviceStorage', isNull),
+          isA<StorageState>()
+              .having(
+                (s) => s.cacheStatus,
+                'cacheStatus',
+                StorageCacheStatus.ready,
+              )
+              .having((s) => s.deviceStorage, 'deviceStorage', phone),
+        ],
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'a failed reading leaves the phone unknown and the caches measured',
+        build: () => StorageCubit(
+          service: service,
+          readDeviceStorage: () async => throw Exception('channel gone'),
+        ),
+        act: (cubit) => cubit.loadCacheSize(),
+        errors: () => isEmpty,
+        verify: (cubit) {
+          expect(cubit.state.cacheStatus, StorageCacheStatus.ready);
+          expect(cubit.state.cacheSizeBytes, 2176);
+          expect(cubit.state.deviceStorage, isNull);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'a failed later reading keeps the last one',
+        build: () => StorageCubit(
+          service: service,
+          readDeviceStorage: () async => null,
+        ),
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          deviceStorage: phone,
+        ),
+        act: (cubit) => cubit.refresh(),
+        setUp: () {
+          when(service.documentsUsage).thenAnswer(
+            (_) async => DocumentsUsage.empty,
+          );
+          when(service.findBrokenClips).thenAnswer((_) async => []);
+        },
+        verify: (cubit) => expect(cubit.state.deviceStorage, phone),
+      );
+    });
+
+    group('loadAll', () {
+      blocTest<StorageCubit, StorageState>(
+        'measures the caches, the content and the library',
+        setUp: () {
+          when(service.videoCacheLimitBytes).thenReturn(configuredVideoLimit);
+          when(service.isVideoCacheLimitAutomatic).thenReturn(false);
+          when(service.cacheUsage).thenAnswer((_) async => cacheUsage);
+          when(service.documentsUsage).thenAnswer(
+            (_) async => const DocumentsUsage(
+              contentBytes: 8192,
+              orphanedFileCount: 1,
+              orphanedBytes: 512,
+            ),
+          );
+          when(service.findBrokenClips).thenAnswer((_) async => [_clip('a')]);
+        },
+        build: build,
+        act: (cubit) => cubit.loadAll(),
+        verify: (cubit) {
+          expect(cubit.state.usageMeasured, isTrue);
+          expect(cubit.state.totalUsageBytes, 2176 + 8192 + 512);
+          expect(cubit.state.reclaimableBytes, 2176 + 512);
+          expect(cubit.state.libraryStatus, StorageLibraryStatus.scanned);
+          expect(cubit.state.brokenClips, hasLength(1));
+        },
+      );
+    });
+
+    group('refresh', () {
+      blocTest<StorageCubit, StorageState>(
+        're-measures without passing through loading',
+        setUp: () {
+          when(service.videoCacheLimitBytes).thenReturn(configuredVideoLimit);
+          when(service.isVideoCacheLimitAutomatic).thenReturn(false);
+          when(service.cacheUsage).thenAnswer((_) async => cacheUsage);
+          when(service.documentsUsage).thenAnswer(
+            (_) async => DocumentsUsage.empty,
+          );
+          when(service.findBrokenClips).thenAnswer((_) async => []);
+        },
+        build: build,
+        seed: () => const StorageState(
+          cacheStatus: StorageCacheStatus.ready,
+          cacheSizeBytes: 4096,
+          contentStatus: StorageContentStatus.ready,
+        ),
+        act: (cubit) => cubit.refresh(),
+        verify: (cubit) {
+          expect(cubit.state.cacheSizeBytes, 2176);
+          expect(cubit.state.cacheStatus, StorageCacheStatus.ready);
+          expect(cubit.state.contentStatus, StorageContentStatus.ready);
+        },
+        expect: () => isNot(
+          contains(
+            isA<StorageState>().having(
+              (s) =>
+                  s.cacheStatus == StorageCacheStatus.loading ||
+                  s.contentStatus == StorageContentStatus.loading,
+              'loading',
+              isTrue,
+            ),
+          ),
+        ),
+      );
+    });
+
+    group('removeUnclaimedRecordings', () {
+      const withRecordings = DocumentsUsage(
+        contentBytes: 8192,
+        orphanedFileCount: 1,
+        orphanedBytes: 64,
+        unclaimedRecordingCount: 2,
+        unclaimedRecordingBytes: 300,
+      );
+      const withoutRecordings = DocumentsUsage(
+        contentBytes: 8192,
+        orphanedFileCount: 1,
+        orphanedBytes: 64,
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'deletes the recordings and re-measures the documents',
+        setUp: () {
+          when(
+            service.removeUnclaimedRecordings,
+          ).thenAnswer((_) async => 300);
+          when(
+            service.documentsUsage,
+          ).thenAnswer((_) async => withoutRecordings);
         },
         build: build,
         seed: () => const StorageState(
           contentStatus: StorageContentStatus.ready,
-          documentsUsage: before,
+          documentsUsage: withRecordings,
         ),
-        act: (cubit) => cubit.removeOrphanedFiles(),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
         expect: () => const [
           StorageState(
-            contentStatus: StorageContentStatus.removing,
-            documentsUsage: before,
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: withRecordings,
+            recordingsStatus: StorageRecordingsStatus.removing,
           ),
           StorageState(
-            contentStatus: StorageContentStatus.removed,
-            documentsUsage: after,
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: withoutRecordings,
+            recordingsStatus: StorageRecordingsStatus.removing,
+          ),
+          StorageState(
+            contentStatus: StorageContentStatus.ready,
+            documentsUsage: withoutRecordings,
+            recordingsStatus: StorageRecordingsStatus.removed,
           ),
         ],
+        verify: (_) {
+          verify(service.removeUnclaimedRecordings).called(1);
+          verifyNever(service.removeOrphanedFiles);
+        },
       );
 
       blocTest<StorageCubit, StorageState>(
-        'does nothing when there is nothing to remove',
+        'reports failure and still re-measures when deleting throws',
+        setUp: () {
+          when(
+            service.removeUnclaimedRecordings,
+          ).thenThrow(Exception('boom'));
+          when(service.documentsUsage).thenAnswer((_) async => withRecordings);
+        },
         build: build,
         seed: () => const StorageState(
           contentStatus: StorageContentStatus.ready,
-          documentsUsage: after,
+          documentsUsage: withRecordings,
         ),
-        act: (cubit) => cubit.removeOrphanedFiles(),
-        expect: () => const <StorageState>[],
-        verify: (_) => verifyNever(service.removeOrphanedFiles),
-      );
-
-      blocTest<StorageCubit, StorageState>(
-        'emits failure when the sweep throws',
-        setUp: () =>
-            when(service.removeOrphanedFiles).thenThrow(Exception('boom')),
-        build: build,
-        seed: () => const StorageState(
-          contentStatus: StorageContentStatus.ready,
-          documentsUsage: before,
-        ),
-        act: (cubit) => cubit.removeOrphanedFiles(),
-        expect: () => const [
-          StorageState(
-            contentStatus: StorageContentStatus.removing,
-            documentsUsage: before,
-          ),
-          StorageState(
-            contentStatus: StorageContentStatus.failure,
-            documentsUsage: before,
-          ),
-        ],
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
         errors: () => [isA<Exception>()],
+        verify: (cubit) {
+          expect(cubit.state.recordingsStatus, StorageRecordingsStatus.failure);
+          verify(service.documentsUsage).called(1);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'reports failure when a recording survives the delete',
+        setUp: () {
+          // The service logs and skips a file it cannot delete.
+          when(service.removeUnclaimedRecordings).thenAnswer((_) async => 150);
+          when(service.documentsUsage).thenAnswer(
+            (_) async => const DocumentsUsage(
+              contentBytes: 8192,
+              orphanedFileCount: 1,
+              orphanedBytes: 64,
+              unclaimedRecordingCount: 1,
+              unclaimedRecordingBytes: 150,
+            ),
+          );
+        },
+        build: build,
+        seed: () => const StorageState(
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: withRecordings,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        verify: (cubit) {
+          expect(cubit.state.recordingsStatus, StorageRecordingsStatus.failure);
+          expect(cubit.state.documentsUsage.unclaimedRecordingCount, 1);
+        },
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'does nothing when no recording is unclaimed',
+        build: build,
+        seed: () => const StorageState(
+          contentStatus: StorageContentStatus.ready,
+          documentsUsage: withoutRecordings,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        expect: () => const <StorageState>[],
+        verify: (_) => verifyNever(service.removeUnclaimedRecordings),
+      );
+
+      blocTest<StorageCubit, StorageState>(
+        'ignores a second request while one is running',
+        build: build,
+        seed: () => const StorageState(
+          documentsUsage: withRecordings,
+          recordingsStatus: StorageRecordingsStatus.removing,
+        ),
+        act: (cubit) => cubit.removeUnclaimedRecordings(),
+        expect: () => const <StorageState>[],
+        verify: (_) => verifyNever(service.removeUnclaimedRecordings),
       );
     });
 
@@ -347,6 +667,19 @@ void main() {
               .having((s) => s.brokenClips.map((c) => c.id), 'ids', ['a']),
         ],
       );
+
+      // The page starts a scan on opening, so it can outlive the screen.
+      test('completing after close does not emit', () async {
+        final scan = Completer<List<DivineVideoClip>>();
+        when(service.findBrokenClips).thenAnswer((_) => scan.future);
+        final cubit = build();
+
+        final scanning = cubit.scanLibrary();
+        await cubit.close();
+        scan.complete([_clip('a')]);
+
+        await expectLater(scanning, completes);
+      });
     });
 
     group('removeBrokenClips', () {

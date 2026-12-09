@@ -301,7 +301,7 @@ void main() {
 
       testWidgets(
         'opens the shared report form, which names a comment and offers '
-        'every reason with the note box',
+        'every reason but impersonation, with the note box',
         (tester) async {
           await tester.binding.setSurfaceSize(const Size(800, 1600));
           addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -318,7 +318,9 @@ void main() {
           for (final reason in ContentFilterReason.values) {
             expect(
               find.text(l10n.reportReasonTitle(reason)),
-              findsOneWidget,
+              reason == ContentFilterReason.impersonation
+                  ? findsNothing
+                  : findsOneWidget,
               reason: '$reason',
             );
           }
@@ -387,7 +389,7 @@ void main() {
       });
 
       testWidgets(
-        'keeps Submit on screen at large text scale with every reason',
+        'keeps Submit on screen at large text scale with every comment reason',
         (tester) async {
           // On a phone-height viewport at the 1.35 accessibility text scale,
           // eleven reasons and the note box exceed the sheet. Submit is pinned

@@ -17,6 +17,7 @@ import 'package:openvine/models/clip_gallery_backup.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/clip_loop_alignment.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
@@ -79,6 +80,8 @@ class DivineVideoClip {
     this.galleryBackup,
     this.assetRecoveryAttempts = 0,
     this.stickerRegions = const [],
+    this.flashCheck,
+    this.hasBakedFlashingEffects = false,
     this.importedSource = false,
     this.secondaryCamera,
     this.captureLook,
@@ -448,6 +451,24 @@ class DivineVideoClip {
   /// set only on a final render, from the layers it was rendered with.
   final List<model.VideoStickerRegion> stickerRegions;
 
+  /// Whether [video] flashes beyond WCAG 2.3.1, as measured after the render;
+  /// set only on a final render. Null until it is measured, and dropped with
+  /// a new [video], so a changed file is measured again.
+  final ClipFlashCheck? flashCheck;
+
+  /// Whether flashing effects (see `isFlashingVideoEffect` and
+  /// `isFlashingCustomVideoEffect`) are burned into [video]: set when a save
+  /// to the clip library, a merge or a layout render bakes them in. Renders,
+  /// merges, layouts and library saves made from this clip carry it on, and
+  /// so do renders and library saves that hold it in a detached video layer.
+  ///
+  /// Until a video made from it holds a current [flashCheck], the Flashing
+  /// Lights warning follows this as it follows a flashing effect on the
+  /// timeline, so a baked effect never posts without a warning only because
+  /// the check failed. It outlives a new [video], which is still made from
+  /// the same frames.
+  final bool hasBakedFlashingEffects;
+
   /// The second camera's recording of a dual-camera take.
   ///
   /// It stays on this clip for good: each editor session, and a post made
@@ -497,8 +518,14 @@ class DivineVideoClip {
     if (key == null || source == null) return signingSources;
     final sources = derivedFrom;
     if (sources == null) return [C2paEditSource(path: source)];
-    final backdrop = key.backdropSources;
-    return sources.where((source) => !backdrop.contains(source)).toList();
+    // A key lists its backdrop after the footage (see [sourcesWithChromaKey]).
+    // Only that entry goes: footage that is also its own backdrop stays.
+    final footage = [...sources];
+    for (final backdrop in key.backdropSources) {
+      final index = footage.lastIndexOf(backdrop);
+      if (index >= 0) footage.removeAt(index);
+    }
+    return footage;
   }
 
   /// What this clip is made from once [key] is baked into it: the unkeyed
@@ -805,6 +832,12 @@ class DivineVideoClip {
     final frames = stopMotionFrames;
     if (frames != null) {
       yield* frames.map((frame) => frame.path);
+      // A still is signed against these, so they live as long as it does.
+      for (final frame in frames) {
+        yield* (frame.derivedFrom ?? const <C2paEditSource>[]).map(
+          (source) => source.path,
+        );
+      }
     }
     yield thumbnailPath;
     yield ghostFramePath;
@@ -949,6 +982,9 @@ class DivineVideoClip {
     bool clearGalleryBackup = false,
     int? assetRecoveryAttempts,
     List<model.VideoStickerRegion>? stickerRegions,
+    ClipFlashCheck? flashCheck,
+    bool clearFlashCheck = false,
+    bool? hasBakedFlashingEffects,
     // Provenance is copied as a whole list: the scalar source fields are a
     // read-only view of its first entry, so setting one here could only mean
     // "replace the whole list with a single credit" — which silently drops the
@@ -1059,6 +1095,12 @@ class DivineVideoClip {
           ? 0
           : (assetRecoveryAttempts ?? this.assetRecoveryAttempts),
       stickerRegions: stickerRegions ?? this.stickerRegions,
+      // A check describes the file it measured: a new video has none yet.
+      flashCheck: clearFlashCheck || (video != null && flashCheck == null)
+          ? null
+          : (flashCheck ?? this.flashCheck),
+      hasBakedFlashingEffects:
+          hasBakedFlashingEffects ?? this.hasBakedFlashingEffects,
       importedSource: importedSource ?? this.importedSource,
       secondaryCamera: isNewLogicalClip
           ? null
@@ -1140,6 +1182,8 @@ class DivineVideoClip {
         'assetRecoveryAttempts': assetRecoveryAttempts,
       if (stickerRegions.isNotEmpty)
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
+      if (flashCheck case final check?) 'flashCheck': check.toJson(),
+      if (hasBakedFlashingEffects) 'hasBakedFlashingEffects': true,
       if (importedSource) 'importedSource': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
       if (captureLook case final look?) captureLookJsonKey: look.toJson(),
@@ -1351,6 +1395,8 @@ class DivineVideoClip {
         useOriginalPath: useOriginalPath,
       ),
       assetRecoveryAttempts: json['assetRecoveryAttempts'] as int? ?? 0,
+      flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
+      hasBakedFlashingEffects: json['hasBakedFlashingEffects'] == true,
       importedSource: json['importedSource'] == true,
       secondaryCamera: SecondaryCameraTake.fromJson(
         json['secondaryCamera'],

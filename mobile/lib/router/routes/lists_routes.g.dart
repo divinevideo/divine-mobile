@@ -10,6 +10,7 @@ List<RouteBase> get $appRoutes => [
   $savedVideosRouteData,
   $curatedListFeedRouteData,
   $curatedListByAuthorRouteData,
+  $creatorSeriesRouteData,
   $discoverListsRouteData,
   $createPeopleListRouteData,
   $peopleListRouteData,
@@ -121,6 +122,37 @@ mixin $CuratedListByAuthorRouteData on GoRouteData {
   @override
   void replace(BuildContext context) =>
       context.replace(location, extra: _self.$extra);
+}
+
+RouteBase get $creatorSeriesRouteData => GoRouteData.$route(
+  path: '/series/:pubkey',
+  name: 'creatorSeries',
+  hasOverriddenOnExit: false,
+  factory: $CreatorSeriesRouteData._fromState,
+);
+
+mixin $CreatorSeriesRouteData on GoRouteData {
+  static CreatorSeriesRouteData _fromState(GoRouterState state) =>
+      CreatorSeriesRouteData(pubkey: state.pathParameters['pubkey']!);
+
+  CreatorSeriesRouteData get _self => this as CreatorSeriesRouteData;
+
+  @override
+  String get location =>
+      GoRouteData.$location('/series/${Uri.encodeComponent(_self.pubkey)}');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
 }
 
 RouteBase get $discoverListsRouteData => GoRouteData.$route(

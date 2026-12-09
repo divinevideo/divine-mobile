@@ -84,6 +84,14 @@ extension CompleteParametersEquality on CompleteParameters {
         meta[VideoEditorConstants.effectsStateHistoryKey],
       );
 
+  /// Whether an effect of the edit follows the sound, so the export needs to
+  /// read it; see [EditorVideoEffect.soundBand].
+  bool get effectsFollowSoundFromMeta =>
+      videoEffectEntriesFromCompleteMeta.any((e) => e.soundBand != null) ||
+      customVideoEffectsFromCompleteMeta.any(
+        (effect) => customVideoEffectSoundBand(effect) != null,
+      );
+
   /// The content warnings the edit's effects make mandatory; see
   /// [requiredContentLabelsForEffects].
   Set<ContentLabel> get requiredContentWarnings =>

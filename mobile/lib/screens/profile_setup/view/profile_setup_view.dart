@@ -218,7 +218,10 @@ class _ProfileSetupScreenViewState
                   ),
                 ),
               ),
-              bottomNavigationBar: SafeArea(
+              // The Scaffold lifts its body above the keyboard but leaves the
+              // bottom bar under it, so the footer lifts Save itself.
+              bottomNavigationBar: VineKeyboardAwareFooter(
+                includeSafeArea: true,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Row(

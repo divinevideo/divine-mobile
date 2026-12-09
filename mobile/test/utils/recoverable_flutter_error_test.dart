@@ -8,6 +8,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
+import 'package:openvine/utils/expected_network_error.dart';
 import 'package:openvine/utils/recoverable_flutter_error.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -28,6 +29,97 @@ class _BytesBundle extends CachingAssetBundle {
 
 void main() {
   group('classifyRecoverableFlutterError', () {
+    group('image TLS interruptions', () {
+      Future<FlutterErrorDetails> reportedCodecFailure(Object error) {
+        final reported = Completer<FlutterErrorDetails>();
+        final previousOnError = FlutterError.onError;
+        addTearDown(() => FlutterError.onError = previousOnError);
+        FlutterError.onError = reported.complete;
+        final codec = Completer<Never>();
+        MultiFrameImageStreamCompleter(codec: codec.future, scale: 1);
+        codec.completeError(error, StackTrace.current);
+        return reported.future;
+      }
+
+      test('reports an interrupted image handshake as nonfatal', () async {
+        // Synthetic SDK exception, passed through the real image pipeline.
+        // A missing classification sends this to the fatal framework handler.
+        const error = HandshakeException(
+          'Connection terminated during handshake',
+        );
+        final details = await reportedCodecFailure(error);
+
+        expect(details.exception, same(error));
+        expect(details.library, 'image resource service');
+        expect(details.context?.toDescription(), 'resolving an image codec');
+        expect(details.silent, isTrue);
+        expect(classifyRecoverableFlutterError(details), (
+          reason: 'Recoverable media load failure',
+          report: true,
+        ));
+        expect(isExpectedNetworkFailure(error), isFalse);
+        expect(
+          isExpectedNetworkFailure(WebSocketChannelException.from(error)),
+          isFalse,
+        );
+      });
+
+      for (final error in const [
+        HandshakeException(
+          'CERTIFICATE_VERIFY_FAILED: certificate has expired',
+        ),
+        HandshakeException('Handshake error in client'),
+        CertificateException('Certificate verification failed'),
+      ]) {
+        test('keeps image ${error.runtimeType}: $error fatal', () async {
+          final details = await reportedCodecFailure(error);
+
+          expect(classifyRecoverableFlutterError(details), isNull);
+        });
+      }
+
+      for (final library in const [null, 'dart:_http', 'services library']) {
+        test(
+          'keeps interrupted TLS outside image loading ($library) fatal',
+          () {
+            final details = FlutterErrorDetails(
+              exception: const HandshakeException(
+                'Connection terminated during handshake',
+              ),
+              library: library,
+              context: ErrorDescription('resolving an image codec'),
+            );
+
+            expect(classifyRecoverableFlutterError(details), isNull);
+          },
+        );
+      }
+
+      for (final context in const [null, 'by an image listener']) {
+        test('keeps TLS outside codec loading ($context) fatal', () {
+          final details = FlutterErrorDetails(
+            exception: const HandshakeException(
+              'Connection terminated during handshake',
+            ),
+            library: 'image resource service',
+            context: context == null ? null : ErrorDescription(context),
+          );
+
+          expect(classifyRecoverableFlutterError(details), isNull);
+        });
+      }
+
+      test('keeps a stringified handshake lookalike fatal', () async {
+        final details = await reportedCodecFailure(
+          Exception(
+            'HandshakeException: Connection terminated during handshake',
+          ),
+        );
+
+        expect(classifyRecoverableFlutterError(details), isNull);
+      });
+    });
+
     test('classifies image 404 codec failures as recoverable', () {
       final details = FlutterErrorDetails(
         exception: Exception(

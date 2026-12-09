@@ -63,7 +63,7 @@ final class MyFollowingState extends Equatable {
   final List<String> followingPubkeys;
 
   /// Unfiltered following pubkeys as received from the repository, in follow
-  /// order — the contact list's `p` tags verbatim, oldest follow first.
+  /// order, oldest follow first.
   ///
   /// Stored in state so blocklist re-filtering and sort changes can replay the
   /// full list without waiting for a new network event.
@@ -77,11 +77,9 @@ final class MyFollowingState extends Equatable {
 
   /// True once the user has followed or unfollowed through this bloc.
   ///
-  /// After a local edit the repository's in-memory list is the authority.
-  /// An in-flight `watchMyFollowingCached` revalidation can still resolve with
-  /// the relay-lagged pre-edit snapshot; this flag tells the load handler to
-  /// defer to the repository instead of letting that stale emission revert the
-  /// button (#5144).
+  /// A snapshot queued before the edit can reach the load handler later.
+  /// This flag tells the handler to use the repository's current list when
+  /// ranking that snapshot (#5144).
   final bool hasLocalFollowEdit;
 
   /// Check if the current user is following a specific pubkey.

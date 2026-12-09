@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -156,9 +157,16 @@ class _ListsGallery extends ConsumerWidget {
         peopleAvailable && !peopleFailed && !people.listsKnown;
     final peopleLists = peopleAvailable ? people.lists : const <UserList>[];
 
+    // The series shelf on the Videos tab shows these, so they are left out
+    // here; any other series stays.
+    final shelfSeries = context
+        .select<SeriesShelfCubit?, List<SeriesShelfSeries>>(
+          (cubit) => cubit?.state.series ?? const [],
+        );
     final entries = mergeProfileLists(
       videoLists: videoLists,
       peopleLists: peopleLists,
+      seriesOnShelf: {for (final entry in shelfSeries) entry.list.id},
     );
     final videoFailed = videoStatus == _SourceStatus.failed;
     final loading = videoStatus == _SourceStatus.loading || peopleLoading;

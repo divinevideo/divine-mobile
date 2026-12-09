@@ -131,6 +131,22 @@ void main() {
   );
 
   group('VideoEditorRenderService.renderVideo', () {
+    test("renders every frame on the editor's frame grid", () async {
+      await VideoEditorRenderService.renderVideo(
+        clips: [clip()],
+        aspectRatio: model.AspectRatio.vertical,
+        taskId: 'export',
+        parameters: _parameters(const {}),
+      );
+
+      // Drawings, layers and effects are timed to this grid; an Android
+      // camera's variable frame times would drop one-frame drawings.
+      expect(
+        plugin.tasks.single.constantFrameRate,
+        VideoEditorConstants.editorFps,
+      );
+    });
+
     test(
       'hands the echo trail from the editor history to the export',
       () async {

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
@@ -9,10 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
+import 'package:openvine/widgets/back_swipe/back_swipe_detector.dart';
 import 'package:unified_logger/unified_logger.dart';
-
-// Mirrors Flutter's private _kBackGestureWidth in cupertino/route.dart.
-const double _platformBackGestureWidth = 20;
 
 /// Horizontal-swipe detector over the fullscreen feed that lets the user tune
 /// recommendations: swipe right = "more like this", swipe left = "less like
@@ -23,6 +20,10 @@ const double _platformBackGestureWidth = 20;
 /// indicator brightens with drag progress; crossing [commitThreshold] fires a
 /// haptic tick. Releasing before the threshold snaps back and does nothing.
 /// Screen-reader users get the same two actions via custom semantic actions.
+///
+/// A drag that starts on the strip along the leading edge is left to the
+/// page's back swipe; any other one is kept from it, as
+/// [BackSwipeDetector.excludePointer] describes.
 class FeedTuningSwipeOverlay extends StatefulWidget {
   /// Creates a swipe-to-tune overlay around [child].
   const FeedTuningSwipeOverlay({
@@ -89,6 +90,8 @@ class _FeedTuningSwipeOverlayState extends State<FeedTuningSwipeOverlay> {
     if (_activeDragPointer != null) return;
     if (_isPlatformBackGestureStart(event.position)) return;
     _activeDragPointer = event.pointer;
+    // A swipe right here tunes the feed, so it must not also close the page.
+    BackSwipeDetector.excludePointer(context, event.pointer);
     _dragOffset = Offset.zero;
     _dragIntent = _DragIntent.undecided;
   }
@@ -179,11 +182,7 @@ class _FeedTuningSwipeOverlayState extends State<FeedTuningSwipeOverlay> {
 
     final localPosition = renderObject.globalToLocal(globalPosition);
     final textDirection = Directionality.of(context);
-    final padding = MediaQuery.paddingOf(context);
-    final backGestureWidth = switch (textDirection) {
-      TextDirection.ltr => math.max(padding.left, _platformBackGestureWidth),
-      TextDirection.rtl => math.max(padding.right, _platformBackGestureWidth),
-    };
+    final backGestureWidth = BackSwipeDetector.edgeWidthOf(context);
 
     return switch (textDirection) {
       TextDirection.ltr =>

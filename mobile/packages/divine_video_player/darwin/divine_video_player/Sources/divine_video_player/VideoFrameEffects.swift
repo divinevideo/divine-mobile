@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import Foundation
+import Metal
 
 /// An effect the app draws on the player's frames, registered by id with
 /// ``VideoFrameEffects`` and switched on from Dart with `setFrameEffects`.
@@ -25,13 +26,42 @@ public protocol VideoFrameEffect: AnyObject {
     -> CIImage
 }
 
+/// Limits a frame effect to a shape, as pro_video_editor's export limits an
+/// effect with a `shapeMask`, registered with
+/// ``VideoFrameEffects/registerMasks(_:)``.
+public protocol VideoFrameEffectMask: AnyObject {
+  /// `effected` where the mask, as it is `keyframeTimeUs` into its
+  /// keyframes, lets it through, and `image`, the effect's input, elsewhere.
+  func blend(_ effected: CIImage, over image: CIImage, atKeyframeUs keyframeTimeUs: Int64)
+    -> CIImage
+}
+
 /// The frame effects an app registered, by id.
 public enum VideoFrameEffects {
   /// Creates an effect from the params Dart sends with it.
   public typealias Factory = (_ params: [String: Any]) -> VideoFrameEffect
 
+  /// Creates the mask of an effect from the `shapeMask` Dart sends with it.
+  public typealias MaskFactory = (_ shapeMask: [String: Any]) -> VideoFrameEffectMask?
+
   private static let lock = NSLock()
   private static var factories: [String: Factory] = [:]
+  private static var maskFactory: MaskFactory?
+
+  /// Registers what limits an effect with a `shapeMask` to its shape; without
+  /// it, a masked effect covers the whole frame.
+  public static func registerMasks(_ factory: @escaping MaskFactory) {
+    lock.lock()
+    defer { lock.unlock() }
+    maskFactory = factory
+  }
+
+  static func mask(for shapeMask: [String: Any]) -> VideoFrameEffectMask? {
+    lock.lock()
+    let factory = maskFactory
+    lock.unlock()
+    return factory?(shapeMask)
+  }
 
   /// Registers `factory` under `id`, replacing whatever was registered there.
   public static func register(_ id: String, factory: @escaping Factory) {
@@ -44,6 +74,13 @@ public enum VideoFrameEffects {
     lock.lock()
     defer { lock.unlock() }
     return factories[id]
+  }
+
+  /// The ids effects are registered under.
+  static var registeredIds: [String] {
+    lock.lock()
+    defer { lock.unlock() }
+    return Array(factories.keys)
   }
 }
 
@@ -58,6 +95,10 @@ final class VideoFrameEffectProcessor {
     let offsetsUs: [Int64]
     let startUs: Int64?
     let endUs: Int64?
+    /// The shape the effect is limited to, in pieces that each hold from
+    /// `fromUs` until the next one, their keyframes timed from `startUs`;
+    /// none for the whole frame.
+    let masks: [(fromUs: Int64?, mask: VideoFrameEffectMask?)]
     /// Where in ``histories`` its earlier frames are kept; `nil` for an
     /// effect that asks for none.
     var history: Int?
@@ -65,6 +106,20 @@ final class VideoFrameEffectProcessor {
     func isActive(atUs timeUs: Int64) -> Bool {
       (startUs.map { timeUs >= $0 } ?? true) && (endUs.map { timeUs < $0 } ?? true)
     }
+
+    /// The mask that holds at `timeUs`, `nil` for the whole frame.
+    func mask(atUs timeUs: Int64) -> VideoFrameEffectMask? {
+      VideoFrameEffectProcessor.maskPiece(in: masks.map(\.fromUs), atUs: timeUs)
+        .flatMap { masks[$0].mask }
+    }
+  }
+
+  /// The index of the piece starting at `pieces` that holds at `timeUs`: the
+  /// last one that starts there or before, or the first one when none does;
+  /// `nil` without pieces.
+  static func maskPiece(in pieces: [Int64?], atUs timeUs: Int64) -> Int? {
+    guard !pieces.isEmpty else { return nil }
+    return pieces.lastIndex { $0.map { $0 <= timeUs } ?? true } ?? 0
   }
 
   private struct Kept {
@@ -145,6 +200,10 @@ final class VideoFrameEffectProcessor {
   private var fillRequest: (timeUs: Int64, clip: Int)?
   private var fillRunning: (timeUs: Int64, clip: Int)?
   private var lastFrameSize = CGSize.zero
+  /// The size of the last frame the player handed over.
+  private var sourceSize = CGSize.zero
+  /// The size the frames show at on screen; see ``setShownSize(_:)``.
+  private var shownSize: CGSize?
 
   private var outputPool: CVPixelBufferPool?
   private var outputSize = CGSize.zero
@@ -173,8 +232,9 @@ final class VideoFrameEffectProcessor {
   var isActive: Bool { !stages.isEmpty }
 
   /// Replaces the effects with those in `configs`, each a map of `id`,
-  /// `params`, `startUs` and `endUs` on the player's timeline. Ids nothing
-  /// is registered under are skipped, with a warning. Returns whether
+  /// `params`, `startUs` and `endUs` on the player's timeline, and optional
+  /// `shapeMasks`, pieces of a `fromUs` and a `shapeMask`. Ids nothing is
+  /// registered under are skipped, with a warning. Returns whether
   /// anything changed: an unchanged list keeps the effects and their earlier
   /// frames as they are.
   @discardableResult
@@ -190,11 +250,23 @@ final class VideoFrameEffectProcessor {
         return nil
       }
       let effect = factory(config["params"] as? [String: Any] ?? [:])
+      let pieces = config["shapeMasks"] as? [[String: Any]] ?? []
+      let masks: [(fromUs: Int64?, mask: VideoFrameEffectMask?)] = pieces.compactMap { piece in
+        guard let shapeMask = piece["shapeMask"] as? [String: Any] else { return nil }
+        let mask = VideoFrameEffects.mask(for: shapeMask)
+        if mask == nil {
+          DivineVideoPlayerLog.shared.warning(
+            "No mask is registered for the shape of \(id); it covers the whole frame",
+            name: "DivineVideoPlayer.Effects")
+        }
+        return ((piece["fromUs"] as? NSNumber)?.int64Value, mask)
+      }
       return Stage(
         effect: effect,
         offsetsUs: effect.historyOffsetsUs,
         startUs: (config["startUs"] as? NSNumber)?.int64Value,
-        endUs: (config["endUs"] as? NSNumber)?.int64Value)
+        endUs: (config["endUs"] as? NSNumber)?.int64Value,
+        masks: masks)
     }
     maxOffsetUs = stages.flatMap { $0.offsetsUs }.max() ?? 0
     // A store already kept at a size keeps its frames: they are keyed by
@@ -236,6 +308,44 @@ final class VideoFrameEffectProcessor {
     CGFloat(min(1, max(0.05, scale)))
   }
 
+  /// Tells the processor the size, in pixels, the player's frames show at
+  /// on screen, or `nil` when it is not known.
+  ///
+  /// Effects drawn with Metal are drawn at that size when the frame is
+  /// larger and every one of them allows it (see
+  /// ``MetalVideoFrameEffect/drawsSmaller``): they draw the picture they
+  /// would at the frame's size, at fewer points (see
+  /// ``MetalVideoFrame/size``), which spares the GPU the pixels the screen
+  /// would not show. Other effects, effects drawn with Core Image, and the
+  /// export keep the frame's size. Returns whether the last frame would now
+  /// be drawn at another size, so it should be drawn again.
+  @discardableResult
+  func setShownSize(_ size: CGSize?) -> Bool {
+    let before = Self.drawSize(for: sourceSize, shownAt: shownSize)
+    shownSize = size
+    return isActive && Self.drawSize(for: sourceSize, shownAt: size) != before
+  }
+
+  /// The steps the size effects are drawn at moves in, as a share of the
+  /// frame's size, so small changes of the shown size, such as while
+  /// zooming, do not each make new buffers.
+  static let drawScaleStep: CGFloat = 1.0 / 16
+
+  /// The size effects drawn with Metal are drawn at over a frame of `size`
+  /// that shows at `shown`: `size` scaled down until it just covers `shown`,
+  /// the scale rounded up to the next ``drawScaleStep``; `size` itself when
+  /// that is no smaller or nothing is shown.
+  static func drawSize(for size: CGSize, shownAt shown: CGSize?) -> CGSize {
+    guard let shown, size.width > 0, size.height > 0 else { return size }
+    let needed = max(shown.width / size.width, shown.height / size.height)
+    guard needed.isFinite else { return size }
+    let scale = max(1, (needed / drawScaleStep).rounded(.up)) * drawScaleStep
+    guard scale < 1 else { return size }
+    return CGSize(
+      width: max(1, (size.width * scale).rounded()),
+      height: max(1, (size.height * scale).rounded()))
+  }
+
   /// Where each clip starts on the player's timeline, in seconds, so the
   /// history starts over at every cut.
   func setClipOffsets(_ offsets: [Double]) {
@@ -271,9 +381,13 @@ final class VideoFrameEffectProcessor {
 
   /// Returns `buffer` with the active effects drawn on it, the frame at
   /// `timeUs` on the player's timeline; `buffer` itself when none applies.
+  /// Effects drawn with Metal come back smaller than `buffer` when the frames
+  /// show smaller than they are (see ``setShownSize(_:)``).
   func process(_ buffer: CVPixelBuffer, timeUs: Int64) -> CVPixelBuffer {
     guard !stages.isEmpty else { return buffer }
     let clip = clipIndex(atUs: timeUs)
+    sourceSize = CGSize(
+      width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
     if let last = lastKept,
       last.clip != clip || timeUs < last.timeUs
         || timeUs - last.timeUs > maxOffsetUs + 500_000
@@ -284,6 +398,10 @@ final class VideoFrameEffectProcessor {
     if needsFill {
       needsFill = false
       requestFill(beforeUs: timeUs, clip: clip)
+    }
+
+    if let drawn = drawWithMetal(buffer, timeUs: timeUs, clip: clip) {
+      return drawn
     }
 
     let image = CIImage(cvPixelBuffer: buffer)
@@ -299,10 +417,13 @@ final class VideoFrameEffectProcessor {
           ?? nearestDecoded(forUs: wantedUs, clip: clip)?.buffer
         return buffer.map { upscaled(CIImage(cvPixelBuffer: $0), to: extent) }
       }
-      output = stage.effect.render(
-        output, history: earlier, timeUs: timeUs,
-        effectTimeUs: timeUs - (stage.startUs ?? 0)
+      let effectTimeUs = timeUs - (stage.startUs ?? 0)
+      let rendered = stage.effect.render(
+        output, history: earlier, timeUs: timeUs, effectTimeUs: effectTimeUs
       ).cropped(to: extent)
+      output =
+        stage.mask(atUs: timeUs)?.blend(rendered, over: output, atKeyframeUs: effectTimeUs)
+        .cropped(to: extent) ?? rendered
       drew = true
     }
 
@@ -501,6 +622,12 @@ final class VideoFrameEffectProcessor {
   }
 
   private func render(_ image: CIImage, size: CGSize) -> CVPixelBuffer? {
+    guard let buffer = outputBuffer(size: size) else { return nil }
+    context.render(image, to: buffer)
+    return buffer
+  }
+
+  private func outputBuffer(size: CGSize) -> CVPixelBuffer? {
     if outputPool == nil || outputSize != size {
       outputPool = Self.makePool(size: size)
       outputSize = size
@@ -510,8 +637,61 @@ final class VideoFrameEffectProcessor {
     guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer) == kCVReturnSuccess,
       let buffer
     else { return nil }
-    context.render(image, to: buffer)
     return buffer
+  }
+
+  /// Draws effects that support it with Metal instead of Core Image (see
+  /// ``MetalVideoFrameEffect``). Made with the system device, the one Core
+  /// Image draws with, the first time an effect is drawn.
+  private lazy var metal: MetalFrameEffectRenderer? = {
+    guard let device = MTLCreateSystemDefaultDevice() else { return nil }
+    return MetalFrameEffectRenderer(device: device) { [unowned self] image, buffer in
+      self.context.render(image, to: buffer)
+    }
+  }()
+
+  /// `buffer` with the active effects drawn by Metal, `buffer` itself when
+  /// none changed it, or `nil` when Core Image has to draw them: an effect
+  /// cannot draw with Metal, is limited to a shape, or Metal failed.
+  ///
+  /// When every effect may be drawn smaller (see
+  /// ``MetalVideoFrameEffect/drawsSmaller``), the output has the size the
+  /// frames show at (see ``setShownSize(_:)``). Intermediate results keep
+  /// the video's size, and earlier frames keep their own sizes, as in the
+  /// export; only the final output is smaller.
+  private func drawWithMetal(_ buffer: CVPixelBuffer, timeUs: Int64, clip: Int) -> CVPixelBuffer? {
+    var steps: [MetalFrameEffectRenderer.Step] = []
+    var smaller = true
+    for stage in stages where stage.isActive(atUs: timeUs) {
+      guard let effect = stage.effect as? MetalVideoFrameEffect, stage.mask(atUs: timeUs) == nil
+      else { return nil }
+      smaller = smaller && effect.drawsSmaller
+      let history: [CVPixelBuffer?] = stage.offsetsUs.map { offset in
+        let wantedUs = timeUs - offset
+        return newest(in: stage.history, atOrBeforeUs: wantedUs + Self.toleranceUs)?.buffer
+          ?? nearestDecoded(forUs: wantedUs, clip: clip)?.buffer
+      }
+      steps.append(
+        .init(
+          effect: effect, history: history, timeUs: timeUs,
+          effectTimeUs: timeUs - (stage.startUs ?? 0)))
+    }
+    let size = CGSize(width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer))
+    var shown = buffer
+    if !steps.isEmpty {
+      let drawSize = smaller ? Self.drawSize(for: size, shownAt: shownSize) : size
+      guard let metal, let output = outputBuffer(size: drawSize) else { return nil }
+      switch metal.draw(steps, over: buffer, into: output) {
+      case .drawn: shown = output
+      case .unchanged: break
+      case .failed: return nil
+      }
+    }
+    lastFrameSize = size
+    if !histories.isEmpty, lastKept?.timeUs != timeUs {
+      keep(CIImage(cvPixelBuffer: buffer), timeUs: timeUs, clip: clip)
+    }
+    return shown
   }
 
   /// A pool of BGRA, IOSurface-backed buffers, the shape the Flutter texture

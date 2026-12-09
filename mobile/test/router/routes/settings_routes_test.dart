@@ -60,7 +60,10 @@ import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/screens/settings/signature_verification_policy_screen.dart';
+import 'package:openvine/screens/settings/storage/library_backup_page.dart';
+import 'package:openvine/screens/settings/storage/storage_fix_problems_page.dart';
 import 'package:openvine/screens/settings/storage/storage_management_page.dart';
+import 'package:openvine/screens/settings/storage/video_cache_settings_page.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/services/audio_sharing_preference_service.dart';
@@ -216,6 +219,7 @@ void main() {
             '/badges/b/:naddr/videos',
             '/badges/b/:naddr/edit',
             '/badges/b/:naddr/award',
+            '/badges/award-to/:npub',
             '/settings/account-status',
             '/support-center',
             '/support-center/report-bug',
@@ -225,6 +229,7 @@ void main() {
             '/general-settings',
             '/appearance-settings',
             '/storage-management',
+            '/library-backup',
             '/settings/monetization-links',
             '/settings/supporter',
             '/app-language',
@@ -265,6 +270,7 @@ void main() {
             'badgeVideos',
             'badgeEdit',
             'badgeAward',
+            'badgeAwardToProfile',
             'account-status',
             'support-center',
             'support-report-bug',
@@ -274,6 +280,7 @@ void main() {
             'general-settings',
             'appearance-settings',
             'storage-management',
+            'library-backup',
             'monetization-links-settings',
             'supporter',
             'app-language',
@@ -295,8 +302,8 @@ void main() {
         );
       });
 
-      test('nests only feature flags, the credential screens and the '
-          'Nostr account screens', () {
+      test('nests only feature flags, the credential screens, the storage '
+          'screens and the Nostr account screens', () {
         final children = {
           for (final route in settingsRoutes().whereType<GoRoute>())
             if (route.routes.isNotEmpty)
@@ -313,6 +320,10 @@ void main() {
             '/general-settings': [
               ('change-email', 'change-email'),
               ('change-password', 'change-password'),
+            ],
+            '/storage-management': [
+              ('video-cache', 'storage-video-cache'),
+              ('fix-problems', 'storage-fix-problems'),
             ],
             '/nostr-settings': [
               ('nip05', 'nip05-settings'),
@@ -346,6 +357,10 @@ void main() {
         (const HelpAboutSettingsRouteData(), '/settings/help-about'),
         (const BadgesRouteData(), '/badges'),
         (const BadgeCreateRouteData(), '/badges/new'),
+        (
+          const ProfileBadgeAwardRouteData(npub: syntheticTestNpub),
+          '/badges/award-to/$syntheticTestNpub',
+        ),
         (const AccountStatusRouteData(), '/settings/account-status'),
         (const SupportCenterRouteData(), '/support-center'),
         (const BugReportRouteData(), '/support-center/report-bug'),
@@ -361,6 +376,15 @@ void main() {
         (const ChangePasswordRouteData(), '/general-settings/change-password'),
         (const AppearanceSettingsRouteData(), '/appearance-settings'),
         (const StorageManagementRouteData(), '/storage-management'),
+        (const LibraryBackupRouteData(), '/library-backup'),
+        (
+          const StorageVideoCacheRouteData(),
+          '/storage-management/video-cache',
+        ),
+        (
+          const StorageFixProblemsRouteData(),
+          '/storage-management/fix-problems',
+        ),
         (
           const MonetizationLinksSettingsRouteData(),
           '/settings/monetization-links',
@@ -534,6 +558,9 @@ void main() {
         '/general-settings/change-password': isA<ChangePasswordScreen>(),
         '/appearance-settings': isA<AppearanceSettingsScreen>(),
         '/storage-management': isA<StorageManagementPage>(),
+        '/storage-management/video-cache': isA<VideoCacheSettingsPage>(),
+        '/storage-management/fix-problems': isA<StorageFixProblemsPage>(),
+        '/library-backup': isA<LibraryBackupPage>(),
         '/settings/monetization-links': isA<MonetizationLinksSettingsScreen>(),
         '/settings/supporter': isA<SupporterScreen>(),
         '/app-language': isA<AppLanguageScreen>(),
@@ -597,6 +624,10 @@ void main() {
             isA<AppearanceSettingsScreen>(),
         const StorageManagementRouteData(setting: setting).location:
             isA<StorageManagementPage>(),
+        const StorageVideoCacheRouteData(setting: setting).location:
+            isA<VideoCacheSettingsPage>(),
+        const StorageFixProblemsRouteData(setting: setting).location:
+            isA<StorageFixProblemsPage>(),
         const NotificationSettingsRouteData(setting: setting).location:
             isA<NotificationSettingsScreen>(),
         const SafetySettingsRouteData(setting: setting).location:

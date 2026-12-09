@@ -42,7 +42,6 @@ import 'package:openvine/screens/settings/nostr_settings_screen.dart';
 import 'package:openvine/screens/settings/privacy_settings_screen.dart';
 import 'package:openvine/screens/settings/search/settings_search_body.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
-import 'package:openvine/screens/settings/search/settings_search_target.dart';
 import 'package:openvine/screens/settings/settings_categories_screen.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/user_data_cleanup_service.dart';
@@ -447,161 +446,158 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             constraints: const BoxConstraints(maxWidth: 600),
             child: SettingsSearchBody(
               enabled: !widget.accountOnly,
-              child: SettingsSearchList(
-                children: [
-                  // Account header
-                  if (isAuthenticated) ...[
-                    _AccountHeader(
-                      onSwitchAccount: _handleSwitchAccount,
-                      accountSwitchingEnabled: accountSwitchingEnabled,
-                    ),
-                    if (authService.isAnonymous)
-                      DivineListTile(
-                        icon: DivineIconName.shieldCheck,
-                        title: context.l10n.settingsSecureAccount,
-                        onTap: () =>
-                            const SecureAccountRouteData().push<void>(context),
-                      ),
-                    if (!authService.isAnonymous && hasExpiredOAuthSession)
-                      DivineListTile(
-                        icon: DivineIconName.arrowClockwise,
-                        title: context.l10n.settingsSessionExpired,
-                        subtitle: context.l10n.settingsSessionExpiredSubtitle,
-                        onTap: _handleSessionExpired,
-                        iconColor: VineTheme.accentOrange,
-                      ),
-                    if (accountEnforced)
-                      DivineListTile(
-                        icon: DivineIconName.userFocus,
-                        title: context.l10n.accountStatusTitle,
-                        subtitle:
-                            context.l10n.accountStatusTileSubtitleRestricted,
-                        iconColor: VineTheme.accentOrange,
-                        onTap: () => context.push(AccountStatusScreen.path),
-                      ),
-                  ],
-
-                  if (widget.accountOnly) ...[
-                    if (!isAuthenticated)
-                      DivineListTile(
-                        icon: DivineIconName.userPlus,
-                        title: context.l10n.authSignInTitle,
-                        onTap: () => const WelcomeRouteData().go(context),
-                      ),
-                    if (isAuthenticated &&
-                        authService.authenticationSource ==
-                            AuthenticationSource.divineOAuth) ...[
-                      DivineListTile(
-                        icon: DivineIconName.envelope,
-                        title: SettingsSearchItem.accountSettingsChangeEmail
-                            .title(context.l10n),
-                        subtitle:
-                            context.l10n.accountSettingsChangeEmailSubtitle,
-                        onTap: () => context.push(ChangeEmailScreen.path),
-                      ),
-                      DivineListTile(
-                        icon: DivineIconName.lockSimple,
-                        title: SettingsSearchItem.accountSettingsChangePassword
-                            .title(context.l10n),
-                        subtitle:
-                            context.l10n.accountSettingsChangePasswordSubtitle,
-                        onTap: () => context.push(ChangePasswordScreen.path),
-                      ),
-                    ],
-                    if (isAuthenticated)
-                      DivineListTile(
-                        icon: DivineIconName.sealCheck,
-                        title: SettingsSearchItem.verifyTitle.title(
-                          context.l10n,
-                        ),
-                        subtitle: context.l10n.verifyIntro,
-                        onTap: () =>
-                            const VerifyRouteData().push<void>(context),
-                      ),
-                    if (supporterVerificationAvailable)
-                      const SupporterMembership(),
-                    const NostrAccountSettingsSection(),
-                  ] else ...[
-                    DivineListTile(
-                      icon: DivineIconName.userFocus,
-                      title: SettingsSearchItem.settingsAccountTitle.title(
-                        context.l10n,
-                      ),
-                      subtitle: context.l10n.settingsAccountSubtitle,
-                      semanticIdentifier: SemanticIds.settingsAccountRow,
-                      onTap: () => context.push(RoutePaths.settingsAccount),
-                    ),
-                    DivineListTile(
-                      icon: DivineIconName.play,
-                      title: SettingsSearchItem.settingsWhatYouSeeTitle.title(
-                        context.l10n,
-                      ),
-                      subtitle: context.l10n.settingsWhatYouSeeSubtitle,
-                      onTap: () => context.push(ViewingSettingsScreen.path),
-                    ),
-                    DivineListTile(
-                      icon: DivineIconName.cameraRetro,
-                      title: SettingsSearchItem.settingsCreateShareTitle.title(
-                        context.l10n,
-                      ),
-                      subtitle: context.l10n.settingsCreateShareSubtitle,
-                      onTap: () => context.push(CreatingSettingsScreen.path),
-                    ),
-                    DivineListTile(
-                      icon: DivineIconName.bellSimple,
-                      title: SettingsSearchItem.settingsNotifications.title(
-                        context.l10n,
-                      ),
-                      onTap: () =>
-                          context.push(NotificationSettingsScreen.path),
-                    ),
+              children: [
+                // Account header
+                if (isAuthenticated) ...[
+                  _AccountHeader(
+                    onSwitchAccount: _handleSwitchAccount,
+                    accountSwitchingEnabled: accountSwitchingEnabled,
+                  ),
+                  if (authService.isAnonymous)
                     DivineListTile(
                       icon: DivineIconName.shieldCheck,
-                      title: SettingsSearchItem.settingsPrivacySafetyTitle
-                          .title(context.l10n),
-                      subtitle: context.l10n.settingsPrivacySafetySubtitle,
-                      onTap: () => context.push(PrivacySettingsScreen.path),
-                    ),
-                    DivineListTile(
-                      icon: DivineIconName.sun,
-                      title: SettingsSearchItem.settingsAppPreferencesTitle
-                          .title(context.l10n),
-                      subtitle: context.l10n.settingsAppPreferencesSubtitle,
-                      semanticIdentifier: SemanticIds.settingsAppPreferencesRow,
+                      title: context.l10n.settingsSecureAccount,
                       onTap: () =>
-                          context.push(AppPreferencesSettingsScreen.path),
+                          const SecureAccountRouteData().push<void>(context),
+                    ),
+                  if (!authService.isAnonymous && hasExpiredOAuthSession)
+                    DivineListTile(
+                      icon: DivineIconName.arrowClockwise,
+                      title: context.l10n.settingsSessionExpired,
+                      subtitle: context.l10n.settingsSessionExpiredSubtitle,
+                      onTap: _handleSessionExpired,
+                      iconColor: VineTheme.accentOrange,
+                    ),
+                  if (accountEnforced)
+                    DivineListTile(
+                      icon: DivineIconName.userFocus,
+                      title: context.l10n.accountStatusTitle,
+                      subtitle:
+                          context.l10n.accountStatusTileSubtitleRestricted,
+                      iconColor: VineTheme.accentOrange,
+                      onTap: () => context.push(AccountStatusScreen.path),
+                    ),
+                ],
+
+                if (widget.accountOnly) ...[
+                  if (!isAuthenticated)
+                    DivineListTile(
+                      icon: DivineIconName.userPlus,
+                      title: context.l10n.authSignInTitle,
+                      onTap: () => const WelcomeRouteData().go(context),
+                    ),
+                  if (isAuthenticated &&
+                      authService.authenticationSource ==
+                          AuthenticationSource.divineOAuth) ...[
+                    DivineListTile(
+                      icon: DivineIconName.envelope,
+                      title: SettingsSearchItem.accountSettingsChangeEmail
+                          .title(context.l10n),
+                      subtitle: context.l10n.accountSettingsChangeEmailSubtitle,
+                      onTap: () => context.push(ChangeEmailScreen.path),
                     ),
                     DivineListTile(
-                      icon: DivineIconName.graph,
-                      title: SettingsSearchItem.settingsConnectionsTitle.title(
-                        context.l10n,
-                      ),
-                      subtitle: context.l10n.settingsConnectionsSubtitle,
-                      semanticIdentifier: SemanticIds.settingsConnectionsRow,
-                      onTap: () => context.push(ConnectionsSettingsScreen.path),
-                    ),
-                    DivineListTile(
-                      icon: DivineIconName.question,
-                      title: SettingsSearchItem.settingsHelpAboutTitle.title(
-                        context.l10n,
-                      ),
-                      subtitle: context.l10n.settingsHelpAboutSubtitle,
-                      onTap: () => context.push(HelpAboutSettingsScreen.path),
-                    ),
-                    DivineListTile(
-                      icon: DivineIconName.chats,
-                      title: context.l10n.settingsDiscordTitle,
-                      subtitle: context.l10n.settingsDiscordSubtitle,
-                      trailingIcon: DivineIconName.arrowUpRight,
-                      trailingIconSize: 20,
-                      trailingColor: context.vineColors.accentBrand,
-                      onTap: () => _openDiscord(context),
+                      icon: DivineIconName.lockSimple,
+                      title: SettingsSearchItem.accountSettingsChangePassword
+                          .title(context.l10n),
+                      subtitle:
+                          context.l10n.accountSettingsChangePasswordSubtitle,
+                      onTap: () => context.push(ChangePasswordScreen.path),
                     ),
                   ],
-                  const SizedBox(height: 24),
-                  _VersionTile(appVersion: _appVersion),
+                  if (isAuthenticated)
+                    DivineListTile(
+                      icon: DivineIconName.sealCheck,
+                      title: SettingsSearchItem.verifyTitle.title(
+                        context.l10n,
+                      ),
+                      subtitle: context.l10n.verifyIntro,
+                      onTap: () => const VerifyRouteData().push<void>(context),
+                    ),
+                  if (supporterVerificationAvailable)
+                    const SupporterMembership(),
+                  const NostrAccountSettingsSection(),
+                ] else ...[
+                  DivineListTile(
+                    icon: DivineIconName.userFocus,
+                    title: SettingsSearchItem.settingsAccountTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsAccountSubtitle,
+                    semanticIdentifier: SemanticIds.settingsAccountRow,
+                    onTap: () => context.push(RoutePaths.settingsAccount),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.play,
+                    title: SettingsSearchItem.settingsWhatYouSeeTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsWhatYouSeeSubtitle,
+                    onTap: () => context.push(ViewingSettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.cameraRetro,
+                    title: SettingsSearchItem.settingsCreateShareTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsCreateShareSubtitle,
+                    onTap: () => context.push(CreatingSettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.bellSimple,
+                    title: SettingsSearchItem.settingsNotifications.title(
+                      context.l10n,
+                    ),
+                    onTap: () => context.push(NotificationSettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.shieldCheck,
+                    title: SettingsSearchItem.settingsPrivacySafetyTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsPrivacySafetySubtitle,
+                    onTap: () => context.push(PrivacySettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.sun,
+                    title: SettingsSearchItem.settingsAppPreferencesTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsAppPreferencesSubtitle,
+                    semanticIdentifier: SemanticIds.settingsAppPreferencesRow,
+                    onTap: () =>
+                        context.push(AppPreferencesSettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.graph,
+                    title: SettingsSearchItem.settingsConnectionsTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsConnectionsSubtitle,
+                    semanticIdentifier: SemanticIds.settingsConnectionsRow,
+                    onTap: () => context.push(ConnectionsSettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.question,
+                    title: SettingsSearchItem.settingsHelpAboutTitle.title(
+                      context.l10n,
+                    ),
+                    subtitle: context.l10n.settingsHelpAboutSubtitle,
+                    onTap: () => context.push(HelpAboutSettingsScreen.path),
+                  ),
+                  DivineListTile(
+                    icon: DivineIconName.chats,
+                    title: context.l10n.settingsDiscordTitle,
+                    subtitle: context.l10n.settingsDiscordSubtitle,
+                    trailingIcon: DivineIconName.arrowUpRight,
+                    trailingIconSize: 20,
+                    trailingColor: context.vineColors.accentBrand,
+                    onTap: () => _openDiscord(context),
+                  ),
                 ],
-              ),
+                const SizedBox(height: 24),
+                _VersionTile(appVersion: _appVersion),
+              ],
             ),
           ),
         ),

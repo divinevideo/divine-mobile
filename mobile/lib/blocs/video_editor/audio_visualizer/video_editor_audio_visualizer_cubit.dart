@@ -1,5 +1,5 @@
 // ABOUTME: Keeps how loud everything that plays in the edited video is, band
-// ABOUTME: by band, for the audio visualizers the preview draws.
+// ABOUTME: by band, for the audio visualizers and effects that follow it.
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -8,8 +8,8 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
@@ -18,8 +18,8 @@ import 'package:unified_logger/unified_logger.dart';
 part 'video_editor_audio_visualizer_state.dart';
 
 /// Reads the sound of the edited video for its audio visualizers, once one is
-/// on the canvas or the visualizer sheet previews it, and again whenever what
-/// plays changes.
+/// on the canvas or the visualizer sheet previews it, and for the effects that
+/// follow it, once one does; and again whenever what plays changes.
 ///
 /// The editor history stays the source of truth for the sounds and clips; the
 /// canvas mirrors them in with [syncSources] and says with [setActive]
@@ -35,24 +35,29 @@ class VideoEditorAudioVisualizerCubit
 
   /// Mirrors what plays in the video: [sounds] over [clips], and the clips
   /// detached onto layers of their own, [detachedClips].
+  ///
+  /// The sound is read through every clip, as the preview plays them, also
+  /// past where the export stops, and is as loud as the export's before it
+  /// (see [VideoEditorAudioLevelInput]); the export reads its own.
   void syncSources({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
     List<DetachedClipSound> detachedClips = const [],
   }) {
     final timelineMap = TransitionTimelineMap.fromClips(clips);
-    final outputDuration = timelineMap.outputDuration;
-    final videoEnd = outputDuration < VideoEditorConstants.maxDuration
-        ? outputDuration
-        : VideoEditorConstants.maxDuration;
-    final input = VideoEditorAudioLevelInput(
-      parts: audioLevelSourcesFor(
-        sounds: sounds,
-        clips: clips,
-        videoEnd: videoEnd,
-        detachedClips: detachedClips,
-      ),
+    List<AudioLevelPart> partsUntil(Duration videoEnd) => audioLevelSourcesFor(
+      sounds: sounds,
+      clips: clips,
       videoEnd: videoEnd,
+      detachedClips: detachedClips,
+    );
+    final videoEnd = timelineMap.outputDuration;
+    final exportEnd = timelineMap.exportEnd;
+    final input = VideoEditorAudioLevelInput(
+      parts: partsUntil(videoEnd),
+      videoEnd: videoEnd,
+      exportParts: partsUntil(exportEnd),
+      exportEnd: exportEnd,
     );
     final changed = input != state.input;
     // The clips can move on the video without changing what plays, so the
@@ -77,6 +82,14 @@ class VideoEditorAudioVisualizerCubit
     // The sheet can outlive the editor it was opened from.
     if (isClosed || isPreviewing == state.isPreviewing) return;
     emit(state.copyWith(isPreviewing: isPreviewing));
+    unawaited(_refresh());
+  }
+
+  /// Says whether an effect follows the sound (see
+  /// `VideoEditorEffectsState.needsSoundLevels`), which needs it read.
+  void setNeededByEffects({required bool isNeeded}) {
+    if (isNeeded == state.isNeededByEffects) return;
+    emit(state.copyWith(isNeededByEffects: isNeeded));
     unawaited(_refresh());
   }
 
@@ -126,6 +139,16 @@ class VideoEditorAudioVisualizerCubit
       input.parts,
       videoEnd: input.videoEnd,
     );
+    if (input.exportEnd < input.videoEnd) {
+      // The read of a sound's longer stretch holds the export's too.
+      energies.setAll(
+        0,
+        _resolver.energiesOnOutput(
+          input.exportParts,
+          videoEnd: input.exportEnd,
+        ),
+      );
+    }
     emitIfOpen(
       state.copyWith(
         energies: energies,

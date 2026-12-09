@@ -1,4 +1,4 @@
-// ABOUTME: Pins how the canvas drives the timeline position on a short loop,
+// ABOUTME: Pins how the canvas steps the timeline position during playback,
 // ABOUTME: and which clips and frame effects it hands the player on a load.
 
 import 'dart:async';
@@ -166,6 +166,10 @@ const _proVideoEditorStreams = [
 ];
 
 void main() {
+  // Frame 1 of the editor's 30 fps grid, where playback first moves the
+  // playhead after a report at the start.
+  const frame1 = Duration(microseconds: 33334);
+
   late Directory tempDir;
   late _PlayerReports reports;
   late VideoEditorMainBloc mainBloc;
@@ -342,7 +346,7 @@ void main() {
   }
 
   /// Hands the canvas a native report and lets it land, without advancing
-  /// fake time — the playhead ticker stands still meanwhile.
+  /// fake time — the playhead steps stand still meanwhile.
   Future<void> report(
     WidgetTester tester, {
     required int positionMs,
@@ -352,12 +356,12 @@ void main() {
     await tester.pump(Duration.zero);
   }
 
-  /// Lets the main bloc work through the position events the ticks queued,
+  /// Lets the main bloc work through the position events the steps queued,
   /// without advancing fake time.
   Future<void> settleBloc(WidgetTester tester) => tester.pump(Duration.zero);
 
-  /// Unmounts the canvas so its player and tickers are released before the
-  /// binding's pending-timer check.
+  /// Unmounts the canvas so its player and step timers are released before
+  /// the binding's pending-timer check.
   Future<void> unmount(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
@@ -691,36 +695,20 @@ void main() {
 
     const loop = Duration(milliseconds: 130);
 
-    testWidgets('drives the timeline position from the playhead ticker', (
-      tester,
-    ) async {
-      await pumpCanvas(tester, loop);
-      await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
-
-      // 45ms of frames: one throttled emit past the 40ms interval.
-      await tester.pump(const Duration(milliseconds: 45));
-      await settleBloc(tester);
-
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
-      await unmount(tester);
-    });
-
     testWidgets('wraps at the loop end instead of parking there', (
       tester,
     ) async {
       await pumpCanvas(tester, loop);
       await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
 
-      await tester.pump(const Duration(milliseconds: 45));
-      await tester.pump(const Duration(milliseconds: 45));
-      // 135ms since the report: 5ms into the second pass.
-      await tester.pump(const Duration(milliseconds: 45));
+      // One step per frame of the grid: 34, 67 and 100ms, then at the loop
+      // end, 130ms, and the first frame of the second pass, 164ms.
+      for (final ms in const [34, 33, 33, 30, 34]) {
+        await tester.pump(Duration(milliseconds: ms));
+      }
       await settleBloc(tester);
 
-      expect(mainBloc.state.currentPosition, const Duration(milliseconds: 5));
+      expect(mainBloc.state.currentPosition, frame1);
       await unmount(tester);
     });
 
@@ -728,62 +716,65 @@ void main() {
       tester,
     ) async {
       // A rendered transition seam can make the native composite 130ms while
-      // the editor still draws a 600ms timeline. The native loop is what makes
-      // coarse reports unusable, so it must choose the tick path.
+      // the editor still draws a 600ms timeline. The native loop is the one
+      // the picture repeats, so the playhead must wrap at its end.
       await pumpCanvas(tester, const Duration(milliseconds: 600));
       await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
 
-      await tester.pump(const Duration(milliseconds: 45));
+      for (final ms in const [34, 33, 33, 30, 34]) {
+        await tester.pump(Duration(milliseconds: ms));
+      }
       await settleBloc(tester);
 
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
+      expect(mainBloc.state.currentPosition, frame1);
       expect(mainBloc.state.isShortLoop, isTrue);
-      await unmount(tester);
-    });
-
-    testWidgets('keeps a native report off the timeline', (tester) async {
-      await pumpCanvas(tester, loop);
-      await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
-      await tester.pump(const Duration(milliseconds: 45));
-      await settleBloc(tester);
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
-
-      // A report 20ms past the last emit re-anchors the ticker but does not
-      // reach the timeline itself: the tick it re-anchors is under the
-      // throttle.
-      await report(tester, positionMs: 65, durationMs: loop.inMilliseconds);
-      await settleBloc(tester);
-
-      expect(
-        mainBloc.state.currentPosition,
-        const Duration(milliseconds: 45),
-      );
       await unmount(tester);
     });
   });
 
-  group('long loop', () {
+  group('playhead steps', () {
     const loop = Duration(seconds: 6);
 
-    testWidgets('keeps following the native reports, not the ticker', (
+    testWidgets('move the timeline position once per frame of the grid', (
       tester,
     ) async {
       await pumpCanvas(tester, loop);
       await report(tester, positionMs: 1000, durationMs: loop.inMilliseconds);
       await settleBloc(tester);
 
-      expect(mainBloc.state.currentPosition, const Duration(seconds: 1));
+      // The report only anchors the steps; the timeline waits for the first.
+      expect(mainBloc.state.currentPosition, Duration.zero);
 
-      await tester.pump(const Duration(milliseconds: 45));
+      await tester.pump(const Duration(milliseconds: 34));
       await settleBloc(tester);
 
-      expect(mainBloc.state.currentPosition, const Duration(seconds: 1));
+      expect(
+        mainBloc.state.currentPosition,
+        const Duration(microseconds: 1033334),
+      );
+      await unmount(tester);
+    });
+
+    testWidgets('keep a native report off the timeline', (tester) async {
+      await pumpCanvas(tester, loop);
+      await report(tester, positionMs: 0, durationMs: loop.inMilliseconds);
+      await tester.pump(const Duration(milliseconds: 34));
+      await settleBloc(tester);
+      expect(mainBloc.state.currentPosition, frame1);
+
+      // A report in the middle of frame 1 re-anchors the steps but does not
+      // reach the timeline itself: that would cost a frame of its own.
+      await report(tester, positionMs: 65, durationMs: loop.inMilliseconds);
+      await settleBloc(tester);
+      expect(mainBloc.state.currentPosition, frame1);
+
+      // The next step comes due from the report, 2ms later.
+      await tester.pump(const Duration(milliseconds: 2));
+      await settleBloc(tester);
+      expect(
+        mainBloc.state.currentPosition,
+        const Duration(microseconds: 66667),
+      );
       await unmount(tester);
     });
   });

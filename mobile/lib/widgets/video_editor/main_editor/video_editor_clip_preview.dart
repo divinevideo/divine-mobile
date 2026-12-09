@@ -143,11 +143,12 @@ class VideoEditorClipPreview extends StatelessWidget {
 /// Builds with the frame ratio of the clip under [playTime].
 ///
 /// The native preview plays every clip on one track, so its frames change
-/// shape on the very frame the playhead enters a differently shaped clip. The
-/// editor bloc's position only moves on the player's reports, about five times
-/// a second, and following it left the new clip squeezed into the previous
-/// clip's box for up to 200 ms. [playTime] advances every frame, and this only
-/// rebuilds when the ratio it lands on changes.
+/// shape on the very frame the playhead enters a differently shaped clip.
+/// Following the editor bloc's position, which then moved only on the
+/// player's reports about five times a second, left the new clip squeezed
+/// into the previous clip's box for up to 200 ms. [playTime] moves in the same
+/// step as the burned-in layers, and this only rebuilds when the ratio it
+/// lands on changes.
 class _PlayheadVideoAspectRatio extends StatefulWidget {
   const _PlayheadVideoAspectRatio({
     required this.clips,

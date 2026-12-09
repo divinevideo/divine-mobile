@@ -1,8 +1,16 @@
+import 'dart:io';
+
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show EditorVideo, VideoEffect;
 
 void main() {
   AudioEvent sound({bool allowsDerivatives = true}) => AudioEvent(
@@ -202,6 +210,108 @@ void main() {
       );
 
       expect(state.requiresPublicAudioAttribution, isFalse);
+    });
+  });
+
+  group('VideoEditorProviderState.requiredContentWarnings', () {
+    DivineVideoClip render(ClipFlashCheck? check) => DivineVideoClip(
+      id: 'render',
+      video: EditorVideo.file(File('/tmp/render.mp4')),
+      duration: const Duration(seconds: 6),
+      recordedAt: DateTime(2026),
+      targetAspectRatio: AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+      flashCheck: check,
+    );
+
+    test('requires flashing lights once the flash check flagged the '
+        'render', () {
+      final state = VideoEditorProviderState(
+        contentWarnings: {ContentLabel.nudity},
+        finalRenderedClip: render(const ClipFlashCheck(kind: FlashKind.red)),
+      );
+
+      expect(state.measuredContentWarnings, {ContentLabel.flashingLights});
+      expect(state.effectContentWarnings, isEmpty);
+      expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      expect(state.effectiveContentWarnings, {
+        ContentLabel.nudity,
+        ContentLabel.flashingLights,
+      });
+    });
+
+    test('requires nothing for a render within the limits', () {
+      final state = VideoEditorProviderState(
+        finalRenderedClip: render(const ClipFlashCheck()),
+      );
+
+      expect(state.requiredContentWarnings, isEmpty);
+    });
+
+    test('requires nothing before the render is measured', () {
+      final state = VideoEditorProviderState(finalRenderedClip: render(null));
+
+      expect(state.measuredContentWarnings, isEmpty);
+    });
+
+    group('with a flashing effect', () {
+      final strobe = CompleteParameters.fromMap(<String, dynamic>{}).copyWith(
+        meta: {
+          VideoEditorConstants.effectsStateHistoryKey: [
+            const VideoEffect.strobe().toMap(),
+          ],
+        },
+      );
+
+      test('requires flashing lights until the render is measured', () {
+        final state = VideoEditorProviderState(
+          editorEditingParameters: strobe,
+          finalRenderedClip: render(null),
+        );
+
+        expect(state.effectContentWarnings, {ContentLabel.flashingLights});
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('requires nothing once the render measures within the limits', () {
+        final state = VideoEditorProviderState(
+          editorEditingParameters: strobe,
+          finalRenderedClip: render(const ClipFlashCheck()),
+        );
+
+        expect(state.effectContentWarnings, isEmpty);
+        expect(state.requiredContentWarnings, isEmpty);
+      });
+
+      test('requires flashing lights next to a check by an older version', () {
+        final state = VideoEditorProviderState(
+          editorEditingParameters: strobe,
+          finalRenderedClip: render(const ClipFlashCheck(version: 0)),
+        );
+
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+    });
+
+    group('with a flashing effect baked into a clip', () {
+      DivineVideoClip baked(ClipFlashCheck? check) =>
+          render(check).copyWith(hasBakedFlashingEffects: true);
+
+      test('requires flashing lights until the render is measured', () {
+        final state = VideoEditorProviderState(finalRenderedClip: baked(null));
+
+        expect(state.effectContentWarnings, {ContentLabel.flashingLights});
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('requires nothing once the render measures within the limits', () {
+        final state = VideoEditorProviderState(
+          finalRenderedClip: baked(const ClipFlashCheck()),
+        );
+
+        expect(state.effectContentWarnings, isEmpty);
+        expect(state.requiredContentWarnings, isEmpty);
+      });
     });
   });
 }

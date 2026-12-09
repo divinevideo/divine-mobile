@@ -270,6 +270,9 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
         case MoreSheetResult.embedCode:
           // Not surfaced here: `showEmbedCode` defaults to false above.
           break;
+        case MoreSheetResult.awardBadge:
+          // Not surfaced here: `showAwardBadge` defaults to false above.
+          break;
       }
     } finally {
       _isOpeningOptions = false;

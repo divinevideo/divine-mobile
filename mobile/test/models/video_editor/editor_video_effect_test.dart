@@ -9,8 +9,10 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
+import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 void main() {
@@ -580,6 +582,36 @@ void main() {
     ]);
 
     Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+
+    test('leaves an effect over the whole video open at both ends', () {
+      expect(
+        videoEffectsOnOutput(const [
+          EditorVideoEffect(
+            id: 'pixelate',
+            effect: VideoEffect.pixelate(intensity: 0.3),
+          ),
+        ], compressed),
+        const [VideoEffect.pixelate(intensity: 0.3)],
+      );
+    });
+
+    test('moves the window onto the shorter exported video', () {
+      final onOutput = videoEffectsOnOutput(const [
+        EditorVideoEffect(
+          id: 'glitch',
+          effect: VideoEffect.glitch(
+            intensity: 0.8,
+            startTime: Duration.zero,
+            endTime: Duration(seconds: 4),
+          ),
+        ),
+      ], compressed).single;
+
+      expect(onOutput.type, VideoEffectType.glitch);
+      expect(onOutput.intensity, 0.8);
+      expect(onOutput.startTime, Duration.zero);
+      expect(onOutput.endTime, ms(3600));
+    });
 
     /// The most flashes that start within any one second of the exported
     /// video as it loops, sampled once per renderer frame (24 a second) over
@@ -1935,7 +1967,7 @@ void main() {
       });
 
       test('stops counting at the loop point of a timeline longer than the '
-          'export', () {
+          'export, also on a map through all clips', () {
         final long = TransitionTimelineMap.fromClips([
           clip('a', duration: ms(6800)),
         ]);
@@ -1943,6 +1975,7 @@ void main() {
         // The export stops at 6.3 s, which holds 4.3 steps: 4 of 1.575 s.
         expect(tunnelPeriodUs(tunnel(), long), 1575000);
         expect(tunnelPeriodUs(tunnel(endTime: ms(6800)), long), 1575000);
+        expect(tunnelPeriodUs(tunnel(), long.throughAllClips), 1575000);
       });
 
       test('keeps the natural step in a window shorter than half of it', () {
@@ -2063,6 +2096,24 @@ void main() {
             long,
           ),
           500000,
+        );
+      });
+
+      test('closes an outro where the export stops on a map through all '
+          'clips', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a', duration: ms(10000)),
+        ]).throughAllClips;
+
+        expect(
+          introOutroDurationUs(
+            introOutro(
+              EditorEffectType.outroFade,
+              startTime: VideoEditorConstants.maxDuration - ms(1000),
+            ),
+            long,
+          ),
+          1000000,
         );
       });
 
@@ -2344,7 +2395,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(105));
+      expect(custom, hasLength(107));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -2397,6 +2448,8 @@ void main() {
         EditorEffectType.longExposure,
         EditorEffectType.motionOnly,
         EditorEffectType.timeWarp,
+        EditorEffectType.cloneTrail,
+        EditorEffectType.tapeRewind,
         EditorEffectType.drops,
         EditorEffectType.pinch,
         EditorEffectType.heatHaze,
@@ -2528,6 +2581,8 @@ void main() {
         EditorEffectType.motionOnly,
         EditorEffectType.stutter,
         EditorEffectType.timeWarp,
+        EditorEffectType.cloneTrail,
+        EditorEffectType.tapeRewind,
       ]);
       expect(
         [
@@ -3229,6 +3284,22 @@ void main() {
         );
       });
 
+      test('ends a window without an end where the export stops on a map '
+          'through all clips', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]).throughAllClips;
+
+        // From 1 s to where the export stops at 6.3 s.
+        expect(
+          loopingEffectWindowUs(
+            looping(EditorEffectType.handheldSway, end: null),
+            long,
+          ),
+          5300000,
+        );
+      });
+
       test('counts on the player when one maps the timeline', () {
         expect(
           customVideoEffectRenderParams(
@@ -3508,6 +3579,370 @@ void main() {
         );
         expect(split.hasFade, isFalse);
         expect(split.effect?.params, isEmpty);
+      });
+    });
+  });
+
+  group('effects that follow the sound', () {
+    DivineVideoClip clip(String id) => DivineVideoClip(
+      id: id,
+      video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+      duration: const Duration(seconds: 3),
+      recordedAt: DateTime(2026),
+      targetAspectRatio: model.AspectRatio.vertical,
+      originalAspectRatio: 9 / 16,
+    );
+
+    // Two 3 s clips, so 6 s of editor timeline and of exported video.
+    final plain = TransitionTimelineMap.fromClips([clip('a'), clip('b')]);
+
+    // A second of silence, then a bass line to the end: the bass climbs a
+    // sixth a row from 1 s on and is at the top from 1.083 s.
+    final energies = Float32List(6 * audioBandFrameRate * audioBandCount);
+    for (var row = audioBandFrameRate; row < 6 * audioBandFrameRate; row++) {
+      energies[row * audioBandCount] = 1;
+    }
+    final levels = EffectSoundLevels.of(energies);
+
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+    const step = EffectSoundLevels.step;
+
+    EditorVideoEffect swirl({EffectSoundBand? band = EffectSoundBand.bass}) =>
+        EditorVideoEffect.of(
+          id: 'swirl',
+          type: EditorEffectType.swirl,
+          intensity: 0.7,
+          startTime: const Duration(seconds: 1),
+          endTime: const Duration(seconds: 4),
+          soundBand: band,
+        );
+
+    EditorVideoEffect vignette({
+      EffectSoundBand? band = EffectSoundBand.bass,
+    }) => EditorVideoEffect.of(
+      id: 'vignette',
+      type: const EditorEffectType.builtIn(VideoEffectType.vignette),
+      intensity: 0.7,
+      startTime: const Duration(seconds: 1),
+      endTime: const Duration(seconds: 4),
+      soundBand: band,
+    );
+
+    group('soundBand', () {
+      test('stores the part of the sound a custom effect follows', () {
+        expect(swirl().soundBand, EffectSoundBand.bass);
+        expect(
+          swirl().custom?.params[EditorVideoEffect.soundBandParam],
+          EffectSoundBand.bass.param,
+        );
+        expect(swirl(band: null).custom?.params, {
+          EditorVideoEffect.intensityParam: 0.7,
+        });
+      });
+
+      test('stores it among the params of a built-in effect', () {
+        expect(vignette().soundBand, EffectSoundBand.bass);
+        expect(vignette().effect?.params, {
+          EditorVideoEffect.soundBandParam: EffectSoundBand.bass.param
+              .toDouble(),
+        });
+        expect(vignette(band: null).effect?.params, isEmpty);
+      });
+
+      test('gives none to an effect that cannot follow the sound', () {
+        final intro = EditorVideoEffect.of(
+          id: 'intro',
+          type: EditorEffectType.introFade,
+          intensity: 0.5,
+          soundBand: EffectSoundBand.whole,
+        );
+
+        expect(intro.soundBand, isNull);
+        expect(
+          intro.custom?.params,
+          isNot(contains(EditorVideoEffect.soundBandParam)),
+        );
+      });
+
+      test('keeps it when the effect is moved or fades', () {
+        final moved = vignette().retimed(startTime: ms(500), endTime: null);
+        final faded = swirl().withFades(fadeIn: ms(500), fadeOut: ms(500));
+
+        expect(moved.soundBand, EffectSoundBand.bass);
+        expect(faded.soundBand, EffectSoundBand.bass);
+      });
+    });
+
+    group('videoEffectsOnOutput', () {
+      test('gives a built-in effect a strength curve through the levels '
+          'of its part of the sound', () {
+        final onOutput = videoEffectsOnOutput(
+          [vignette()],
+          plain,
+          soundLevels: levels,
+        ).single;
+        final curve = onOutput.strengthCurve!;
+
+        expect(curve.points.first.time, ms(1000));
+        expect(curve.points.last.time, ms(4000));
+        expect(curve.strengthAt(ms(1000)), closeTo(1 / 6, 1e-3));
+        expect(curve.strengthAt(ms(1000) + step * 3), closeTo(4 / 6, 1e-3));
+        expect(curve.strengthAt(ms(3000)), 1);
+        expect(onOutput.params, isEmpty);
+      });
+
+      test('keeps the strength while the sound is not read', () {
+        final onOutput = videoEffectsOnOutput([vignette()], plain).single;
+
+        expect(onOutput.strengthCurve, isNull);
+        expect(onOutput.params, isEmpty);
+      });
+
+      test('leaves an effect that follows no sound as it is', () {
+        expect(
+          videoEffectsOnOutput(
+            [vignette(band: null)],
+            plain,
+            soundLevels: levels,
+          ).single.strengthCurve,
+          isNull,
+        );
+      });
+    });
+
+    group('customVideoEffectRenderParams', () {
+      test('hands a custom effect the levels of its part of the sound over '
+          'its window', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+          soundLevels: levels,
+        )!;
+        final soundLevels =
+            params[EditorVideoEffect.soundLevelsParam]! as List<double>;
+
+        expect(
+          params[EditorVideoEffect.soundLevelStepParam],
+          step.inMicroseconds,
+        );
+        // 3 s of window, a level every step up to and past its end.
+        expect(soundLevels.length, 182);
+        expect(soundLevels[0], closeTo(1 / 6, 1e-3));
+        expect(soundLevels[3], closeTo(4 / 6, 1e-3));
+        expect(soundLevels.last, 1);
+      });
+
+      test('lays the levels out on the player when one maps the timeline', () {
+        final params = customVideoEffectRenderParams(
+          swirl().custom!,
+          plain,
+          const [],
+          toPlayer: (editorTime) => editorTime * 2,
+          fromPlayer: (playerTime) => playerTime ~/ 2,
+          soundLevels: levels,
+        )!;
+        final soundLevels =
+            params[EditorVideoEffect.soundLevelsParam]! as List<double>;
+
+        // Twice as long on the player, so twice as many steps.
+        expect(soundLevels.length, 362);
+        expect(soundLevels[0], closeTo(1 / 6, 1e-3));
+        expect(soundLevels[6], closeTo(4 / 6, 1e-3));
+      });
+
+      test('keeps the strength while the sound is not read', () {
+        final effect = swirl().custom!;
+
+        expect(
+          customVideoEffectRenderParams(effect, plain, const []),
+          effect.params,
+        );
+      });
+
+      test('reaches every custom effect on the exported video', () {
+        final onOutput = customVideoEffectsOnOutput(
+          [swirl().custom!],
+          plain,
+          soundLevels: levels,
+        ).single;
+
+        expect(
+          onOutput.params[EditorVideoEffect.soundLevelsParam],
+          hasLength(182),
+        );
+      });
+    });
+  });
+
+  group('shape mask', () {
+    Duration ms(int milliseconds) => Duration(milliseconds: milliseconds);
+
+    const mask = LayerShapeMask(
+      shape: LayerShapeMaskShape.ellipse,
+      center: Offset(0.25, 0.5),
+      keyframes: [
+        LayerShapeMaskKeyframe(
+          time: Duration(seconds: 1),
+          center: Offset(0.75, 0.5),
+        ),
+      ],
+    );
+
+    final builtIn = const EditorVideoEffect(
+      id: 'pixelate',
+      effect: VideoEffect.pixelate(
+        intensity: 0.5,
+        startTime: Duration(seconds: 1),
+        endTime: Duration(seconds: 4),
+      ),
+    ).withShapeMask(mask);
+    final custom = const EditorVideoEffect.custom(
+      id: 'swirl',
+      custom: CustomVideoEffect(
+        id: swirlVideoEffectId,
+        params: {EditorVideoEffect.intensityParam: 0.7},
+        startTime: Duration(seconds: 1),
+        endTime: Duration(seconds: 4),
+      ),
+    ).withShapeMask(mask);
+
+    test('is kept by a built-in and a custom effect, and read back', () {
+      for (final entry in [builtIn, custom]) {
+        expect(entry.shapeMask, mask);
+        expect(
+          EditorVideoEffect.fromMap(entry.toMap(), fallbackId: 'other'),
+          entry,
+        );
+        expect(entry.withShapeMask(null).shapeMask, isNull);
+      }
+    });
+
+    test('moves along with a moved effect', () {
+      for (final entry in [builtIn, custom]) {
+        final moved = entry.retimed(
+          startTime: const Duration(seconds: 2),
+          endTime: const Duration(seconds: 5),
+        );
+
+        expect(moved.shapeMask, mask);
+      }
+    });
+
+    test('stays on its frames when the start is trimmed', () {
+      for (final entry in [builtIn, custom]) {
+        final trimmed = entry.retimed(
+          startTime: ms(1500),
+          endTime: const Duration(seconds: 4),
+          keepsMaskOnFrames: true,
+        );
+
+        // The keyframe at 2 s on the timeline is half a second from the new
+        // start.
+        expect(trimmed.shapeMask!.keyframes.single.time, ms(500));
+      }
+    });
+
+    test('is kept through fades', () {
+      for (final entry in [builtIn, custom]) {
+        expect(
+          entry.withFades(fadeIn: ms(500), fadeOut: ms(500)).shapeMask,
+          mask,
+        );
+      }
+    });
+
+    test('is kept on the second part of a cut, on its frames', () {
+      final echo = const EditorVideoEffect.custom(
+        id: 'echo',
+        custom: CustomVideoEffect(
+          id: echoVideoEffectId,
+          params: {EditorVideoEffect.intensityParam: 0.5},
+          startTime: Duration(seconds: 1),
+          endTime: Duration(seconds: 5),
+        ),
+      ).withShapeMask(mask);
+      const longExposure = EditorVideoEffect.custom(
+        id: 'kept',
+        custom: CustomVideoEffect(
+          id: longExposureVideoEffectId,
+          params: {EditorVideoEffect.intensityParam: 0.5},
+          startTime: Duration(seconds: 2),
+          endTime: Duration(seconds: 3),
+        ),
+      );
+
+      final separated = withoutExclusiveOverlaps(
+        [echo, longExposure],
+        keepId: 'kept',
+        createId: () => 'echo_2',
+      )!;
+
+      final head = separated.firstWhere((e) => e.id == 'echo');
+      final tail = separated.firstWhere((e) => e.id == 'echo_2');
+      expect(head.shapeMask, mask);
+      // Its keyframe at 2 s on the timeline lies a second before the tail.
+      expect(
+        tail.shapeMask!.keyframes.single.time,
+        const Duration(seconds: -1),
+      );
+    });
+
+    group('on the exported video', () {
+      DivineVideoClip clip(String id, {ClipTransition? transition}) =>
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file('${Directory.systemTemp.path}/$id.mp4'),
+            duration: const Duration(seconds: 3),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            transition: transition,
+          );
+
+      // Two 3 s clips joined by a 400 ms dissolve: 5.6 s of exported video.
+      final compressed = TransitionTimelineMap.fromClips([
+        clip(
+          'a',
+          transition: const ClipTransition(
+            type: ClipTransitionType.dissolve,
+            duration: Duration(milliseconds: 400),
+          ),
+        ),
+        clip('b'),
+      ]);
+      // A keyframe 3 s after a start at 1 s, at 4 s on the editor timeline,
+      // past the dissolve.
+      final late = mask.copyWith(
+        keyframes: [
+          mask.keyframes.single.copyWith(time: const Duration(seconds: 3)),
+        ],
+      );
+
+      test("counts a built-in effect's keyframes on the exported video", () {
+        final onOutput = videoEffectsOnOutput([
+          builtIn.withShapeMask(late),
+        ], compressed).single;
+
+        expect(onOutput.shapeMask!.keyframes.single.time, ms(2600));
+        expect(onOutput.shapeMask!.center, mask.center);
+      });
+
+      test("counts a custom effect's keyframes on the exported video", () {
+        final onOutput = customVideoEffectsOnOutput([
+          custom.withShapeMask(late).custom!,
+        ], compressed).single;
+
+        expect(onOutput.shapeMask!.keyframes.single.time, ms(2600));
+      });
+
+      test('leaves an effect without a mask without one', () {
+        expect(
+          videoEffectsOnOutput([
+            builtIn.withShapeMask(null),
+          ], compressed).single.shapeMask,
+          isNull,
+        );
       });
     });
   });

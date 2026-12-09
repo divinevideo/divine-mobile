@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:account_state_repository/account_state_repository.dart';
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:creator_sync/creator_sync.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -48,9 +49,11 @@ import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/messages_preference_service.dart';
 import 'package:openvine/services/minor_account_review_status_store.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/notification_preferences_service.dart';
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
+import 'package:openvine/services/series_start_nudge_store.dart';
 import 'package:openvine/services/share_recents_store.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/stats_visibility_preferences.dart';
@@ -138,9 +141,15 @@ class UserDataCleanupService {
   /// many accounts' videos it deleted. Set by the provider layer.
   Future<int> Function(Set<String> keepOwnerPubkeys)? onKeptDmVideoSweep;
 
+  /// Optional callback that deletes the DM push tickets of every account
+  /// except the given pubkeys, and returns how many it deleted. A switch keeps
+  /// an account's tickets for its return; once the device no longer knows the
+  /// account nothing can present or register them. Set by the provider layer.
+  Future<int> Function(Set<String> keepOwnerPubkeys)? onDmPushTicketSweep;
+
   /// Deletes what is kept for accounts this device no longer knows: DM
-  /// conversations, queued retractions, queued view events and received video
-  /// DMs.
+  /// conversations, queued retractions, queued view events, received video
+  /// DMs and DM push tickets.
   ///
   /// A switch or sign-out keeps the departing account's rows for its return
   /// (#10276, #10290, #9772), but an account can later leave the
@@ -150,13 +159,6 @@ class UserDataCleanupService {
   /// written or cannot be decoded, so an unreadable list never counts as "no
   /// accounts". Never throws.
   Future<void> sweepRowsOfUnknownAccounts() async {
-    if (onConversationSweep == null &&
-        onDirectMessageSweep == null &&
-        onQueuedViewSweep == null &&
-        onKeptDmVideoSweep == null &&
-        shareRecents == null) {
-      return;
-    }
     final Set<String> keep;
     try {
       final raw = _prefs.getString(kKnownAccountsKey);
@@ -176,6 +178,7 @@ class UserDataCleanupService {
       );
       return;
     }
+    await _sweepUnknownDmPreferences(keep);
     await _sweepUnknownOwners(
       shareRecents?.sweepUnknown,
       keep,
@@ -185,6 +188,31 @@ class UserDataCleanupService {
     await _sweepUnknownOwners(onDirectMessageSweep, keep, 'kept DM rows');
     await _sweepUnknownOwners(onQueuedViewSweep, keep, 'queued view events');
     await _sweepUnknownOwners(onKeptDmVideoSweep, keep, 'kept video DMs');
+    await _sweepUnknownOwners(onDmPushTicketSweep, keep, 'DM push tickets');
+  }
+
+  /// Removes ticket publication flags and moderation journals outside [keep].
+  Future<void> _sweepUnknownDmPreferences(Set<String> keep) async {
+    final known = {for (final pubkey in keep) pubkey.toLowerCase()};
+    const prefixes = [
+      NotificationPreferencesService.ticketsPublishedPrefix,
+      ContentBlocklistRepository.moderationJournalPrefix,
+    ];
+    for (final key in _prefs.getKeys().toList()) {
+      final prefix = prefixes.where(key.startsWith).firstOrNull;
+      if (prefix == null) continue;
+      if (known.contains(key.substring(prefix.length))) continue;
+      try {
+        await _prefs.remove(key);
+      } on Object catch (e) {
+        Log.warning(
+          'Could not remove a DM preference of an unknown account: '
+          '${e.runtimeType}',
+          name: 'UserDataCleanupService',
+          category: LogCategory.auth,
+        );
+      }
+    }
   }
 
   Future<void> _sweepUnknownOwners(
@@ -328,8 +356,10 @@ class UserDataCleanupService {
   /// families during identity changes because their scope prevents cross-user
   /// leakage. Targeted destructive removal uses each owner's key helper.
   static const List<String> identityChangePrefixes = [
+    ContentBlocklistRepository.moderationJournalPrefix,
     ClassicsWarmup.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
+    SeriesStartNudgeStore.storagePrefix,
     SharedPreferencesAnnouncementStore.storagePrefix,
     FunnelcakeCreatorHighlightsRepository.presentationPrefix,
     FunnelcakeCreatorHighlightsRepository.invitePrefix,
@@ -528,6 +558,7 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(FindPeopleDismissalStore.storageKey(userPubkey));
+    await remove(SeriesStartNudgeStore.storageKey(userPubkey));
     await remove(FollowingCacheRecord.storageKey(userPubkey));
     await remove(followingPrefetchMarkerKey(userPubkey));
     await remove(MinorAccountReviewStatusStore.storageKey(userPubkey));
@@ -551,6 +582,10 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(NotificationRepository.readStateStorageKey(userPubkey));
+    await remove(
+      NotificationPreferencesService.ticketsPublishedStorageKey(userPubkey),
+    );
+    await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
     await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
     await remove(
       AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
@@ -861,6 +896,7 @@ class UserDataCleanupService {
       for (final key in [
         SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
         FindPeopleDismissalStore.storageKey(userPubkey),
+        SeriesStartNudgeStore.storageKey(userPubkey),
         FollowingCacheRecord.storageKey(userPubkey),
         followingPrefetchMarkerKey(userPubkey),
         MinorAccountReviewStatusStore.storageKey(userPubkey),
@@ -900,6 +936,10 @@ class UserDataCleanupService {
         await remove(key);
       }
       await remove(NotificationRepository.readStateStorageKey(userPubkey));
+      await remove(
+        NotificationPreferencesService.ticketsPublishedStorageKey(userPubkey),
+      );
+      await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
       await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
       await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),

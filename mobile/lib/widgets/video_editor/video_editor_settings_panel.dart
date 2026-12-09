@@ -13,10 +13,14 @@ import 'package:openvine/screens/inbox/conversation/widgets/full_reaction_emoji_
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/animation_picker_components.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 
 /// A settings panel in a sub-editor's bottom bar: a row with a button back
 /// to the picker and the [title], over the [children], which scroll on under
 /// the system navigation bar.
+///
+/// Shown through a [VideoEditorSettingsTransition], the row and then each of
+/// the [children] come in one after another.
 class VideoEditorSettingsPanel extends StatelessWidget {
   const VideoEditorSettingsPanel({
     required this.title,
@@ -42,14 +46,25 @@ class VideoEditorSettingsPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        _Header(title: title, onBack: onBack),
+        VideoEditorSettingsEntrance(
+          order: 0,
+          child: _Header(title: title, onBack: onBack),
+        ),
         Expanded(
           child: SingleChildScrollView(
             padding: .fromLTRB(16, 8, 16, 16 + bottomInset),
             child: Column(
               crossAxisAlignment: .stretch,
               spacing: 8,
-              children: children,
+              children: [
+                for (final (index, child) in children.indexed)
+                  VideoEditorSettingsEntrance(
+                    // The card keeps its place among the others by its key.
+                    key: child.key,
+                    order: index + 1,
+                    child: child,
+                  ),
+              ],
             ),
           ),
         ),
@@ -386,7 +401,7 @@ class VideoEditorSettingControl extends StatelessWidget {
       ),
       final EffectChoiceSetting choice => Padding(
         padding: padding,
-        child: _ChoiceControl(
+        child: VideoEditorChoiceControl(
           label: label,
           choices: [
             for (final option in choice.choices)
@@ -411,7 +426,7 @@ class VideoEditorSettingControl extends StatelessWidget {
       ),
       EffectDateFormatSetting() => Padding(
         padding: padding,
-        child: _ChoiceControl(
+        child: VideoEditorChoiceControl(
           label: label,
           choices: [
             for (final layout in DateStampLayout.values)
@@ -590,12 +605,13 @@ class _ColorControl extends StatelessWidget {
 }
 
 /// A labelled row of options, the [selected] one marked.
-class _ChoiceControl extends StatelessWidget {
-  const _ChoiceControl({
+class VideoEditorChoiceControl extends StatelessWidget {
+  const VideoEditorChoiceControl({
     required this.label,
     required this.choices,
     required this.selected,
     required this.onChanged,
+    super.key,
   });
 
   final String label;

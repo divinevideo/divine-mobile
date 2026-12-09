@@ -29,6 +29,7 @@ import 'package:openvine/collab_room/view/widgets/collab_room_cell_guide.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/audio_volume_curve_mapping.dart';
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/extensions/equalizer_settings_mapping.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
@@ -97,7 +98,7 @@ import 'package:openvine/widgets/video_editor/video_editor_widget_layer_loader.d
 import 'package:pro_image_editor/pro_image_editor.dart'
     hide AudioTrack, VideoClip;
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVolumeCurve, VideoSpeedRamp;
+    show AudioVolumeCurve, CustomVideoEffect, LayerShapeMask, VideoSpeedRamp;
 import 'package:sound_service/sound_service.dart' show AudioSourceConfig;
 import 'package:unified_logger/unified_logger.dart';
 
@@ -149,6 +150,23 @@ class VideoEditorCanvas extends StatelessWidget {
           current.lastReverseResult is ClipReverseSuccess) ||
       (!identical(previous.lastStabilizeResult, current.lastStabilizeResult) &&
           current.lastStabilizeResult is ClipStabilizeSuccess);
+
+  /// Whether a clip of [current] moves differently from the same clip in
+  /// [previous], or the clips changed.
+  @visibleForTesting
+  static bool clipMotionChanged(
+    List<DivineVideoClip> previous,
+    List<DivineVideoClip> current,
+  ) {
+    if (previous.length != current.length) return true;
+    for (var i = 0; i < current.length; i++) {
+      if (previous[i].id != current[i].id ||
+          !listEquals(previous[i].keyframes, current[i].keyframes)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   @visibleForTesting
   static bool shouldSyncPlayerForClipStateChange({
@@ -793,11 +811,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Tracks last playback state to detect changes.
   bool _lastIsPlaying = false;
 
-  /// Drives the layer-overlay play time at display refresh rate between the
-  /// native player's coarse reports; each report re-anchors it in
-  /// [_onPlayerStateChanged]. It runs only while playing and never while a
-  /// seek / trim / drag owns the play time. On a short loop it drives the
-  /// timeline position too — see [_onPlayheadTick].
+  /// Steps the layer-overlay play time and the timeline one video frame at a
+  /// time between the native player's coarse reports; each report re-anchors
+  /// it in [_onPlayerStateChanged]. It runs only while playing and never
+  /// while a seek / trim / drag owns the play time — see [_onPlayheadTick].
   late final _playheadInterpolator = PlayheadInterpolator(
     vsync: this,
     onTick: _onPlayheadTick,
@@ -811,29 +828,19 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// than the native player's reports; decided per report in
   /// [_onPlayerStateChanged].
   ///
-  /// The player reports its position about five times a second. On a loop of
-  /// a few frames those reports land at arbitrary points of the loop, and a
-  /// timeline chasing them twitches in place instead of sweeping while the
-  /// time label sticks wherever the reports happen to fall. The ticks carry
-  /// the sweep, so while a short loop plays they feed the bloc at the
-  /// stop-motion clock's cadence and wrap at the loop end (see [isShortLoop]).
+  /// While playing, the ticks carry the playhead: one per video frame, so
+  /// the timeline moves with the picture, and in the frame that already
+  /// redraws the layers. A report pushed into the bloc as well would cost a
+  /// frame of its own, and on a loop of a few frames it would drop the
+  /// playhead onto an arbitrary point of the loop between two ticks.
   bool _ticksDriveTimeline = false;
-
-  /// Last position [_onPlayheadTick] pushed into the bloc, for throttling.
-  Duration _lastTickEmit = Duration.zero;
 
   void _onPlayheadTick(Duration playerPosition) {
     final timelinePosition = _composition.playerToTimeline(playerPosition);
     _setLayerPlayTime(timelinePosition);
-    if (!_ticksDriveTimeline) return;
-    if (!playheadEmitDue(
-      last: _lastTickEmit,
-      next: timelinePosition,
-      interval: VideoEditorConstants.playheadEmitInterval,
-    )) {
+    if (!_ticksDriveTimeline || timelinePosition == _lastReportedPosition) {
       return;
     }
-    _lastTickEmit = timelinePosition;
     _lastReportedPosition = timelinePosition;
     context.read<VideoEditorMainBloc>().add(
       VideoEditorPositionChanged(timelinePosition),
@@ -847,7 +854,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   late final _stopMotionClock = StopMotionPlaybackClock(
     vsync: this,
     totalDuration: () => _stopMotionTotalDuration,
-    emitInterval: VideoEditorConstants.playheadEmitInterval,
     onAdvancingChanged: _setPlayheadAdvancing,
     onPlayTime: _setLayerPlayTime,
     onAudioSync: _syncStopMotionAudioTo,
@@ -1786,10 +1792,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         _pendingSeekPosition == null &&
         reportAccepted;
 
-    // On a short loop the interpolator's ticks drive the timeline and a
-    // report only re-anchors them below: pushed into the bloc as well, it
-    // would drop the playhead onto an arbitrary point of the loop between two
-    // ticks. The same predicate decides whether the timeline glides or jumps.
+    // A short loop wraps the interpolator's ticks at its end, and makes the
+    // timeline jump rather than glide to a position it is given while paused.
     // The native player reports in composite space. A rendered transition can
     // make that loop shorter than the editor timeline, so classify it from the
     // reported player duration and carry the result to the timeline below.
@@ -1808,7 +1812,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         VideoEditorDurationChanged(timelineDuration, isShortLoop: shortLoop),
       );
     }
-    _ticksDriveTimeline = isPlaying && canDrivePlayTime && shortLoop;
+    // While playing, the ticks drive the timeline. A report re-anchors them
+    // below, or stops them while the picture holds still; either way it stays
+    // off the timeline (see [_ticksDriveTimeline]).
+    _ticksDriveTimeline = isPlaying && canDrivePlayTime;
 
     if (canDrivePlayTime &&
         timelinePosition != _lastReportedPosition &&
@@ -1818,7 +1825,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       _setLayerPlayTime(timelinePosition);
     }
 
-    // Smoothly interpolate the layer overlay between the coarse native reports
+    // Step the layer overlay frame by frame between the coarse native reports
     // while playing; re-anchor on every report to correct drift. Stop the
     // moment playback ends or a gesture takes over the play time. It starts
     // with the picture, not with the playing report: a clip with sound holds
@@ -1855,8 +1862,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   }
 
   /// Drives the burned-in layers' play time and publishes the same timeline
-  /// position to the scope so canvas overlays (the CC caption pill) track
-  /// playback at the layer cadence instead of the coarse bloc position.
+  /// position to the scope, so canvas overlays (the CC caption pill) move in
+  /// the same step as the layers.
   void _setLayerPlayTime(Duration timelinePosition) {
     _proVideoController.setPlayTime(timelinePosition);
     _playTimeNotifier?.value = timelinePosition;
@@ -2257,13 +2264,16 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// sharpening last, as in the export (see `customVideoEffectsInRenderOrder`
   /// and `adjustVideoEffectsOf`); while the Adjust editor is open its sliders
   /// stand in for them.
+  ///
+  /// An effect limited to a shape brings it along (see [_frameEffectMaskPieces]).
+  /// Unlike in the export, the effects run through every clip, also past
+  /// where the export stops (see `TransitionTimelineMap.throughAllClips`).
   void _syncFrameEffects() {
     final player = _videoPlayer;
     if (player == null || !mounted) return;
     final state = context.read<VideoEditorEffectsCubit>().state;
-    final timelineMap = TransitionTimelineMap.fromClips(
-      context.read<ClipEditorBloc>().state.clips,
-    );
+    final clips = context.read<ClipEditorBloc>().state.clips;
+    final timelineMap = TransitionTimelineMap.fromClips(clips).throughAllClips;
     final isTuning =
         context.read<VideoEditorMainBloc>().state.openSubEditor ==
         SubEditorType.tune;
@@ -2280,6 +2290,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             : null,
       ),
     ];
+    final soundLevels = context
+        .read<VideoEditorAudioVisualizerCubit>()
+        .state
+        .effectSoundLevels;
     final strikes = flashStrikesOnOutput(
       effects,
       timelineMap,
@@ -2302,7 +2316,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     timelineMap,
                     state.beats,
                     toPlayer: _composition.timelineToPlayer,
+                    fromPlayer: _composition.playerToTimeline,
                     strikes: strikes[effect],
+                    soundLevels: soundLevels,
                   )
                   case final params?)
                 {
@@ -2310,6 +2326,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                   'params': params,
                   'startUs': onPlayer(effect.startTime),
                   'endUs': onPlayer(effect.endTime),
+                  if (_frameEffectMaskPieces(effect, clips) case final pieces?)
+                    'shapeMasks': [
+                      for (final piece in pieces)
+                        {
+                          'fromUs': piece.from.inMicroseconds,
+                          'shapeMask': piece.mask.toMap(),
+                        },
+                    ],
                 },
           ])
           .catchError(
@@ -2319,6 +2343,35 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               category: LogCategory.video,
             ),
           ),
+    );
+  }
+
+  /// The shape [effect] is limited to as the native player draws it, in
+  /// pieces that each hold from `from` on the player's timeline, or `null`
+  /// when it covers the whole frame.
+  ///
+  /// The player draws effects on the file under the playhead, before the
+  /// canvas crops it to the composition's shape and moves it by the clip's
+  /// keyframes, so each clip gets the mask moved into its own frame and back
+  /// by its motion (see [previewEffectMaskPieces]); its keyframes count from
+  /// where the effect starts on the player's timeline.
+  List<({Duration from, LayerShapeMask mask})>? _frameEffectMaskPieces(
+    CustomVideoEffect effect,
+    List<DivineVideoClip> clips,
+  ) {
+    final mask = effect.shapeMask;
+    if (mask == null || clips.isEmpty) return null;
+    final start = effect.startTime ?? Duration.zero;
+    return previewEffectMaskPieces(
+      mask,
+      start: start,
+      end: effect.endTime,
+      playerStart: effect.startTime == null
+          ? Duration.zero
+          : _composition.timelineToPlayer(start),
+      clips: clips,
+      seams: _composition.seamWindows,
+      toPlayer: _composition.timelineToPlayer,
     );
   }
 
@@ -2997,8 +3050,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       category: LogCategory.video,
     );
     final done = ++_doneGeneration;
-    // A stop-motion composition has no native player — its playback is the
-    // widget-driven ticker, whose playing state lives in the bloc. Read before
+    // A stop-motion composition has no native player — its playback is
+    // [_stopMotionClock], whose playing state lives in the bloc. Read before
     // _stopMotionClock.pause() below clears it.
     final wasPlaying = _isStopMotionComposition
         ? context.read<VideoEditorMainBloc>().state.isPlaying
@@ -3067,8 +3120,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     }
     if (!mounted) return;
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
-    // guard below would take as "nothing to resume"); restarting its ticker is
-    // the whole resume, apart from the detached clips.
+    // guard below would take as "nothing to resume"); restarting
+    // [_stopMotionClock] is the whole resume, apart from the detached clips.
     if (_isStopMotionComposition && wasPlaying) {
       _stopMotionClock.play(from: resumePosition);
     }
@@ -3356,6 +3409,46 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                     (effect) => isFlashingCustomVideoEffect(effect.id),
                   ) &&
                   !listEquals(previous.previewEffects, current.previewEffects)),
+          listener: (context, state) => _syncFrameEffects(),
+        ),
+        // An effect that follows the sound needs it read.
+        BlocListener<VideoEditorEffectsCubit, VideoEditorEffectsState>(
+          listenWhen: (previous, current) =>
+              previous.needsSoundLevels != current.needsSoundLevels,
+          listener: (context, state) => context
+              .read<VideoEditorAudioVisualizerCubit>()
+              .setNeededByEffects(isNeeded: state.needsSoundLevels),
+        ),
+        // The Divine effects that follow the sound grow and shrink with it on
+        // the native player.
+        BlocListener<
+          VideoEditorAudioVisualizerCubit,
+          VideoEditorAudioVisualizerState
+        >(
+          listenWhen: (previous, current) =>
+              previous.effectSoundLevels != current.effectSoundLevels &&
+              context
+                  .read<VideoEditorEffectsCubit>()
+                  .state
+                  .previewCustomEffects
+                  .any((effect) => customVideoEffectSoundBand(effect) != null),
+          listener: (context, state) => _syncFrameEffects(),
+        ),
+        // A shape mask is drawn on the clip under the playhead before its
+        // keyframes move it, so it is moved back by them (see
+        // _frameEffectMaskPieces); motion without a transition does not
+        // reload the player, which would hand the effects over again.
+        BlocListener<ClipEditorBloc, ClipEditorState>(
+          listenWhen: (previous, current) =>
+              VideoEditorCanvas.clipMotionChanged(
+                previous.clips,
+                current.clips,
+              ) &&
+              context
+                  .read<VideoEditorEffectsCubit>()
+                  .state
+                  .previewCustomEffects
+                  .any((effect) => effect.shapeMask != null),
           listener: (context, state) => _syncFrameEffects(),
         ),
         // The Adjust editor previews its highlights, shadows, vibrance and
@@ -4257,7 +4350,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
             ),
             paintEditorCallbacks: PaintEditorCallbacks(
               onInit: () {
-                drawBloc.add(const VideoEditorDrawReset());
+                drawBloc.add(
+                  VideoEditorDrawReset(
+                    playhead: scope.playTimeNotifier.value,
+                    timeline: DrawFrameTimeline.fromClips(
+                      context.read<ClipEditorBloc>().state.clips,
+                    ),
+                  ),
+                );
 
                 final paintEditor = scope.paintEditor;
                 final drawState = context.read<VideoEditorDrawBloc>().state;

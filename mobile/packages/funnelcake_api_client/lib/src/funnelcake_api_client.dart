@@ -1370,9 +1370,22 @@ class FunnelcakeApiClient {
           url: uri.toString(),
         );
       }
-      return FollowSuggestionsPage.fromJson(
-        jsonDecode(response.body) as Map<String, dynamic>,
-      );
+      // Any completed response without the current policy is a refusal,
+      // including a body that is not a JSON object.
+      Object? body;
+      try {
+        body = jsonDecode(response.body);
+      } on FormatException {
+        body = null;
+      }
+      if (body is! Map<String, dynamic> || body['policy_version'] != 1) {
+        throw FunnelcakeApiException(
+          message: 'Required people discovery policy unavailable',
+          statusCode: 503,
+          url: uri.toString(),
+        );
+      }
+      return FollowSuggestionsPage.fromJson(body);
     } on TimeoutException {
       throw FunnelcakeTimeoutException(uri.toString());
     } on FunnelcakeException {
@@ -3035,6 +3048,10 @@ class FunnelcakeApiClient {
   /// Most lists one [searchLists] page holds, the server's limit.
   static const maxListSearchLimit = 100;
 
+  /// Most hydrated items one [getListItemDetails] page holds, matching
+  /// Funnelcake's `MAX_LIST_ITEM_DETAILS_BATCH`.
+  static const maxListItemDetailsLimit = 25;
+
   /// Searches public NIP-51 lists by [query] against their title and
   /// description, from the server's list index.
   ///
@@ -3124,6 +3141,113 @@ class FunnelcakeApiClient {
       },
     );
     return _getListPage(uri, action: 'discover lists');
+  }
+
+  /// Fetches hydrated video items for a public NIP-51 list from
+  /// `GET /api/v2/lists/{pubkey}/{d_tag}/items?include=details`.
+  ///
+  /// Throws:
+  /// - [ArgumentError] if [limit] is not between 1 and
+  ///   [maxListItemDetailsLimit].
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if the list coordinates are invalid or parsing
+  ///   fails.
+  /// - [FunnelcakeNotFoundException] if the list does not exist or is hidden.
+  /// - [FunnelcakeApiException] if the request fails with another HTTP error.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  Future<ListItemDetailsResponse> getListItemDetails({
+    required String pubkey,
+    required String dTag,
+    PublicListKind? kind,
+    int limit = maxListItemDetailsLimit,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > maxListItemDetailsLimit) {
+      throw ArgumentError.value(
+        limit,
+        'limit',
+        'Must be between 1 and $maxListItemDetailsLimit',
+      );
+    }
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    final normalizedPubkey = pubkey.trim().toLowerCase();
+    if (!NostrHexUtils.isValidPubkey(normalizedPubkey) ||
+        dTag.trim().isEmpty ||
+        dTag == '.' ||
+        dTag == '..') {
+      throw const FunnelcakeException(
+        'List coordinates require a hex pubkey and a valid d-tag',
+      );
+    }
+
+    final uri =
+        Uri.parse(
+          '$_baseUrl/api/v2/lists/${Uri.encodeComponent(normalizedPubkey)}'
+          '/${Uri.encodeComponent(dTag)}/items',
+        ).replace(
+          queryParameters: _videoQueryParameters({
+            'include': 'details',
+            'limit': limit.toString(),
+            if (kind != null) 'kind': kind.value.toString(),
+            if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+          }),
+        );
+
+    try {
+      final response = await _get(uri);
+      if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'List',
+          url: uri.toString(),
+        );
+      }
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to get list items',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic> || data['data'] is! List) {
+        throw const FormatException('Malformed list items response');
+      }
+      final (:items, :hasMore, :nextCursor) = _unwrapListResponse(data);
+      final normalizedNextCursor = nextCursor != null && nextCursor.isNotEmpty
+          ? nextCursor
+          : null;
+      final videos = <VideoStats>[];
+      for (final item in items) {
+        if (item is! Map<String, dynamic>) continue;
+        try {
+          final stats = VideoStats.fromJson(item);
+          if (stats.id.isNotEmpty && stats.videoUrl.isNotEmpty) {
+            videos.add(stats);
+          }
+        } on FormatException {
+          continue;
+          // Malformed external JSON can fail typed casts on a single row.
+          // ignore: avoid_catching_errors
+        } on TypeError {
+          continue;
+        }
+      }
+      return ListItemDetailsResponse(
+        videos: videos,
+        nextCursor: normalizedNextCursor,
+        hasMore: hasMore ?? normalizedNextCursor != null,
+      );
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to get list items: $e', cause: e);
+    }
   }
 
   /// One page of list cards at [uri]; [action] names the call in errors.

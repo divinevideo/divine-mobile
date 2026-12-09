@@ -101,15 +101,15 @@ enum SettingsSearchItem {
   legalSafetyStandards(SettingsSearchRequirement.always),
   legalDmca(SettingsSearchRequirement.always),
   legalOpenSourceLicenses(SettingsSearchRequirement.always),
-  settingsStorageClearButton(SettingsSearchRequirement.always),
+  settingsStorageFreeUpSpace(SettingsSearchRequirement.always),
+  settingsStorageVideoCacheTitle(SettingsSearchRequirement.always),
   settingsStorageAutoCacheTitle(SettingsSearchRequirement.always),
-  settingsStorageRemoveOrphanedButton(SettingsSearchRequirement.always),
+  settingsStorageFixProblemsTitle(SettingsSearchRequirement.always),
   settingsStorageScanButton(SettingsSearchRequirement.always),
   settingsStorageRepairButton(SettingsSearchRequirement.always),
   verifyTitle(SettingsSearchRequirement.authenticated),
   settingsShareDivine(SettingsSearchRequirement.always),
-  safetySettingsAddCustomLabelerListTitle(SettingsSearchRequirement.always),
-  ;
+  safetySettingsAddCustomLabelerListTitle(SettingsSearchRequirement.always);
 
   const SettingsSearchItem(this.requirement);
   final SettingsSearchRequirement requirement;
@@ -119,10 +119,10 @@ enum SettingsSearchItem {
     settingsShareDivine => l10n.settingsShareDivine,
     safetySettingsAddCustomLabelerListTitle =>
       l10n.safetySettingsAddCustomLabelerListTitle,
-    settingsStorageClearButton => l10n.settingsStorageClearButton,
+    settingsStorageFreeUpSpace => l10n.settingsStorageFreeUpSpace,
+    settingsStorageVideoCacheTitle => l10n.settingsStorageVideoCacheTitle,
     settingsStorageAutoCacheTitle => l10n.settingsStorageAutoCacheTitle,
-    settingsStorageRemoveOrphanedButton =>
-      l10n.settingsStorageRemoveOrphanedButton,
+    settingsStorageFixProblemsTitle => l10n.settingsStorageFixProblemsTitle,
     settingsStorageScanButton => l10n.settingsStorageScanButton,
     settingsStorageRepairButton => l10n.settingsStorageRepairButton,
     settingsAccountTitle => l10n.settingsAccountTitle,
@@ -215,16 +215,16 @@ enum SettingsSearchItem {
     settingsShareDivine => l10n.settingsHelpAboutTitle,
     safetySettingsAddCustomLabelerListTitle =>
       '${l10n.settingsPrivacySafetyTitle} · ${l10n.settingsContentSafetyTitle}',
-    settingsStorageClearButton =>
+    settingsStorageFreeUpSpace ||
+    settingsStorageVideoCacheTitle ||
+    settingsStorageFixProblemsTitle =>
       '${l10n.settingsAppPreferencesTitle} · ${l10n.settingsStorageTitle}',
     settingsStorageAutoCacheTitle =>
-      '${l10n.settingsAppPreferencesTitle} · ${l10n.settingsStorageTitle}',
-    settingsStorageRemoveOrphanedButton =>
-      '${l10n.settingsAppPreferencesTitle} · ${l10n.settingsStorageTitle}',
-    settingsStorageScanButton =>
-      '${l10n.settingsAppPreferencesTitle} · ${l10n.settingsStorageTitle}',
-    settingsStorageRepairButton =>
-      '${l10n.settingsAppPreferencesTitle} · ${l10n.settingsStorageTitle}',
+      '${l10n.settingsAppPreferencesTitle} · ${l10n.settingsStorageTitle} · '
+          '${l10n.settingsStorageVideoCacheTitle}',
+    settingsStorageScanButton || settingsStorageRepairButton =>
+      '${l10n.settingsAppPreferencesTitle} · ${l10n.settingsStorageTitle} · '
+          '${l10n.settingsStorageFixProblemsTitle}',
     settingsAccountTitle => l10n.settingsTitle,
     settingsWhatYouSeeTitle => l10n.settingsTitle,
     settingsCreateShareTitle => l10n.settingsTitle,
@@ -318,21 +318,16 @@ enum SettingsSearchItem {
     safetySettingsAddCustomLabelerListTitle => SafetySettingsRouteData(
       setting: name,
     ).location,
-    settingsStorageClearButton => StorageManagementRouteData(
+    settingsStorageFreeUpSpace ||
+    settingsStorageVideoCacheTitle ||
+    settingsStorageFixProblemsTitle => StorageManagementRouteData(
       setting: name,
     ).location,
-    settingsStorageAutoCacheTitle => StorageManagementRouteData(
+    settingsStorageAutoCacheTitle => StorageVideoCacheRouteData(
       setting: name,
     ).location,
-    settingsStorageRemoveOrphanedButton => StorageManagementRouteData(
-      setting: name,
-    ).location,
-    settingsStorageScanButton => StorageManagementRouteData(
-      setting: name,
-    ).location,
-    settingsStorageRepairButton => StorageManagementRouteData(
-      setting: name,
-    ).location,
+    settingsStorageScanButton || settingsStorageRepairButton =>
+      StorageFixProblemsRouteData(setting: name).location,
     settingsAccountTitle => const SettingsAccountRouteData().location,
     settingsWhatYouSeeTitle => const ViewingSettingsRouteData().location,
     settingsCreateShareTitle => const CreatingSettingsRouteData().location,
@@ -488,6 +483,8 @@ enum SettingsSearchItem {
     title: title(l10n),
     breadcrumb: breadcrumb(l10n),
     keywords: switch (this) {
+      settingsStorageFreeUpSpace => l10n.settingsStorageCacheLegend,
+      settingsStorageVideoCacheTitle ||
       settingsStorageAutoCacheTitle => l10n.settingsStorageMaxVideoCacheLabel,
       appearanceSettingsTitle =>
         '${l10n.settingsSearchAppearanceKeywords} ${l10n.appearanceSettingsSystem} ${l10n.appearanceSettingsLight} ${l10n.appearanceSettingsDark}',

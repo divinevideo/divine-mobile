@@ -610,6 +610,66 @@ void main() {
       });
     });
 
+    group('Series URL Parsing', () {
+      test('parses /series/{pubkey} with a hex creator', () {
+        final result = DeepLinkService.parseDeepLink(
+          'https://divine.video/series/$syntheticTestPubkey',
+        );
+
+        expect(result.type, equals(DeepLinkType.series));
+        expect(result.listPubkey, equals(syntheticTestPubkey));
+        expect(result.listId, isNull);
+      });
+
+      test('normalizes an npub or uppercase hex creator to lowercase hex', () {
+        for (final creator in [
+          syntheticTestNpub,
+          syntheticTestPubkey.toUpperCase(),
+        ]) {
+          final result = DeepLinkService.parseDeepLink(
+            'https://divine.video/series/$creator',
+          );
+
+          expect(result.type, equals(DeepLinkType.series), reason: creator);
+          expect(
+            result.listPubkey,
+            equals(syntheticTestPubkey),
+            reason: creator,
+          );
+        }
+      });
+
+      test('rejects a creator that is not a key', () {
+        final result = DeepLinkService.parseDeepLink(
+          'https://divine.video/series/not-a-pubkey',
+        );
+
+        expect(result.type, equals(DeepLinkType.unknown));
+      });
+
+      test('rejects a bare /series path and extra segments', () {
+        for (final url in [
+          'https://divine.video/series',
+          'https://divine.video/series/$syntheticTestPubkey/extra',
+        ]) {
+          expect(
+            DeepLinkService.parseDeepLink(url).type,
+            equals(DeepLinkType.unknown),
+            reason: url,
+          );
+        }
+      });
+
+      test('parses the authority-less divine:// form', () {
+        final result = DeepLinkService.parseDeepLink(
+          'divine:///series/$syntheticTestPubkey',
+        );
+
+        expect(result.type, equals(DeepLinkType.series));
+        expect(result.listPubkey, equals(syntheticTestPubkey));
+      });
+    });
+
     group('Signer Callback Parsing', () {
       test('parses NIP-46 callback from native signer apps', () {
         final result = DeepLinkService.parseDeepLink(
@@ -774,6 +834,25 @@ void main() {
 
         expect(result.type, equals(DeepLinkType.hashtag));
         expect(result.hashtag, equals('vine'));
+      });
+
+      test('routes an authority-less people list link like its https form', () {
+        final result = DeepLinkService.parseDeepLink(
+          'divine:///people-lists/$syntheticTestPubkey/crew',
+        );
+
+        expect(result.type, equals(DeepLinkType.peopleList));
+        expect(result.listPubkey, equals(syntheticTestPubkey));
+        expect(result.listId, equals('crew'));
+      });
+
+      test('rejects a people list link that names two authors', () {
+        final result = DeepLinkService.parseDeepLink(
+          'divine:///people-lists/crew'
+          '?owner=${testPubkeyFromSeed(1)}&owner=${testPubkeyFromSeed(2)}',
+        );
+
+        expect(result.type, equals(DeepLinkType.unknown));
       });
 
       test('rejects a multi-segment app route outside the allow-list', () {

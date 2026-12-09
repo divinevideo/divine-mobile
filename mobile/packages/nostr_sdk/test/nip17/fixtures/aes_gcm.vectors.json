@@ -1,0 +1,58 @@
+{
+  "vectors": [
+    {
+      "name": "nonce12",
+      "description": "a 12-byte nonce",
+      "key": "dd70c6c36db2912e263789e79331c37ba7bbf91032845d4da5def0cf74eab5a4",
+      "nonce": "be9ba50fa6325f803671563a",
+      "preCounterBlock": "be9ba50fa6325f803671563a00000001",
+      "plaintext": "b2e4ae9adc93c6ee5cb09d6ae3e2ceb4b35be2bf1ca0937cb5f8dc8ed2bdb58dc424f7ef15198a02442bf59d4d3a46195733f06239c49fa05c82c52f3a637dbdafacc110e5c1",
+      "ciphertext": "0a9b01cf073994a2ae01efb33f2b934b974563c8a22289af55848bfa98ca020c4c3e307fe47da39efc8d3909976065fffcdb965e0ddca3e0462d92d6b7611410ebe75a5fee2583c7babb63cf4f3c15d0990626ca1811"
+    },
+    {
+      "name": "nonce16",
+      "description": "a 16-byte nonce",
+      "key": "f47afbce6eaca65cc6b19723cc6a8234ef22773dc7ffee2ba230615c900919d2",
+      "nonce": "bd05b47a84b9a158d7b0a13b7d272b0b",
+      "preCounterBlock": "0dfddff842b1ea0f60caf1ae2a267940",
+      "plaintext": "a8534301dfb1c33af3bb22d7af705e7aeba3205207b53c23c7d146fd2e905ee9a4589d9bb0c881445b79f363d8b652ac82e6b8be46767163894b56fc1590acd2f2e3cf04cdf7",
+      "ciphertext": "81bf1acc5a56664fd6c12ea5fc7d74d0e72bf44cb3815a0f7ae796f8960f344b837620518014d55564648f932c7f14260f93717460c8e446555d132b914fb75fb1b7241fc6f2e7801f8e4b6323b641b13734e2476aea"
+    },
+    {
+      "name": "counterWrapsInsideFile",
+      "description": "a 16-byte nonce whose block counter passes 2^32 at the file's third block",
+      "key": "847d60796a76761a5d97cd53608429ec445532760974278f6ff9a9519932aec2",
+      "nonce": "9679be939db668a366279e7d9c629d20",
+      "preCounterBlock": "cab8951585ea6a2ff11f7415fffffffd",
+      "plaintext": "dd9986b307cec6c412ccd50423252e7d69ead6854d9176a275085bc8688535fbfd53090138b819ff0ed4aeea228649728b037cf0f899d1319d4df886daf8c18c137d67b7b855",
+      "ciphertext": "b2da02eec8d1f603a867fb4b67f2a4aa777cbe1746ee8f19f43e7f164a60286a194dc8be1c88e746803a6e00f01506c5928361e8850bd093c255fe4e512727407b483a3cc53daed778e19d56627180acf51ec9947724"
+    },
+    {
+      "name": "counterWrapsBeforeFirstBlock",
+      "description": "a 16-byte nonce whose block counter passes 2^32 before the file's first block",
+      "key": "39189800cd557ace70811ac2872f7423e9ae3a616c95700018ab0c9fb39f3f0f",
+      "nonce": "68fe96a77d37472a6bd934200348ed4d",
+      "preCounterBlock": "ddf782bf3fa5fc97047521beffffffff",
+      "plaintext": "1bb4f40e5dc65d73671d70d0dae8d433c8e78620d134ee1ce34013c1d476efa3f18270be3afc5dffe907703c806da1e45a897d55e4ca09ad9323c1918291ad71e789c6adb9d7",
+      "ciphertext": "f7dcf507ed9a93278db9664cf9d700f009f76a40a0860195bc3abb5cc0702aa4b717946c92eab6c81f8e324957a4724c014a403f37514fdd6724d152945c137aeb32c3f2dc1ae6e318bc9db2b985f9d596abaa2b30df"
+    },
+    {
+      "name": "emptyFile",
+      "description": "an empty file",
+      "key": "2d27352d52c4d8567a93f640384d9a5a60d62bb086f3944e01b2821e82ba7c51",
+      "nonce": "1404ea564eec2b6a9287e5af0a060e99",
+      "preCounterBlock": "9caefba6a23e7112c490b8b5e4d10f31",
+      "plaintext": "",
+      "ciphertext": "83938b14b6e8f5f68c46eb204b83af17"
+    },
+    {
+      "name": "wholeBlocks",
+      "description": "a file that ends on a block boundary",
+      "key": "d4bb126c725035771611a76389decfc8a7911f20e5d90c5fcd1ce898c01f7b46",
+      "nonce": "e33b91f28403817467e21ed9",
+      "preCounterBlock": "e33b91f28403817467e21ed900000001",
+      "plaintext": "9aa6433219c9417774649a39b1a1517a9fb343aaa7127059cfdc70803116df8d",
+      "ciphertext": "bb260bdce14a52abe6229a83bfb15cec3a1beb7c4c15f9ca83ccab65b2a2eaa2a17e1caa41f0a2f7d219ae0cbf0de8fc"
+    }
+  ]
+}

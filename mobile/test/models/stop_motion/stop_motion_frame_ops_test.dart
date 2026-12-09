@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio, ClipSourceCredit;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
@@ -246,6 +247,29 @@ void main() {
       expect(result[0].duration, hold(2));
       expect(result[0].holdOverridden, isTrue);
       expect(result.sublist(1), frames.sublist(1));
+    });
+
+    test('makes the new still an edit of the photo it was made from', () {
+      final result = StopMotionFrameOps.setFramePath(
+        framesOf([1]),
+        0,
+        'cropped.jpg',
+      );
+
+      expect(result[0].derivedFrom, [
+        const C2paEditSource(path: 'f0.jpg', kind: C2paSourceKind.image),
+      ]);
+    });
+
+    test('keeps the footage a still taken out of a video came from', () {
+      const footage = [C2paEditSource(path: 'take.mp4')];
+      final frames = [
+        framesOf([1])[0].copyWith(derivedFrom: footage),
+      ];
+
+      final result = StopMotionFrameOps.setFramePath(frames, 0, 'turned.jpg');
+
+      expect(result[0].derivedFrom, footage);
     });
 
     test('leaves the other stills alone, duplicates included', () {

@@ -58,6 +58,25 @@
   "videoSeriesChipSemanticLabel": "系列 {seriesName}，第 {episode} 集 / 共 {total} 集",
   "videoSeriesEpisodeBadge": "第 {episode} 集",
   "videoSeriesEpisodeBadgeSemanticLabel": "第 {episode} 集",
+  "seriesStripLabel": "剧集",
+  "seriesStripEpisodeWatched": "第 {episode} 集，已看",
+  "seriesStripEpisodePlaying": "第 {episode} 集，正在播放",
+  "seriesStripEpisodeNotWatched": "第 {episode} 集，还没看",
+  "seriesStripEpisodeNew": "第 {episode} 集，新",
+  "seriesStripEpisodeUnavailable": "第 {episode} 集，无法播放",
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} 集} other{{formatted} 集}}",
+  "seriesSheetSummary": "{episodes} · {author}",
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "seriesSheetSeriesPage": "系列页面",
+  "seriesSheetPlaying": "正在播放",
+  "seriesStripShowAllEpisodes": "显示全部剧集",
+  "seriesStartNudgeMessage": "直接从第 {episode} 集看？",
+  "seriesStartNudgeAction": "从第 {first} 集开始",
+  "seriesStripNotifyNextEpisode": "第 {episode} 集上线时通知我",
+  "seriesShelfTitle": "系列",
+  "seriesShelfSeeAll": "查看全部",
+  "seriesShelfProgress": "已看到第 {episode} 集，共 {total} 集",
+  "seriesShelfEmpty": "还没有系列",
   "videoSeriesNotCreated": "无法创建你的系列。请检查网络连接后重试。",
   "videoSeriesScheduled": "剧集会立即发布，因此这一集不能设置发布时间。请现在发布，或将其从系列中移除。",
   "videoMetadataSeriesLabel": "系列",
@@ -443,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "举报 {displayName}",
+  "profileAwardBadgeDisplayName": "给 {displayName} 颁发徽章",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -989,6 +1009,7 @@
     "description": "Short caption shown beneath the Report icon in the video overlay action column."
   },
   "videoActionReport": "举报视频",
+  "videoActionSave": "保存视频",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },
@@ -2571,6 +2592,8 @@
   "reportDetailsTextOnly": "仅限文字——无法在此附加照片或 GIF。",
   "reportReasonSpam": "垃圾或不受欢迎的内容",
   "reportReasonSpamSubtitle": "不受欢迎或重复的内容",
+  "reportReasonImpersonation": "冒充他人",
+  "reportReasonImpersonationSubtitle": "假装是其他人",
   "reportReasonHarassment": "骚扰、霸凌或威胁",
   "reportReasonHarassmentSubtitle": "有害且不受欢迎的回复或提及",
   "reportReasonViolence": "暴力或极端主义内容",
@@ -2724,7 +2747,6 @@
   "saveOriginalSavingVideo": "正在把原始视频保存到你的相册...",
   "soundTitle": "声音",
   "soundOriginalSound": "原声",
-  "soundVideosUsingThisSound": "使用这个声音的视频",
   "soundSourceVideo": "来源视频",
   "soundNoVideosYet": "还没有视频",
   "soundBeFirstToUse": "做第一个用这个声音的人！",
@@ -4815,6 +4837,11 @@
   "videoRecorderCameraSettingsFocusSection": "对焦",
   "videoRecorderCameraSettingsFocusLockLabel": "锁定对焦",
   "videoRecorderCameraSettingsFocusLockHint": "将对焦保持在当前距离",
+  "videoRecorderCameraSettingsManualFocusLabel": "手动对焦",
+  "videoRecorderCameraSettingsManualFocusHint": "自己调节对焦。拖动时清晰的边缘会显示为红色。",
+  "videoRecorderCameraSettingsFocusDistanceLabel": "距离",
+  "videoRecorderCameraSettingsFocusNear": "近",
+  "videoRecorderCameraSettingsFocusFar": "远",
   "videoRecorderCameraSettingsWhiteBalanceSection": "白平衡",
   "videoRecorderCameraSettingsLightLabel": "光线",
   "videoRecorderWhiteBalanceAuto": "自动",
@@ -4825,6 +4852,9 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "锁定白平衡",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "让每段片段的颜色保持一致",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "仅在自动模式下可用",
+  "videoRecorderCameraSettingsManualWhiteBalanceLabel": "手动白平衡",
+  "videoRecorderCameraSettingsManualWhiteBalanceHint": "自己设置色温和色调。",
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "风格",
   "videoRecorderCameraSettingsSharpenHint": "在编辑器中可见，取景器里看不到",
   "videoRecorderCameraSettingsViewfinderSection": "取景器",
@@ -4832,6 +4862,11 @@
   "videoRecorderCameraSettingsLevelHint": "显示一条线，相机摆正时会变成绿色",
   "videoRecorderCameraSettingsLowLightLabel": "弱光增强",
   "videoRecorderCameraSettingsLowLightHint": "让暗处更亮，但视频在暗处可能会卡顿",
+  "videoRecorderCameraSettingsManualExposureLabel": "手动曝光",
+  "videoRecorderCameraSettingsManualExposureHint": "自己设置 ISO 和快门速度。亮度、弱光增强和自动闪光灯会关闭。",
+  "videoRecorderCameraSettingsIsoLabel": "ISO",
+  "videoRecorderCameraSettingsShutterLabel": "快门速度",
+  "videoRecorderCameraSettingsShutterSemanticValue": "1/{denominator} 秒",
   "videoRecorderCameraSettingsMicrophoneSection": "麦克风",
   "videoRecorderCameraSettingsMicrophoneAutomatic": "自动",
   "videoRecorderCameraSettingsMicrophoneAutomaticHint": "由相机选择麦克风",
@@ -4918,6 +4953,8 @@
   "videoEditorEffectMotionOnly": "只留动态",
   "videoEditorEffectStutter": "抽帧",
   "videoEditorEffectTimeWarp": "时空扭曲",
+  "videoEditorEffectCloneTrail": "分身拖影",
+  "videoEditorEffectTapeRewind": "倒带",
   "videoEditorEffectDatamosh": "数据融化",
   "videoEditorEffectPixelSort": "像素排序",
   "videoEditorEffectFisheye": "鱼眼",
@@ -5011,6 +5048,13 @@
   "videoEditorEffectCategoryLooks": "调色",
   "videoEditorEffectCategoryIntro": "开场",
   "videoEditorEffectCategoryOutro": "结尾",
+  "videoEditorEffectCategoryFavorites": "收藏",
+  "videoEditorEffectCategoryRecent": "最近使用",
+  "videoEditorEffectAddToFavorites": "将{effect}加入收藏",
+  "videoEditorEffectRemoveFromFavorites": "将{effect}移出收藏",
+  "videoEditorEffectAddedToFavorites": "已将{effect}加入收藏",
+  "videoEditorEffectRemovedFromFavorites": "已将{effect}移出收藏",
+  "videoEditorEffectFavoriteFailed": "无法更新收藏，再试一次。",
   "videoEditorEffectShapeFadeColor": "淡化颜色，从黑到白",
   "videoEditorEffectShapeCircleSoftness": "边缘柔和度",
   "videoEditorEffectShapeCinemaBars": "横条数量",
@@ -5044,6 +5088,11 @@
   "videoEditorFilterCategoryVintage": "怀旧",
   "videoEditorFilterCategoryBlackAndWhite": "黑白",
   "videoEditorFilterCategoryTints": "色调",
+  "videoEditorEffectSearchHint": "搜索特效",
+  "videoEditorEffectSearchNoResults": "未找到特效。试试其他词语。",
+  "videoEditorFilterSearchHint": "搜索滤镜",
+  "videoEditorFilterSearchNoResults": "未找到滤镜。试试其他词语。",
+  "videoEditorPickerSearchClose": "关闭搜索",
   "videoEditorFilterSettingsOpen": "滤镜设置",
   "videoEditorFilterLightTitle": "光线",
   "videoEditorFilterLightReset": "重置光线",
@@ -5069,6 +5118,14 @@
   "videoEditorEffectsOnBeatFinding": "正在识别节拍…",
   "videoEditorEffectsOnBeatNoBeat": "这段声音没有稳定的节拍",
   "videoEditorEffectsOnBeatNoSound": "添加音乐或打开某个片段的声音",
+  "videoEditorEffectsFollowSound": "随声音变化",
+  "videoEditorEffectsFollowSoundOff": "关闭",
+  "videoEditorEffectsFollowSoundWhole": "全部",
+  "videoEditorEffectsFollowSoundBass": "低音",
+  "videoEditorEffectsFollowSoundMids": "中音",
+  "videoEditorEffectsFollowSoundHighs": "高音",
+  "videoEditorEffectsFollowSoundListening": "正在分析声音…",
+  "videoEditorEffectsFollowSoundFailed": "无法读取声音，效果将保持不变",
   "videoEditorEffectSettingsOpen": "效果设置",
   "videoEditorEffectSettingsTitle": "设置：{effect}",
   "videoEditorEffectSeconds": "{seconds} 秒",
@@ -5240,6 +5297,12 @@
   "videoEditorTitleStylesButtonSemanticLabel": "此文字可用的已保存样式",
   "videoEditorTitleSavedStylesEmpty": "还没有保存任何样式。把文字调成你喜欢的样子，保存到这里，下个视频就能直接复用。",
   "videoEditorTitleSavedStyleDeleteConfirmMessage": "已经使用此样式的文字会保持原样。",
+  "videoEditorEffectStylesButtonSemanticLabel": "已保存的特效样式",
+  "videoEditorEffectStylesSaveCurrent": "保存此视频的特效",
+  "videoEditorEffectStylesApplyReplaces": "应用样式会替换此视频的特效。点撤销即可恢复。",
+  "videoEditorEffectStylesNothingToSave": "先给这个视频加一个特效，再在这里保存这个样式。",
+  "videoEditorEffectStylesEmpty": "还没有保存任何样式。把你的特效组合保存到这里，下个视频一点就能用上同样的效果。",
+  "videoEditorEffectStyleDeleteConfirmMessage": "已经使用此样式的视频会保留它们的特效。",
   "videoEditorCaptionsPresetClassic": "经典",
   "videoEditorCaptionsPresetKaraoke": "卡拉OK",
   "videoEditorCaptionsPresetPop": "波普",
@@ -6274,6 +6337,19 @@
   "videoEditorHueSemanticLabel": "色相",
   "videoEditorLevelSemanticLabel": "层级",
   "videoEditorBrushSizeSemanticLabel": "画笔大小",
+  "videoEditorDrawFrameSettingsSemanticLabel": "动画设置",
+  "videoEditorDrawFrameSettingsTitle": "动画",
+  "videoEditorDrawFrameModeLabel": "逐帧涂鸦",
+  "videoEditorDrawFrameModeDescription": "每幅涂鸦只显示片刻，随后由下一幅接替，就像翻页书一样。",
+  "videoEditorDrawFrameLengthLabel": "帧长",
+  "videoEditorDrawFrameLengthToEnd": "直到结尾",
+  "videoEditorDrawOnionSkinLabel": "显示前几帧",
+  "videoEditorDrawOnionSkinOff": "关闭",
+  "videoEditorDrawOptionSemanticLabel": "{setting}：{value}",
+  "videoEditorDrawFrameIndicator": "第 {current}/{total} 帧",
+  "videoEditorDrawFrameIndicatorSemanticLabel": "第 {current} 帧，共 {total} 帧",
+  "videoEditorDrawPreviousFrameSemanticLabel": "上一帧",
+  "videoEditorDrawNextFrameSemanticLabel": "下一帧",
   "videoMetadataClosePostDetailsSemanticLabel": "关闭帖子详情",
   "videoMetadataDismissHelpDialogSemanticLabel": "关闭帮助对话框",
   "videoMetadataGotItButton": "懂了！",
@@ -6295,6 +6371,9 @@
   "videoMetadataSelectContentWarningsSemanticLabel": "选择内容警告",
   "videoMetadataContentWarningSelectAllThatApply": "选择所有适用项",
   "videoMetadataContentWarningRequiredByEffect": "保持开启：你的视频含有闪烁效果",
+  "videoMetadataContentWarningRequiredByFlashing": "保持开启：你的视频闪烁很快",
+  "videoMetadataFlashingNoticeTitle": "我们已添加闪烁灯光警告",
+  "videoMetadataFlashingNoticeMessage": "你的视频闪烁速度较快，可能会影响对闪烁光线敏感的人。",
   "videoMetadataAudioReuseSubtitle": "让其他人保存并二次使用这个视频的音频。",
   "videoMetadataVideoReuseTitle": "允许他人使用此视频",
   "videoMetadataVideoReuseSubtitle": "他们可以把它加入自己的片段库并发布，同时会注明你。",
@@ -6444,6 +6523,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "至少选一个人。",
   "badgeAwardSubmitAction": "{count, plural, =0{颁发徽章} other{颁发给 {count} 人}}",
+  "badgeAwardToProfileAction": "颁发",
+  "badgeAwardToProfileAwarded": "已颁发",
+  "badgeAwardToProfileSuccess": "徽章已颁发",
   "profileBadgeAwardedBy": "颁发者",
   "profileBadgeRecipients": "获得者",
   "profileBadgeMoreRecipients": "还有 {count} 人",
@@ -7024,67 +7106,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "存储",
+  "settingsStorageUsedByDivine": "Divine 已使用",
+  "settingsStorageCacheLegend": "缓存",
+  "settingsStorageOtherLegend": "其他应用和系统",
+  "settingsStorageFreeLegend": "可用空间",
+  "settingsStorageFreeUpSpace": "释放空间",
+  "settingsStorageFreeUpButton": "释放 {size}",
+  "settingsStorageFreeUpHint": "你的片段和草稿会保留。",
+  "settingsStorageFreeUpConfirmTitle": "释放 {size}？",
+  "settingsStorageFreeUpConfirmMessage": "这会删除缓存的视频、缩略图，以及不再被任何片段或草稿使用的文件。你的片段和草稿会保留。",
+  "settingsStorageFreeUpConfirmAction": "释放",
+  "settingsStorageFreedUp": "已释放 {size}",
+  "settingsStorageVideoCacheTitle": "视频缓存",
+  "settingsStorageVideoCacheDescription": "你看过的视频会保存一段时间，下次可以立即播放。",
+  "settingsStorageVideoCacheAutomatic": "自动，最多 {size}",
+  "settingsStorageVideoCacheFixed": "最多 {size}",
+  "settingsStorageFixProblemsTitle": "解决问题",
+  "settingsStorageFixProblemsSubtitle": "检查片段或重置应用数据",
+  "settingsStorageBrokenClipsTitle": "{count} 个片段无法播放",
+  "settingsStorageBrokenClipsSubtitle": "视频文件丢失。点按即可移除。",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} 条录像不在你的片段库中",
+  "settingsStorageUnclaimedRecordingsSubtitle": "已用 {size}。点按即可删除。",
+  "settingsStorageRemoveRecordingsConfirmTitle": "删除 {count} 条录像？",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{没有片段或草稿在用这条录像，但它仍是你的视频。删除后可腾出 {size}。此操作无法撤销。} other{没有片段或草稿在用这些录像，但它们仍是你的视频。删除后可腾出 {size}。此操作无法撤销。}}",
+  "settingsStorageRecordingsRemoved": "录像已删除",
+  "settingsStorageChecking": "正在检查…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "缓存的媒体",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "缓存的信息流视频、缩略图和临时渲染文件。清除它们很安全——需要时会重新下载或生成。",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "正在计算…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "已用 {size}",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "清除缓存",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "清除缓存的媒体？",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "这能释放 {size}。你的片段库不受影响。",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "清除",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "缓存已清除",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "你的片段和草稿",
-  "settingsStorageContentDescription": "你制作的录像、草稿和声音。清除缓存从不会动它们——想在这里腾出空间，就从片段库里删除片段。",
-  "settingsStorageNoOrphanedFiles": "没有残留文件",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} 个残留文件，{size}} other{{count} 个残留文件，{size}}}",
-  "settingsStorageRemoveOrphanedButton": "移除残留文件",
-  "settingsStorageRemoveOrphanedConfirmTitle": "移除残留文件？",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{这会删除 {count} 个已不被任何片段、草稿或上传使用的文件，释放 {size}。无法撤销。} other{这会删除 {count} 个已不被任何片段、草稿或上传使用的文件，释放 {size}。无法撤销。}}",
-  "settingsStorageOrphanedFilesRemoved": "残留文件已移除",
-  "settingsStorageLibrarySectionTitle": "片段库",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "检查视频文件丢失的损坏片段。",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7096,19 +7150,6 @@
   "settingsStorageLibraryHealthy": "没有发现损坏片段",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "发现损坏片段：{count} 个",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "移除损坏片段",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "损坏片段已移除",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7136,7 +7177,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "修复安装",
   "settingsStorageRepairDescription": "如果应用总是崩溃或行为异常，重置本地数据通常能解决。你的片段和草稿会保留。",
   "settingsStorageRepairButton": "重置应用数据",
   "settingsStorageRepairConfirmTitle": "要重置应用数据吗？",
@@ -8199,5 +8239,50 @@
   "findPeopleContinueWatching": "继续观看",
   "settingsSearchHint": "搜索设置",
   "settingsSearchNoResults": "未找到设置。试试其他词语。",
-  "settingsSearchAppearanceKeywords": "主题 深色模式 浅色模式 颜色"
+  "settingsSearchAppearanceKeywords": "主题 深色模式 浅色模式 颜色",
+  "libraryBackupTitle": "素材库备份",
+  "settingsStorageBackupDescription": "把你的片段和草稿转移到另一台设备，内容凭证也会一起带过去。",
+  "settingsStorageBackupButton": "备份或恢复",
+  "libraryBackupIntro": "把你的片段和草稿保存到一个文件里，然后在另一台设备上恢复。内容凭证会保留在你的片段上。",
+  "libraryBackupEncryptionNote": "文件已加密，只有你的账号能打开。",
+  "libraryBackupBackUpButton": "备份素材库",
+  "libraryBackupRestoreButton": "从备份恢复",
+  "libraryBackupPreparing": "正在准备你的素材库…",
+  "libraryBackupWriting": "正在保存备份…",
+  "libraryBackupReading": "正在打开备份…",
+  "libraryBackupRestoring": "正在恢复素材库…",
+  "libraryBackupProgress": "{done} / {total}",
+  "libraryBackupKeepOpen": "完成前请保持 Divine 打开。",
+  "libraryBackupSavedTitle": "备份已保存",
+  "libraryBackupRestoredTitle": "素材库已恢复",
+  "libraryBackupSizeLabel": "大小",
+  "libraryBackupLeftOutTitle": "部分片段不会备份",
+  "libraryBackupLeftOutIntro": "备份只包含带内容凭证的片段，以及所有片段都带凭证的草稿，这样恢复的一切仍能证明是用 Divine 拍摄的。以下内容无法加入：",
+  "libraryBackupLeftOutLabel": "未包含的片段",
+  "libraryBackupBackUpRestButton": "备份其余内容",
+  "libraryBackupNothingLeft": "目前还没有可以加入备份的内容。",
+  "libraryBackupLeftOutMissingFootage": "它的视频文件已不在这台设备上。",
+  "libraryBackupLeftOutSigningUnavailable": "暂时无法添加内容凭证，可能是因为你处于离线状态。稍后再备份一次即可加入。",
+  "libraryBackupLeftOutSigningUnsupported": "此版本的 Divine 无法添加内容凭证。",
+  "libraryBackupLeftOutStopMotion": "定格动画片段由照片组成，照片无法附带内容凭证。",
+  "libraryBackupLeftOutNoProof": "它没有内容凭证，Divine 也无法事后添加。",
+  "libraryBackupLeftOutNotVerified": "它的内容凭证无法确认是用 Divine 拍摄的。",
+  "libraryBackupLeftOutDraftsLabel": "未包含的草稿",
+  "libraryBackupLeftOutDraftMissingFootage": "它的一个片段已不在这台设备上。",
+  "libraryBackupLeftOutDraftSigningUnavailable": "暂时无法为它的一个片段添加内容凭证，可能是因为你处于离线状态。稍后再备份一次即可加入。",
+  "libraryBackupLeftOutDraftNoProof": "它的一个片段没有内容凭证，Divine 也无法事后添加。",
+  "libraryBackupLeftOutDraftNotVerified": "它的一个片段的内容凭证无法确认是用 Divine 拍摄的。",
+  "libraryBackupAlreadyHereLabel": "已在这台设备上",
+  "libraryBackupUnreadableLabel": "已跳过（无法读取）",
+  "libraryBackupUnprovenLabel": "已跳过（没有有效的内容凭证）",
+  "libraryBackupDoneButton": "完成",
+  "libraryBackupUnavailable": "你的账号还没准备好，请稍后再试。",
+  "libraryBackupNothingToBackUp": "还没有可以备份的内容。",
+  "libraryBackupSignerFailed": "无法访问你账号的密钥。请检查网络连接后再试。",
+  "libraryBackupCheckUnavailable": "无法检查内容凭证。请连接网络后再试。",
+  "libraryBackupWrongAccount": "这个备份属于另一个账号。请用那个账号登录后再恢复。",
+  "libraryBackupNotABackup": "这个文件不是 Divine 备份。",
+  "libraryBackupNewerVersion": "这个备份来自更新版本的 Divine。请更新应用后再试。",
+  "libraryBackupDamaged": "这个备份已损坏，没有恢复任何内容。",
+  "libraryBackupStorageFailed": "无法读取或写入文件。请确认存储空间足够后再试。"
 }

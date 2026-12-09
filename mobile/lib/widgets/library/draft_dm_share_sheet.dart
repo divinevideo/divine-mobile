@@ -139,6 +139,9 @@ Future<String?> confirmDraftDmShare(
           senderPubkey: senderPubkey,
           recipientPubkey: recipientPubkey,
           loadDraft: loadDraft,
+          signDraft: (draft) => ref
+              .read(draftTransferServiceProvider)
+              .signForTransfer(draft, senderPubkey: senderPubkey),
           exportDraft: (draft) {
             final transfer = ref.read(draftTransferServiceProvider);
             return getTemporaryDirectory().then(

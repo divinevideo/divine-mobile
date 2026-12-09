@@ -198,6 +198,46 @@ void main() {
     });
   });
 
+  group('VideoEditorCanvas.clipMotionChanged', () {
+    test('sees a clip whose keyframes changed', () {
+      final clip = _createClip(id: 'a');
+
+      expect(
+        VideoEditorCanvas.clipMotionChanged(
+          [clip],
+          [
+            clip.copyWith(
+              keyframes: const [
+                SegmentKeyframe(time: Duration(seconds: 1), scale: 2),
+              ],
+            ),
+          ],
+        ),
+        isTrue,
+      );
+    });
+
+    test('ignores clips that move as they did', () {
+      final clip = _createClip(id: 'a');
+
+      expect(
+        VideoEditorCanvas.clipMotionChanged(
+          [clip],
+          [clip.copyWith(thumbnailPath: '/tmp/poster.jpg')],
+        ),
+        isFalse,
+      );
+    });
+
+    test('sees clips added, removed or reordered', () {
+      final a = _createClip(id: 'a');
+      final b = _createClip(id: 'b');
+
+      expect(VideoEditorCanvas.clipMotionChanged([a], [a, b]), isTrue);
+      expect(VideoEditorCanvas.clipMotionChanged([a, b], [b, a]), isTrue);
+    });
+  });
+
   group('VideoEditorCanvas.shouldSyncPlayerForClipStateChange', () {
     test('skips split render intermediate clip updates', () {
       final source = _createClip(id: 'source');

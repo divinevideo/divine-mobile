@@ -357,6 +357,23 @@ void main() {
       expect(entry.stackTrace, isNot(contains('nsec1')));
     });
 
+    test('stores a logged rumor and error without their push ticket', () {
+      final ticket = '9f' * 32;
+      final rumorJson =
+          '{"kind":14,"tags":[["p","$hex"],["dm_push_ticket","$ticket"]]}';
+
+      Log.error(
+        'could not persist $rumorJson',
+        name: 'Test',
+        error: StateError('parameters: [[\\"dm_push_ticket\\",\\"$ticket\\"]]'),
+      );
+
+      final entry = LogCaptureService().getRecentLogs().last;
+      expect(entry.message, contains(hex));
+      expect(entry.message, isNot(contains(ticket)));
+      expect(entry.error, isNot(contains(ticket)));
+    });
+
     test('stores public ids whole', () {
       Log.info('author $npub ($hex)', name: 'Test');
 

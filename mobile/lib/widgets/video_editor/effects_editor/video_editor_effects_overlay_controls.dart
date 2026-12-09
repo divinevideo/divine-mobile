@@ -1,12 +1,13 @@
 // ABOUTME: Overlay controls of the video effects editor: close/done toolbar,
-// ABOUTME: intensity slider, the button to the effect's settings and the
-// ABOUTME: play/pause tap area.
+// ABOUTME: intensity slider, the buttons to the effect's settings, to star it
+// ABOUTME: and to the saved effect styles, and the play/pause tap area.
 
 import 'dart:math';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
@@ -14,11 +15,17 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/exclusive_effect_snack_bar.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart'
+    show videoEffectLabel;
+import 'package:openvine/widgets/video_editor/effects_editor/video_editor_saved_effect_styles_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectPreview;
+import 'package:unified_logger/unified_logger.dart';
 
 /// What the cards over the preview leave free on the right for the intensity
 /// slider.
@@ -29,7 +36,10 @@ const double _sliderClearance = 72;
 /// Shows a vertical intensity slider on the right while an effect is picked,
 /// with a button below it that shows the effect's settings in the bar under
 /// the preview when it has any (see [VideoEditorEffectsState.hasSettings]),
-/// and says so when this device cannot preview effects at all.
+/// and a star on the left that adds it to the favourites the effects picker
+/// leads with, or takes it out of them. While no effect is picked, the button
+/// on the left opens the saved effect styles instead. Says so when this device
+/// cannot preview effects at all.
 class VideoEditorEffectsOverlayControls extends StatelessWidget {
   const VideoEditorEffectsOverlayControls({super.key});
 
@@ -117,9 +127,11 @@ class VideoEditorEffectsOverlayControls extends StatelessWidget {
 ///
 /// The intensity slider is centred on the right in the space above the bar
 /// under the preview, and the button to the picked effect's settings sits on
-/// the right just above the bottom bar, the sheet it opens them in. The
-/// notice that the preview cannot show effects lies over the preview at the
-/// top, which shows no effects on such a device anyway.
+/// the right just above the bottom bar, the sheet it opens them in; the star
+/// sits across from it on the left, where it keeps its place whether the
+/// effect has settings or not. The notice that the preview cannot show
+/// effects lies over the preview at the top, which shows no effects on such a
+/// device anyway.
 class _ControlsLayout extends StatelessWidget {
   const _ControlsLayout({required this.slider});
 
@@ -153,6 +165,11 @@ class _ControlsLayout extends StatelessWidget {
               right: 0,
               bottom: _gap,
               child: _SettingsButton(),
+            ),
+            const Positioned(
+              left: 16,
+              bottom: _gap,
+              child: _LeftButton(),
             ),
           ],
         );
@@ -189,6 +206,89 @@ class _SettingsButton extends StatelessWidget {
             context.read<VideoEditorEffectsCubit>().setSettingsOpen(
               open: !isOpen,
             ),
+      ),
+    );
+  }
+}
+
+/// The button on the left above the bottom bar: the picked effect's star, or,
+/// while no effect is picked, the saved effect styles.
+class _LeftButton extends StatelessWidget {
+  const _LeftButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final hasEffect = context.select(
+      (VideoEditorEffectsCubit c) => c.state.selectedType != null,
+    );
+    return hasEffect ? const _FavoriteButton() : const _StylesButton();
+  }
+}
+
+/// Opens the saved effect styles: saves the video's effects as one, or puts
+/// one on the video in place of all its effects, as one undo step, and closes
+/// the editor.
+class _StylesButton extends StatelessWidget {
+  const _StylesButton();
+
+  Future<void> _open(BuildContext context) async {
+    final cubit = context.read<VideoEditorEffectsCubit>();
+    final mainBloc = context.read<VideoEditorMainBloc>();
+    final scope = VideoEditorScope.of(context);
+    final style = await showSavedEffectStylesSheet(
+      context,
+      currentStyle: cubit.state.appliedStyle,
+    );
+    // The editor can be closed, or torn down, while the sheet is open; a style
+    // picked then would land on nothing.
+    if (style == null || !context.mounted || !cubit.state.isEditing) return;
+    final effects = cubit.applyStyle(style);
+    scope.editor?.setVideoEffectEntries(effects);
+    mainBloc.add(const VideoEditorMainSubEditorClosed());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.videoEditorEffectStylesButtonSemanticLabel;
+    return DivineIconButton(
+      icon: .bookmarkSimple,
+      type: .secondary,
+      size: .small,
+      tooltip: label,
+      semanticLabel: label,
+      onPressed: () => _open(context),
+    );
+  }
+}
+
+/// Stars the picked effect, so the effects picker shows it under Favorites,
+/// or takes it out of the favourites, with the feedback of
+/// [toggleFavoriteEffect]; only while an effect is picked.
+class _FavoriteButton extends StatelessWidget {
+  const _FavoriteButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final type = context.select(
+      (VideoEditorEffectsCubit c) => c.state.selectedType,
+    );
+    if (type == null) return const SizedBox.shrink();
+    final isFavorite = context.select(
+      (EffectShortcutsCubit c) => c.state.isFavorite(type),
+    );
+    final name = videoEffectLabel(context, type);
+    final label = isFavorite
+        ? context.l10n.videoEditorEffectRemoveFromFavorites(name)
+        : context.l10n.videoEditorEffectAddToFavorites(name);
+    return FavoritePop(
+      isFavorite: isFavorite,
+      child: DivineIconButton(
+        icon: isFavorite ? .starFill : .star,
+        type: isFavorite ? .primary : .secondary,
+        size: .small,
+        tooltip: label,
+        semanticLabel: label,
+        onPressed: () => toggleFavoriteEffect(context, type, label: name),
       ),
     );
   }
@@ -265,6 +365,14 @@ class _TopBarContent extends StatelessWidget {
         onDone: () {
           final result = cubit.confirm();
           scope.editor?.setVideoEffectEntries(result.effects);
+          if (result.used case final used?) {
+            runDetached(
+              context.read<EffectShortcutsCubit>().recordUse(used),
+              'record the effect used last',
+              logName: 'VideoEditorEffectsOverlayControls',
+              category: LogCategory.video,
+            );
+          }
           if (result.replaced case final group?) {
             showExclusiveEffectReplacedSnackBar(context, group);
           }

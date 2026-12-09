@@ -568,6 +568,115 @@ void main() {
         );
       });
 
+      test('encodeReserved edits a tags when addresses are given', () {
+        const seriesA = '30005:$memberPubkeyA:one';
+        const seriesB = '30005:$memberPubkeyB:two';
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyA],
+          addresses: const [seriesB],
+          sourceTags: const [
+            ['d', 'notify'],
+            ['p', memberPubkeyA],
+            ['a', seriesA, 'wss://relay.example'],
+            ['a', ''],
+          ],
+          sourceContent: '',
+        );
+
+        expect(payload.tags, const [
+          ['d', 'notify'],
+          ['p', memberPubkeyA],
+          ['a', ''],
+          ['a', seriesB],
+        ]);
+      });
+
+      test('encodeReserved keeps every a tag when addresses are null', () {
+        const series = '30005:$memberPubkeyA:one';
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyB],
+          sourceTags: const [
+            ['d', 'notify'],
+            ['p', memberPubkeyA],
+            ['a', series],
+          ],
+          sourceContent: '',
+        );
+
+        expect(payload.tags, const [
+          ['d', 'notify'],
+          ['a', series],
+          ['p', memberPubkeyB],
+        ]);
+      });
+
+      test('encodeReserved writes addresses on a new list', () {
+        const series = '30005:$memberPubkeyA:one';
+        final payload = Nip51PeopleListCodec.encodeReserved(
+          dTag: Nip51PeopleListCodec.notifyDTag,
+          title: 'Notify',
+          pubkeys: const [memberPubkeyB],
+          addresses: const [series, series, ''],
+        );
+
+        expect(payload.tags, const [
+          ['d', 'notify'],
+          ['title', 'Notify'],
+          ['p', memberPubkeyB],
+          ['a', series],
+        ]);
+      });
+
+      test('decodeReservedAddresses reads a tags of the notify list only', () {
+        const series = '30005:$memberPubkeyA:one';
+        Event list(String dTag) => Event(
+          ownerPubkey,
+          30000,
+          [
+            ['d', dTag],
+            ['p', memberPubkeyA],
+            const ['a', series],
+            const ['a', series],
+          ],
+          '',
+          createdAt: 1710000000,
+        );
+
+        expect(
+          Nip51PeopleListCodec.decodeReservedAddresses(
+            list('notify'),
+            dTag: 'notify',
+          ),
+          equals([series]),
+        );
+        expect(
+          Nip51PeopleListCodec.decodeReservedAddresses(
+            list('block'),
+            dTag: 'notify',
+          ),
+          isNull,
+        );
+        expect(
+          Nip51PeopleListCodec.decodeReservedAddresses(
+            Event(
+              ownerPubkey,
+              30001,
+              const [
+                ['d', 'notify'],
+              ],
+              '',
+              createdAt: 1710000000,
+            ),
+            dTag: 'notify',
+          ),
+          isNull,
+        );
+      });
+
       test('encodeReserved round-trips through decodeReservedMembers', () {
         final payload = Nip51PeopleListCodec.encodeReserved(
           dTag: Nip51PeopleListCodec.notifyDTag,

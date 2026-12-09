@@ -669,7 +669,7 @@ void _showProfileBadgeSheet(BuildContext context, ProfileBadgeViewData badge) {
   );
 }
 
-class _ProfileBadgeDetailsSheet extends StatelessWidget {
+class _ProfileBadgeDetailsSheet extends ConsumerWidget {
   const _ProfileBadgeDetailsSheet({required this.badge});
 
   static const _maxVisibleRecipients = 12;
@@ -677,9 +677,16 @@ class _ProfileBadgeDetailsSheet extends StatelessWidget {
   final ProfileBadgeViewData badge;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(blocklistVersionProvider);
+    final blocklist = ref.watch(contentBlocklistRepositoryProvider);
     final issuerPubkey = badge.issuerPubkey;
-    final recipients = badge.uniqueRecipientPubkeys;
+    // Award `p` tags arrive raw. Filter, dedupe, render and link one
+    // canonical hex key, so no spelling of a hidden account gets a row.
+    final recipients = {
+      for (final tag in badge.uniqueRecipientPubkeys)
+        if (NostrKeyUtils.isValidKey(tag)) tag.toLowerCase(),
+    }.where((pubkey) => !blocklist.shouldFilterFromFeeds(pubkey)).toList();
     final visibleRecipients = recipients.take(_maxVisibleRecipients).toList();
     final hiddenRecipientCount = recipients.length - visibleRecipients.length;
     final description = badge.description?.trim();
@@ -727,7 +734,9 @@ class _ProfileBadgeDetailsSheet extends StatelessWidget {
                   ),
                 ],
               ),
-              if (issuerPubkey != null && issuerPubkey.isNotEmpty) ...[
+              if (issuerPubkey != null &&
+                  issuerPubkey.isNotEmpty &&
+                  !blocklist.shouldFilterFromFeeds(issuerPubkey)) ...[
                 const SizedBox(height: 24),
                 _ProfileBadgeSheetSectionTitle(l10n.profileBadgeAwardedBy),
                 UserProfileTile(

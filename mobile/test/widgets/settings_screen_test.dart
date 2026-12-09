@@ -461,7 +461,7 @@ void main() {
       await tester.pumpAndSettle();
       final scrollable = find
           .descendant(
-            of: find.byType(ListView),
+            of: find.byType(CustomScrollView),
             matching: find.byType(Scrollable),
           )
           .first;
@@ -498,7 +498,7 @@ void main() {
 
       final scrollable = find
           .descendant(
-            of: find.byType(ListView),
+            of: find.byType(CustomScrollView),
             matching: find.byType(Scrollable),
           )
           .first;
@@ -1033,7 +1033,7 @@ void main() {
           200,
           scrollable: find
               .descendant(
-                of: find.byType(ListView),
+                of: find.byType(CustomScrollView),
                 matching: find.byType(Scrollable),
               )
               .first,
@@ -1375,7 +1375,7 @@ void main() {
 
         final scrollable = find
             .descendant(
-              of: find.byType(ListView),
+              of: find.byType(CustomScrollView),
               matching: find.byType(Scrollable),
             )
             .first;
@@ -1409,7 +1409,7 @@ void main() {
 
         final scrollable = find
             .descendant(
-              of: find.byType(ListView),
+              of: find.byType(CustomScrollView),
               matching: find.byType(Scrollable),
             )
             .first;
@@ -1443,7 +1443,7 @@ void main() {
 
         final scrollable = find
             .descendant(
-              of: find.byType(ListView),
+              of: find.byType(CustomScrollView),
               matching: find.byType(Scrollable),
             )
             .first;
@@ -1482,7 +1482,7 @@ void main() {
 
         final scrollable = find
             .descendant(
-              of: find.byType(ListView),
+              of: find.byType(CustomScrollView),
               matching: find.byType(Scrollable),
             )
             .first;
@@ -1517,7 +1517,7 @@ void main() {
 
         final scrollable = find
             .descendant(
-              of: find.byType(ListView),
+              of: find.byType(CustomScrollView),
               matching: find.byType(Scrollable),
             )
             .first;

@@ -70,6 +70,7 @@ class VideoPublishService {
     this.languagePreferenceService,
     this.mentionResolutionService,
     this.rerenderDraft,
+    this.checkFlashes,
     this.scheduledPostsRepository,
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
@@ -133,6 +134,11 @@ class VideoPublishService {
   /// renderer, legacy drafts fail closed rather than uploading source clips.
   final Future<DivineVideoDraft> Function(DivineVideoDraft draft)?
   rerenderDraft;
+
+  /// Measures whether the final render flashes beyond WCAG 2.3.1 when the
+  /// editor has not, so a flashing video gets its warning; see
+  /// `FlashCheckService.measureDraft`. Must not throw.
+  final Future<DivineVideoDraft> Function(DivineVideoDraft draft)? checkFlashes;
 
   /// Reports the publish phase breakdown to Firebase Performance. Optional so
   /// unit tests get the no-op monitor and never reach Firebase.
@@ -299,6 +305,16 @@ class VideoPublishService {
           category: .video,
         );
         return PublishError(refused);
+      }
+
+      if (checkFlashes case final check?) {
+        // Like a render, it can outlive an account switch.
+        final checkPubkey = authService.currentPublicKeyHex;
+        draft = await check(draft);
+        if (authService.currentPublicKeyHex != checkPubkey) {
+          _backgroundUploadId = null;
+          return const PublishError(PublishErrorKind.accountChanged);
+        }
       }
 
       // Check if we have a background upload ID and its status.

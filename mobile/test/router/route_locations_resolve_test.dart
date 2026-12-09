@@ -65,6 +65,7 @@ final _locations = <String, List<String>>{
   'keyImport': [RoutePaths.keyImport],
   'keyManagement': [RoutePaths.keyManagement],
   'legal': [RoutePaths.legal],
+  'libraryBackup': [RoutePaths.libraryBackup],
   'libraryClips': [RoutePaths.libraryClips],
   'libraryClipsOnly': [RoutePaths.libraryClipsOnly],
   'libraryDrafts': [RoutePaths.libraryDrafts],
@@ -97,7 +98,9 @@ final _locations = <String, List<String>>{
   'settingsHelpAbout': [RoutePaths.settingsHelpAbout],
   'settingsNostrNetwork': [RoutePaths.settingsNostrNetwork],
   'settingsViewing': [RoutePaths.settingsViewing],
+  'storageFixProblems': [RoutePaths.storageFixProblems],
   'storageManagement': [RoutePaths.storageManagement],
+  'storageVideoCache': [RoutePaths.storageVideoCache],
   'supportCenter': [RoutePaths.supportCenter],
   'supportReportBug': [RoutePaths.supportReportBug],
   'videoEditor': [RoutePaths.videoEditor],
@@ -114,6 +117,7 @@ final _locations = <String, List<String>>{
   'collabRoomFor': [RoutePaths.collabRoomFor(_collabRoomId)],
   'collabRoomPartFor': [RoutePaths.collabRoomPartFor(_collabRoomId)],
   'conversationForId': [RoutePaths.conversationForId(_conversationId)],
+  'creatorSeriesFor': [RoutePaths.creatorSeriesFor(_pubkeyHex)],
   'curatedListByAuthorFor': [
     RoutePaths.curatedListByAuthorFor(pubkey: _pubkeyHex, listId: _listId),
     RoutePaths.curatedListByAuthorFor(
@@ -189,6 +193,7 @@ const _notLocations = {
   // Route patterns with a placeholder; their builders are checked instead.
   'collabRoom',
   'collabRoomPart',
+  'creatorSeries',
   'questionAnswer',
   'videoReplies',
   // Child-route segments, registered relative to their parent route.
@@ -196,6 +201,8 @@ const _notLocations = {
   'addSoundSubpath',
   'monetizationLinksSettingsSubpath',
   'nip05SettingsSubpath',
+  'storageFixProblemsSubpath',
+  'storageVideoCacheSubpath',
   // The literal subject segment of followingNew, which is checked itself.
   'followingNewSubject',
   // A route pattern with an :npub placeholder; its builder is checked instead.

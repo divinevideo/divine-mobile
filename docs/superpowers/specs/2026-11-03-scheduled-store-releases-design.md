@@ -347,8 +347,16 @@ versions that run ahead of GitHub Latest before production is enabled.
   the most recent was at least four hours ago.
 - The first build of each new version needs a full beta review. Public
   testers wait for that review once a day, and then the 4-hour rhythm resumes.
-- A beta-review rejection holds public and App Store submissions until a person
-  acknowledges it (see Controls). Internal builds continue.
+- A beta-review rejection opens one GitHub issue for its build (label
+  `release-train-rejection`) and holds App Store submission until Apple passes
+  a newer build for external testing, or a person acknowledges it (see
+  Controls). Public TestFlight keeps going: the next build from new source is
+  sent to beta review, because only new source can carry a fix. A rebuild of
+  the rejected source is not sent to beta or App Store review until a person
+  acknowledges every beta rejection of that source. If Apple reverses its
+  decision, acknowledging the rejection clears the hold without waiting for a
+  newer build. The run summary
+  names the issue, or says why filing it failed. Internal builds continue.
 - Codemagic can report success before App Store Connect finishes processing. It
   can also report a post-processing timeout after a good upload. The
   coordinator acts only on what App Store Connect reports.
@@ -369,8 +377,10 @@ The coordinator checks every tick and submits only when all of these hold:
 - A candidate exists: the newest processed, CI-verified build with a version
   above the highest version the App Store has claimed. There is no minimum
   TestFlight waiting period or dependency on external beta review. Known
-  rejected builds and the explicitly blocked build 1.0.30+916 remain excluded,
-  and an unacknowledged beta rejection holds submission entirely.
+  rejected builds, rebuilds of unacknowledged rejected source, and the
+  explicitly blocked build 1.0.30+916 remain excluded, and an open beta
+  rejection (neither acknowledged nor passed by a newer build) holds
+  submission entirely.
   A submission already waiting or in review keeps its build; newer betas do
   not withdraw or replace it. A real discovered bug requires operator action.
 
@@ -488,11 +498,13 @@ live in the allocation ledger. Operational state is read from these sources:
 - **Codemagic**: whether a build is queued or running, and each build's outcome.
 - **Allocation ledger**: reservations and claims, as described above.
 - **GitHub Deployments**, which the coordinator writes. The environments are
-  `ios-testflight-internal`, `ios-testflight-public`, `ios-app-store`,
-  `android-play-internal`, and `android-play-production`, with one deployment
-  per build and statuses for queued, in review, available, rejected,
-  acknowledged, and failed. They record the timestamps the stores don't
-  expose, such as when a build was first seen available. The repository's
+  `ios-testflight-internal`, `ios-testflight-public`, `ios-app-store`, their
+  `macos-` counterparts, `android-play-internal`, and
+  `android-play-production`, with one deployment per build and statuses for
+  in progress, available, rejected, acknowledged, and superseded (a beta
+  rejection that a newer passing build cleared). They record the timestamps
+  the stores don't expose, such as when a build was first seen available. The
+  repository's
   Environments page shows the history. The repository is public, so payloads
   hold only versions, build numbers, SHAs, and store IDs.
 
@@ -513,7 +525,8 @@ Provenance records are unchanged and still bind each build to its source.
   acknowledgement is recorded on that item's deployment.
 - The run summary lists what the coordinator saw, what it did, and why it
   skipped anything. Version 1 sends no Slack message or email; a failed
-  scheduled run sends GitHub's default failure email.
+  scheduled run sends GitHub's default failure email. A TestFlight beta
+  rejection opens a GitHub issue, which notifies the repository's watchers.
 - Missing auth, an unsigned agreement, missing metadata, throttling, or an
   unknown store state stops the affected queue with a message that names the
   fix. The coordinator never edits agreements, metadata declarations,
@@ -542,8 +555,9 @@ Third-party actions are pinned by SHA. The environment holds:
   `divine-release-provenance` only, used for claims, deferred-upload records and
   reads of the ledger.
 
-The workflow's own `GITHUB_TOKEN` gets `contents: write` for candidate tags,
-plus `deployments: write`, `actions: read`, and `checks: read`.
+The workflow's own `GITHUB_TOKEN` gets `contents: read`, `deployments: write`,
+`actions: read`, `checks: read`, and `issues: write` for the beta-rejection
+issues. Candidate tags use a separate repository-scoped App token.
 
 Signing keys and the Shorebird credentials stay in Codemagic. In-build
 allocation uses Codemagic's existing provenance credentials. Pull request code
@@ -668,7 +682,13 @@ Cases to test with fakes:
   - The first build of a new version is in full review.
   - Processing isn't finished, or a good upload ended in a post-processing
     timeout.
-  - A beta rejection holds the queue until acknowledged.
+  - A beta rejection holds builds up to the rejected one until Apple passes a
+    newer build or it is acknowledged. Rebuilds of its source stay held, for
+    beta and App Store review, until it is acknowledged.
+  - A beta rejection files one issue across ticks, finds it again after
+    the state is lost, ignores labelled issues the workflow did not file, and
+    a GitHub failure names itself in the run summary without stopping the
+    tick.
 - **App Store**:
   - A version is waiting, approved but not live, rejected, or acknowledged.
   - A submission was made in the trailing 24 hours.
@@ -729,8 +749,12 @@ These defaults stand unless Rabble changes them:
 - Phased release off, and a full rollout on Play.
 - The generic store notes.
 - Android builds at most every four hours.
-- An Apple rejection holds its queue until someone acknowledges it. A Play
-  rejection is handled by email (decision 5).
+- An App Review rejection of a store version holds its queue until someone
+  replies and acknowledges it. A TestFlight beta-review rejection opens a
+  tracking issue and clears itself once Apple passes a newer build, or when
+  someone acknowledges it (2026-12-07: Rabble asked that a rejected build be
+  fixed rather than block the queue). A Play rejection is handled by email
+  (decision 5).
 
 These need a person with access:
 

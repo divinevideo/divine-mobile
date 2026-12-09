@@ -14,6 +14,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/committed_list_account.dart';
 import '../../helpers/curated_list_publish_stubs.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _Auth extends Mock implements AuthService {}
 
@@ -143,6 +144,52 @@ void main() {
         expect(restored.videoEventIds, newOrder);
         expect(restored.playOrder, PlayOrder.manual);
         expect(published, hasLength(1));
+      },
+    );
+
+    test(
+      'getOrderedVideoIds keeps raw creator order for a series even when '
+      'playOrder is reverse and preserves non-episode indices',
+      () async {
+        final ownerHex = testPubkeyFromSeed(1);
+        final rawIds = [
+          'non-episode-event-id',
+          '34236:$ownerHex:ep-1',
+          '34236:$ownerHex:ep-2',
+          '34236:$ownerHex:ep-3',
+        ];
+        final series = CuratedList(
+          id: 'series-reverse',
+          name: 'Road trip',
+          pubkey: ownerHex,
+          videoEventIds: rawIds,
+          playOrder: PlayOrder.reverse,
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+          preservedTags: const [
+            ['series', 'true'],
+          ],
+        );
+        SharedPreferences.setMockInitialValues({
+          CuratedListService.listsStorageKey: jsonEncode([series.toJson()]),
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final auth = _Auth();
+        when(() => auth.isAuthenticated).thenReturn(true);
+        when(() => auth.currentPublicKeyHex).thenReturn(ownerHex);
+        final client = _Client();
+        await stubCommittedListAccount(auth: auth, preferences: prefs);
+        final service = CuratedListService(
+          nostrService: client,
+          authService: auth,
+          prefs: prefs,
+        );
+        addTearDown(service.dispose);
+
+        expect(
+          service.getOrderedVideoIds(series.authorScopedId),
+          equals(rawIds),
+        );
       },
     );
   });

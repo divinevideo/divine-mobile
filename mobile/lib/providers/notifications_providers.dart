@@ -9,6 +9,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/notifications/routing/dm_message_visibility.dart';
@@ -39,6 +42,7 @@ import 'package:openvine/services/push_notification_service.dart';
 import 'package:openvine/services/push_notification_session_coordinator.dart';
 import 'package:openvine/utils/platform_support.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'notifications_providers.g.dart';
@@ -147,13 +151,21 @@ final pushNotificationServiceProvider = Provider<PushNotificationService?>((
 
 Future<bool> _updateNotificationPreferencesSafely(
   PushNotificationService pushService,
-  NotificationPreferences preferences,
-) async {
+  NotificationPreferences preferences, {
+  DmTicketPublish? dmTickets,
+  bool Function()? isTicketWorkCurrent,
+}) async {
   try {
-    return await pushService.updatePreferences(preferences);
+    return await pushService.updatePreferences(
+      preferences,
+      dmTickets: dmTickets,
+      isTicketWorkCurrent: isTicketWorkCurrent,
+    );
   } catch (e) {
+    // Only the type: a signer or relay error can quote the payload, ticket
+    // hashes included.
     Log.warning(
-      'Push notification preference publish failed: $e',
+      'Push notification preference publish failed: ${e.runtimeType}',
       name: 'PushNotificationSync',
       category: LogCategory.system,
     );
@@ -276,9 +288,187 @@ notificationPreferencesDirtySyncBridgeProvider =
       return scheduleDirtyPreferencesDrain;
     });
 
-final notificationPreferencesServiceProvider =
+/// Where the 3083 publisher gets the DM push-ticket state it registers, and
+/// how it reads back and publishes it. `null` publishes no ticket fields at
+/// all, which only tests of the dirty outbox alone want.
+///
+/// A confirmed protected minor (`isDmRestrictedProvider`) registers no active
+/// hash: the publisher sends an empty `dmTicketHashes` when an account becomes
+/// restricted.
+final Provider<DmTicketRegistration?> dmTicketRegistrationProvider =
+    Provider<DmTicketRegistration?>((ref) {
+      final authService = ref.watch(authServiceProvider);
+      final scope = ref.watch(dmTicketRegistrationScopeProvider);
+      final deliveries = DmTicketDeliveryStore(
+        ref.read(sharedPreferencesProvider),
+        scope,
+      );
+      var disposed = false;
+      ref.onDispose(() => disposed = true);
+      bool isCurrentScope() =>
+          !disposed &&
+          ref.mounted &&
+          ref.read(dmTicketRegistrationScopeProvider) == scope;
+      // The restriction belongs to the account signed in when it was read,
+      // so it never carries over to the state another account's feed emits.
+      ({String? owner, bool restricted}) restriction(bool restricted) => (
+        owner: authService.currentIdentity?.pubkey.toLowerCase(),
+        restricted: restricted,
+      );
+      final restricted = BehaviorSubject.seeded(
+        restriction(ref.read(isDmRestrictedProvider)),
+      );
+      // A value stamped for another account says nothing about [owner]:
+      // `isDmRestrictedProvider` can stay true across a switch between two
+      // protected minors without notifying. Read it again for the account
+      // signed in now, and fail closed when that is not [owner].
+      bool restrictedFor(String owner) {
+        if (!isCurrentScope() ||
+            authService.currentIdentity?.pubkey.toLowerCase() != owner) {
+          return true;
+        }
+        return ref.read(isDmRestrictedProvider);
+      }
+
+      ref
+        ..listen<bool>(
+          isDmRestrictedProvider,
+          (_, next) => restricted.add(restriction(next)),
+        )
+        ..listen<NostrSessionReadiness>(nostrSessionProvider, (_, next) {
+          if (next.signedInPubkey != null) {
+            restricted.add(restriction(ref.read(isDmRestrictedProvider)));
+          }
+        })
+        ..onDispose(restricted.close);
+
+      // Owners arrive in lowercase; the signed-in key may not be stored so.
+      PushNotificationService? readyPushService(String pubkey) {
+        final owner = pubkey.toLowerCase();
+        if (!isCurrentScope() ||
+            authService.currentIdentity?.pubkey.toLowerCase() != owner) {
+          return null;
+        }
+        final pushService = ref.read(pushNotificationServiceProvider);
+        final readiness = ref.read(nostrSessionProvider);
+        if (!readiness.isReadyForActiveClient ||
+            readiness.pubkey?.toLowerCase() != owner) {
+          return null;
+        }
+        return pushService;
+      }
+
+      // A preferences-service rebuild may listen again to this registration.
+      // Capture dependencies during build; each listener gets a fresh combine.
+      final ticketHashes = ref
+          .watch(dmTicketHashFeedProvider)
+          .stream
+          .cast<DmTicketFeed?>();
+      return DmTicketRegistration(
+        registeredHashes: Rx.defer(
+          () => Rx.combineLatest2(
+            ticketHashes.startWith(null),
+            restricted.stream.distinct(),
+            (DmTicketFeed? state, ({String? owner, bool restricted}) account) {
+              final owner = authService.currentIdentity?.pubkey.toLowerCase();
+              if (owner == null) return null;
+              final isRestricted = account.owner == owner
+                  ? account.restricted
+                  : restrictedFor(owner);
+              if (state != null && state.owner == owner) {
+                return (
+                  owner: owner,
+                  active: state.active,
+                  revoked: state.revoked,
+                  withheld: state.withheld,
+                  restricted: isRestricted,
+                );
+              }
+              // Clearing registration requires no DM history. Only publish
+              // positive registration state after this account's history loads.
+              return isRestricted
+                  ? (
+                      owner: owner,
+                      active: const <String>{},
+                      revoked: const <String>{},
+                      withheld: const <String>{},
+                      restricted: true,
+                    )
+                  : null;
+            },
+          ).whereNotNull(),
+          reusable: true,
+        ),
+        restrictionOf: restrictedFor,
+        localState: (pubkey) async {
+          bool currentOwner() =>
+              isCurrentScope() &&
+              authService.currentIdentity?.pubkey.toLowerCase() == pubkey;
+          if (!currentOwner()) return null;
+          final tickets = ref.read(dmPushTicketsProvider);
+          final snapshot = await tickets.registrationSnapshot(pubkey);
+          if (snapshot == null) return null;
+          bool current() =>
+              currentOwner() &&
+              identical(ref.read(dmPushTicketsProvider), tickets) &&
+              snapshot.isCurrent();
+          if (!current()) return null;
+          return (
+            active: snapshot.active,
+            revoked: snapshot.revoked,
+            withheld: snapshot.withheld,
+            isCurrent: current,
+          );
+        },
+        absorbRevoked: (pubkey, revokedAt) async {
+          if (!isCurrentScope()) return;
+          final tickets = ref.read(dmPushTicketsProvider);
+          await tickets.absorbRevoked(pubkey, revokedAt);
+        },
+        // Off unless the build or a tester turns it on: the kill switch for
+        // ticket registration. Read each time, so a change takes effect.
+        enabled: () =>
+            isCurrentScope() &&
+            ref
+                .read(featureFlagServiceProvider)
+                .isEnabled(FeatureFlag.dmPushTicketIssuance),
+        everPublished: deliveries.everPublished,
+        hasUnboundPublication: deliveries.hasUnboundPublication,
+        lastPublished: deliveries.lastPublished,
+        markPublished: deliveries.markPublished,
+        readPublished: (pubkey) async {
+          final pushService = readyPushService(pubkey);
+          if (pushService == null) return null;
+          try {
+            final published = await pushService.fetchPublishedTicketState();
+            return isCurrentScope() ? published : null;
+          } on Object catch (e) {
+            Log.warning(
+              'Reading published push preferences failed: ${e.runtimeType}',
+              name: 'PushNotificationSync',
+              category: LogCategory.system,
+            );
+            return null;
+          }
+        },
+        publish: (pubkey, prefs, tickets, workCurrent) {
+          final pushService = readyPushService(pubkey);
+          if (pushService == null) return Future<bool>.value(false);
+          return _updateNotificationPreferencesSafely(
+            pushService,
+            prefs,
+            dmTickets: tickets,
+            isTicketWorkCurrent: () => isCurrentScope() && workCurrent(),
+          );
+        },
+      );
+    });
+
+final Provider<NotificationPreferencesService>
+notificationPreferencesServiceProvider =
     Provider<NotificationPreferencesService>((ref) {
       final authService = ref.watch(authServiceProvider);
+      final dmTickets = ref.watch(dmTicketRegistrationProvider);
 
       final service = NotificationPreferencesService(
         accountPreferences: ref.watch(accountPreferenceStoreProvider),
@@ -303,7 +493,27 @@ final notificationPreferencesServiceProvider =
 
           return _updateNotificationPreferencesSafely(pushService, prefs);
         },
+        dmTickets: dmTickets,
       );
+      // The issuance switch turning on registers the tickets it held back
+      // at once. The flag service is listened to, not read, so a rebuilt one
+      // is followed too.
+      if (dmTickets != null) {
+        FeatureFlagService? flags;
+        final flagSource = ref.listen<FeatureFlagService>(
+          featureFlagServiceProvider,
+          (_, next) {
+            flags?.removeListener(service.ticketRegistrationSwitchChanged);
+            flags = next..addListener(service.ticketRegistrationSwitchChanged);
+            service.ticketRegistrationSwitchChanged();
+          },
+          fireImmediately: true,
+        );
+        ref.onDispose(() {
+          flagSource.close();
+          flags?.removeListener(service.ticketRegistrationSwitchChanged);
+        });
+      }
       ref.onDispose(service.dispose);
       return service;
     });

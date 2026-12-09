@@ -746,6 +746,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return '$displayName ein Badge vergeben';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return '$displayName zu einer Liste hinzufügen';
   }
@@ -1977,6 +1982,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoActionReport => 'Video melden';
 
   @override
+  String get videoActionSave => 'Video speichern';
+
+  @override
   String get videoActionEditLabel => 'Bearbeiten';
 
   @override
@@ -2265,6 +2273,93 @@ class AppLocalizationsDe extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Folge $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Folgen';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Folge $episode, angesehen';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Folge $episode, läuft';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Folge $episode, noch nicht angesehen';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Folge $episode, neu';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Folge $episode, nicht verfügbar';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted Folgen',
+      one: '$formatted Folge',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Serienseite';
+
+  @override
+  String get seriesSheetPlaying => 'Läuft';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Alle Folgen anzeigen';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Steigst du bei Folge $episode ein?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Ab Folge $first starten';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Benachrichtigen, wenn Folge $episode erscheint';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Serien';
+
+  @override
+  String get seriesShelfSeeAll => 'Alle anzeigen';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Bei Folge $episode von $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Noch keine Serien';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5591,6 +5686,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Unerwünschte oder sich wiederholende Inhalte';
 
   @override
+  String get reportReasonImpersonation => 'Identitätsmissbrauch';
+
+  @override
+  String get reportReasonImpersonationSubtitle =>
+      'Gibt sich als jemand anderes aus';
+
+  @override
   String get reportReasonHarassment => 'Belästigung, Mobbing oder Drohungen';
 
   @override
@@ -6037,9 +6139,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get soundOriginalSound => 'Originalton';
-
-  @override
-  String get soundVideosUsingThisSound => 'Videos, die diesen Sound nutzen';
 
   @override
   String get soundSourceVideo => 'Quellvideo';
@@ -9710,6 +9809,25 @@ class AppLocalizationsDe extends AppLocalizations {
       'Hellt dunkle Szenen auf, das Video kann dort aber ruckeln';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Manuelle Belichtung';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Stell ISO und Verschlusszeit selbst ein. Helligkeit, Low-Light-Boost und Auto-Blitz gehen aus.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Verschlusszeit';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator Sekunde';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
 
   @override
@@ -9718,6 +9836,22 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Hält den Fokus auf der aktuellen Entfernung';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manueller Fokus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Stell den Fokus selbst ein. Scharfe Kanten leuchten beim Ziehen rot auf.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Entfernung';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Nah';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Fern';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Weißabgleich';
@@ -9751,6 +9885,19 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Nur mit Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manueller Weißabgleich';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Stell Farbtemperatur und Tönung selbst ein.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Look';
@@ -9993,6 +10140,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorEffectTimeWarp => 'Zeitkrümmung';
+
+  @override
+  String get videoEditorEffectCloneTrail => 'Klonspur';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Bandrücklauf';
 
   @override
   String get videoEditorEffectDatamosh => 'Datamosh';
@@ -10274,6 +10427,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Outro';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favoriten';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Zuletzt';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return '$effect zu Favoriten hinzufügen';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return '$effect aus Favoriten entfernen';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return '$effect zu Favoriten hinzugefügt';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return '$effect aus Favoriten entfernt';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Deine Favoriten konnten nicht gespeichert werden. Versuch es nochmal.';
+
+  @override
   String get videoEditorEffectShapeFadeColor => 'Blendfarbe, Schwarz bis Weiß';
 
   @override
@@ -10374,6 +10557,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Farbtöne';
 
   @override
+  String get videoEditorEffectSearchHint => 'Effekte suchen';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Keine Effekte gefunden. Versuch ein anderes Wort.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Filter suchen';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Keine Filter gefunden. Versuch ein anderes Wort.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Suche schließen';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Filter-Einstellungen';
 
   @override
@@ -10455,6 +10655,31 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Füg Musik hinzu oder schalte den Ton eines Clips ein';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Dem Ton folgen';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Aus';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Alles';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bass';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Mitten';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Höhen';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening => 'Ton wird gelesen…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Ton konnte nicht gelesen werden, der Effekt bleibt gleich stark';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Effekt-Einstellungen';
@@ -10993,6 +11218,30 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Text, der diesen Style schon nutzt, behält seinen Look.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Gespeicherte Effekt-Styles';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Effekte dieses Videos speichern';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Ein Style ersetzt die Effekte dieses Videos. Mit Rückgängig holst du sie zurück.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Füge diesem Video zuerst einen Effekt hinzu und speichere den Look dann hier.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Noch nichts gespeichert. Speichere hier deinen Effekt-Mix und gib deinem nächsten Video mit einem Tipp denselben Look.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Videos, die diesen Style schon nutzen, behalten ihre Effekte.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Klassisch';
@@ -13510,6 +13759,56 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Pinselgröße';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Animationseinstellungen';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animation';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Frame für Frame zeichnen';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Jede Zeichnung ist kurz zu sehen, dann übernimmt die nächste – wie bei einem Daumenkino.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Frame-Länge';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Bis zum Ende';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Vorige Frames zeigen';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Aus';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Frame $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Frame $current von $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Voriger Frame';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Nächster Frame';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Beitragsdetails schließen';
 
@@ -13614,6 +13913,18 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Bleibt an: dein Video hat einen blinkenden Effekt';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Bleibt an: dein Video blinkt schnell';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Wir haben eine Warnung vor Blitzlichtern hinzugefügt';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Dein Video blinkt so schnell, dass es Menschen beeinträchtigen kann, die empfindlich auf Lichtblitze reagieren.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>
@@ -14084,6 +14395,15 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Vergeben';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Bereits vergeben';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Badge wurde vergeben';
 
   @override
   String get profileBadgeAwardedBy => 'Vergeben von';
@@ -15266,86 +15586,136 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsStorageTitle => 'Speicher';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Zwischenspeicher';
+  String get settingsStorageUsedByDivine => 'Von Divine belegt';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Gecachte Feed-Videos, Vorschaubilder und temporäre Renders. Löschen ist unbedenklich – sie werden bei Bedarf neu geladen oder neu erzeugt.';
+  String get settingsStorageCacheLegend => 'Zwischenspeicher';
+
+  @override
+  String get settingsStorageOtherLegend => 'Andere Apps und System';
+
+  @override
+  String get settingsStorageFreeLegend => 'Freier Speicher';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Speicher freigeben';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return '$size freigeben';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Deine Clips und Entwürfe bleiben erhalten.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return '$size freigeben?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Dabei werden zwischengespeicherte Videos, Vorschaubilder und Dateien gelöscht, die kein Clip und kein Entwurf mehr nutzt. Deine Clips und Entwürfe bleiben erhalten.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Freigeben';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return '$size freigegeben';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Video-Cache';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Videos, die du anschaust, werden eine Weile gespeichert, damit sie beim nächsten Mal sofort starten.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Automatisch, bis zu $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Bis zu $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Probleme beheben';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Clips prüfen oder App-Daten zurücksetzen';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Clips können nicht abgespielt werden',
+      one: '$count Clip kann nicht abgespielt werden',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Die Videodatei fehlt. Tippe zum Entfernen.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Aufnahmen sind nicht in deiner Bibliothek',
+      one: '$count Aufnahme ist nicht in deiner Bibliothek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size belegt. Tippe zum Löschen.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Aufnahmen löschen?',
+      one: '$count Aufnahme löschen?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Kein Clip und kein Entwurf nutzt diese Aufnahmen, aber sie sind weiterhin deine Videos. Löschen gibt $size frei. Das lässt sich nicht rückgängig machen.',
+      one:
+          'Kein Clip und kein Entwurf nutzt diese Aufnahme, aber sie ist weiterhin dein Video. Löschen gibt $size frei. Das lässt sich nicht rückgängig machen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Aufnahmen gelöscht';
+
+  @override
+  String get settingsStorageChecking => 'Wird geprüft…';
 
   @override
   String get settingsStorageMeasuring => 'Wird berechnet…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size belegt';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'Zwischenspeicher leeren';
-
-  @override
-  String get settingsStorageClearConfirmTitle => 'Zwischenspeicher leeren?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Das gibt $size frei. Deine Clip-Bibliothek bleibt unberührt.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'Leeren';
-
-  @override
-  String get settingsStorageCleared => 'Zwischenspeicher geleert';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Deine Clips und Entwürfe';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Aufnahmen, Entwürfe und Sounds, die du erstellt hast. Cache leeren rührt sie nie an – lösche Clips aus deiner Bibliothek, um hier Platz zu schaffen.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles =>
-      'Keine übrig gebliebenen Dateien';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count übrig gebliebene Dateien, $size',
-      one: '$count übrig gebliebene Datei, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Übrig gebliebene Dateien entfernen';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Übrig gebliebene Dateien entfernen?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Das löscht $count Dateien, die kein Clip, Entwurf oder Upload mehr verwendet, und gibt $size frei. Das lässt sich nicht rückgängig machen.',
-      one:
-          'Das löscht $count Datei, die kein Clip, Entwurf oder Upload mehr verwendet, und gibt $size frei. Das lässt sich nicht rückgängig machen.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Übrig gebliebene Dateien entfernt';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Clip-Bibliothek';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15356,14 +15726,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Keine defekten Clips gefunden';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Defekte Clips gefunden: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Defekte Clips entfernen';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Defekte Clips entfernt';
@@ -15398,9 +15760,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Defekte Clips entfernen?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Installation reparieren';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18325,4 +18684,163 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'Thema Design Dunkelmodus Hellmodus Farben';
+
+  @override
+  String get libraryBackupTitle => 'Bibliothek-Backup';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Bring deine Clips und Entwürfe auf ein anderes Gerät. Ihre Content Credentials kommen mit.';
+
+  @override
+  String get settingsStorageBackupButton => 'Sichern oder wiederherstellen';
+
+  @override
+  String get libraryBackupIntro =>
+      'Speichere deine Clips und Entwürfe in einer Datei und stell sie auf einem anderen Gerät wieder her. Die Content Credentials bleiben bei deinen Clips.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Die Datei ist verschlüsselt. Nur dein Konto kann sie öffnen.';
+
+  @override
+  String get libraryBackupBackUpButton => 'Bibliothek sichern';
+
+  @override
+  String get libraryBackupRestoreButton => 'Aus Backup wiederherstellen';
+
+  @override
+  String get libraryBackupPreparing => 'Deine Bibliothek wird vorbereitet…';
+
+  @override
+  String get libraryBackupWriting => 'Backup wird gespeichert…';
+
+  @override
+  String get libraryBackupReading => 'Backup wird geöffnet…';
+
+  @override
+  String get libraryBackupRestoring => 'Bibliothek wird wiederhergestellt…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done von $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen => 'Lass Divine offen, bis es fertig ist.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Backup gespeichert';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Bibliothek wiederhergestellt';
+
+  @override
+  String get libraryBackupSizeLabel => 'Größe';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'Einige Clips bleiben draußen';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Ein Backup enthält nur Clips mit Content Credentials und Entwürfe, deren Clips alle welche haben, damit alles Wiederhergestellte weiter nachweislich mit Divine gedreht ist. Diese können nicht hinein:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Ausgelassene Clips';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'Den Rest sichern';
+
+  @override
+  String get libraryBackupNothingLeft => 'Noch kann nichts in ein Backup.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Seine Videodatei ist nicht mehr auf diesem Gerät.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Seine Content Credentials konnten gerade nicht hinzugefügt werden, vielleicht weil du offline bist. Sichere später nochmal, um ihn mitzunehmen.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Diese Version von Divine kann keine Content Credentials hinzufügen.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Stop-Motion-Clips bestehen aus Fotos, die keine Content Credentials tragen können.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Er hat keine Content Credentials, und Divine kann sie nicht nachträglich hinzufügen.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Seine Content Credentials bestätigen nicht, dass er mit Divine gedreht wurde.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Ausgelassene Entwürfe';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Einer seiner Clips ist nicht mehr auf diesem Gerät.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Einem seiner Clips konnten gerade keine Content Credentials hinzugefügt werden, vielleicht weil du offline bist. Sichere später nochmal, um ihn mitzunehmen.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Einer seiner Clips hat keine Content Credentials, und Divine kann sie nicht nachträglich hinzufügen.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Die Content Credentials eines seiner Clips bestätigen nicht, dass er mit Divine gedreht wurde.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Schon auf diesem Gerät';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Übersprungen, nicht lesbar';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Übersprungen, keine gültigen Content Credentials';
+
+  @override
+  String get libraryBackupDoneButton => 'Fertig';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Dein Konto ist noch nicht bereit. Versuch es gleich nochmal.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Es gibt noch nichts zu sichern.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Der Schlüssel deines Kontos ist nicht erreichbar. Prüf deine Verbindung und versuch es nochmal.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Die Content Credentials konnten nicht geprüft werden. Verbinde dich mit dem Internet und versuch es nochmal.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Dieses Backup gehört zu einem anderen Konto. Melde dich mit diesem Konto an, um es wiederherzustellen.';
+
+  @override
+  String get libraryBackupNotABackup => 'Diese Datei ist kein Divine-Backup.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Dieses Backup stammt aus einer neueren Version von Divine. Aktualisiere die App und versuch es nochmal.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Dieses Backup ist beschädigt. Es wurde nichts wiederhergestellt.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Die Datei konnte nicht gelesen oder geschrieben werden. Prüf, ob genug Speicher frei ist, und versuch es nochmal.';
 }

@@ -241,6 +241,7 @@ void main() {
           targetRelays: any(named: 'targetRelays'),
           timeout: any(named: 'timeout'),
           diagnosticTag: any(named: 'diagnosticTag'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((invocation) async {
         final event = invocation.positionalArguments.first as Event;
@@ -260,6 +261,7 @@ void main() {
         () => nostrClient.publishEvent(
           any(),
           targetRelays: any(named: 'targetRelays'),
+          canPublish: any(named: 'canPublish'),
         ),
       ).thenAnswer((invocation) async {
         if (!selfCopiesPublish) return const PublishFailed();

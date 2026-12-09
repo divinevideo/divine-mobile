@@ -232,6 +232,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       longExposureVideoEffectId => _longExposureSettings,
       motionOnlyVideoEffectId => _motionOnlySettings,
       timeWarpVideoEffectId => _timeWarpSettings,
+      cloneTrailVideoEffectId => _cloneTrailSettings,
       pixelSortVideoEffectId => _pixelSortSettings,
       shockwaveVideoEffectId => _shockwaveSettings,
       subwooferVideoEffectId => _subwooferSettings,
@@ -1517,6 +1518,27 @@ const _timeWarpSettings = <EffectSetting>[
       (value: 3, label: EffectSettingLabel.left),
     ],
     defaultValue: 0,
+  ),
+];
+
+/// How far apart in time the clones follow, from 40% to 1.8 times the default
+/// sixth of a second, and how small a difference from the background counts
+/// as part of a clone. Six clones at the widest spacing reach 54 frames back,
+/// within what the Android preview keeps at any clip speed.
+const _cloneTrailSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.spacing,
+    label: EffectSettingLabel.spacing,
+    group: EffectSettingGroup.timing,
+    defaultValue: 1,
+    min: 0.4,
+    max: 1.8,
+  ),
+  EffectSliderSetting(
+    key: EffectSettingKeys.sensitivity,
+    label: EffectSettingLabel.sensitivity,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.5,
   ),
 ];
 

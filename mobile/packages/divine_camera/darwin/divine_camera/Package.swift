@@ -12,9 +12,15 @@ let package = Package(
   ],
   dependencies: [],
   targets: [
+    // Objective-C, because Swift cannot catch the exceptions AVFoundation
+    // raises for an unsupported configuration.
+    .target(
+      name: "divine_camera_objc",
+      publicHeadersPath: "include"
+    ),
     .target(
       name: "divine_camera",
-      dependencies: [],
+      dependencies: ["divine_camera_objc"],
       resources: [
         .process("Resources"),
       ]

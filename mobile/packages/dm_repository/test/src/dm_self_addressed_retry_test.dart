@@ -118,6 +118,7 @@ void main() {
   /// A replay of both wraps, optionally narrowed to one recipient.
   Future<NIP17SendResult> fullSendPublish({String? to}) =>
       messageService.sendRumor(
+        sessionRefusal: any(named: 'sessionRefusal'),
         rumorEvent: any(named: 'rumorEvent'),
         recipientPubkey: to ?? any(named: 'recipientPubkey'),
         targetRelays: any(named: 'targetRelays'),
@@ -131,6 +132,7 @@ void main() {
 
   /// A replay of the sender's own copy alone.
   Future<NIP17SendResult> selfWrapPublish() => messageService.publishSelfWrap(
+    sessionRefusal: any(named: 'sessionRefusal'),
     rumorEvent: any(named: 'rumorEvent'),
     targetRelays: any(named: 'targetRelays'),
   );

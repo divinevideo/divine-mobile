@@ -206,6 +206,7 @@ class Nostr {
 
   Future<Event?> sendEvent(
     Event event, {
+    bool Function()? canPublish,
     List<String>? tempRelays,
     List<String>? targetRelays,
   }) async {
@@ -219,6 +220,7 @@ class Nostr {
 
     var result = await _pool.send(
       ["EVENT", event.toJson()],
+      canPublish: canPublish,
       tempRelays: tempRelays,
       targetRelays: targetRelays,
     );
@@ -246,6 +248,7 @@ class Nostr {
     Event event, {
     List<String>? tempRelays,
     List<String>? targetRelays,
+    bool Function()? canPublish,
     Duration timeout = const Duration(seconds: 15),
   }) async {
     if (StringUtil.isBlank(event.sig)) {
@@ -258,11 +261,23 @@ class Nostr {
     return _pool.sendEventAwaitOk(
       ["EVENT", event.toJson()],
       eventId: event.id,
+      canPublish: canPublish,
       tempRelays: tempRelays,
       targetRelays: targetRelays,
       timeout: timeout,
     );
   }
+
+  /// See [RelayPool.watchAcceptance].
+  Future<bool> watchAcceptance({
+    required String eventId,
+    required String relayUrl,
+    required Duration within,
+  }) => _pool.watchAcceptance(
+    eventId: eventId,
+    relayUrl: relayUrl,
+    within: within,
+  );
 
   void checkEventSign(Event event) {
     if (StringUtil.isBlank(event.sig)) {

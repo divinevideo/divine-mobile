@@ -115,6 +115,64 @@ void main() {
       );
     });
 
+    test('libraryBackup is internal and off by default', () {
+      expect(FeatureFlag.libraryBackup.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.libraryBackup),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.libraryBackup),
+        'FF_LIBRARY_BACKUP',
+      );
+    });
+
+    test('dmPushNotify is internal and off by default', () {
+      // The relay endpoint that sends the alert is not live yet, so asking
+      // for one would only spend a request the relay cannot serve.
+      expect(FeatureFlag.dmPushNotify.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmPushNotify),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.dmPushNotify),
+        'FF_DM_PUSH_NOTIFY',
+      );
+    });
+
+    test('dmPushTicketIssuance is internal and off by default', () {
+      // The kill switch: a build issues and registers no ticket unless it
+      // asks to.
+      expect(FeatureFlag.dmPushTicketIssuance.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmPushTicketIssuance),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.dmPushTicketIssuance,
+        ),
+        'FF_DM_PUSH_TICKET_ISSUANCE',
+      );
+    });
+
+    test('dmPushTicketHandoff is internal and off by default', () {
+      // Other NIP-17 clients' handling of the hidden handoff rumor is not
+      // verified yet, so a build hands no ticket over unless it asks to.
+      expect(FeatureFlag.dmPushTicketHandoff.isInternal, isTrue);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.dmPushTicketHandoff),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(
+          FeatureFlag.dmPushTicketHandoff,
+        ),
+        'FF_DM_PUSH_TICKET_HANDOFF',
+      );
+    });
+
     test('confirmationSignIn is internal and off by default', () {
       expect(
         FeatureFlag.confirmationSignIn.audience,
@@ -129,6 +187,18 @@ void main() {
           FeatureFlag.confirmationSignIn,
         ),
         'FF_CONFIRMATION_SIGN_IN',
+      );
+    });
+
+    test('seriesPlayer is internal and off by default', () {
+      expect(FeatureFlag.seriesPlayer.audience, FeatureFlagAudience.internal);
+      expect(
+        const BuildConfiguration().getDefault(FeatureFlag.seriesPlayer),
+        isFalse,
+      );
+      expect(
+        const BuildConfiguration().getEnvironmentKey(FeatureFlag.seriesPlayer),
+        'FF_SERIES_PLAYER',
       );
     });
 

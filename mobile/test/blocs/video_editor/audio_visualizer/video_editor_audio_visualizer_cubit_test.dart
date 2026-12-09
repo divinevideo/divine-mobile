@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -57,6 +59,59 @@ void main() {
           )
         : Future.value(cubit.state);
 
+    test('reads the sound through every clip the preview plays, also past '
+        'where the export stops', () async {
+      const length = Duration(seconds: 10);
+      final cubit = buildCubit()
+        ..syncSources(
+          sounds: [music],
+          clips: [mutedClip.copyWith(duration: length)],
+        );
+
+      expect(length, greaterThan(VideoEditorConstants.maxDuration));
+      expect(cubit.state.input?.videoEnd, length);
+      // Levels are measured against the rows the export reads.
+      expect(
+        cubit.state.loudestWithin,
+        audioBandRowsUntil(VideoEditorConstants.maxDuration),
+      );
+      await cubit.close();
+    });
+
+    test("reads a sound that fades out as loud as the export's before where "
+        'it stops', () async {
+      final fading = music.copyWith(
+        fadeOutDuration: const Duration(seconds: 3),
+      );
+      final clips = [mutedClip.copyWith(duration: const Duration(seconds: 10))];
+      final exported = await audioEnergiesOnExport(
+        sounds: [fading],
+        clips: clips,
+        videoEnd: VideoEditorConstants.maxDuration,
+        localPathFor: (url) async => url,
+        resolver: VideoEditorAudioLevelResolver(
+          extractAudio: (configs) async => drumLoopWav(configs),
+        ),
+      );
+
+      final reads = <AudioExtractConfigs>[];
+      final cubit = buildCubit(reads: reads)
+        ..syncSources(sounds: [fading], clips: clips)
+        ..setActive(isActive: true);
+      final energies = (await settled(cubit)).energies!;
+
+      final before = energies.sublist(0, exported!.length);
+      for (var i = 0; i < exported.length; i++) {
+        expect(before[i], closeTo(exported[i], 1e-6), reason: 'energy $i');
+      }
+      expect(
+        energies.skip(exported.length).any((energy) => energy > 0),
+        isTrue,
+      );
+      expect(reads, hasLength(1));
+      await cubit.close();
+    });
+
     test('reads nothing until a visualizer is on the canvas', () async {
       final reads = <AudioExtractConfigs>[];
       final cubit = buildCubit(reads: reads)
@@ -95,6 +150,39 @@ void main() {
       expect(state.energies!.any((energy) => energy > 0), isTrue);
       expect(reads, hasLength(1));
       await cubit.close();
+    });
+
+    test('reads the sound for an effect that follows it, and hands the '
+        'effects its levels once read', () async {
+      final reads = <AudioExtractConfigs>[];
+      final cubit = buildCubit(reads: reads)
+        ..syncSources(sounds: [music], clips: [mutedClip]);
+      expect(cubit.state.effectSoundLevels, isNull);
+
+      cubit.setNeededByEffects(isNeeded: true);
+      expect(cubit.state.effectSoundLevels, isNull);
+      final state = await settled(cubit);
+
+      expect(state.status, equals(VideoEditorAudioLevelStatus.ready));
+      expect(reads, hasLength(1));
+      expect(state.effectSoundLevels?.energies, same(state.energies));
+      await cubit.close();
+    });
+
+    test('hands the effects no levels when the sound cannot be read, and '
+        'silent ones when nothing plays', () async {
+      final unreadable = buildCubit(failure: PlatformException(code: 'gone'))
+        ..syncSources(sounds: [music], clips: [mutedClip])
+        ..setNeededByEffects(isNeeded: true);
+      final silent = buildCubit()
+        ..syncSources(sounds: const [], clips: [mutedClip])
+        ..setNeededByEffects(isNeeded: true);
+
+      expect((await settled(unreadable)).effectSoundLevels, isNull);
+      final levels = (await settled(silent)).effectSoundLevels!;
+      expect(levels.at(EffectSoundBand.whole, Duration.zero), 0);
+      await unreadable.close();
+      await silent.close();
     });
 
     test('keeps what it read when the same sound is synced again', () async {

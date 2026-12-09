@@ -11,6 +11,7 @@ import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/src/home_feed_result.dart';
 import 'package:videos_repository/src/recommendation_session_seed.dart';
+import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 import 'package:videos_repository/src/video_merge_helpers.dart';
 
 /// Most recent outcomes a request carries as context.
@@ -71,6 +72,8 @@ class ClassicFeedSession {
   /// Creates an independent feed, optionally anchored on a selected classic.
   ClassicFeedSession({
     required ClassicRecommendationsLoader loadPage,
+    ClassicFeedPageDecorator? decoratePage,
+    bool Function(VideoEvent video)? isProtectedPrefix,
     List<VideoEvent> initialVideos = const [],
     bool Function()? canPersonalize,
     Stream<ClassicFeedFeedback>? feedback,
@@ -81,6 +84,8 @@ class ClassicFeedSession {
     List<String> preferredLanguages = const [],
     String? viewerCountry,
   }) : _loadPage = loadPage,
+       _decoratePage = decoratePage,
+       _isProtectedPrefix = isProtectedPrefix,
        _canPersonalize = canPersonalize ?? _allowed,
        _filter = filter,
        _isUnavailable = isUnavailable,
@@ -108,6 +113,8 @@ class ClassicFeedSession {
   static bool _allowed() => true;
 
   final ClassicRecommendationsLoader _loadPage;
+  final ClassicFeedPageDecorator? _decoratePage;
+  final bool Function(VideoEvent video)? _isProtectedPrefix;
   final bool Function() _canPersonalize;
   final List<VideoEvent> Function(List<VideoEvent>)? _filter;
   final bool Function(String videoId)? _isUnavailable;
@@ -425,19 +432,42 @@ class ClassicFeedSession {
     required bool replaceAll,
   }) async {
     try {
-      final result = await _loadPage(request);
+      var result = await _loadPage(request);
       if (_disposed || !_active || generation != _generation) {
         return _result(const []);
       }
       _adaptiveAvailable = !_revoked && result.recommendationPageCount > 0;
+      List<VideoEvent> preservedFrom(List<VideoEvent> queue) {
+        if (replaceAll) return const [];
+        if (!replaceTail || result.videos.isEmpty) return queue.toList();
+        var protectedCount = min(
+          queue.length,
+          _furthestIndex + 1 + _stableVideosAhead,
+        );
+        final isProtected = _isProtectedPrefix;
+        if (isProtected != null) {
+          var prefixEnd = 0;
+          while (prefixEnd < queue.length && isProtected(queue[prefixEnd])) {
+            prefixEnd++;
+          }
+          protectedCount = max(protectedCount, prefixEnd);
+        }
+        return queue.take(protectedCount).toList();
+      }
+
       reapplyFilters();
+      final decorate = _decoratePage;
+      ClassicFeedPageMix? mix;
+      if (decorate != null) {
+        mix = await decorate(result, preservedFrom(state.videos));
+        if (_disposed || !_active || generation != _generation) {
+          return _result(const []);
+        }
+        reapplyFilters();
+      }
       final existing = state.videos;
-      final protectedCount = replaceAll
-          ? 0
-          : replaceTail && result.videos.isNotEmpty
-          ? min(existing.length, _furthestIndex + 1 + _stableVideosAhead)
-          : existing.length;
-      final preserved = existing.take(protectedCount);
+      final preserved = preservedFrom(existing);
+      if (mix != null) result = mix(preserved);
       final keys = <String>{};
       final merged = <VideoEvent>[
         for (final video in [...preserved, ...result.videos])

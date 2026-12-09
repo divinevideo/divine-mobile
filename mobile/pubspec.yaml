@@ -62,10 +62,12 @@ workspace:
   - packages/feed_repository
   - packages/feed_tuning_repository
   - packages/infinite_video_feed
+  - packages/flash_detector
   - packages/follow_repository
   - packages/funnelcake_api_client
   - packages/hashtag_repository
   - packages/image_metadata_stripper
+  - packages/library_backup
   - packages/iap_repository
   - packages/keycast_flutter
   - packages/likes_repository
@@ -83,6 +85,7 @@ workspace:
   - packages/poll_repository
   - packages/publishing_suggestions
   - packages/profile_repository
+  - packages/quest_api_client
   - packages/reposts_repository
   - packages/rsvp_repository
   - packages/sound_service
@@ -273,6 +276,9 @@ dependencies:
   # Creator Sync - cross-device sync for saved sounds, clips, and drafts
   creator_sync:
 
+  # Library Backup - encrypted archive to back up and restore the clip library
+  library_backup:
+
   # Curated List Repository - NIP-51 kind 30005 curated video lists
   curated_list_repository:
 
@@ -347,6 +353,9 @@ dependencies:
   likes_repository:
   media_cache:
   reposts_repository:
+
+  # Flash Detector - WCAG 2.3.1 flashing check of exported videos
+  flash_detector:
 
   # Text Sanitizer - display-safe user text (zalgo caps, UTF-16 well-formed)
   text_sanitizer:
@@ -434,10 +443,9 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  # 2.56.0: built-in effects fade in and out.
-  pro_video_editor: ^2.56.0
-  # 14.30.3: Done no longer reads a disposed editor (#11753).
-  pro_image_editor: ^14.30.3
+  pro_video_editor: ^2.60.0
+  # 14.32.0: strokes drawn for a time range and an onion skin (#11762).
+  pro_image_editor: ^14.32.0
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
   qr_flutter: ^4.1.0
@@ -580,7 +588,8 @@ flutter:
     - shorebird.yaml
 
   # Fragment shaders. `chroma_key.frag` powers the video editor's live
-  # green-screen preview (see shaders/chroma_key.frag);
+  # green-screen preview (see shaders/chroma_key.frag); `focus_peaking.frag`
+  # highlights sharp edges in the recorder's viewfinder during manual focus;
   # `light_leak_transition.frag` draws the light leak's tile in the transition
   # picker; the others draw the tiles of Divine's own effects in the effects
   # picker.
@@ -593,6 +602,7 @@ flutter:
     - shaders/bricks.frag
     - shaders/camcorder.frag
     - shaders/chroma_key.frag
+    - shaders/clone_trail.frag
     - shaders/color_splash.frag
     - shaders/comic.frag
     - shaders/cross_stitch.frag
@@ -603,6 +613,7 @@ flutter:
     - shaders/emoji_rain.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
+    - shaders/focus_peaking.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heat_haze.frag
@@ -634,6 +645,7 @@ flutter:
     - shaders/spotlight.frag
     - shaders/stained_glass.frag
     - shaders/swirl.frag
+    - shaders/tape_rewind.frag
     - shaders/thermal.frag
     - shaders/tilt_shift.frag
     - shaders/time_split.frag

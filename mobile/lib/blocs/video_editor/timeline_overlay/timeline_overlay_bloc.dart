@@ -21,6 +21,8 @@ import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/layer_style.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show LayerShapeMaskKeyframe;
 
 part 'timeline_overlay_event.dart';
 part 'timeline_overlay_state.dart';
@@ -239,6 +241,12 @@ class TimelineOverlayBloc
           effectOnBeat: entry.onBeat,
           fadeIn: entry.fadeIn,
           fadeOut: entry.fadeOut,
+          maskKeyframeTimes: [
+            for (final keyframe
+                in entry.shapeMask?.keyframes ??
+                    const <LayerShapeMaskKeyframe>[])
+              keyframe.time,
+          ]..sort(),
         ),
     ];
 

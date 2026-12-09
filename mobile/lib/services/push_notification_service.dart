@@ -18,6 +18,8 @@ import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/notification_helpers.dart'
     show NotificationWireValues, localNotificationTapPayload;
+import 'package:openvine/services/notification_preferences_service.dart'
+    show DmTicketRead;
 import 'package:openvine/services/notification_service.dart';
 import 'package:openvine/services/push_device_metadata.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -409,24 +411,61 @@ class PushNotificationService {
   /// NIP-44 encrypts the list of enabled Nostr event kinds and publishes a
   /// kind [pushPreferencesKind] event to the push service pubkey.
   ///
+  /// When [dmTickets] is given, this publishes only DM push-ticket fields,
+  /// omitting kinds and campaign consent. Background maintenance must not
+  /// overwrite a newer preference choice another device published. The
+  /// push service must support ticket-only updates before issuance is enabled.
+  /// The fields are: `dmTicketHashes`, the hashes the push service accepts a DM alert
+  /// for, and `dmTicketRevokedHashes`, the hashes no device may register
+  /// again. Only a ticket publish passes them. Without them the payload has
+  /// neither key, which leaves the push service's ticket registration as it
+  /// was, so an ordinary preference change never needs a ticket read first.
+  /// Both lists are sent in the order given. Revocations take priority
+  /// within the combined wire limit.
+  /// An empty active list is sent as an explicit `[]`: it clears the
+  /// registration, which a missing key never does. A `null` revoked list is
+  /// left out, leaving the push service's revoked list as it was.
+  ///
+  /// [isTicketWorkCurrent] rechecks eligibility for this ticket payload after
+  /// signer waits and before an unconfirmed event is retried.
   /// Does nothing on web ([kIsWeb] is true).
-  Future<bool> updatePreferences(NotificationPreferences prefs) async {
+  Future<bool> updatePreferences(
+    NotificationPreferences prefs, {
+    ({Set<String> active, Set<String>? revoked})? dmTickets,
+    bool Function()? isTicketWorkCurrent,
+  }) async {
     if (kIsWeb) return false;
     final identity = _authService.currentIdentity;
     if (identity == null) return false;
 
+    // Sample synchronously after each awaited session check and immediately
+    // before encrypting, signing or submitting the (possibly cached) event.
+    bool workCurrent() =>
+        dmTickets == null || (isTicketWorkCurrent?.call() ?? true);
+
     final pushServicePubkey = _configuredPushServicePubkey();
     if (pushServicePubkey == null) return false;
-    if (!await _isIdentityCurrent(identity, null)) return false;
-    final kinds = prefs.toKindsList();
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
     final plaintext = jsonEncode({
-      'kinds': kinds,
-      'campaignsEnabled': prefs.campaignsEnabled,
+      if (dmTickets == null) ...{
+        'kinds': prefs.toKindsList(),
+        'campaignsEnabled': prefs.campaignsEnabled,
+      },
+      if (dmTickets != null) 'dmTicketHashes': dmTickets.active.toList(),
+      if (dmTickets?.revoked case final revoked?)
+        'dmTicketRevokedHashes': revoked.toList(),
     });
     final request = _pushControlRequest(identity, pushServicePubkey, plaintext);
     final unconfirmed = _unconfirmedEvent(pushPreferencesKind, request);
     if (unconfirmed != null) {
-      return _publishPreferencesEvent(unconfirmed, request, identity.pubkey);
+      return _publishPreferencesEvent(
+        unconfirmed,
+        request,
+        identity.pubkey,
+        canPublish: dmTickets == null ? null : isTicketWorkCurrent,
+      );
     }
 
     int? persistedFloor;
@@ -441,13 +480,17 @@ class PushNotificationService {
         category: LogCategory.system,
       );
     }
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     final encrypted = await identity.nip44Encrypt(
       pushServicePubkey,
       plaintext,
     );
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     if (encrypted == null) {
       Log.error(
@@ -484,7 +527,9 @@ class PushNotificationService {
       ],
       createdAt: createdAt,
     );
-    if (!await _isIdentityCurrent(identity, null)) return false;
+    if (!await _isIdentityCurrent(identity, null) || !workCurrent()) {
+      return false;
+    }
 
     if (event == null) {
       Log.error(
@@ -494,17 +539,215 @@ class PushNotificationService {
       );
       return false;
     }
-    if (!await _isIdentityCurrent(identity, null)) return false;
 
-    return _publishPreferencesEvent(event, request, identity.pubkey);
+    return _publishPreferencesEvent(
+      event,
+      request,
+      identity.pubkey,
+      canPublish: dmTickets == null ? null : isTicketWorkCurrent,
+    );
+  }
+
+  /// How many kind [pushPreferencesKind] events one page of
+  /// [fetchPublishedTicketState] asks for.
+  @visibleForTesting
+  static const ticketReadLimit = 10;
+
+  /// How many pages [fetchPublishedTicketState] reads before giving up.
+  @visibleForTesting
+  static const ticketReadMaxPages = 30;
+
+  /// The DM push-ticket state the account last published.
+  ///
+  /// Pages back from the newest kind [pushPreferencesKind] event to find
+  /// the latest value of each ticket field. An ordinary preference change
+  /// omits both fields, and an active-only restriction clear omits the
+  /// revocations. The push service keeps each omitted field as it was.
+  ///
+  /// * `active` and `latestRevoked` are the latest lists, newest first.
+  /// * `revoked` is the union over every event read, newest first: that
+  ///   includes the first event that supplies the last missing field.
+  ///   `revokedAt` gives each the `created_at` of the newest event that listed
+  ///   it. Nothing older is decrypted, and an event is decrypted once per run.
+  /// * `found` is `false` when the relay ran out of events without one
+  ///   carrying ticket fields. Whether that means "never published" is the
+  ///   caller's call: a relay that dropped older events looks the same.
+  ///   `activeFound` and `revokedFound` track each list independently.
+  ///
+  /// `null` when the relay could not answer, an event could not be
+  /// decrypted, a full same-second page prevents proving its winning
+  /// snapshot, or a field is still unknown after [ticketReadMaxPages] pages.
+  /// In these cases the caller cannot safely replace the real state.
+  Future<DmTicketRead?> fetchPublishedTicketState() async {
+    if (kIsWeb) return null;
+    final identity = _authService.currentIdentity;
+    if (identity == null) return null;
+    final pushServicePubkey = _configuredPushServicePubkey();
+    if (pushServicePubkey == null) return null;
+    final seen = <String>{};
+    final revokedAt = <String, int>{};
+    Set<String>? newestActive;
+    Set<String>? newestRevoked;
+    DmTicketRead state() => (
+      active: newestActive ?? <String>{},
+      latestRevoked: newestRevoked ?? <String>{},
+      revoked: {...revokedAt.keys},
+      revokedAt: revokedAt,
+      found: newestActive != null || newestRevoked != null,
+      activeFound: newestActive != null,
+      revokedFound: newestRevoked != null,
+    );
+    int? until;
+    for (var page = 0; page < ticketReadMaxPages; page++) {
+      final ({List<Event> events, bool timedOut, bool noRelays}) result;
+      try {
+        result = await _nostrClient.queryEventsDetailed(
+          [
+            Filter(
+              authors: [identity.pubkey],
+              kinds: const [pushPreferencesKind],
+              p: [pushServicePubkey],
+              limit: ticketReadLimit,
+              until: until,
+            ),
+          ],
+          // The relay the preferences are published to, and only that one:
+          // another pool relay never holds them, so waiting on it could only
+          // turn a readable answer into a timeout.
+          tempRelays: [_environmentConfig.relayUrl],
+          relayTypes: const [RelayType.temp],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        );
+      } on Object catch (error) {
+        Log.warning(
+          'Could not read published push preferences: ${error.runtimeType}',
+          name: 'PushNotificationService',
+          category: LogCategory.system,
+        );
+        return null;
+      }
+      if (!await _isIdentityCurrent(identity, null)) return null;
+      if (result.noRelays || result.timedOut) return null;
+      final fullPage = result.events.length >= ticketReadLimit;
+      // A full page may omit a lower-ID event at its oldest second. Only
+      // newer seconds are complete; defer that boundary without marking its
+      // IDs seen until an inclusive page also reaches an older second or ends.
+      final boundary = fullPage
+          ? result.events.map((event) => event.createdAt).reduce(math.min)
+          : null;
+      final own =
+          [
+            for (final event in result.events)
+              if (event.pubkey == identity.pubkey &&
+                  event.kind == pushPreferencesKind &&
+                  !seen.contains(event.id) &&
+                  (boundary == null || event.createdAt > boundary))
+                event,
+          ]..sort((a, b) {
+            final timeOrder = b.createdAt.compareTo(a.createdAt);
+            // Match the push service's per-field stamp: lower full event ID wins
+            // when two snapshots share a second.
+            return timeOrder != 0 ? timeOrder : a.id.compareTo(b.id);
+          });
+      // A full bucket with no safe events cannot establish its winning
+      // snapshot. Never decrement until and silently skip a possible clear.
+      if (fullPage && (own.isEmpty || (until != null && boundary! >= until))) {
+        return null;
+      }
+      for (final event in own) {
+        seen.add(event.id);
+        var fields = _ticketFieldsByEventId[event.id];
+        if (fields == null) {
+          final Map<String, dynamic> decoded;
+          try {
+            final plaintext = await identity.nip44Decrypt(
+              pushServicePubkey,
+              event.content,
+            );
+            if (plaintext == null) return null;
+            final json = jsonDecode(plaintext);
+            if (json is! Map<String, dynamic>) return null;
+            decoded = json;
+          } on Object catch (error) {
+            Log.warning(
+              'Could not decrypt published push preferences: '
+              '${error.runtimeType}',
+              name: 'PushNotificationService',
+              category: LogCategory.system,
+            );
+            return null;
+          }
+          if (!await _isIdentityCurrent(identity, null)) return null;
+          fields = (
+            active: _hashList(decoded['dmTicketHashes']),
+            revoked: _hashList(decoded['dmTicketRevokedHashes']),
+          );
+          _rememberTicketFields(event.id, fields);
+        }
+        newestActive ??= fields.active;
+        newestRevoked ??= fields.revoked;
+        for (final hash in fields.revoked ?? const <String>{}) {
+          revokedAt.putIfAbsent(hash, () => event.createdAt);
+        }
+        if (newestActive != null && newestRevoked != null) return state();
+      }
+      // A short page proves its oldest second complete and ends the read.
+      if (!fullPage) return state();
+      // Inclusive: the boundary was deferred, so its events remain unseen.
+      until = boundary;
+    }
+    return null;
+  }
+
+  /// The ticket fields of kind [pushPreferencesKind] events already
+  /// decrypted, by event id, oldest first. An event never changes, and each
+  /// decryption is a signer operation, a round trip for a remote signer.
+  /// Hashes only, in memory only.
+  final _ticketFieldsByEventId =
+      <String, ({Set<String>? active, Set<String>? revoked})>{};
+
+  /// How many events [_ticketFieldsByEventId] keeps.
+  @visibleForTesting
+  static const ticketFieldCacheSize = 64;
+
+  void _rememberTicketFields(
+    String eventId,
+    ({Set<String>? active, Set<String>? revoked}) fields,
+  ) {
+    _ticketFieldsByEventId[eventId] = fields;
+    while (_ticketFieldsByEventId.length > ticketFieldCacheSize) {
+      _ticketFieldsByEventId.remove(_ticketFieldsByEventId.keys.first);
+    }
+  }
+
+  // Sixteen bytes encode as 21 full base64url digits and two final bits.
+  // Only these four final digits have zeroes in all four unused bit positions.
+  static final _canonicalHash = RegExp(r'^[A-Za-z0-9_-]{21}[AQgw]$');
+
+  /// Only an array replaces the field, including one with no valid hashes.
+  static Set<String>? _hashList(Object? value) {
+    if (value is! List) return null;
+    return {
+      for (final hash in value)
+        if (hash is String &&
+            hash.length == 22 &&
+            _canonicalHash.hasMatch(hash))
+          hash,
+    };
   }
 
   Future<bool> _publishPreferencesEvent(
     Event event,
     String request,
-    String pubkey,
-  ) async {
-    final outcome = await _publishPushControlEvent(event, 'preferences');
+    String pubkey, {
+    bool Function()? canPublish,
+  }) async {
+    final outcome = await _publishPushControlEvent(
+      event,
+      'preferences',
+      canPublish: canPublish,
+    );
     _keepIfUnconfirmed(pushPreferencesKind, request, event, outcome);
     if (outcome.confirmed || outcome.noResponseFrom.isNotEmpty) {
       final previous = _lastPreferencesCreatedAt[pubkey];
@@ -719,12 +962,14 @@ class PushNotificationService {
     Event event,
     String action, {
     NostrClient? publishClient,
+    bool Function()? canPublish,
   }) async {
     final relayUrl = _environmentConfig.relayUrl;
     final outcome = await (publishClient ?? _nostrClient).publishEventAwaitOk(
       event,
       targetRelays: [relayUrl],
       timeout: _pushControlPublishTimeout,
+      canPublish: canPublish,
     );
 
     final outcomeDetails =

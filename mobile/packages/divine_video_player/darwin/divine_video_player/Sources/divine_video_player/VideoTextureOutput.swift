@@ -614,6 +614,14 @@ final class VideoTextureOutput: NSObject, FlutterTexture, AVPlayerItemOutputPull
         redrawWithEffects()
     }
 
+    /// Tells the frame effects the size, in pixels, the texture shows at on
+    /// screen (see `VideoFrameEffectProcessor.setShownSize`), and redraws a
+    /// paused frame when that changes the size they are drawn at.
+    func setFrameEffectsShownSize(_ size: CGSize?) {
+        guard frameEffects.setShownSize(size) else { return }
+        redrawWithEffects()
+    }
+
     /// Draws the last decoded frame again with the current frame effects,
     /// where they were last drawn over it. Never at the frame's own time while
     /// it is held: earlier than the effects' newest frame, that counts as a

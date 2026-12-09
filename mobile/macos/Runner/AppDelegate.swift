@@ -9,6 +9,9 @@ class AppDelegate: FlutterAppDelegate {
     NativeCameraPlugin.register(with: controller.registrar(forPlugin: "NativeCameraPlugin"))
     // Divine's own video effects, for the editor preview and the export (#9708).
     // The source is shared with the iOS runner.
+    // An effect limited to a shape draws it in the preview as the export
+    // does (#11692).
+    EffectShapeMasks.register()
     EchoVideoEffect.register()
     TimeVideoEffects.register()
     PixelSortVideoEffect.register()

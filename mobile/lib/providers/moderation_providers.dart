@@ -7,9 +7,11 @@ import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nostr_sdk/nip59/dm_push_ticket_hash.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/preferences_providers.dart';
@@ -300,8 +302,23 @@ ModerationLabelService moderationLabelService(Ref ref) {
 @Riverpod(keepAlive: true)
 ContentBlocklistRepository contentBlocklistRepository(Ref ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
+  final db = ref.watch(databaseProvider);
   return ContentBlocklistRepository(
     prefs: prefs,
+    knownIssuedHashes: (owner, peer) async => {
+      for (final row in await db.dmPushTicketsDao.issuedTo(
+        ownerPubkey: owner,
+        peerPubkey: peer,
+      ))
+        dmPushTicketHash(row.ticket),
+    },
+    onDmPeersHidden: (owner, peers, through, knownHashes) =>
+        db.dmPushTicketsDao.hardRevokePeers(
+          ownerPubkey: owner,
+          peers: peers,
+          through: through,
+          knownHashes: knownHashes,
+        ),
     onChanged: () {
       if (!ref.mounted) return;
       ref.read(blocklistVersionProvider.notifier).increment();

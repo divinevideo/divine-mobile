@@ -20,6 +20,8 @@ export 'src/profile_video_merge.dart';
 export 'src/recommendation_session_seed.dart';
 export 'src/relay_read_unavailable_exception.dart';
 export 'src/seen_video_lookup.dart';
+export 'src/starter_classics_feed_mixer.dart';
+export 'src/tutorial_feed_mixer.dart';
 export 'src/video_content_filter.dart';
 export 'src/video_event_filter.dart';
 export 'src/video_local_storage.dart';

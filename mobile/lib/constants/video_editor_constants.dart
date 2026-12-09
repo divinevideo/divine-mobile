@@ -300,29 +300,15 @@ class VideoEditorConstants {
   /// Compositions shorter than this are too short a loop for the native
   /// player's position reports to describe.
   ///
-  /// The player reports its position about five times a second. On a loop of
-  /// a few frames those reports land at arbitrary points of the loop: a
-  /// timeline gliding from one to the next twitches in place instead of
-  /// sweeping, and the time label sticks wherever the reports happen to fall.
-  /// Below this length the canvas feeds the timeline from its display-rate
-  /// playhead interpolator instead, wrapping at the loop end, and the
-  /// timeline jumps to each position rather than gliding — a glide lasts
-  /// longer than such a loop does. See `isShortLoop`.
+  /// The player reports its position about five times a second, and the
+  /// canvas's playhead clock, reaching the loop end between reports, parks
+  /// there until the next one arrives. On a loop of a few frames that park is
+  /// most of the loop, so below this length the clock wraps at the loop end
+  /// instead. The timeline also jumps rather than glides to a position it is
+  /// given while paused. See `isShortLoop`.
   ///
-  /// Half a second gives a loop at least two reports per pass, the least a
-  /// glide between reports needs to read as motion.
+  /// Half a second gives a loop at least two reports per pass.
   static const shortLoopThreshold = Duration(milliseconds: 500);
-
-  /// Minimum spacing between playback-position updates a display-rate
-  /// playhead ticker pushes into the editor timeline.
-  ///
-  /// The frames-only stop-motion clock and, on a loop shorter than
-  /// [shortLoopThreshold], the composition player's interpolator both tick at
-  /// the display refresh rate, but the timeline only needs a coarse position
-  /// stream to chase (it animates between updates). Throttling to this
-  /// interval keeps scrolling smooth without flooding the bloc with ~60
-  /// position events per second.
-  static const playheadEmitInterval = Duration(milliseconds: 40);
 
   /// Default time offset for extracting video thumbnails.
   static const defaultThumbnailExtractTime = Duration(milliseconds: 200);
@@ -834,6 +820,14 @@ class VideoEditorConstants {
   static const Duration drawBrushPreviewFadeDuration = Duration(
     milliseconds: 250,
   );
+
+  /// How many frames before the current one can show faintly while an
+  /// animation is drawn frame by frame; 0 shows none.
+  static const List<int> drawOnionSkinFrameOptions = [0, 1, 2, 3];
+
+  /// How many frames before the current one show faintly until the creator
+  /// picks another number.
+  static const int drawDefaultOnionSkinFrames = 1;
 
   /// Standard deviation of the blur that hides an area, in logical pixels of
   /// the editor canvas. The preview blurs with it, and the export scales it

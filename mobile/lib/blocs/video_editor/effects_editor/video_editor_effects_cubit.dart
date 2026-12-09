@@ -7,11 +7,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -91,12 +94,18 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
   /// of effects on the beat come from, and the day its first clip was
   /// recorded on, which a new date stamp shows.
+  ///
+  /// The beats run through every clip, as the preview plays them, also past
+  /// where the export stops, and fall where the export's do before it (see
+  /// [VideoEditorBeatInput]). An outro is placed against where the export
+  /// stops and closes there.
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
   }) {
     final timelineMap = TransitionTimelineMap.fromClips(clips);
-    final videoEnd = timelineMap.loopPoint;
+    final previewEnd = timelineMap.outputDuration;
+    final exportEnd = timelineMap.loopPoint;
     final recordedAt = clips.firstOrNull?.recordedAt;
     emit(
       state.copyWith(
@@ -110,11 +119,17 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           parts: beatSourceFor(
             sounds: sounds,
             clips: clips,
-            videoEnd: videoEnd,
+            videoEnd: previewEnd,
           ),
-          videoEnd: videoEnd,
+          videoEnd: previewEnd,
+          exportParts: beatSourceFor(
+            sounds: sounds,
+            clips: clips,
+            videoEnd: exportEnd,
+          ),
+          exportEnd: exportEnd,
         ),
-        timelineEnd: timelineMap.outputToEditor(videoEnd),
+        timelineEnd: timelineMap.outputToEditor(exportEnd),
       ),
     );
     unawaited(_refreshBeats());
@@ -142,6 +157,8 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         leftIntensities: const {},
         settingValues: current == null ? const {} : _storedSettingsOf(current),
         onBeat: current?.onBeat ?? false,
+        soundBand: current?.soundBand,
+        clearSoundBand: current?.soundBand == null,
         isSettingsOpen: false,
         isPickingFromPicture: false,
         startedPlayback: startedPlayback,
@@ -165,7 +182,10 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// beat switched off: what the user set for one effect rarely suits the
   /// next. Picking the same effect again keeps them, and so does switching
   /// between the intro and the outro of the same look, which share their
-  /// settings as they share their structure (the circle's shape, say).
+  /// settings as they share their structure (the circle's shape, say). The
+  /// part of the sound the effect follows stays, as it says what the video
+  /// does rather than how one effect looks; one that cannot follow the sound
+  /// ignores it.
   void selectType(EditorEffectType type) {
     final previous = state.selectedType;
     final look = type.introOutroLook;
@@ -208,6 +228,14 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   void setOnBeat({required bool onBeat}) {
     emit(state.copyWith(onBeat: onBeat));
     unawaited(_refreshBeats());
+  }
+
+  /// Makes the picked effect grow and shrink with how loud [band] of the
+  /// video's sound is, or, for `null`, keep its intensity.
+  ///
+  /// It only applies to an effect that [EditorEffectType.canFollowSound].
+  void setSoundBand(EffectSoundBand? band) {
+    emit(state.copyWith(soundBand: band, clearSoundBand: band == null));
   }
 
   /// Sets the intensity of the picked effect, clamped to 0..1.
@@ -355,7 +383,16 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// flashing effects in its window, and an effect that reads earlier frames
   /// other such effects (see [withoutExclusiveOverlaps]); `replaced` names the
   /// group whose effects it replaced, for the UI to explain.
-  ({List<EditorVideoEffect> effects, EditorEffectExclusiveGroup? replaced})
+  ///
+  /// `used` is the effect this put on the video: a new effect's type, or the
+  /// type an edited effect was switched to. It is `null` when nothing was
+  /// added and no effect turned into another, as when only an effect's
+  /// intensity or settings changed.
+  ({
+    List<EditorVideoEffect> effects,
+    EditorEffectExclusiveGroup? replaced,
+    EditorEffectType? used,
+  })
   confirm() {
     final selection = state.selection;
     final picked =
@@ -365,6 +402,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         : null;
     var effects = <EditorVideoEffect>[];
     String? committedId;
+    EditorEffectType? used;
     for (final entry in state.applied) {
       if (entry.id != state.editingId) {
         effects.add(entry);
@@ -376,6 +414,7 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       if (entry.type == picked.type &&
           entry.intensity == picked.intensity &&
           entry.onBeat == picked.onBeat &&
+          entry.soundBand == picked.soundBand &&
           const DeepCollectionEquality().equals(
             settings,
             effectSettingValuesOf(entry.type, _paramsOf(entry)),
@@ -383,22 +422,29 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
         effects.add(entry);
         continue;
       }
+      if (entry.type != picked.type) used = picked.type;
       final keepsWindow = state.keepsWindowOf(entry, picked.type);
       effects.add(
         EditorVideoEffect.of(
-          id: entry.id,
-          type: picked.type,
-          intensity: picked.intensity,
-          startTime: keepsWindow ? entry.startTime : picked.startTime,
-          endTime: keepsWindow ? entry.endTime : picked.endTime,
-          onBeat: picked.onBeat,
-          settings: settings,
-        ).withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut),
+              id: entry.id,
+              type: picked.type,
+              intensity: picked.intensity,
+              startTime: keepsWindow ? entry.startTime : picked.startTime,
+              endTime: keepsWindow ? entry.endTime : picked.endTime,
+              onBeat: picked.onBeat,
+              soundBand: picked.soundBand,
+              settings: settings,
+            )
+            .withFades(fadeIn: entry.fadeIn, fadeOut: entry.fadeOut)
+            // A new window takes the mask as the selection previewed it,
+            // its motion still on the frames it was set on.
+            .withShapeMask(keepsWindow ? entry.shapeMask : picked.shapeMask),
       );
     }
     if (committedId == null && picked != null) {
       committedId = _createId();
       effects.add(picked.withId(committedId));
+      used = picked.type;
     }
 
     final separated = picked == null || committedId == null
@@ -422,7 +468,34 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
     return (
       effects: effects,
       replaced: separated == null ? null : picked?.type.exclusiveGroup,
+      used: used,
     );
+  }
+
+  /// Closes the editor and returns the effects of [style], placed on this
+  /// video (see [EffectStyle.placedOn]), to commit to the history in place of
+  /// every committed effect.
+  ///
+  /// The picked effect, new or edited, is dropped, as [cancel] drops it.
+  List<EditorVideoEffect> applyStyle(EffectStyle style) {
+    final effects = List<EditorVideoEffect>.unmodifiable(
+      style.placedOn(
+        videoEnd: state.timelineEnd,
+        createId: _createId,
+        dateStamp: state.dateStamp,
+      ),
+    );
+    emit(
+      state.copyWith(
+        isEditing: false,
+        clearEditingId: true,
+        isSettingsOpen: false,
+        isPickingFromPicture: false,
+        applied: effects,
+      ),
+    );
+    unawaited(_refreshBeats());
+    return effects;
   }
 
   /// The settings [effect] stores, as its type reads them: a custom effect's
@@ -456,10 +529,10 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       );
       return;
     }
-    if (!_beatResolver.hasRead(input.parts)) {
+    if (!_beatResolver.hasRead(input.partsToRead)) {
       emit(state.copyWith(beatStatus: VideoEditorBeatStatus.loading));
       try {
-        await _beatResolver.read(input.parts);
+        await _beatResolver.read(input.partsToRead);
       } on Exception catch (error, stackTrace) {
         Log.error(
           'Could not read the beats of the music',
@@ -480,13 +553,22 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       }
     }
     final current = state.beatInput;
-    if (current == null || !_beatResolver.hasRead(current.parts)) return;
+    if (current == null || !_beatResolver.hasRead(current.partsToRead)) {
+      return;
+    }
     emitIfOpen(
       state.copyWith(
-        beats: _beatResolver.beatsOnOutput(
-          current.parts,
-          videoEnd: current.videoEnd,
-        ),
+        beats: [
+          ..._beatResolver.beatsOnOutput(
+            current.exportParts,
+            videoEnd: current.exportEnd,
+          ),
+          for (final beat in _beatResolver.beatsOnOutput(
+            current.parts,
+            videoEnd: current.videoEnd,
+          ))
+            if (beat >= current.exportEnd) beat,
+        ],
         beatStatus: VideoEditorBeatStatus.ready,
       ),
     );

@@ -58,6 +58,25 @@
   "videoSeriesChipSemanticLabel": "سیریز {seriesName}، قسط {episode} از {total}",
   "videoSeriesEpisodeBadge": "قسط {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "قسط {episode}",
+  "seriesStripLabel": "اقساط",
+  "seriesStripEpisodeWatched": "قسط {episode}، دیکھی گئی",
+  "seriesStripEpisodePlaying": "قسط {episode}، چل رہی ہے",
+  "seriesStripEpisodeNotWatched": "قسط {episode}، ابھی نہیں دیکھی گئی",
+  "seriesStripEpisodeNew": "قسط {episode}، نئی",
+  "seriesStripEpisodeUnavailable": "قسط {episode}، دستیاب نہیں",
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} قسط} other{{formatted} اقساط}}",
+  "seriesSheetSummary": "{episodes} · {author}",
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "seriesSheetSeriesPage": "سیریز کا صفحہ",
+  "seriesSheetPlaying": "چل رہی ہے",
+  "seriesStripShowAllEpisodes": "تمام اقساط دکھائیں",
+  "seriesStartNudgeMessage": "قسط {episode} سے شروع؟",
+  "seriesStartNudgeAction": "قسط {first} سے شروع کریں",
+  "seriesStripNotifyNextEpisode": "قسط {episode} آنے پر اطلاع حاصل کریں",
+  "seriesShelfTitle": "سیریز",
+  "seriesShelfSeeAll": "سب دیکھیں",
+  "seriesShelfProgress": "{total} میں سے قسط {episode} تک",
+  "seriesShelfEmpty": "ابھی کوئی سیریز نہیں",
   "videoSeriesNotCreated": "آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
   "videoSeriesScheduled": "اقساط فوراً پوسٹ ہوتی ہیں، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ ابھی پوسٹ کریں یا اسے سیریز سے نکال دیں۔",
   "videoMetadataSeriesLabel": "سیریز",
@@ -443,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "{displayName} کی رپورٹ کریں",
+  "profileAwardBadgeDisplayName": "{displayName} کو بیج دیں",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -989,6 +1009,7 @@
     "description": "Short caption shown beneath the Report icon in the video overlay action column."
   },
   "videoActionReport": "ویڈیو کی رپورٹ کریں",
+  "videoActionSave": "ویڈیو محفوظ کریں",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },
@@ -2571,6 +2592,8 @@
   "reportDetailsTextOnly": "صرف متن — یہاں تصاویر یا GIF منسلک نہیں کیے جا سکتے۔",
   "reportReasonSpam": "اسپیم یا ناپسندیدہ مواد",
   "reportReasonSpamSubtitle": "ناپسندیدہ یا بار بار کا مواد",
+  "reportReasonImpersonation": "کسی اور کی نقالی",
+  "reportReasonImpersonationSubtitle": "خود کو کوئی اور ظاہر کرنا",
   "reportReasonHarassment": "ہراسانی، دھتکار، یا دھمکیاں",
   "reportReasonHarassmentSubtitle": "نقصان دہ اور ناپسندیدہ جوابات یا ذکر",
   "reportReasonViolence": "پرتشدد یا انتہا پسند مواد",
@@ -2724,7 +2747,6 @@
   "saveOriginalSavingVideo": "اصل ویڈیو آپ کے کیمرہ رول میں محفوظ ہو رہی ہے...",
   "soundTitle": "آواز",
   "soundOriginalSound": "اصل آواز",
-  "soundVideosUsingThisSound": "یہ آواز استعمال کرنے والی ویڈیوز",
   "soundSourceVideo": "ماخذ ویڈیو",
   "soundNoVideosYet": "ابھی کوئی ویڈیو نہیں",
   "soundBeFirstToUse": "یہ آواز استعمال کرنے والے پہلے شخص بنیں!",
@@ -4815,6 +4837,11 @@
   "videoRecorderCameraSettingsFocusSection": "فوکس",
   "videoRecorderCameraSettingsFocusLockLabel": "فوکس لاک کریں",
   "videoRecorderCameraSettingsFocusLockHint": "فوکس کو موجودہ فاصلے پر رکھتا ہے",
+  "videoRecorderCameraSettingsManualFocusLabel": "دستی فوکس",
+  "videoRecorderCameraSettingsManualFocusHint": "فوکس خود سیٹ کریں۔ گھسیٹتے وقت تیز کنارے سرخ چمکتے ہیں۔",
+  "videoRecorderCameraSettingsFocusDistanceLabel": "فاصلہ",
+  "videoRecorderCameraSettingsFocusNear": "قریب",
+  "videoRecorderCameraSettingsFocusFar": "دور",
   "videoRecorderCameraSettingsWhiteBalanceSection": "وائٹ بیلنس",
   "videoRecorderCameraSettingsLightLabel": "روشنی",
   "videoRecorderWhiteBalanceAuto": "خودکار",
@@ -4825,6 +4852,9 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "وائٹ بیلنس لاک کریں",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "ہر کلپ میں رنگ ایک جیسے رکھتا ہے",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "صرف خودکار کے ساتھ",
+  "videoRecorderCameraSettingsManualWhiteBalanceLabel": "دستی وائٹ بیلنس",
+  "videoRecorderCameraSettingsManualWhiteBalanceHint": "رنگ کا درجہ حرارت اور ٹنٹ خود سیٹ کریں۔",
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "انداز",
   "videoRecorderCameraSettingsSharpenHint": "ویو فائنڈر میں نہیں، ایڈیٹر میں نظر آتا ہے",
   "videoRecorderCameraSettingsViewfinderSection": "ویو فائنڈر",
@@ -4832,6 +4862,11 @@
   "videoRecorderCameraSettingsLevelHint": "ایک لکیر دکھاتا ہے جو کیمرہ سیدھا ہونے پر سبز ہو جاتی ہے",
   "videoRecorderCameraSettingsLowLightLabel": "کم روشنی بوسٹ",
   "videoRecorderCameraSettingsLowLightHint": "اندھیرے مناظر کو روشن کرتا ہے، لیکن وہاں ویڈیو رک رک کر چل سکتی ہے",
+  "videoRecorderCameraSettingsManualExposureLabel": "دستی ایکسپوژر",
+  "videoRecorderCameraSettingsManualExposureHint": "ISO اور شٹر اسپیڈ خود سیٹ کریں۔ چمک، کم روشنی بوسٹ اور آٹو فلیش بند ہو جاتے ہیں۔",
+  "videoRecorderCameraSettingsIsoLabel": "ISO",
+  "videoRecorderCameraSettingsShutterLabel": "شٹر اسپیڈ",
+  "videoRecorderCameraSettingsShutterSemanticValue": "ایک سیکنڈ کا 1/{denominator}",
   "videoRecorderCameraSettingsMicrophoneSection": "مائیکروفون",
   "videoRecorderCameraSettingsMicrophoneAutomatic": "خودکار",
   "videoRecorderCameraSettingsMicrophoneAutomaticHint": "کیمرہ مائیک خود چنتا ہے",
@@ -4918,6 +4953,8 @@
   "videoEditorEffectMotionOnly": "صرف حرکت",
   "videoEditorEffectStutter": "اٹکاؤ",
   "videoEditorEffectTimeWarp": "وقت کا خم",
+  "videoEditorEffectCloneTrail": "کلون کا نشان",
+  "videoEditorEffectTapeRewind": "ٹیپ ریوائنڈ",
   "videoEditorEffectDatamosh": "ڈیٹاموش",
   "videoEditorEffectPixelSort": "پکسل ترتیب",
   "videoEditorEffectFisheye": "فش آئی",
@@ -5011,6 +5048,13 @@
   "videoEditorEffectCategoryLooks": "انداز",
   "videoEditorEffectCategoryIntro": "آغاز",
   "videoEditorEffectCategoryOutro": "اختتام",
+  "videoEditorEffectCategoryFavorites": "پسندیدہ",
+  "videoEditorEffectCategoryRecent": "حالیہ",
+  "videoEditorEffectAddToFavorites": "{effect} کو پسندیدہ میں شامل کریں",
+  "videoEditorEffectRemoveFromFavorites": "{effect} کو پسندیدہ سے ہٹائیں",
+  "videoEditorEffectAddedToFavorites": "{effect} پسندیدہ میں شامل ہو گیا",
+  "videoEditorEffectRemovedFromFavorites": "{effect} پسندیدہ سے ہٹا دیا گیا",
+  "videoEditorEffectFavoriteFailed": "آپ کی پسندیدہ فہرست اپ ڈیٹ نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
   "videoEditorEffectShapeFadeColor": "مدھم ہونے کا رنگ، سیاہ سے سفید",
   "videoEditorEffectShapeCircleSoftness": "کنارے کی نرمی",
   "videoEditorEffectShapeCinemaBars": "پٹیوں کی تعداد",
@@ -5044,6 +5088,11 @@
   "videoEditorFilterCategoryVintage": "ونٹیج",
   "videoEditorFilterCategoryBlackAndWhite": "سیاہ و سفید",
   "videoEditorFilterCategoryTints": "رنگ",
+  "videoEditorEffectSearchHint": "ایفیکٹس تلاش کریں",
+  "videoEditorEffectSearchNoResults": "کوئی ایفیکٹ نہیں ملا۔ کوئی اور لفظ آزمائیں۔",
+  "videoEditorFilterSearchHint": "فلٹرز تلاش کریں",
+  "videoEditorFilterSearchNoResults": "کوئی فلٹر نہیں ملا۔ کوئی اور لفظ آزمائیں۔",
+  "videoEditorPickerSearchClose": "تلاش بند کریں",
   "videoEditorFilterSettingsOpen": "فلٹر کی ترتیبات",
   "videoEditorFilterLightTitle": "روشنی",
   "videoEditorFilterLightReset": "روشنی ری سیٹ کریں",
@@ -5069,6 +5118,14 @@
   "videoEditorEffectsOnBeatFinding": "بیٹ تلاش ہو رہی ہے…",
   "videoEditorEffectsOnBeatNoBeat": "اس آواز میں کوئی باقاعدہ بیٹ نہیں",
   "videoEditorEffectsOnBeatNoSound": "موسیقی شامل کریں یا کسی کلپ کی آواز آن کریں",
+  "videoEditorEffectsFollowSound": "آواز کے ساتھ چلیں",
+  "videoEditorEffectsFollowSoundOff": "بند",
+  "videoEditorEffectsFollowSoundWhole": "سب",
+  "videoEditorEffectsFollowSoundBass": "بیس",
+  "videoEditorEffectsFollowSoundMids": "درمیانی",
+  "videoEditorEffectsFollowSoundHighs": "اونچی",
+  "videoEditorEffectsFollowSoundListening": "آواز سنی جا رہی ہے…",
+  "videoEditorEffectsFollowSoundFailed": "آواز پڑھی نہیں جا سکی، اس لیے ایفیکٹ یکساں رہے گا",
   "videoEditorEffectSettingsOpen": "ایفیکٹ کی ترتیبات",
   "videoEditorEffectSettingsTitle": "ترتیبات: {effect}",
   "videoEditorEffectSeconds": "{seconds} سیکنڈ",
@@ -5240,6 +5297,12 @@
   "videoEditorTitleStylesButtonSemanticLabel": "اس ٹیکسٹ کے لیے محفوظ اسٹائلز",
   "videoEditorTitleSavedStylesEmpty": "ابھی تک کچھ محفوظ نہیں۔ اپنے ٹیکسٹ کو اپنی پسند کا لُک دیں، یہاں محفوظ کریں اور اگلی ویڈیو میں وہی لُک دوبارہ استعمال کریں۔",
   "videoEditorTitleSavedStyleDeleteConfirmMessage": "جو ٹیکسٹ پہلے سے یہ اسٹائل استعمال کر رہا ہے اس کا لُک برقرار رہے گا۔",
+  "videoEditorEffectStylesButtonSemanticLabel": "محفوظ ایفیکٹ اسٹائلز",
+  "videoEditorEffectStylesSaveCurrent": "اس ویڈیو کے ایفیکٹس محفوظ کریں",
+  "videoEditorEffectStylesApplyReplaces": "اسٹائل لگانے سے اس ویڈیو کے ایفیکٹس بدل جاتے ہیں۔ واپس کریں سے آپ انہیں دوبارہ لا سکتے ہیں۔",
+  "videoEditorEffectStylesNothingToSave": "پہلے اس ویڈیو میں کوئی ایفیکٹ شامل کریں، پھر یہاں اس کا لُک محفوظ کریں۔",
+  "videoEditorEffectStylesEmpty": "ابھی تک کچھ محفوظ نہیں۔ اپنے ایفیکٹس کا مکس یہاں محفوظ کریں اور اگلی ویڈیو کو ایک ٹیپ میں وہی لُک دیں۔",
+  "videoEditorEffectStyleDeleteConfirmMessage": "جو ویڈیوز پہلے سے یہ اسٹائل استعمال کر رہی ہیں ان کے ایفیکٹس برقرار رہیں گے۔",
   "videoEditorCaptionsPresetClassic": "کلاسک",
   "videoEditorCaptionsPresetKaraoke": "کراؤکی",
   "videoEditorCaptionsPresetPop": "پاپ",
@@ -6274,6 +6337,19 @@
   "videoEditorHueSemanticLabel": "رنگت",
   "videoEditorLevelSemanticLabel": "سطح",
   "videoEditorBrushSizeSemanticLabel": "برش کا سائز",
+  "videoEditorDrawFrameSettingsSemanticLabel": "اینیمیشن کی ترتیبات",
+  "videoEditorDrawFrameSettingsTitle": "اینیمیشن",
+  "videoEditorDrawFrameModeLabel": "فریم بہ فریم ڈرائنگ کریں",
+  "videoEditorDrawFrameModeDescription": "ہر ڈرائنگ ایک لمحے کے لیے دکھتی ہے، پھر اگلی اس کی جگہ لے لیتی ہے، فلپ بک کی طرح۔",
+  "videoEditorDrawFrameLengthLabel": "فریم کی لمبائی",
+  "videoEditorDrawFrameLengthToEnd": "آخر تک",
+  "videoEditorDrawOnionSkinLabel": "پچھلے فریم دکھائیں",
+  "videoEditorDrawOnionSkinOff": "بند",
+  "videoEditorDrawOptionSemanticLabel": "{setting}: {value}",
+  "videoEditorDrawFrameIndicator": "فریم {current}/{total}",
+  "videoEditorDrawFrameIndicatorSemanticLabel": "{total} میں سے فریم {current}",
+  "videoEditorDrawPreviousFrameSemanticLabel": "پچھلا فریم",
+  "videoEditorDrawNextFrameSemanticLabel": "اگلا فریم",
   "videoMetadataClosePostDetailsSemanticLabel": "پوسٹ کی تفصیلات بند کریں",
   "videoMetadataDismissHelpDialogSemanticLabel": "مدد کا ڈائیلاگ ہٹائیں",
   "videoMetadataGotItButton": "سمجھ گیا!",
@@ -6295,6 +6371,9 @@
   "videoMetadataSelectContentWarningsSemanticLabel": "مواد انتباہات منتخب کریں",
   "videoMetadataContentWarningSelectAllThatApply": "جو لاگو ہو سب منتخب کریں",
   "videoMetadataContentWarningRequiredByEffect": "آن رہے گا: آپ کی ویڈیو میں ٹمٹماتا ایفیکٹ ہے",
+  "videoMetadataContentWarningRequiredByFlashing": "آن رہے گا: آپ کی ویڈیو تیزی سے ٹمٹماتی ہے",
+  "videoMetadataFlashingNoticeTitle": "ہم نے چمکتی روشنیوں کی وارننگ شامل کر دی ہے",
+  "videoMetadataFlashingNoticeMessage": "آپ کی ویڈیو اتنی تیزی سے ٹمٹماتی ہے کہ یہ چمکتی روشنی کے لیے حساس لوگوں کو متاثر کر سکتی ہے۔",
   "videoMetadataAudioReuseSubtitle": "دوسروں کو اس ویڈیو کی آڈیو محفوظ اور دوبارہ استعمال کرنے دیں۔",
   "videoMetadataVideoReuseTitle": "دوسروں کو یہ ویڈیو استعمال کرنے دیں",
   "videoMetadataVideoReuseSubtitle": "وہ اسے اپنی کلپس میں شامل کر کے پوسٹ کر سکتے ہیں، اور آپ کا نام دیا جائے گا۔",
@@ -6444,6 +6523,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "کم از کم ایک شخص منتخب کریں۔",
   "badgeAwardSubmitAction": "{count, plural, =0{بیج دیں} =1{1 شخص کو دیں} other{{count} افراد کو دیں}}",
+  "badgeAwardToProfileAction": "دیں",
+  "badgeAwardToProfileAwarded": "دے دیا",
+  "badgeAwardToProfileSuccess": "بیج دے دیا گیا",
   "profileBadgeAwardedBy": "دینے والا",
   "profileBadgeRecipients": "وصول کنندگان",
   "profileBadgeMoreRecipients": "+{count} مزید",
@@ -7024,67 +7106,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "اسٹوریج",
+  "settingsStorageUsedByDivine": "Divine کا استعمال",
+  "settingsStorageCacheLegend": "کیش",
+  "settingsStorageOtherLegend": "دیگر ایپس اور سسٹم",
+  "settingsStorageFreeLegend": "خالی جگہ",
+  "settingsStorageFreeUpSpace": "جگہ خالی کریں",
+  "settingsStorageFreeUpButton": "{size} خالی کریں",
+  "settingsStorageFreeUpHint": "آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔",
+  "settingsStorageFreeUpConfirmTitle": "{size} خالی کریں؟",
+  "settingsStorageFreeUpConfirmMessage": "یہ کیش شدہ ویڈیوز، تھمب نیلز اور وہ فائلیں حذف کر دے گا جو اب کوئی کلپ یا ڈرافٹ استعمال نہیں کرتا۔ آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔",
+  "settingsStorageFreeUpConfirmAction": "خالی کریں",
+  "settingsStorageFreedUp": "{size} خالی ہو گئی",
+  "settingsStorageVideoCacheTitle": "ویڈیو کیش",
+  "settingsStorageVideoCacheDescription": "آپ جو ویڈیوز دیکھتے ہیں وہ کچھ دیر کے لیے محفوظ رہتی ہیں تاکہ اگلی بار فوراً چلیں۔",
+  "settingsStorageVideoCacheAutomatic": "خودکار، زیادہ سے زیادہ {size}",
+  "settingsStorageVideoCacheFixed": "زیادہ سے زیادہ {size}",
+  "settingsStorageFixProblemsTitle": "مسائل حل کریں",
+  "settingsStorageFixProblemsSubtitle": "اپنی کلپس چیک کریں یا ایپ ڈیٹا ری سیٹ کریں",
+  "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} کلپ چل نہیں سکتی} other{{count} کلپس چل نہیں سکتیں}}",
+  "settingsStorageBrokenClipsSubtitle": "ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔",
+  "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} ریکارڈنگ آپ کی لائبریری میں نہیں ہے} other{{count} ریکارڈنگز آپ کی لائبریری میں نہیں ہیں}}",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} استعمال میں۔ حذف کرنے کے لیے ٹیپ کریں۔",
+  "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{{count} ریکارڈنگ حذف کریں؟} other{{count} ریکارڈنگز حذف کریں؟}}",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{کوئی کلپ یا ڈرافٹ یہ ریکارڈنگ استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیو ہے۔ حذف کرنے سے {size} خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔} other{کوئی کلپ یا ڈرافٹ یہ ریکارڈنگز استعمال نہیں کرتا، لیکن یہ اب بھی آپ کی ویڈیوز ہیں۔ حذف کرنے سے {size} خالی ہو جائے گی۔ اسے واپس نہیں لیا جا سکتا۔}}",
+  "settingsStorageRecordingsRemoved": "ریکارڈنگز حذف ہو گئیں",
+  "settingsStorageChecking": "چیک ہو رہا ہے…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "کیش شدہ میڈیا",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "کیش شدہ فیڈ ویڈیوز، تھمب نیلز اور عارضی رینڈرز۔ انہیں صاف کرنا محفوظ ہے — ضرورت پڑنے پر یہ دوبارہ ڈاؤن لوڈ یا بن جائیں گے۔",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "ناپا جا رہا ہے…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size} استعمال میں",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "کیش صاف کریں",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "کیش شدہ میڈیا صاف کریں؟",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "اس سے {size} جگہ خالی ہوگی۔ آپ کی کلپ لائبریری متاثر نہیں ہوگی۔",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "صاف کریں",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "کیش صاف ہو گئی",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "آپ کی کلپس اور ڈرافٹس",
-  "settingsStorageContentDescription": "آپ کی بنائی ہوئی ریکارڈنگز، ڈرافٹس اور آوازیں۔ کیش صاف کرنے سے ان پر کوئی اثر نہیں پڑتا — یہاں جگہ خالی کرنے کے لیے اپنی لائبریری سے کلپس حذف کریں۔",
-  "settingsStorageNoOrphanedFiles": "کوئی بچی ہوئی فائل نہیں",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} بچی ہوئی فائل، {size}} other{{count} بچی ہوئی فائلیں، {size}}}",
-  "settingsStorageRemoveOrphanedButton": "بچی ہوئی فائلیں ہٹائیں",
-  "settingsStorageRemoveOrphanedConfirmTitle": "بچی ہوئی فائلیں ہٹائیں؟",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{اس سے {count} فائل حذف ہو جائے گی جسے اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور {size} خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔} other{اس سے {count} فائلیں حذف ہو جائیں گی جنہیں اب کوئی کلپ، ڈرافٹ یا اپ لوڈ استعمال نہیں کرتا، اور {size} خالی ہو گی۔ اسے واپس نہیں کیا جا سکتا۔}}",
-  "settingsStorageOrphanedFilesRemoved": "بچی ہوئی فائلیں ہٹا دی گئیں",
-  "settingsStorageLibrarySectionTitle": "کلپ لائبریری",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "ٹوٹی ہوئی کلپس چیک کریں جن کی ویڈیو فائل غائب ہے۔",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7096,19 +7150,6 @@
   "settingsStorageLibraryHealthy": "کوئی ٹوٹی ہوئی کلپ نہیں ملی",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "ٹوٹی ہوئی کلپس ملی ہیں: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "ٹوٹی ہوئی کلپس ہٹائیں",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "ٹوٹی ہوئی کلپس ہٹا دی گئیں",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7136,7 +7177,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "انسٹالیشن کی مرمت",
   "settingsStorageRepairDescription": "اگر ایپ بار بار بند ہو رہی ہے یا عجیب چل رہی ہے تو مقامی ڈیٹا ری سیٹ کرنے سے عموماً مسئلہ حل ہو جاتا ہے۔ آپ کی کلپس اور ڈرافٹس محفوظ رہیں گے۔",
   "settingsStorageRepairButton": "ایپ ڈیٹا ری سیٹ کریں",
   "settingsStorageRepairConfirmTitle": "ایپ ڈیٹا ری سیٹ کریں؟",
@@ -8199,5 +8239,50 @@
   "findPeopleContinueWatching": "دیکھنا جاری رکھیں",
   "settingsSearchHint": "ترتیبات میں تلاش کریں",
   "settingsSearchNoResults": "کوئی ترتیب نہیں ملی۔ کوئی اور لفظ آزمائیں۔",
-  "settingsSearchAppearanceKeywords": "تھیم تاریک موڈ روشن موڈ رنگ"
+  "settingsSearchAppearanceKeywords": "تھیم تاریک موڈ روشن موڈ رنگ",
+  "libraryBackupTitle": "لائبریری کا بیک اپ",
+  "settingsStorageBackupDescription": "اپنے کلپس اور مسودے کسی دوسرے آلے پر منتقل کریں۔ ان کی مواد اسناد بھی ساتھ جائیں گی۔",
+  "settingsStorageBackupButton": "بیک اپ یا بحال کریں",
+  "libraryBackupIntro": "اپنی کلپس اور مسودے ایک فائل میں محفوظ کریں، پھر اسے کسی دوسرے آلے پر بحال کریں۔ مواد اسناد آپ کی کلپس کے ساتھ رہتی ہیں۔",
+  "libraryBackupEncryptionNote": "فائل خفیہ کاری شدہ ہے۔ اسے صرف آپ کا اکاؤنٹ کھول سکتا ہے۔",
+  "libraryBackupBackUpButton": "لائبریری کا بیک اپ لیں",
+  "libraryBackupRestoreButton": "بیک اپ سے بحال کریں",
+  "libraryBackupPreparing": "آپ کی لائبریری تیار کی جا رہی ہے…",
+  "libraryBackupWriting": "بیک اپ محفوظ ہو رہا ہے…",
+  "libraryBackupReading": "بیک اپ کھل رہا ہے…",
+  "libraryBackupRestoring": "لائبریری بحال ہو رہی ہے…",
+  "libraryBackupProgress": "{total} میں سے {done}",
+  "libraryBackupKeepOpen": "مکمل ہونے تک Divine کو کھلا رکھیں۔",
+  "libraryBackupSavedTitle": "بیک اپ محفوظ ہو گیا",
+  "libraryBackupRestoredTitle": "لائبریری بحال ہو گئی",
+  "libraryBackupSizeLabel": "سائز",
+  "libraryBackupLeftOutTitle": "کچھ کلپس بیک اپ میں شامل نہیں ہوں گی",
+  "libraryBackupLeftOutIntro": "بیک اپ میں صرف وہ کلپس شامل ہوتی ہیں جن کے پاس مواد اسناد ہوں، اور وہ مسودے جن کی سب کلپس کے پاس یہ اسناد ہوں، تاکہ ہر بحال شدہ چیز یہ ثابت کرتی رہے کہ وہ Divine سے بنائی گئی۔ یہ شامل نہیں ہو سکتیں:",
+  "libraryBackupLeftOutLabel": "چھوڑی گئی کلپس",
+  "libraryBackupBackUpRestButton": "باقی کا بیک اپ لیں",
+  "libraryBackupNothingLeft": "ابھی کچھ بھی بیک اپ میں شامل نہیں ہو سکتا۔",
+  "libraryBackupLeftOutMissingFootage": "اس کی ویڈیو فائل اب اس آلے پر موجود نہیں۔",
+  "libraryBackupLeftOutSigningUnavailable": "اس کی مواد اسناد ابھی شامل نہیں ہو سکیں، شاید آپ آف لائن ہیں۔ اسے شامل کرنے کے لیے بعد میں دوبارہ بیک اپ لیں۔",
+  "libraryBackupLeftOutSigningUnsupported": "Divine کا یہ ورژن مواد اسناد شامل نہیں کر سکتا۔",
+  "libraryBackupLeftOutStopMotion": "اسٹاپ موشن کلپس تصاویر سے بنتی ہیں، اور تصاویر مواد اسناد نہیں رکھ سکتیں۔",
+  "libraryBackupLeftOutNoProof": "اس کے پاس مواد اسناد نہیں ہیں، اور Divine انہیں بعد میں شامل نہیں کر سکتا۔",
+  "libraryBackupLeftOutNotVerified": "اس کی مواد اسناد اس بات کی تصدیق نہیں کرتیں کہ یہ Divine سے بنائی گئی۔",
+  "libraryBackupLeftOutDraftsLabel": "چھوڑے گئے مسودے",
+  "libraryBackupLeftOutDraftMissingFootage": "اس کی ایک کلپ اب اس آلے پر موجود نہیں۔",
+  "libraryBackupLeftOutDraftSigningUnavailable": "اس کی ایک کلپ میں مواد اسناد ابھی شامل نہیں ہو سکیں، شاید آپ آف لائن ہیں۔ اسے شامل کرنے کے لیے بعد میں دوبارہ بیک اپ لیں۔",
+  "libraryBackupLeftOutDraftNoProof": "اس کی ایک کلپ کے پاس مواد اسناد نہیں ہیں، اور Divine انہیں بعد میں شامل نہیں کر سکتا۔",
+  "libraryBackupLeftOutDraftNotVerified": "اس کی ایک کلپ کی مواد اسناد اس بات کی تصدیق نہیں کرتیں کہ وہ Divine سے بنائی گئی۔",
+  "libraryBackupAlreadyHereLabel": "اس آلے پر پہلے سے موجود",
+  "libraryBackupUnreadableLabel": "چھوڑ دیا گیا، پڑھا نہیں جا سکا",
+  "libraryBackupUnprovenLabel": "چھوڑ دیا گیا، درست مواد اسناد نہیں ہیں",
+  "libraryBackupDoneButton": "ہو گیا",
+  "libraryBackupUnavailable": "آپ کا اکاؤنٹ ابھی تیار نہیں ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔",
+  "libraryBackupNothingToBackUp": "ابھی بیک اپ کے لیے کچھ نہیں ہے۔",
+  "libraryBackupSignerFailed": "آپ کے اکاؤنٹ کی کلید تک رسائی نہیں ہو سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+  "libraryBackupCheckUnavailable": "مواد کی اسناد کی جانچ نہیں ہو سکی۔ انٹرنیٹ سے جڑیں اور دوبارہ کوشش کریں۔",
+  "libraryBackupWrongAccount": "یہ بیک اپ کسی دوسرے اکاؤنٹ کا ہے۔ اسے بحال کرنے کے لیے اسی اکاؤنٹ سے سائن ان کریں۔",
+  "libraryBackupNotABackup": "یہ فائل Divine کا بیک اپ نہیں ہے۔",
+  "libraryBackupNewerVersion": "یہ بیک اپ Divine کے نئے ورژن کا ہے۔ ایپ اپ ڈیٹ کریں اور دوبارہ کوشش کریں۔",
+  "libraryBackupDamaged": "یہ بیک اپ خراب ہے۔ کچھ بھی بحال نہیں ہوا۔",
+  "libraryBackupStorageFailed": "فائل پڑھی یا لکھی نہیں جا سکی۔ چیک کریں کہ کافی جگہ موجود ہے اور دوبارہ کوشش کریں۔"
 }

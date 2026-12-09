@@ -1,7 +1,10 @@
 // ABOUTME: Reproduction for #8266 — contact-list selection must follow NIP-01
 // ABOUTME: (newest created_at wins), not "whichever list has more p tags".
 
+import 'dart:async';
+
 import 'package:cache_sync/cache_sync.dart';
+import 'package:db_client/db_client.dart' show MyFollowersDao;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
@@ -28,6 +31,8 @@ class _MockNostrClient extends Mock implements NostrClient {
 
 class _MockEvent extends Mock implements Event {}
 
+class _MockMyFollowersDao extends Mock implements MyFollowersDao {}
+
 class _FakeContactList extends Fake implements ContactList {}
 
 void main() {
@@ -35,6 +40,7 @@ void main() {
     late _MockNostrClient mockNostrClient;
     late FakeCacheDao cacheDao;
     late List<Event> Function(int kind) getCachedEventsByKind;
+    late StreamController<Event> liveContactLists;
 
     const owner =
         'a1b2c3d4e5f6789012345678901234567890abcdef1234567890123456789012';
@@ -59,13 +65,26 @@ void main() {
       createdAt: createdAt,
     );
 
-    FollowRepository buildRepository() => FollowRepository(
-      nostrClient: mockNostrClient,
-      isCacheInitialized: () => true,
-      getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
-      cacheUserEvent: (_) {},
-      indexerRelayUrls: const [],
-    );
+    FollowRepository buildRepository({MyFollowersDao? followersDao}) =>
+        FollowRepository(
+          nostrClient: mockNostrClient,
+          myFollowersDao: followersDao,
+          isCacheInitialized: () => true,
+          getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+          cacheUserEvent: (_) {},
+          indexerRelayUrls: const [],
+        );
+
+    void stubOwnFollowingRead(QueryResult Function() result) {
+      when(
+        () => mockNostrClient.readEvents(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer((_) async => result());
+    }
 
     setUpAll(() {
       registerFallbackValue(_MockEvent());
@@ -79,9 +98,14 @@ void main() {
 
       mockNostrClient = _MockNostrClient();
       getCachedEventsByKind = (_) => [];
+      liveContactLists = StreamController<Event>.broadcast();
+      addTearDown(liveContactLists.close);
 
       when(() => mockNostrClient.hasKeys).thenReturn(true);
       when(() => mockNostrClient.publicKey).thenReturn(owner);
+      when(
+        () => mockNostrClient.resolvePublicKey(),
+      ).thenAnswer((_) async => owner);
       when(
         () => mockNostrClient.subscribe(
           any(),
@@ -92,8 +116,275 @@ void main() {
           sendAfterAuth: any(named: 'sendAfterAuth'),
           onEose: any(named: 'onEose'),
         ),
-      ).thenAnswer((_) => const Stream<Event>.empty());
+      ).thenAnswer(
+        (invocation) => invocation.namedArguments[#subscriptionId] == null
+            ? const Stream<Event>.empty()
+            : liveContactLists.stream,
+      );
       when(() => mockNostrClient.unsubscribe(any())).thenAnswer((_) async {});
+    });
+
+    for (final (unfollow, subscriptionFirst) in [
+      (false, false),
+      (true, false),
+      (false, true),
+      (true, true),
+    ]) {
+      test(
+        'own Following keeps a withheld ${unfollow ? 'unfollow' : 'follow'} '
+        'across a new mount, ${subscriptionFirst ? 'subscription' : 'refresh'} '
+        'first',
+        () async {
+          SharedPreferences.setMockInitialValues({
+            'following_list_$owner':
+                '{"v":2,"created_at":1000,'
+                '"id":"${'a' * 64}","pubkeys":["$alice"]}',
+          });
+          var remote = contactList(createdAt: 1000, follows: [alice]);
+          when(
+            () => mockNostrClient.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              events: [remote],
+              timedOut: remote.createdAt == 1000,
+              noRelays: false,
+            ),
+          );
+          stubOwnFollowingRead(
+            () => QueryResult(
+              events: [remote],
+              endedBy: remote.createdAt == 1000
+                  ? QueryEnd.deadline
+                  : QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
+          );
+          // The independent relay view has not received the withheld edit.
+          when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+            (_) async => [
+              contactList(createdAt: 1000, follows: [alice]),
+            ],
+          );
+          final repository = buildRepository();
+          addTearDown(repository.dispose);
+          await repository.initialize();
+          if (unfollow) {
+            await repository.unfollow(alice);
+          } else {
+            expect(
+              await repository.followWithResult(bob),
+              FollowOutcome.queued,
+            );
+          }
+          final observed = <List<String>>[];
+          final subscription = repository.followingStream.listen(observed.add);
+          addTearDown(subscription.cancel);
+
+          for (var mount = 0; mount < 2; mount++) {
+            // Another device follows Carol before this device can publish.
+            if (mount == 1) {
+              remote = contactList(createdAt: 2000, follows: [alice, carol]);
+              if (subscriptionFirst) {
+                liveContactLists.add(remote);
+                await pumpEventQueue();
+              }
+            }
+            final expected = [
+              if (!unfollow) alice,
+              if (mount == 1) carol,
+              if (!unfollow) bob,
+            ];
+            final results = await repository.watchMyFollowingCached().toList();
+            expect(results, isNotEmpty);
+            for (final result in results) {
+              expect(result.data.pubkeys, expected);
+              expect(result.data.count, expected.length);
+              expect(result.isLive, mount == 1);
+            }
+          }
+          expect(observed, hasLength(2));
+          expect(
+            observed.map((pubkeys) => pubkeys.contains(unfollow ? alice : bob)),
+            everyElement(!unfollow),
+          );
+          verifyNever(
+            () => mockNostrClient.sendContactList(
+              any(),
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              targetRelays: any(named: 'targetRelays'),
+            ),
+          );
+        },
+      );
+    }
+
+    test(
+      'own Following keeps a newer cross-device unfollow on offline startup',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'following_list_$owner':
+              '{"v":2,"created_at":1000,'
+              '"id":"${'a' * 64}","pubkeys":["$alice","$bob"]}',
+        });
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        stubOwnFollowingRead(
+          () => QueryResult(
+            events: [
+              contactList(createdAt: 2000, follows: [alice]),
+            ],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+          ),
+        );
+
+        final results = await repository.watchMyFollowingCached().toList();
+        expect(results.last.isLive, isTrue);
+        expect(results.last.data.pubkeys, [alice]);
+        expect(repository.followingPubkeys, [alice]);
+        final cached = await CacheSync.read<FollowingSnapshot>(
+          key: '$owner:my_following',
+          fromJson: FollowingSnapshot.fromJson,
+        );
+        expect(cached?.pubkeys, [alice]);
+
+        await repository.dispose();
+        final reopened = buildRepository();
+        addTearDown(reopened.dispose);
+        // The startup relay subscription has no events while offline.
+        await reopened.initialize();
+        expect(reopened.followingPubkeys, [alice]);
+      },
+    );
+
+    test(
+      'own Following compares relay results with the saved contact list',
+      () async {
+        final prefsJson =
+            '{"v":2,"created_at":2000,'
+            '"id":"${'a' * 64}","pubkeys":["$alice","$bob"]}';
+        SharedPreferences.setMockInitialValues({
+          'following_list_$owner': prefsJson,
+        });
+        final followersDao = _MockMyFollowersDao();
+        final followerRead =
+            Completer<List<({String pubkey, int? followedAt})>>();
+        when(() => followersDao.followersOf(owner)).thenAnswer(
+          (_) => followerRead.future,
+        );
+        final repository = buildRepository(followersDao: followersDao);
+        addTearDown(repository.dispose);
+        final initialization = repository.initialize();
+        addTearDown(() async {
+          followerRead.complete([]);
+          await initialization;
+        });
+        stubOwnFollowingRead(
+          () => QueryResult(
+            events: [
+              contactList(createdAt: 1000, follows: [alice]),
+            ],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+          ),
+        );
+
+        final result = await repository.watchMyFollowingCached().single;
+        final prefs = await SharedPreferences.getInstance();
+
+        expect(result.data.pubkeys, [alice, bob]);
+        expect(prefs.getString('following_list_$owner'), prefsJson);
+      },
+    );
+
+    test(
+      'own Following does not confirm an unfollow from a partial read',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'following_list_$owner':
+              '{"v":2,"created_at":1000,'
+              '"id":"${'a' * 64}","pubkeys":["$alice","$bob"]}',
+        });
+        final repository = buildRepository();
+        addTearDown(repository.dispose);
+        await repository.initialize();
+        final confirmed = <String>[];
+        final subscription = repository.confirmedUnfollowStream.listen(
+          confirmed.add,
+        );
+        addTearDown(subscription.cancel);
+        var relayUnsent = true;
+        stubOwnFollowingRead(
+          () => QueryResult(
+            events: [
+              contactList(createdAt: 2000, follows: [alice]),
+            ],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            unsentNetworkRelayCount: relayUnsent ? 1 : 0,
+          ),
+        );
+
+        final partial = await repository.watchMyFollowingCached().single;
+        expect(partial.isLive, isFalse);
+        expect(partial.data.pubkeys, [alice, bob]);
+        expect(confirmed, isEmpty);
+
+        relayUnsent = false;
+        final conclusive = await repository.watchMyFollowingCached().single;
+        expect(conclusive.isLive, isTrue);
+        expect(conclusive.data.pubkeys, [alice]);
+        expect(confirmed, [bob]);
+      },
+    );
+
+    test('the feed can still use follows from a partial read', () async {
+      final repository = buildRepository();
+      addTearDown(repository.dispose);
+      when(
+        () => mockNostrClient.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          timeout: any(named: 'timeout'),
+        ),
+      ).thenAnswer(
+        (_) async => (
+          events: [
+            contactList(createdAt: 2000, follows: [alice]),
+          ],
+          timedOut: true,
+          noRelays: false,
+        ),
+      );
+
+      expect(await repository.refreshFollowingForFeed(), isFalse);
+      expect(repository.followingPubkeys, [alice]);
+    });
+
+    test('own Following emits one row per followed pubkey', () async {
+      SharedPreferences.setMockInitialValues({});
+      final repository = buildRepository();
+      addTearDown(repository.dispose);
+      stubOwnFollowingRead(
+        () => QueryResult(
+          events: [
+            contactList(createdAt: 2000, follows: [alice, bob, alice]),
+          ],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+        ),
+      );
+
+      final result = await repository.watchMyFollowingCached().single;
+
+      expect(result.data.pubkeys, [alice, bob]);
+      expect(result.data.count, 2);
     });
 
     // The live shape. `cacheUserEvent` is called only from

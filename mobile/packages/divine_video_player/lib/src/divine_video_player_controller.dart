@@ -709,9 +709,20 @@ class DivineVideoPlayerController {
   /// effect's `id` on the video, for a preview of what an export renders.
   ///
   /// Each entry is a map of `id`, `params`, and `startUs` / `endUs` on the
-  /// player's timeline (null for open). An empty list switches them off.
+  /// player's timeline (null for open). An empty list switches them off. An
+  /// entry's optional `shapeMasks` limit the effect to a shape over the
+  /// player's frame, once the app registered masks natively with
+  /// `VideoFrameEffects.registerMasks`: pieces of a `fromUs` on the player's
+  /// timeline and a `shapeMask`, a mask as pro_video_editor's
+  /// `LayerShapeMask.toMap` writes it, its keyframes timed from `startUs`.
+  /// Each piece holds from its `fromUs` until the next one, the first one also
+  /// before it starts, so a mask can sit differently on each clip.
   /// Effects that look at earlier frames get them from what the player shows
-  /// while playing, and after a seek from frames decoded for them.
+  /// while playing, and after a seek from frames decoded for them. On iOS and
+  /// macOS a texture player can draw their final output at the size the
+  /// `DivineVideoPlayer` widget shows it at, when that is smaller than the
+  /// video (see [reportShownSize]). Intermediate effects keep the video's
+  /// size so later effects can sample their detail.
   ///
   /// **Note:** Android, iOS and macOS; elsewhere this does nothing. On Android
   /// the first non-empty list prepares the player again once.
@@ -721,6 +732,58 @@ class DivineVideoPlayerController {
     await _methodChannel.invokeMethod<void>('setFrameEffects', {
       'effects': effects,
     });
+  }
+
+  /// Whether the native player draws frame effects at the size its texture
+  /// shows at: a texture player on iOS and macOS.
+  bool get _reportsShownSize =>
+      useTexture &&
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
+  /// The size, in physical pixels, each widget showing this player shows its
+  /// texture at.
+  final _shownSizes = <Object, Size>{};
+
+  /// The size last sent to the native player, so an unchanged one is not.
+  Size? _sentShownSize;
+
+  /// Records the size, in physical pixels, the widget [shower] shows this
+  /// player's texture at, or forgets it when [size] is null.
+  ///
+  /// On iOS and macOS a texture player can draw the final effect of
+  /// [setFrameEffects] at the largest size any widget shows the video at,
+  /// when every effect supports it and that size is smaller than the video.
+  /// Intermediate effects keep the video's detail for later effects to
+  /// sample. The export keeps the video's size. Elsewhere this sends nothing.
+  @internal
+  void reportShownSize(Object shower, Size? size) {
+    if (size == null) {
+      _shownSizes.remove(shower);
+    } else {
+      _shownSizes[shower] = size;
+    }
+    if (!_reportsShownSize || !_initialized || _disposed) return;
+    Size? largest;
+    for (final shown in _shownSizes.values) {
+      largest = largest == null
+          ? shown
+          : Size(
+              shown.width > largest.width ? shown.width : largest.width,
+              shown.height > largest.height ? shown.height : largest.height,
+            );
+    }
+    if (largest == _sentShownSize) return;
+    _sentShownSize = largest;
+    unawaited(
+      _methodChannel.invokeMethod<void>(
+        'setFrameEffectsShownSize',
+        largest == null
+            ? null
+            : {'width': largest.width, 'height': largest.height},
+      ),
+    );
   }
 
   /// Enables or disables looping.

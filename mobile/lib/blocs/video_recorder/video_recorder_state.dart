@@ -103,6 +103,7 @@ class VideoRecorderBlocState extends Equatable {
     this.selectedAudioInputId,
     this.isActionRailExpanded = false,
     this.isCameraSettingsOpen = false,
+    this.isFocusPeaking = false,
     this.pictureSettings = const CameraPictureSettings(),
     this.pictureCapabilities = const CameraPictureCapabilities(),
     this.captureLook = const CaptureLook(),
@@ -327,6 +328,11 @@ class VideoRecorderBlocState extends Equatable {
   /// starts, so the remote shutter never shoots behind it.
   final bool isCameraSettingsOpen;
 
+  /// Whether the manual focus slider on the camera settings page is being
+  /// dragged, so the viewfinder highlights the sharp edges; see
+  /// [isFocusPeakingVisible].
+  final bool isFocusPeaking;
+
   /// The picture settings the page shows: a change shows at once, then the
   /// values the camera accepted replace it. While the camera is released
   /// (the editor or the library is open) they are the values the next open
@@ -549,6 +555,13 @@ class VideoRecorderBlocState extends Equatable {
   CaptureLook? get activeCaptureLook =>
       offersCaptureLook && !captureLook.isNeutral ? captureLook : null;
 
+  /// Whether the viewfinder highlights the sharp edges for manual focus.
+  ///
+  /// Only while the camera settings page is open, which a take closes, so
+  /// the highlight never shows while recording; it is drawn over the
+  /// viewfinder alone and never reaches the recording.
+  bool get isFocusPeakingVisible => isFocusPeaking && isCameraSettingsOpen;
+
   /// Whether the viewfinder draws the level.
   bool get isLevelVisible => showLevel && isLevelSupported;
 
@@ -663,6 +676,7 @@ class VideoRecorderBlocState extends Equatable {
     bool clearSelectedAudioInputId = false,
     bool? isActionRailExpanded,
     bool? isCameraSettingsOpen,
+    bool? isFocusPeaking,
     CameraPictureSettings? pictureSettings,
     CameraPictureCapabilities? pictureCapabilities,
     CaptureLook? captureLook,
@@ -752,6 +766,7 @@ class VideoRecorderBlocState extends Equatable {
           : selectedAudioInputId ?? this.selectedAudioInputId,
       isActionRailExpanded: isActionRailExpanded ?? this.isActionRailExpanded,
       isCameraSettingsOpen: isCameraSettingsOpen ?? this.isCameraSettingsOpen,
+      isFocusPeaking: isFocusPeaking ?? this.isFocusPeaking,
       pictureSettings: pictureSettings ?? this.pictureSettings,
       pictureCapabilities: pictureCapabilities ?? this.pictureCapabilities,
       captureLook: captureLook ?? this.captureLook,
@@ -839,6 +854,7 @@ class VideoRecorderBlocState extends Equatable {
     selectedAudioInputId,
     isActionRailExpanded,
     isCameraSettingsOpen,
+    isFocusPeaking,
     pictureSettings,
     pictureCapabilities,
     captureLook,

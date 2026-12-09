@@ -286,6 +286,12 @@ enum DivineIconName {
   /// A frame held level between motion arcs: camera stabilization.
   stabilization('stabilization'),
   stackSimple('stack_simple'),
+
+  /// A five-pointed star outline: add to favourites.
+  star('star'),
+
+  /// A filled five-pointed star: a favourite, or remove from favourites.
+  starFill('star_fill'),
   sticker('sticker'),
   sun('sun'),
   sunDim('sun_dim'),
@@ -314,6 +320,10 @@ enum DivineIconName {
   timer10('timer_10'),
   trash('trash'),
   trashSimple('trash_simple'),
+
+  /// A play button set in a tray: watched videos kept on the device, as the
+  /// video cache.
+  trayPlay('tray_play'),
   trendUp('trend_up'),
   user('user'),
   userCheck('userCheck'),

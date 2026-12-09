@@ -4,6 +4,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/view/add_people_to_list_screen.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/features/people_lists/view/edit_people_list_page.dart';
@@ -17,7 +19,9 @@ import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/curated_list_feed_screen.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/saved_videos_screen.dart';
+import 'package:openvine/screens/series/creator_series_screen.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 
@@ -118,6 +122,44 @@ class CuratedListByAuthorRouteData extends GoRouteData
       discoveredList: extraAs<CuratedListRouteExtra>($extra)?.list,
       initialListIndex: int.tryParse(play ?? ''),
     );
+  }
+}
+
+/// Every series a creator made, behind "See all" on their profile's series
+/// shelf.
+@TypedGoRoute<CreatorSeriesRouteData>(
+  path: RoutePaths.creatorSeries,
+  name: 'creatorSeries',
+)
+class CreatorSeriesRouteData extends GoRouteData with $CreatorSeriesRouteData {
+  const CreatorSeriesRouteData({required this.pubkey});
+
+  /// The creator as hex in either case, an `npub1` or an `nprofile1`.
+  final String pubkey;
+
+  /// While series do not play in the series player, a link here lands on the
+  /// creator's profile instead, the nearest screen that exists for everyone.
+  @override
+  String? redirect(BuildContext context, GoRouterState state) {
+    final enabled = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(isFeatureEnabledProvider(FeatureFlag.seriesPlayer));
+    if (enabled) return null;
+    final creator = normalizePublicIdentifier(pubkey)?.hexPubkey;
+    // An invalid creator keeps the route's own error message.
+    if (creator == null) return null;
+    return RoutePaths.profileForNpub(NostrKeyUtils.encodePubKey(creator));
+  }
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) {
+    // Relays only accept a lowercase hex author.
+    final creator = normalizePublicIdentifier(pubkey)?.hexPubkey;
+    if (creator == null) {
+      return RouteErrorScreen(message: context.l10n.routeInvalidProfileId);
+    }
+    return CreatorSeriesScreen(creatorPubkey: creator);
   }
 }
 

@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_send_cancellation.dart';
@@ -900,6 +901,52 @@ void main() {
           extraTags: any(named: 'extraTags'),
         ),
       ).thenAnswer((_) async => result);
+
+      test(
+        'replays the complete original rumor through the send adapter',
+        () async {
+          final initial = Event(
+            'a' * 64,
+            15,
+            [
+              ['p', _recipientPubkey],
+              ['dm_push_ticket', '1' * 64],
+            ],
+            _fileUrl,
+            createdAt: 1700000000,
+          );
+          final reported = <Event>[];
+          when(
+            () => dmRepository.sendFileMessage(
+              recipientPubkey: any(named: 'recipientPubkey'),
+              fileUrl: any(named: 'fileUrl'),
+              fileMetadata: any(named: 'fileMetadata'),
+              extraTags: any(named: 'extraTags'),
+              rumor: any(named: 'rumor'),
+              onRumorCreated: any(named: 'onRumorCreated'),
+            ),
+          ).thenAnswer((invocation) async {
+            final rumor = invocation.namedArguments[#rumor] as Event?;
+            if (rumor != null) {
+              (invocation.namedArguments[#onRumorCreated]
+                      as void Function(Event)?)
+                  ?.call(rumor);
+            }
+            return const NIP17SendResult.failure('relay disconnected');
+          });
+
+          final result = await createService().publishVideo(
+            recipientPubkey: _recipientPubkey,
+            uploaded: uploaded,
+            rumor: initial,
+            onRumorCreated: reported.add,
+          );
+
+          expect(result.error, 'relay disconnected');
+          expect(reported, hasLength(1));
+          expect(reported.single, same(initial));
+        },
+      );
 
       test(
         'builds the rumor with the given created_at and reports the one it '

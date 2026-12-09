@@ -28,9 +28,12 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
+import 'package:openvine/widgets/profile/profile_series_shelf.dart';
+import 'package:openvine/widgets/profile/profile_tab_empty_state.dart';
 import 'package:openvine/widgets/profile/profile_tab_thumbnail.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid.dart';
 import 'package:openvine/widgets/profile/profile_videos_grid_skeleton.dart';
+import 'package:openvine/widgets/profile/profile_videos_load_failed.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:riverpod/misc.dart' show Override;
 
@@ -1199,6 +1202,59 @@ void main() {
           find.text(l10n.profileCollaboratorInviteRetryResult(0)),
           findsOneWidget,
         );
+      });
+    });
+
+    group('series shelf', () {
+      /// The creator's series shelf inside [state], for the profile shown.
+      ///
+      /// With the series flag off in tests the shelf draws nothing, so its
+      /// sliver has no height and counts as offstage.
+      Finder shelfIn(Finder state) => find.descendant(
+        of: state,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ProfileSeriesShelf &&
+              widget.creatorPubkey == _otherPubkey,
+          skipOffstage: false,
+        ),
+        skipOffstage: false,
+      );
+
+      testWidgets('shows the shelf with the empty state', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+
+        await tester.pumpWidget(buildSubject(userIdHex: _otherPubkey));
+
+        expect(shelfIn(find.byType(ProfileTabEmptyState)), findsOneWidget);
+      });
+
+      testWidgets('shows the shelf with the failed state', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _otherPubkey,
+            profileFeedCubit: _stubbedProfileFeedCubit(
+              state: const ProfileFeedState(status: ProfileFeedStatus.failure),
+            ),
+          ),
+        );
+
+        expect(shelfIn(find.byType(ProfileVideosLoadFailed)), findsOneWidget);
+      });
+
+      testWidgets('shows the shelf above the videos', (tester) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+
+        await tester.pumpWidget(
+          buildSubject(
+            userIdHex: _otherPubkey,
+            videos: _createTestVideos(pubkey: _otherPubkey),
+          ),
+        );
+
+        expect(shelfIn(find.byType(CustomScrollView)), findsOneWidget);
       });
     });
 

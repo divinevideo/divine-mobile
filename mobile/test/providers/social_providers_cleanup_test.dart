@@ -226,6 +226,38 @@ void main() {
     });
 
     for (final removal in ['switch', 'erase', 'forget']) {
+      test('DM push tickets respect owner during $removal', () async {
+        for (final owner in [_pubkeyA, _pubkeyB]) {
+          await db.dmPushTicketsDao.store(
+            ownerPubkey: owner,
+            peerPubkey: '3' * 64,
+            direction: DmPushTicketDirection.issued,
+            ticket: '1' * 64,
+            updatedAt: 1,
+          );
+        }
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await subscription.read().onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: removal == 'erase',
+          forgetAccount: removal == 'forget',
+        );
+        Future<List<DmPushTicketRow>> ticketsOf(String owner) =>
+            db.dmPushTicketsDao.ticketsFor(
+              ownerPubkey: owner,
+              direction: DmPushTicketDirection.issued,
+            );
+        expect(
+          await ticketsOf(_pubkeyA),
+          removal == 'switch' ? hasLength(1) : isEmpty,
+        );
+        expect(await ticketsOf(_pubkeyB), hasLength(1));
+      });
+
       test('account sync journals respect owner during $removal', () async {
         for (final owner in [_pubkeyA, _pubkeyB]) {
           await db.accountSyncDao.writeState(owner, 'dm', {
@@ -1850,6 +1882,76 @@ void main() {
         ownerPubkey: _pubkeyA,
       );
       expect(claimed.map((row) => row.id), ['title_legacy']);
+      expect(claimed.single.ownerPubkey, _pubkeyA);
+    });
+
+    Future<void> saveEffectStyleFor(String id, String? pubkey) =>
+        db.savedEffectStylesDao.upsertStyle(
+          id: id,
+          name: 'Retro',
+          style: '{}',
+          createdAt: DateTime.utc(2026),
+          ownerPubkey: pubkey,
+        );
+
+    test(
+      "destructive cleanup drops only the departing user's saved effect "
+      'styles (#11695)',
+      () async {
+        await saveEffectStyleFor('effects_a', _pubkeyA);
+        await saveEffectStyleFor('effects_b', _pubkeyB);
+
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        final service = subscription.read();
+
+        await service.onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: true,
+        );
+
+        final remaining = await db.savedEffectStylesDao.getStyles();
+        expect(remaining.map((row) => row.id), ['effects_b']);
+      },
+    );
+
+    test('a plain account switch keeps saved effect styles (#11695)', () async {
+      await saveEffectStyleFor('effects_a', _pubkeyA);
+
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final service = subscription.read();
+
+      await service.onDatabaseCleanup!(userPubkey: _pubkeyA);
+
+      final remaining = await db.savedEffectStylesDao.getStyles();
+      expect(remaining.map((row) => row.id), ['effects_a']);
+    });
+
+    test('sign-in claims ownerless saved effect styles (#11695)', () async {
+      await saveEffectStyleFor('effects_legacy', null);
+      await saveEffectStyleFor('effects_b', _pubkeyB);
+
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final service = subscription.read();
+
+      expect(service.onClaimLegacyRows, isNotNull);
+      await service.onClaimLegacyRows!(_pubkeyA);
+
+      final claimed = await db.savedEffectStylesDao.getStyles(
+        ownerPubkey: _pubkeyA,
+      );
+      expect(claimed.map((row) => row.id), ['effects_legacy']);
       expect(claimed.single.ownerPubkey, _pubkeyA);
     });
 

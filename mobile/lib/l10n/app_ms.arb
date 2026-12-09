@@ -58,6 +58,25 @@
   "videoSeriesChipSemanticLabel": "Siri {seriesName}, episod {episode} daripada {total}",
   "videoSeriesEpisodeBadge": "Ep {episode}",
   "videoSeriesEpisodeBadgeSemanticLabel": "Episod {episode}",
+  "seriesStripLabel": "Episod",
+  "seriesStripEpisodeWatched": "Episod {episode}, sudah ditonton",
+  "seriesStripEpisodePlaying": "Episod {episode}, sedang dimainkan",
+  "seriesStripEpisodeNotWatched": "Episod {episode}, belum ditonton",
+  "seriesStripEpisodeNew": "Episod {episode}, baharu",
+  "seriesStripEpisodeUnavailable": "Episod {episode}, tidak tersedia",
+  "seriesSheetEpisodeCount": "{count, plural, =1{{formatted} episod} other{{formatted} episod}}",
+  "seriesSheetSummary": "{episodes} · {author}",
+  "seriesSheetEpisodeMeta": "{date} · {loops}",
+  "seriesSheetSeriesPage": "Halaman siri",
+  "seriesSheetPlaying": "Sedang dimainkan",
+  "seriesStripShowAllEpisodes": "Tunjukkan semua episod",
+  "seriesStartNudgeMessage": "Mula pada Ep {episode}?",
+  "seriesStartNudgeAction": "Mula dari Ep {first}",
+  "seriesStripNotifyNextEpisode": "Dapatkan pemberitahuan apabila episod {episode} keluar",
+  "seriesShelfTitle": "Siri",
+  "seriesShelfSeeAll": "Lihat semua",
+  "seriesShelfProgress": "Sehingga Ep {episode} daripada {total}",
+  "seriesShelfEmpty": "Belum ada siri",
   "videoSeriesNotCreated": "Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.",
   "videoSeriesScheduled": "Episod disiarkan serta-merta, jadi yang ini tidak boleh ada masa siaran. Siarkan sekarang atau keluarkan daripada siri.",
   "videoMetadataSeriesLabel": "Siri",
@@ -443,6 +462,7 @@
     }
   },
   "profileReportDisplayName": "Laporkan {displayName}",
+  "profileAwardBadgeDisplayName": "Berikan lencana kepada {displayName}",
   "@profileReportDisplayName": {
     "placeholders": {
       "displayName": {
@@ -989,6 +1009,7 @@
     "description": "Short caption shown beneath the Report icon in the video overlay action column."
   },
   "videoActionReport": "Laporkan video",
+  "videoActionSave": "Simpan video",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },
@@ -2571,6 +2592,8 @@
   "reportDetailsTextOnly": "Teks sahaja — foto dan GIF tidak boleh dilampirkan di sini.",
   "reportReasonSpam": "Spam atau Kandungan Tidak Diingini",
   "reportReasonSpamSubtitle": "Kandungan tidak diingini atau berulang",
+  "reportReasonImpersonation": "Penyamaran identiti",
+  "reportReasonImpersonationSubtitle": "Berpura-pura menjadi orang lain",
   "reportReasonHarassment": "Gangguan, Buli atau Ancaman",
   "reportReasonHarassmentSubtitle": "Balasan atau sebutan yang memudaratkan dan tidak diingini",
   "reportReasonViolence": "Kandungan Ganas atau Ekstremis",
@@ -2724,7 +2747,6 @@
   "saveOriginalSavingVideo": "Menyimpan video asal ke rol kamera anda...",
   "soundTitle": "Bunyi",
   "soundOriginalSound": "Bunyi asal",
-  "soundVideosUsingThisSound": "Video menggunakan bunyi ini",
   "soundSourceVideo": "Video sumber",
   "soundNoVideosYet": "Belum ada video",
   "soundBeFirstToUse": "Jadilah yang pertama menggunakan bunyi ini!",
@@ -4815,6 +4837,11 @@
   "videoRecorderCameraSettingsFocusSection": "Fokus",
   "videoRecorderCameraSettingsFocusLockLabel": "Kunci fokus",
   "videoRecorderCameraSettingsFocusLockHint": "Kekalkan fokus pada jarak semasa",
+  "videoRecorderCameraSettingsManualFocusLabel": "Fokus manual",
+  "videoRecorderCameraSettingsManualFocusHint": "Tetapkan fokus sendiri. Tepi yang tajam menyala merah semasa anda menyeret.",
+  "videoRecorderCameraSettingsFocusDistanceLabel": "Jarak",
+  "videoRecorderCameraSettingsFocusNear": "Dekat",
+  "videoRecorderCameraSettingsFocusFar": "Jauh",
   "videoRecorderCameraSettingsWhiteBalanceSection": "Imbangan putih",
   "videoRecorderCameraSettingsLightLabel": "Cahaya",
   "videoRecorderWhiteBalanceAuto": "Auto",
@@ -4825,6 +4852,9 @@
   "videoRecorderCameraSettingsWhiteBalanceLockLabel": "Kunci imbangan putih",
   "videoRecorderCameraSettingsWhiteBalanceLockHint": "Kekalkan warna yang sama dari klip ke klip",
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Hanya dengan Auto",
+  "videoRecorderCameraSettingsManualWhiteBalanceLabel": "Imbangan putih manual",
+  "videoRecorderCameraSettingsManualWhiteBalanceHint": "Tetapkan sendiri suhu warna dan ton.",
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
   "videoRecorderCameraSettingsLookSection": "Gaya",
   "videoRecorderCameraSettingsSharpenHint": "Kelihatan dalam penyunting, bukan dalam pemidang tilik",
   "videoRecorderCameraSettingsViewfinderSection": "Pemidang tilik",
@@ -4832,6 +4862,11 @@
   "videoRecorderCameraSettingsLevelHint": "Menunjukkan garisan yang bertukar hijau apabila kamera lurus",
   "videoRecorderCameraSettingsLowLightLabel": "Penggalak cahaya malap",
   "videoRecorderCameraSettingsLowLightHint": "Mencerahkan babak gelap, tetapi video mungkin kelihatan tersekat-sekat",
+  "videoRecorderCameraSettingsManualExposureLabel": "Pendedahan manual",
+  "videoRecorderCameraSettingsManualExposureHint": "Tetapkan sendiri ISO dan kelajuan pengatup. Kecerahan, penggalak cahaya malap dan denyar automatik akan dimatikan.",
+  "videoRecorderCameraSettingsIsoLabel": "ISO",
+  "videoRecorderCameraSettingsShutterLabel": "Kelajuan pengatup",
+  "videoRecorderCameraSettingsShutterSemanticValue": "1/{denominator} saat",
   "videoRecorderCameraSettingsMicrophoneSection": "Mikrofon",
   "videoRecorderCameraSettingsMicrophoneAutomatic": "Automatik",
   "videoRecorderCameraSettingsMicrophoneAutomaticHint": "Kamera memilih mikrofon",
@@ -4918,6 +4953,8 @@
   "videoEditorEffectMotionOnly": "Gerakan Sahaja",
   "videoEditorEffectStutter": "Tersekat-sekat",
   "videoEditorEffectTimeWarp": "Herotan Masa",
+  "videoEditorEffectCloneTrail": "Jejak Klon",
+  "videoEditorEffectTapeRewind": "Putar Balik Pita",
   "videoEditorEffectDatamosh": "Datamosh",
   "videoEditorEffectPixelSort": "Isih Piksel",
   "videoEditorEffectFisheye": "Mata Ikan",
@@ -5011,6 +5048,13 @@
   "videoEditorEffectCategoryLooks": "Rona",
   "videoEditorEffectCategoryIntro": "Intro",
   "videoEditorEffectCategoryOutro": "Outro",
+  "videoEditorEffectCategoryFavorites": "Kegemaran",
+  "videoEditorEffectCategoryRecent": "Terkini",
+  "videoEditorEffectAddToFavorites": "Tambah {effect} ke kegemaran",
+  "videoEditorEffectRemoveFromFavorites": "Buang {effect} daripada kegemaran",
+  "videoEditorEffectAddedToFavorites": "{effect} ditambah ke kegemaran",
+  "videoEditorEffectRemovedFromFavorites": "{effect} dibuang daripada kegemaran",
+  "videoEditorEffectFavoriteFailed": "Kegemaran anda tidak dapat dikemas kini. Cuba lagi.",
   "videoEditorEffectShapeFadeColor": "Warna Pudar, Hitam ke Putih",
   "videoEditorEffectShapeCircleSoftness": "Kelembutan Tepi",
   "videoEditorEffectShapeCinemaBars": "Bilangan Bar",
@@ -5044,6 +5088,11 @@
   "videoEditorFilterCategoryVintage": "Vintaj",
   "videoEditorFilterCategoryBlackAndWhite": "Hitam putih",
   "videoEditorFilterCategoryTints": "Warna",
+  "videoEditorEffectSearchHint": "Cari kesan",
+  "videoEditorEffectSearchNoResults": "Tiada kesan ditemui. Cuba perkataan lain.",
+  "videoEditorFilterSearchHint": "Cari penapis",
+  "videoEditorFilterSearchNoResults": "Tiada penapis ditemui. Cuba perkataan lain.",
+  "videoEditorPickerSearchClose": "Tutup carian",
   "videoEditorFilterSettingsOpen": "Tetapan tapis",
   "videoEditorFilterLightTitle": "Cahaya",
   "videoEditorFilterLightReset": "Tetapkan semula cahaya",
@@ -5069,6 +5118,14 @@
   "videoEditorEffectsOnBeatFinding": "Mencari rentak…",
   "videoEditorEffectsOnBeatNoBeat": "Tiada rentak yang tetap dalam bunyi ini",
   "videoEditorEffectsOnBeatNoSound": "Tambah muzik atau hidupkan bunyi klip",
+  "videoEditorEffectsFollowSound": "Ikut bunyi",
+  "videoEditorEffectsFollowSoundOff": "Mati",
+  "videoEditorEffectsFollowSoundWhole": "Semua",
+  "videoEditorEffectsFollowSoundBass": "Bes",
+  "videoEditorEffectsFollowSoundMids": "Tengah",
+  "videoEditorEffectsFollowSoundHighs": "Tinggi",
+  "videoEditorEffectsFollowSoundListening": "Mendengar bunyi…",
+  "videoEditorEffectsFollowSoundFailed": "Bunyi tidak dapat dibaca, jadi kesan kekal sama",
   "videoEditorEffectSettingsOpen": "Tetapan kesan",
   "videoEditorEffectSettingsTitle": "Tetapan: {effect}",
   "videoEditorEffectSeconds": "{seconds} saat",
@@ -5240,6 +5297,12 @@
   "videoEditorTitleStylesButtonSemanticLabel": "Gaya tersimpan untuk teks ini",
   "videoEditorTitleSavedStylesEmpty": "Belum ada yang disimpan. Gayakan teks anda mengikut citarasa, simpan di sini, dan gunakan semula rupa itu dalam video seterusnya.",
   "videoEditorTitleSavedStyleDeleteConfirmMessage": "Teks yang sudah menggunakan gaya ini mengekalkan rupanya.",
+  "videoEditorEffectStylesButtonSemanticLabel": "Gaya kesan tersimpan",
+  "videoEditorEffectStylesSaveCurrent": "Simpan kesan video ini",
+  "videoEditorEffectStylesApplyReplaces": "Menggunakan gaya akan menggantikan kesan video ini. Gunakan Buat Asal untuk mengembalikannya.",
+  "videoEditorEffectStylesNothingToSave": "Tambah kesan pada video ini dahulu, kemudian simpan rupanya di sini.",
+  "videoEditorEffectStylesEmpty": "Belum ada yang disimpan. Simpan gabungan kesan anda di sini dan berikan video seterusnya rupa yang sama dengan satu ketikan.",
+  "videoEditorEffectStyleDeleteConfirmMessage": "Video yang sudah menggunakan gaya ini mengekalkan kesannya.",
   "videoEditorCaptionsPresetClassic": "Klasik",
   "videoEditorCaptionsPresetKaraoke": "Karaoke",
   "videoEditorCaptionsPresetPop": "Pop",
@@ -6274,6 +6337,19 @@
   "videoEditorHueSemanticLabel": "Rona",
   "videoEditorLevelSemanticLabel": "Tahap",
   "videoEditorBrushSizeSemanticLabel": "Saiz berus",
+  "videoEditorDrawFrameSettingsSemanticLabel": "Tetapan animasi",
+  "videoEditorDrawFrameSettingsTitle": "Animasi",
+  "videoEditorDrawFrameModeLabel": "Lukis bingkai demi bingkai",
+  "videoEditorDrawFrameModeDescription": "Setiap lukisan dipaparkan seketika, kemudian lukisan seterusnya mengambil alih, seperti buku selak.",
+  "videoEditorDrawFrameLengthLabel": "Tempoh bingkai",
+  "videoEditorDrawFrameLengthToEnd": "Hingga akhir",
+  "videoEditorDrawOnionSkinLabel": "Tunjukkan bingkai sebelumnya",
+  "videoEditorDrawOnionSkinOff": "Mati",
+  "videoEditorDrawOptionSemanticLabel": "{setting}: {value}",
+  "videoEditorDrawFrameIndicator": "Bingkai {current}/{total}",
+  "videoEditorDrawFrameIndicatorSemanticLabel": "Bingkai {current} daripada {total}",
+  "videoEditorDrawPreviousFrameSemanticLabel": "Bingkai sebelumnya",
+  "videoEditorDrawNextFrameSemanticLabel": "Bingkai seterusnya",
   "videoMetadataClosePostDetailsSemanticLabel": "Tutup butiran siaran",
   "videoMetadataDismissHelpDialogSemanticLabel": "Ketepikan dialog bantuan",
   "videoMetadataGotItButton": "Faham!",
@@ -6295,6 +6371,9 @@
   "videoMetadataSelectContentWarningsSemanticLabel": "Pilih amaran kandungan",
   "videoMetadataContentWarningSelectAllThatApply": "Pilih semua yang berkaitan",
   "videoMetadataContentWarningRequiredByEffect": "Kekal aktif: video anda ada kesan berkelip",
+  "videoMetadataContentWarningRequiredByFlashing": "Kekal aktif: video anda berkelip dengan pantas",
+  "videoMetadataFlashingNoticeTitle": "Kami telah menambah amaran cahaya berkelip",
+  "videoMetadataFlashingNoticeMessage": "Video anda berkelip cukup pantas untuk menjejaskan orang yang sensitif terhadap cahaya berkelip.",
   "videoMetadataAudioReuseSubtitle": "Benarkan orang lain menyimpan dan menggunakan semula audio video ini.",
   "videoMetadataVideoReuseTitle": "Benarkan orang lain menggunakan video ini",
   "videoMetadataVideoReuseSubtitle": "Mereka boleh tambahkannya ke klip mereka dan siarkannya, dengan kredit kepada anda.",
@@ -6444,6 +6523,9 @@
   "badgeAwardManualHint": "npub1…, npub1…",
   "badgeAwardEmptyHint": "Pilih sekurang-kurangnya seorang.",
   "badgeAwardSubmitAction": "{count, plural, =0{Berikan lencana} =1{Berikan kepada 1 orang} other{Berikan kepada {count} orang}}",
+  "badgeAwardToProfileAction": "Berikan",
+  "badgeAwardToProfileAwarded": "Sudah diberikan",
+  "badgeAwardToProfileSuccess": "Lencana diberikan",
   "profileBadgeAwardedBy": "Dianugerahkan oleh",
   "profileBadgeRecipients": "Penerima",
   "profileBadgeMoreRecipients": "+{count} lagi",
@@ -7024,67 +7106,39 @@
     "description": "App Store-safe policy copy in the profile tip links bottom sheet."
   },
   "settingsStorageTitle": "Storan",
+  "settingsStorageUsedByDivine": "Digunakan oleh Divine",
+  "settingsStorageCacheLegend": "Cache",
+  "settingsStorageOtherLegend": "Apl lain dan sistem",
+  "settingsStorageFreeLegend": "Ruang kosong",
+  "settingsStorageFreeUpSpace": "Kosongkan ruang",
+  "settingsStorageFreeUpButton": "Kosongkan {size}",
+  "settingsStorageFreeUpHint": "Klip dan draf anda kekal.",
+  "settingsStorageFreeUpConfirmTitle": "Kosongkan {size}?",
+  "settingsStorageFreeUpConfirmMessage": "Ini memadam video cache, lakaran kecil dan fail yang tidak lagi digunakan oleh mana-mana klip atau draf. Klip dan draf anda kekal.",
+  "settingsStorageFreeUpConfirmAction": "Kosongkan",
+  "settingsStorageFreedUp": "{size} dikosongkan",
+  "settingsStorageVideoCacheTitle": "Cache video",
+  "settingsStorageVideoCacheDescription": "Video yang anda tonton disimpan seketika supaya ia bermula serta-merta lain kali.",
+  "settingsStorageVideoCacheAutomatic": "Automatik, sehingga {size}",
+  "settingsStorageVideoCacheFixed": "Sehingga {size}",
+  "settingsStorageFixProblemsTitle": "Selesaikan masalah",
+  "settingsStorageFixProblemsSubtitle": "Semak klip anda atau set semula data apl",
+  "settingsStorageBrokenClipsTitle": "{count} klip tidak dapat dimainkan",
+  "settingsStorageBrokenClipsSubtitle": "Fail video tiada. Ketik untuk mengalih keluar.",
+  "settingsStorageUnclaimedRecordingsTitle": "{count} rakaman tiada dalam pustaka anda",
+  "settingsStorageUnclaimedRecordingsSubtitle": "{size} digunakan. Ketik untuk memadam.",
+  "settingsStorageRemoveRecordingsConfirmTitle": "Padam {count} rakaman?",
+  "settingsStorageRemoveRecordingsConfirmMessage": "{count, plural, =1{Tiada klip atau draf yang menggunakan rakaman ini, tetapi ia masih video anda. Memadamnya membebaskan {size}. Ini tidak boleh dibuat asal.} other{Tiada klip atau draf yang menggunakan rakaman-rakaman ini, tetapi semuanya masih video anda. Memadamnya membebaskan {size}. Ini tidak boleh dibuat asal.}}",
+  "settingsStorageRecordingsRemoved": "Rakaman dipadam",
+  "settingsStorageChecking": "Menyemak…",
   "@settingsStorageTitle": {
     "description": "Title of the Storage settings screen and its entry in the settings list."
-  },
-  "settingsStorageCacheSectionTitle": "Media cache",
-  "@settingsStorageCacheSectionTitle": {
-    "description": "Section header for the clearable media caches on the Storage screen."
-  },
-  "settingsStorageCacheDescription": "Video suapan cache, lakaran kecil dan render sementara. Mengosongkannya adalah selamat — ia dimuat turun semula atau dijana semula apabila diperlukan.",
-  "@settingsStorageCacheDescription": {
-    "description": "Explains what the cached-media section clears and that it is safe."
   },
   "settingsStorageMeasuring": "Mengukur…",
   "@settingsStorageMeasuring": {
     "description": "Placeholder shown while the cache size is being computed."
   },
-  "settingsStorageCacheInUse": "{size} digunakan",
-  "@settingsStorageCacheInUse": {
-    "description": "Shows how much disk the caches currently use.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearButton": "Kosongkan cache",
-  "@settingsStorageClearButton": {
-    "description": "Button that clears the media caches."
-  },
-  "settingsStorageClearConfirmTitle": "Kosongkan media cache?",
-  "@settingsStorageClearConfirmTitle": {
-    "description": "Title of the confirmation sheet before clearing caches."
-  },
-  "settingsStorageClearConfirmMessage": "Ini mengosongkan {size}. Pustaka klip anda tidak terjejas.",
-  "@settingsStorageClearConfirmMessage": {
-    "description": "Body of the clear-cache confirmation sheet.",
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsStorageClearConfirmAction": "Kosongkan",
-  "@settingsStorageClearConfirmAction": {
-    "description": "Confirm button that performs the cache clear."
-  },
-  "settingsStorageCleared": "Cache dikosongkan",
-  "@settingsStorageCleared": {
-    "description": "Accessibility announcement after the cache is cleared."
-  },
   "settingsStorageContentSectionTitle": "Klip dan draf anda",
-  "settingsStorageContentDescription": "Rakaman, draf dan bunyi yang anda buat. Mengosongkan cache tidak pernah menyentuhnya — padam klip daripada pustaka anda untuk membebaskan ruang di sini.",
-  "settingsStorageNoOrphanedFiles": "Tiada fail tertinggal",
-  "settingsStorageOrphanedFilesFound": "{count, plural, =1{{count} fail tertinggal, {size}} other{{count} fail tertinggal, {size}}}",
-  "settingsStorageRemoveOrphanedButton": "Buang fail tertinggal",
-  "settingsStorageRemoveOrphanedConfirmTitle": "Buang fail tertinggal?",
-  "settingsStorageRemoveOrphanedConfirmMessage": "{count, plural, =1{Ini memadam {count} fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan {size}. Tidak boleh dibuat asal.} other{Ini memadam {count} fail yang tidak lagi digunakan oleh mana-mana klip, draf atau muat naik, dan membebaskan {size}. Tidak boleh dibuat asal.}}",
-  "settingsStorageOrphanedFilesRemoved": "Fail tertinggal dibuang",
-  "settingsStorageLibrarySectionTitle": "Pustaka klip",
-  "@settingsStorageLibrarySectionTitle": {
-    "description": "Section header for the clip-library audit on the Storage screen."
-  },
   "settingsStorageLibraryDescription": "Semak klip rosak yang fail videonya hilang.",
   "@settingsStorageLibraryDescription": {
     "description": "Explains what the clip-library check does."
@@ -7096,19 +7150,6 @@
   "settingsStorageLibraryHealthy": "Tiada klip rosak ditemui",
   "@settingsStorageLibraryHealthy": {
     "description": "Shown when the library scan finds no broken clips."
-  },
-  "settingsStorageBrokenClipsFound": "Klip rosak ditemui: {count}",
-  "@settingsStorageBrokenClipsFound": {
-    "description": "Shows how many broken clips the scan found.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsStorageRemoveBrokenButton": "Alih keluar klip rosak",
-  "@settingsStorageRemoveBrokenButton": {
-    "description": "Button that removes the broken clips found by the scan."
   },
   "settingsStorageBrokenClipsRemoved": "Klip rosak dialih keluar",
   "@settingsStorageBrokenClipsRemoved": {
@@ -7136,7 +7177,6 @@
   "@settingsStorageRemoveBrokenConfirmTitle": {
     "description": "Title of the confirmation sheet before permanently removing broken clips whose video file is gone."
   },
-  "settingsStorageRepairSectionTitle": "Baiki pemasangan",
   "settingsStorageRepairDescription": "Kalau apl kerap crash atau berkelakuan pelik, set semula data setempat biasanya membantu. Klip dan draf anda kekal.",
   "settingsStorageRepairButton": "Set semula data apl",
   "settingsStorageRepairConfirmTitle": "Set semula data apl?",
@@ -8199,5 +8239,50 @@
   "findPeopleContinueWatching": "Teruskan menonton",
   "settingsSearchHint": "Cari tetapan",
   "settingsSearchNoResults": "Tiada tetapan ditemui. Cuba perkataan lain.",
-  "settingsSearchAppearanceKeywords": "tema mod gelap mod cerah warna"
+  "settingsSearchAppearanceKeywords": "tema mod gelap mod cerah warna",
+  "libraryBackupTitle": "Sandaran pustaka",
+  "settingsStorageBackupDescription": "Pindahkan klip dan draf anda ke peranti lain. Kelayakan kandungannya turut dibawa.",
+  "settingsStorageBackupButton": "Sandarkan atau pulihkan",
+  "libraryBackupIntro": "Simpan klip dan draf anda dalam satu fail, kemudian pulihkannya pada peranti lain. Kelayakan kandungan kekal bersama klip anda.",
+  "libraryBackupEncryptionNote": "Fail ini disulitkan. Hanya akaun anda yang boleh membukanya.",
+  "libraryBackupBackUpButton": "Sandarkan pustaka",
+  "libraryBackupRestoreButton": "Pulihkan daripada sandaran",
+  "libraryBackupPreparing": "Menyediakan pustaka anda…",
+  "libraryBackupWriting": "Menyimpan sandaran…",
+  "libraryBackupReading": "Membuka sandaran…",
+  "libraryBackupRestoring": "Memulihkan pustaka…",
+  "libraryBackupProgress": "{done} daripada {total}",
+  "libraryBackupKeepOpen": "Biarkan Divine terbuka sehingga selesai.",
+  "libraryBackupSavedTitle": "Sandaran disimpan",
+  "libraryBackupRestoredTitle": "Pustaka dipulihkan",
+  "libraryBackupSizeLabel": "Saiz",
+  "libraryBackupLeftOutTitle": "Sesetengah klip tidak disertakan",
+  "libraryBackupLeftOutIntro": "Sandaran hanya menyimpan klip yang mempunyai kelayakan kandungan dan draf yang semua klipnya mempunyainya, supaya semua yang dipulihkan masih terbukti dirakam dengan Divine. Ini tidak boleh dimasukkan:",
+  "libraryBackupLeftOutLabel": "Klip yang ditinggalkan",
+  "libraryBackupBackUpRestButton": "Sandarkan selebihnya",
+  "libraryBackupNothingLeft": "Belum ada apa-apa yang boleh dimasukkan ke dalam sandaran.",
+  "libraryBackupLeftOutMissingFootage": "Fail videonya sudah tiada pada peranti ini.",
+  "libraryBackupLeftOutSigningUnavailable": "Kelayakan kandungannya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.",
+  "libraryBackupLeftOutSigningUnsupported": "Versi Divine ini tidak dapat menambah kelayakan kandungan.",
+  "libraryBackupLeftOutStopMotion": "Klip stop-motion dibuat daripada foto, dan foto tidak boleh membawa kelayakan kandungan.",
+  "libraryBackupLeftOutNoProof": "Klip ini tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.",
+  "libraryBackupLeftOutNotVerified": "Kelayakan kandungannya tidak mengesahkan bahawa klip ini dirakam dengan Divine.",
+  "libraryBackupLeftOutDraftsLabel": "Draf yang ditinggalkan",
+  "libraryBackupLeftOutDraftMissingFootage": "Salah satu klipnya sudah tiada pada peranti ini.",
+  "libraryBackupLeftOutDraftSigningUnavailable": "Kelayakan kandungan untuk salah satu klipnya tidak dapat ditambah sekarang, mungkin kerana anda di luar talian. Sandarkan semula kemudian untuk memasukkannya.",
+  "libraryBackupLeftOutDraftNoProof": "Salah satu klipnya tiada kelayakan kandungan, dan Divine tidak dapat menambahnya kemudian.",
+  "libraryBackupLeftOutDraftNotVerified": "Kelayakan kandungan salah satu klipnya tidak mengesahkan bahawa klip itu dirakam dengan Divine.",
+  "libraryBackupAlreadyHereLabel": "Sudah ada pada peranti ini",
+  "libraryBackupUnreadableLabel": "Dilangkau, tidak dapat dibaca",
+  "libraryBackupUnprovenLabel": "Dilangkau, tiada kelayakan kandungan yang sah",
+  "libraryBackupDoneButton": "Selesai",
+  "libraryBackupUnavailable": "Akaun anda belum sedia. Cuba lagi sebentar nanti.",
+  "libraryBackupNothingToBackUp": "Belum ada apa-apa untuk disandarkan.",
+  "libraryBackupSignerFailed": "Kunci akaun anda tidak dapat dicapai. Semak sambungan anda dan cuba lagi.",
+  "libraryBackupCheckUnavailable": "Kelayakan kandungan tidak dapat disemak. Sambung ke internet dan cuba lagi.",
+  "libraryBackupWrongAccount": "Sandaran ini milik akaun lain. Log masuk dengan akaun itu untuk memulihkannya.",
+  "libraryBackupNotABackup": "Fail ini bukan sandaran Divine.",
+  "libraryBackupNewerVersion": "Sandaran ini daripada versi Divine yang lebih baharu. Kemas kini aplikasi dan cuba lagi.",
+  "libraryBackupDamaged": "Sandaran ini rosak. Tiada apa-apa dipulihkan.",
+  "libraryBackupStorageFailed": "Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi."
 }

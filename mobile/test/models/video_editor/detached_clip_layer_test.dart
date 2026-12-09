@@ -4,6 +4,7 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:pro_image_editor/core/models/layers/layer_interaction.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -79,6 +80,100 @@ void main() {
         );
       },
     );
+
+    group('clipsInHistory', () {
+      test('names each detached clip once, undone ones included', () {
+        final first = _clip(id: 'first', filePath: '/old/first.mp4');
+        final second = _clip(id: 'second', filePath: '/old/second.mp4');
+        final history = <String, dynamic>{
+          'history': [
+            {
+              'layers': [
+                DetachedClipLayerData(clip: first, layerId: 'layer-1').toMeta(),
+              ],
+            },
+            {
+              'layers': [
+                DetachedClipLayerData(clip: first, layerId: 'layer-1').toMeta(),
+                DetachedClipLayerData(
+                  clip: second,
+                  layerId: 'layer-2',
+                ).toMeta(),
+              ],
+            },
+          ],
+          'position': 0,
+        };
+
+        final clips = DetachedClipLayerData.clipsInHistory(
+          history,
+          '/documents',
+        );
+
+        expect(
+          clips.map((clip) => (clip.id, clip.video?.file?.path)),
+          equals([
+            ('first', '/documents/first.mp4'),
+            ('second', '/documents/second.mp4'),
+          ]),
+        );
+      });
+
+      test('names a later clip on the same file that shows more', () {
+        final take = _clip(filePath: '/old/take.mp4');
+        final dual = take.copyWith(
+          secondaryCamera: SecondaryCameraTake(
+            clip: _clip(id: 'second', filePath: '/old/second.mp4'),
+          ),
+        );
+        final history = <String, dynamic>{
+          'history': [
+            for (final clip in [take, dual])
+              {
+                'layers': [
+                  DetachedClipLayerData(
+                    clip: clip,
+                    layerId: 'layer-1',
+                  ).toMeta(),
+                ],
+              },
+          ],
+        };
+
+        final clips = DetachedClipLayerData.clipsInHistory(
+          history,
+          '/documents',
+        );
+
+        expect(
+          clips.map((clip) => clip.secondaryCamera?.clip.id),
+          equals([null, 'second']),
+        );
+      });
+
+      test('skips a layer whose clip cannot be read', () {
+        final history = <String, dynamic>{
+          'history': [
+            {
+              'layers': [
+                {
+                  ...DetachedClipLayerData(
+                    clip: _clip(filePath: '/old/clip-1.mp4'),
+                    layerId: 'layer-1',
+                  ).toMeta(),
+                  detachedClipLayerClipKey: 'not a clip',
+                },
+              ],
+            },
+          ],
+        };
+
+        expect(
+          DetachedClipLayerData.clipsInHistory(history, '/documents'),
+          isEmpty,
+        );
+      });
+    });
 
     test(
       "protects the backdrop photo a layer's own green screen points at",
@@ -301,6 +396,31 @@ void main() {
         expect(baked.sourcePath, '/new-docs/clip-1.mp4');
         expect(baked.thumbnailPath, '/new-docs/clip-1_keyed.jpg');
         expect(baked.chromaKey.key.backgroundColor, const Color(0xFF3366FF));
+      });
+
+      test('keeps whether the baked file signs as an edit', () {
+        DetachedClipBakedChromaKey roundTrip({required bool signsAsEdit}) {
+          final record = DetachedClipBakedChromaKey(
+            videoPath: '/old/clip-1_keyed.mp4',
+            sourcePath: '/old/clip-1.mp4',
+            chromaKey: const ClipChromaKey(key: ChromaKey.greenScreen()),
+            signsAsEdit: signsAsEdit,
+          );
+          return DetachedClipBakedChromaKey.fromJson(
+            record.toJson(),
+            '/docs',
+          )!;
+        }
+
+        expect(roundTrip(signsAsEdit: true).signsAsEdit, isTrue);
+        expect(roundTrip(signsAsEdit: false).signsAsEdit, isFalse);
+        expect(
+          DetachedClipLayerData.fromMeta(
+            meta,
+            '/docs',
+          )!.bakedChromaKey!.signsAsEdit,
+          isFalse,
+        );
       });
 
       test('reads none from a layer that never had one', () {

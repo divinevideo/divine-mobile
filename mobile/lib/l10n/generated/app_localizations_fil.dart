@@ -712,6 +712,11 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String profileAwardBadgeDisplayName(String displayName) {
+    return 'Bigyan ng badge si $displayName';
+  }
+
+  @override
   String profileAddToListDisplayName(String displayName) {
     return 'Idagdag si $displayName sa isang list';
   }
@@ -1945,6 +1950,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoActionReport => 'I-report ang video';
 
   @override
+  String get videoActionSave => 'I-save ang video';
+
+  @override
   String get videoActionEditLabel => 'I-edit';
 
   @override
@@ -2230,6 +2238,93 @@ class AppLocalizationsFil extends AppLocalizations {
   String videoSeriesEpisodeBadgeSemanticLabel(String episode) {
     return 'Episode $episode';
   }
+
+  @override
+  String get seriesStripLabel => 'Mga episode';
+
+  @override
+  String seriesStripEpisodeWatched(String episode) {
+    return 'Episode $episode, napanood na';
+  }
+
+  @override
+  String seriesStripEpisodePlaying(String episode) {
+    return 'Episode $episode, nagpe-play';
+  }
+
+  @override
+  String seriesStripEpisodeNotWatched(String episode) {
+    return 'Episode $episode, hindi pa napapanood';
+  }
+
+  @override
+  String seriesStripEpisodeNew(String episode) {
+    return 'Episode $episode, bago';
+  }
+
+  @override
+  String seriesStripEpisodeUnavailable(String episode) {
+    return 'Episode $episode, hindi available';
+  }
+
+  @override
+  String seriesSheetEpisodeCount(int count, String formatted) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$formatted episode',
+      one: '$formatted episode',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String seriesSheetSummary(String episodes, String author) {
+    return '$episodes · $author';
+  }
+
+  @override
+  String seriesSheetEpisodeMeta(String date, String loops) {
+    return '$date · $loops';
+  }
+
+  @override
+  String get seriesSheetSeriesPage => 'Page ng series';
+
+  @override
+  String get seriesSheetPlaying => 'Nagpe-play';
+
+  @override
+  String get seriesStripShowAllEpisodes => 'Ipakita ang lahat ng episode';
+
+  @override
+  String seriesStartNudgeMessage(String episode) {
+    return 'Tatalon ka sa Ep $episode?';
+  }
+
+  @override
+  String seriesStartNudgeAction(String first) {
+    return 'Simulan sa Ep $first';
+  }
+
+  @override
+  String seriesStripNotifyNextEpisode(String episode) {
+    return 'Ma-notify kapag lumabas na ang episode $episode';
+  }
+
+  @override
+  String get seriesShelfTitle => 'Mga series';
+
+  @override
+  String get seriesShelfSeeAll => 'Tingnan lahat';
+
+  @override
+  String seriesShelfProgress(String episode, String total) {
+    return 'Hanggang Ep $episode ng $total';
+  }
+
+  @override
+  String get seriesShelfEmpty => 'Wala pang series';
 
   @override
   String get videoSeriesNotCreated =>
@@ -5554,6 +5649,12 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi gustong o paulit-ulit na content';
 
   @override
+  String get reportReasonImpersonation => 'Pagpapanggap';
+
+  @override
+  String get reportReasonImpersonationSubtitle => 'Nagpapanggap na ibang tao';
+
+  @override
   String get reportReasonHarassment => 'Harassment, Bullying, o Pagbabanta';
 
   @override
@@ -5996,10 +6097,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get soundOriginalSound => 'Original na sound';
-
-  @override
-  String get soundVideosUsingThisSound =>
-      'Mga video na gumagamit ng sound na ito';
 
   @override
   String get soundSourceVideo => 'Pinagmulang video';
@@ -9652,6 +9749,25 @@ class AppLocalizationsFil extends AppLocalizations {
       'Pinaliliwanag ang madidilim na eksena, pero puwedeng maging putol-putol ang video doon';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Manual exposure';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Ikaw ang mag-set ng ISO at shutter speed. Mag-o-off ang liwanag, low-light boost at auto flash.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Shutter speed';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator ng isang segundo';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
 
   @override
@@ -9660,6 +9776,22 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Nananatili ang focus sa kasalukuyang layo';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manual focus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Ikaw ang mag-set ng focus. Magiging pula ang matatalas na gilid habang nagda-drag ka.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Layo';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Malapit';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Malayo';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'White balance';
@@ -9693,6 +9825,19 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Gumagana lang sa Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manual white balance';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Ikaw ang mag-set ng color temperature at tint.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Look';
@@ -9934,6 +10079,12 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectTimeWarp => 'Time Warp';
+
+  @override
+  String get videoEditorEffectCloneTrail => 'Clone Trail';
+
+  @override
+  String get videoEditorEffectTapeRewind => 'Tape Rewind';
 
   @override
   String get videoEditorEffectDatamosh => 'Datamosh';
@@ -10215,6 +10366,36 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectCategoryOutro => 'Outro';
 
   @override
+  String get videoEditorEffectCategoryFavorites => 'Favorites';
+
+  @override
+  String get videoEditorEffectCategoryRecent => 'Recent';
+
+  @override
+  String videoEditorEffectAddToFavorites(String effect) {
+    return 'Idagdag ang $effect sa favorites';
+  }
+
+  @override
+  String videoEditorEffectRemoveFromFavorites(String effect) {
+    return 'Tanggalin ang $effect sa favorites';
+  }
+
+  @override
+  String videoEditorEffectAddedToFavorites(String effect) {
+    return 'Naidagdag ang $effect sa favorites';
+  }
+
+  @override
+  String videoEditorEffectRemovedFromFavorites(String effect) {
+    return 'Natanggal ang $effect sa favorites';
+  }
+
+  @override
+  String get videoEditorEffectFavoriteFailed =>
+      'Hindi na-update ang favorites mo. Subukan ulit.';
+
+  @override
   String get videoEditorEffectShapeFadeColor =>
       'Kulay ng fade, itim hanggang puti';
 
@@ -10316,6 +10497,23 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Mga kulay';
 
   @override
+  String get videoEditorEffectSearchHint => 'Maghanap ng mga effect';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Walang nahanap na effect. Subukan ang ibang salita.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Maghanap ng mga filter';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Walang nahanap na filter. Subukan ang ibang salita.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Isara ang paghahanap';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Mga setting ng filter';
 
   @override
@@ -10397,6 +10595,32 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorEffectsOnBeatNoSound =>
       'Magdagdag ng music o i-on ang sound ng isang clip';
+
+  @override
+  String get videoEditorEffectsFollowSound => 'Sundan ang sound';
+
+  @override
+  String get videoEditorEffectsFollowSoundOff => 'Naka-off';
+
+  @override
+  String get videoEditorEffectsFollowSoundWhole => 'Lahat';
+
+  @override
+  String get videoEditorEffectsFollowSoundBass => 'Bass';
+
+  @override
+  String get videoEditorEffectsFollowSoundMids => 'Mids';
+
+  @override
+  String get videoEditorEffectsFollowSoundHighs => 'Highs';
+
+  @override
+  String get videoEditorEffectsFollowSoundListening =>
+      'Pinakikinggan ang sound…';
+
+  @override
+  String get videoEditorEffectsFollowSoundFailed =>
+      'Hindi mabasa ang sound, kaya pareho lang ang lakas ng effect';
 
   @override
   String get videoEditorEffectSettingsOpen => 'Mga setting ng effect';
@@ -10941,6 +11165,30 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Mananatili ang look ng text na gumagamit na ng style na ito.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Mga naka-save na effect style';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'I-save ang mga effect ng video na ito';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Papalitan ng style ang mga effect ng video na ito. Ibalik sila gamit ang I-undo.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Magdagdag muna ng effect sa video na ito, tapos i-save ang look dito.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Wala pang naka-save. I-save dito ang mix mo ng mga effect at ibigay ang parehong look sa susunod mong video sa isang tap.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Mananatili ang mga effect ng mga video na gumagamit na ng style na ito.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Klasiko';
@@ -13460,6 +13708,56 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorBrushSizeSemanticLabel => 'Laki ng brush';
 
   @override
+  String get videoEditorDrawFrameSettingsSemanticLabel =>
+      'Mga setting ng animation';
+
+  @override
+  String get videoEditorDrawFrameSettingsTitle => 'Animation';
+
+  @override
+  String get videoEditorDrawFrameModeLabel => 'Mag-drawing nang frame by frame';
+
+  @override
+  String get videoEditorDrawFrameModeDescription =>
+      'Saglit na makikita ang bawat drawing, tapos papalitan ng kasunod, parang flipbook.';
+
+  @override
+  String get videoEditorDrawFrameLengthLabel => 'Haba ng frame';
+
+  @override
+  String get videoEditorDrawFrameLengthToEnd => 'Hanggang dulo';
+
+  @override
+  String get videoEditorDrawOnionSkinLabel => 'Ipakita ang mga naunang frame';
+
+  @override
+  String get videoEditorDrawOnionSkinOff => 'Off';
+
+  @override
+  String videoEditorDrawOptionSemanticLabel(String setting, String value) {
+    return '$setting: $value';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicator(String current, String total) {
+    return 'Frame $current/$total';
+  }
+
+  @override
+  String videoEditorDrawFrameIndicatorSemanticLabel(
+    String current,
+    String total,
+  ) {
+    return 'Frame $current sa $total';
+  }
+
+  @override
+  String get videoEditorDrawPreviousFrameSemanticLabel => 'Naunang frame';
+
+  @override
+  String get videoEditorDrawNextFrameSemanticLabel => 'Susunod na frame';
+
+  @override
   String get videoMetadataClosePostDetailsSemanticLabel =>
       'Isara ang mga detalye ng post';
 
@@ -13565,6 +13863,18 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Mananatiling naka-on: may kumikislap na effect ang video mo';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Mananatiling naka-on: mabilis kumislap ang video mo';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Nagdagdag kami ng babala sa kumikislap na ilaw';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Sapat ang bilis ng pagkislap ng video mo para maapektuhan ang mga taong sensitibo sa kumikislap na ilaw.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>
@@ -14036,6 +14346,15 @@ class AppLocalizationsFil extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get badgeAwardToProfileAction => 'Ibigay';
+
+  @override
+  String get badgeAwardToProfileAwarded => 'Naibigay na';
+
+  @override
+  String get badgeAwardToProfileSuccess => 'Naibigay ang badge';
 
   @override
   String get profileBadgeAwardedBy => 'Ibinigay ni';
@@ -15224,86 +15543,136 @@ class AppLocalizationsFil extends AppLocalizations {
   String get settingsStorageTitle => 'Storage';
 
   @override
-  String get settingsStorageCacheSectionTitle => 'Naka-cache na media';
+  String get settingsStorageUsedByDivine => 'Ginagamit ng Divine';
 
   @override
-  String get settingsStorageCacheDescription =>
-      'Mga naka-cache na video ng feed, thumbnail, at pansamantalang render. Ligtas itong burahin — muli itong made-download o magagawa kapag kailangan.';
+  String get settingsStorageCacheLegend => 'Cache';
+
+  @override
+  String get settingsStorageOtherLegend => 'Ibang app at system';
+
+  @override
+  String get settingsStorageFreeLegend => 'Bakanteng espasyo';
+
+  @override
+  String get settingsStorageFreeUpSpace => 'Magbakante ng espasyo';
+
+  @override
+  String settingsStorageFreeUpButton(String size) {
+    return 'Magbakante ng $size';
+  }
+
+  @override
+  String get settingsStorageFreeUpHint =>
+      'Mananatili ang mga clip at draft mo.';
+
+  @override
+  String settingsStorageFreeUpConfirmTitle(String size) {
+    return 'Magbakante ng $size?';
+  }
+
+  @override
+  String get settingsStorageFreeUpConfirmMessage =>
+      'Buburahin nito ang mga naka-cache na video, thumbnail, at file na hindi na ginagamit ng anumang clip o draft. Mananatili ang mga clip at draft mo.';
+
+  @override
+  String get settingsStorageFreeUpConfirmAction => 'Magbakante';
+
+  @override
+  String settingsStorageFreedUp(String size) {
+    return 'Nabakante ang $size';
+  }
+
+  @override
+  String get settingsStorageVideoCacheTitle => 'Cache ng video';
+
+  @override
+  String get settingsStorageVideoCacheDescription =>
+      'Itinatago nang ilang sandali ang mga video na pinapanood mo para agad itong mag-play sa susunod.';
+
+  @override
+  String settingsStorageVideoCacheAutomatic(String size) {
+    return 'Awtomatiko, hanggang $size';
+  }
+
+  @override
+  String settingsStorageVideoCacheFixed(String size) {
+    return 'Hanggang $size';
+  }
+
+  @override
+  String get settingsStorageFixProblemsTitle => 'Ayusin ang mga problema';
+
+  @override
+  String get settingsStorageFixProblemsSubtitle =>
+      'Suriin ang mga clip mo o i-reset ang app data';
+
+  @override
+  String settingsStorageBrokenClipsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clip ang hindi ma-play',
+      one: '$count clip ang hindi ma-play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageBrokenClipsSubtitle =>
+      'Nawawala ang video file. I-tap para alisin.';
+
+  @override
+  String settingsStorageUnclaimedRecordingsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recording ang wala sa library mo',
+      one: '$count recording ang wala sa library mo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageUnclaimedRecordingsSubtitle(String size) {
+    return '$size ang ginagamit. I-tap para burahin.';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Burahin ang $count recording?',
+      one: 'Burahin ang $count recording?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageRemoveRecordingsConfirmMessage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Walang clip o draft na gumagamit ng mga recording na ito, pero mga video mo pa rin sila. Mapapalaya ang $size kapag binura. Hindi na ito maibabalik.',
+      one:
+          'Walang clip o draft na gumagamit ng recording na ito, pero video mo pa rin ito. Mapapalaya ang $size kapag binura. Hindi na ito maibabalik.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsStorageRecordingsRemoved => 'Nabura na ang mga recording';
+
+  @override
+  String get settingsStorageChecking => 'Sinusuri…';
 
   @override
   String get settingsStorageMeasuring => 'Kinokompute…';
 
   @override
-  String settingsStorageCacheInUse(String size) {
-    return '$size ang ginagamit';
-  }
-
-  @override
-  String get settingsStorageClearButton => 'I-clear ang cache';
-
-  @override
-  String get settingsStorageClearConfirmTitle =>
-      'I-clear ang naka-cache na media?';
-
-  @override
-  String settingsStorageClearConfirmMessage(String size) {
-    return 'Nagbabakante ito ng $size. Hindi maaapektuhan ang iyong clip library.';
-  }
-
-  @override
-  String get settingsStorageClearConfirmAction => 'I-clear';
-
-  @override
-  String get settingsStorageCleared => 'Na-clear ang cache';
-
-  @override
   String get settingsStorageContentSectionTitle => 'Mga clip at draft mo';
-
-  @override
-  String get settingsStorageContentDescription =>
-      'Mga recording, draft, at sound na ginawa mo. Hindi ito nagagalaw ng pag-clear ng cache — mag-delete ng mga clip sa library mo para makapag-free ng space dito.';
-
-  @override
-  String get settingsStorageNoOrphanedFiles => 'Walang natirang file';
-
-  @override
-  String settingsStorageOrphanedFilesFound(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count natirang file, $size',
-      one: '$count natirang file, $size',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageRemoveOrphanedButton =>
-      'Alisin ang mga natirang file';
-
-  @override
-  String get settingsStorageRemoveOrphanedConfirmTitle =>
-      'Alisin ang mga natirang file?';
-
-  @override
-  String settingsStorageRemoveOrphanedConfirmMessage(int count, String size) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other:
-          'Bubura ito ng $count file na hindi na ginagamit ng kahit anong clip, draft, o upload, at makakapag-free ng $size. Hindi ito maibabalik.',
-      one:
-          'Bubura ito ng $count file na hindi na ginagamit ng kahit anong clip, draft, o upload, at makakapag-free ng $size. Hindi ito maibabalik.',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get settingsStorageOrphanedFilesRemoved =>
-      'Naalis na ang mga natirang file';
-
-  @override
-  String get settingsStorageLibrarySectionTitle => 'Library ng clip';
 
   @override
   String get settingsStorageLibraryDescription =>
@@ -15314,14 +15683,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get settingsStorageLibraryHealthy => 'Walang nakitang sirang clip';
-
-  @override
-  String settingsStorageBrokenClipsFound(int count) {
-    return 'Mga nakitang sirang clip: $count';
-  }
-
-  @override
-  String get settingsStorageRemoveBrokenButton => 'Alisin ang mga sirang clip';
 
   @override
   String get settingsStorageBrokenClipsRemoved => 'Naalis ang mga sirang clip';
@@ -15357,9 +15718,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get settingsStorageRemoveBrokenConfirmTitle =>
       'Alisin ang mga sirang clip?';
-
-  @override
-  String get settingsStorageRepairSectionTitle => 'Ayusin ang install';
 
   @override
   String get settingsStorageRepairDescription =>
@@ -18271,4 +18629,164 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get settingsSearchAppearanceKeywords =>
       'tema madilim na mode maliwanag na mode mga kulay';
+
+  @override
+  String get libraryBackupTitle => 'Backup ng library';
+
+  @override
+  String get settingsStorageBackupDescription =>
+      'Ilipat ang mga clip at draft mo sa ibang device. Kasama nilang lilipat ang content credentials nila.';
+
+  @override
+  String get settingsStorageBackupButton => 'Mag-back up o mag-restore';
+
+  @override
+  String get libraryBackupIntro =>
+      'I-save ang mga clip at draft mo sa iisang file, tapos i-restore ito sa ibang device. Mananatili ang content credentials sa mga clip mo.';
+
+  @override
+  String get libraryBackupEncryptionNote =>
+      'Naka-encrypt ang file. Ang account mo lang ang makakapagbukas nito.';
+
+  @override
+  String get libraryBackupBackUpButton => 'I-back up ang library';
+
+  @override
+  String get libraryBackupRestoreButton => 'I-restore mula sa backup';
+
+  @override
+  String get libraryBackupPreparing => 'Inihahanda ang library mo…';
+
+  @override
+  String get libraryBackupWriting => 'Sine-save ang backup…';
+
+  @override
+  String get libraryBackupReading => 'Binubuksan ang backup…';
+
+  @override
+  String get libraryBackupRestoring => 'Nire-restore ang library…';
+
+  @override
+  String libraryBackupProgress(String done, String total) {
+    return '$done sa $total';
+  }
+
+  @override
+  String get libraryBackupKeepOpen =>
+      'Panatilihing bukas ang Divine hanggang matapos.';
+
+  @override
+  String get libraryBackupSavedTitle => 'Na-save ang backup';
+
+  @override
+  String get libraryBackupRestoredTitle => 'Na-restore ang library';
+
+  @override
+  String get libraryBackupSizeLabel => 'Laki';
+
+  @override
+  String get libraryBackupLeftOutTitle => 'May mga clip na hindi isasama';
+
+  @override
+  String get libraryBackupLeftOutIntro =>
+      'Mga clip lang na may content credentials at mga draft na may content credentials ang lahat ng clip ang laman ng backup, para patunay pa rin ang lahat ng na-restore na kinunan ito gamit ang Divine. Hindi maisasama ang mga ito:';
+
+  @override
+  String get libraryBackupLeftOutLabel => 'Mga clip na hindi isinama';
+
+  @override
+  String get libraryBackupBackUpRestButton => 'I-back up ang natitira';
+
+  @override
+  String get libraryBackupNothingLeft => 'Wala pang puwedeng isama sa backup.';
+
+  @override
+  String get libraryBackupLeftOutMissingFootage =>
+      'Wala na sa device na ito ang video file nito.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnavailable =>
+      'Hindi pa maidagdag ngayon ang content credentials nito, baka dahil offline ka. Mag-back up ulit mamaya para maisama ito.';
+
+  @override
+  String get libraryBackupLeftOutSigningUnsupported =>
+      'Hindi makakapagdagdag ng content credentials ang bersyong ito ng Divine.';
+
+  @override
+  String get libraryBackupLeftOutStopMotion =>
+      'Gawa sa mga litrato ang mga stop-motion clip, at hindi puwedeng magdala ng content credentials ang mga iyon.';
+
+  @override
+  String get libraryBackupLeftOutNoProof =>
+      'Wala itong content credentials, at hindi na ito madadagdagan ng Divine.';
+
+  @override
+  String get libraryBackupLeftOutNotVerified =>
+      'Hindi kinukumpirma ng content credentials nito na kinunan ito gamit ang Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftsLabel => 'Mga draft na hindi isinama';
+
+  @override
+  String get libraryBackupLeftOutDraftMissingFootage =>
+      'Wala na sa device na ito ang isa sa mga clip nito.';
+
+  @override
+  String get libraryBackupLeftOutDraftSigningUnavailable =>
+      'Hindi pa maidagdag ngayon ang content credentials sa isa sa mga clip nito, baka dahil offline ka. Mag-back up ulit mamaya para maisama ito.';
+
+  @override
+  String get libraryBackupLeftOutDraftNoProof =>
+      'Walang content credentials ang isa sa mga clip nito, at hindi na ito madadagdagan ng Divine.';
+
+  @override
+  String get libraryBackupLeftOutDraftNotVerified =>
+      'Hindi kinukumpirma ng content credentials ng isa sa mga clip nito na kinunan ito gamit ang Divine.';
+
+  @override
+  String get libraryBackupAlreadyHereLabel => 'Nasa device na ito na';
+
+  @override
+  String get libraryBackupUnreadableLabel => 'Nilaktawan, hindi mabasa';
+
+  @override
+  String get libraryBackupUnprovenLabel =>
+      'Nilaktawan, walang valid na content credentials';
+
+  @override
+  String get libraryBackupDoneButton => 'Tapos na';
+
+  @override
+  String get libraryBackupUnavailable =>
+      'Hindi pa handa ang account mo. Subukan ulit maya-maya.';
+
+  @override
+  String get libraryBackupNothingToBackUp => 'Wala pang maba-back up.';
+
+  @override
+  String get libraryBackupSignerFailed =>
+      'Hindi maabot ang key ng account mo. Tingnan ang koneksyon mo at subukan ulit.';
+
+  @override
+  String get libraryBackupCheckUnavailable =>
+      'Hindi masuri ang content credentials. Kumonekta sa internet at subukan ulit.';
+
+  @override
+  String get libraryBackupWrongAccount =>
+      'Para sa ibang account ang backup na ito. Mag-sign in gamit ang account na iyon para i-restore ito.';
+
+  @override
+  String get libraryBackupNotABackup => 'Hindi Divine backup ang file na ito.';
+
+  @override
+  String get libraryBackupNewerVersion =>
+      'Galing ang backup na ito sa mas bagong bersyon ng Divine. I-update ang app at subukan ulit.';
+
+  @override
+  String get libraryBackupDamaged =>
+      'Sira ang backup na ito. Walang na-restore.';
+
+  @override
+  String get libraryBackupStorageFailed =>
+      'Hindi mabasa o maisulat ang file. Tingnan kung may sapat na space at subukan ulit.';
 }

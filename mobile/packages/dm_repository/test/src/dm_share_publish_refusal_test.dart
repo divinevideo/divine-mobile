@@ -30,6 +30,7 @@ void main() {
       () => harness.client.publishEventAwaitOk(
         any(),
         targetRelays: any(named: 'targetRelays'),
+        canPublish: any(named: 'canPublish'),
         timeout: any(named: 'timeout'),
         diagnosticTag: any(named: 'diagnosticTag'),
       ),
@@ -38,6 +39,7 @@ void main() {
       () => harness.client.publishEvent(
         any(),
         targetRelays: any(named: 'targetRelays'),
+        canPublish: any(named: 'canPublish'),
       ),
     );
   }

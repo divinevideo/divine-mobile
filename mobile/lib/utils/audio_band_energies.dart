@@ -11,6 +11,11 @@ const int audioBandFrameRate = 60;
 /// bands merges neighbouring ones, see [audioVisualizerLevels].
 const int audioBandCount = 48;
 
+/// How many rows of band energies cover a video ending at [end],
+/// [audioBandFrameRate] a second; a part of a row counts as one.
+int audioBandRowsUntil(Duration end) =>
+    math.max(0, (end.inMicroseconds * audioBandFrameRate / 1e6).ceil());
+
 /// The lowest frequency the bands start at, in hertz: below it a phone
 /// speaker plays almost nothing.
 const double _lowestFrequency = 40;
@@ -114,7 +119,9 @@ Float32List bandEnergies(Float32List samples, {required int sampleRate}) {
 /// [audioBandCount] merges one band into some and two into others, and a
 /// sum would draw every other bar 3 dB taller. A level follows the loudness
 /// in decibels, measured against the loudest band of the loudest row, so a
-/// quiet video moves as much as a loud one.
+/// quiet video moves as much as a loud one. With [loudestWithin], that row is
+/// looked for among the first [loudestWithin] rows only, unless none of them
+/// sounds: a louder row past them is at the top.
 ///
 /// [reaction] runs from 0 (calm) to 1 (lively): the livelier, the further a
 /// bar swings between quiet and loud and the faster it falls; below the
@@ -124,6 +131,7 @@ Float32List audioVisualizerLevels(
   Float32List energies, {
   required int bandCount,
   double reaction = 0.5,
+  int? loudestWithin,
 }) {
   final lively = reaction.clamp(0.0, 1.0);
   final levelRange =
@@ -142,7 +150,9 @@ Float32List audioVisualizerLevels(
   if (rows == 0 || bandCount <= 0) return levels;
 
   final decibels = Float64List(rows * bandCount);
+  final referenceRows = loudestWithin ?? rows;
   var loudest = double.negativeInfinity;
+  var loudestAnywhere = double.negativeInfinity;
   for (var row = 0; row < rows; row++) {
     for (var band = 0; band < bandCount; band++) {
       final from = band * audioBandCount ~/ bandCount;
@@ -158,9 +168,11 @@ Float32List audioVisualizerLevels(
                 _tiltPerOctave * octave
           : double.negativeInfinity;
       decibels[row * bandCount + band] = value;
-      if (value > loudest) loudest = value;
+      if (value > loudestAnywhere) loudestAnywhere = value;
+      if (row < referenceRows && value > loudest) loudest = value;
     }
   }
+  if (loudest == double.negativeInfinity) loudest = loudestAnywhere;
   if (loudest == double.negativeInfinity) return levels;
 
   for (var band = 0; band < bandCount; band++) {
@@ -174,6 +186,104 @@ Float32List audioVisualizerLevels(
       previous = level.clamp(previous - fall, previous + rise);
       levels[row * bandCount + band] = previous;
     }
+  }
+  return levels;
+}
+
+/// How far below the loudest moment of the video, in decibels, a sound counts
+/// as silent in [audioLoudnessLevels]: narrow, so an effect that follows it
+/// swings clearly between the quiet and the loud parts.
+const double _loudnessRange = 24;
+
+/// How far a level may rise and fall in a second in [audioLoudnessLevels]: it
+/// climbs from nothing to the top in a tenth of a second and sinks back in
+/// 0.4 s, so a full swing takes half a second at least.
+const double _loudnessRisePerSecond = 10;
+const double _loudnessFallPerSecond = 2.5;
+
+/// How soon, in seconds, a level in [audioLoudnessLevels] may start to rise
+/// again after it last started to rise, and fall again after it last started
+/// to fall: as long as a full swing up and back down. A small swing can turn
+/// back sooner than a full one; without the wait, drumming makes the level
+/// wobble several times a second. With it, an effect that follows the sound
+/// pulses at most twice a second, however small the swing, within the three
+/// flashes a second WCAG 2.3.1 allows.
+const double _loudnessPulseSeconds =
+    1 / _loudnessRisePerSecond + 1 / _loudnessFallPerSecond;
+
+/// How loud the bands [fromBand] up to [toBand] (not included) of
+/// [energies], band energies from [bandEnergies] (or several of them added
+/// up), are row after row: one level a row, from 0 (silent) to 1 (the
+/// loudest row).
+///
+/// A level follows the summed energy of the bands in decibels, measured
+/// against the loudest row of those bands, so a quiet bass line swings as far
+/// as a loud one. With [loudestWithin], that row is looked for among the first
+/// [loudestWithin] rows only, unless none of them sounds: a louder row past
+/// them is at the top. It rises and falls no faster and turns back no more often
+/// than an effect may pulse, holding still at a peak or a dip until it may;
+/// see [_loudnessRisePerSecond] and [_loudnessPulseSeconds]. A sound silent
+/// throughout is 0 everywhere.
+Float32List audioLoudnessLevels(
+  Float32List energies, {
+  int fromBand = 0,
+  int toBand = audioBandCount,
+  int? loudestWithin,
+}) {
+  final rows = energies.length ~/ audioBandCount;
+  final levels = Float32List(rows);
+  final from = fromBand.clamp(0, audioBandCount);
+  final to = toBand.clamp(from, audioBandCount);
+  if (rows == 0 || from == to) return levels;
+
+  final decibels = Float64List(rows);
+  final referenceRows = loudestWithin ?? rows;
+  var loudest = double.negativeInfinity;
+  var loudestAnywhere = double.negativeInfinity;
+  for (var row = 0; row < rows; row++) {
+    var sum = 0.0;
+    for (var band = from; band < to; band++) {
+      sum += energies[row * audioBandCount + band];
+    }
+    final value = sum > 0
+        ? 10 * math.log(sum) / math.ln10
+        : double.negativeInfinity;
+    decibels[row] = value;
+    if (value > loudestAnywhere) loudestAnywhere = value;
+    if (row < referenceRows && value > loudest) loudest = value;
+  }
+  if (loudest == double.negativeInfinity) loudest = loudestAnywhere;
+  if (loudest == double.negativeInfinity) return levels;
+
+  const rise = _loudnessRisePerSecond / audioBandFrameRate;
+  const fall = _loudnessFallPerSecond / audioBandFrameRate;
+  double levelOf(int row) =>
+      ((decibels[row] - loudest + _loudnessRange) / _loudnessRange).clamp(
+        0.0,
+        1.0,
+      );
+  final pulseRows = (_loudnessPulseSeconds * audioBandFrameRate).round();
+  var previous = levelOf(0);
+  // Which way the level moves, and the rows its current move and the one
+  // before began on. Turning back starts a move the same way as the one
+  // before, so the level holds still until that one began a pulse ago.
+  var direction = 0.0;
+  var moveStart = -pulseRows;
+  var previousMoveStart = -pulseRows;
+  for (var row = 0; row < rows; row++) {
+    var level = levelOf(row).clamp(previous - fall, previous + rise);
+    final step = (level - previous).sign;
+    if (step != 0 && step != direction) {
+      if (row - previousMoveStart < pulseRows) {
+        level = previous;
+      } else {
+        direction = step;
+        previousMoveStart = moveStart;
+        moveStart = row;
+      }
+    }
+    previous = level;
+    levels[row] = level;
   }
   return levels;
 }

@@ -1004,6 +1004,56 @@ class VideosRepository {
     includeFeedShape: includeFeedShape,
   ).last;
 
+  /// Fetches hydrated videos from a public NIP-51 curated list via Funnelcake's
+  /// `GET /api/v2/lists/{pubkey}/{d_tag}/items?include=details` endpoint.
+  ///
+  /// Follows opaque pagination cursors up to [maxPages] pages and applies
+  /// standard block, deletion, expiry, transport, and content preference
+  /// filtering while preserving list order.
+  ///
+  /// Returns an empty list when Funnelcake is not configured or [maxPages] is
+  /// less than 1. Propagates [FunnelcakeException] on API request failures.
+  Future<List<VideoEvent>> getCuratedListVideos({
+    required String pubkey,
+    required String dTag,
+    PublicListKind kind = PublicListKind.videos,
+    int maxPages = 4,
+  }) async {
+    final api = _funnelcakeApiClient;
+    if (api == null || !api.isAvailable || maxPages < 1) {
+      return const [];
+    }
+
+    final collected = <VideoStats>[];
+    final seenCursors = <String>{};
+    String? cursor;
+
+    for (var page = 0; page < maxPages; page++) {
+      final response = await api.getListItemDetails(
+        pubkey: pubkey,
+        dTag: dTag,
+        kind: kind,
+        cursor: cursor,
+      );
+      collected.addAll(response.videos);
+      final next = response.nextCursor;
+      if (!response.hasMore ||
+          next == null ||
+          next.isEmpty ||
+          !seenCursors.add(next)) {
+        break;
+      }
+      cursor = next;
+    }
+
+    final videos = _transformVideoStats(collected, sortByCreatedAt: false);
+    final seenKeys = <String>{};
+    return [
+      for (final video in videos)
+        if (seenKeys.add(video.feedDedupKey)) video,
+    ];
+  }
+
   /// The videos a curated list names, in [videoRefs]' order, each time more
   /// of them resolve.
   ///
@@ -2874,11 +2924,13 @@ class VideosRepository {
     return hasRootTag && hasParentTag && !isFeedVisibleReply;
   }
 
-  bool _isReplyOnlyVideoStats(VideoStats stats) {
-    if (stats.kind != _videoKind) return false;
-    // rawTags is first-occurrence-only, which is sufficient here because this
-    // filter only needs boolean presence checks for reply/feed-visibility tags.
-    final tags = stats.rawTags;
+  bool _isReplyOnlyVideoStats(VideoStats stats) =>
+      _hasReplyOnlyVideoTags(stats.kind, stats.rawTags);
+
+  bool _hasReplyOnlyVideoTags(int? kind, Map<String, String> tags) {
+    if (kind != _videoKind) return false;
+    // The first occurrence in rawTags is enough to check the reply references
+    // and the explicit opt-in to feed visibility.
     final hasRootTag =
         (tags['E']?.isNotEmpty ?? false) || (tags['A']?.isNotEmpty ?? false);
     final hasParentTag =
@@ -3062,16 +3114,24 @@ class VideosRepository {
     return out;
   }
 
-  /// Reapplies content and seen-video filtering to a persisted Home window.
+  /// Applies Home feed eligibility, content and seen-video preferences to
+  /// videos that did not pass through the regular Home readers.
   ///
-  /// Waits for history hydration before serving cached For You, Following,
-  /// or Classics videos. New and profile feeds retain watched videos and
-  /// should use [applyContentPreferences] instead.
+  /// Waits for history hydration and excludes expired and thread-only videos.
+  /// New and profile feeds retain watched videos and should use
+  /// [applyContentPreferences] instead.
   Future<List<VideoEvent>> applyHomeFeedPreferences(
     List<VideoEvent> videos,
   ) async {
     await _seenVideoLookup?.ensureInitialized();
-    return _withoutSeenVideos(applyContentPreferences(videos));
+    final eligible = videos
+        .where(
+          (video) =>
+              !video.isExpired &&
+              !_hasReplyOnlyVideoTags(video.eventKind, video.rawTags),
+        )
+        .toList();
+    return _withoutSeenVideos(applyContentPreferences(eligible));
   }
 
   /// Transforms raw Nostr events to VideoEvents and filters invalid ones.

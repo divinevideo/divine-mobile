@@ -5,13 +5,22 @@ import 'dart:math' as math;
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
+import 'package:openvine/extensions/effect_shape_mask.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
+import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show CustomVideoEffect, VideoEffect, VideoEffectParams, VideoEffectType;
+    show
+        CustomVideoEffect,
+        LayerShapeMask,
+        VideoEffect,
+        VideoEffectParams,
+        VideoEffectStrengthCurve,
+        VideoEffectStrengthPoint,
+        VideoEffectType;
 
 /// The id Divine's echo trail is registered under with pro_video_editor, by
 /// the native `EchoVideoEffect` on Android, iOS and macOS (#9708).
@@ -26,6 +35,8 @@ const longExposureVideoEffectId = 'divine.longExposure';
 const motionOnlyVideoEffectId = 'divine.motionOnly';
 const stutterVideoEffectId = 'divine.stutter';
 const timeWarpVideoEffectId = 'divine.timeWarp';
+const cloneTrailVideoEffectId = 'divine.cloneTrail';
+const tapeRewindVideoEffectId = 'divine.tapeRewind';
 
 /// The id Divine's datamosh is registered under with pro_video_editor, by the
 /// native `DatamoshVideoEffect` on Android, iOS and macOS. The picker lists it
@@ -573,6 +584,14 @@ class EditorEffectType {
   /// further back, so moving people bend and stretch, as in a slit-scan.
   static const timeWarp = EditorEffectType.custom(timeWarpVideoEffectId);
 
+  /// Clone trail: solid copies of the moving parts follow them a fixed time
+  /// apart, so a person walking leaves a row of clones behind.
+  static const cloneTrail = EditorEffectType.custom(cloneTrailVideoEffectId);
+
+  /// Tape rewind: the picture runs backwards fast in sweeps, with the
+  /// tracking lines and the wobble of a tape being rewound.
+  static const tapeRewind = EditorEffectType.custom(tapeRewindVideoEffectId);
+
   /// Datamosh: the picture goes without a refresh for a few frames and only
   /// the motion carries it on, so what moves drags its pixels along and what
   /// it leaves behind smears into what comes next, as in a video whose
@@ -971,6 +990,8 @@ class EditorEffectType {
     motionOnly,
     stutter,
     timeWarp,
+    cloneTrail,
+    tapeRewind,
     datamosh,
     pixelSort,
     fisheye,
@@ -1194,7 +1215,9 @@ class EditorEffectType {
       longExposureVideoEffectId ||
       motionOnlyVideoEffectId ||
       stutterVideoEffectId ||
-      timeWarpVideoEffectId => EditorEffectCategory.time,
+      timeWarpVideoEffectId ||
+      cloneTrailVideoEffectId ||
+      tapeRewindVideoEffectId => EditorEffectCategory.time,
       datamoshVideoEffectId ||
       pixelSortVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||
@@ -1259,6 +1282,11 @@ class EditorEffectType {
   /// whole window already, and the split screen, whose copies cannot show by
   /// degrees. See [EditorVideoEffect.withFades].
   bool get canFade => !isIntroOutro && builtIn != VideoEffectType.splitScreen;
+
+  /// Whether an effect of this type can grow and shrink with how loud the
+  /// video's sound is (#11693): every one that can fade, as the sound scales
+  /// its strength the way a fade does. See [EditorVideoEffect.soundBand].
+  bool get canFollowSound => canFade;
 
   /// How a new effect of this type hits, for the effects whose hits can be
   /// timed: the bass hits last half a second and hit every half second, at
@@ -1335,7 +1363,8 @@ class EditorVideoEffect extends Equatable {
 
   /// A new effect of [type] at [intensity], placed from [startTime] until
   /// [endTime]. [onBeat] only applies to a type that
-  /// [EditorEffectType.supportsOnBeat]. A custom effect stores [settings] next
+  /// [EditorEffectType.supportsOnBeat], and [soundBand] to one that
+  /// [EditorEffectType.canFollowSound]. A custom effect stores [settings] next
   /// to its intensity, and a built-in one those that differ from their
   /// defaults in its `VideoEffect.params` (see [effectSettingsOf]).
   factory EditorVideoEffect.of({
@@ -1345,8 +1374,10 @@ class EditorVideoEffect extends Equatable {
     Duration? startTime,
     Duration? endTime,
     bool onBeat = false,
+    EffectSoundBand? soundBand,
     Map<String, Object> settings = const {},
   }) {
+    final followed = type.canFollowSound ? soundBand : null;
     final builtIn = type.builtIn;
     if (builtIn != null) {
       return EditorVideoEffect(
@@ -1363,6 +1394,7 @@ class EditorVideoEffect extends Equatable {
               if (value is num &&
                   value != effectSettingOf(type, key)?.defaultParam)
                 key: value.toDouble(),
+            if (followed != null) soundBandParam: followed.param.toDouble(),
           },
         ),
         onBeat: onBeat,
@@ -1376,6 +1408,7 @@ class EditorVideoEffect extends Equatable {
           for (final MapEntry(:key, :value) in settings.entries)
             if (key != onBeatParam) key: value,
           if (onBeat && type.supportsOnBeat) onBeatParam: true,
+          if (followed != null) soundBandParam: followed.param,
           intensityParam: intensity,
         },
         startTime: startTime,
@@ -1463,6 +1496,25 @@ class EditorVideoEffect extends Equatable {
   /// [strikesParam]. See [lightningBolt].
   static const boltsParam = 'bolts';
 
+  /// The param the effect stores the [EffectSoundBand] it follows under (see
+  /// [soundBand]), as its [EffectSoundBand.param], in a custom effect's params
+  /// and a built-in one's `VideoEffect.params` alike; left out when it
+  /// follows none. Rendered, a custom effect reads how loud that band is from
+  /// [soundLevelsParam] instead, and a built-in one gets a
+  /// `VideoEffect.strengthCurve`; see [customVideoEffectRenderParams] and
+  /// [videoEffectsOnOutput].
+  static const soundBandParam = 'followSound';
+
+  /// The param a custom effect that follows the sound reads how loud it is
+  /// from, when it is rendered: the share of its strength it shows, from 0 to
+  /// 1, every [soundLevelStepParam] microseconds from the start of its window
+  /// on the time its renderer counts in. See [customVideoEffectRenderParams].
+  static const soundLevelsParam = 'soundLevels';
+
+  /// The param that says how far apart the levels of [soundLevelsParam] lie,
+  /// in microseconds.
+  static const soundLevelStepParam = 'soundLevelStepUs';
+
   /// The param the effect stores how long it fades in under, in whole
   /// microseconds of the editor timeline, in a custom effect's params and a
   /// built-in one's `VideoEffect.params` alike; left out when it does not.
@@ -1513,10 +1565,19 @@ class EditorVideoEffect extends Equatable {
   Duration? get endTime => effect != null ? effect!.endTime : custom!.endTime;
 
   /// Returns a copy placed at [startTime] until [endTime].
+  ///
+  /// The motion of its [shapeMask] moves along, as a moved layer's does,
+  /// unless [keepsMaskOnFrames]: then it stays on the frames it was set on,
+  /// as it does on a clip whose start is trimmed or on the second part of a
+  /// split.
   EditorVideoEffect retimed({
     required Duration startTime,
     required Duration? endTime,
+    bool keepsMaskOnFrames = false,
   }) {
+    final mask = keepsMaskOnFrames
+        ? shapeMask?.shiftedBy((this.startTime ?? Duration.zero) - startTime)
+        : shapeMask;
     if (effect case final builtIn?) {
       return EditorVideoEffect(
         id: id,
@@ -1527,6 +1588,7 @@ class EditorVideoEffect extends Equatable {
           endTime: endTime,
           triggers: builtIn.triggers,
           params: builtIn.params,
+          shapeMask: mask,
         ),
         onBeat: _onBeat,
       );
@@ -1539,6 +1601,50 @@ class EditorVideoEffect extends Equatable {
         params: custom.params,
         startTime: startTime,
         endTime: endTime,
+        shapeMask: mask,
+      ),
+    );
+  }
+
+  /// The shape the effect is limited to, or `null` when it covers the whole
+  /// frame; see [withShapeMask].
+  LayerShapeMask? get shapeMask =>
+      effect != null ? effect!.shapeMask : custom!.shapeMask;
+
+  /// Returns a copy limited to [mask], or covering the whole frame when it is
+  /// `null`, in the same place.
+  ///
+  /// The mask is measured in fractions of the frame the canvas shows, the
+  /// part of the video the export keeps, as a timeline clip's mask is, and
+  /// its keyframes count from the effect's start on the editor timeline (see
+  /// `EffectShapeMask`).
+  EditorVideoEffect withShapeMask(LayerShapeMask? mask) {
+    if (effect case final builtIn?) {
+      return EditorVideoEffect(
+        id: id,
+        effect: VideoEffect(
+          type: builtIn.type,
+          intensity: builtIn.intensity,
+          startTime: builtIn.startTime,
+          endTime: builtIn.endTime,
+          triggers: builtIn.triggers,
+          params: builtIn.params,
+          fadeIn: builtIn.fadeIn,
+          fadeOut: builtIn.fadeOut,
+          shapeMask: mask,
+        ),
+        onBeat: _onBeat,
+      );
+    }
+    final custom = this.custom!;
+    return EditorVideoEffect.custom(
+      id: id,
+      custom: CustomVideoEffect(
+        id: custom.id,
+        params: custom.params,
+        startTime: custom.startTime,
+        endTime: custom.endTime,
+        shapeMask: mask,
       ),
     );
   }
@@ -1555,6 +1661,12 @@ class EditorVideoEffect extends Equatable {
 
   /// Whether the effect fades in or out at all.
   bool get hasFade => fadeIn > Duration.zero || fadeOut > Duration.zero;
+
+  /// The part of the video's sound the effect's strength follows, or `null`
+  /// when it keeps its intensity; only for a type that
+  /// [EditorEffectType.canFollowSound].
+  EffectSoundBand? get soundBand =>
+      type.canFollowSound ? EffectSoundBand.of(_params[soundBandParam]) : null;
 
   Map<String, Object?> get _params => custom?.params ?? effect!.params;
 
@@ -1602,6 +1714,7 @@ class EditorVideoEffect extends Equatable {
         },
         startTime: custom.startTime,
         endTime: custom.endTime,
+        shapeMask: custom.shapeMask,
       ),
     );
   }
@@ -1720,12 +1833,14 @@ List<CustomVideoEffect> customVideoEffectsInRenderOrder(
 /// [customVideoEffectRenderParams]. Lightning, the blasts and the police
 /// lights strike where [flashStrikesOnOutput] says, keeping clear of the
 /// flashes of the built-in [flashingEffects], on the exported video as
-/// [videoEffectsOnOutput] times them.
+/// [videoEffectsOnOutput] times them. An effect that follows the sound grows
+/// and shrinks with [soundLevels]; see [customVideoEffectRenderParams].
 List<CustomVideoEffect> customVideoEffectsOnOutput(
   List<CustomVideoEffect> effects,
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
   List<VideoEffect> flashingEffects = const [],
+  EffectSoundLevels? soundLevels,
 }) {
   final strikes = flashStrikesOnOutput(
     effects,
@@ -1740,6 +1855,7 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
             timelineMap,
             beats,
             strikes: strikes[effect],
+            soundLevels: soundLevels,
           )
           case final params?)
         CustomVideoEffect(
@@ -1747,6 +1863,12 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
           params: params,
           startTime: timelineMap.editorToOutputOrNull(effect.startTime),
           endTime: timelineMap.editorToOutputOrNull(effect.endTime),
+          shapeMask: effectShapeMaskOnOutput(
+            effect.shapeMask,
+            editorStart: effect.startTime,
+            outputStart: timelineMap.editorToOutputOrNull(effect.startTime),
+            toOutput: timelineMap.editorToOutput,
+          ),
         ),
   ];
 }
@@ -1788,6 +1910,16 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// [EditorVideoEffect.fadeInParam], [EditorVideoEffect.fadeOutParam] and
 /// [EditorVideoEffect.durationParam]; see [renderedEffectFades].
 ///
+/// An effect that follows the sound (see [EditorVideoEffect.soundBand]) also
+/// gets how loud its band is, from [soundLevels], under
+/// [EditorVideoEffect.soundLevelsParam], one level every
+/// [EditorVideoEffect.soundLevelStepParam] microseconds of the time its
+/// renderer counts in from the start of its window; its renderer scales its
+/// strength by them as by its fades. A player's time is mapped back onto the
+/// editor timeline with [fromPlayer], which a [toPlayer] needs for it;
+/// without one the levels are laid out as on the exported video. Without
+/// [soundLevels], before the sound has been read, it keeps its strength.
+///
 /// Returns `null` for an effect on the beat without a beat in its window, or
 /// a flashing one without a strike, which is left out, as a built-in one is.
 Map<String, Object?>? customVideoEffectRenderParams(
@@ -1795,7 +1927,9 @@ Map<String, Object?>? customVideoEffectRenderParams(
   TransitionTimelineMap timelineMap,
   List<Duration> beats, {
   Duration Function(Duration editorTime)? toPlayer,
+  Duration Function(Duration playerTime)? fromPlayer,
   List<Duration>? strikes,
+  EffectSoundLevels? soundLevels,
 }) {
   final params = _customVideoEffectRenderParams(
     effect,
@@ -1815,13 +1949,66 @@ Map<String, Object?>? customVideoEffectRenderParams(
     end: timelineMap.outputToEditor(end),
     toRendered: toPlayer ?? timelineMap.editorToOutput,
   );
-  if (fades == null) return params;
+  final band = customVideoEffectSoundBand(effect);
+  final levels = band == null || soundLevels == null
+      ? null
+      : _renderedSoundLevels(
+          effect,
+          timelineMap,
+          band,
+          soundLevels,
+          toPlayer: fromPlayer == null ? null : toPlayer,
+          fromPlayer: fromPlayer,
+        );
+  if (fades == null && levels == null) return params;
   return {
     ...params,
-    EditorVideoEffect.fadeInParam: fades.fadeIn.inMicroseconds,
-    EditorVideoEffect.fadeOutParam: fades.fadeOut.inMicroseconds,
-    EditorVideoEffect.durationParam: fades.window.inMicroseconds,
+    if (fades != null) ...{
+      EditorVideoEffect.fadeInParam: fades.fadeIn.inMicroseconds,
+      EditorVideoEffect.fadeOutParam: fades.fadeOut.inMicroseconds,
+      EditorVideoEffect.durationParam: fades.window.inMicroseconds,
+    },
+    if (levels != null) ...{
+      EditorVideoEffect.soundLevelsParam: levels,
+      EditorVideoEffect.soundLevelStepParam:
+          EffectSoundLevels.step.inMicroseconds,
+    },
   };
+}
+
+/// The part of the video's sound the custom [effect] follows, or `null`; see
+/// [EditorVideoEffect.soundBand].
+EffectSoundBand? customVideoEffectSoundBand(CustomVideoEffect effect) =>
+    EditorEffectType.custom(effect.id).canFollowSound
+    ? EffectSoundBand.of(effect.params[EditorVideoEffect.soundBandParam])
+    : null;
+
+/// How loud [band] of [soundLevels] is over the window of [effect], one level
+/// every [EffectSoundLevels.step] from its start up to and past its end, on
+/// the time its renderer counts in: the player's timeline when [toPlayer]
+/// maps onto it and [fromPlayer] back, and otherwise the exported video's.
+List<double> _renderedSoundLevels(
+  CustomVideoEffect effect,
+  TransitionTimelineMap timelineMap,
+  EffectSoundBand band,
+  EffectSoundLevels soundLevels, {
+  Duration Function(Duration editorTime)? toPlayer,
+  Duration Function(Duration playerTime)? fromPlayer,
+}) {
+  final (:start, :end) = _outputWindow(effect, timelineMap);
+  const step = EffectSoundLevels.step;
+  final editorStart = effect.startTime ?? Duration.zero;
+  final renderedStart = toPlayer?.call(editorStart) ?? start;
+  final renderedEnd = toPlayer?.call(timelineMap.outputToEditor(end)) ?? end;
+  final window = math.max(0, (renderedEnd - renderedStart).inMicroseconds);
+  final count = (window + step.inMicroseconds - 1) ~/ step.inMicroseconds + 1;
+  Duration outputTimeAt(Duration rendered) => fromPlayer == null
+      ? rendered
+      : timelineMap.editorToOutput(fromPlayer(rendered));
+  return [
+    for (var index = 0; index < count; index++)
+      soundLevels.at(band, outputTimeAt(renderedStart + step * index)),
+  ];
 }
 
 /// The glyphs of [dateStampGlyphsAsset] the date stamp of a camcorder with
@@ -2283,12 +2470,13 @@ Duration tunnelStepDuration(double intensity, {double speed = 1}) {
 /// when [toPlayer] maps onto one.
 ///
 /// A whole number of steps fits into the effect's window on the exported
-/// video, which ends where the video loops at the latest, so a tunnel over
-/// the whole video ends on the picture it starts with and zooms on across the
-/// loop without a jump. The count is how many steps of [tunnelStepDuration]
-/// the window holds, rounded to the nearest whole number: rounding the count
-/// rather than the step keeps the zoom speed, in steps a second, nearest the
-/// natural one. A window shorter than half a step keeps the natural step.
+/// video, which ends where the export stops at the latest, also in a preview
+/// that plays past it, so a tunnel over the whole video ends on the picture
+/// it starts with and zooms on across the loop without a jump. The count is
+/// how many steps of [tunnelStepDuration] the window holds, rounded to the
+/// nearest whole number: rounding the count rather than the step keeps the
+/// zoom speed, in steps a second, nearest the natural one. A window shorter
+/// than half a step keeps the natural step.
 int tunnelPeriodUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
@@ -2327,9 +2515,10 @@ int shatteredGlassCells(double size) =>
 /// microseconds, on the time its renderer counts in: the exported video, or
 /// the player's timeline when [toPlayer] maps onto one.
 ///
-/// The window ends where the video loops at the latest, so an outro over the
-/// end of the video has covered the picture by its last frame. An intro or
-/// outro reveals or covers the picture over exactly this long.
+/// The window ends where the export stops at the latest, also in a preview
+/// that plays past it, so an outro over the end of the video has covered the
+/// picture by the exported video's last frame. An intro or outro reveals or
+/// covers the picture over exactly this long.
 int introOutroDurationUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
@@ -2350,8 +2539,9 @@ int introOutroDurationUs(
 /// Both repeat over exactly this long when they play all through it: the
 /// sway drifts along a closed path through its noise (see the native
 /// `HandheldSway`), and the speed lines fit a whole number of rushes into it.
-/// The window ends where the video loops at the latest, so one over the whole
-/// video ends where it began and loops without a jump.
+/// The window ends where the export stops at the latest, also in a preview
+/// that plays past it, so one over the whole video ends where it began and
+/// loops without a jump, and moves in the preview as in the export.
 int loopingEffectWindowUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
@@ -2369,12 +2559,22 @@ int loopingEffectWindowUs(
 /// at the latest, as `output`, and the same stretch on the time its renderer
 /// counts in as `rendered`: the player's timeline when [toPlayer] maps onto
 /// one, and otherwise the exported video's.
+///
+/// It ends where the export stops at the latest, also on a map
+/// [TransitionTimelineMap.throughAllClips], so an effect timed to its window
+/// (an intro or outro covering the picture, a sway, speed lines or a tunnel
+/// repeating over it) moves in the preview as in the export; one that starts
+/// past it runs to where the clips end.
 ({Duration output, Duration rendered}) _renderedWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   Duration Function(Duration editorTime)? toPlayer,
 }) {
-  final (:start, :end) = _outputWindow(effect, timelineMap);
+  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
+  final exportEnd = timelineMap.exportEnd;
+  final end = start < exportEnd && windowEnd > exportEnd
+      ? exportEnd
+      : windowEnd;
   final output = end - start;
   return (
     output: output,
@@ -2489,12 +2689,20 @@ double introOutroSwing(double progress, {required bool ending}) {
 /// that tail can add a flash at its boundary, crowded by video frames whose
 /// pulse became visible slightly after its mathematical onset.
 ///
-/// The export and the live preview both time effects this way, so the preview
-/// shows what the file will.
+/// An effect that follows the sound (see [EditorVideoEffect.soundBand]) gets
+/// a `VideoEffect.strengthCurve` through the levels of its band in
+/// [soundLevels], one point every [EffectSoundLevels.step] of its window.
+/// Without [soundLevels], before the sound has been read, it keeps its
+/// strength.
+///
+/// The export and the live preview both time effects this way; the preview
+/// passes [TransitionTimelineMap.throughAllClips], so its effects run on past
+/// where the export stops.
 List<VideoEffect> videoEffectsOnOutput(
   List<EditorVideoEffect> effects,
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
+  EffectSoundLevels? soundLevels,
 }) {
   final loopPoint = timelineMap.loopPoint;
   final result = <VideoEffect>[];
@@ -2510,6 +2718,15 @@ List<VideoEffect> videoEffectsOnOutput(
         ? loopPoint
         : requestedEnd;
     if (start != null && end != null && start >= end) continue;
+    final strengthCurve = switch ((entry.soundBand, soundLevels)) {
+      (final band?, final levels?) => _soundStrengthCurve(
+        band,
+        levels,
+        start: start ?? Duration.zero,
+        end: end ?? loopPoint,
+      ),
+      _ => null,
+    };
     if (entry.onBeat) {
       final from = start ?? Duration.zero;
       final inWindow = [
@@ -2533,7 +2750,7 @@ List<VideoEffect> videoEffectsOnOutput(
           // rates despite unchanged onset spacing. Keep the authored params
           // intact so continuous playback restores the user's length.
           params: {
-            for (final MapEntry(:key, :value) in _paramsWithoutFades(
+            for (final MapEntry(:key, :value) in _rendererParamsOf(
               effect.params,
             ).entries)
               if (effect.type != VideoEffectType.negativeFlash ||
@@ -2542,6 +2759,13 @@ List<VideoEffect> videoEffectsOnOutput(
           },
           fadeIn: fadeIn,
           fadeOut: fadeOut,
+          strengthCurve: strengthCurve,
+          shapeMask: effectShapeMaskOnOutput(
+            effect.shapeMask,
+            editorStart: effect.startTime,
+            outputStart: start,
+            toOutput: timelineMap.editorToOutput,
+          ),
         ),
       );
       continue;
@@ -2557,9 +2781,16 @@ List<VideoEffect> videoEffectsOnOutput(
         intensity: effect.intensity,
         startTime: start,
         endTime: end,
-        params: _paramsWithoutFades(effect.params),
+        params: _rendererParamsOf(effect.params),
         fadeIn: fadeIn,
         fadeOut: fadeOut,
+        strengthCurve: strengthCurve,
+        shapeMask: effectShapeMaskOnOutput(
+          effect.shapeMask,
+          editorStart: effect.startTime,
+          outputStart: start,
+          toOutput: timelineMap.editorToOutput,
+        ),
       ),
     );
   }
@@ -2575,6 +2806,24 @@ List<VideoEffect> videoEffectsOnOutput(
     transitionFlashes: timelineMap.flashes,
   );
 }
+
+/// [mask], the shape mask of an effect starting at [editorStart] on the
+/// editor timeline, with its keyframes counted from [outputStart], where the
+/// effect starts on the exported video; `null` when there is none.
+///
+/// Its geometry stays in the frame the canvas shows: the live preview draws
+/// the effects over exactly that frame, and the export moves the mask into
+/// the frame it draws them on itself (see `effectMaskInFrame`).
+LayerShapeMask? effectShapeMaskOnOutput(
+  LayerShapeMask? mask, {
+  required Duration? editorStart,
+  required Duration? outputStart,
+  required Duration Function(Duration editorTime) toOutput,
+}) => mask?.retimedOnto(
+  editorStart: editorStart ?? Duration.zero,
+  renderedStart: outputStart ?? Duration.zero,
+  toRendered: toOutput,
+);
 
 /// [effects] with every flashing effect that flashes on its own clock ended
 /// on the last [flashingEffectStartGrid] step before [loopPoint], if the
@@ -2613,14 +2862,38 @@ List<VideoEffect> _endFlashingBeforeLoopPoint(
   ];
 }
 
-/// [params] of a built-in effect without its fades, which go to the
-/// effect's own [VideoEffect.fadeIn] and [VideoEffect.fadeOut] instead.
-Map<String, double> _paramsWithoutFades(Map<String, double> params) => {
+/// [params] of a built-in effect without its fades and the part of the sound
+/// it follows, which go to the effect's own [VideoEffect.fadeIn],
+/// [VideoEffect.fadeOut] and [VideoEffect.strengthCurve] instead.
+Map<String, double> _rendererParamsOf(Map<String, double> params) => {
   for (final MapEntry(:key, :value) in params.entries)
     if (key != EditorVideoEffect.fadeInParam &&
-        key != EditorVideoEffect.fadeOutParam)
+        key != EditorVideoEffect.fadeOutParam &&
+        key != EditorVideoEffect.soundBandParam)
       key: value,
 };
+
+/// The strength of a built-in effect from [start] to [end] on the exported
+/// video that follows [band] of [soundLevels]: a point at either end and one
+/// every [EffectSoundLevels.step] between them.
+VideoEffectStrengthCurve _soundStrengthCurve(
+  EffectSoundBand band,
+  EffectSoundLevels soundLevels, {
+  required Duration start,
+  required Duration end,
+}) {
+  const step = EffectSoundLevels.step;
+  final first = start.inMicroseconds ~/ step.inMicroseconds + 1;
+  VideoEffectStrengthPoint pointAt(Duration time) => VideoEffectStrengthPoint(
+    time: time,
+    strength: soundLevels.at(band, time),
+  );
+  return VideoEffectStrengthCurve([
+    pointAt(start),
+    for (var row = first; step * row < end; row++) pointAt(step * row),
+    if (end > start) pointAt(end),
+  ]);
+}
 
 /// The fades of the built-in [effect], set on the editor timeline, on the
 /// exported video, where its window ends at [outputEnd]; see
@@ -3062,7 +3335,7 @@ List<EditorVideoEffect>? withoutExclusiveOverlaps(
         (end == null || end - keptEnd >= minimumVideoEffectPiece)) {
       result.add(
         entry
-            .retimed(startTime: keptEnd, endTime: end)
+            .retimed(startTime: keptEnd, endTime: end, keepsMaskOnFrames: true)
             .withFades(fadeIn: Duration.zero, fadeOut: entry.fadeOut)
             .withId(createId()),
       );

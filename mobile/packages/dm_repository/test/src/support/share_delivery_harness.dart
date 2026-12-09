@@ -79,6 +79,7 @@ class ShareDeliveryHarness {
         targetRelays: any(named: 'targetRelays'),
         timeout: any(named: 'timeout'),
         diagnosticTag: any(named: 'diagnosticTag'),
+        canPublish: any(named: 'canPublish'),
       ),
     ).thenAnswer((invocation) async {
       final wrap = invocation.positionalArguments.first as Event;
@@ -93,6 +94,7 @@ class ShareDeliveryHarness {
       () => client.publishEvent(
         any(),
         targetRelays: any(named: 'targetRelays'),
+        canPublish: any(named: 'canPublish'),
       ),
     ).thenAnswer((invocation) async {
       final wrap = invocation.positionalArguments.first as Event;

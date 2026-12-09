@@ -19,6 +19,8 @@ import 'package:openvine/blocs/profile_reposted_videos/profile_reposted_videos_b
 import 'package:openvine/blocs/profile_saved_videos/profile_saved_videos_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -38,6 +40,7 @@ import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_outer_scroll_physics.dart';
 import 'package:openvine/widgets/profile/profile_reposts_grid.dart';
 import 'package:openvine/widgets/profile/profile_saved_grid.dart';
+import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_bar.dart';
 import 'package:openvine/widgets/profile/profile_tab_bloc_lifetime.dart';
 import 'package:openvine/widgets/profile/profile_tab_kind.dart';
@@ -257,6 +260,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   GlobalKey _tabBarKey = GlobalKey();
   GlobalKey<NestedScrollViewState> _nestedScrollKey = GlobalKey();
   final Map<ProfileTabKind, GlobalKey> _tabContentKeys = {};
+
+  /// Notifies the series shelf to read the series again on a refresh.
+  final _seriesShelfReloads = ValueNotifier<int>(0);
 
   /// Cached in [build] so the scroll physics can read them mid-layout.
   double _safeAreaTop = 0;
@@ -540,6 +546,9 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   /// mid-handler. Holding the indicator until the completers fire also keeps
   /// the next pull from landing on a bloc that is still working.
   Future<void> _refreshSyncedTabs() async {
+    // The shelf shows on the Videos tab and decides what the Lists tab leaves
+    // out, so it reads again whichever tab is showing.
+    _seriesShelfReloads.value++;
     // Re-dispatch sync only for tabs that have been viewed (lazy load still
     // applies).
     final refreshes = <Future<void>>[];
@@ -621,6 +630,7 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
   @override
   void dispose() {
     _avatarLightbox.dispose();
+    _seriesShelfReloads.dispose();
     widget.refreshNotifier?.removeListener(_onRefreshRequested);
     _observeCancellation(
       _likedRefreshSub?.cancel(),
@@ -979,15 +989,19 @@ class _ProfileGridViewState extends ConsumerState<ProfileGridView>
             : context.vineColors.surfaceContainerHigh,
         child: NotificationListener<Notification>(
           onNotification: _onTabScrollNotification,
-          child: ActiveTabBarView(
-            controller: tabController,
-            children: [
-              for (final kind in _tabKinds)
-                KeyedSubtree(
-                  key: _tabContentKeys.putIfAbsent(kind, GlobalKey.new),
-                  child: _gridForKind(kind),
-                ),
-            ],
+          child: _SeriesShelfAbove(
+            creatorPubkey: widget.userIdHex,
+            reloads: _seriesShelfReloads,
+            child: ActiveTabBarView(
+              controller: tabController,
+              children: [
+                for (final kind in _tabKinds)
+                  KeyedSubtree(
+                    key: _tabContentKeys.putIfAbsent(kind, GlobalKey.new),
+                    child: _gridForKind(kind),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1102,3 +1116,32 @@ typedef _ProfileScrollMeasurements = ({
   double content,
   double minimumContent,
 });
+
+/// The [SeriesShelfScope] above the profile's tabs while series play in the
+/// series player, so the shelf on the Videos tab and the Lists tab read the
+/// same series.
+class _SeriesShelfAbove extends ConsumerWidget {
+  const _SeriesShelfAbove({
+    required this.creatorPubkey,
+    required this.reloads,
+    required this.child,
+  });
+
+  final String creatorPubkey;
+
+  final Listenable reloads;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesPlayer))) {
+      return child;
+    }
+    return SeriesShelfScope(
+      creatorPubkey: creatorPubkey,
+      reloads: reloads,
+      child: child,
+    );
+  }
+}

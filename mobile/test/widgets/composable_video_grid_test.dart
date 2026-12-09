@@ -1490,6 +1490,51 @@ void main() {
     });
 
     group('header slivers', () {
+      testWidgets('keeps the header usable while checking for broken videos', (
+        tester,
+      ) async {
+        final tracker = Completer<broken_tracker.BrokenVideoTracker>();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: _gridOverrides(
+              mockTracker,
+              trackerFuture: tracker.future,
+            ),
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: ComposableVideoGrid(
+                  videos: [testVideos.first],
+                  headerSlivers: const [SliverToBoxAdapter(child: TextField())],
+                  onVideoTap: (_, _, _) {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final field = find.byType(TextField);
+        expect(field, findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
+        await tester.enterText(field, 'Draft label');
+
+        tracker.complete(mockTracker);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+        expect(find.text('Draft label'), findsOneWidget);
+        expect(
+          tester
+              .widget<EditableText>(find.byType(EditableText))
+              .focusNode
+              .hasFocus,
+          isTrue,
+        );
+      });
+
       testWidgets('renders header slivers above the grid', (tester) async {
         await tester.pumpWidget(
           ProviderScope(

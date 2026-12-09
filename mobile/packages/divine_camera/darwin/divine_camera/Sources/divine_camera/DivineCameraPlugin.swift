@@ -538,7 +538,10 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             exposureLocked: args["isExposureLocked"] as? Bool ?? false,
             focusLocked: args["isFocusLocked"] as? Bool ?? false,
             whiteBalanceLocked: args["isWhiteBalanceLocked"] as? Bool ?? false,
-            whiteBalanceMode: args["whiteBalanceMode"] as? String ?? CameraController.whiteBalanceAuto
+            whiteBalanceMode: args["whiteBalanceMode"] as? String ?? CameraController.whiteBalanceAuto,
+            manualExposure: args["manualExposure"] as? [String: Any],
+            manualFocus: args["manualFocus"] as? [String: Any],
+            manualWhiteBalance: args["manualWhiteBalance"] as? [String: Any]
         ))
     }
 

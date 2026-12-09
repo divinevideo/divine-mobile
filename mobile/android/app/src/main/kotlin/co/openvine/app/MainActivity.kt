@@ -30,6 +30,7 @@ import co.openvine.app.videoeffects.CrossStitchVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
+import co.openvine.app.videoeffects.EffectShapeMasks
 import co.openvine.app.videoeffects.EightBitVideoEffect
 import co.openvine.app.videoeffects.EmojiRainVideoEffect
 import co.openvine.app.videoeffects.FisheyeVideoEffect
@@ -193,7 +194,13 @@ class MainActivity : FlutterFragmentActivity() {
         // Audio import picker that never loads the picked file into memory (#10065).
         flutterEngine.plugins.add(AudioFilePickerPlugin())
 
+        // Library backups, streamed to and from the document the user picks (#11841).
+        flutterEngine.plugins.add(LibraryBackupFilesPlugin())
+
         // Divine's own video effects, for the editor preview and the export (#9708).
+        // An effect limited to a shape draws it in the preview as the export
+        // does (#11692).
+        EffectShapeMasks.register()
         EchoVideoEffect.register()
         TimeVideoEffects.register()
         PixelSortVideoEffect.register()
@@ -317,7 +324,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     /**
      * Resolves the installer package name (e.g. "com.android.vending" for Play
-     * Store, "com.zapstore.app" for Zapstore) so the Dart side can classify
+     * Store, "dev.zapstore.app" for Zapstore) so the Dart side can classify
      * the install source. Returns null for sideloaded APKs or on older Android
      * versions where the installer cannot be determined.
      */

@@ -4,9 +4,10 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 /// Callback to check if the device is currently online
 typedef IsOnlineCallback = bool Function();
 
-/// Callback to queue an action for offline sync
+/// Queues an offline edit and reports if it remains in the queue.
+/// Opposite edits can cancel each other.
 typedef QueueOfflineFollowCallback =
-    Future<void> Function({required bool isFollow, required String pubkey});
+    Future<bool> Function({required bool isFollow, required String pubkey});
 
 /// Callback to query a contact list from a relay event stream.
 ///

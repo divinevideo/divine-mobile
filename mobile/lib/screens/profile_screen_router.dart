@@ -280,6 +280,7 @@ class _ProfileScreenRouterState extends ConsumerState<ProfileScreenRouter>
       case MoreSheetResult.blockConfirmed:
       case MoreSheetResult.unblockConfirmed:
       case MoreSheetResult.addToList:
+      case MoreSheetResult.awardBadge:
         break;
     }
   }

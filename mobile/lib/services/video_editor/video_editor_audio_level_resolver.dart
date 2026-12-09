@@ -412,10 +412,7 @@ class VideoEditorAudioLevelResolver {
     List<AudioLevelPart> parts, {
     required Duration videoEnd,
   }) {
-    final rows = math.max(
-      0,
-      (videoEnd.inMicroseconds * audioBandFrameRate / 1e6).ceil(),
-    );
+    final rows = audioBandRowsUntil(videoEnd);
     final mix = Float32List(rows * audioBandCount);
     for (final part in parts) {
       final energies = _readFor(part.source);

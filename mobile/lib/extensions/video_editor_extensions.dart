@@ -239,13 +239,15 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// updated in place (an ongoing drag, whose undo point was taken when it
   /// started), otherwise a new undo point is created. [listIndex] moves the
   /// effect to that position in the list, which is the order overlapping
-  /// effects combine in and the timeline stacks them in. No-op when [id] is
-  /// unknown.
+  /// effects combine in and the timeline stacks them in. A [trimmedStart]
+  /// leaves the motion of the effect's shape mask on the frames it was set
+  /// on; see [EditorVideoEffect.retimed]. No-op when [id] is unknown.
   void setVideoEffectTimeline({
     required String id,
     required Duration startTime,
     required Duration endTime,
     int? listIndex,
+    bool trimmedStart = false,
     bool skipUpdateHistory = false,
   }) {
     final effects = stateManager.videoEffectEntries;
@@ -255,7 +257,11 @@ extension VideoEditorExtensions on ProImageEditorState {
     final entry = effects.removeAt(index);
     effects.insert(
       (listIndex ?? index).clamp(0, effects.length),
-      entry.retimed(startTime: startTime, endTime: endTime),
+      entry.retimed(
+        startTime: startTime,
+        endTime: endTime,
+        keepsMaskOnFrames: trimmedStart,
+      ),
     );
 
     if (skipUpdateHistory) {

@@ -23,7 +23,8 @@ class C2paIdentityManifestService {
 
   final DateTime Function() _now;
 
-  /// Builds the C2PA manifest for a created video.
+  /// Builds the C2PA manifest for a created video, or for a photo when
+  /// [format] names an image type.
   ///
   /// The `cawg.training-mining` assertion is **always** embedded as a
   /// matter of Divine policy — the platform does not offer an opt-in to
@@ -32,6 +33,7 @@ class C2paIdentityManifestService {
     required String claimGenerator,
     required String title,
     required DigitalSourceType sourceType,
+    String format = 'video/mp4',
     NostrCreatorBindingAssertion? creatorBindingAssertion,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
@@ -44,11 +46,11 @@ class C2paIdentityManifestService {
       claimGeneratorInfo: <ClaimGeneratorInfo>[
         _parseClaimGenerator(claimGenerator),
       ],
-      format: 'video/mp4',
+      format: format,
       ingredients: <Ingredient>[
         Ingredient(
           title: title,
-          format: 'video/mp4',
+          format: format,
           relationship: Relationship.parentOf,
           label: 'c2pa.ingredient.v2',
         ),
@@ -100,9 +102,13 @@ class C2paIdentityManifestService {
   /// `mobile/docs/AI_TRAINING_POLICY.md`), the creator binding of whoever
   /// made the derived video, and [declaredIngredients]: media that went into
   /// it without a manifest of its own, recorded so the history stays honest.
+  ///
+  /// A still derived from a video or a photo passes its picture type as
+  /// [format].
   C2paIdentityManifestBuildResult buildDerivedVideoManifest({
     required String claimGenerator,
     required String title,
+    String format = 'video/mp4',
     NostrCreatorBindingAssertion? creatorBindingAssertion,
     List<Ingredient> declaredIngredients = const [],
   }) {
@@ -111,7 +117,7 @@ class C2paIdentityManifestService {
       claimGeneratorInfo: <ClaimGeneratorInfo>[
         _parseClaimGenerator(claimGenerator),
       ],
-      format: 'video/mp4',
+      format: format,
       ingredients: declaredIngredients,
       assertions: <AssertionDefinition>[
         _buildTrainingMiningAssertion(),

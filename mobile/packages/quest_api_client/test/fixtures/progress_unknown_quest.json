@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "status": "active",
+  "joinedAt": "2026-11-20T08:00:00-05:00",
+  "today": 3,
+  "deadline": "2027-01-04T05:00:00Z",
+  "days": [
+    {
+      "day": 1,
+      "questId": "profile_basics",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": true,
+      "completedAt": "2026-11-20T13:05:00Z",
+      "params": {}
+    },
+    {
+      "day": 2,
+      "questId": "like_videos",
+      "confirmation": "public",
+      "state": "done",
+      "onTime": false,
+      "completedAt": "2026-11-22T18:30:00Z",
+      "params": {},
+      "current": 3,
+      "target": 3
+    },
+    {
+      "day": 3,
+      "questId": "follow_creators",
+      "confirmation": "public",
+      "state": "open",
+      "onTime": false,
+      "completedAt": null,
+      "params": {},
+      "current": 2,
+      "target": 5
+    },
+    {
+      "day": 4,
+      "questId": "future_quest",
+      "confirmation": "carrier_pigeon",
+      "state": "paused",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 5,
+      "questId": "first_video",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 6,
+      "questId": "follow_hashtag",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 7,
+      "questId": "invite_friend",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 8,
+      "questId": "reply_comment",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 9,
+      "questId": "repost_video",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 10,
+      "questId": "post_with_sound",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 11,
+      "questId": "send_message",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 12,
+      "questId": "challenge_or_prompt",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 13,
+      "questId": "make_list",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 14,
+      "questId": "welcome_newcomer",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 15,
+      "questId": "share_invite_link",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 16,
+      "questId": "start_group_chat",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 17,
+      "questId": "invite_collaborator",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 18,
+      "questId": "reply_own_comment",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 19,
+      "questId": "daily_prompt",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 20,
+      "questId": "share_outside",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 21,
+      "questId": "share_to_group",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 22,
+      "questId": "share_invite_link",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 23,
+      "questId": "post_with_friend",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 24,
+      "questId": "comment_new_creators",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {},
+      "current": 0,
+      "target": 3
+    },
+    {
+      "day": 25,
+      "questId": "post_in_room",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 26,
+      "questId": "share_list",
+      "confirmation": "app",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 27,
+      "questId": "daily_prompt",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 28,
+      "questId": "repost_newcomer",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    },
+    {
+      "day": 29,
+      "questId": "thank_people",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {},
+      "current": 0,
+      "target": 3
+    },
+    {
+      "day": 30,
+      "questId": "recap_video",
+      "confirmation": "public",
+      "state": "locked",
+      "onTime": false,
+      "completedAt": null,
+      "params": {}
+    }
+  ],
+  "awards": [],
+  "featuringOptIn": false,
+  "newField": {}
+}

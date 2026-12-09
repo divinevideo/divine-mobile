@@ -391,7 +391,7 @@ final class VideoRecorderCameraSettingsClosed extends VideoRecorderEvent {
   const VideoRecorderCameraSettingsClosed();
 }
 
-/// Applies new exposure, lock and white balance values to the camera.
+/// Applies new exposure, focus and white balance values to the camera.
 ///
 /// Sent on every slider tick while dragging; the latest one wins.
 final class VideoRecorderPictureSettingsChanged extends VideoRecorderEvent {
@@ -414,6 +414,17 @@ final class VideoRecorderCaptureLookChanged extends VideoRecorderEvent {
 
   @override
   List<Object?> get props => [look];
+}
+
+/// Shows or hides the focus highlight over the viewfinder while the manual
+/// focus slider is dragged; see [VideoRecorderBlocState.isFocusPeakingVisible].
+final class VideoRecorderFocusPeakingChanged extends VideoRecorderEvent {
+  const VideoRecorderFocusPeakingChanged({required this.isVisible});
+
+  final bool isVisible;
+
+  @override
+  List<Object?> get props => [isVisible];
 }
 
 /// Puts every value on the camera settings page back to its default: the
