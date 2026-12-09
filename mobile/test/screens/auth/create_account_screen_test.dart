@@ -382,6 +382,7 @@ void main() {
               deviceCode: any(named: 'deviceCode'),
               verifier: any(named: 'verifier'),
               email: any(named: 'email'),
+              isCurrentActivation: any(named: 'isCurrentActivation'),
             ),
           ).thenAnswer(
             (invocation) async => PendingVerification(

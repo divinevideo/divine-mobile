@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/router/route_paths.dart';
-import 'package:openvine/router/routes/router_guards.dart';
+import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/settings/support_center_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -251,9 +251,7 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
       }
 
       TextInput.finishAutofillContext();
-      context.go(
-        pendingEmailVerificationLocation(attemptId: pending!.attemptId!),
-      );
+      EmailVerificationRouteData(attempt: pending!.attemptId).go(context);
     } else {
       _setGeneralError(context.l10n.authRegistrationComplete);
     }

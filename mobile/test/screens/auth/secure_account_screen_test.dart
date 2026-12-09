@@ -7,6 +7,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
@@ -29,6 +30,8 @@ import 'package:unified_logger/unified_logger.dart';
 import '../../helpers/autofill_context_mock.dart';
 import '../../helpers/committed_list_account.dart';
 import '../../helpers/test_provider_overrides.dart';
+
+class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
@@ -379,37 +382,35 @@ void main() {
               'test-verifier',
             ),
           );
-          when(
-            () => mockPendingVerification.save(
-              deviceCode: any(named: 'deviceCode'),
-              verifier: any(named: 'verifier'),
-              email: any(named: 'email'),
-              ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
-              isCurrentActivation: any(named: 'isCurrentActivation'),
-            ),
-          ).thenAnswer(
-            (invocation) async => PendingVerification(
-              deviceCode: invocation.namedArguments[#deviceCode]! as String,
-              verifier: invocation.namedArguments[#verifier]! as String,
-              email: invocation.namedArguments[#email]! as String,
-              createdAt: DateTime.now(),
-              attemptId: 'pending_verification_record_test',
-            ),
+          final records = <String, String>{};
+          final storage = _MockSecureStorage();
+          when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+            (call) async => records[call.namedArguments[#key]! as String],
           );
-          when(() => mockPendingVerification.load()).thenAnswer(
-            (_) async => PendingVerification(
-              attemptId: 'pending_verification_record_test',
-              deviceCode: 'test-device-code',
-              verifier: 'test-verifier',
-              email: 'test@example.com',
-              createdAt: DateTime.now(),
-              ownerPublicKeyHex: automaticOwnerPublicKeyHex,
+          when(
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
             ),
+          ).thenAnswer((call) async {
+            records[call.namedArguments[#key]! as String] =
+                call.namedArguments[#value]! as String;
+          });
+          when(() => storage.delete(key: any(named: 'key')))
+              .thenAnswer((call) async {
+                records.remove(call.namedArguments[#key]! as String);
+              });
+          final pendingService = PendingVerificationService(
+            storage,
+            await SharedPreferences.getInstance(),
+            storageQueue: PendingVerificationStorageQueue(),
+            newRecordKey: () => 'pending_verification_record_test',
           );
 
           final router = GoRouter(
             initialLocation: '/welcome',
             routes: [
+              GoRoute(path: '/', builder: (_, _) => const Scaffold()),
               GoRoute(
                 path: '/welcome',
                 builder: (_, _) => const SecureAccountScreen(),
@@ -437,7 +438,7 @@ void main() {
                 oauthClientProvider.overrideWithValue(mockOAuth),
                 authServiceProvider.overrideWithValue(mockAuthService),
                 pendingVerificationServiceProvider.overrideWithValue(
-                  mockPendingVerification,
+                  pendingService,
                 ),
                 goRouterProvider.overrideWithValue(router),
               ],
@@ -485,18 +486,13 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 500));
 
-          verify(
-            () => mockPendingVerification.save(
-              deviceCode: 'test-device-code',
-              verifier: 'test-verifier',
-              email: 'test@example.com',
-              ownerPublicKeyHex: automaticOwnerPublicKeyHex,
-              isCurrentActivation: any(named: 'isCurrentActivation'),
-            ),
-          ).called(1);
+          expect(
+            (await pendingService.load())?.ownerPublicKeyHex,
+            automaticOwnerPublicKeyHex,
+          );
           final location = router.routeInformationProvider.value.uri.toString();
           expect(location, startsWith('/verify-email?'));
-          expect(location, contains('restored=true'));
+          expect(location, isNot(contains('restored=true')));
           expect(location, isNot(contains('test-device-code')));
           expect(location, isNot(contains('test-verifier')));
           final normalizationLogs = LogCaptureService()
@@ -523,6 +519,10 @@ void main() {
           expect(find.text('Continue to App'), findsNothing);
           expect(autofillRecorder.didFinishAutofillContext, isTrue);
 
+          // Closing this fresh, owner-bound registration retains PIN resume.
+          await tester.tap(_divineIcon(DivineIconName.x));
+          await tester.pumpAndSettle();
+          expect((await pendingService.load())?.deviceCode, 'test-device-code');
           clearInteractions(verificationCubit);
           router.go('/welcome');
           await tester.pumpAndSettle();
@@ -556,6 +556,9 @@ void main() {
               newlyRegistered: false,
             ),
           ).called(1);
+          await tester.tap(_divineIcon(DivineIconName.x));
+          await tester.pumpAndSettle();
+          expect(await pendingService.load(), isNull);
         },
       );
 

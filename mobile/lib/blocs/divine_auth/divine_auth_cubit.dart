@@ -371,6 +371,7 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
         deviceCode: result.deviceCode!,
         verifier: verifier,
         email: email,
+        isCurrentActivation: () => !isClosed,
       );
       if (pending?.attemptId == null) return;
 
