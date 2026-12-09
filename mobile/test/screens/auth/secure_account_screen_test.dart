@@ -83,8 +83,6 @@ void main() {
         () => mockAuthService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
       when(() => mockPendingVerification.clear()).thenAnswer((_) async {});
-      when(() => mockPendingVerification.loadAttempt(any()))
-          .thenAnswer((_) => mockPendingVerification.load());
       await stubCommittedListAccount(
         auth: mockAuthService,
         preferences: await SharedPreferences.getInstance(),
@@ -338,7 +336,13 @@ void main() {
       });
     });
 
+    void stubPendingAttemptLookup() {
+      when(() => mockPendingVerification.loadAttempt(any()))
+          .thenAnswer((_) => mockPendingVerification.load());
+    }
+
     group('Registration Flow', () {
+      setUp(stubPendingAttemptLookup);
       testWidgets(
         'verification-required registration reaches shared PIN and resend flow '
         'without routing credentials',
