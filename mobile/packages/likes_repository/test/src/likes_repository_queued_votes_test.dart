@@ -2,6 +2,8 @@
 // ABOUTME: vote include a like or unlike the offline queue still holds, read
 // ABOUTME: through an in-memory relay behind a mocked NostrClient.
 
+import 'dart:async';
+
 import 'package:likes_repository/likes_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -9,6 +11,8 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+class _Storage extends Mock implements LikesLocalStorage {}
 
 String _hex(String suffix) => suffix.codeUnits
     .map((c) => c.toRadixString(16).padLeft(2, '0'))
@@ -74,8 +78,11 @@ class _Relay {
         targetKind: any(named: 'targetKind'),
       ),
     ).thenAnswer(
-      (invocation) async =>
-          vote(_me, invocation.positionalArguments.first as String),
+      (invocation) async => vote(
+        _me,
+        invocation.positionalArguments.first as String,
+        content: invocation.namedArguments[#content] as String? ?? '+',
+      ),
     );
   }
 
@@ -363,6 +370,442 @@ void main() {
           final counts = await repository.getVoteCountCorrections([_comment]);
           expect(counts.upvotes, isEmpty);
           expect(counts.downvotes, isEmpty);
+        },
+      );
+    });
+
+    group('local hydration for REST correction', () {
+      late _Storage storage;
+
+      setUp(() {
+        storage = _Storage();
+        when(storage.getAllLikeRecords).thenAnswer((_) async => []);
+        when(
+          () => storage.saveLikeRecordsBatch(any()),
+        ).thenAnswer((_) async {});
+        when(storage.clearAll).thenAnswer((_) async {});
+        when(
+          () => storage.deleteLikeRecord(any()),
+        ).thenAnswer((_) async => true);
+        repository.dispose();
+        repository = LikesRepository(
+          nostrClient: relay.client,
+          localStorage: storage,
+          queuedLikeActions: () async => queue,
+        );
+      });
+
+      LikeRecord ownRecord(Event event) => LikeRecord(
+        targetEventId: _comment,
+        reactionEventId: event.id,
+        createdAt: DateTime.fromMillisecondsSinceEpoch(event.createdAt * 1000),
+      );
+
+      Completer<List<LikeRecord>> heldStorage() {
+        final held = Completer<List<LikeRecord>>();
+        addTearDown(() {
+          if (!held.isCompleted) held.complete([]);
+        });
+        return held;
+      }
+
+      test(
+        'joins the local snapshot, not the detached startup future',
+        () async {
+          relay.vote(_other, _comment);
+          final own = relay.vote(_me, _comment);
+          final records = heldStorage();
+          var reads = 0;
+          when(storage.getAllLikeRecords).thenAnswer((_) {
+            reads++;
+            return records.future;
+          });
+          final startup = repository.initialize();
+          var settled = false;
+          final correction = repository
+              .getVoteCountCorrections([_comment])
+              .whenComplete(() => settled = true);
+          await pumpEventQueue();
+          expect(settled, isFalse);
+          expect(
+            reads,
+            1,
+            reason: 'The detached startup and correction share one local read',
+          );
+          records.complete([ownRecord(own)]);
+          final counts = await correction;
+          expect(counts.upvotes, {_comment: 2});
+          await startup;
+        },
+      );
+
+      test(
+        'starts only local hydration when initialize has not started',
+        () async {
+          relay.vote(_other, _comment);
+          final own = relay.vote(_me, _comment);
+          final records = heldStorage();
+          when(storage.getAllLikeRecords).thenAnswer((_) => records.future);
+          var settled = false;
+          final correction = repository
+              .getVoteCountCorrections([_comment])
+              .whenComplete(() => settled = true);
+          await pumpEventQueue();
+          expect(settled, isFalse);
+          records.complete([ownRecord(own)]);
+          expect((await correction).upvotes, {_comment: 2});
+          verifyNever(
+            () => relay.client.subscribe(
+              any(),
+              subscriptionId: any(named: 'subscriptionId'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'clean corrections do not wait for startup relay reconciliation',
+        () async {
+          final remote = Completer<QueryResult>();
+          addTearDown(() {
+            if (!remote.isCompleted) {
+              remote.complete(
+                const QueryResult(
+                  events: [],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                ),
+              );
+            }
+          });
+          var remoteStarted = false;
+          when(
+            () => relay.client.readEvents(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((invocation) {
+            final filters =
+                invocation.positionalArguments.first as List<Filter>;
+            expect(
+              filters.single.e,
+              isNull,
+              reason: 'A clean target makes no aggregate target read',
+            );
+            remoteStarted = true;
+            return remote.future;
+          });
+          final startup = repository.initialize();
+          await pumpEventQueue();
+          expect(remoteStarted, isTrue);
+          var settled = false;
+          final correction = repository
+              .getVoteCountCorrections([_comment])
+              .whenComplete(() => settled = true);
+          await pumpEventQueue();
+          expect(settled, isTrue);
+          expect((await correction).upvotes, isEmpty);
+          remote.complete(
+            const QueryResult(
+              events: [],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
+          );
+          await startup;
+        },
+      );
+
+      test(
+        'a delayed startup reload cannot restore a completed local unlike',
+        () async {
+          final own = relay.vote(_me, _comment);
+          final records = heldStorage();
+          final remote = Completer<QueryResult>();
+          addTearDown(() {
+            if (!remote.isCompleted) {
+              remote.complete(
+                const QueryResult(
+                  events: [],
+                  endedBy: QueryEnd.complete,
+                  answeredNetworkRelayCount: 1,
+                ),
+              );
+            }
+          });
+          var reads = 0;
+          when(storage.getAllLikeRecords).thenAnswer(
+            (_) =>
+                ++reads == 2 ? records.future : Future.value([ownRecord(own)]),
+          );
+          when(
+            () => relay.client.readEvents(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).thenAnswer((call) async {
+            final filters = call.positionalArguments.first as List<Filter>;
+            if (filters.single.kinds?.contains(EventKind.reaction) == true &&
+                filters.single.e == null &&
+                filters.single.a == null) {
+              return remote.future;
+            }
+            return QueryResult(
+              events: relay._matching(filters),
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            );
+          });
+          final startup = repository.initialize();
+          await pumpEventQueue();
+          expect(reads, 2);
+          await repository.executeUnlikeAction(_comment);
+          expect(await repository.getLikeRecord(_comment), isNull);
+          records.complete([ownRecord(own)]);
+          await pumpEventQueue();
+          expect(
+            await repository.getLikeRecord(_comment),
+            isNull,
+            reason: 'A disk snapshot read before the local unlike is older',
+          );
+          remote.complete(
+            const QueryResult(
+              events: [],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+            ),
+          );
+          await startup;
+        },
+      );
+
+      test(
+        'dispose cancels hydration and fences delayed stored records',
+        () async {
+          final own = relay.vote(_me, _comment);
+          final records = heldStorage();
+          when(storage.getAllLikeRecords).thenAnswer((_) => records.future);
+          final startup = repository.initialize();
+          final correction = repository.getVoteCountCorrections([_comment]);
+          await pumpEventQueue();
+          repository.dispose();
+          var settled = false;
+          final cancelled = correction.whenComplete(() => settled = true);
+          await pumpEventQueue();
+          expect(settled, isTrue);
+          expect((await cancelled).upvotes, isEmpty);
+          records.complete([ownRecord(own)]);
+          await startup;
+          expect(await repository.getLikeRecord(_comment), isNull);
+          verifyNever(
+            () => relay.client.subscribe(
+              any(),
+              subscriptionId: any(named: 'subscriptionId'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'successful clear cancels the old local snapshot without restoring it',
+        () async {
+          final own = relay.vote(_me, _comment);
+          final records = heldStorage();
+          var reads = 0;
+          when(
+            storage.getAllLikeRecords,
+          ).thenAnswer((_) => ++reads == 1 ? records.future : Future.value([]));
+          final startup = repository.initialize();
+          final correction = repository.getVoteCountCorrections([_comment]);
+          await pumpEventQueue();
+          await repository.clearCache();
+          var settled = false;
+          final cancelled = correction.whenComplete(() => settled = true);
+          await pumpEventQueue();
+          expect(settled, isTrue);
+          expect((await cancelled).upvotes, isEmpty);
+          records.complete([ownRecord(own)]);
+          await startup;
+          expect(
+            (await repository.getVoteCountCorrections([_comment])).upvotes,
+            isEmpty,
+          );
+          verifyNever(
+            () => relay.client.subscribe(
+              any(),
+              subscriptionId: any(named: 'subscriptionId'),
+            ),
+          );
+        },
+      );
+
+      test('failed clear leaves the pending hydration usable', () async {
+        final own = relay.vote(_me, _comment);
+        final records = heldStorage();
+        when(storage.getAllLikeRecords).thenAnswer((_) => records.future);
+        when(storage.clearAll).thenThrow(Exception('synthetic clear failure'));
+        var settled = false;
+        final correction = repository
+            .getVoteCountCorrections([_comment])
+            .whenComplete(() => settled = true);
+        await pumpEventQueue();
+        await expectLater(repository.clearCache(), throwsException);
+        expect(settled, isFalse);
+        records.complete([ownRecord(own)]);
+        expect((await correction).upvotes, {_comment: 1});
+      });
+
+      test(
+        'storage failure uses aggregate counts '
+        'and a later local read can recover',
+        () async {
+          relay
+            ..vote(_other, _comment)
+            ..vote(_me, _comment);
+          var reads = 0;
+          when(storage.getAllLikeRecords).thenAnswer((_) async {
+            if (++reads == 1) throw Exception('synthetic storage unavailable');
+            return [];
+          });
+          expect(
+            (await repository.getVoteCountCorrections([_comment])).upvotes,
+            {_comment: 2},
+          );
+          clearInteractions(relay.client);
+          expect(
+            (await repository.getVoteCountCorrections([_comment])).upvotes,
+            isEmpty,
+          );
+          expect(reads, 2);
+          verifyNever(
+            () => relay.client.readEvents(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          );
+        },
+      );
+
+      for (final dispose in [false, true]) {
+        test(
+          'late startup sync storage cannot restore records: dispose $dispose',
+          () async {
+            final own = relay.vote(_me, _comment);
+            final records = heldStorage();
+            var reads = 0;
+            when(storage.getAllLikeRecords).thenAnswer(
+              (_) => ++reads == 2 ? records.future : Future.value([]),
+            );
+            final startup = repository.initialize();
+            await pumpEventQueue();
+            expect(reads, 2);
+            if (dispose) {
+              repository.dispose();
+            } else {
+              await repository.clearCache();
+            }
+            records.complete([ownRecord(own)]);
+            await startup;
+            if (dispose) {
+              expect(await repository.getLikeRecord(_comment), isNull);
+            } else {
+              expect(
+                (await repository.getVoteCountCorrections([_comment])).upvotes,
+                isEmpty,
+              );
+            }
+          },
+        );
+      }
+
+      test(
+        'local hydration cannot add an old like after a new downvote',
+        () async {
+          final records = heldStorage();
+          var reads = 0;
+          when(storage.getAllLikeRecords).thenAnswer((_) async {
+            if (++reads <= 2) throw Exception('synthetic storage unavailable');
+            return records.future;
+          });
+          await repository.initialize();
+          final correction = repository.getVoteCountCorrections([_comment]);
+          await pumpEventQueue();
+          await repository.downvoteEvent(
+            eventId: _comment,
+            authorPubkey: _author,
+          );
+          records.complete([
+            LikeRecord(
+              targetEventId: _comment,
+              reactionEventId: _hex('old-upvote'),
+              createdAt: DateTime.utc(2020),
+            ),
+          ]);
+          final counts = await correction;
+          expect(counts.downvotes, {_comment: 1});
+          expect(counts.upvotes, {_comment: 0});
+          expect(await repository.getLikeRecord(_comment), isNull);
+          expect(await repository.getDownvoteRecord(_comment), isNotNull);
+        },
+      );
+
+      test('hydration retry preserves a known downvote index', () async {
+        relay.vote(_me, _comment, content: '-');
+        final records = heldStorage();
+        var reads = 0;
+        when(storage.getAllLikeRecords).thenAnswer((_) async {
+          if (++reads <= 2) throw Exception('synthetic storage unavailable');
+          return records.future;
+        });
+        await repository.initialize();
+        expect(await repository.getDownvoteRecord(_comment), isNotNull);
+        var settled = false;
+        final correction = repository
+            .getVoteCountCorrections([_comment])
+            .whenComplete(() => settled = true);
+        await pumpEventQueue();
+        expect(settled, isFalse);
+        records.complete([]);
+        final counts = await correction;
+        expect(counts.downvotes, {_comment: 1});
+        expect(counts.upvotes, {_comment: 0});
+      });
+
+      test(
+        'dispose cancels a queued-intent read '
+        'without launching a later aggregate',
+        () async {
+          final actions = Completer<List<QueuedLikeAction>>();
+          addTearDown(() {
+            if (!actions.isCompleted) actions.complete([]);
+          });
+          repository.dispose();
+          repository = LikesRepository(
+            nostrClient: relay.client,
+            localStorage: storage,
+            queuedLikeActions: () => actions.future,
+          );
+          var settled = false;
+          final correction = repository
+              .getVoteCountCorrections([_comment])
+              .whenComplete(() => settled = true);
+          await pumpEventQueue();
+          repository.dispose();
+          await pumpEventQueue();
+          expect(settled, isTrue);
+          expect((await correction).upvotes, isEmpty);
+          actions.complete([(eventId: _comment, isLike: true)]);
+          await pumpEventQueue();
+          verifyNever(
+            () => relay.client.readEvents(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          );
         },
       );
     });

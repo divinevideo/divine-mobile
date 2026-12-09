@@ -17,6 +17,8 @@ import 'package:openvine/services/auth_service.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
+class _Storage extends Mock implements LikesLocalStorage {}
+
 class _Auth extends Mock implements AuthService {}
 
 class _Blocks extends Mock implements ContentBlocklistRepository {}
@@ -71,6 +73,7 @@ void main() {
     late List<Event> relay;
     late List<QueuedLikeAction> queue;
     late LikesRepository likes;
+    late _MockNostrClient client;
     late _MockCommentsRepository comments;
     late _MockCommentModerationRepository moderation;
     late Map<String, int> restUp;
@@ -82,7 +85,7 @@ void main() {
     });
 
     setUp(() {
-      final client = _MockNostrClient();
+      client = _MockNostrClient();
       restUp = {};
       restDown = {};
       List<Event> matching(Invocation invocation) {
@@ -167,6 +170,68 @@ void main() {
       await cubit.load();
       return cubit.state.topComment?.id;
     }
+
+    test(
+      'stored vote is corrected while startup hydration is pending',
+      () async {
+        final own = _upvote(_me, _older);
+        relay.add(own);
+        restUp = {_newer: 1, _older: 1};
+        restDown = {_newer: 0, _older: 0};
+        final storage = _Storage();
+        final stored = Completer<List<LikeRecord>>();
+        addTearDown(() {
+          if (!stored.isCompleted) stored.complete([]);
+        });
+        when(storage.getAllLikeRecords).thenAnswer((_) => stored.future);
+        when(() => storage.saveLikeRecordsBatch(any()))
+            .thenAnswer((_) async {});
+        when(
+          () => client.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+          ),
+        ).thenAnswer((_) => const Stream.empty());
+        when(() => client.unsubscribe(any())).thenAnswer((_) async {});
+        likes.dispose();
+        likes = LikesRepository(
+          nostrClient: client,
+          localStorage: storage,
+          queuedLikeActions: () async => queue,
+        );
+        restUp = {};
+        restDown = {};
+        expect(
+          await topCommentId(),
+          _older,
+          reason: 'Control: missing seeds use relay totals correctly',
+        );
+        restUp = {_newer: 1, _older: 1};
+        restDown = {_newer: 0, _older: 0};
+        final startup = likes.initialize();
+        final topWhileHydrating = topCommentId();
+        await pumpEventQueue();
+        stored.complete([
+          LikeRecord(
+            targetEventId: _older,
+            reactionEventId: own.id,
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1700000000000),
+          ),
+        ]);
+        await startup;
+        final after = await topCommentId();
+        expect(
+          after,
+          _older,
+          reason: 'Control: hydrated record corrects the REST tie',
+        );
+        expect(
+          await topWhileHydrating,
+          _older,
+          reason: 'A stored own vote must not be mistaken for a clean REST target during hydration',
+        );
+      },
+    );
 
     test('control: the newer comment wins a tie', () async {
       expect(await topCommentId(), equals(_newer));

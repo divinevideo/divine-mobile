@@ -112,6 +112,8 @@ final _eventIdPattern = RegExp(r'^[0-9a-f]{64}$');
 /// ones a deletion names, and the ones a short read leaves unknown.
 typedef _Retractions = ({Set<String> retracted, Set<String> undecided});
 
+typedef _VoteCounts = ({Map<String, int> upvotes, Map<String, int> downvotes});
+
 /// A relay check for this account's live like or downvote on one target: the
 /// newest one no deletion was seen for, if any, and whether the check proves
 /// it (see `LikesRepository._checkRelayForLiveReaction`).
@@ -353,6 +355,16 @@ class LikesRepository {
   /// therefore race the initial relay snapshot unless it joins this future.
   Future<void>? _startupReconciliationFuture;
 
+  /// Shared storage-only startup phase; never waits for relay reconciliation.
+  Completer<bool>? _localHydration;
+  int _cacheRevision = 0;
+  final _pendingVoteCorrections = <Completer<_VoteCounts>>{};
+
+  static const _VoteCounts _emptyVoteCounts = (
+    upvotes: <String, int>{},
+    downvotes: <String, int>{},
+  );
+
   /// Whether the last relay reconciliation proved its snapshot complete.
   ///
   /// It does when the reactions read finished without reaching its limit and
@@ -386,6 +398,28 @@ class LikesRepository {
     final addressableId = record.addressableId;
     if (addressableId != null && addressableId.isNotEmpty) {
       _likeRecordsByAddressableId[addressableId] = record;
+    }
+  }
+
+  /// Loads stored records without undoing newer in-memory vote intents.
+  void _indexStoredLikeRecords(Iterable<LikeRecord> records) {
+    for (final record in records) {
+      final coordinate = record.addressableId;
+      if (_locallyChangedVoteTargets.contains(record.targetEventId) ||
+          _locallyChangedVoteTargets.contains(coordinate)) {
+        continue;
+      }
+      final current =
+          _likeRecords[record.targetEventId] ??
+          (coordinate == null ? null : _likeRecordForCoordinate(coordinate));
+      if (current == null || record.createdAt.isAfter(current.createdAt)) {
+        _indexLikeRecord(record);
+      } else if (current.reactionEventId == record.reactionEventId &&
+          (current.addressableId == null || current.addressableId!.isEmpty) &&
+          coordinate != null &&
+          coordinate.isNotEmpty) {
+        _indexLikeRecord(current.copyWith(addressableId: coordinate));
+      }
     }
   }
 
@@ -2062,18 +2096,66 @@ class LikesRepository {
   /// each voter once and applies the latest queued intent. A queued publish
   /// already on the relay is therefore never added twice. Clean or unsettled
   /// targets are omitted, so callers retain their supplied totals for them.
+  /// Joins persisted-record hydration, never the startup relay sync. An
+  /// unavailable local snapshot uses aggregate reads conservatively. Dispose
+  /// or a successful cache clear cancels pending corrections.
   Future<({Map<String, int> upvotes, Map<String, int> downvotes})>
   getVoteCountCorrections(
     List<String> eventIds, {
     Map<String, String> addressableIds = const {},
-  }) async {
-    if (eventIds.isEmpty) {
-      return (upvotes: <String, int>{}, downvotes: <String, int>{});
+  }) {
+    if (eventIds.isEmpty || _isDisposed) {
+      return Future.value(_emptyVoteCounts);
     }
+    final result = Completer<_VoteCounts>();
+    _pendingVoteCorrections.add(result);
+    unawaited(
+      _completeVoteCorrections(
+        result,
+        eventIds,
+        addressableIds,
+        _cacheRevision,
+      ),
+    );
+    return result.future;
+  }
+
+  Future<void> _completeVoteCorrections(
+    Completer<_VoteCounts> result,
+    List<String> eventIds,
+    Map<String, String> addressableIds,
+    int revision,
+  ) async {
+    try {
+      final counts = await _readVoteCorrections(
+        eventIds,
+        addressableIds,
+        revision,
+      );
+      if (!result.isCompleted) result.complete(counts);
+    } on Object catch (error, stackTrace) {
+      if (!result.isCompleted) result.completeError(error, stackTrace);
+    } finally {
+      _pendingVoteCorrections.remove(result);
+    }
+  }
+
+  Future<_VoteCounts> _readVoteCorrections(
+    List<String> eventIds,
+    Map<String, String> addressableIds,
+    int revision,
+  ) async {
+    final hydrated = await _hydrateLocalRecords(
+      description: 'loading persisted reactions before REST reconciliation',
+      site: LikesRepositoryReportableSites.ensureInitializedLoadRecords,
+    );
+    if (!_isCurrentCache(revision)) return _emptyVoteCounts;
     final queued = await _queuedLikesOn(eventIds.toSet());
+    if (!_isCurrentCache(revision)) return _emptyVoteCounts;
     final refresh = [
       for (final id in eventIds)
-        if (queued.containsKey(id) ||
+        if (!hydrated ||
+            queued.containsKey(id) ||
             _locallyChangedVoteTargets.contains(id) ||
             _locallyChangedVoteTargets.contains(addressableIds[id]) ||
             _likeRecords.containsKey(id) ||
@@ -2082,10 +2164,9 @@ class LikesRepository {
             _lookupDownvoteRecord(id, addressableIds[id]) != null)
           id,
     ];
-    if (refresh.isEmpty) {
-      return (upvotes: <String, int>{}, downvotes: <String, int>{});
-    }
-    return getVoteCounts(refresh, addressableIds: addressableIds);
+    if (refresh.isEmpty) return _emptyVoteCounts;
+    final counts = await getVoteCounts(refresh, addressableIds: addressableIds);
+    return _isCurrentCache(revision) ? counts : _emptyVoteCounts;
   }
 
   /// Get vote counts (upvotes and downvotes) for multiple events.
@@ -2604,6 +2685,7 @@ class LikesRepository {
       createdAt: DateTime.now(),
       addressableId: addressableId,
     );
+    _markVoteCountChanged(eventId, addressableId);
     _indexDownvoteRecord(placeholder);
     _emitDownvotedIds();
 
@@ -2845,6 +2927,8 @@ class LikesRepository {
   Future<LikesSyncResult> syncUserReactions({
     bool requireCompleteRelaySnapshot = false,
   }) async {
+    final revision = _cacheRevision;
+    if (_isDisposed) return const LikesSyncResult.empty();
     if (requireCompleteRelaySnapshot) {
       // Completeness belongs to this attempt. A later timeout or exception
       // must not inherit success from an earlier forced reconciliation.
@@ -2861,8 +2945,9 @@ class LikesRepository {
         description: 'loading persisted reactions for sync',
         site: LikesRepositoryReportableSites.syncUserReactionsLoadRecords,
       );
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       if (records != null) {
-        records.forEach(_indexLikeRecord);
+        _indexStoredLikeRecords(records);
         _emitLikedIds();
       }
     }
@@ -2871,6 +2956,7 @@ class LikesRepository {
       // Signed out: keep whatever local storage gave us rather than throwing —
       // there is nothing to reconcile against, which is not a sync failure.
       final pubkey = await _currentUserPubkey();
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       if (pubkey == null) {
         Log.warning(
           'Skipping reaction sync: signer has no public key',
@@ -2892,6 +2978,7 @@ class LikesRepository {
         [reactionsFilter],
         requireAllRelaysSettled: true,
       );
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       final reactionEvents = reactionsRead.events;
       // Only a relay's EOSE says this account has no reactions (#11182).
       if (reactionsRead.answeredNetworkRelayCount == 0 &&
@@ -2902,6 +2989,7 @@ class LikesRepository {
         {for (final event in reactionEvents) event.id: event},
         pubkey: pubkey,
       );
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       if (requireCompleteRelaySnapshot) {
         _hasCompleteRelayReactionSnapshot =
             _provesAbsence(reactionsRead, reactionsFilter) &&
@@ -3018,6 +3106,7 @@ class LikesRepository {
           description: 'dropping a deleted reaction',
           site: LikesRepositoryReportableSites.syncUserReactionsDeleteRecord,
         );
+        if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       }
 
       // Remove deleted downvotes from in-memory cache (no local storage in v1)
@@ -3034,6 +3123,7 @@ class LikesRepository {
           description: 'persisting the synced reactions',
           site: LikesRepositoryReportableSites.syncUserReactionsSaveBatch,
         );
+        if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       }
 
       _emitLikedIds();
@@ -3049,6 +3139,7 @@ class LikesRepository {
 
       return _buildSyncResult();
     } catch (e, stackTrace) {
+      if (!_isCurrentCache(revision)) return const LikesSyncResult.empty();
       // If relay sync fails but we have local data, don't throw
       if (_likeRecords.isNotEmpty) {
         Log.warning(
@@ -3788,43 +3879,33 @@ class LikesRepository {
     if (inFlight != null) return inFlight;
     if (_isInitialized) return Future.value();
 
-    final initialization = _initializeWithFailureReset();
+    final initialization = _initializeWithFailureReset(_cacheRevision);
     _startupReconciliationFuture = initialization;
     return initialization;
   }
 
-  Future<void> _initializeWithFailureReset() async {
+  Future<void> _initializeWithFailureReset(int revision) async {
     try {
-      await _initialize();
+      await _initialize(revision);
     } on Object {
       // A failed attempt must not poison every later like with the same cached
       // rejected future. A failure before initialization remains retryable;
       // one after the local cache/subscription are ready leaves later likes on
       // their target-specific relay safety check.
-      _startupReconciliationFuture = null;
+      if (_isCurrentCache(revision)) _startupReconciliationFuture = null;
       rethrow;
     }
   }
 
-  Future<void> _initialize() async {
-    // Load from local storage first for immediate UI display. Best-effort:
-    // throwing here would skip _subscribeToReactions below, so an unreadable
-    // cache would also cost the session its cross-device sync.
-    final localStorage = _localStorage;
-    if (localStorage != null) {
-      final records = await _bestEffortLocalStorage(
-        localStorage.getAllLikeRecords,
-        description: 'loading persisted reactions at startup',
-        site: LikesRepositoryReportableSites.initializeLoadRecords,
-      );
-      if (records != null) {
-        records.forEach(_indexLikeRecord);
-        _emitLikedIds();
-      }
-    }
+  Future<void> _initialize(int revision) async {
+    await _hydrateLocalRecords(
+      description: 'loading persisted reactions at startup',
+      site: LikesRepositoryReportableSites.initializeLoadRecords,
+    );
+    if (!_isCurrentCache(revision)) return;
 
     final pubkey = await _currentUserPubkey();
-    if (_isDisposed) return;
+    if (!_isCurrentCache(revision)) return;
     if (pubkey != null) {
       _subscribeToReactions(pubkey);
     }
@@ -4020,6 +4101,7 @@ class LikesRepository {
   /// cache, but no stream emission is attempted.
   Future<void> clearCache() async {
     await _localStorage?.clearAll();
+    _invalidateLocalReads();
     _likeRecords.clear();
     _likeRecordsByAddressableId.clear();
     _inFlightLikePublishPlaceholders.clear();
@@ -4042,6 +4124,7 @@ class LikesRepository {
   /// Should be called when the repository is no longer needed.
   void dispose() {
     _isDisposed = true;
+    _invalidateLocalReads();
     unawaited(_reactionSubscription?.cancel());
     if (_reactionSubscriptionId != null) {
       unawaited(_nostrClient.unsubscribe(_reactionSubscriptionId!));
@@ -4062,26 +4145,81 @@ class LikesRepository {
 
   /// Ensures the repository is initialized with data from storage.
   Future<void> _ensureInitialized() async {
-    if (_isInitialized) return;
+    if (_isInitialized || _isDisposed) return;
+    final revision = _cacheRevision;
+    await _hydrateLocalRecords(
+      description: 'loading persisted reactions',
+      site: LikesRepositoryReportableSites.ensureInitializedLoadRecords,
+    );
+    // Publish paths retain their existing in-memory fallback after a failed
+    // storage read. REST correction can retry the separate local phase later.
+    if (_isCurrentCache(revision)) _isInitialized = true;
+  }
 
-    // Degrade to an in-memory-only cache rather than failing the caller.
-    // Callers are publish paths: an unreadable cache costs a stale
-    // already-liked check, while throwing here costs the Kind 7.
-    final localStorage = _localStorage;
-    if (localStorage != null) {
-      final records = await _bestEffortLocalStorage(
-        localStorage.getAllLikeRecords,
-        description: 'loading persisted reactions',
-        site: LikesRepositoryReportableSites.ensureInitializedLoadRecords,
-      );
-      if (records != null) {
-        records.forEach(_indexLikeRecord);
+  bool _isCurrentCache(int revision) =>
+      !_isDisposed && revision == _cacheRevision;
+
+  Future<bool> _hydrateLocalRecords({
+    required String description,
+    required String site,
+  }) {
+    if (_isDisposed) return Future.value(false);
+    final existing = _localHydration;
+    if (existing != null) return existing.future;
+    final result = Completer<bool>();
+    _localHydration = result;
+    unawaited(
+      _loadLocalRecords(
+        result,
+        _cacheRevision,
+        description: description,
+        site: site,
+      ),
+    );
+    return result.future;
+  }
+
+  Future<void> _loadLocalRecords(
+    Completer<bool> result,
+    int revision, {
+    required String description,
+    required String site,
+  }) async {
+    try {
+      final storage = _localStorage;
+      final records = storage == null
+          ? const <LikeRecord>[]
+          : await _bestEffortLocalStorage(
+              storage.getAllLikeRecords,
+              description: description,
+              site: site,
+            );
+      if (!_isCurrentCache(revision)) return;
+      if (records != null && storage != null) {
+        _indexStoredLikeRecords(records);
         _emitLikedIds();
       }
+      // A failed read is uncertainty, not an empty cache. Retry on a later
+      // correction request while this request uses the aggregate relay path.
+      if (records == null && identical(_localHydration, result)) {
+        _localHydration = null;
+      }
+      if (!result.isCompleted) result.complete(records != null);
+    } on Object catch (error, stackTrace) {
+      if (identical(_localHydration, result)) _localHydration = null;
+      if (!result.isCompleted) result.completeError(error, stackTrace);
     }
-    // Latched on both paths: an unreadable database stays unreadable for the
-    // session, so retrying would re-throw on every call instead of degrading.
-    _isInitialized = true;
+  }
+
+  void _invalidateLocalReads() {
+    _cacheRevision++;
+    final hydration = _localHydration;
+    _localHydration = null;
+    if (hydration != null && !hydration.isCompleted) hydration.complete(false);
+    for (final pending in _pendingVoteCorrections) {
+      if (!pending.isCompleted) pending.complete(_emptyVoteCounts);
+    }
+    _pendingVoteCorrections.clear();
   }
 
   /// Runs a local-storage side effect that must never block a relay publish.
