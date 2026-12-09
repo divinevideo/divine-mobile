@@ -7457,10 +7457,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đã chuyển bản nháp thành clip';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'Đã chuyển bản nháp thành clip nhưng không kèm hiệu ứng nhấp nháy. Hãy thêm lại khi clip đã ở trong video.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Không chuyển được bản nháp';
 
@@ -11228,10 +11224,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Đã lưu clip vào thư viện';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'Đã lưu clip nhưng không kèm hiệu ứng nhấp nháy. Hãy thêm lại khi clip đã ở trong video.';
 
   @override
   String get videoEditorClipSaveFailed => 'Không lưu được clip';

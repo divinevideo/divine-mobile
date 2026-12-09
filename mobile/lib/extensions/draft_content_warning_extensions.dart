@@ -15,19 +15,22 @@ extension DraftContentWarnings on DivineVideoDraft {
   /// Once its final render holds a current flash check, that measurement
   /// decides (see [measuredContentWarningsFor]). Until then, and when the
   /// check failed, its video effects decide as well, read from the same
-  /// editor metadata the render uses (see [requiredContentLabelsForEffects]);
-  /// see [hasCurrentFlashCheck] for why.
+  /// editor metadata the render uses (see [requiredContentLabelsForEffects]),
+  /// and so do flashing effects baked into its clips or its render (see
+  /// [bakedEffectContentWarningsFor]); see [hasCurrentFlashCheck] for why.
   Set<ContentLabel> get requiredContentWarnings {
     final measured = measuredContentWarningsFor(finalRenderedClip);
     if (hasCurrentFlashCheck(finalRenderedClip)) return measured;
     final meta = editorEditingParameters['meta'];
-    if (meta is! Map) return measured;
-    final effects = meta[VideoEditorConstants.effectsStateHistoryKey];
+    final effects = meta is Map
+        ? meta[VideoEditorConstants.effectsStateHistoryKey]
+        : null;
     return {
       ...requiredContentLabelsForEffects(
         videoEffectsFromMeta(effects),
         customEffects: customVideoEffectsFromMeta(effects),
       ),
+      ...bakedEffectContentWarningsFor([finalRenderedClip, ...clips]),
       ...measured,
     };
   }
@@ -50,6 +53,16 @@ extension DraftContentWarnings on DivineVideoDraft {
 /// because the decoder gave up.
 bool hasCurrentFlashCheck(DivineVideoClip? render) =>
     render?.flashCheck?.isCurrent ?? false;
+
+/// The content warnings flashing effects baked into [clips] make mandatory
+/// while no current flash check decides: flashing lights when any of them
+/// carries [DivineVideoClip.hasBakedFlashingEffects], as a flashing effect on
+/// the timeline does.
+Set<ContentLabel> bakedEffectContentWarningsFor(
+  Iterable<DivineVideoClip?> clips,
+) => clips.any((clip) => clip?.hasBakedFlashingEffects ?? false)
+    ? const {ContentLabel.flashingLights}
+    : const {};
 
 /// The content warnings the flash check of the final render [render] makes
 /// mandatory: flashing lights when it found the video flashing beyond WCAG

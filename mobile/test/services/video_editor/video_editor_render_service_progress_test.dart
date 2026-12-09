@@ -714,6 +714,66 @@ void main() {
     });
   });
 
+  group('VideoEditorRenderService renderVideoToClip result', () {
+    late ProVideoEditor originalProVideoEditor;
+    late _ProgressProVideoEditor proVideoEditor;
+
+    setUp(() {
+      originalProVideoEditor = ProVideoEditor.instance;
+      proVideoEditor = _ProgressProVideoEditor();
+      ProVideoEditor.instance = proVideoEditor;
+      NativeProofModeService.proofFileOverride = (
+        File videoFile, {
+        required bool enableAdvancedCawgEmbedding,
+        creatorBindingAssertion,
+        cawgIdentityAssertion,
+        verifiedIdentityBundle,
+        clips,
+        editorStateHistory,
+        derivedFrom,
+      }) async => const model.NativeProofData(videoHash: 'proof');
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '${Directory.systemTemp.path}/final-render.mp4';
+      VideoEditorRenderService.resetActiveNativeTaskIdsForTesting();
+    });
+
+    tearDown(() async {
+      VideoEditorRenderService.renderVideoOverride = null;
+      NativeProofModeService.proofFileOverride = null;
+      VideoEditorRenderService.resetActiveNativeTaskIdsForTesting();
+      await proVideoEditor.dispose();
+      ProVideoEditor.instance = originalProVideoEditor;
+    });
+
+    test(
+      'marks the render when a clip has flashing effects baked in',
+      () async {
+        final (marked, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [
+            _createClip(0),
+            _createClip(1).copyWith(hasBakedFlashingEffects: true),
+          ],
+          editorStateHistory: const {},
+          taskId: 'final-render-marked',
+        );
+        final (unmarked, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [_createClip(0), _createClip(1)],
+          editorStateHistory: const {},
+          taskId: 'final-render-unmarked',
+        );
+
+        expect(marked.hasBakedFlashingEffects, isTrue);
+        expect(unmarked.hasBakedFlashingEffects, isFalse);
+      },
+    );
+  });
+
   group('VideoEditorRenderService limitClipDuration', () {
     late ProVideoEditor originalProVideoEditor;
     late PathProviderPlatform originalPathProvider;

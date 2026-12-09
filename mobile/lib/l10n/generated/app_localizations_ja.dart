@@ -7117,10 +7117,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => '下書きをクリップに変換しました';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      '点滅エフェクトを除いて、下書きをクリップに変換しました。クリップを動画に入れてから、もう一度追加してください。';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar => '下書きを変換できませんでした';
 
   @override
@@ -10781,10 +10777,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'クリップをライブラリに保存しました';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      '点滅エフェクトを除いてクリップを保存しました。クリップを動画に入れてから、もう一度追加してください。';
 
   @override
   String get videoEditorClipSaveFailed => 'クリップの保存に失敗しました';

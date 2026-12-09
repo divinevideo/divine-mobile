@@ -2066,30 +2066,6 @@ void main() {
           isFalse,
         );
       });
-
-      testWidgets('shows the converted clip and says its flashing effects '
-          'were left out', (tester) async {
-        await finishConversion(
-          tester,
-          DraftClipConversionStatus.convertedWithoutFlashingEffects,
-        );
-
-        expect(find.byType(VideoClipThumbnailCard), findsOneWidget);
-        expect(
-          find.text(
-            en.libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar,
-          ),
-          findsOneWidget,
-        );
-        expect(
-          tester
-              .widget<DivineSnackbarContainer>(
-                find.byType(DivineSnackbarContainer),
-              )
-              .error,
-          isFalse,
-        );
-      });
     });
 
     group('detached failures', () {

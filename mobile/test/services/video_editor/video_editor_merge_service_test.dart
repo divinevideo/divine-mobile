@@ -422,6 +422,36 @@ void main() {
       expect(result!.duration, equals(const Duration(seconds: 4)));
     });
 
+    test('marks the merged clip when one input has flashing effects baked '
+        'in', () async {
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '/documents/merged.mp4';
+
+      final marked = await VideoEditorMergeService.mergeClips(
+        clips: [
+          _createClip(id: 'a'),
+          _createClip(id: 'b').copyWith(hasBakedFlashingEffects: true),
+        ],
+        renderId: 'merge-1',
+      );
+      final unmarked = await VideoEditorMergeService.mergeClips(
+        clips: [
+          _createClip(id: 'a'),
+          _createClip(id: 'b'),
+        ],
+        renderId: 'merge-2',
+      );
+
+      expect(marked!.hasBakedFlashingEffects, isTrue);
+      expect(unmarked!.hasBakedFlashingEffects, isFalse);
+    });
+
     test('returns null when the render fails or is cancelled', () async {
       VideoEditorRenderService.renderVideoOverride = ({
         required clips,

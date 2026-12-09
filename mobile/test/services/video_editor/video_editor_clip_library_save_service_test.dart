@@ -479,7 +479,7 @@ void main() {
       expect(forwardedParameters!.blur, equals(4));
     });
 
-    test('bakes the effects over the clip, except flashing ones', () async {
+    test('bakes flashing effects over the clip and marks it', () async {
       CompleteParameters? forwardedParameters;
       VideoEditorRenderService.renderVideoOverride =
           ({
@@ -494,25 +494,93 @@ void main() {
             return '/documents/divine_1.mp4';
           };
 
-      await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
-        clip: _createClip(),
-        renderId: 'save-1',
-        overlays: const EditorOverlaySnapshot(
-          effects: [
-            VideoEffect.vhs(intensity: 0.5),
-            VideoEffect.strobe(),
-            VideoEffect.negativeFlash(),
-          ],
-        ),
-      );
+      final result =
+          await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
+            clip: _createClip(),
+            renderId: 'save-1',
+            overlays: const EditorOverlaySnapshot(
+              effects: [
+                VideoEffect.vhs(intensity: 0.5),
+                VideoEffect.strobe(),
+                VideoEffect.negativeFlash(),
+              ],
+            ),
+          );
 
-      // A saved clip carries no record of its effects, so a flashing one
-      // baked in would escape the Flashing Lights warning of every video
-      // that reuses it.
       expect(forwardedParameters, isNotNull);
       expect(forwardedParameters!.videoEffectsFromCompleteMeta, const [
         VideoEffect.vhs(intensity: 0.5),
+        VideoEffect.strobe(),
+        VideoEffect.negativeFlash(),
       ]);
+      // The mark keeps the Flashing Lights warning on a video reusing the
+      // clip when its flash check fails.
+      expect(result?.hasBakedFlashingEffects, isTrue);
+    });
+
+    test('marks a clip saved under a blast such as plasma', () async {
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '/documents/divine_1.mp4';
+
+      final result =
+          await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
+            clip: _createClip(),
+            renderId: 'save-1',
+            overlays: const EditorOverlaySnapshot(
+              customEffects: [CustomVideoEffect(id: plasmaVideoEffectId)],
+            ),
+          );
+
+      expect(result?.hasBakedFlashingEffects, isTrue);
+    });
+
+    test('keeps the mark of a clip that already had them baked in', () async {
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '/documents/divine_1.mp4';
+
+      final result =
+          await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
+            clip: _createClip().copyWith(hasBakedFlashingEffects: true),
+            renderId: 'save-1',
+          );
+
+      expect(result?.hasBakedFlashingEffects, isTrue);
+    });
+
+    test('leaves a clip unmarked when no effect over it flashes', () async {
+      VideoEditorRenderService.renderVideoOverride = ({
+        required clips,
+        required usePersistentStorage,
+        aspectRatio,
+        parameters,
+        taskId,
+        maxOutputDuration,
+      }) async => '/documents/divine_1.mp4';
+
+      final result =
+          await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
+            clip: _createClip(),
+            renderId: 'save-1',
+            overlays: const EditorOverlaySnapshot(
+              effects: [VideoEffect.vhs()],
+              customEffects: [CustomVideoEffect(id: discoVideoEffectId)],
+            ),
+          );
+
+      expect(result, isNotNull);
+      expect(result!.hasBakedFlashingEffects, isFalse);
     });
 
     test('bakes the echo trail over the clip', () async {
@@ -551,35 +619,6 @@ void main() {
         ),
       ]);
     });
-
-    test(
-      'sends no parameters when only flashing effects are over the clip',
-      () async {
-        var parametersWereSent = true;
-        VideoEditorRenderService.renderVideoOverride =
-            ({
-              required clips,
-              required usePersistentStorage,
-              aspectRatio,
-              parameters,
-              taskId,
-              maxOutputDuration,
-            }) async {
-              parametersWereSent = parameters != null;
-              return '/documents/divine_1.mp4';
-            };
-
-        await VideoEditorClipLibrarySaveService.flattenClipForLibrary(
-          clip: _createClip(),
-          renderId: 'save-1',
-          overlays: const EditorOverlaySnapshot(
-            effects: [VideoEffect.strobe()],
-          ),
-        );
-
-        expect(parametersWereSent, isFalse);
-      },
-    );
 
     test('sends no parameters when there are no overlays', () async {
       var parametersWereSent = true;
@@ -792,7 +831,8 @@ void main() {
         },
       );
 
-      test('renders the whole draft without its flashes', () async {
+      test('renders the whole draft with its flashing effects and marks it, '
+          'but dissolves its flash transitions', () async {
         final result =
             await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
               draft: draft(
@@ -815,8 +855,6 @@ void main() {
               renderId: 'convert-1',
             );
 
-        // The library clip keeps no record of either, so every video reusing
-        // it would escape the Flashing Lights warning.
         expect(renderedClips.map((c) => c.id), ['a', 'b']);
         expect(
           renderedClips.first.transition?.type,
@@ -824,11 +862,12 @@ void main() {
         );
         expect(renderedParameters?.videoEffectsFromCompleteMeta, const [
           VideoEffect.vhs(),
+          VideoEffect.strobe(),
         ]);
-        expect(result.leftOutFlashingEffects, isTrue);
+        expect(result.clip.hasBakedFlashingEffects, isTrue);
       });
 
-      test('reports a left-out blast such as plasma', () async {
+      test('marks a draft under a blast such as plasma', () async {
         final result =
             await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
               draft: draft(
@@ -846,10 +885,25 @@ void main() {
               renderId: 'convert-1',
             );
 
-        expect(result.leftOutFlashingEffects, isTrue);
+        expect(result.clip.hasBakedFlashingEffects, isTrue);
       });
 
-      test('reports nothing left out when no effect flashes', () async {
+      test('marks a draft whose clip already had them baked in', () async {
+        final result =
+            await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
+              draft: draft(
+                clips: [_createClip().copyWith(hasBakedFlashingEffects: true)],
+              ),
+              renderParameters: DraftRenderParametersService(
+                rasterizer: rasterizer,
+              ),
+              renderId: 'convert-1',
+            );
+
+        expect(result.clip.hasBakedFlashingEffects, isTrue);
+      });
+
+      test('leaves a draft unmarked when no effect flashes', () async {
         final result =
             await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
               draft: draft(
@@ -864,7 +918,7 @@ void main() {
               renderId: 'convert-1',
             );
 
-        expect(result.leftOutFlashingEffects, isFalse);
+        expect(result.clip.hasBakedFlashingEffects, isFalse);
       });
 
       test('discarding a conversion keeps the baked take thumbnail', () async {

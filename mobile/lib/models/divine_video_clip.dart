@@ -81,6 +81,7 @@ class DivineVideoClip {
     this.assetRecoveryAttempts = 0,
     this.stickerRegions = const [],
     this.flashCheck,
+    this.hasBakedFlashingEffects = false,
     this.importedSource = false,
     this.secondaryCamera,
     this.captureLook,
@@ -454,6 +455,18 @@ class DivineVideoClip {
   /// set only on a final render. Null until it is measured, and dropped with
   /// a new [video], so a changed file is measured again.
   final ClipFlashCheck? flashCheck;
+
+  /// Whether flashing effects (see `isFlashingVideoEffect` and
+  /// `isFlashingCustomVideoEffect`) are burned into [video]: set when a save
+  /// to the clip library, a merge or a layout render bakes them in, and
+  /// carried into every render made from this clip.
+  ///
+  /// Until a video made from it holds a current [flashCheck], the Flashing
+  /// Lights warning follows this as it follows a flashing effect on the
+  /// timeline, so a baked effect never posts without a warning only because
+  /// the check failed. It outlives a new [video], which is still made from
+  /// the same frames.
+  final bool hasBakedFlashingEffects;
 
   /// The second camera's recording of a dual-camera take.
   ///
@@ -958,6 +971,7 @@ class DivineVideoClip {
     List<model.VideoStickerRegion>? stickerRegions,
     ClipFlashCheck? flashCheck,
     bool clearFlashCheck = false,
+    bool? hasBakedFlashingEffects,
     // Provenance is copied as a whole list: the scalar source fields are a
     // read-only view of its first entry, so setting one here could only mean
     // "replace the whole list with a single credit" — which silently drops the
@@ -1072,6 +1086,8 @@ class DivineVideoClip {
       flashCheck: clearFlashCheck || (video != null && flashCheck == null)
           ? null
           : (flashCheck ?? this.flashCheck),
+      hasBakedFlashingEffects:
+          hasBakedFlashingEffects ?? this.hasBakedFlashingEffects,
       importedSource: importedSource ?? this.importedSource,
       secondaryCamera: isNewLogicalClip
           ? null
@@ -1154,6 +1170,7 @@ class DivineVideoClip {
       if (stickerRegions.isNotEmpty)
         'stickerRegions': [for (final region in stickerRegions) region.toTag()],
       if (flashCheck case final check?) 'flashCheck': check.toJson(),
+      if (hasBakedFlashingEffects) 'hasBakedFlashingEffects': true,
       if (importedSource) 'importedSource': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
       if (captureLook case final look?) captureLookJsonKey: look.toJson(),
@@ -1366,6 +1383,7 @@ class DivineVideoClip {
       ),
       assetRecoveryAttempts: json['assetRecoveryAttempts'] as int? ?? 0,
       flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
+      hasBakedFlashingEffects: json['hasBakedFlashingEffects'] == true,
       importedSource: json['importedSource'] == true,
       secondaryCamera: SecondaryCameraTake.fromJson(
         json['secondaryCamera'],

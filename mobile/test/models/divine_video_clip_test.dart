@@ -1565,4 +1565,51 @@ void main() {
       expect(measured.copyWith(clearFlashCheck: true).flashCheck, isNull);
     });
   });
+
+  group('DivineVideoClip.hasBakedFlashingEffects', () {
+    test('survives a JSON round trip', () {
+      final baked = clip(
+        '/videos/saved.mp4',
+      ).copyWith(hasBakedFlashingEffects: true);
+      final stored = jsonDecode(jsonEncode(baked.toJson()));
+
+      expect(
+        DivineVideoClip.fromJson(
+          stored as Map<String, dynamic>,
+          '/videos',
+        ).hasBakedFlashingEffects,
+        isTrue,
+      );
+    });
+
+    test('is left out of the JSON of a clip without them', () {
+      final json = clip('/videos/saved.mp4').toJson();
+
+      expect(json, isNot(contains('hasBakedFlashingEffects')));
+      expect(
+        DivineVideoClip.fromJson(json, '/videos').hasBakedFlashingEffects,
+        isFalse,
+      );
+    });
+
+    test('stays with a new video made from the same frames', () {
+      final baked = clip(
+        '/videos/saved.mp4',
+      ).copyWith(hasBakedFlashingEffects: true);
+
+      final reversed = baked.copyWith(
+        video: editor.EditorVideo.file(File('/videos/reversed.mp4')),
+      );
+
+      expect(reversed.hasBakedFlashingEffects, isTrue);
+    });
+
+    test('stays with both parts of a split', () {
+      final baked = clip(
+        '/videos/saved.mp4',
+      ).copyWith(hasBakedFlashingEffects: true);
+
+      expect(baked.copyWith(id: 'split-b').hasBakedFlashingEffects, isTrue);
+    });
+  });
 }

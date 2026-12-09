@@ -380,6 +380,9 @@ class VideoEditorRenderService {
         targetAspectRatio: renderClips.first.targetAspectRatio,
         thumbnailPath: cover?.path ?? renderClips.first.thumbnailPath,
         thumbnailTimestamp: cover?.timestamp,
+        hasBakedFlashingEffects: renderClips.any(
+          (clip) => clip.hasBakedFlashingEffects,
+        ),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,

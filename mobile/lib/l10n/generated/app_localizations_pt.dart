@@ -7572,10 +7572,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Rascunho convertido em clipe';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'Rascunho convertido em clipe sem os efeitos piscantes. Adicione-os de novo quando o clipe estiver em um vídeo.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Falha ao converter rascunho';
 
@@ -11378,10 +11374,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Clipe salvo na biblioteca';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'Clipe salvo sem os efeitos piscantes. Adicione-os de novo quando o clipe estiver em um vídeo.';
 
   @override
   String get videoEditorClipSaveFailed => 'Falha ao salvar clipe';

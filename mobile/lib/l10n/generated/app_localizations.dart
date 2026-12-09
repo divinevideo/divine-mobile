@@ -12569,12 +12569,6 @@ abstract class AppLocalizations {
   /// **'Draft converted to a clip'**
   String get libraryDraftConvertedToClipSnackbar;
 
-  /// Snackbar after a draft was rendered into a new clip in the Clips library while it had flashing video effects (such as Plasma, Energy Wave, Smoke Burst, Lightning, Strobe). Library clips leave flashing effects out, so the user can add them again in the video they reuse the clip in.
-  ///
-  /// In en, this message translates to:
-  /// **'Draft converted to a clip without its flashing effects. Add them again once the clip is in a video.'**
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar;
-
   /// Snackbar when rendering a draft into a clip failed.
   ///
   /// In en, this message translates to:
@@ -19142,12 +19136,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Clip saved to library'**
   String get videoEditorClipSavedSuccess;
-
-  /// Snack bar after a timeline clip was saved to the clip library while flashing video effects (such as Plasma, Energy Wave, Smoke Burst, Lightning, Strobe) sat over it. Saved clips leave flashing effects out, so the user can add them again in the video they reuse the clip in.
-  ///
-  /// In en, this message translates to:
-  /// **'Clip saved without its flashing effects. Add them again once the clip is in a video.'**
-  String get videoEditorClipSavedWithoutFlashingEffects;
 
   /// No description provided for @videoEditorClipSaveFailed.
   ///

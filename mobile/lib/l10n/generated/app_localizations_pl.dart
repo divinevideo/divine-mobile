@@ -7699,10 +7699,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zamieniono wersję roboczą w klip';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'Zamieniono wersję roboczą w klip bez migających efektów. Dodaj je ponownie, gdy klip znajdzie się w filmie.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Nie udało się zamienić wersji roboczej';
 
@@ -11506,10 +11502,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Klip zapisany w bibliotece';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'Klip zapisany bez migających efektów. Dodaj je ponownie, gdy klip znajdzie się w filmie.';
 
   @override
   String get videoEditorClipSaveFailed => 'Nie udało się zapisać klipu';

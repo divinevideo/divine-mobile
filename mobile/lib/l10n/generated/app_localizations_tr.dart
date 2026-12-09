@@ -7429,10 +7429,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'Taslak klibe dönüştürüldü';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'Taslak, yanıp sönen efektleri olmadan klibe dönüştürüldü. Klip bir videoya girince onları yeniden ekle.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Taslak dönüştürülemedi';
 
@@ -11195,10 +11191,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Klip kütüphaneye kaydedildi';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'Klip yanıp sönen efektleri olmadan kaydedildi. Klip bir videoya girince onları yeniden ekle.';
 
   @override
   String get videoEditorClipSaveFailed => 'Klip kaydedilemedi';

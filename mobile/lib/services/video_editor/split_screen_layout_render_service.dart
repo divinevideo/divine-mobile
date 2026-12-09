@@ -501,6 +501,9 @@ abstract final class SplitScreenLayoutRenderService {
       thumbnailPath: thumbnail?.path,
       thumbnailTimestamp: thumbnail?.timestamp,
       sourceCredits: DivineVideoClip.combinedSourceCredits(cells),
+      hasBakedFlashingEffects: cells.any(
+        (cell) => cell.hasBakedFlashingEffects,
+      ),
       proofManifestJson: proof == null ? null : jsonEncode(proof),
       derivedFrom: proof?.c2paManifestId == null
           ? NativeProofModeService.editSources(clips: cells)
