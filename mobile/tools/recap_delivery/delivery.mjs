@@ -1,7 +1,7 @@
 // ABOUTME: Prepares and delivers a generated recap as a private NIP-17 file.
 
 import { createCipheriv, createHash, randomBytes, randomInt } from 'node:crypto';
-import { access, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { getEventHash, verifyEvent } from 'nostr-tools';
 import { createWrap } from 'nostr-tools/nip59';
@@ -113,7 +113,7 @@ async function finishStage(job, name, action) {
   await writeFile(marker, '', { mode: 0o600, flush: true });
 }
 
-export async function deliver(job, record, { upload, publish, notify }) {
+export async function deliver(job, record, { upload, checkMediaAvailable, publish, notify }) {
   for (const [wrap, recipient] of [
     [record.recipientWrap, record.recipient],
     [record.senderWrap, record.sender],
@@ -128,7 +128,11 @@ export async function deliver(job, record, { upload, publish, notify }) {
     if (recapDigest(ciphertext) !== record.hash) throw Error('The prepared media is damaged.');
     await upload(ciphertext, record.hash);
   });
-  await finishStage(job, 'recipient-accepted', () => publish(record.inbox, record.recipientWrap));
+  await finishStage(job, 'recipient-accepted', async () => {
+    const { size } = await stat(join(job, blobName));
+    await checkMediaAvailable(record.hash, size);
+    await publish(record.inbox, record.recipientWrap);
+  });
   // The sender copy and recipient alert can each succeed when the other
   // service is unavailable. A retry only repeats the unfinished stages.
   const results = await Promise.allSettled([
@@ -171,6 +175,8 @@ export function deliveryAdapters({ signer, pushOrigin, pushToken, request = fetc
       if (!response.ok) throw Error('Blossom rejected the upload (HTTP ' + response.status + ').');
       const descriptor = await response.json();
       if (descriptor.sha256 !== hash) throw Error('Blossom returned an unexpected media hash.');
+    },
+    async checkMediaAvailable(hash, size) {
       const served = await request(mediaOrigin + '/' + hash, {
         headers: { Range: 'bytes=0-0' },
         signal: AbortSignal.timeout(15_000),
@@ -178,9 +184,9 @@ export function deliveryAdapters({ signer, pushOrigin, pushToken, request = fetc
       });
       try {
         const partial = served.status === 206 &&
-          served.headers.get('content-range') === 'bytes 0-0/' + ciphertext.length;
+          served.headers.get('content-range') === 'bytes 0-0/' + size;
         const full = served.status === 200 &&
-          served.headers.get('content-length') === String(ciphertext.length);
+          served.headers.get('content-length') === String(size);
         if (!partial && !full) {
           throw Error('The ciphertext is not ready at its Divine media URL.');
         }

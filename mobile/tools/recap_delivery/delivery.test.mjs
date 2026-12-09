@@ -76,6 +76,7 @@ test('reuses one prepared gift wrap and retries only the incomplete stages', asy
   let senderUnavailable = true;
   const adapters = {
     upload: async () => calls.push('upload'),
+    checkMediaAvailable: async () => {},
     publish: async (relays, event) => {
       calls.push(event.id);
       if (event.id === prepared.recipientWrap.id && relayUnavailable) throw Error('relay down');
@@ -159,4 +160,51 @@ test('uploads ciphertext to Divine and asks the internal push hook about the rec
     recipientPubkey: recipient,
     messageType: 'creator_recap',
   });
+});
+
+test('checks media again before retrying a pending recipient publish', async (t) => {
+  const { job, prepared } = await fixture(t);
+  const calls = [];
+  let relayAvailable = false;
+  let mediaAvailable = true;
+  const adapters = deliveryAdapters({
+    signer,
+    pushOrigin: 'https://push.example/',
+    pushToken: 'test-token',
+    request: async (_, options) => {
+      if (options.method === 'PUT') {
+        calls.push('upload');
+        return Response.json({ sha256: prepared.hash });
+      }
+      if (options.method === 'POST') {
+        calls.push('notify');
+        return new Response(null, { status: 204 });
+      }
+      calls.push('check media');
+      if (!mediaAvailable) return new Response(null, { status: 404 });
+      return new Response('x', {
+        status: 206,
+        headers: { 'Content-Range': 'bytes 0-0/' + (mp4.length + 16) },
+      });
+    },
+  });
+  const publish = async (relays) => {
+    calls.push(relays[0] === inbox[0] ? 'recipient' : 'sender');
+    if (!relayAvailable) throw Error('relay unavailable');
+  };
+
+  await assert.rejects(deliver(job, prepared, { ...adapters, publish }), /relay unavailable/);
+  assert.deepEqual(calls, ['upload', 'check media', 'recipient']);
+
+  calls.length = 0;
+  relayAvailable = true;
+  mediaAvailable = false;
+  await assert.rejects(deliver(job, prepared, { ...adapters, publish }), /ciphertext is not ready/);
+  assert.deepEqual(calls, ['check media']);
+
+  calls.length = 0;
+  mediaAvailable = true;
+  await deliver(job, prepared, { ...adapters, publish });
+  assert.deepEqual(calls.slice(0, 2), ['check media', 'recipient']);
+  assert.deepEqual(calls.slice(2).sort(), ['notify', 'sender']);
 });

@@ -75,7 +75,9 @@ inbox independently of the push.
 Give each recipient and recap edition one job directory in private persistent
 storage. Retry with the same recipient, MP4, and directory. Refresh verified
 inbox destinations for unfinished relay publishes if the recipient changes
-relays. The directory keeps the
+relays. Before an unfinished recipient publish, the tool checks that the
+ciphertext is available at its media URL. If the blob has become unavailable,
+the retry stops before sending a message or push. The directory keeps the
 ciphertext, signed gift wraps, and progress markers so retries use the same
 blob and message IDs. The push service deduplicates by recipient wrap ID.
 Keep job directories and rendered MP4s outside the source tree.
