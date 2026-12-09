@@ -257,6 +257,7 @@ class DivineTextField extends StatelessWidget {
       contentInsertionConfiguration: contentInsertionConfiguration,
       onTap: onTap,
       onEditingComplete: onEditingComplete,
+      // Color only, so the input keeps the enabled field's metrics.
       style: fieldEnabled ? null : TextStyle(color: colors.disabled),
       decoration: InputDecoration(
         labelText: labelText,
