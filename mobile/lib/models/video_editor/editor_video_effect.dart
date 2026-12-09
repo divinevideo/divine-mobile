@@ -2470,9 +2470,9 @@ Duration tunnelStepDuration(double intensity, {double speed = 1}) {
 /// when [toPlayer] maps onto one.
 ///
 /// A whole number of steps fits into the effect's window on the exported
-/// video, which ends where the video loops at the latest, so a tunnel over
-/// the whole video ends on the picture it starts with and zooms on across the
-/// loop without a jump. The count is how many steps of [tunnelStepDuration]
+/// video, which ends where the export stops at the latest, also in a preview
+/// that plays past it, so a tunnel over the whole video ends on the picture
+/// it starts with and zooms on across the loop without a jump. The count is how many steps of [tunnelStepDuration]
 /// the window holds, rounded to the nearest whole number: rounding the count
 /// rather than the step keeps the zoom speed, in steps a second, nearest the
 /// natural one. A window shorter than half a step keeps the natural step.
@@ -2538,8 +2538,9 @@ int introOutroDurationUs(
 /// Both repeat over exactly this long when they play all through it: the
 /// sway drifts along a closed path through its noise (see the native
 /// `HandheldSway`), and the speed lines fit a whole number of rushes into it.
-/// The window ends where the video loops at the latest, so one over the whole
-/// video ends where it began and loops without a jump.
+/// The window ends where the export stops at the latest, also in a preview
+/// that plays past it, so one over the whole video ends where it began and
+/// loops without a jump, and moves in the preview as in the export.
 int loopingEffectWindowUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
@@ -2557,12 +2558,22 @@ int loopingEffectWindowUs(
 /// at the latest, as `output`, and the same stretch on the time its renderer
 /// counts in as `rendered`: the player's timeline when [toPlayer] maps onto
 /// one, and otherwise the exported video's.
+///
+/// It ends where the export stops at the latest, also on a map
+/// [TransitionTimelineMap.throughAllClips], so an effect timed to its window
+/// (an intro or outro covering the picture, a sway, speed lines or a tunnel
+/// repeating over it) moves in the preview as in the export; one that starts
+/// past it runs to where the clips end.
 ({Duration output, Duration rendered}) _renderedWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   Duration Function(Duration editorTime)? toPlayer,
 }) {
-  final (:start, :end) = _outputWindow(effect, timelineMap);
+  final (:start, end: windowEnd) = _outputWindow(effect, timelineMap);
+  final exportEnd = timelineMap.exportEnd;
+  final end = start < exportEnd && windowEnd > exportEnd
+      ? exportEnd
+      : windowEnd;
   final output = end - start;
   return (
     output: output,
@@ -2575,21 +2586,12 @@ int loopingEffectWindowUs(
 
 /// The window of [effect] on the exported video, ending where the video loops
 /// at the latest.
-///
-/// An intro or outro ends where the export stops at the latest, also on a map
-/// [TransitionTimelineMap.throughAllClips], so the preview covers the picture
-/// as fast as the export does; one that starts past it runs to where the
-/// clips end.
 ({Duration start, Duration end}) _outputWindow(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap,
 ) {
   final start = timelineMap.editorToOutput(effect.startTime ?? Duration.zero);
-  final loopPoint =
-      EditorEffectType.custom(effect.id).isIntroOutro &&
-          start < timelineMap.exportEnd
-      ? timelineMap.exportEnd
-      : timelineMap.loopPoint;
+  final loopPoint = timelineMap.loopPoint;
   final requestedEnd = timelineMap.editorToOutputOrNull(effect.endTime);
   return (
     start: start,
