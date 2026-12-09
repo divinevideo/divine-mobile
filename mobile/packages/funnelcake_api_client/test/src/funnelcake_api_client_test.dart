@@ -9,6 +9,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/aid.dart';
 import 'package:test/test.dart';
 
 class MockHttpClient extends Mock implements http.Client {}
@@ -7134,6 +7135,48 @@ void main() {
         expect(rows.map((row) => row.id), [verifiedId, uncheckedId]);
         expect(rows.first.isVerifiedArchive, isTrue);
         expect(rows.last.isArchiveVerificationUnknown, isTrue);
+      });
+
+      test('asks for exact coordinates in a single bulk request', () async {
+        stubPost(http.Response('{"videos":[]}', 200));
+        await client.getVideosByCoordinates([
+          const AId(kind: 34235, pubkey: testPubkey, dTag: 'series:one'),
+        ]);
+        final captured = verify(
+          () => mockHttpClient.post(
+            captureAny(),
+            headers: any(named: 'headers'),
+            body: captureAny(named: 'body'),
+          ),
+        ).captured;
+        expect((captured.first as Uri).path, '/api/videos/bulk');
+        expect(jsonDecode(captured.last as String), {
+          'coordinates': [
+            {'kind': 34235, 'pubkey': testPubkey, 'd_tag': 'series:one'},
+          ],
+        });
+      });
+
+      test('rejects an empty or oversized coordinate batch', () {
+        const address = AId(kind: 34235, pubkey: testPubkey, dTag: 'clip');
+        for (final batch in [<AId>[], List.filled(101, address)]) {
+          expect(
+            () => client.getVideosByCoordinates(batch),
+            throwsA(isA<FunnelcakeException>()),
+          );
+        }
+      });
+
+      test('requires a configured endpoint for coordinates', () {
+        final offline = FunnelcakeApiClient(
+          baseUrl: '',
+          httpClient: mockHttpClient,
+        );
+        addTearDown(offline.dispose);
+        expect(
+          () => offline.getVideosByCoordinates([]),
+          throwsA(isA<FunnelcakeNotConfiguredException>()),
+        );
       });
 
       test('asks the bulk videos endpoint for the ids', () async {

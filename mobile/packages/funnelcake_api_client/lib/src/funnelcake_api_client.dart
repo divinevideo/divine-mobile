@@ -3662,10 +3662,33 @@ class FunnelcakeApiClient {
       );
     }
 
+    return _getBulkVideos({'event_ids': eventIds});
+  }
+
+  /// Resolves up to [maxVideosPerBulkRequest] exact video coordinates to
+  /// their current visible revisions, including engagement counts.
+  Future<List<VideoStats>> getVideosByCoordinates(List<AId> addresses) {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    if (addresses.isEmpty || addresses.length > maxVideosPerBulkRequest) {
+      throw const FunnelcakeException('Invalid bulk video coordinate count');
+    }
+    return _getBulkVideos({
+      'coordinates': [
+        for (final address in addresses)
+          {
+            'kind': address.kind,
+            'pubkey': address.pubkey,
+            'd_tag': address.dTag,
+          },
+      ],
+    });
+  }
+
+  Future<List<VideoStats>> _getBulkVideos(Map<String, dynamic> body) async {
     final uri = Uri.parse('$_baseUrl/api/videos/bulk');
 
     try {
-      final response = await _post(uri, body: {'event_ids': eventIds});
+      final response = await _post(uri, body: body);
       if (response.statusCode != 200) {
         throw FunnelcakeApiException(
           message: 'Failed to fetch videos in bulk',

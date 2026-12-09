@@ -5738,6 +5738,9 @@ void main() {
         MockFunnelcakeApiClient availableApi() {
           final api = MockFunnelcakeApiClient();
           when(() => api.isAvailable).thenReturn(true);
+          when(
+            () => api.getVideosByCoordinates(any()),
+          ).thenAnswer((_) async => []);
           return api;
         }
 
@@ -5760,6 +5763,35 @@ void main() {
           funnelcakeApiClient: api,
           blockFilter: blockFilter,
           feedShapeFilter: feedShapeFilter,
+        );
+
+        test(
+          'resolves a 55-video public list in one coordinate request',
+          () async {
+            final api = availableApi();
+            final rows = [for (var i = 0; i < 55; i++) statsFor(i)];
+            when(
+              () => api.getVideosByCoordinates(any()),
+            ).thenAnswer((_) async => rows.reversed.toList());
+            final coordinates = [
+              for (final row in rows) '${row.kind}:${row.pubkey}:${row.dTag}',
+            ];
+            final result = await repositoryWith(
+              api,
+              blockFilter: (pubkey) => pubkey == rows.last.pubkey,
+            ).getVideosForList(coordinates);
+            expect(
+              result.map((video) => video.id),
+              rows.take(54).map((row) => row.id),
+            );
+            final batch =
+                verify(
+                      () => api.getVideosByCoordinates(captureAny()),
+                    ).captured.single
+                    as List<AId>;
+            expect(batch.map((address) => address.toAString()), coordinates);
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          },
         );
 
         test('answers event ids in list order and skips the relays', () async {
@@ -10062,6 +10094,9 @@ void main() {
         setUp(() {
           funnelcake = MockFunnelcakeApiClient();
           when(() => funnelcake.isAvailable).thenReturn(true);
+          when(
+            () => funnelcake.getVideosByCoordinates(any()),
+          ).thenAnswer((_) async => []);
           withFunnelcake = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: funnelcake,
