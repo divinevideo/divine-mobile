@@ -63,6 +63,7 @@ void main() {
                   .having((error) => '$error', 'text', isNot(contains('voice')))
                   // The platform's number for the failure, which names no file.
                   .having((error) => error.code, 'code', equals(-11828))
+                  .having((error) => error.mayPass, 'retryable', isFalse)
                   .having((error) => '$error', 'text', contains('-11828')),
             ),
           );
@@ -254,6 +255,7 @@ void main() {
             throwsA(
               isA<LocalAudioUnplayableException>()
                   .having((error) => error.code, 'code', -11819)
+                  .having((error) => error.mayPass, 'retryable', isTrue)
                   .having((error) => '$error', 'text', isNot(contains(path))),
             ),
           );

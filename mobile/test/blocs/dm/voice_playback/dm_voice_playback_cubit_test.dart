@@ -524,6 +524,18 @@ void main() {
         expect(await letGoOf(keptAudioOf(first)), isTrue);
       });
 
+      test('can retry loading after the audio service resets', () async {
+        player.loadError = const LocalAudioUnplayableException(-11819);
+
+        await cubit.toggle(first);
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.failed));
+        player.loadError = null;
+        await cubit.toggle(first);
+
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        expect(fetches, equals(1));
+      });
+
       test('shows the message as unplayable when no account is signed '
           'in', () async {
         final kept = store!;

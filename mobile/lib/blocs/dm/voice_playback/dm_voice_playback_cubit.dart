@@ -242,7 +242,15 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
         stackTrace,
       );
     } on LocalAudioUnplayableException catch (error, stackTrace) {
-      _refuse(attempt, id, DmVoicePlaybackStatus.unplayable, error, stackTrace);
+      _refuse(
+        attempt,
+        id,
+        error.mayPass
+            ? DmVoicePlaybackStatus.failed
+            : DmVoicePlaybackStatus.unplayable,
+        error,
+        stackTrace,
+      );
     } catch (error, stackTrace) {
       _refuse(attempt, id, DmVoicePlaybackStatus.failed, error, stackTrace);
     }

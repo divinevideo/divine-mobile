@@ -20,6 +20,14 @@ class LocalAudioUnplayableException implements Exception {
   /// output, 2 elsewhere.
   final int? code;
 
+  /// Whether a second attempt may succeed. Most codes only identify the
+  /// layer that failed, and the audio service can fail temporarily on load.
+  bool get mayPass => switch (code) {
+    // AVErrorFileFormatNotRecognized and AVErrorDecoderNotFound.
+    -11828 || -11833 => false,
+    _ => true,
+  };
+
   @override
   String toString() => code == null
       ? 'LocalAudioUnplayableException'
