@@ -6740,6 +6740,50 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Сподели видео';
 
   @override
+  String get inboxFilePreviewFile => 'Изпрати файл';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Изпрати снимка';
+
+  @override
+  String get inboxFilePreviewVideo => 'Изпрати видео';
+
+  @override
+  String get inboxFilePreviewAudio => 'Изпрати аудиосъобщение';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Гласово съобщение';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Пусни гласовото съобщение';
+
+  @override
+  String get inboxVoiceMessagePause => 'Спри гласовото съобщение на пауза';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Гласовото съобщение се зарежда';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Позиция в гласовото съобщение';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position от $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Гласовото съобщение не се зареди. Докосни пускане, за да опиташ пак.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Това гласово съобщение вече не е налично.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Това гласово съобщение не може да се пусне тук.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Покана за сътрудник';
 
   @override

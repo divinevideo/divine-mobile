@@ -6522,6 +6522,48 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ቪዲዮ አጋርቷል';
 
   @override
+  String get inboxFilePreviewFile => 'ፋይል ተልኳል';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ፎቶ ተልኳል';
+
+  @override
+  String get inboxFilePreviewVideo => 'ቪዲዮ ተልኳል';
+
+  @override
+  String get inboxFilePreviewAudio => 'የድምፅ መልእክት ተልኳል';
+
+  @override
+  String get inboxVoiceMessageLabel => 'የድምፅ መልእክት';
+
+  @override
+  String get inboxVoiceMessagePlay => 'የድምፅ መልእክቱን አጫውት';
+
+  @override
+  String get inboxVoiceMessagePause => 'የድምፅ መልእክቱን ለአፍታ አቁም';
+
+  @override
+  String get inboxVoiceMessageLoading => 'የድምፅ መልእክት በመጫን ላይ';
+
+  @override
+  String get inboxVoiceMessagePosition => 'በድምፅ መልእክቱ ውስጥ ያለ ቦታ';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position ከ$duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'ይህን የድምፅ መልእክት መጫን አልተቻለም። እንደገና ለመሞከር አጫውትን ይንኩ።';
+
+  @override
+  String get inboxVoiceMessageGone => 'ይህ የድምፅ መልእክት ከአሁን በኋላ አይገኝም።';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'ይህ የድምፅ መልእክት እዚህ ሊጫወት አይችልም።';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'የተባባሪ ግብዣ';
 
   @override

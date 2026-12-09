@@ -6673,6 +6673,50 @@ class AppLocalizationsSv extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Delade en video';
 
   @override
+  String get inboxFilePreviewFile => 'Skickade en fil';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Skickade ett foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Skickade en video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Skickade ett ljudmeddelande';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Röstmeddelande';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Spela upp röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pausa röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Läser in röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position i röstmeddelandet';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position av $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Det gick inte att läsa in röstmeddelandet. Tryck på spela upp för att försöka igen.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Det här röstmeddelandet är inte längre tillgängligt.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Det här röstmeddelandet kan inte spelas upp här.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Inbjudan att samarbeta';
 
   @override

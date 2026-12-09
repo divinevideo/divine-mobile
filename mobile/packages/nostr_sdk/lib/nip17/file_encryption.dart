@@ -8,6 +8,11 @@ import 'package:cryptography/cryptography.dart'
     show SecretBoxAuthenticationError;
 import 'package:nostr_sdk/src/nip17/aes_gcm.dart';
 
+// What [FileEncryption.decrypt] throws for a changed file or a wrong key, so
+// a caller can catch it without depending on the cipher's package.
+export 'package:cryptography/cryptography.dart'
+    show SecretBoxAuthenticationError;
+
 /// Metadata produced by encrypting a file for a Kind 15 message.
 class EncryptedFileResult {
   const EncryptedFileResult({

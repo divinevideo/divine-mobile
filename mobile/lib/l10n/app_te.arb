@@ -3559,6 +3559,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "వీడియోను పంచుకున్నారు",
+  "inboxFilePreviewFile": "ఫైల్‌ను పంపారు",
+  "inboxFilePreviewPhoto": "ఫోటోను పంపారు",
+  "inboxFilePreviewVideo": "వీడియోను పంపారు",
+  "inboxFilePreviewAudio": "ఆడియో సందేశాన్ని పంపారు",
+  "inboxVoiceMessageLabel": "వాయిస్ సందేశం",
+  "inboxVoiceMessagePlay": "వాయిస్ సందేశాన్ని ప్లే చేయండి",
+  "inboxVoiceMessagePause": "వాయిస్ సందేశాన్ని పాజ్ చేయండి",
+  "inboxVoiceMessageLoading": "వాయిస్ సందేశం లోడ్ అవుతోంది",
+  "inboxVoiceMessagePosition": "వాయిస్ సందేశంలో స్థానం",
+  "inboxVoiceMessagePositionValue": "{duration}లో {position}",
+  "inboxVoiceMessageFailed": "ఈ వాయిస్ సందేశాన్ని లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించడానికి ప్లే నొక్కండి.",
+  "inboxVoiceMessageGone": "ఈ వాయిస్ సందేశం ఇక అందుబాటులో లేదు.",
+  "inboxVoiceMessageUnplayable": "ఈ వాయిస్ సందేశాన్ని ఇక్కడ ప్లే చేయలేరు.",
   "inboxConversationCollabInvitePreview": "సహకారి ఆహ్వానం",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

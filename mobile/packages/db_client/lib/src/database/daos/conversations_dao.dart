@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
+import 'package:models/models.dart';
 
 part 'conversations_dao.g.dart';
 
@@ -24,16 +25,30 @@ class ConversationsDao extends DatabaseAccessor<AppDatabase>
     with _$ConversationsDaoMixin {
   ConversationsDao(super.attachedDatabase);
 
+  /// What a conversation's preview holds for [row]: a text message's own
+  /// words, or a file message's [DmFilePreview.token], which the inbox turns
+  /// into words in the reader's language.
   static String _previewContent(String row) =>
+      _previewContentWith(row, (kind) => kind.token);
+
+  /// The preview older builds stored. A retained preview can still carry
+  /// this text if the message was unavailable during backfill.
+  static String _earlierPreviewContent(String row) =>
+      _previewContentWith(row, (kind) => kind.earlierText);
+
+  static String _previewContentWith(
+    String row,
+    String Function(DmFilePreview kind) text,
+  ) =>
       '''
 CASE
   WHEN $row.message_kind = 15 THEN
     CASE
-      WHEN $row.file_type IS NULL THEN 'Sent a file'
-      WHEN $row.file_type LIKE 'image/%' THEN 'Sent a photo'
-      WHEN $row.file_type LIKE 'video/%' THEN 'Sent a video'
-      WHEN $row.file_type LIKE 'audio/%' THEN 'Sent an audio message'
-      ELSE 'Sent a file'
+      WHEN $row.file_type IS NULL THEN '${text(DmFilePreview.file)}'
+      WHEN $row.file_type LIKE 'image/%' THEN '${text(DmFilePreview.photo)}'
+      WHEN $row.file_type LIKE 'video/%' THEN '${text(DmFilePreview.video)}'
+      WHEN $row.file_type LIKE 'audio/%' THEN '${text(DmFilePreview.audio)}'
+      ELSE '${text(DmFilePreview.file)}'
     END
   ELSE $row.content
 END
@@ -954,7 +969,9 @@ FROM conversations c JOIN direct_messages dm ON dm.rowid = CASE
     SELECT MIN(m.rowid) FROM direct_messages m WHERE m.conversation_id = c.id
       AND m.created_at = c.last_message_timestamp
       AND m.sender_pubkey = c.last_message_sender_pubkey
-      AND (${_previewContent('m')}) = c.last_message_content AND $visible
+      AND c.last_message_content IN (
+        (${_previewContent('m')}), (${_earlierPreviewContent('m')})
+      ) AND $visible
     HAVING COUNT(*) = 1
   )
 END
@@ -1161,6 +1178,9 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
   /// Deleted rows still count as restored history so a deleted latest message
   /// can have its preview cleared or replaced.
   ///
+  /// When only the preview changes, keep the sender's original timestamp for
+  /// read-cursor restoration across account switches.
+  ///
   /// The preview is the newest message the thread shows, as
   /// [visibleActivityExcluding] reads it: the sender's own retraction stays
   /// there until it is confirmed, and an account switch keeps that row while
@@ -1207,7 +1227,9 @@ LIMIT 1
           last_message_content = ($latestPreviewContentSubquery),
           last_message_timestamp = ($latestTimestampSubquery),
           last_message_sender_pubkey = ($latestSenderSubquery),
-          last_message_created_at = NULL,
+          last_message_created_at = CASE
+            WHEN c.last_message_id = ($latestIdSubquery)
+            THEN c.last_message_created_at ELSE NULL END,
           retained_message_ids = CASE
             WHEN c.last_message_timestamp IS ($latestTimestampSubquery)
             THEN c.retained_message_ids ELSE NULL END
@@ -1229,7 +1251,7 @@ LIMIT 1
       ''',
       variables: [
         if (ownerPubkey != null) ...[
-          for (var i = 0; i < 10; i++) Variable(ownerPubkey),
+          for (var i = 0; i < 11; i++) Variable(ownerPubkey),
         ],
       ],
       updates: {attachedDatabase.conversations},

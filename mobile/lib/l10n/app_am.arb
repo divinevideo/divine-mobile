@@ -2643,6 +2643,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "ቪዲዮ አጋርቷል",
+  "inboxFilePreviewFile": "ፋይል ተልኳል",
+  "inboxFilePreviewPhoto": "ፎቶ ተልኳል",
+  "inboxFilePreviewVideo": "ቪዲዮ ተልኳል",
+  "inboxFilePreviewAudio": "የድምፅ መልእክት ተልኳል",
+  "inboxVoiceMessageLabel": "የድምፅ መልእክት",
+  "inboxVoiceMessagePlay": "የድምፅ መልእክቱን አጫውት",
+  "inboxVoiceMessagePause": "የድምፅ መልእክቱን ለአፍታ አቁም",
+  "inboxVoiceMessageLoading": "የድምፅ መልእክት በመጫን ላይ",
+  "inboxVoiceMessagePosition": "በድምፅ መልእክቱ ውስጥ ያለ ቦታ",
+  "inboxVoiceMessagePositionValue": "{position} ከ{duration}",
+  "inboxVoiceMessageFailed": "ይህን የድምፅ መልእክት መጫን አልተቻለም። እንደገና ለመሞከር አጫውትን ይንኩ።",
+  "inboxVoiceMessageGone": "ይህ የድምፅ መልእክት ከአሁን በኋላ አይገኝም።",
+  "inboxVoiceMessageUnplayable": "ይህ የድምፅ መልእክት እዚህ ሊጫወት አይችልም።",
   "inboxConversationCollabInvitePreview": "የተባባሪ ግብዣ",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

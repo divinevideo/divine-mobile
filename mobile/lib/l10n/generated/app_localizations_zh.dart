@@ -6282,6 +6282,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxSharedVideoPreview => '分享了一个视频';
 
   @override
+  String get inboxFilePreviewFile => '发送了一个文件';
+
+  @override
+  String get inboxFilePreviewPhoto => '发送了一张照片';
+
+  @override
+  String get inboxFilePreviewVideo => '发送了一个视频';
+
+  @override
+  String get inboxFilePreviewAudio => '发送了一条音频消息';
+
+  @override
+  String get inboxVoiceMessageLabel => '语音消息';
+
+  @override
+  String get inboxVoiceMessagePlay => '播放语音消息';
+
+  @override
+  String get inboxVoiceMessagePause => '暂停语音消息';
+
+  @override
+  String get inboxVoiceMessageLoading => '正在加载语音消息';
+
+  @override
+  String get inboxVoiceMessagePosition => '语音消息播放位置';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed => '无法加载这条语音消息。点按播放重试。';
+
+  @override
+  String get inboxVoiceMessageGone => '这条语音消息已不可用。';
+
+  @override
+  String get inboxVoiceMessageUnplayable => '这条语音消息无法在此播放。';
+
+  @override
   String get inboxConversationCollabInvitePreview => '合作邀请';
 
   @override

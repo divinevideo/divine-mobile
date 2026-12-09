@@ -6345,6 +6345,47 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxSharedVideoPreview => '동영상을 공유했어요';
 
   @override
+  String get inboxFilePreviewFile => '파일을 보냈어요';
+
+  @override
+  String get inboxFilePreviewPhoto => '사진을 보냈어요';
+
+  @override
+  String get inboxFilePreviewVideo => '동영상을 보냈어요';
+
+  @override
+  String get inboxFilePreviewAudio => '오디오 메시지를 보냈어요';
+
+  @override
+  String get inboxVoiceMessageLabel => '음성 메시지';
+
+  @override
+  String get inboxVoiceMessagePlay => '음성 메시지 재생';
+
+  @override
+  String get inboxVoiceMessagePause => '음성 메시지 일시정지';
+
+  @override
+  String get inboxVoiceMessageLoading => '음성 메시지 불러오는 중';
+
+  @override
+  String get inboxVoiceMessagePosition => '음성 메시지 재생 위치';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$duration 중 $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed => '음성 메시지를 불러오지 못했어요. 재생을 눌러 다시 시도해 주세요.';
+
+  @override
+  String get inboxVoiceMessageGone => '이 음성 메시지는 더 이상 이용할 수 없어요.';
+
+  @override
+  String get inboxVoiceMessageUnplayable => '이 음성 메시지는 여기서 재생할 수 없어요.';
+
+  @override
   String get inboxConversationCollabInvitePreview => '콜라보 초대';
 
   @override
