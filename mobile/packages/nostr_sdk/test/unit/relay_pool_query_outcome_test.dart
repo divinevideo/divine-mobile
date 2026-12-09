@@ -1180,8 +1180,8 @@ void main() {
         final result = await outcome.future;
         expect(
           result.possiblyCapped,
-          isFalse,
-          reason: 'finish still says the relay sent all it would without AUTH',
+          isTrue,
+          reason: 'auth explicitly says matching events may still be withheld',
         );
         expect(
           result.confirmedExhaustive,
@@ -1191,6 +1191,28 @@ void main() {
               'handshake',
         );
       });
+
+      for (final hints in [
+        <String>['auth'],
+        <String>['auth', 'finish'],
+      ]) {
+        test('an empty auth-hinted answer stays incomplete without a challenge '
+            '$hints', () async {
+          final relay = await addRelay('wss://relay.example');
+          final outcome = await startQuery([
+            {
+              'kinds': [1985],
+              'limit': 500,
+            },
+          ]);
+          await relay.deliver(['EOSE', _queryId, hints]);
+          final result = await outcome.future;
+          expect(result.endedBy, QueryEnd.complete);
+          expect(result.confirmedExhaustive, isFalse);
+          expect(result.possiblyCapped, isTrue);
+          expect(result.cappedWithoutEvents, contains(relay.url));
+        });
+      }
 
       test('a third element that is not a list is ignored', () async {
         final relay = await addRelay('wss://relay.example');
