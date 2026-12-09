@@ -515,7 +515,7 @@ void main() {
 
       test('shows audio the platform cannot play as unplayable, and lets go '
           'of its file', () async {
-        player.loadError = const LocalAudioUnplayableException();
+        player.loadError = const LocalAudioUnplayableException(-11828);
 
         await cubit.toggle(first);
 
@@ -649,6 +649,23 @@ void main() {
     });
 
     group('seek', () {
+      test(
+        'a seek during the end pause takes precedence over rewinding',
+        () async {
+          await cubit.toggle(first);
+          final paused = player.pauseGate = Completer<void>();
+          player.completions.add(null);
+          const target = Duration(seconds: 4);
+          await cubit.seek(first.id, target);
+
+          paused.complete();
+          await pumpEventQueue();
+
+          expect(cubit.state.position, equals(target));
+          expect(player.calls, isNot(contains('seek ${Duration.zero}')));
+        },
+      );
+
       test('moves within the message that plays', () async {
         await cubit.toggle(first);
 

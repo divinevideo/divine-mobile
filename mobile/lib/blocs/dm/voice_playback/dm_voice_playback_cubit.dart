@@ -147,6 +147,10 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
   /// same message can be started twice, so its id cannot tell them apart.
   int _attempt = 0;
 
+  // A seek made while completion is pausing the player takes precedence
+  // over rewinding to the start of the same message.
+  int _seekRevision = 0;
+
   /// Set as closing begins, which is before `isClosed` turns true: closing
   /// waits for the player, and nothing may start meanwhile.
   bool _closing = false;
@@ -181,6 +185,7 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
   /// within its audio. Ignored unless that message is the one loaded.
   Future<void> seek(String messageId, Duration position) async {
     if (state.messageId != messageId || !state.isLoaded) return;
+    _seekRevision++;
     final end = state.duration;
     final target = position < Duration.zero
         ? Duration.zero
@@ -327,12 +332,15 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
   Future<void> _rewind() async {
     final attempt = _attempt;
     if (!state.isLoaded) return;
+    final seekRevision = _seekRevision;
+    bool isCurrent() =>
+        _isLatest(attempt) && _seekRevision == seekRevision && state.isLoaded;
     await _guarded(() async {
       await _player?.pause();
-      if (!_isLatest(attempt) || !state.isLoaded) return;
+      if (!isCurrent()) return;
       await _player?.seek(Duration.zero);
     });
-    if (_isLatest(attempt) && state.isLoaded) {
+    if (isCurrent()) {
       emitIfOpen(state.copyWith(position: Duration.zero));
     }
   }
