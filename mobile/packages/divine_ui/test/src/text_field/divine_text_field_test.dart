@@ -363,6 +363,12 @@ void main() {
       InputDecoration decorationOf(WidgetTester tester) =>
           tester.widget<TextField>(find.byType(TextField)).decoration!;
 
+      Color? paintedColor(WidgetTester tester, String text) => tester
+          .renderObject<RenderParagraph>(find.text(text))
+          .text
+          .style
+          ?.color;
+
       testWidgets('routes disabled text through the disabled token', (
         tester,
       ) async {
@@ -374,6 +380,11 @@ void main() {
         expect(decoration.hintStyle!.color, disabled);
         expect(decoration.prefixStyle!.color, disabled);
         expect(decoration.suffixStyle!.color, disabled);
+        // Helper text is explanatory, so it stays muted while disabled.
+        expect(
+          decoration.helperStyle!.color,
+          VineTheme.darkColors.onSurfaceMuted,
+        );
 
         final floatingStyle =
             decoration.floatingLabelStyle! as WidgetStateTextStyle;
@@ -480,15 +491,9 @@ void main() {
               ),
             );
 
-            Color? paintedColor(String text) => tester
-                .renderObject<RenderParagraph>(find.text(text))
-                .text
-                .style
-                ?.color;
-
-            expect(paintedColor('Handle'), colors.disabled);
-            expect(paintedColor('@'), colors.disabled);
-            expect(paintedColor('.divine.video'), colors.disabled);
+            expect(paintedColor(tester, 'Handle'), colors.disabled);
+            expect(paintedColor(tester, '@'), colors.disabled);
+            expect(paintedColor(tester, '.divine.video'), colors.disabled);
             final editable = tester.renderObject<RenderEditable>(
               find.byElementPredicate(
                 (element) =>
@@ -500,6 +505,50 @@ void main() {
           },
         );
       }
+
+      // An empty field paints the hint, or the label inline when there is no
+      // hint, so these are the two states the typed-text case above hides.
+      testWidgets('paints the hint of an empty disabled field disabled', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme,
+            home: const Scaffold(
+              body: DivineTextField(
+                hintText: 'example.bsky.social',
+                enabled: false,
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          paintedColor(tester, 'example.bsky.social'),
+          VineTheme.darkColors.disabled,
+        );
+      });
+
+      testWidgets(
+        'paints the inline label of an empty disabled field disabled',
+        (
+          tester,
+        ) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: VineTheme.theme,
+              home: const Scaffold(
+                body: DivineTextField(labelText: 'Handle', enabled: false),
+              ),
+            ),
+          );
+
+          expect(
+            paintedColor(tester, 'Handle'),
+            VineTheme.darkColors.disabled,
+          );
+        },
+      );
 
       testWidgets(
         'a disabled field never shows the filled accent on its label',
