@@ -19,6 +19,7 @@ DivineVideoClip _createClip({
   required String id,
   Duration duration = const Duration(seconds: 2),
   double? playbackSpeed,
+  ClipTransition? transition,
 }) {
   return DivineVideoClip(
     id: id,
@@ -28,6 +29,7 @@ DivineVideoClip _createClip({
     targetAspectRatio: model.AspectRatio.vertical,
     originalAspectRatio: 9 / 16,
     playbackSpeed: playbackSpeed,
+    transition: transition,
   );
 }
 
@@ -368,6 +370,68 @@ void main() {
       );
 
       expect(result!.duration, equals(const Duration(seconds: 4)));
+    });
+
+    group('with overlap transitions', () {
+      setUp(() {
+        VideoEditorRenderService.renderVideoOverride = ({
+          required clips,
+          required usePersistentStorage,
+          aspectRatio,
+          parameters,
+          taskId,
+          maxOutputDuration,
+        }) async => '/documents/merged.mp4';
+      });
+
+      DivineVideoClip blended(String id, ClipTransitionType type, Duration d) =>
+          _createClip(
+            id: id,
+            duration: d,
+            transition: ClipTransition(
+              type: type,
+              duration: const Duration(milliseconds: 100),
+            ),
+          );
+
+      for (final type in [
+        ClipTransitionType.flash,
+        ClipTransitionType.lightLeak,
+        ClipTransitionType.dissolve,
+      ]) {
+        test('lasts as long as the render, without the $type overlaps and the '
+            'loop seam', () async {
+          final result = await VideoEditorMergeService.mergeClips(
+            clips: [
+              blended('a', type, const Duration(milliseconds: 250)),
+              blended('b', type, const Duration(milliseconds: 250)),
+            ],
+            renderId: 'merge-1',
+          );
+
+          expect(result!.duration, equals(const Duration(milliseconds: 375)));
+        });
+      }
+
+      test('stays uncapped past the export limit', () async {
+        final result = await VideoEditorMergeService.mergeClips(
+          clips: [
+            blended(
+              'a',
+              ClipTransitionType.dissolve,
+              const Duration(seconds: 4),
+            ),
+            blended(
+              'b',
+              ClipTransitionType.dissolve,
+              const Duration(seconds: 4),
+            ),
+          ],
+          renderId: 'merge-1',
+        );
+
+        expect(result!.duration, equals(const Duration(milliseconds: 7800)));
+      });
     });
 
     test('marks the merged clip when one input has flashing effects baked '
