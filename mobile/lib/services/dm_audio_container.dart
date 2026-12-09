@@ -21,7 +21,7 @@ enum DmAudioContainer {
   /// Opus in Ogg. Repacked before it is played.
   oggOpus('ogg'),
 
-  /// A RIFF WAVE file.
+  /// A RIFF WAVE file with a supported WAV codec.
   wav('wav');
 
   const DmAudioContainer(this.fileExtension);
@@ -43,9 +43,8 @@ enum DmAudioContainer {
 /// longest in use is a few dozen bytes.
 const int _wavFormatLimit = 1024;
 
-/// A RIFF WAVE file with a format chunk no longer than a format is and an
-/// audio data chunk after it. A chunk on the way that claims to reach past
-/// the file leaves no data chunk to find.
+/// A RIFF WAVE file with a supported format chunk and an audio data chunk
+/// after it. A WAV container can also transport codecs such as MP3.
 bool _isWav(Uint8List bytes) {
   if (!_hasAscii(bytes, 0, 'RIFF') || !_hasAscii(bytes, 8, 'WAVE')) {
     return false;
@@ -59,13 +58,37 @@ bool _isWav(Uint8List bytes) {
     // will follow, so what this chunk claims is not held against it.
     if (_hasAscii(bytes, at, 'data')) return hasFormat;
     if (_hasAscii(bytes, at, 'fmt ')) {
-      if (size < 16 || size > _wavFormatLimit) return false;
+      final body = at + 8;
+      if (hasFormat ||
+          size < 16 ||
+          size > _wavFormatLimit ||
+          size > bytes.length - body ||
+          !_isSupportedWavCodec(data, body, size)) {
+        return false;
+      }
       hasFormat = true;
     }
     // A chunk of odd length is followed by a byte of padding.
     at += 8 + size + size % 2;
   }
   return false;
+}
+
+bool _isSupportedWavCodec(ByteData data, int start, int size) {
+  var format = data.getUint16(start, Endian.little);
+  if (format == 0xfffe) {
+    // WAVE_FORMAT_EXTENSIBLE stores the codec in the SubFormat GUID.
+    if (size < 40 ||
+        data.getUint16(start + 16, Endian.little) < 22 ||
+        data.getUint32(start + 28) != 0x00001000 ||
+        data.getUint32(start + 32) != 0x800000aa ||
+        data.getUint32(start + 36) != 0x00389b71) {
+      return false;
+    }
+    format = data.getUint32(start + 24, Endian.little);
+  }
+  // PCM, IEEE float, A-law, mu-law, and IMA ADPCM, as in Media3's WAV reader.
+  return const {1, 3, 6, 7, 0x11}.contains(format);
 }
 
 /// An Ogg file opens with a page whose 27-byte header and segment table are

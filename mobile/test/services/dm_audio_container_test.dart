@@ -77,12 +77,15 @@ List<int> _aacMovie({
 
 /// A WAV file of a format chunk of [formatLength] bytes and four bytes of
 /// audio.
-Uint8List _wavWithFormatOf(int formatLength) => _bytes([
+Uint8List _wavWithFormatOf(
+  int formatLength, {
+  List<int> format = const [1, 0],
+}) => _bytes([
   'RIFF',
   [0, 0, 0, 0],
   'WAVEfmt ',
   [formatLength & 0xFF, formatLength >> 8, 0, 0],
-  List.filled(formatLength, 0),
+  Uint8List(formatLength)..setRange(0, format.length, format),
   'data',
   [4, 0, 0, 0],
   [1, 2, 3, 4],
@@ -441,6 +444,27 @@ void main() {
       });
 
       group('of a WAV file', () {
+        test('refuses MPEG Layer III inside a WAV file', () {
+          final mp3 = _wavWithFormatOf(30, format: [0x55, 0]);
+
+          expect(DmAudioContainer.detect(mp3), isNull);
+        });
+
+        test('recognizes PCM with the WAVE_FORMAT_EXTENSIBLE header', () {
+          final pcm = _wavWithFormatOf(
+            40,
+            format: [
+              0xfe, 0xff, // WAVE_FORMAT_EXTENSIBLE.
+              ...List.filled(14, 0),
+              22, 0, // Extension bytes.
+              ...List.filled(6, 0),
+              1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xaa, 0, 0x38, 0x9b, 0x71,
+            ],
+          );
+
+          expect(DmAudioContainer.detect(pcm), equals(DmAudioContainer.wav));
+        });
+
         final wav = _fixture('voice.wav');
 
         test('takes a format chunk as long as a format is', () {
