@@ -153,6 +153,33 @@ void main() {
       });
     });
 
+    test('adds flashing lights to a draft saved by backing out of the '
+        'editor', () {
+      // Backing out stores the history alone: the parameters are written on
+      // Next.
+      final backedOut = DivineVideoDraft.create(
+        clips: const [],
+        title: '',
+        description: '',
+        hashtags: const {},
+        selectedApproach: 'native',
+        editorStateHistory: {
+          'position': 0,
+          'history': [
+            {
+              'meta': {
+                VideoEditorConstants.effectsStateHistoryKey: [
+                  const VideoEffect.strobe().toMap(),
+                ],
+              },
+            },
+          ],
+        },
+      );
+
+      expect(backedOut.requiredContentWarnings, {ContentLabel.flashingLights});
+    });
+
     test('requires nothing for a draft without editor parameters', () {
       final plain = DivineVideoDraft.create(
         clips: const [],
