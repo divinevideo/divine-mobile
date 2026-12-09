@@ -31,3 +31,9 @@ The harness needs Linux, g++, pkg-config, GTK 3 development headers, Python 3,
 Xvfb and dbus-run-session. It does not start Dart, read the user's keyring or
 contact an account service. The ordinary desktop release build separately
 compiles the runner with Flutter and the real plugins.
+
+Xvfb startup waits for its complete `-displayfd` pipe notification. A monotonic
+30-second deadline bounds a server that never becomes ready, and an early exit
+reports the server's output before cleanup. The harness checks delayed startup
+with a real X server, a fatal startup error and the deadline path before running
+the six launch assertions. It does not retry or admit an unready display.
