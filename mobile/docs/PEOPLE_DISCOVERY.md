@@ -82,9 +82,14 @@ Policy version 2 requires:
    remain unready. Accounts eligible for legacy preference import remain unready
    until that seed has durably completed; failed imports cannot authorize previews.
    Subsequent device projection failures do not invalidate committed account state.
-   Unreadable owned legacy category choices retain their private local source
-   across account changes and restart. Projection and migration markers cannot
-   clear them. Valid committed replacements recover only the unknown categories;
+   Every meaningful owned legacy seed retains its private local source before
+   seeding, including readable content choices and ordinary settings. Failed
+   seeds retain that source through identity cleanup, account changes and restart;
+   only durable recovery retires it. Unreadable category choices also remain
+   unknown. While content import is pending, independent committed settings still
+   project; missing journal defaults cannot erase unimported device choices.
+   Content projection and migration markers cannot clear the retained source.
+   Valid committed replacements recover only the unknown categories;
    an unreadable document requires explicit choices or resets for every category.
    The older adult-preference migration also preserves unreadable category
    policy before account binding, rather than replacing it with migrated defaults.
@@ -92,7 +97,13 @@ Policy version 2 requires:
    an unreadable recognized representation keeps that category unknown. Valid old
    adult choices fill known-missing categories in either hydration order. Durable
    explicit recovery retires the older producer before projecting reset defaults.
-   The shared live request uses no creation-time floor and `limit: 0`:
+   Preview certification belongs to actual `previewChanges` listeners. The first
+   listener acquires coverage and the last releases it; avatar-only rows create
+   no preview consumer. With no preview demand, ordinary moderation retains its
+   receipt-bounded recent replay filter and no client aggregate result limit, matching
+   the regular feed's initial history-to-tail and reconnect catch-up behavior.
+   Preview demand switches to a fresh request epoch. That active-preview request
+   uses no creation-time floor and `limit: 0`:
    [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md#communication-between-clients-and-relays)
    requires relays to skip stored rows and keep newly received matching events
    flowing regardless of their creation time. Every required relay therefore
@@ -100,7 +111,8 @@ Policy version 2 requires:
    that same live request's EOSE. Even an empty/finish live-only EOSE cannot
    certify missing history. Any `auth`-restricted history page ends incomplete,
    even with events: it can withhold newer rows that an older cursor cannot recover.
-   Settled requests start one immediate bounded history cohort; real failures
+   While previews are active, settled requests start one immediate bounded
+   history cohort; real failures
    retain the existing bounded retry schedule. The latter keeps the
    request active, covering new arrivals while history fills a capped stored
    replay; it does not rebuild and repeat the same capped window. History starts
@@ -108,23 +120,33 @@ Policy version 2 requires:
    must be applied first. Failed or incomplete history cannot certify the gap.
    Socket/request revisions, required relay changes, CLOSED, rejected authentication,
    socket replacement and unanswered requests invalidate coverage; an old EOSE
-   cannot certify a resent request. The shared live mirror has no aggregate
-   500-event cap on newly received labels, so existing feed warnings are retained as well as preview labels.
+   cannot certify a resent request. Within the selected request profile, the
+   shared mirror has no aggregate 500-event cap on matching newly received labels.
+   An auth-restricted history stays incomplete for preview certification while
+   separate live admission still retains new ordinary feed warnings, including
+   through a healthy second relay. Restricted refreshes augment known warnings.
    History paging keeps every returned warning and uses per-relay network cursors;
    crossing a nonempty same-second boundary requires a valid per-relay NIP-67
    `finish`. Requested limits and NIP-11 `max_limit` are upper bounds: a short
    plain EOSE cannot prove that bucket complete, even for a singleton;
    earlier page sizes do not prove a later effective cap is unchanged. Such
-   ambiguous history retains known warnings and keeps previews closed. Reconnects
-   retain the live-only query shape and request a new bounded history cohort;
-   they do not replay an unbounded stored window. Receipt-bounded watermarks
-   only prune event-id deduplication state. They never exclude a newly received
-   backdated warning; older duplicate warnings are coalesced by value.
+   ambiguous history retains known warnings and keeps previews closed. While
+   preview demand is active, reconnects retain the live-only shape and start a
+   new bounded history cohort; receipt watermarks then only prune deduplication
+   state and cannot exclude newly received backdated warnings. Without preview
+   demand, the ordinary recent-replay filter uses its receipt watermark and may
+   exclude older backdated events, as on the regular feed before this feature.
+   Older duplicate warnings are coalesced by value in either mode.
    Timestamp-bucket gaps, ignored cursors and failed saved-filter reads keep media
    hidden. A new serving relay requires a complete history walk for its cohort.
-   Replay expires after two minutes even during silence and starts coalesced
-   history recovery with cancellable retries bounded from two seconds to one
-   minute. Its deadline requests recovery once per unchanged live-request epoch;
+   While previews are active, replay expires after two minutes even during
+   silence and starts coalesced history recovery with cancellable retries bounded
+   from two seconds to one minute. Closing the final listener retires that
+   proof and its retry cohort. An already-issued query may settle under its
+   existing bounds; no subsequent author or page is requested for the released
+   cohort. Reacquiring demand requires a new request/proof epoch. Healthy ordinary
+   EOSE or admitted live traffic resets reconnect backoff independently of preview
+   completeness. A preview deadline requests recovery once per unchanged epoch;
    healthy in-flight reads and completed author proofs remain valid while the
    cohort finishes. Each history walk retains its own page/time limits, and failed
    reads use the retry queue. Every rebuilt tail uses a fresh subscription identity.
