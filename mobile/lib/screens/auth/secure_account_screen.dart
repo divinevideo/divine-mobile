@@ -244,7 +244,7 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
             verifier: verifier,
             email: email,
             ownerPublicKeyHex: ownerPublicKeyHex,
-            isCurrentActivation: isCurrentActivation,
+            isCurrentActivation: () => mounted && isCurrentActivation(),
           );
       if (!mounted || !isCurrentActivation() || pending?.attemptId == null) {
         return;

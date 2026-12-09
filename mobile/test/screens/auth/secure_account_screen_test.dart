@@ -882,6 +882,130 @@ void main() {
       );
 
       testWidgets(
+        'disposing during staging preserves another tab pending verification',
+        (tester) async {
+          const closingAttempt = 'pending_verification_record_closing_form';
+          final records = <String, String>{};
+          final staged = Completer<void>();
+          final release = Completer<void>();
+          addTearDown(() {
+            if (!release.isCompleted) release.complete();
+          });
+          final storage = _MockSecureStorage();
+          when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+            (call) async => records[call.namedArguments[#key]! as String],
+          );
+          when(() => storage.delete(key: any(named: 'key')))
+              .thenAnswer((call) async {
+                records.remove(call.namedArguments[#key]! as String);
+              });
+          when(
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
+            ),
+          ).thenAnswer((call) async {
+            final key = call.namedArguments[#key]! as String;
+            final value = call.namedArguments[#value]! as String;
+            if (key == closingAttempt) {
+              staged.complete();
+              await release.future;
+            }
+            records[key] = value;
+          });
+          final preferences = await SharedPreferences.getInstance();
+          final closingForm = PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: PendingVerificationStorageQueue(),
+            newRecordKey: () => closingAttempt,
+          );
+          final otherTab = PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: PendingVerificationStorageQueue(),
+          );
+          final router = await pumpConflict(
+            tester,
+            pendingVerification: closingForm,
+            registrationResponse: Future.value((
+              HeadlessRegisterResult(
+                success: true,
+                pubkey: automaticOwnerPublicKeyHex,
+                verificationRequired: true,
+                deviceCode: 'closing-form-device',
+                email: 'existing@example.com',
+              ),
+              'closing-form-verifier',
+            )),
+          );
+          addTearDown(router.dispose);
+          expect(staged.isCompleted, isTrue);
+          router.go('/support-center');
+          await tester.pumpAndSettle();
+          expect(find.byType(SecureAccountScreen), findsNothing);
+          expect(
+            mockAuthService.committedAccountActivationReceipt!.isCurrent,
+            isTrue,
+          );
+          final successor = (await otherTab.save(
+            deviceCode: 'newer-tab-device',
+            verifier: 'newer-tab-verifier',
+            email: 'newer@example.com',
+            ownerPublicKeyHex: automaticOwnerPublicKeyHex,
+          ))!;
+          release.complete();
+          await tester.pumpAndSettle();
+
+          expect((await otherTab.load())?.attemptId, successor.attemptId);
+          expect(
+            (await otherTab.loadAttempt(successor.attemptId!))?.deviceCode,
+            'newer-tab-device',
+          );
+          expect(records[successor.attemptId], contains('newer-tab-verifier'));
+          expect(await closingForm.loadAttempt(closingAttempt), isNull);
+          expect(records, isNot(contains(closingAttempt)));
+        },
+      );
+
+      testWidgets(
+        'a disposed form still learns a current server key conflict',
+        (
+          tester,
+        ) async {
+          final response = Completer<(HeadlessRegisterResult, String)>();
+          final router = await pumpConflict(
+            tester,
+            useRealStore: true,
+            registrationResponse: response.future,
+          );
+          addTearDown(router.dispose);
+          final container = ProviderScope.containerOf(
+            tester.element(find.byType(SecureAccountScreen)),
+          );
+          final conflictStore = container.read(
+            registeredKeyConflictStoreProvider,
+          );
+          router.go('/support-center');
+          await tester.pumpAndSettle();
+          expect(find.byType(SecureAccountScreen), findsNothing);
+          expect(
+            mockAuthService.committedAccountActivationReceipt!.isCurrent,
+            isTrue,
+          );
+          response.complete((
+            HeadlessRegisterResult.error(
+              'Already registered',
+              code: 'CONFLICT',
+            ),
+            'fixture-verifier',
+          ));
+          await tester.pumpAndSettle();
+          expect(conflictStore.current?.pubkeyHex, automaticOwnerPublicKeyHex);
+        },
+      );
+
+      testWidgets(
         'email reuse offers recovery without recording a key conflict',
         (
           tester,
