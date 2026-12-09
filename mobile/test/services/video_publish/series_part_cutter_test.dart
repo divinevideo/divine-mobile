@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:c2pa_flutter/c2pa.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +9,8 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/services/c2pa_signing_service.dart';
+import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:path/path.dart' as path;
@@ -93,7 +98,7 @@ void main() {
           expect(part.proofManifestJson, '{"videoHash":"part"}');
           final (provenClip, sources, history) = proven.single;
           expect(provenClip, same(part.clip));
-          expect(sources, same(series.clips));
+          expect(sources, [same(series.finalRenderedClip)]);
           expect(history, series.editorStateHistory);
         },
       );
@@ -121,6 +126,65 @@ void main() {
         );
       });
 
+      for (final renderAttested in [false, true]) {
+        test('keeps the composed render provenance when attested=$renderAttested', () async {
+          const proofHash =
+              'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+          final proofDir = Directory('${outputDirectory.path}/$proofHash')
+            ..createSync();
+          File('${proofDir.path}/$proofHash.asc')
+              .writeAsStringSync('signature');
+          const channel = MethodChannel('org.openvine/proofmode');
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                channel,
+                (call) async => switch (call.method) {
+                  'isAvailable' => true,
+                  'generateProof' => proofHash,
+                  'getProofDir' =>
+                    (call.arguments as Map)['proofHash'] == proofHash
+                        ? proofDir.path
+                        : null,
+                  _ => null,
+                },
+              );
+          addTearDown(
+            () => TestDefaultBinaryMessengerBinding
+                .instance
+                .defaultBinaryMessenger
+                .setMockMethodCallHandler(channel, null),
+          );
+          final signer = _RenderManifestSigner(renderAttested: renderAttested);
+          NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
+              signer;
+          addTearDown(
+            () =>
+                NativeProofModeService.c2paSigningServiceFactoryOverride = null,
+          );
+          final cutter = SeriesPartCutter(
+            render: (outputPath, _) async =>
+                File(outputPath).writeAsBytesSync([1, 2, 3]),
+            outputDirectory: () async => outputDirectory,
+          );
+          final part = await cutter.cut(
+            _seriesDraft(),
+            _window,
+            'publish_1_part2',
+          );
+          expect(signer.sources.map((source) => source.path), [
+            '/tmp/render.mp4',
+          ]);
+          // Camera clips are attested, but the composition includes an unproven
+          // canvas ingredient. A cut must not bypass the render's refusal.
+          final proof = jsonDecode(part.proofManifestJson!) as Map;
+          expect(proof['unattestedSources'] ?? false, !renderAttested);
+          expect(
+            proof['c2paManifestId'],
+            renderAttested ? 'urn:c2pa:camera' : null,
+          );
+        });
+      }
+
       test('refuses a series draft that has no render', () async {
         final cutter = SeriesPartCutter(
           render: (_, _) async => fail('cut without a render'),
@@ -134,4 +198,34 @@ void main() {
       });
     });
   });
+}
+
+class _RenderManifestSigner extends C2paSigningService {
+  _RenderManifestSigner({required this.renderAttested});
+
+  final bool renderAttested;
+  List<C2paEditSource> sources = [];
+
+  @override
+  Future<C2paSigningResult> signEditInPlace({
+    required String outputPath,
+    required List<C2paEditSource> sources,
+    List<String> actions = const [C2paEditActions.edited],
+    creatorBindingAssertion,
+  }) async {
+    this.sources = sources;
+    final hasUnattestedRender =
+        !renderAttested &&
+        sources.any((source) => source.path == '/tmp/render.mp4');
+    return C2paSigningResult(
+      signedFilePath: outputPath,
+      success: !hasUnattestedRender,
+      failureReason: hasUnattestedRender
+          ? C2paSigningFailureReason.sourceUnattested
+          : null,
+      manifest: hasUnattestedRender
+          ? null
+          : const ManifestStoreInfo(activeManifest: 'urn:c2pa:camera'),
+    );
+  }
 }
