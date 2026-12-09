@@ -31,9 +31,8 @@ class ConversationsDao extends DatabaseAccessor<AppDatabase>
   static String _previewContent(String row) =>
       _previewContentWith(row, (kind) => kind.token);
 
-  /// [_previewContent] as builds before the token wrote it, to match a
-  /// preview stored then. Those previews are never rewritten, so this is
-  /// kept for good.
+  /// The preview older builds stored. A retained preview can still carry
+  /// this text if the message was unavailable during backfill.
   static String _earlierPreviewContent(String row) =>
       _previewContentWith(row, (kind) => kind.earlierText);
 

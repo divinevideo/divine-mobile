@@ -2190,36 +2190,42 @@ void main() {
         },
       );
 
-      test('converts file messages to their preview token', () async {
-        await dao.upsertConversation(
-          id: 'conv_1',
-          participantPubkeys: '["$userA","$userB"]',
-          isGroup: false,
-          createdAt: 1700000000,
-          ownerPubkey: userA,
-        );
-        await database.directMessagesDao.insertMessage(
-          id: 'msg_file',
-          conversationId: 'conv_1',
-          senderPubkey: userB,
-          content: 'https://cdn.example.com/video.mp4',
-          createdAt: 1700000002,
-          giftWrapId: 'gw_file',
-          messageKind: EventKind.fileMessage,
-          fileType: 'video/mp4',
-          ownerPubkey: userA,
-        );
+      test(
+        'upgrades a legacy preview when the file message is present',
+        () async {
+          await dao.upsertConversation(
+            id: 'conv_1',
+            participantPubkeys: '["$userA","$userB"]',
+            isGroup: false,
+            createdAt: 1700000000,
+            lastMessageContent: 'Sent a video',
+            lastMessageTimestamp: 1700000002,
+            lastMessageSenderPubkey: userB,
+            ownerPubkey: userA,
+          );
+          await database.directMessagesDao.insertMessage(
+            id: 'msg_file',
+            conversationId: 'conv_1',
+            senderPubkey: userB,
+            content: 'https://cdn.example.com/video.mp4',
+            createdAt: 1700000002,
+            giftWrapId: 'gw_file',
+            messageKind: EventKind.fileMessage,
+            fileType: 'video/mp4',
+            ownerPubkey: userA,
+          );
 
-        final updated = await dao.backfillLatestMessagePreviews(
-          ownerPubkey: userA,
-        );
+          final updated = await dao.backfillLatestMessagePreviews(
+            ownerPubkey: userA,
+          );
 
-        expect(updated, equals(1));
-        final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
-        expect(conv!.lastMessageContent, equals(DmFilePreview.video.token));
-        expect(conv.lastMessageTimestamp, equals(1700000002));
-        expect(conv.lastMessageSenderPubkey, equals(userB));
-      });
+          expect(updated, equals(1));
+          final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
+          expect(conv!.lastMessageContent, equals(DmFilePreview.video.token));
+          expect(conv.lastMessageTimestamp, equals(1700000002));
+          expect(conv.lastMessageSenderPubkey, equals(userB));
+        },
+      );
 
       test(
         'clears stale preview when no non-deleted messages remain',

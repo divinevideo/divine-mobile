@@ -53,23 +53,10 @@ void main() {
         expect(tokens, hasLength(DmFilePreview.values.length));
       });
 
-      test('reads the English text earlier builds stored', () {
-        expect(
-          DmFilePreview.fromStoredPreview('Sent a file'),
-          equals(DmFilePreview.file),
-        );
-        expect(
-          DmFilePreview.fromStoredPreview('Sent a photo'),
-          equals(DmFilePreview.photo),
-        );
-        expect(
-          DmFilePreview.fromStoredPreview('Sent a video'),
-          equals(DmFilePreview.video),
-        );
-        expect(
-          DmFilePreview.fromStoredPreview('Sent an audio message'),
-          equals(DmFilePreview.audio),
-        );
+      test('preserves text that matches a legacy English file preview', () {
+        for (final kind in DmFilePreview.values) {
+          expect(DmFilePreview.fromStoredPreview(kind.earlierText), isNull);
+        }
       });
 
       test("is null for a message's own text", () {

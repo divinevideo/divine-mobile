@@ -24,11 +24,8 @@ enum DmFilePreview {
   /// What the stored preview holds for this kind of file.
   final String token;
 
-  /// The English text builds before the token stored in its place. A preview
-  /// stored then stays until its conversation's preview is next rebuilt.
-  ///
-  /// Kept for good, not until a migration: nothing rewrites those stored
-  /// previews, so a conversation with no newer message still holds one.
+  /// The English text stored before previews had tokens. The database uses
+  /// it when matching a retained preview to a message from older builds.
   final String earlierText;
 
   /// The preview of a file whose MIME type is [mimeType].
@@ -40,11 +37,12 @@ enum DmFilePreview {
     return file;
   }
 
-  /// The kind of file [storedPreview] stands for, or null when it is a
-  /// message's own text.
+  /// The kind of file named by the token in [storedPreview]. Legacy English
+  /// previews are kept as text until the database can confirm their message
+  /// kind and replace them with a token.
   static DmFilePreview? fromStoredPreview(String storedPreview) {
     for (final kind in values) {
-      if (storedPreview == kind.token || storedPreview == kind.earlierText) {
+      if (storedPreview == kind.token) {
         return kind;
       }
     }

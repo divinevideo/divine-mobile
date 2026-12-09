@@ -312,24 +312,18 @@ void main() {
               findsNothing,
             );
           });
-
-          testWidgets(
-            'writes the ${kind.name} preview an earlier build stored in '
-            'the app language',
-            (tester) async {
-              await pumpTile(tester, kind.earlierText);
-
-              expect(
-                find.textContaining(words, findRichText: true),
-                findsOneWidget,
-              );
-              expect(
-                find.textContaining(kind.earlierText, findRichText: true),
-                findsNothing,
-              );
-            },
-          );
         }
+
+        testWidgets('shows literal text that matches an old file preview', (
+          tester,
+        ) async {
+          await pumpTile(tester, 'Sent a photo');
+
+          expect(
+            find.textContaining('Sent a photo', findRichText: true),
+            findsOne,
+          );
+        });
 
         testWidgets("leaves a message's own words as they are", (
           tester,
