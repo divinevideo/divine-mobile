@@ -298,7 +298,7 @@ void main() {
 
     test(
       'falls back to general classics and tutorials when starter load fails '
-      'or times out, and retries later',
+      'or times out, and retries at the next opening',
       () async {
         var attempts = 0;
         final tutorials = [_video(901, author: 2000)];
@@ -329,7 +329,11 @@ void main() {
           _id(901),
         ]);
 
-        // Failure was not cached; a later fresh load retries and succeeds.
+        final continued = await mixer.decorate(_page([6, 7]), first.videos);
+        expect(continued.videos, [_video(6), _video(7)]);
+        expect(attempts, 1);
+
+        // A fresh opening retries without interrupting the fallback run.
         final second = await mixer.decorate(_page([6, 7]));
         expect(second.videos.map((v) => v.id), [_id(501), _id(6), _id(7)]);
         expect(attempts, 2);
@@ -348,6 +352,29 @@ void main() {
           async.elapse(const Duration(seconds: 4));
           expect(result?.videos.map((v) => v.id), [_id(1), _id(2)]);
         });
+      },
+    );
+
+    test(
+      'uses the latest playback prefix to finish only a leading starter run',
+      () async {
+        final starters = [_video(501), _video(502)];
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async => starters,
+          isWatched: (_) => false,
+        );
+
+        final compose = await mixer.prepare(_page([3, 4]), [starters.first]);
+        expect(compose([starters.first]).videos, [
+          starters.last,
+          _video(3),
+          _video(4),
+        ]);
+        expect(compose([starters.first, _video(1)]).videos, [
+          _video(3),
+          _video(4),
+        ]);
       },
     );
 

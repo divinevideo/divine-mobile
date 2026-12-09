@@ -13,7 +13,7 @@ import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 /// then delegates tutorial spacing for the non-starter classics that follow.
 ///
 /// A successful list read is reused for the mixer's lifetime. A failed or slow
-/// read falls back to general Classics and can be retried on the next page.
+/// read falls back to general Classics and can be retried at a fresh opening.
 /// The starter list is shuffled per viewer/session without altering upstream
 /// pagination metadata.
 class StarterClassicsFeedMixer {
@@ -49,6 +49,7 @@ class StarterClassicsFeedMixer {
   List<VideoEvent> _shuffledOrder = const [];
   final Set<String> _starterKeys = {};
   Future<List<VideoEvent>>? _inFlightLoad;
+  bool _starterReadFailed = false;
 
   /// Whether [video] belongs to the loaded curated starter Classics list.
   bool isStarterClassic(VideoEvent video) =>
@@ -107,14 +108,17 @@ class StarterClassicsFeedMixer {
       final seen = <String>{
         for (final video in latestPreceding) video.feedDedupKey,
       };
-      final freshStarters = _filterVideos(starters)
-          .where(
-            (video) =>
-                video.videoUrl != null &&
-                !_isWatched(video) &&
-                seen.add(video.feedDedupKey),
-          )
-          .toList();
+      // A resumed general queue has already moved past the starter run.
+      final freshStarters = latestPreceding.every(isStarterClassic)
+          ? _filterVideos(starters)
+                .where(
+                  (video) =>
+                      video.videoUrl != null &&
+                      !_isWatched(video) &&
+                      seen.add(video.feedDedupKey),
+                )
+                .toList()
+          : const <VideoEvent>[];
 
       final precedingForTutorials = freshStarters.isEmpty
           ? latestPreceding
@@ -148,6 +152,8 @@ class StarterClassicsFeedMixer {
     final inFlight = _inFlightLoad;
     if (inFlight != null) return inFlight;
 
+    if (_starterReadFailed && !reshuffle) return Future.value(const []);
+
     final load = _fetchAndCacheStarters();
     _inFlightLoad = load;
     return load.whenComplete(() {
@@ -164,11 +170,13 @@ class StarterClassicsFeedMixer {
           if (seenKeys.add(video.feedDedupKey)) video,
       ];
       _loadedStarters = List.unmodifiable(deduped);
+      _starterReadFailed = false;
       _starterKeys
         ..clear()
         ..addAll(seenKeys);
       return _shuffledOrder = List<VideoEvent>.of(deduped)..shuffle(_random);
     } on Object catch (error, stackTrace) {
+      _starterReadFailed = true;
       Log.warning(
         'Could not load starter Classics; keeping Classics',
         name: 'StarterClassicsFeedMixer',
