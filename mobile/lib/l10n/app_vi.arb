@@ -3066,6 +3066,15 @@
   "inboxFilePreviewPhoto": "Đã gửi một ảnh",
   "inboxFilePreviewVideo": "Đã gửi một video",
   "inboxFilePreviewAudio": "Đã gửi một tin nhắn âm thanh",
+  "inboxVoiceMessageLabel": "Tin nhắn thoại",
+  "inboxVoiceMessagePlay": "Phát tin nhắn thoại",
+  "inboxVoiceMessagePause": "Tạm dừng tin nhắn thoại",
+  "inboxVoiceMessageLoading": "Đang tải tin nhắn thoại",
+  "inboxVoiceMessagePosition": "Vị trí trong tin nhắn thoại",
+  "inboxVoiceMessagePositionValue": "{position} trên {duration}",
+  "inboxVoiceMessageFailed": "Không tải được tin nhắn thoại này. Nhấn phát để thử lại.",
+  "inboxVoiceMessageGone": "Tin nhắn thoại này không còn khả dụng.",
+  "inboxVoiceMessageUnplayable": "Không thể phát tin nhắn thoại này ở đây.",
   "inboxConversationCollabInvitePreview": "Lời mời cộng tác",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

@@ -6772,6 +6772,38 @@ class AppLocalizationsIt extends AppLocalizations {
   String get inboxFilePreviewAudio => 'Ha inviato un messaggio audio';
 
   @override
+  String get inboxVoiceMessageLabel => 'Messaggio vocale';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Riproduci messaggio vocale';
+
+  @override
+  String get inboxVoiceMessagePause => 'Metti in pausa il messaggio vocale';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Caricamento del messaggio vocale';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Posizione nel messaggio vocale';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position di $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Impossibile caricare questo messaggio vocale. Tocca riproduci per riprovare.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Questo messaggio vocale non è più disponibile.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Questo messaggio vocale non può essere riprodotto qui.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invito a collaborare';
 
   @override

@@ -6335,6 +6335,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inboxFilePreviewAudio => '音声メッセージを送信しました';
 
   @override
+  String get inboxVoiceMessageLabel => '音声メッセージ';
+
+  @override
+  String get inboxVoiceMessagePlay => '音声メッセージを再生';
+
+  @override
+  String get inboxVoiceMessagePause => '音声メッセージを一時停止';
+
+  @override
+  String get inboxVoiceMessageLoading => '音声メッセージを読み込み中';
+
+  @override
+  String get inboxVoiceMessagePosition => '音声メッセージの再生位置';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      '音声メッセージを読み込めませんでした。再生をタップしてもう一度お試しください。';
+
+  @override
+  String get inboxVoiceMessageGone => 'この音声メッセージはもう利用できません。';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'この音声メッセージはここでは再生できません。';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'コラボ招待';
 
   @override

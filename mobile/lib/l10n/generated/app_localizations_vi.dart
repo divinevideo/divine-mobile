@@ -6648,6 +6648,37 @@ class AppLocalizationsVi extends AppLocalizations {
   String get inboxFilePreviewAudio => 'Đã gửi một tin nhắn âm thanh';
 
   @override
+  String get inboxVoiceMessageLabel => 'Tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Phát tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePause => 'Tạm dừng tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Đang tải tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Vị trí trong tin nhắn thoại';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position trên $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Không tải được tin nhắn thoại này. Nhấn phát để thử lại.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Tin nhắn thoại này không còn khả dụng.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Không thể phát tin nhắn thoại này ở đây.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Lời mời cộng tác';
 
   @override

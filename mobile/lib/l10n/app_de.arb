@@ -2206,6 +2206,15 @@
   "inboxFilePreviewPhoto": "Hat ein Foto gesendet",
   "inboxFilePreviewVideo": "Hat ein Video gesendet",
   "inboxFilePreviewAudio": "Hat eine Audionachricht gesendet",
+  "inboxVoiceMessageLabel": "Sprachnachricht",
+  "inboxVoiceMessagePlay": "Sprachnachricht abspielen",
+  "inboxVoiceMessagePause": "Sprachnachricht pausieren",
+  "inboxVoiceMessageLoading": "Sprachnachricht wird geladen",
+  "inboxVoiceMessagePosition": "Position in der Sprachnachricht",
+  "inboxVoiceMessagePositionValue": "{position} von {duration}",
+  "inboxVoiceMessageFailed": "Die Sprachnachricht konnte nicht geladen werden. Tippe auf Abspielen, um es erneut zu versuchen.",
+  "inboxVoiceMessageGone": "Diese Sprachnachricht ist nicht mehr verfügbar.",
+  "inboxVoiceMessageUnplayable": "Diese Sprachnachricht kann hier nicht abgespielt werden.",
   "inboxConversationCollabInvitePreview": "Einladung zur Zusammenarbeit",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

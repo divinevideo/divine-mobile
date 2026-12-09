@@ -6862,6 +6862,38 @@ class AppLocalizationsRo extends AppLocalizations {
   String get inboxFilePreviewAudio => 'A trimis un mesaj audio';
 
   @override
+  String get inboxVoiceMessageLabel => 'Mesaj vocal';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Redă mesajul vocal';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pune mesajul vocal pe pauză';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Se încarcă mesajul vocal';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Poziția în mesajul vocal';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position din $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Mesajul vocal nu s-a putut încărca. Atinge redarea ca să încerci din nou.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Acest mesaj vocal nu mai este disponibil.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Acest mesaj vocal nu poate fi redat aici.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invitație de colaborare';
 
   @override

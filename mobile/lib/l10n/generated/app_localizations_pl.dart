@@ -6866,6 +6866,38 @@ class AppLocalizationsPl extends AppLocalizations {
   String get inboxFilePreviewAudio => 'Wysłano wiadomość audio';
 
   @override
+  String get inboxVoiceMessageLabel => 'Wiadomość głosowa';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Odtwórz wiadomość głosową';
+
+  @override
+  String get inboxVoiceMessagePause => 'Wstrzymaj wiadomość głosową';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Wczytywanie wiadomości głosowej';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Pozycja w wiadomości głosowej';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position z $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Nie udało się wczytać tej wiadomości głosowej. Stuknij odtwarzanie, aby spróbować ponownie.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Ta wiadomość głosowa nie jest już dostępna.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Tej wiadomości głosowej nie można tu odtworzyć.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Zaproszenie do współpracy';
 

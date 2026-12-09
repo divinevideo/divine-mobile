@@ -6721,6 +6721,38 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inboxFilePreviewAudio => 'Heeft een audiobericht gestuurd';
 
   @override
+  String get inboxVoiceMessageLabel => 'Spraakbericht';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Spraakbericht afspelen';
+
+  @override
+  String get inboxVoiceMessagePause => 'Spraakbericht pauzeren';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Spraakbericht wordt geladen';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Positie in het spraakbericht';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position van $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Dit spraakbericht kon niet worden geladen. Tik op afspelen om het opnieuw te proberen.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Dit spraakbericht is niet meer beschikbaar.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Dit spraakbericht kan hier niet worden afgespeeld.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Uitnodiging om samen te werken';
 

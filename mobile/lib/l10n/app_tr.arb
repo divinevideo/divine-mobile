@@ -2203,6 +2203,15 @@
   "inboxFilePreviewPhoto": "Bir fotoğraf gönderdi",
   "inboxFilePreviewVideo": "Bir video gönderdi",
   "inboxFilePreviewAudio": "Bir sesli mesaj gönderdi",
+  "inboxVoiceMessageLabel": "Sesli mesaj",
+  "inboxVoiceMessagePlay": "Sesli mesajı oynat",
+  "inboxVoiceMessagePause": "Sesli mesajı duraklat",
+  "inboxVoiceMessageLoading": "Sesli mesaj yükleniyor",
+  "inboxVoiceMessagePosition": "Sesli mesajdaki konum",
+  "inboxVoiceMessagePositionValue": "{position} / {duration}",
+  "inboxVoiceMessageFailed": "Bu sesli mesaj yüklenemedi. Tekrar denemek için oynata dokun.",
+  "inboxVoiceMessageGone": "Bu sesli mesaj artık kullanılamıyor.",
+  "inboxVoiceMessageUnplayable": "Bu sesli mesaj burada oynatılamıyor.",
   "inboxConversationCollabInvitePreview": "İşbirliği daveti",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

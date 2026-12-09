@@ -6612,6 +6612,37 @@ class AppLocalizationsId extends AppLocalizations {
   String get inboxFilePreviewAudio => 'Mengirim pesan audio';
 
   @override
+  String get inboxVoiceMessageLabel => 'Pesan suara';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Putar pesan suara';
+
+  @override
+  String get inboxVoiceMessagePause => 'Jeda pesan suara';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Memuat pesan suara';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Posisi dalam pesan suara';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position dari $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Pesan suara ini gagal dimuat. Ketuk putar untuk mencoba lagi.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Pesan suara ini sudah tidak tersedia.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Pesan suara ini tidak bisa diputar di sini.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Undangan kolaborasi';
 
   @override

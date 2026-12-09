@@ -3066,6 +3066,15 @@
   "inboxFilePreviewPhoto": "发送了一张照片",
   "inboxFilePreviewVideo": "发送了一个视频",
   "inboxFilePreviewAudio": "发送了一条音频消息",
+  "inboxVoiceMessageLabel": "语音消息",
+  "inboxVoiceMessagePlay": "播放语音消息",
+  "inboxVoiceMessagePause": "暂停语音消息",
+  "inboxVoiceMessageLoading": "正在加载语音消息",
+  "inboxVoiceMessagePosition": "语音消息播放位置",
+  "inboxVoiceMessagePositionValue": "{position} / {duration}",
+  "inboxVoiceMessageFailed": "无法加载这条语音消息。点按播放重试。",
+  "inboxVoiceMessageGone": "这条语音消息已不可用。",
+  "inboxVoiceMessageUnplayable": "这条语音消息无法在此播放。",
   "inboxConversationCollabInvitePreview": "合作邀请",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

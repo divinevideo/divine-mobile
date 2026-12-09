@@ -3066,6 +3066,15 @@
   "inboxFilePreviewPhoto": "Menghantar foto",
   "inboxFilePreviewVideo": "Menghantar video",
   "inboxFilePreviewAudio": "Menghantar mesej audio",
+  "inboxVoiceMessageLabel": "Mesej suara",
+  "inboxVoiceMessagePlay": "Mainkan mesej suara",
+  "inboxVoiceMessagePause": "Jeda mesej suara",
+  "inboxVoiceMessageLoading": "Memuatkan mesej suara",
+  "inboxVoiceMessagePosition": "Kedudukan dalam mesej suara",
+  "inboxVoiceMessagePositionValue": "{position} daripada {duration}",
+  "inboxVoiceMessageFailed": "Mesej suara ini tidak dapat dimuatkan. Ketik main untuk cuba semula.",
+  "inboxVoiceMessageGone": "Mesej suara ini tidak lagi tersedia.",
+  "inboxVoiceMessageUnplayable": "Mesej suara ini tidak boleh dimainkan di sini.",
   "inboxConversationCollabInvitePreview": "Jemputan kolaborator",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

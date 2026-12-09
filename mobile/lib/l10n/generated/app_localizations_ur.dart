@@ -6697,6 +6697,36 @@ class AppLocalizationsUr extends AppLocalizations {
   String get inboxFilePreviewAudio => 'ایک آڈیو پیغام بھیجا';
 
   @override
+  String get inboxVoiceMessageLabel => 'صوتی پیغام';
+
+  @override
+  String get inboxVoiceMessagePlay => 'صوتی پیغام چلائیں';
+
+  @override
+  String get inboxVoiceMessagePause => 'صوتی پیغام روکیں';
+
+  @override
+  String get inboxVoiceMessageLoading => 'صوتی پیغام لوڈ ہو رہا ہے';
+
+  @override
+  String get inboxVoiceMessagePosition => 'صوتی پیغام میں مقام';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$duration میں سے $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'یہ صوتی پیغام لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے چلائیں پر ٹیپ کریں۔';
+
+  @override
+  String get inboxVoiceMessageGone => 'یہ صوتی پیغام اب دستیاب نہیں ہے۔';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'یہ صوتی پیغام یہاں نہیں چل سکتا۔';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'شریک کار دعوت';
 
   @override

@@ -11267,6 +11267,60 @@ abstract class AppLocalizations {
   /// **'Sent an audio message'**
   String get inboxFilePreviewAudio;
 
+  /// Caption on a voice message bubble in a direct-message conversation, shown before it is played when its length is not known. Also names the bubble for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice message'**
+  String get inboxVoiceMessageLabel;
+
+  /// Screen-reader label of the button that plays a voice message in a conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Play voice message'**
+  String get inboxVoiceMessagePlay;
+
+  /// Screen-reader label of the button that pauses the voice message that is playing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause voice message'**
+  String get inboxVoiceMessagePause;
+
+  /// Screen-reader label shown in place of the play button while a voice message downloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading voice message'**
+  String get inboxVoiceMessageLoading;
+
+  /// Screen-reader label of the bar that shows, and moves, the playback position within a voice message.
+  ///
+  /// In en, this message translates to:
+  /// **'Position in voice message'**
+  String get inboxVoiceMessagePosition;
+
+  /// What a screen reader announces as the playback position of a voice message: how far it has played, then its whole length, each as minutes and seconds such as 0:05.
+  ///
+  /// In en, this message translates to:
+  /// **'{position} of {duration}'**
+  String inboxVoiceMessagePositionValue(String position, String duration);
+
+  /// Shown under a voice message that could not be downloaded this time. The play button stays, and tapping it tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this voice message. Tap play to try again.'**
+  String get inboxVoiceMessageFailed;
+
+  /// Shown under a voice message whose sender deleted it, or that was removed with its conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice message is no longer available.'**
+  String get inboxVoiceMessageGone;
+
+  /// Shown under a voice message that failed its checks or is in an audio format this device cannot play. Trying again would not help.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice message can\'t be played here.'**
+  String get inboxVoiceMessageUnplayable;
+
   /// Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine.
   ///
   /// In en, this message translates to:

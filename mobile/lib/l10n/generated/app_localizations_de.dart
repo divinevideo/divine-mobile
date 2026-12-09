@@ -6778,6 +6778,38 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inboxFilePreviewAudio => 'Hat eine Audionachricht gesendet';
 
   @override
+  String get inboxVoiceMessageLabel => 'Sprachnachricht';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Sprachnachricht abspielen';
+
+  @override
+  String get inboxVoiceMessagePause => 'Sprachnachricht pausieren';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Sprachnachricht wird geladen';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position in der Sprachnachricht';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position von $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Die Sprachnachricht konnte nicht geladen werden. Tippe auf Abspielen, um es erneut zu versuchen.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Diese Sprachnachricht ist nicht mehr verfügbar.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Diese Sprachnachricht kann hier nicht abgespielt werden.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Einladung zur Zusammenarbeit';
 

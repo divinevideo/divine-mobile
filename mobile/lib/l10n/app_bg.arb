@@ -2404,6 +2404,15 @@
   "inboxFilePreviewPhoto": "Изпрати снимка",
   "inboxFilePreviewVideo": "Изпрати видео",
   "inboxFilePreviewAudio": "Изпрати аудиосъобщение",
+  "inboxVoiceMessageLabel": "Гласово съобщение",
+  "inboxVoiceMessagePlay": "Пусни гласовото съобщение",
+  "inboxVoiceMessagePause": "Спри гласовото съобщение на пауза",
+  "inboxVoiceMessageLoading": "Гласовото съобщение се зарежда",
+  "inboxVoiceMessagePosition": "Позиция в гласовото съобщение",
+  "inboxVoiceMessagePositionValue": "{position} от {duration}",
+  "inboxVoiceMessageFailed": "Гласовото съобщение не се зареди. Докосни пускане, за да опиташ пак.",
+  "inboxVoiceMessageGone": "Това гласово съобщение вече не е налично.",
+  "inboxVoiceMessageUnplayable": "Това гласово съобщение не може да се пусне тук.",
   "inboxConversationCollabInvitePreview": "Покана за сътрудник",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

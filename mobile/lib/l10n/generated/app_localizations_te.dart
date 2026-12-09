@@ -6887,6 +6887,37 @@ class AppLocalizationsTe extends AppLocalizations {
   String get inboxFilePreviewAudio => 'ఆడియో సందేశాన్ని పంపారు';
 
   @override
+  String get inboxVoiceMessageLabel => 'వాయిస్ సందేశం';
+
+  @override
+  String get inboxVoiceMessagePlay => 'వాయిస్ సందేశాన్ని ప్లే చేయండి';
+
+  @override
+  String get inboxVoiceMessagePause => 'వాయిస్ సందేశాన్ని పాజ్ చేయండి';
+
+  @override
+  String get inboxVoiceMessageLoading => 'వాయిస్ సందేశం లోడ్ అవుతోంది';
+
+  @override
+  String get inboxVoiceMessagePosition => 'వాయిస్ సందేశంలో స్థానం';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$durationలో $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'ఈ వాయిస్ సందేశాన్ని లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించడానికి ప్లే నొక్కండి.';
+
+  @override
+  String get inboxVoiceMessageGone => 'ఈ వాయిస్ సందేశం ఇక అందుబాటులో లేదు.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'ఈ వాయిస్ సందేశాన్ని ఇక్కడ ప్లే చేయలేరు.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'సహకారి ఆహ్వానం';
 
   @override

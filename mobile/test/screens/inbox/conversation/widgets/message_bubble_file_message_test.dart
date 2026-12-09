@@ -1,11 +1,15 @@
-// ABOUTME: Reproduction for #11816 at the widget layer: what a message bubble
-// ABOUTME: shows for an encrypted file message (kind 15) that is not a video.
+// ABOUTME: Tests for what a message bubble shows for an encrypted file
+// ABOUTME: message (kind 15): a card for its type, never the ciphertext URL.
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/message_bubble.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
 
 import '../../../../helpers/test_provider_overrides.dart';
 
@@ -23,74 +27,93 @@ DmFileMetadata _metadata(String fileType) => DmFileMetadata(
   fileHash: 'ef' * 32,
 );
 
-/// A received kind-15 bubble: its body on the wire is the ciphertext URL.
-Widget _bubble({DmFileMetadata? fileMetadata}) => testMaterialApp(
-  mockVideoEventService: VisibleTestVideoEventService(),
-  home: Scaffold(
-    body: MessageBubble(
-      message: _fileUrl,
-      timestamp: '2:30 PM',
-      isSent: false,
-      fileMetadata: fileMetadata,
-    ),
-  ),
-);
-
 void main() {
   group(MessageBubble, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    late int toggles;
+    late int likes;
+
+    setUp(() {
+      toggles = 0;
+      likes = 0;
+    });
+
+    /// A kind-15 bubble: its body on the wire is the ciphertext URL.
+    Widget bubble(
+      String fileType, {
+      bool isSent = false,
+      DmDeliveryStatus deliveryStatus = DmDeliveryStatus.delivered,
+    }) => testMaterialApp(
+      mockVideoEventService: VisibleTestVideoEventService(),
+      home: Scaffold(
+        body: MessageBubble(
+          message: _fileUrl,
+          timestamp: '2:30 PM',
+          isSent: isSent,
+          deliveryStatus: deliveryStatus,
+          fileMetadata: _metadata(fileType),
+          onDoubleTap: () => likes++,
+          onToggleVoiceMessage: () => toggles++,
+        ),
+      ),
+    );
+
+    final url = find.textContaining(_fileHost, findRichText: true);
+
     group('renders', () {
-      testWidgets('no ciphertext URL for a voice message', (tester) async {
-        await tester.pumpWidget(
-          _bubble(fileMetadata: _metadata('audio/mpeg')),
-        );
+      // The label a sender gives its audio varies: 0xchat calls AAC audio/mp3.
+      for (final fileType in ['audio/mpeg', 'audio/mp3', 'audio/webm']) {
+        testWidgets('a voice message card, and no ciphertext URL, for a '
+            '$fileType file', (tester) async {
+          await tester.pumpWidget(bubble(fileType));
+          await tester.pump();
+
+          expect(find.byType(VoiceMessageCard), findsOne);
+          expect(url, findsNothing);
+        });
+      }
+
+      testWidgets('a video card, not a voice message card, for a video '
+          'file', (tester) async {
+        await tester.pumpWidget(bubble('video/mp4'));
         await tester.pump();
 
-        expect(
-          find.textContaining(_fileHost, findRichText: true),
-          findsNothing,
-        );
+        expect(find.byType(EncryptedVideoCard), findsOne);
+        expect(find.byType(VoiceMessageCard), findsNothing);
+        expect(url, findsNothing);
       });
     });
 
-    // What main does today, and the one field that decides it. This describes
-    // the fault, so it goes when the fix lands.
-    group('today, on main', () {
-      testWidgets('shows the ciphertext URL unless the file type is a video', (
-        tester,
-      ) async {
-        final url = find.textContaining(_fileHost, findRichText: true);
-
-        await tester.pumpWidget(
-          _bubble(fileMetadata: _metadata('audio/mpeg')),
-        );
+    group('interactions', () {
+      testWidgets('tapping play on a voice message plays it at once, with '
+          'no wait for a second tap', (tester) async {
+        await tester.pumpWidget(bubble('audio/mpeg'));
         await tester.pump();
-        expect(url, findsOneWidget);
-        expect(find.byType(EncryptedVideoCard), findsNothing);
 
-        await tester.pumpWidget(
-          _bubble(fileMetadata: _metadata('video/mp4')),
-        );
-        await tester.pump();
-        expect(url, findsNothing);
-        expect(find.byType(EncryptedVideoCard), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(l10n.inboxVoiceMessagePlay));
 
-        await tester.pumpWidget(
-          _bubble(fileMetadata: _metadata('audio/mpeg')),
-        );
-        await tester.pump();
-        expect(url, findsOneWidget);
-        expect(find.byType(EncryptedVideoCard), findsNothing);
+        expect(toggles, equals(1));
+        expect(likes, equals(0));
       });
 
-      testWidgets('shows the ciphertext URL when the file details were '
-          'dropped', (tester) async {
-        await tester.pumpWidget(_bubble());
+      testWidgets('a voice message whose own send failed is not played from '
+          'its card', (tester) async {
+        await tester.pumpWidget(
+          bubble(
+            'audio/mpeg',
+            isSent: true,
+            deliveryStatus: DmDeliveryStatus.failed,
+          ),
+        );
         await tester.pump();
 
-        expect(
-          find.textContaining(_fileHost, findRichText: true),
-          findsOneWidget,
+        await tester.tap(
+          find.bySemanticsLabel(l10n.inboxVoiceMessagePlay),
+          warnIfMissed: false,
         );
+        await tester.pump(kDoubleTapTimeout);
+
+        expect(toggles, equals(0));
       });
     });
   });
