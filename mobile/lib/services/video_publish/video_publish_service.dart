@@ -36,6 +36,7 @@ import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/draft_sticker_regions.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
+import 'package:openvine/services/video_publish/legacy_draft_render_recovery.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/published_room_notification.dart';
@@ -222,10 +223,27 @@ class VideoPublishService {
         );
         return const PublishError(PublishErrorKind.generic);
       }
-      return _seriesParts.publish(draft, (part) {
-        _backgroundUploadId = null; // Each part uploads a file of its own.
-        return publishVideo(draft: part);
-      });
+      if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
+        return const PublishError(PublishErrorKind.accountChanged);
+      }
+      try {
+        _backgroundUploadId = null;
+        final rendered = await recoverLegacyDraftRender(
+          draft,
+          currentPubkey: () => authService.currentPublicKeyHex,
+          render: rerenderDraft,
+        );
+        if (rendered == null) {
+          return const PublishError(.accountChanged);
+        }
+        return await _seriesParts.publish(rendered, (part) {
+          _backgroundUploadId = null; // Each part uploads a file of its own.
+          return publishVideo(draft: part);
+        });
+      } catch (error) {
+        // Keep the durable part/membership checkpoint intact on render failure.
+        return _publishErrorFor(error);
+      }
     }
     final timeline = PublishTimeline(
       draft.id,
@@ -291,31 +309,15 @@ class VideoPublishService {
       if (draft.finalRenderVersion !=
           DivineVideoDraft.currentFinalRenderVersion) {
         _backgroundUploadId = null;
-        final render = rerenderDraft;
-        if (render == null) {
-          throw StateError(
-            'A legacy draft requires a fresh render before upload',
-          );
+        final rendered = await recoverLegacyDraftRender(
+          draft,
+          currentPubkey: () => authService.currentPublicKeyHex,
+          render: rerenderDraft,
+        );
+        if (rendered == null) {
+          return const PublishError(.accountChanged);
         }
-        // Rendering can outlive an account switch. Neither a successful
-        // render nor its error handler may save/upload under the new account.
-        final renderPubkey = authService.currentPublicKeyHex;
-        try {
-          draft = await render(draft);
-        } catch (_) {
-          if (authService.currentPublicKeyHex != renderPubkey) {
-            return const PublishError(PublishErrorKind.accountChanged);
-          }
-          rethrow;
-        }
-        if (authService.currentPublicKeyHex != renderPubkey) {
-          return const PublishError(PublishErrorKind.accountChanged);
-        }
-        if (draft.finalRenderedClip == null || draft.hasStaleFinalRender) {
-          throw StateError(
-            'Draft re-render did not produce a current final render',
-          );
-        }
+        draft = rendered;
       }
 
       // The editor offers a protected minor neither a question nor an RSVP

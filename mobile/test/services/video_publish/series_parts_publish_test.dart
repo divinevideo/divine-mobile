@@ -234,6 +234,83 @@ void main() {
         video: _video('part'),
       );
 
+      for (final parametersPresent in [false, true]) {
+        test(
+          'rebases canonical history captions with parameters=$parametersPresent',
+          () {
+            final meta = {
+              'unrelated': 'canonical',
+              VideoEditorConstants.captionsStateHistoryKey: track.toJson(),
+            };
+            final history = {
+              'position': 1,
+              'references': {'preserved': 'credit reference'},
+              'history': [
+                {
+                  'layers': ['previous'],
+                  'meta': {'undo': true},
+                },
+                {
+                  'layers': ['credit layer'],
+                  'meta': meta,
+                },
+              ],
+            };
+            final source = _seriesDraft().copyWith(
+              editorStateHistory: history,
+              editorEditingParameters: parametersPresent
+                  ? {
+                      'meta': {'stale': true},
+                    }
+                  : {},
+            );
+            final part = seriesPartDraft(
+              source,
+              index: 1,
+              window: _windows[1],
+              video: _video('part'),
+            );
+            final captions = draftCaptionTrack(part)!;
+            expect(captions.cues.map((cue) => (cue.id, cue.start, cue.end)), [
+              ('crossing', Duration.zero, const Duration(seconds: 1)),
+              (
+                'second',
+                const Duration(seconds: 1),
+                const Duration(seconds: 2),
+              ),
+            ]);
+            expect(captions.copyWith(cues: track.cues), track);
+            expect(
+              captions.cues.first.words.last.end,
+              const Duration(seconds: 1),
+            );
+            expect(
+              part.editorStateHistory['references'],
+              history['references'],
+            );
+            final entries = part.editorStateHistory['history'] as List;
+            expect(entries.first, (history['history']! as List).first);
+            expect((entries.last as Map)['layers'], ['credit layer']);
+            expect(
+              ((entries.last as Map)['meta'] as Map)['unrelated'],
+              'canonical',
+            );
+            expect(source.editorStateHistory, history);
+            expect(draftCaptionTrack(source), track);
+            final empty = seriesPartDraft(
+              source,
+              index: 2,
+              window: const VideoSeriesPartWindow(
+                start: Duration(seconds: 14),
+                end: Duration(seconds: 18),
+              ),
+              video: _video('empty'),
+            );
+            expect(draftCaptionTrack(empty), isNull);
+          },
+        );
+      }
+
       test('keeps only intersecting cues and rebases their word times', () {
         final part = partWithCaptions(1, _windows[1]);
         final captions = draftCaptionTrack(part)!;
@@ -326,6 +403,46 @@ void main() {
         );
 
     group('publish', () {
+      test(
+        'aggregates later warnings while keeping the first success address',
+        () async {
+          const firstWarning = CollaboratorInviteWarning(
+            collaboratorPubkey: 'first',
+            creatorPubkey: 'creator',
+            videoAddress: 'first-video',
+          );
+          const laterWarning = CollaboratorInviteWarning(
+            collaboratorPubkey: 'later',
+            creatorPubkey: 'creator',
+            videoAddress: 'later-video',
+          );
+          var count = 0;
+          final result = await publisher().publish(
+            _seriesDraft(),
+            (_) async => ++count == 1
+                ? const PublishSuccess(
+                    stableId: 'first',
+                    eventId: 'first-event',
+                    signedEventBody: 'first-body',
+                    inviteWarnings: [firstWarning],
+                  )
+                : PublishSuccess(
+                    stableId: 'later-$count',
+                    audioReuseDegraded: count == 3,
+                    inviteWarnings: count == 2 ? [laterWarning] : [],
+                  ),
+          );
+          final success = result as PublishSuccess;
+          expect(
+            (success.stableId, success.eventId, success.signedEventBody),
+            ('first', 'first-event', 'first-body'),
+          );
+          expect(success.inviteWarnings, [firstWarning, laterWarning]);
+          expect(success.audioReuseDegraded, isTrue);
+          expect(success.seriesEpisodeNotAdded, isNull);
+        },
+      );
+
       test('publishes every part in order, each in its own video', () async {
         final published = <DivineVideoDraft>[];
 
