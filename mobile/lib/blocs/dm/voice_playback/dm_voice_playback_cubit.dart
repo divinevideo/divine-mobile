@@ -321,6 +321,7 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
     if (!state.isLoaded) return;
     await _guarded(() async {
       await _player?.pause();
+      if (!_isLatest(attempt) || !state.isLoaded) return;
       await _player?.seek(Duration.zero);
     });
     if (_isLatest(attempt) && state.isLoaded) {

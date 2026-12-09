@@ -31,6 +31,9 @@ class _FakePlayer implements LocalAudioPlayer {
   /// What pausing throws, if anything.
   Object? pauseError;
 
+  /// Holds the native pause acknowledgment after the player reports paused.
+  Completer<void>? pauseGate;
+
   /// Holds every stop until it completes, when set.
   Completer<void>? stopGate;
 
@@ -80,6 +83,7 @@ class _FakePlayer implements LocalAudioPlayer {
     final error = pauseError;
     if (error != null) throw error;
     playing.add(false);
+    await pauseGate?.future;
   }
 
   @override
@@ -566,6 +570,22 @@ void main() {
           containsAllInOrder(['pause', 'seek ${Duration.zero}']),
         );
       });
+
+      test(
+        'does not rewind a different message after pausing at the end',
+        () async {
+          await cubit.toggle(first);
+          final paused = player.pauseGate = Completer<void>();
+          player.completions.add(null);
+          await cubit.toggle(second);
+
+          paused.complete();
+          await pumpEventQueue();
+
+          expect(cubit.state.messageId, equals(second.id));
+          expect(player.calls, isNot(contains('seek ${Duration.zero}')));
+        },
+      );
 
       test('shows a failure while the message plays as failed, and plays '
           'its kept audio again on the next tap', () async {
