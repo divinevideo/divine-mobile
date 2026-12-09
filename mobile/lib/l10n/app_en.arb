@@ -7700,7 +7700,7 @@
   },
   "videoEditorEffectStrobe": "Strobe",
   "@videoEditorEffectStrobe": {
-    "description": "Name of a video effect: the picture flashes white twice a second, like a strobe light."
+    "description": "Name of a video effect: the picture flashes white, like a strobe light, as often as its tempo is set, up to eight times a second."
   },
   "videoEditorEffectNegativeFlash": "Negative Flash",
   "@videoEditorEffectNegativeFlash": {

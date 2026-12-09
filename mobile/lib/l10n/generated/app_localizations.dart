@@ -16653,7 +16653,7 @@ abstract class AppLocalizations {
   /// **'Old Film'**
   String get videoEditorEffectOldFilm;
 
-  /// Name of a video effect: the picture flashes white twice a second, like a strobe light.
+  /// Name of a video effect: the picture flashes white, like a strobe light, as often as its tempo is set, up to eight times a second.
   ///
   /// In en, this message translates to:
   /// **'Strobe'**
