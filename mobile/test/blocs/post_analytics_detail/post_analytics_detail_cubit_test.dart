@@ -596,6 +596,41 @@ void main() {
 
     group('retry', () {
       blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
+        'keeps a warm post and its Stop control if a reload fails',
+        setUp: () {
+          stubActivity(postedAt: _postedAt, running: true);
+          when(() => repository.fetchCreatorAnalytics(_owner)).thenThrow(
+            const CreatorAnalyticsLoadException(
+              CreatorAnalyticsFailureKind.connectionIssue,
+            ),
+          );
+        },
+        build: () => buildCubit(
+          coordinate: null,
+          initialPerformance: VideoPerformance.fromVideo(_video(views: 3)),
+        ),
+        act: (cubit) async {
+          await cubit.load();
+          await cubit.retry();
+        },
+        expect: () => [
+          for (final status in [
+            PostAnalyticsDetailStatus.ready,
+            PostAnalyticsDetailStatus.loading,
+            PostAnalyticsDetailStatus.couldNotLoad,
+          ])
+            _state(
+              status: status,
+              videoId: _videoId,
+              counts: const PostCounts(views: 3),
+              postedAt: _postedAt,
+              liveActivityRunning: isTrue,
+            ).having((s) => s.coordinate, 'coordinate', _coordinate),
+        ],
+        errors: () => [isA<CreatorAnalyticsLoadException>()],
+      );
+
+      blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
         'reloads after a failure',
         setUp: () {
           stubActivity(postedAt: _postedAt);
@@ -627,6 +662,84 @@ void main() {
     });
 
     group('stop', () {
+      for (final error in <Object>[
+        const CreatorAnalyticsLoadException(
+          CreatorAnalyticsFailureKind.connectionIssue,
+        ),
+        StateError('analytics unavailable'),
+      ]) {
+        blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
+          'can stop a cold activity when analytics throws ${error.runtimeType}',
+          setUp: () {
+            stubActivity(postedAt: _postedAt, running: true);
+            when(
+              () => repository.fetchCreatorAnalytics(_owner),
+            ).thenThrow(error);
+            when(
+              () => liveActivity.stopForPost(_coordinate),
+            ).thenAnswer((_) async {});
+          },
+          build: buildCubit,
+          act: (cubit) async {
+            await cubit.load();
+            expect(cubit.state.coordinate, _coordinate);
+            await cubit.stop();
+          },
+          expect: () => [
+            _state(
+              status: PostAnalyticsDetailStatus.couldNotLoad,
+              liveActivityRunning: isTrue,
+              postedAt: _postedAt,
+            ),
+            _state(
+              status: PostAnalyticsDetailStatus.couldNotLoad,
+              liveActivityRunning: isFalse,
+              postedAt: _postedAt,
+            ),
+          ],
+          errors: () => [isA<Exception>()],
+          verify: (_) {
+            verify(() => liveActivity.stopForPost(_coordinate)).called(1);
+          },
+        );
+      }
+
+      for (final coordinate in <String?>[
+        '34236:$_otherOwner:$_dTag',
+        null,
+      ]) {
+        blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
+          'does not discover or stop an unowned or absent cold address '
+          '($coordinate) when analytics fails',
+          setUp: () {
+            stubActivity(postedAt: _postedAt, running: true);
+            when(() => repository.fetchCreatorAnalytics(_owner)).thenThrow(
+              const CreatorAnalyticsLoadException(
+                CreatorAnalyticsFailureKind.connectionIssue,
+              ),
+            );
+          },
+          build: () => buildCubit(coordinate: coordinate),
+          act: (cubit) async {
+            await cubit.load();
+            await cubit.stop();
+          },
+          expect: () => [
+            _state(
+              status: PostAnalyticsDetailStatus.couldNotLoad,
+              liveActivityRunning: isFalse,
+              postedAt: isNull,
+            ),
+          ],
+          errors: () => [isA<CreatorAnalyticsLoadException>()],
+          verify: (_) {
+            verifyNever(() => liveActivity.isRunningFor(any()));
+            verifyNever(() => liveActivity.postedAtFor(any()));
+            verifyNever(() => liveActivity.stopForPost(any()));
+          },
+        );
+      }
+
       blocTest<PostAnalyticsDetailCubit, PostAnalyticsDetailState>(
         'ends the activity for the post and hides itself',
         setUp: () {

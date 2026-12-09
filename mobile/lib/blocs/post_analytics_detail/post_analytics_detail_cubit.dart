@@ -138,8 +138,10 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
       snapshot = await _repository.fetchCreatorAnalytics(owner);
     } on CreatorAnalyticsLoadException catch (error, stackTrace) {
       addError(error, stackTrace);
-      emitIfOpen(
-        state.copyWith(status: PostAnalyticsDetailStatus.couldNotLoad),
+      await _resolve(
+        state.performance,
+        hasEngagementData: state.performance?.hasEngagementData ?? false,
+        status: PostAnalyticsDetailStatus.couldNotLoad,
       );
       return;
     } catch (error, stackTrace) {
@@ -147,8 +149,10 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
         Reportable(error, context: 'PostAnalyticsDetailCubit._fetch'),
         stackTrace,
       );
-      emitIfOpen(
-        state.copyWith(status: PostAnalyticsDetailStatus.couldNotLoad),
+      await _resolve(
+        state.performance,
+        hasEngagementData: state.performance?.hasEngagementData ?? false,
+        status: PostAnalyticsDetailStatus.couldNotLoad,
       );
       return;
     }
@@ -194,9 +198,12 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
     return AId.fromString(coordinate)?.pubkey == owner;
   }
 
+  // The route's local activity remains available when remote stats fail.
+  // Keep that failure status while resolving the owner's Stop control.
   Future<void> _resolve(
     VideoPerformance? performance, {
     required bool hasEngagementData,
+    PostAnalyticsDetailStatus? status,
   }) async {
     final video = performance?.video;
     final coordinate = _routeCoordinate ?? _coordinateOf(video);
@@ -216,7 +223,7 @@ class PostAnalyticsDetailCubit extends Cubit<PostAnalyticsDetailState>
       postedAt: postedAt,
       running: running,
       now: now,
-    );
+    ).copyWith(status: status);
     final emitted = emitIfOpen(next);
     if (emitted &&
         postedAt != null &&

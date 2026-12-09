@@ -1043,6 +1043,63 @@ void main() {
   });
 
   group(PostAnalyticsDetailScreen, () {
+    testWidgets('cold fetch failure keeps Stop usable for the local activity', (
+      tester,
+    ) async {
+      final auth = _MockAuthService();
+      final repository = _MockCreatorAnalyticsRepository();
+      final liveActivity = _MockPostLiveActivityRepository();
+      final owner = 'a' * 64;
+      final coordinate = '34236:$owner:post-d-tag';
+      final postedAt = DateTime.now().subtract(const Duration(minutes: 3));
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      when(() => auth.currentPublicKeyHex).thenReturn(owner);
+      when(() => repository.fetchCreatorAnalytics(owner)).thenThrow(
+        const CreatorAnalyticsLoadException(
+          CreatorAnalyticsFailureKind.connectionIssue,
+        ),
+      );
+      when(
+        () => liveActivity.postedAtFor(coordinate),
+      ).thenAnswer((_) async => postedAt);
+      when(
+        () => liveActivity.isRunningFor(coordinate),
+      ).thenAnswer((_) async => true);
+      when(
+        () => liveActivity.stopForPost(coordinate),
+      ).thenAnswer((_) async {});
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authServiceProvider.overrideWithValue(auth),
+            creatorAnalyticsRepositoryProvider.overrideWithValue(repository),
+            postLiveActivityRepositoryProvider.overrideWithValue(liveActivity),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: VineTheme.theme,
+            home: PostAnalyticsDetailScreen(
+              videoId: 'b' * 64,
+              coordinate: coordinate,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.analyticsUnableToLoad), findsOneWidget);
+      expect(find.text(l10n.analyticsStopLiveActivity), findsOneWidget);
+      await tester.tap(find.text(l10n.analyticsStopLiveActivity));
+      await tester.pumpAndSettle();
+
+      verify(() => liveActivity.stopForPost(coordinate)).called(1);
+      expect(find.text(l10n.analyticsUnableToLoad), findsOneWidget);
+      expect(find.text(l10n.analyticsStopLiveActivity), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('draws a warm post on the first frame, before the Live '
         'Activity answers', (tester) async {
       final liveActivity = _MockPostLiveActivityRepository();
