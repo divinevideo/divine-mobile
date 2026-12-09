@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:models/models.dart' show AudioEvent, soundCreditLine;
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart'
     show yearInReviewHighlightLimit;
+import 'package:openvine/utils/string_utils.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Best-effort metadata for uncredited event references. The existing sound
@@ -97,6 +98,8 @@ class YearInReviewSoundCreditsRepository {
   /// An empty label clears the field rather than keeping the original.
   static String? _label(String? value) {
     if (value == null) return null;
-    return value.replaceAll(_unsafeCharacters, ' ').trim();
+    final label = value.replaceAll(_unsafeCharacters, ' ').trim();
+    // Ignore invisible-only labels without removing meaningful script/emoji joiners.
+    return StringUtils.removeBlankLines(label).isEmpty ? '' : label;
   }
 }
