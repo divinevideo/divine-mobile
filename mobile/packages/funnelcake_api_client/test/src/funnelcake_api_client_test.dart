@@ -5715,37 +5715,47 @@ void main() {
         });
       });
 
-      test('rejects invalid limits and blank identifiers', () {
-        for (final limit in [
-          0,
-          FunnelcakeApiClient.maxListItemDetailsLimit + 1,
-        ]) {
+      test(
+        'rejects invalid limits and coordinates before requesting',
+        () async {
+          for (final limit in [
+            0,
+            FunnelcakeApiClient.maxListItemDetailsLimit + 1,
+          ]) {
+            expect(
+              () => client.getListItemDetails(
+                pubkey: testPubkey,
+                dTag: 'starter',
+                limit: limit,
+              ),
+              throwsArgumentError,
+            );
+          }
           expect(
-            () => client.getListItemDetails(
-              pubkey: testPubkey,
-              dTag: 'starter',
-              limit: limit,
-            ),
-            throwsArgumentError,
+            () => client.getListItemDetails(pubkey: ' ', dTag: 'starter'),
+            throwsA(isA<FunnelcakeException>()),
           );
-        }
-        expect(
-          () => client.getListItemDetails(pubkey: ' ', dTag: 'starter'),
-          throwsA(isA<FunnelcakeException>()),
-        );
-        expect(
-          () => client.getListItemDetails(pubkey: testPubkey, dTag: ' '),
-          throwsA(isA<FunnelcakeException>()),
-        );
-        expect(
-          () => client.getListItemDetails(pubkey: testPubkey, dTag: '.'),
-          throwsA(isA<FunnelcakeException>()),
-        );
-        expect(
-          () => client.getListItemDetails(pubkey: testPubkey, dTag: '..'),
-          throwsA(isA<FunnelcakeException>()),
-        );
-      });
+          await expectLater(
+            client.getListItemDetails(pubkey: 'invalid', dTag: 'starter'),
+            throwsA(isA<FunnelcakeException>()),
+          );
+          expect(
+            () => client.getListItemDetails(pubkey: testPubkey, dTag: ' '),
+            throwsA(isA<FunnelcakeException>()),
+          );
+          expect(
+            () => client.getListItemDetails(pubkey: testPubkey, dTag: '.'),
+            throwsA(isA<FunnelcakeException>()),
+          );
+          expect(
+            () => client.getListItemDetails(pubkey: testPubkey, dTag: '..'),
+            throwsA(isA<FunnelcakeException>()),
+          );
+          verifyNever(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          );
+        },
+      );
 
       test('throws FunnelcakeException on malformed 200 envelope', () {
         answer('{"data": "not-a-list"}');

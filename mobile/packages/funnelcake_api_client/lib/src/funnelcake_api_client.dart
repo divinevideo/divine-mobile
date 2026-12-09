@@ -3150,7 +3150,8 @@ class FunnelcakeApiClient {
   /// - [ArgumentError] if [limit] is not between 1 and
   ///   [maxListItemDetailsLimit].
   /// - [FunnelcakeNotConfiguredException] if the API is not configured.
-  /// - [FunnelcakeException] if [pubkey] or [dTag] is blank, or parsing fails.
+  /// - [FunnelcakeException] if the list coordinates are invalid or parsing
+  ///   fails.
   /// - [FunnelcakeNotFoundException] if the list does not exist or is hidden.
   /// - [FunnelcakeApiException] if the request fails with another HTTP error.
   /// - [FunnelcakeTimeoutException] if the request times out.
@@ -3173,12 +3174,12 @@ class FunnelcakeApiClient {
     }
 
     final normalizedPubkey = pubkey.trim().toLowerCase();
-    if (normalizedPubkey.isEmpty ||
+    if (!NostrHexUtils.isValidPubkey(normalizedPubkey) ||
         dTag.trim().isEmpty ||
         dTag == '.' ||
         dTag == '..') {
       throw const FunnelcakeException(
-        'List pubkey and d-tag must be non-empty valid path segments',
+        'List coordinates require a hex pubkey and a valid d-tag',
       );
     }
 
