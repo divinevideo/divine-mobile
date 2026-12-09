@@ -140,6 +140,53 @@ void main() {
       },
     );
 
+    group('account blocklist recovery state', () {
+      for (final action in [
+        'delete',
+        'sign-out-delete',
+        'switch',
+        'sign-out',
+      ]) {
+        test('$action scopes blocklist recovery state to its owner', () async {
+          final owner = testPubkeyFromSeed(401);
+          final other = testPubkeyFromSeed(402);
+          final bases = [
+            'blocked_users_list',
+            'muted_users_list',
+            'pending_blocks',
+            'pending_unblocks',
+            'blocklist_sync_state',
+            'block_list_migrated_to_mute_list',
+            'block_list_retired',
+          ];
+          for (final base in bases) {
+            await prefs.setString('$base.$owner', 'owner-state');
+            await prefs.setString('$base.$other', 'other-state');
+          }
+          if (action == 'delete') {
+            await service.deleteAccountData(
+              owner,
+              userNpub: NostrKeyUtils.encodePubKey(owner),
+              preserveActiveSession: true,
+            );
+          } else {
+            await service.clearUserSpecificData(
+              userPubkey: owner,
+              deleteUserData: action == 'sign-out-delete',
+              isIdentityChange: action == 'switch',
+            );
+          }
+          for (final base in bases) {
+            expect(
+              prefs.containsKey('$base.$owner'),
+              action == 'switch' || action == 'sign-out',
+            );
+            expect(prefs.getString('$base.$other'), 'other-state');
+          }
+        });
+      }
+    });
+
     group('series start nudges', () {
       test('account removal clears only its own remembered nudges', () async {
         final removed = testPubkeyFromSeed(301);

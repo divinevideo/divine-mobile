@@ -29,6 +29,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/screen_load_recorder.dart';
 
+import '../../../helpers/stub_blocklist_mute_subscription.dart';
+
 class _MockDmRepository extends Mock implements DmRepository {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
@@ -453,6 +455,7 @@ void main() {
           final muteEvents = StreamController<Event>();
           addTearDown(muteEvents.close);
           final client = _MockNostrClient();
+          stubBlocklistMuteSubscription(client);
           when(
             () => client.subscribe(any()),
           ).thenAnswer((_) => muteEvents.stream);

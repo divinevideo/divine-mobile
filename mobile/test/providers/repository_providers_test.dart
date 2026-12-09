@@ -27,6 +27,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/client_utils/keys.dart' show getPublicKey;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/nip02/contact_list.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/environment_config.dart';
@@ -57,6 +58,9 @@ import 'package:video_responses_repository/video_responses_repository.dart'
 
 import '../helpers/committed_list_account.dart';
 import '../helpers/curated_list_publish_stubs.dart';
+
+import '../helpers/stub_blocklist_mute_subscription.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockMyFollowersDao extends Mock implements MyFollowersDao {}
 
@@ -133,6 +137,7 @@ void main() {
       addTearDown(blocklistRepository.dispose);
       final client = _MockNostrClient();
       when(() => client.publicKey).thenReturn(owner);
+      stubBlocklistMuteSubscription(client);
       when(
         () => client.subscribe(any()),
       ).thenAnswer((_) => const Stream<Event>.empty());
@@ -554,6 +559,118 @@ void main() {
         },
       );
     }
+  });
+
+  group('followRepositoryProvider blocked follows (#10812)', () {
+    setUpAll(() {
+      registerFallbackValue(<Filter>[]);
+      registerFallbackValue(ContactList());
+      registerFallbackValue(Duration.zero);
+    });
+
+    test(
+      'publishes a follow whose block is only cached and drops one whose '
+      'block is pending',
+      () async {
+        final cachedOnly = testPubkeyFromSeed(1);
+        final pendingBlock = testPubkeyFromSeed(2);
+        SharedPreferences.setMockInitialValues({
+          FollowingCacheRecord.storageKey(pubkey): jsonEncode([
+            cachedOnly,
+            pendingBlock,
+          ]),
+          'blocklist_active_pubkey': pubkey,
+          'blocked_users_list.$pubkey': jsonEncode([cachedOnly, pendingBlock]),
+          'pending_blocks.$pubkey': jsonEncode({pendingBlock: 1000}),
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final database = _MockAppDatabase();
+        final followersDao = _MockMyFollowersDao();
+        when(() => database.profileStatsDao).thenReturn(_MockProfileStatsDao());
+        when(() => database.myFollowersDao).thenReturn(followersDao);
+        when(
+          () => followersDao.followersOf(pubkey),
+        ).thenAnswer((_) async => []);
+        final client = _MockNostrClient();
+        when(() => client.publicKey).thenReturn(pubkey);
+        when(() => client.hasKeys).thenReturn(true);
+        when(
+          () => client.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+          ),
+        ).thenAnswer((_) => const Stream<Event>.empty());
+        when(() => client.unsubscribe(any())).thenAnswer((_) async {});
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+        final published = <ContactList>[];
+        when(
+          () => client.sendContactList(
+            any(),
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+          ),
+        ).thenAnswer((call) async {
+          published.add(call.positionalArguments.first as ContactList);
+          return Event(pubkey, 3, const [], '', createdAt: 2000);
+        });
+        final personalCache = _MockPersonalEventCache();
+        when(() => personalCache.isInitialized).thenReturn(false);
+        final environment = _MockEnvironmentConfig();
+        when(() => environment.indexerRelays).thenReturn(const []);
+        final connectionStatus = _MockConnectionStatus();
+        when(() => connectionStatus.isOnline).thenReturn(true);
+        final auth = _MockAuthService();
+        when(() => auth.canPublishNostrWritesNow).thenReturn(true);
+        final blocklist = ContentBlocklistRepository(prefs: prefs);
+        addTearDown(blocklist.dispose);
+        final container = ProviderContainer(
+          overrides: [
+            nostrServiceProvider.overrideWithValue(client),
+            nostrSessionProvider.overrideWith(
+              () => _TestNostrSession(
+                const NostrSessionReadiness.identityKnown(pubkey: pubkey),
+              ),
+            ),
+            personalEventCacheServiceProvider.overrideWithValue(personalCache),
+            pendingActionServiceProvider.overrideWithValue(null),
+            authServiceProvider.overrideWithValue(auth),
+            connectionStatusServiceProvider.overrideWithValue(
+              connectionStatus,
+            ),
+            databaseProvider.overrideWithValue(database),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            funnelcakeApiClientProvider.overrideWithValue(
+              FunnelcakeApiClient(baseUrl: ''),
+            ),
+            currentEnvironmentProvider.overrideWith(
+              () => _TestEnvironment(environment),
+            ),
+            contentBlocklistRepositoryProvider.overrideWithValue(blocklist),
+          ],
+        );
+        addTearDown(container.dispose);
+        final repository = container.read(followRepositoryProvider);
+        await repository.initialize();
+
+        await repository.republishContactList();
+
+        // A cached block may have been lifted on another device; only a
+        // block this device has not yet published may drop the follow.
+        expect(
+          published.single.list().map((contact) => contact.publicKey),
+          [cachedOnly],
+        );
+      },
+    );
   });
 
   group('profileReadRepositoryProvider vanish priming (#8208)', () {

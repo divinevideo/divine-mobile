@@ -223,7 +223,7 @@ void main() {
       nostrClient: client,
       // Empty so the repository never dials a real indexer.
       indexerRelayUrls: const [],
-      blockedPubkeys: blocks.blockedPubkeysForAccount,
+      blockedPubkeys: blocks.publishableBlockedPubkeysForAccount,
     );
     if (initializeFollows) {
       await follows.initialize();
