@@ -8,7 +8,6 @@ import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:meta/meta.dart';
-import 'package:models/models.dart' show VideoStickerKind, VideoStickerRegion;
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/constants/nip71_migration.dart';
@@ -35,6 +34,7 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
+import 'package:openvine/services/video_publish/draft_sticker_regions.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
@@ -483,7 +483,7 @@ class VideoPublishService {
           collaboratorPubkeys: collaboratorPubkeys.toList(),
           mentionedPubkeys: mentionedPubkeys,
           linkUrls: stickerCredits.links.toList(),
-          stickerRegions: _publishedStickerRegions(draft),
+          stickerRegions: publishedDraftStickerRegions(draft),
           // Published ahead of the video, whose poll sticker then points to it.
           poll: stickerCredits.poll,
           // Likewise for the calendar event an RSVP sticker points to.
@@ -772,30 +772,6 @@ class VideoPublishService {
     return credits.mentionPubkeys.where(
       (pubkey) => pubkey != self && !collaboratorPubkeys.contains(pubkey),
     );
-  }
-
-  /// The stickers of [draft]'s final render a viewer can tap, without a
-  /// sound sticker that names no sound of its own and credits a sound other
-  /// than the one the video points to: a tap on it opens the video's sound.
-  /// A reply sticker is kept only on a video published as a reply to what it
-  /// shows, which a viewer's tap opens through the video's reply tags.
-  List<VideoStickerRegion> _publishedStickerRegions(DivineVideoDraft draft) {
-    final sound = draft.selectedSound;
-    final repliesTo = draft.videoReplyContext?.replyToEventId.toLowerCase();
-    return [
-      for (final region
-          in draft.finalRenderedClip?.stickerRegions ??
-              const <VideoStickerRegion>[])
-        if (switch (region.kind) {
-          VideoStickerKind.sound =>
-            region.target.isNotEmpty ||
-                (sound != null &&
-                    SocialStickerData.regionCreditsSound(region, sound)),
-          VideoStickerKind.reply => region.target == repliesTo,
-          _ => true,
-        })
-          region,
-    ];
   }
 
   Future<List<String>> _resolveMentionedPubkeys(
