@@ -101,7 +101,7 @@ class AccountPreferenceStore {
   static String migrationStorageKey(String pubkey) =>
       'account_preferences_migrated_$pubkey';
 
-  /// Owner-scoped source retained when a legacy content policy is unreadable.
+  /// Owner-scoped source retained until legacy choices commit to the journal.
   /// This is local recovery data and never enters synchronized account fields.
   static const legacyImportStoragePrefix = 'account_preferences_legacy_import_';
 
@@ -293,6 +293,7 @@ class AccountPreferenceStore {
         );
         if (snapshot == null) {
           _legacySnapshotUnreadable = true;
+          await _project(generation);
           return;
         }
         legacy.addAll(snapshot.values);
@@ -336,7 +337,11 @@ class AccountPreferenceStore {
       );
       _legacyUnknownCategories = categories.unknown;
       _legacyUncertainChoices = categories.uncertain;
-      if (categories.unknown.isNotEmpty && !hasLegacySnapshot) {
+      final hasLegacyChoices =
+          legacy.isNotEmpty ||
+          categories.values.isNotEmpty ||
+          categories.unknown.isNotEmpty;
+      if (hasLegacyChoices && !hasLegacySnapshot) {
         // Preserve before seeding or projecting: another account may replace
         // the shared device keys before this owner returns. Include the other
         // proven legacy choices so an interrupted seed can resume safely.
@@ -358,8 +363,9 @@ class AccountPreferenceStore {
       _legacySeedComplete = true;
       _refreshLegacyImportReadiness(repository);
       _notifyChanges();
-      if (_legacyImportPending) return;
-      await _writeOwnedProjection(repository, marker, true);
+      if (!_legacyImportPending) {
+        await _writeOwnedProjection(repository, marker, true);
+      }
     }
     await _project(generation);
   }
@@ -405,11 +411,19 @@ class AccountPreferenceStore {
         return null;
       }
       final categorySource = snapshot['categorySource'];
-      if (_readLegacyCategories(categorySource).unknown.isEmpty) return null;
       final adult = snapshot['adultPreference'];
       if (adult != null &&
           (adult is! int ||
               LegacyContentFilterPreferences.adultPreference(adult) == null)) {
+        return null;
+      }
+      final categories = _readLegacyCategories(
+        categorySource,
+        older: LegacyContentFilterPreferences.adultPreference(adult),
+      );
+      if (values.isEmpty &&
+          categories.values.isEmpty &&
+          categories.unknown.isEmpty) {
         return null;
       }
       return (
@@ -559,34 +573,40 @@ class AccountPreferenceStore {
 
   Future<void> _project(int generation) {
     final next = _projectionQueue.tail.then((_) async {
-      if (!_projects(generation) || _legacyImportPending) return;
+      if (!_projects(generation)) return;
       final repository = _repository;
       if (repository == null) return;
-      // The bound journal now owns known policy, including explicit resets.
-      // Retire the older producer before projecting defaults that it could
-      // otherwise reinterpret as missing choices on the next initialization.
-      if (_preferences.get(
+      // Keep source finalization and content writes consistent across awaits.
+      final projectContent = !_legacyImportPending;
+      // Unseeded device choices cannot be replaced by journal defaults.
+      final projectDefaults = _legacySeedComplete;
+      if (projectContent) {
+        // The bound journal now owns known policy, including explicit resets.
+        // Retire the older producer before projecting defaults that it could
+        // otherwise reinterpret as missing choices on the next initialization.
+        if (_preferences.get(
+              LegacyContentFilterPreferences.migrationStorageKey,
+            ) !=
+            true) {
+          await _writeOwnedProjection(
+            repository,
             LegacyContentFilterPreferences.migrationStorageKey,
-          ) !=
-          true) {
-        await _writeOwnedProjection(
-          repository,
-          LegacyContentFilterPreferences.migrationStorageKey,
-          true,
-        );
-        if (!_projects(generation)) return;
-      }
-      final legacyKey = legacyImportStorageKey(repository.pubkey);
-      if (_preferences.containsKey(legacyKey)) {
-        // Journal recovery already completed. Keep the source if finalization
-        // fails, so a restart cannot mistake unknown policy for defaults.
-        await _writeOwnedProjection(
-          repository,
-          migrationStorageKey(repository.pubkey),
-          true,
-        );
-        if (!_projects(generation)) return;
-        await _writeOwnedProjection(repository, legacyKey, null);
+            true,
+          );
+          if (!_projects(generation)) return;
+        }
+        final legacyKey = legacyImportStorageKey(repository.pubkey);
+        if (_preferences.containsKey(legacyKey)) {
+          // Journal recovery already completed. Keep the source if finalization
+          // fails, so a restart cannot mistake unknown policy for defaults.
+          await _writeOwnedProjection(
+            repository,
+            migrationStorageKey(repository.pubkey),
+            true,
+          );
+          if (!_projects(generation)) return;
+          await _writeOwnedProjection(repository, legacyKey, null);
+        }
       }
       await _writeOwnedProjection(
         repository,
@@ -596,25 +616,31 @@ class AccountPreferenceStore {
       for (final key in AccountPreferenceRegistry.keys) {
         if (!_projects(generation)) return;
         if (key.contains('/')) continue;
+        // Missing fields may still have unseeded choices on the device.
+        if (!projectDefaults && !repository.contains(key)) continue;
         await _writeOwnedProjection(repository, key, read(key));
       }
       if (!_projects(generation)) return;
-      await _writeOwnedProjection(
-        repository,
-        'subscribed_labeler_pubkeys',
-        (read('subscribed_labeler_pubkeys')! as List).cast<String>(),
-      );
-      if (!_projects(generation)) return;
-      final categories = <String, String>{};
-      for (final label in ContentLabel.values) {
-        final value = read('content_filter/${label.value}');
-        if (value is String) categories[label.value] = value;
+      if (projectDefaults) {
+        await _writeOwnedProjection(
+          repository,
+          'subscribed_labeler_pubkeys',
+          (read('subscribed_labeler_pubkeys')! as List).cast<String>(),
+        );
       }
-      await _writeOwnedProjection(
-        repository,
-        LegacyContentFilterPreferences.storageKey,
-        jsonEncode(categories),
-      );
+      if (!_projects(generation)) return;
+      if (projectContent) {
+        final categories = <String, String>{};
+        for (final label in ContentLabel.values) {
+          final value = read('content_filter/${label.value}');
+          if (value is String) categories[label.value] = value;
+        }
+        await _writeOwnedProjection(
+          repository,
+          LegacyContentFilterPreferences.storageKey,
+          jsonEncode(categories),
+        );
+      }
       if (!_closed && generation == _generation) _notifyChanges();
     });
     // Keep later projections usable even after a platform-storage error.
