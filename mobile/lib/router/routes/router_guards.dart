@@ -39,20 +39,20 @@ String rewriteResetPasswordDeepLink(Uri uri) {
 /// close / "Start over" affordance is an escape hatch that should clear the
 /// persisted record.
 String? pendingEmailVerificationRestoreLocation(PendingVerification? pending) {
-  if (pending == null || pending.isExpired) return null;
-  // The deviceCode and verifier are secrets and must never ride on a URL that
-  // could be logged or leaked. Only the (log-redacted) email and the restore
-  // flag travel here; the screen rehydrates deviceCode and verifier
-  // from the persisted record on the restore path.
-  return pendingEmailVerificationLocation(email: pending.email);
+  if (pending == null || pending.isExpired || pending.attemptId == null) {
+    return null;
+  }
+  // Only the non-secret immutable identity travels here. A delayed screen
+  // rehydrates that exact attempt, never a successor with the same email.
+  return pendingEmailVerificationLocation(attemptId: pending.attemptId!);
 }
 
 /// Builds a route intent for verification backed by the persisted pending
 /// record. OAuth credentials deliberately never travel in this location.
-String pendingEmailVerificationLocation({required String email}) {
-  final encodedEmail = Uri.encodeQueryComponent(email);
-  return '${EmailVerificationScreen.path}?${AuthQueryParameters.email}='
-      '$encodedEmail&${AuthQueryParameters.restored}=true';
+String pendingEmailVerificationLocation({required String attemptId}) {
+  final encodedAttempt = Uri.encodeQueryComponent(attemptId);
+  return '${EmailVerificationScreen.path}?${AuthQueryParameters.attempt}='
+      '$encodedAttempt&${AuthQueryParameters.restored}=true';
 }
 
 /// Returns the secret-free verification location when a pending transaction

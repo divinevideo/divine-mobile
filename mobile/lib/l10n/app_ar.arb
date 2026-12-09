@@ -1343,6 +1343,7 @@
   "authCreateNewAccount": "إنشاء حساب Divine جديد",
   "authCreateNewAccountShort": "إنشاء حساب جديد",
   "authSignInDifferentAccount": "تسجيل الدخول بحساب آخر",
+  "authRegisteredKeyRecoveryDescription": "هذا المفتاح مرتبط بالفعل بحساب على Divine. يمكن استعادة الحساب بتسجيل الدخول باستخدام البريد الإلكتروني.",
   "authUseAnotherAccount": "استخدام حساب آخر",
   "authContinueAs": "المتابعة باسم {displayName}",
   "authRecoveryDraftsOwner": "مسوداتك ومقاطعك محفوظة لهذا الحساب",

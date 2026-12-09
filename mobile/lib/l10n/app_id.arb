@@ -1343,6 +1343,7 @@
   "authCreateNewAccount": "Buat akun Divine baru",
   "authCreateNewAccountShort": "Buat akun baru",
   "authSignInDifferentAccount": "Masuk dengan akun yang berbeda",
+  "authRegisteredKeyRecoveryDescription": "Kunci ini sudah terhubung ke akun Divine. Masuk dengan email kamu untuk memulihkannya.",
   "authUseAnotherAccount": "Pakai akun lain",
   "authContinueAs": "Lanjut sebagai {displayName}",
   "authRecoveryDraftsOwner": "Draf dan klip kamu tersimpan untuk akun ini",

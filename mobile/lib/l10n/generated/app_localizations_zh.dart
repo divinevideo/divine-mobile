@@ -3499,6 +3499,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authSignInDifferentAccount => '使用已有账号登录';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      '此密钥已关联到一个 Divine 账号。使用你的邮箱登录以恢复账号。';
+
+  @override
   String get authUseAnotherAccount => '使用其他账号';
 
   @override

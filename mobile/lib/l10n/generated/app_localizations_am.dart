@@ -3644,6 +3644,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get authSignInDifferentAccount => 'በተለየ መለያ ይግቡ';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'ይህ ቁልፍ አስቀድሞ ከDivine መለያ ጋር ተገናኝቷል። መለያውን ለመመለስ በኢሜይልዎ ይግቡ።';
+
+  @override
   String get authUseAnotherAccount => 'ሌላ መለያ ተጠቀም';
 
   @override

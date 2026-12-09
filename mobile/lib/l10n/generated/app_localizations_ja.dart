@@ -3498,6 +3498,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authSignInDifferentAccount => '別のアカウントでサインイン';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'この鍵はすでにDivineアカウントに紐づいています。メールアドレスでログインして、アカウントを復元してください。';
+
+  @override
   String get authUseAnotherAccount => '別のアカウントを使う';
 
   @override

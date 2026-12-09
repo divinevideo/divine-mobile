@@ -288,8 +288,10 @@ abstract final class ExploreQueryParameters {
 /// They live here because the deep-link services may import this file and
 /// nothing else in `router/`.
 abstract final class AuthQueryParameters {
+  static const attempt = 'attempt';
   static const selectedPubkey = 'selectedPubkey';
   static const email = 'email';
+  static const recovery = 'recovery';
   static const error = 'error';
   static const token = 'token';
   static const deviceCode = 'deviceCode';

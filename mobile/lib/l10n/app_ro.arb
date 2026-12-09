@@ -1346,6 +1346,7 @@
   "authCreateNewAccount": "Creează un cont Divine nou",
   "authCreateNewAccountShort": "Creează cont nou",
   "authSignInDifferentAccount": "Autentifică-te cu un alt cont",
+  "authRegisteredKeyRecoveryDescription": "Această cheie este deja asociată unui cont Divine. Conectează-te cu adresa ta de e-mail pentru a-l recupera.",
   "authUseAnotherAccount": "Folosește alt cont",
   "authContinueAs": "Continuă ca {displayName}",
   "authRecoveryDraftsOwner": "Ciornele și clipurile tale sunt salvate pentru acest cont",

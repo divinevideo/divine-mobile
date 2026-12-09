@@ -3774,6 +3774,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get authSignInDifferentAccount => 'Влез с друг акаунт';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Този ключ вече е свързан с акаунт в Divine. Влез с имейла си, за да го възстановиш.';
+
+  @override
   String get authUseAnotherAccount => 'Използвай друг профил';
 
   @override

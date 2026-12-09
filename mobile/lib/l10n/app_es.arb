@@ -1350,6 +1350,7 @@
   "authCreateNewAccount": "Crear una cuenta nueva en Divine",
   "authCreateNewAccountShort": "Crear cuenta nueva",
   "authSignInDifferentAccount": "Iniciar sesión con otra cuenta",
+  "authRegisteredKeyRecoveryDescription": "Esta clave ya está vinculada a una cuenta de Divine. Iniciá sesión con tu email para recuperarla.",
   "authUseAnotherAccount": "Usar otra cuenta",
   "authContinueAs": "Continuar como {displayName}",
   "authRecoveryDraftsOwner": "Tus borradores y clips están guardados en esta cuenta",

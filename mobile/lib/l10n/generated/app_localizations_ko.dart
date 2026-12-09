@@ -3510,6 +3510,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get authSignInDifferentAccount => '다른 계정으로 로그인';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      '이 키는 이미 Divine 계정에 연결되어 있어요. 계정을 복구하려면 이메일로 로그인하세요.';
+
+  @override
   String get authUseAnotherAccount => '다른 계정 사용';
 
   @override

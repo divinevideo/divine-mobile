@@ -1703,6 +1703,7 @@
   "authCreateNewAccount": "አዲስ Divine መለያ ይፍጠሩ",
   "authCreateNewAccountShort": "አዲስ መለያ ፍጠር",
   "authSignInDifferentAccount": "በተለየ መለያ ይግቡ",
+  "authRegisteredKeyRecoveryDescription": "ይህ ቁልፍ አስቀድሞ ከDivine መለያ ጋር ተገናኝቷል። መለያውን ለመመለስ በኢሜይልዎ ይግቡ።",
   "authUseAnotherAccount": "ሌላ መለያ ተጠቀም",
   "authContinueAs": "እንደ {displayName} ቀጥል",
   "authRecoveryDraftsOwner": "ረቂቆችዎ እና ክሊፖችዎ ለዚህ መለያ ተቀምጠዋል",

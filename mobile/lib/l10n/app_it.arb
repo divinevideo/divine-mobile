@@ -1346,6 +1346,7 @@
   "authCreateNewAccount": "Crea un nuovo account Divine",
   "authCreateNewAccountShort": "Crea un nuovo account",
   "authSignInDifferentAccount": "Accedi con un account diverso",
+  "authRegisteredKeyRecoveryDescription": "Questa chiave è già collegata a un account Divine. Accedi con la tua email per recuperarlo.",
   "authUseAnotherAccount": "Usa un altro account",
   "authContinueAs": "Continua come {displayName}",
   "authRecoveryDraftsOwner": "Le tue bozze e i tuoi clip sono salvati per questo account",

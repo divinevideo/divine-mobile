@@ -3838,6 +3838,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get authSignInDifferentAccount => 'Autentifică-te cu un alt cont';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Această cheie este deja asociată unui cont Divine. Conectează-te cu adresa ta de e-mail pentru a-l recupera.';
+
+  @override
   String get authUseAnotherAccount => 'Folosește alt cont';
 
   @override

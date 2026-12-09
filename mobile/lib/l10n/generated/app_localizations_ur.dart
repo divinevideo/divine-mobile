@@ -3725,6 +3725,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get authSignInDifferentAccount => 'موجودہ اکاؤنٹ سے سائن ان کریں';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'یہ کلید پہلے ہی ایک Divine اکاؤنٹ سے منسلک ہے۔ اسے بازیافت کرنے کے لیے اپنے ای میل سے سائن ان کریں۔';
+
+  @override
   String get authUseAnotherAccount => 'دوسرا اکاؤنٹ استعمال کریں';
 
   @override

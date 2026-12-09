@@ -1346,6 +1346,7 @@
   "authCreateNewAccount": "Skapa ett nytt Divine-konto",
   "authCreateNewAccountShort": "Skapa nytt konto",
   "authSignInDifferentAccount": "Logga in med ett annat konto",
+  "authRegisteredKeyRecoveryDescription": "Den här nyckeln är redan kopplad till ett Divine-konto. Logga in med din e-postadress för att återställa det.",
   "authUseAnotherAccount": "Använd ett annat konto",
   "authContinueAs": "Fortsätt som {displayName}",
   "authRecoveryDraftsOwner": "Dina utkast och klipp är sparade för det här kontot",

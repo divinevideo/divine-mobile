@@ -3859,6 +3859,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఇప్పటికే ఉన్న ఖాతాతో సైన్ ఇన్ చేయండి';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'ఈ కీ ఇప్పటికే ఒక Divine ఖాతాకు లింక్ అయింది. దాన్ని పునరుద్ధరించడానికి మీ ఈమెయిల్‌తో సైన్ ఇన్ చేయండి.';
+
+  @override
   String get authUseAnotherAccount => 'మరొక ఖాతాను ఉపయోగించండి';
 
   @override

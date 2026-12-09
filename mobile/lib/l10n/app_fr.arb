@@ -1346,6 +1346,7 @@
   "authCreateNewAccount": "Créer un nouveau compte Divine",
   "authCreateNewAccountShort": "Créer un compte",
   "authSignInDifferentAccount": "Se connecter avec un autre compte",
+  "authRegisteredKeyRecoveryDescription": "Cette clé est déjà liée à un compte Divine. Connecte-toi avec ton adresse e-mail pour le récupérer.",
   "authUseAnotherAccount": "Utiliser un autre compte",
   "authContinueAs": "Continuer en tant que {displayName}",
   "authRecoveryDraftsOwner": "Tes brouillons et clips sont enregistrés pour ce compte",

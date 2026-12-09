@@ -44,6 +44,7 @@ Future<void> showProfileActionsSheet({
     ProfileActionType.confirmEmail ||
     ProfileActionType.addEmail ||
     ProfileActionType.secureAccount ||
+    ProfileActionType.recoverAccount ||
     ProfileActionType.completeProfile => false,
   };
   if (opensTall) {
@@ -171,6 +172,17 @@ class _ProfileActionsSheetContentState
             primaryLabel: l10n.profileSecurePrimaryButton,
             onPrimaryTap: () =>
                 _openDestination(const SecureAccountRouteData().location),
+            onSecondaryTap: _onMaybeLater,
+          ),
+          ProfileActionType.recoverAccount => _ActionPrompt(
+            key: key,
+            sticker: DivineStickerName.skeletonKey,
+            title: l10n.authSignInTitle,
+            subtitle: l10n.authRegisteredKeyRecoveryDescription,
+            primaryLabel: l10n.authSignInButton,
+            onPrimaryTap: () => _openDestination(
+              const LoginOptionsRouteData(recovery: 'true').location,
+            ),
             onSecondaryTap: _onMaybeLater,
           ),
           ProfileActionType.completeProfile => _ActionPrompt(

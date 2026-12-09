@@ -279,6 +279,23 @@ void main() {
         return file;
       }
 
+      test(
+        'preserves Windows encrypted storage and persistent lease identity',
+        () async {
+          final encrypted = write(
+            'support/flutter_secure_storage.dat',
+            'synthetic encrypted map',
+          );
+          final lease = write('support/divine_secure_storage.lock', '');
+          final scratch = write('support/disposable-cache', 'scratch');
+          expect(await CacheRecoveryService.cacheSizeBytes(), 'scratch'.length);
+          expect(await CacheRecoveryService.clearAllCaches(), isTrue);
+          expect(encrypted.readAsStringSync(), 'synthetic encrypted map');
+          expect(lease.existsSync(), isTrue);
+          expect(scratch.existsSync(), isFalse);
+        },
+      );
+
       test('preserves durable pending uploads during clearAllCaches', () async {
         final db = write('support/openvine/database/divine_db.db', 'database');
         final pendingUploads = write(

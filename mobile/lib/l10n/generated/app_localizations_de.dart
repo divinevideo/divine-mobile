@@ -3765,6 +3765,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get authSignInDifferentAccount => 'Mit anderem Konto anmelden';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Dieser Schlüssel ist bereits mit einem Divine-Konto verknüpft. Melde dich mit deiner E-Mail-Adresse an, um es wiederherzustellen.';
+
+  @override
   String get authUseAnotherAccount => 'Anderes Konto verwenden';
 
   @override

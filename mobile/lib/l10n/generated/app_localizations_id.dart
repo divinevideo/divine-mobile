@@ -3648,6 +3648,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get authSignInDifferentAccount => 'Masuk dengan akun yang berbeda';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Kunci ini sudah terhubung ke akun Divine. Masuk dengan email kamu untuk memulihkannya.';
+
+  @override
   String get authUseAnotherAccount => 'Pakai akun lain';
 
   @override

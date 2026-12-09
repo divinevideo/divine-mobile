@@ -989,6 +989,7 @@
   "authCreateNewAccount": "Gumawa ng bagong Divine account",
   "authCreateNewAccountShort": "Gumawa ng bagong account",
   "authSignInDifferentAccount": "Mag-sign in gamit ang ibang account",
+  "authRegisteredKeyRecoveryDescription": "Naka-link na ang key na ito sa isang Divine account. Mag-sign in gamit ang email mo para ma-recover ito.",
   "authUseAnotherAccount": "Gumamit ng ibang account",
   "authContinueAs": "Magpatuloy bilang {displayName}",
   "authRecoveryDraftsOwner": "Ang iyong mga draft at clip ay naka-save para sa account na ito",

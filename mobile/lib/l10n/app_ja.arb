@@ -1343,6 +1343,7 @@
   "authCreateNewAccount": "新しい Divine アカウントを作ろう",
   "authCreateNewAccountShort": "新しいアカウントを作成",
   "authSignInDifferentAccount": "別のアカウントでサインイン",
+  "authRegisteredKeyRecoveryDescription": "この鍵はすでにDivineアカウントに紐づいています。メールアドレスでログインして、アカウントを復元してください。",
   "authUseAnotherAccount": "別のアカウントを使う",
   "authContinueAs": "{displayName} として続ける",
   "authRecoveryDraftsOwner": "下書きとクリップはこのアカウントに保存されています",

@@ -1767,6 +1767,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "موجودہ اکاؤنٹ سے سائن ان کریں",
+  "authRegisteredKeyRecoveryDescription": "یہ کلید پہلے ہی ایک Divine اکاؤنٹ سے منسلک ہے۔ اسے بازیافت کرنے کے لیے اپنے ای میل سے سائن ان کریں۔",
   "authUseAnotherAccount": "دوسرا اکاؤنٹ استعمال کریں",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."

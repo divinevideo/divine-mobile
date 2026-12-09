@@ -185,9 +185,7 @@ class _LoginOptionsView extends StatelessWidget {
         }
         if (state is DivineAuthEmailVerification) {
           EmailVerificationRouteData(
-            deviceCode: state.deviceCode,
-            verifier: state.verifier,
-            email: state.email,
+            attempt: state.attemptId,
           ).go(context);
         }
       },

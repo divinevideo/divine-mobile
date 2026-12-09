@@ -21,7 +21,7 @@ part 'auth_routes.g.dart';
 /// The sign-in screens.
 ///
 /// The redirect gate decides who may reach them: it compares these paths and
-/// reads the `email` key on sign-in, so a change to either changes who is let
+/// reads recovery context on sign-in, so a change to either changes who is let
 /// through.
 List<RouteBase> authRoutes() => $appRoutes;
 
@@ -79,6 +79,7 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
   const LoginOptionsRouteData({
     @TypedQueryParameter(name: AuthQueryParameters.email) this.email,
     @TypedQueryParameter(name: AuthQueryParameters.error) this.error,
+    @TypedQueryParameter(name: AuthQueryParameters.recovery) this.recovery,
   });
 
   /// An email to prefill, from create-account recovery.
@@ -90,6 +91,10 @@ class LoginOptionsRouteData extends GoRouteData with $LoginOptionsRouteData {
 
   /// A message to show above the form, from create-account recovery.
   final String? error;
+
+  /// Opens anonymous account recovery without carrying an email in the URL.
+  /// Only `true` signals recovery; other values leave normal sign-in intact.
+  final String? recovery;
 
   @override
   Widget build(BuildContext context, GoRouterState state) =>
@@ -175,6 +180,7 @@ class ResetPasswordDeepLinkRouteData extends GoRouteData
 class EmailVerificationRouteData extends GoRouteData
     with $EmailVerificationRouteData {
   const EmailVerificationRouteData({
+    @TypedQueryParameter(name: AuthQueryParameters.attempt) this.attempt,
     @TypedQueryParameter(name: AuthQueryParameters.token) this.token,
     @TypedQueryParameter(name: AuthQueryParameters.deviceCode) this.deviceCode,
     @TypedQueryParameter(name: AuthQueryParameters.verifier) this.verifier,
@@ -183,6 +189,7 @@ class EmailVerificationRouteData extends GoRouteData
   });
 
   final String? token;
+  final String? attempt;
   final String? deviceCode;
   final String? verifier;
   final String? email;
@@ -194,6 +201,7 @@ class EmailVerificationRouteData extends GoRouteData
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       EmailVerificationScreen(
+        attemptId: attempt,
         token: token,
         deviceCode: deviceCode,
         verifier: verifier,
