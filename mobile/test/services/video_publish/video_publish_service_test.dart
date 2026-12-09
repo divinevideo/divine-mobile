@@ -4837,6 +4837,7 @@ void main() {
         late List<({String draftId, double progress})> reports;
         late bool inSeries;
         late VideoPublishService minuteService;
+        Future<DivineVideoDraft> Function(DivineVideoDraft)? retryRender;
 
         /// A 12 s render: a full part and a shorter one.
         DivineVideoDraft minuteDraft() =>
@@ -4850,6 +4851,7 @@ void main() {
 
         setUp(() {
           cuts = [];
+          retryRender = null;
           reports = [];
           inSeries = true;
           when(
@@ -4873,6 +4875,7 @@ void main() {
               appended.add((seriesId, episode));
               return inSeries;
             },
+            rerenderDraft: (draft) async => retryRender!(draft),
             cutSeriesPart: (draft, window, partId) async {
               cuts.add(window);
               return (
@@ -4885,6 +4888,115 @@ void main() {
             },
           );
         });
+
+        test('rerenders a storage-cleared series and preserves the saved part checkpoint', () async {
+          final stale = minuteDraft().copyWith(
+            finalRenderVersion: 1,
+            clearFinalRenderedClip: true,
+          );
+          final saved = stale.copyWith(seriesPartsPublished: 1);
+          when(() => mockDraftService.getDraftById(stale.id))
+              .thenAnswer((_) async => saved);
+          var renders = 0;
+          retryRender = (draft) async {
+            renders++;
+            expect(
+              draft.maxOutputDuration,
+              VideoEditorConstants.seriesMaxDuration,
+            );
+            return draft.copyWith(
+              finalRenderedClip: _createTestClip().copyWith(
+                duration: const Duration(seconds: 12),
+              ),
+            );
+          };
+          expect(
+            await minuteService.publishVideo(draft: stale),
+            isA<PublishSuccess>(),
+          );
+          expect(renders, 1);
+          expect(cuts, [
+            const VideoSeriesPartWindow(
+              start: Duration(seconds: 6),
+              end: Duration(seconds: 12),
+            ),
+          ]);
+          expect(steps, ['publish', 'append']);
+          final writes = verify(() => mockDraftService.saveDraft(captureAny()))
+              .captured
+              .cast<DivineVideoDraft>();
+          expect(
+            writes
+                .where((draft) => draft.id == stale.id)
+                .last
+                .seriesPartsPublished,
+            2,
+          );
+        });
+
+        test(
+          'retains the membership checkpoint when a legacy render fails',
+          () async {
+            final stale = minuteDraft().copyWith(
+              finalRenderVersion: 1,
+              clearFinalRenderedClip: true,
+            );
+            final saved = stale.copyWith(
+              seriesPartsPublished: 1,
+              seriesEpisodeNotAdded: '34236:$creator:already-posted',
+            );
+            when(() => mockDraftService.getDraftById(stale.id))
+                .thenAnswer((_) async => saved);
+            retryRender = (_) async => throw StateError('encoder failed');
+            expect(
+              await minuteService.publishVideo(draft: stale),
+              isA<PublishError>(),
+            );
+            verifyNever(() => mockDraftService.saveDraft(any()));
+            expect(
+              saved.seriesEpisodeNotAdded,
+              '34236:$creator:already-posted',
+            );
+            expect(cuts, isEmpty);
+            expect(steps, isEmpty);
+          },
+        );
+
+        for (final renderFails in [false, true]) {
+          test(
+            'rejects identity changes during series recovery (fails=$renderFails)',
+            () async {
+              var owner = creator;
+              when(() => mockAuthService.currentPublicKeyHex)
+                  .thenAnswer((_) => owner);
+              final started = Completer<void>();
+              final completed = Completer<DivineVideoDraft>();
+              retryRender = (_) {
+                started.complete();
+                return completed.future;
+              };
+              final stale = minuteDraft().copyWith(
+                finalRenderVersion: 1,
+                clearFinalRenderedClip: true,
+              );
+              final result = minuteService.publishVideo(draft: stale);
+              await started.future;
+              owner = 'b' * 64;
+              if (renderFails) {
+                completed.completeError(StateError('encoder failed'));
+              } else {
+                completed.complete(minuteDraft());
+              }
+              expect(
+                await result,
+                const PublishError(PublishErrorKind.accountChanged),
+              );
+              expect(cuts, isEmpty);
+              expect(steps, isEmpty);
+              verifyNever(() => mockDraftService.saveDraft(any()));
+            },
+          );
+        }
 
         test('posts each part as an episode, appended in order', () async {
           final result = await minuteService.publishVideo(
