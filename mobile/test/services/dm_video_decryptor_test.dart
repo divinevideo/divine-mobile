@@ -659,9 +659,16 @@ void main() {
         nonce: produced.nonce,
       );
 
+      // The decrypt itself refuses it: there is no hash to mismatch.
       await expectLater(
         DmVideoDecryptor(dio: dio).decrypt(message),
-        throwsA(isA<Exception>()),
+        throwsA(
+          isA<Exception>().having(
+            (e) => e is DmVideoUnavailableException,
+            'is a refusal by the hash check',
+            isFalse,
+          ),
+        ),
       );
     });
 
