@@ -242,6 +242,24 @@ void main() {
         verify(() => audioPlayer.seek(const Duration(seconds: 3))).called(1);
       });
 
+      test(
+        'redacts the file path from platform errors while seeking',
+        () async {
+          when(() => audioPlayer.seek(any())).thenAnswer(
+            (_) async => throw PlatformException(code: '-11819', message: path),
+          );
+
+          await expectLater(
+            player.seek(Duration.zero),
+            throwsA(
+              isA<LocalAudioUnplayableException>()
+                  .having((error) => error.code, 'code', -11819)
+                  .having((error) => '$error', 'text', isNot(contains(path))),
+            ),
+          );
+        },
+      );
+
       test('stop stops', () async {
         await player.stop();
 

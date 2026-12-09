@@ -3,6 +3,7 @@
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 /// Thrown when the platform cannot play a local audio file.
@@ -106,11 +107,11 @@ class LocalAudioPlayer {
     ++_requests;
     _duration = null;
     try {
-      return _duration = await _audioPlayer.setFilePath(filePath);
+      return _duration = await _callPlayer(
+        () => _audioPlayer.setFilePath(filePath),
+      );
     } on PlayerInterruptedException {
       return null;
-    } on PlayerException catch (error) {
-      throw LocalAudioUnplayableException(error.code);
     }
   }
 
@@ -142,10 +143,10 @@ class LocalAudioPlayer {
       throw const LocalAudioStartRefusedException();
     }
     if (_holdsShortAudioPaused) {
-      await _audioPlayer.stop();
+      await _callPlayer(_audioPlayer.stop);
       if (request != _requests) return;
     }
-    await _audioPlayer.play();
+    await _callPlayer(_audioPlayer.play);
   }
 
   bool get _holdsShortAudioPaused {
@@ -160,21 +161,40 @@ class LocalAudioPlayer {
   /// Pauses playback, keeping the position.
   Future<void> pause() {
     ++_requests;
-    return _audioPlayer.pause();
+    return _callPlayer(_audioPlayer.pause);
   }
 
   /// Moves to [position] in the audio.
-  Future<void> seek(Duration position) => _audioPlayer.seek(position);
+  Future<void> seek(Duration position) =>
+      _callPlayer(() => _audioPlayer.seek(position));
 
   /// Stops playback and lets go of the platform's decoder.
   Future<void> stop() {
     ++_requests;
-    return _audioPlayer.stop();
+    return _callPlayer(_audioPlayer.stop);
   }
 
   /// Releases the player. It must not be used afterwards.
   Future<void> dispose() {
     ++_requests;
-    return _audioPlayer.dispose();
+    return _callPlayer(_audioPlayer.dispose);
+  }
+
+  // Native method failures can include the source path in the message or
+  // details. Keep only the numeric error code before handing them to callers.
+  static Future<T> _callPlayer<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on PlayerException catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        LocalAudioUnplayableException(error.code),
+        stackTrace,
+      );
+    } on PlatformException catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        LocalAudioUnplayableException(int.tryParse(error.code)),
+        stackTrace,
+      );
+    }
   }
 }
