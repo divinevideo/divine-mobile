@@ -227,7 +227,12 @@ DivineVideoPlayerController(
   timeline without a separate seek. `setClipVolumes` changes each clip's
   volume cheaply enough to follow a slider (Android, iOS, macOS and Windows),
   and `setFrameEffects` draws effects the app registered natively over a
-  window of the timeline (Android, iOS and macOS).
+  window of the timeline (Android, iOS and macOS). On iOS and macOS a texture
+  player can draw the final Metal effect at the size `DivineVideoPlayer`
+  shows it at, zoom included, when every effect supports it and that size
+  is smaller than the video. Intermediate effects keep the video's size
+  so later spatial effects can sample their detail; the export keeps the
+  video's size throughout.
 - On Android, iOS, macOS and Windows, errors arrive in
   `DivineVideoPlayerState.errorCode` as a `NativePlayerErrorCode`, with
   `shouldFailover` and `isTransient` to decide whether to try another

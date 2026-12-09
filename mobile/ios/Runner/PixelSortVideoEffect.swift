@@ -37,6 +37,10 @@ final class PixelSortVideoEffect: ShaderVideoEffect {
   private let length: Double
   private let direction: [Double]
 
+  /// Each streak is one pixel of the frame wide, finer than a pixel of a
+  /// smaller picture, which would show other streaks.
+  override var drawsSmaller: Bool { false }
+
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)

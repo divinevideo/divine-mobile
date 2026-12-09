@@ -172,6 +172,12 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
   /// The textures the passes write, kept between frames for the preview.
   private var passTextures: [MTLTexture] = []
 
+  /// Every kernel measures in the frame's pixels through `pixelOf`, `tap`
+  /// and `earlierAt`, so the preview may draw it at the size the video shows
+  /// at. An effect whose detail is finer than a pixel of that smaller
+  /// picture says otherwise; `MetalPreviewEffectTests` compares each one.
+  var drawsSmaller: Bool { true }
+
   /// Encodes the kernel and its passes for the editor preview, binding the
   /// same textures and values ``render(_:history:timeUs:effectTimeUs:)``
   /// hands it through Core Image. Throws when an image it reads, a pass
@@ -188,12 +194,15 @@ class ShaderVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
     extras += historyOffsetsUs.indices.map { k in
       (k < frame.history.count ? frame.history[k] : nil) ?? frame.source
     }
-    let width = frame.source.width
-    let height = frame.source.height
+    // The kernel draws in the frame's pixels however small the textures are,
+    // as the export does, so it looks the same at the preview's size.
+    let width = Int(frame.size.width)
+    let height = Int(frame.size.height)
     let extent = CGRect(x: 0, y: 0, width: width, height: height)
     try ShaderVideoEffectKernel.encode(
       function: function, code: source, settings: values,
       extent: extent, outputOrigin: .zero, inputRegion: extent,
+      pixelScale: ShaderVideoEffectKernel.pixelScale(of: frame),
       source: frame.source, target: frame.target, extras: extras,
       passes: passes(width: width, height: height),
       passTexture: { [self] index, pass in
@@ -487,14 +496,26 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
     return texture
   }
 
+  /// How many of the frame's pixels one pixel of `frame.target` spans
+  /// across and up: 1 at the frame's size, more when the preview draws it
+  /// smaller.
+  static func pixelScale(of frame: MetalVideoFrame) -> CGSize {
+    CGSize(
+      width: frame.size.width / CGFloat(frame.target.width),
+      height: frame.size.height / CGFloat(frame.target.height))
+  }
+
   /// Encodes `function` from `code`, after `passes`, over `source` into
   /// `target`, with `extras` bound after them. `extent` is the frame's,
   /// `inputRegion` the part of it `source` holds and `outputOrigin` where
-  /// `target` starts. Encodes nothing when a kernel fails to build or a
-  /// pass's texture cannot be created.
+  /// `target` starts, all in the frame's pixels; `pixelScale` is how many of
+  /// those one pixel of `target` spans (see ``pixelScale(of:)``). Encodes
+  /// nothing when a kernel fails to build or a pass's texture cannot be
+  /// created.
   static func encode(
     function: String, code: String, settings: [Double],
     extent: CGRect, outputOrigin: CGPoint, inputRegion: CGRect,
+    pixelScale: CGSize = CGSize(width: 1, height: 1),
     source: MTLTexture, target: MTLTexture, extras: [MTLTexture], passes: [Pass],
     passTexture: (Int, Pass) throws -> MTLTexture,
     on commandBuffer: MTLCommandBuffer
@@ -503,7 +524,8 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
       Float(extent.minX), Float(extent.minY), Float(extent.width), Float(extent.height),
       Float(outputOrigin.x), Float(outputOrigin.y),
       Float(inputRegion.minX), Float(inputRegion.minY),
-      Float(inputRegion.width), Float(inputRegion.height), 0, 0,
+      Float(inputRegion.width), Float(inputRegion.height),
+      Float(pixelScale.width), Float(pixelScale.height),
     ]
     values += settings.map(Float.init)
     values += [Float](repeating: 0, count: (4 - values.count % 4) % 4)
@@ -570,6 +592,12 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   /// What every effect shader starts with: the frame's layout, and a `tap`
   /// that reads the frame at a point in pixels with y up from the bottom
   /// left, clamped to the frame's edge pixels, as Android's does.
+  ///
+  /// `pixelOf` places each pixel of the output in the frame's pixels, which
+  /// one output pixel spans `u[2].zw` of: 1 in the export, more when the
+  /// preview draws the effect smaller than the video. A kernel that measures
+  /// only through `pixelOf`, `tap` and `earlierAt` therefore draws the same
+  /// picture at any output size.
   static let prelude = """
     #include <metal_stdlib>
     using namespace metal;
@@ -591,8 +619,8 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
     // y axis points up.
     static float2 pixelOf(constant float4 *u, uint2 gid, uint height) {
       return float2(
-        u[1].x + float(gid.x) + 0.5,
-        u[1].y + float(height) - float(gid.y) - 0.5) - u[0].xy;
+        u[1].x + (float(gid.x) + 0.5) * u[2].z,
+        u[1].y + (float(height) - float(gid.y) - 0.5) * u[2].w) - u[0].xy;
     }
 
     static float3 tap(texture2d<float, access::sample> frame, Frame f, float2 q) {

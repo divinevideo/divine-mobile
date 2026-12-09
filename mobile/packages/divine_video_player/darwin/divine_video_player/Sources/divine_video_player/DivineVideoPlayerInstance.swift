@@ -470,6 +470,17 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             let args = call.arguments as? [String: Any]
             textureOutput?.setFrameEffects(args?["effects"] as? [[String: Any]] ?? [])
             result(nil)
+        case "setFrameEffectsShownSize":
+            let args = call.arguments as? [String: Any]
+            if let width = (args?["width"] as? NSNumber)?.doubleValue,
+                let height = (args?["height"] as? NSNumber)?.doubleValue,
+                width.isFinite, height.isFinite
+            {
+                textureOutput?.setFrameEffectsShownSize(CGSize(width: width, height: height))
+            } else {
+                textureOutput?.setFrameEffectsShownSize(nil)
+            }
+            result(nil)
         default:
             result(FlutterMethodNotImplemented)
         }

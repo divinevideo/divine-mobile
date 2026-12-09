@@ -90,6 +90,10 @@ final class EchoVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
     return color
   }
 
+  /// The copies are blended at the same points of every frame, so the
+  /// preview may draw them at the size the video shows at.
+  let drawsSmaller = true
+
   /// The same blend in one Metal pass, for the editor preview.
   func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
     let shown = fade.at(frame.effectTimeUs)
@@ -104,10 +108,11 @@ final class EchoVideoEffect: CustomVideoEffectRenderer, MetalVideoFrameEffect {
       }
     }
     guard settings.contains(where: { $0 > 0 }) else { return false }
-    let extent = CGRect(x: 0, y: 0, width: frame.source.width, height: frame.source.height)
+    let extent = CGRect(origin: .zero, size: frame.size)
     try ShaderVideoEffectKernel.encode(
       function: Self.function, code: Self.source, settings: settings,
       extent: extent, outputOrigin: .zero, inputRegion: extent,
+      pixelScale: ShaderVideoEffectKernel.pixelScale(of: frame),
       source: frame.source, target: frame.target, extras: earlier, passes: [],
       passTexture: { _, _ in throw ShaderVideoEffectKernel.Failure.noTexture },
       on: commandBuffer)
