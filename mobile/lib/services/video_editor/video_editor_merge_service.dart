@@ -2,11 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:openvine/models/divine_video_clip.dart';
-import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show ClipTransitionType, EditorVideo;
+    show ClipTransitionType, EditorVideo, ProVideoEditor;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Service for flattening several timeline clips into a single new clip.
@@ -35,13 +34,53 @@ class VideoEditorMergeService {
     ];
   }
 
+  /// The duration of the video encoded at [path], or `null` when it cannot
+  /// be read.
+  static Future<Duration?> _encodedDuration(String path) async {
+    try {
+      final metadata = await ProVideoEditor.instance.getMetadata(
+        EditorVideo.file(path),
+      );
+      if (metadata.duration > Duration.zero) return metadata.duration;
+      Log.warning(
+        'The merged video reports no duration',
+        name: 'VideoEditorMergeService',
+        category: LogCategory.video,
+      );
+      return null;
+    } on Object catch (e) {
+      Log.warning(
+        'Could not read the merged video duration: $e',
+        name: 'VideoEditorMergeService',
+        category: LogCategory.video,
+      );
+      return null;
+    }
+  }
+
+  /// Deletes the merged file at [path], which no clip will reference.
+  static Future<void> _deleteQuietly(String path) async {
+    try {
+      final file = File(path);
+      if (file.existsSync()) await file.delete();
+    } on FileSystemException catch (e) {
+      Log.warning(
+        'Could not delete an unusable merged video: $e',
+        name: 'VideoEditorMergeService',
+        category: LogCategory.video,
+      );
+    }
+  }
+
   /// Concatenates [clips] (already in timeline order) into one rendered file
   /// and returns it as a fresh [DivineVideoClip].
   ///
   /// Each clip's trim/speed/volume/equalizer/reverse is baked into the output
   /// by the underlying [VideoEditorRenderService.renderVideo] pipeline, so the
   /// merged clip carries no residual trim, speed or equalizer. Its duration
-  /// follows the renderer's transition mapping, including the loop seam.
+  /// is read from the encoded file: the overlap transitions shorten it, but
+  /// the native renderer can fall back to a hard cut where a blend fails and
+  /// keep both clips whole, so the planned length is not reliable.
   /// The render is uncapped (`maxOutputDuration: null`) because this is an
   /// intermediate editor clip the user can still trim, not the final export
   /// (which applies the duration cap on its own).
@@ -49,9 +88,10 @@ class VideoEditorMergeService {
   /// Flash transitions become dissolves of the same duration; see
   /// [withoutFlashTransitions].
   ///
-  /// Returns `null` when fewer than two clips are supplied, or when the render
+  /// Returns `null` when fewer than two clips are supplied, when the render
   /// is cancelled / fails (both already surface as a `null` output path from
-  /// [VideoEditorRenderService.renderVideo]).
+  /// [VideoEditorRenderService.renderVideo]), or when the merged file's
+  /// length cannot be read.
   static Future<DivineVideoClip?> mergeClips({
     required List<DivineVideoClip> clips,
     required String renderId,
@@ -75,6 +115,14 @@ class VideoEditorMergeService {
 
     if (outputPath == null) return null;
 
+    // A guessed length could cut off footage on the next export, so a merge
+    // whose length cannot be read fails and leaves the clips as they were.
+    final mergedDuration = await _encodedDuration(outputPath);
+    if (mergedDuration == null) {
+      await _deleteQuietly(outputPath);
+      return null;
+    }
+
     // Signed as a composite of the clips, so the merged clip keeps their
     // camera proof (#9893).
     final proof = await VideoEditorRenderService.proofRenderedVideo(
@@ -86,8 +134,6 @@ class VideoEditorMergeService {
     final mergedFrom = proof?.c2paManifestId == null
         ? NativeProofModeService.editSources(clips: clips)
         : null;
-
-    final mergedDuration = renderedOutputDuration(clips);
 
     final first = clips.first;
     return DivineVideoClip(
