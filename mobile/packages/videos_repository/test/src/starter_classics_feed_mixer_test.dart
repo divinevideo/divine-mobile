@@ -60,6 +60,40 @@ void main() {
     );
 
     test(
+      'reshuffles the cached starter list for a fresh Classics opening',
+      () async {
+        final starters = [
+          for (var index = 1; index <= 6; index++) _video(500 + index),
+        ];
+        var reads = 0;
+        final mixer = StarterClassicsFeedMixer(
+          isEnabled: () => true,
+          loadStarterClassics: () async {
+            reads++;
+            return starters;
+          },
+          isWatched: (_) => false,
+          random: Random(42),
+        );
+
+        final initial = await mixer.decorate(_page([1]));
+        final refreshed = await mixer.decorate(_page([2]));
+
+        expect(initial.videos.take(starters.length), unorderedEquals(starters));
+        expect(
+          refreshed.videos.take(starters.length),
+          unorderedEquals(starters),
+        );
+        expect(
+          refreshed.videos.take(starters.length),
+          isNot(orderedEquals(initial.videos.take(starters.length))),
+        );
+        expect(refreshed.videos.last, _video(2));
+        expect(reads, 1);
+      },
+    );
+
+    test(
       'shuffles starter classics first and mixes tutorials only after them',
       () async {
         final starters = [for (var i = 1; i <= 6; i++) _video(500 + i)];
