@@ -11,12 +11,13 @@ import 'package:unified_logger/unified_logger.dart';
 /// Service for flattening several timeline clips into a single new clip.
 class VideoEditorMergeService {
   /// [clips] with every flash transition turned into a dissolve of the same
-  /// duration, for a render whose output keeps no record of its transitions.
+  /// duration, for a merge or a library save.
   ///
-  /// A flash transition requires the Flashing Lights warning until the flash
-  /// check of the final render decides (see `showsFlashTransition`). Baked
-  /// pixels keep no record of it, so a video made from them would post without
-  /// the warning whenever that check fails.
+  /// Both turned flash transitions into dissolves before flashes could crowd,
+  /// and still do. Keeping them would mean marking the merged or saved clip
+  /// with [DivineVideoClip.hasBakedFlashingEffects], as a final render that
+  /// shows one is, so the warning follows it (see `showsFlashTransition`);
+  /// that is a change of its own.
   static List<DivineVideoClip> withoutFlashTransitions(
     List<DivineVideoClip> clips,
   ) {

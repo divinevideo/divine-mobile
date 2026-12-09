@@ -938,6 +938,22 @@ void main() {
         expect(clampTransitions(clips)['a'], flash);
         expect(showsFlashTransition(clips), isFalse);
       });
+
+      test('is true for a flash the loop blend moves before the cap', () {
+        // The dissolve back into the first clip shortens the start by 600 ms,
+        // so the flash's blend starts at 6.2 s, before the export loops.
+        const wrap = ClipTransition(
+          type: ClipTransitionType.dissolve,
+          duration: Duration(milliseconds: 600),
+        );
+        final clips = [
+          clip('a', ms(7000), transition: flash),
+          clip('b', ms(2000), transition: wrap),
+        ];
+
+        expect(clampTransitions(clips)['b'], wrap);
+        expect(showsFlashTransition(clips), isTrue);
+      });
     });
   });
 }

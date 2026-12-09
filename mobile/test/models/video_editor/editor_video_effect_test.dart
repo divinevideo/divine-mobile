@@ -866,6 +866,24 @@ void main() {
             [1000000, 1300000, 1650000],
           );
         });
+
+        test('keeps a launch of the fireworks exactly a quarter second after '
+            'the last one', () {
+          final fireworks = EditorVideoEffect.of(
+            id: 'fireworks',
+            type: EditorEffectType.fireworks,
+            intensity: 0.8,
+            onBeat: true,
+          ).custom!;
+
+          expect(
+            customVideoEffectRenderParams(fireworks, plain, [
+              ms(1000),
+              ms(1250),
+            ])?[EditorVideoEffect.beatsParam],
+            [1000000, 1250000],
+          );
+        });
       });
     });
 

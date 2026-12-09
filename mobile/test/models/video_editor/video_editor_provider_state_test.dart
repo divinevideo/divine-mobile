@@ -234,7 +234,7 @@ void main() {
       expect(state.measuredContentWarnings, {ContentLabel.flashingLights});
       expect(state.effectContentWarnings, isEmpty);
       expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
-      expect(state.effectiveContentWarnings, {
+      expect(state.effectiveContentWarningsWith(const []), {
         ContentLabel.nudity,
         ContentLabel.flashingLights,
       });
