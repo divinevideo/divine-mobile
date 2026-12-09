@@ -1,4 +1,5 @@
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -343,7 +344,7 @@ void main() {
     });
 
     group('disabled appearance', () {
-      Widget buildField({required bool enabled, ThemeData? theme}) {
+      Widget buildField({required bool? enabled, ThemeData? theme}) {
         return MaterialApp(
           theme: theme ?? VineTheme.theme,
           home: Scaffold(
@@ -413,34 +414,92 @@ void main() {
         );
       });
 
-      testWidgets('leaves the enabled field on its enabled colors', (
-        tester,
-      ) async {
-        await tester.pumpWidget(buildField(enabled: true));
+      // Most call sites leave `enabled` unset, so null has to read as enabled.
+      for (final enabled in <bool?>[true, null]) {
+        testWidgets(
+          'leaves the field on its enabled colors when enabled is $enabled',
+          (tester) async {
+            await tester.pumpWidget(buildField(enabled: enabled));
 
-        final decoration = decorationOf(tester);
-        expect(
-          decoration.labelStyle!.color,
-          VineTheme.darkColors.onSurfaceVariant,
+            final decoration = decorationOf(tester);
+            expect(
+              decoration.labelStyle!.color,
+              VineTheme.darkColors.onSurfaceVariant,
+            );
+            expect(
+              decoration.hintStyle!.color,
+              VineTheme.darkColors.onSurfaceMuted,
+            );
+            expect(
+              decoration.prefixStyle!.color,
+              VineTheme.darkColors.onSurfaceMuted,
+            );
+            // No explicit style: Material's own body text color shows through.
+            expect(
+              tester.widget<TextField>(find.byType(TextField)).style,
+              isNull,
+            );
+            expect(
+              tester
+                  .widget<EditableText>(find.byType(EditableText))
+                  .style
+                  .color,
+              VineTheme.darkColors.primaryText,
+            );
+          },
         );
-        expect(
-          decoration.hintStyle!.color,
-          VineTheme.darkColors.onSurfaceMuted,
+      }
+
+      // A disabled field with typed text is the one state where the label,
+      // both affixes and the input all paint, so read the colors the render
+      // tree actually draws rather than the decoration fields.
+      for (final (appearance, theme, colors) in [
+        ('dark', VineTheme.theme, VineTheme.darkColors),
+        ('light', VineTheme.lightTheme, VineTheme.lightColors),
+      ]) {
+        testWidgets(
+          'paints a disabled field with typed text in the $appearance '
+          'disabled color',
+          (tester) async {
+            final controller = TextEditingController(text: 'handle');
+            addTearDown(controller.dispose);
+
+            await tester.pumpWidget(
+              MaterialApp(
+                theme: theme,
+                home: Scaffold(
+                  body: DivineTextField(
+                    controller: controller,
+                    labelText: 'Handle',
+                    prefixText: '@',
+                    suffixText: '.divine.video',
+                    filled: true,
+                    enabled: false,
+                  ),
+                ),
+              ),
+            );
+
+            Color? paintedColor(String text) => tester
+                .renderObject<RenderParagraph>(find.text(text))
+                .text
+                .style
+                ?.color;
+
+            expect(paintedColor('Handle'), colors.disabled);
+            expect(paintedColor('@'), colors.disabled);
+            expect(paintedColor('.divine.video'), colors.disabled);
+            final editable = tester.renderObject<RenderEditable>(
+              find.byElementPredicate(
+                (element) =>
+                    element is RenderObjectElement &&
+                    element.renderObject is RenderEditable,
+              ),
+            );
+            expect(editable.text?.style?.color, colors.disabled);
+          },
         );
-        expect(
-          decoration.prefixStyle!.color,
-          VineTheme.darkColors.onSurfaceMuted,
-        );
-        // No explicit style: Material's own body text color shows through.
-        expect(
-          tester.widget<TextField>(find.byType(TextField)).style,
-          isNull,
-        );
-        expect(
-          tester.widget<EditableText>(find.byType(EditableText)).style.color,
-          VineTheme.darkColors.primaryText,
-        );
-      });
+      }
 
       testWidgets(
         'a disabled field never shows the filled accent on its label',
