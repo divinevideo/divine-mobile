@@ -16,7 +16,7 @@ Tests therefore keep independent URLs even when they use the same dimensions.
 | `160x160` | 160 × 160 | 160 × 160 | square |
 | `854x480` | 854 × 480 | 854 × 480 | square |
 | `1280x720` | 1280 × 720 | 1280 × 720 | square |
-| `854x480-square-sar` | 854 × 480 | 480 × 480 | 480/854 = 240/427 |
+| `854x480-anamorphic` | 854 × 480 | 480 × 480 | 480/854 = 240/427 |
 
 The samples retain the original writer's H.264 profile, encoded padding and
 presentation metadata. They avoid requiring an encoder to complete before a

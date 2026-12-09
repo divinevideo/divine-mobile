@@ -146,7 +146,7 @@ final class DivineWatchPlayerTests: XCTestCase {
   }
 
   private func clip(width: Int, height: Int, squarePixelAspect: Bool = true) async throws -> URL {
-    let suffix = squarePixelAspect ? "" : "-square-sar"
+    let suffix = squarePixelAspect ? "" : "-anamorphic"
     let name = "watch-player-\(width)x\(height)\(suffix)"
     let source = try XCTUnwrap(Bundle(for: DivineWatchPlayerTests.self).url(
       forResource: name, withExtension: "mp4"), "Missing synthetic player fixture: \(name)")

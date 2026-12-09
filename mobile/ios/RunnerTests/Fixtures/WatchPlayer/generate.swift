@@ -15,7 +15,7 @@ private struct GenerateWatchPlayerFixtures {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     for (width, height, square) in [(128, 128, true), (160, 160, true), (854, 480, true),
                                   (1280, 720, true), (854, 480, false)] {
-      let suffix = square ? "" : "-square-sar"
+      let suffix = square ? "" : "-anamorphic"
       let url = directory.appendingPathComponent("watch-player-\(width)x\(height)\(suffix).mp4")
       if FileManager.default.fileExists(atPath: url.path) {
         try FileManager.default.removeItem(at: url)
