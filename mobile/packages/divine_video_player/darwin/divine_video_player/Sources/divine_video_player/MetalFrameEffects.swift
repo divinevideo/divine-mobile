@@ -47,8 +47,9 @@ extension MetalVideoFrameEffect {
 /// the size it shows the video at (see ``size``).
 public struct MetalVideoFrame {
   /// The frame so far, with the effects before this one drawn on it: the
-  /// video frame itself for the first effect, at its own size, and after
-  /// that the size of `target`. Read it at points, not by texel.
+  /// video frame itself for the first effect. It keeps the video's size so
+  /// later spatial effects can sample every point of the picture. Read it
+  /// at points, not by texel.
   public let source: MTLTexture
   /// Where the effect writes.
   public let target: MTLTexture
@@ -71,7 +72,7 @@ public struct MetalVideoFrame {
 }
 
 /// Draws a chain of ``MetalVideoFrameEffect``s over a video frame in one
-/// command buffer, through two textures it keeps between frames.
+/// command buffer, through textures it keeps between frames.
 final class MetalFrameEffectRenderer {
   enum Outcome {
     /// The effects are drawn into the output buffer.
@@ -94,8 +95,33 @@ final class MetalFrameEffectRenderer {
   private let cache: CVMetalTextureCache
   /// Draws an image into a buffer, as the Core Image path draws frames.
   private let render: (CIImage, CVPixelBuffer) -> Void
-  /// The two textures the effects take turns reading and writing.
+  /// The two full-size textures intermediate effects take turns using.
   private var scratch: [MTLTexture] = []
+  /// Only the final effect writes fewer points; later effects must not read
+  /// a picture whose detail has already been discarded.
+  private var smallerOutput: MTLTexture?
+  /// A final effect may leave the picture unchanged, such as during a fade.
+  /// In that case the earlier effects' full-size result still needs to fit
+  /// the output buffer.
+  private lazy var resizePipeline: MTLComputePipelineState? = {
+    let source = """
+      #include <metal_stdlib>
+      using namespace metal;
+      kernel void resizeFrame(
+        texture2d<float, access::sample> source [[texture(0)]],
+        texture2d<float, access::write> target [[texture(1)]],
+        uint2 p [[thread_position_in_grid]]) {
+        if (p.x >= target.get_width() || p.y >= target.get_height()) return;
+        constexpr sampler linear(coord::normalized, address::clamp_to_edge, filter::linear);
+        float2 uv = (float2(p) + 0.5) / float2(target.get_width(), target.get_height());
+        target.write(source.sample(linear, uv), p);
+      }
+      """
+    guard let library = try? device.makeLibrary(source: source, options: nil),
+      let function = library.makeFunction(name: "resizeFrame")
+    else { return nil }
+    return try? device.makeComputePipelineState(function: function)
+  }()
   /// The images effects asked to read, drawn into buffers, by identity.
   private var images: [ObjectIdentifier: (image: CIImage, buffer: CVPixelBuffer)] = [:]
 
@@ -114,9 +140,10 @@ final class MetalFrameEffectRenderer {
   /// the GPU is done, as Core Image's render does.
   ///
   /// An `output` smaller than `buffer` gets the picture the effects draw over
-  /// `buffer`, at fewer points (see ``MetalVideoFrame/size``). The first
-  /// effect reads `buffer` itself, and each effect its earlier frames as they
-  /// were kept, so they sample the video as sharp as the export does.
+  /// `buffer`, at fewer points (see ``MetalVideoFrame/size``). Intermediate
+  /// results keep the frame's size: only the final effect writes fewer
+  /// points. Each effect can therefore sample the whole picture so far,
+  /// and its earlier frames as they were kept, as sharp as the export does.
   func draw(_ steps: [Step], over buffer: CVPixelBuffer, into output: CVPixelBuffer) -> Outcome {
     // The Metal textures read the buffers only while these live.
     var wrapped: [CVMetalTexture] = []
@@ -143,12 +170,23 @@ final class MetalFrameEffectRenderer {
       let commandBuffer = queue.makeCommandBuffer()
     else { return .failed }
     let size = CGSize(width: full.width, height: full.height)
-    guard prepareScratch(width: target.width, height: target.height) else { return .failed }
+    let smaller = target.width != full.width || target.height != full.height
+    if steps.count > 1 || !smaller {
+      guard prepareScratch(width: full.width, height: full.height) else { return .failed }
+    }
+    if smaller {
+      guard prepareSmallerOutput(width: target.width, height: target.height) else { return .failed }
+    }
 
     // Nothing encoded so far is committed when a step fails.
     var current = full
-    for step in steps {
-      let into = scratch[0] === current ? scratch[1] : scratch[0]
+    for (index, step) in steps.enumerated() {
+      let into: MTLTexture
+      if smaller, index == steps.count - 1, let smallerOutput {
+        into = smallerOutput
+      } else {
+        into = scratch[0] === current ? scratch[1] : scratch[0]
+      }
       var history: [MTLTexture?] = []
       for kept in step.history {
         guard let kept else {
@@ -175,12 +213,41 @@ final class MetalFrameEffectRenderer {
       }
     }
     guard current !== full else { return .unchanged }
+    if smaller, let smallerOutput, current !== smallerOutput {
+      guard resize(current, into: smallerOutput, on: commandBuffer) else { return .failed }
+      current = smallerOutput
+    }
     guard let blit = commandBuffer.makeBlitCommandEncoder() else { return .failed }
     blit.copy(from: current, to: target)
     blit.endEncoding()
     commandBuffer.commit()
     commandBuffer.waitUntilCompleted()
     return commandBuffer.status == .completed ? .drawn : .failed
+  }
+
+  private func prepareSmallerOutput(width: Int, height: Int) -> Bool {
+    if let smallerOutput, smallerOutput.width == width, smallerOutput.height == height { return true }
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+    descriptor.usage = [.shaderRead, .shaderWrite]
+    descriptor.storageMode = .private
+    smallerOutput = device.makeTexture(descriptor: descriptor)
+    return smallerOutput != nil
+  }
+
+  private func resize(_ source: MTLTexture, into target: MTLTexture, on buffer: MTLCommandBuffer) -> Bool {
+    guard let pipeline = resizePipeline, let encoder = buffer.makeComputeCommandEncoder()
+    else { return false }
+    encoder.setComputePipelineState(pipeline)
+    encoder.setTexture(source, index: 0)
+    encoder.setTexture(target, index: 1)
+    let width = pipeline.threadExecutionWidth
+    let height = max(1, pipeline.maxTotalThreadsPerThreadgroup / width)
+    encoder.dispatchThreads(
+      MTLSize(width: target.width, height: target.height, depth: 1),
+      threadsPerThreadgroup: MTLSize(width: width, height: height, depth: 1))
+    encoder.endEncoding()
+    return true
   }
 
   private func prepareScratch(width: Int, height: Int) -> Bool {

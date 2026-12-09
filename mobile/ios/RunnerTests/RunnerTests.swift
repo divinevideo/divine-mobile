@@ -8974,6 +8974,49 @@ final class MetalPreviewEffectTests: XCTestCase {
     XCTAssertEqual(wholeOnly, ["divine.datamosh", "divine.pixelSort"])
   }
 
+  /// A spatial effect must sample the same full-size picture whether it is
+  /// alone or follows another effect. Fine detail in imported footage can
+  /// become a whole pane's colour, so reducing that input changes large parts
+  /// of the picture, not just details too small to show on screen.
+  func testSpatialEffectSamplesTheWholeFrameWhenDrawnSmaller() throws {
+    try assertSpatialChainMatches([
+      StainedGlassVideoEffect(params: ["intensity": 1.0]),
+    ])
+  }
+
+  func testSpatialEffectSamplesTheWholeIntermediateWhenDrawnSmaller() throws {
+    try assertSpatialChainMatches([
+      LightLeakVideoEffect(params: ["intensity": 0.01]),
+      StainedGlassVideoEffect(params: ["intensity": 1.0]),
+    ])
+  }
+
+  private func assertSpatialChainMatches(_ effects: [MetalVideoFrameEffect]) throws {
+    let source = fill(blank(width: wholeWidth, height: wholeHeight)) { u, _ in
+      let shade = Int(u * Double(self.wholeWidth)) % 2 == 0 ? 0.0 : 1.0
+      return (shade, shade, shade)
+    }
+    let whole = try XCTUnwrap(drawChain(effects, over: source, at: 1))
+    let small = try XCTUnwrap(drawChain(effects, over: source, at: 0.5))
+    let off = sizeDifference(blockMeans(of: small), blockMeans(of: whole))
+    XCTAssertLessThan(off.coarse, 8, "The spatial effect changed its pane colours: \(off)")
+    XCTAssertLessThan(off.fine, 0.01, "The spatial effect changed its pane colours: \(off)")
+  }
+
+  private func drawChain(
+    _ effects: [MetalVideoFrameEffect], over source: CVPixelBuffer, at scale: Double
+  ) -> CVPixelBuffer? {
+    let output = blank(
+      width: Int((Double(CVPixelBufferGetWidth(source)) * scale).rounded()),
+      height: Int((Double(CVPixelBufferGetHeight(source)) * scale).rounded()))
+    let steps = effects.map {
+      MetalFrameEffectRenderer.Step(
+        effect: $0, history: [], timeUs: 1_500_000, effectTimeUs: 1_500_000)
+    }
+    guard renderer.draw(steps, over: source, into: output) == .drawn else { return nil }
+    return output
+  }
+
   /// An effect that draws a size in its texture's own pixels instead of the
   /// frame's grows with the frame when drawn smaller, which the comparison
   /// catches by far.

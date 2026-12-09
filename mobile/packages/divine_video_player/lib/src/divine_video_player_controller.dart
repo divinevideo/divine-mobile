@@ -719,9 +719,10 @@ class DivineVideoPlayerController {
   /// before it starts, so a mask can sit differently on each clip.
   /// Effects that look at earlier frames get them from what the player shows
   /// while playing, and after a seek from frames decoded for them. On iOS and
-  /// macOS a texture player draws them at the size the `DivineVideoPlayer`
-  /// widget shows it at, when that is smaller than the video (see
-  /// [reportShownSize]).
+  /// macOS a texture player can draw their final output at the size the
+  /// `DivineVideoPlayer` widget shows it at, when that is smaller than the
+  /// video (see [reportShownSize]). Intermediate effects keep the video's
+  /// size so later effects can sample their detail.
   ///
   /// **Note:** Android, iOS and macOS; elsewhere this does nothing. On Android
   /// the first non-empty list prepares the player again once.
@@ -751,11 +752,11 @@ class DivineVideoPlayerController {
   /// Records the size, in physical pixels, the widget [shower] shows this
   /// player's texture at, or forgets it when [size] is null.
   ///
-  /// On iOS and macOS a texture player then draws the effects of
+  /// On iOS and macOS a texture player can draw the final effect of
   /// [setFrameEffects] at the largest size any widget shows the video at,
-  /// when that is smaller than the video: they look the same, and the GPU is
-  /// spared the pixels the screen would not show. The export keeps the
-  /// video's size. Elsewhere this sends nothing.
+  /// when every effect supports it and that size is smaller than the video.
+  /// Intermediate effects keep the video's detail for later effects to
+  /// sample. The export keeps the video's size. Elsewhere this sends nothing.
   @internal
   void reportShownSize(Object shower, Size? size) {
     if (size == null) {

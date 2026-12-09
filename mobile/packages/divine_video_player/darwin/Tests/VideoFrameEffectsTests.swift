@@ -113,6 +113,22 @@ private final class InvertingMetalEffect: MetalVideoFrameEffect {
     """
 }
 
+/// Leaves the picture unchanged, including when it is the last effect in a
+/// chain. An effect that has faded to zero does the same.
+private final class UnchangedMetalEffect: MetalVideoFrameEffect {
+  let historyOffsetsUs: [Int64] = []
+  let historyScale = 1.0
+  let drawsSmaller = true
+
+  func render(_ image: CIImage, history: [CIImage?], timeUs: Int64, effectTimeUs: Int64)
+    -> CIImage
+  { image }
+
+  func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
+    false
+  }
+}
+
 @main
 enum VideoFrameEffectsTests {
   static func main() {
@@ -133,6 +149,8 @@ enum VideoFrameEffectsTests {
     theDrawSizeJustCoversTheShownSizeInSixteenths()
     metalEffectsAreDrawnAtTheShownSize()
     theFirstEffectReadsTheWholeFrame()
+    intermediateEffectsKeepTheFramesSize()
+    anUnchangedLastEffectKeepsTheEarlierEffects()
     earlierFramesKeepTheFramesSize()
     coreImageEffectsKeepTheFramesSize()
     anEffectThatCannotBeDrawnSmallerKeepsTheFramesSize()
@@ -204,6 +222,49 @@ enum VideoFrameEffectsTests {
     _ = processor.process(makeFrame { _, _ in 40 }, timeUs: 0)
     precondition(effect.received.last?.source == size(64, 64))
     precondition(effect.received.last?.target == size(32, 32))
+    processor.dispose()
+  }
+
+  /// Only the final output may be smaller: a later spatial effect can read
+  /// any point of the intermediate picture, including detail between the
+  /// points the smaller output would retain.
+  private static func intermediateEffectsKeepTheFramesSize() {
+    let first = InvertingMetalEffect()
+    let last = InvertingMetalEffect()
+    VideoFrameEffects.register("test.invert.first") { _ in first }
+    VideoFrameEffects.register("test.invert.last") { _ in last }
+    let processor = VideoFrameEffectProcessor()
+    processor.setEffects([
+      ["id": "test.invert.first", "params": [String: Any]()],
+      ["id": "test.invert.last", "params": [String: Any]()],
+    ])
+    processor.setShownSize(size(32, 32))
+    let drawn = processor.process(makeFrame { _, _ in 40 }, timeUs: 0)
+    precondition(dimensions(of: drawn) == size(32, 32))
+    precondition(abs(Int(shade(of: drawn, x: 5, y: 5)) - 40) <= 1)
+    precondition(first.received.last?.target == size(64, 64), "reduced an intermediate")
+    precondition(last.received.last?.source == size(64, 64), "lost the intermediate's detail")
+    precondition(last.received.last?.target == size(32, 32))
+    processor.dispose()
+  }
+
+  /// A final effect can decline to draw, such as at the end of its fade. The
+  /// earlier effects still have to reach the smaller output.
+  private static func anUnchangedLastEffectKeepsTheEarlierEffects() {
+    VideoFrameEffects.register("test.invert") { _ in InvertingMetalEffect() }
+    VideoFrameEffects.register("test.unchanged") { _ in UnchangedMetalEffect() }
+    let processor = VideoFrameEffectProcessor()
+    processor.setEffects([
+      ["id": "test.invert", "params": [String: Any]()],
+      ["id": "test.unchanged", "params": [String: Any]()],
+    ])
+    processor.setShownSize(size(32, 32))
+    let drawn = processor.process(makeFrame { x, _ in UInt8(40 + x * 2) }, timeUs: 0)
+    precondition(dimensions(of: drawn) == size(32, 32))
+    // The smaller output samples the full-size gradient, rather than
+    // copying just its top-left quarter or losing the earlier inversion.
+    precondition(abs(Int(shade(of: drawn, x: 5, y: 5)) - 194) <= 1)
+    precondition(abs(Int(shade(of: drawn, x: 25, y: 5)) - 114) <= 1)
     processor.dispose()
   }
 

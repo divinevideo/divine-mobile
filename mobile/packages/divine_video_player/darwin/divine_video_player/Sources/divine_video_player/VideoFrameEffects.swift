@@ -656,9 +656,9 @@ final class VideoFrameEffectProcessor {
   ///
   /// When every effect may be drawn smaller (see
   /// ``MetalVideoFrameEffect/drawsSmaller``), the output has the size the
-  /// frames show at (see ``setShownSize(_:)``). The effects still read
-  /// `buffer` and their earlier frames at their own sizes, as the export
-  /// does; only the output is smaller.
+  /// frames show at (see ``setShownSize(_:)``). Intermediate results keep
+  /// the video's size, and earlier frames keep their own sizes, as in the
+  /// export; only the final output is smaller.
   private func drawWithMetal(_ buffer: CVPixelBuffer, timeUs: Int64, clip: Int) -> CVPixelBuffer? {
     var steps: [MetalFrameEffectRenderer.Step] = []
     var smaller = true
