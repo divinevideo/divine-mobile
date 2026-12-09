@@ -1,14 +1,17 @@
 import 'dart:io';
 
+import 'package:caption_generator/caption_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
@@ -161,6 +164,116 @@ void main() {
       expect(part.thumbnailTimestamp, const Duration(seconds: 3));
       expect(part.customThumbnailPath, isNull);
       expect(part.proofManifestJson, isNull);
+    });
+
+    group('closed captions', () {
+      const track = CaptionTrack(
+        presetId: 'classic',
+        languageTag: 'de-CH',
+        burnIn: true,
+        cues: [
+          CaptionCue(
+            id: 'first',
+            text: 'First.',
+            start: Duration(seconds: 1),
+            end: Duration(seconds: 2),
+          ),
+          CaptionCue(
+            id: 'crossing',
+            text: 'Across the cut.',
+            start: Duration(seconds: 5),
+            end: Duration(seconds: 7),
+            words: [
+              CaptionSegment(
+                text: 'Across',
+                start: Duration(seconds: 5),
+                end: Duration(seconds: 6),
+              ),
+              CaptionSegment(
+                text: 'the',
+                start: Duration(seconds: 6),
+                end: Duration(milliseconds: 6500),
+              ),
+              CaptionSegment(
+                text: 'cut.',
+                start: Duration(milliseconds: 6500),
+                end: Duration(seconds: 7),
+              ),
+            ],
+          ),
+          CaptionCue(
+            id: 'second',
+            text: 'Second.',
+            start: Duration(seconds: 7),
+            end: Duration(seconds: 8),
+          ),
+          CaptionCue(
+            id: 'next',
+            text: 'Next.',
+            start: Duration(seconds: 12),
+            end: Duration(seconds: 13),
+          ),
+        ],
+      );
+
+      DivineVideoDraft partWithCaptions(
+        int index,
+        VideoSeriesPartWindow window,
+      ) => seriesPartDraft(
+        _seriesDraft().copyWith(
+          editorEditingParameters: {
+            'blur': 3.0,
+            'meta': {
+              'unrelated': 'kept',
+              VideoEditorConstants.captionsStateHistoryKey: track.toJson(),
+            },
+          },
+        ),
+        index: index,
+        window: window,
+        video: _video('part'),
+      );
+
+      test('keeps only intersecting cues and rebases their word times', () {
+        final part = partWithCaptions(1, _windows[1]);
+        final captions = draftCaptionTrack(part)!;
+        expect(captions.cues.map((cue) => (cue.id, cue.start, cue.end)), [
+          ('crossing', Duration.zero, const Duration(seconds: 1)),
+          ('second', const Duration(seconds: 1), const Duration(seconds: 2)),
+        ]);
+        expect(
+          captions.cues.first.words.map((word) => (word.start, word.end)),
+          [
+            (const Duration(seconds: -1), Duration.zero),
+            (Duration.zero, const Duration(milliseconds: 500)),
+            (const Duration(milliseconds: 500), const Duration(seconds: 1)),
+          ],
+        );
+        expect(captions.copyWith(cues: track.cues), track);
+        expect(part.editorEditingParameters['blur'], 3.0);
+        expect(
+          (part.editorEditingParameters['meta'] as Map)['unrelated'],
+          'kept',
+        );
+      });
+
+      test('clips first-part cues at its end without changing the source', () {
+        final captions = draftCaptionTrack(partWithCaptions(0, _windows[0]))!;
+        expect(captions.cues.map((cue) => cue.id), ['first', 'crossing']);
+        expect(captions.cues.last.end, const Duration(seconds: 6));
+        expect(track.cues[1].end, const Duration(seconds: 7));
+      });
+
+      test('publishes no track for a window without cues', () {
+        final part = partWithCaptions(
+          2,
+          const VideoSeriesPartWindow(
+            start: Duration(seconds: 14),
+            end: Duration(seconds: 18),
+          ),
+        );
+        expect(draftCaptionTrack(part), isNull);
+      });
     });
 
     test("falls back to the first part's text and a default cover", () {
