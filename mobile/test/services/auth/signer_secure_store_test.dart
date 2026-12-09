@@ -496,10 +496,14 @@ void main() {
             ).toJson(),
           );
 
-      void seedShared(String raw, {String refresh = 'new-refresh'}) {
+      void seedShared(
+        String raw, {
+        String refresh = 'new-refresh',
+        String handle = 'handle',
+      }) {
         mocks.secureStorage['keycast_session'] = raw;
         mocks.secureStorage['keycast_refresh_token'] = refresh;
-        mocks.secureStorage['keycast_auth_handle'] = 'handle';
+        mocks.secureStorage['keycast_auth_handle'] = handle;
       }
 
       test(
@@ -551,6 +555,23 @@ void main() {
         "session's own",
         () async {
           seedShared(sessionOf(_pubkeyB), refresh: 'other-refresh');
+          final before = Map<String, String>.of(mocks.secureStorage);
+
+          final movedTo = await store.returnForeignOAuthSession(
+            activeOwner: _pubkeyA,
+            isOAuthAccount: {_pubkeyB}.contains,
+          );
+
+          expect(movedTo, isNull);
+          expect(mocks.secureStorage, equals(before));
+        },
+      );
+
+      test(
+        'leaves the slots in place when the shared handle is not the '
+        "session's own",
+        () async {
+          seedShared(sessionOf(_pubkeyB), handle: 'other-handle');
           final before = Map<String, String>.of(mocks.secureStorage);
 
           final movedTo = await store.returnForeignOAuthSession(
