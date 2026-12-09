@@ -29,12 +29,17 @@ class SignerSecureStore {
 
   final FlutterSecureStorage? _storage;
 
+  /// Account activation acquires its own storage lease before this one.
+  /// OAuth never enters the activation queue while holding this transaction.
+  Future<T> runCredentialTransaction<T>(Future<T> Function() operation) =>
+      SecureKeycastStorage.withCredentialTransaction(operation);
+
   // === NIP-46 bunker ===
 
   Future<void> saveBunker(
     NostrRemoteSignerInfo info, {
     void Function()? ensureCurrent,
-  }) async {
+  }) => runCredentialTransaction(() async {
     ensureCurrent?.call();
     if (_storage == null) return;
     try {
@@ -66,32 +71,33 @@ class SignerSecureStore {
         rethrow;
       }
     }
-  }
+  });
 
-  Future<NostrRemoteSignerInfo?> loadBunker() async {
-    if (_storage == null) return null;
-    try {
-      final bunkerUrl = await _storage.read(key: _kBunkerInfoKey);
-      if (bunkerUrl == null || bunkerUrl.isEmpty) return null;
+  Future<NostrRemoteSignerInfo?> loadBunker() =>
+      runCredentialTransaction(() async {
+        if (_storage == null) return null;
+        try {
+          final bunkerUrl = await _storage.read(key: _kBunkerInfoKey);
+          if (bunkerUrl == null || bunkerUrl.isEmpty) return null;
 
-      final info = NostrRemoteSignerInfo.parseBunkerUrl(bunkerUrl);
-      Log.info(
-        'Loaded bunker info from secure storage',
-        name: 'SignerSecureStore',
-        category: LogCategory.auth,
-      );
-      return info;
-    } catch (e) {
-      Log.error(
-        'Failed to load bunker info: $e',
-        name: 'SignerSecureStore',
-        category: LogCategory.auth,
-      );
-      return null;
-    }
-  }
+          final info = NostrRemoteSignerInfo.parseBunkerUrl(bunkerUrl);
+          Log.info(
+            'Loaded bunker info from secure storage',
+            name: 'SignerSecureStore',
+            category: LogCategory.auth,
+          );
+          return info;
+        } catch (e) {
+          Log.error(
+            'Failed to load bunker info: $e',
+            name: 'SignerSecureStore',
+            category: LogCategory.auth,
+          );
+          return null;
+        }
+      });
 
-  Future<void> clearBunker() async {
+  Future<void> clearBunker() => runCredentialTransaction(() async {
     if (_storage == null) return;
     try {
       await _storage.delete(key: _kBunkerInfoKey);
@@ -107,7 +113,7 @@ class SignerSecureStore {
         category: LogCategory.auth,
       );
     }
-  }
+  });
 
   // === NIP-55 Amber ===
 
@@ -115,7 +121,7 @@ class SignerSecureStore {
     String pubkey,
     String? package, {
     void Function()? ensureCurrent,
-  }) async {
+  }) => runCredentialTransaction(() async {
     ensureCurrent?.call();
     if (_storage == null) return;
     try {
@@ -153,32 +159,33 @@ class SignerSecureStore {
         rethrow;
       }
     }
-  }
+  });
 
-  Future<({String pubkey, String? package})?> loadAmber() async {
-    if (_storage == null) return null;
-    try {
-      final pubkey = await _storage.read(key: _kAmberPubkeyKey);
-      if (pubkey == null || pubkey.isEmpty) return null;
+  Future<({String pubkey, String? package})?> loadAmber() =>
+      runCredentialTransaction(() async {
+        if (_storage == null) return null;
+        try {
+          final pubkey = await _storage.read(key: _kAmberPubkeyKey);
+          if (pubkey == null || pubkey.isEmpty) return null;
 
-      final package = await _storage.read(key: _kAmberPackageKey);
-      Log.info(
-        'Loaded Amber info from secure storage',
-        name: 'SignerSecureStore',
-        category: LogCategory.auth,
-      );
-      return (pubkey: pubkey, package: package);
-    } catch (e) {
-      Log.error(
-        'Failed to load Amber info: $e',
-        name: 'SignerSecureStore',
-        category: LogCategory.auth,
-      );
-      return null;
-    }
-  }
+          final package = await _storage.read(key: _kAmberPackageKey);
+          Log.info(
+            'Loaded Amber info from secure storage',
+            name: 'SignerSecureStore',
+            category: LogCategory.auth,
+          );
+          return (pubkey: pubkey, package: package);
+        } catch (e) {
+          Log.error(
+            'Failed to load Amber info: $e',
+            name: 'SignerSecureStore',
+            category: LogCategory.auth,
+          );
+          return null;
+        }
+      });
 
-  Future<void> clearAmber() async {
+  Future<void> clearAmber() => runCredentialTransaction(() async {
     if (_storage == null) return;
     try {
       await _storage.delete(key: _kAmberPubkeyKey);
@@ -195,7 +202,7 @@ class SignerSecureStore {
         category: LogCategory.auth,
       );
     }
-  }
+  });
 
   // === Divine/Keycast OAuth session ===
 
@@ -204,7 +211,7 @@ class SignerSecureStore {
   Future<void> saveKeycastSession(
     KeycastSession session, {
     required void Function() ensureCurrent,
-  }) async {
+  }) => runCredentialTransaction(() async {
     ensureCurrent();
     final storage = _storage ?? const FlutterSecureStorage();
     await session.save(storage);
@@ -238,37 +245,38 @@ class SignerSecureStore {
     ensureCurrent();
     await commitSlot(_kKeycastAuthHandleKey, session.authorizationHandle);
     ensureCurrent();
-  }
+  });
 
   /// Clears the global Keycast session, refresh token, and auth handle.
   ///
   /// Used when a stale or ambiguous OAuth session must be discarded
   /// (e.g., during initialization tiebreaker branches).
-  Future<void> clearKeycastSessionAndTokens() async {
-    Object? firstError;
-    StackTrace? firstStack;
+  Future<void> clearKeycastSessionAndTokens() =>
+      runCredentialTransaction(() async {
+        Object? firstError;
+        StackTrace? firstStack;
 
-    Future<void> deleteKey(Future<void> Function() delete) async {
-      try {
-        await delete();
-      } catch (e, stack) {
-        firstError ??= e;
-        firstStack ??= stack;
-      }
-    }
+        Future<void> deleteKey(Future<void> Function() delete) async {
+          try {
+            await delete();
+          } catch (e, stack) {
+            firstError ??= e;
+            firstStack ??= stack;
+          }
+        }
 
-    await deleteKey(() => KeycastSession.clear(_storage));
-    await deleteKey(() async {
-      await _storage?.delete(key: _kKeycastRefreshTokenKey);
-    });
-    await deleteKey(() async {
-      await _storage?.delete(key: _kKeycastAuthHandleKey);
-    });
+        await deleteKey(() => KeycastSession.clear(_storage));
+        await deleteKey(() async {
+          await _storage?.delete(key: _kKeycastRefreshTokenKey);
+        });
+        await deleteKey(() async {
+          await _storage?.delete(key: _kKeycastAuthHandleKey);
+        });
 
-    if (firstError != null) {
-      Error.throwWithStackTrace(firstError!, firstStack!);
-    }
-  }
+        if (firstError != null) {
+          Error.throwWithStackTrace(firstError!, firstStack!);
+        }
+      });
 
   // === Per-account archive (account switching) ===
 
@@ -279,31 +287,41 @@ class SignerSecureStore {
   /// session is going away either way. Pass [throwOnFailure] when the caller
   /// depends on the archive having landed — the in-place account switch does,
   /// because the incoming sign-in overwrites the shared slots it copies from.
-  Future<void> archive(String pubkeyHex, {bool throwOnFailure = false}) async {
+  Future<void> archive(
+    String pubkeyHex, {
+    bool throwOnFailure = false,
+    void Function()? ensureCurrent,
+  }) => runCredentialTransaction(() async {
+    ensureCurrent?.call();
     if (_storage == null) return;
     try {
       // Archive Amber info
       final amberInfo = await loadAmber();
+      ensureCurrent?.call();
       if (amberInfo != null) {
         await _storage.write(
           key: '${_kAmberPubkeyKey}_$pubkeyHex',
           value: amberInfo.pubkey,
         );
+        ensureCurrent?.call();
         if (amberInfo.package != null) {
           await _storage.write(
             key: '${_kAmberPackageKey}_$pubkeyHex',
             value: amberInfo.package,
           );
+          ensureCurrent?.call();
         }
       }
 
       // Archive Bunker info
       final bunkerUrl = await _storage.read(key: _kBunkerInfoKey);
+      ensureCurrent?.call();
       if (bunkerUrl != null && bunkerUrl.isNotEmpty) {
         await _storage.write(
           key: '${_kBunkerInfoKey}_$pubkeyHex',
           value: bunkerUrl,
         );
+        ensureCurrent?.call();
       }
 
       // Archive OAuth session — only if it has a bound userPubkey
@@ -313,6 +331,7 @@ class SignerSecureStore {
       // session risks cross-contamination (Bug 2). A fresh OAuth
       // sign-in via signInWithDivineOAuth always binds userPubkey.
       final oauthSession = await KeycastSession.load(_storage);
+      ensureCurrent?.call();
       final oauthOwnerMatches =
           oauthSession?.userPubkey != null &&
           oauthSession?.userPubkey == pubkeyHex;
@@ -322,6 +341,7 @@ class SignerSecureStore {
           key: _keycastSessionKey(pubkeyHex),
           value: jsonEncode(oauthSession.toJson()),
         );
+        ensureCurrent?.call();
       } else if (oauthSession != null) {
         Log.warning(
           'archive: skipping OAuth archive for ${pubkeyForLogs(pubkeyHex)} — '
@@ -347,9 +367,9 @@ class SignerSecureStore {
         name: 'SignerSecureStore',
         category: LogCategory.auth,
       );
-      if (throwOnFailure) rethrow;
+      if (throwOnFailure || ensureCurrent != null) rethrow;
     }
-  }
+  });
 
   /// Restores per-account archived signer keys to the active-session keys.
   ///
@@ -360,7 +380,7 @@ class SignerSecureStore {
     String pubkeyHex,
     AuthenticationSource source, {
     void Function()? ensureCurrent,
-  }) async {
+  }) => runCredentialTransaction(() async {
     ensureCurrent?.call();
     final storage = _storage;
     if (storage == null) return;
@@ -498,76 +518,168 @@ class SignerSecureStore {
           category: LogCategory.auth,
         );
     }
-  }
+  });
 
-  /// Deletes all per-account archived signer keys for a given pubkey.
-  Future<void> clearArchive(String pubkeyHex) async {
-    if (_storage == null) return;
+  /// Moves a Keycast session that another account left in the shared slots
+  /// into that account's archive, then clears the shared slots.
+  ///
+  /// A token refresh can finish after a switch has cleared the shared slots
+  /// and write its session back while another account is active. Sign-out then
+  /// refuses the session forever, and the owner's archive keeps the refresh
+  /// token that refresh spent. Only a session bound to an account for which
+  /// [isOAuthAccount] is true is moved, and only when the shared refresh token
+  /// and handle are that session's own. Native refreshes and signer mutations
+  /// share this transaction, so the captured session cannot be replaced between
+  /// its archive write and the shared-slot deletion.
+  ///
+  /// Returns the owner the session was moved to, or null when nothing was
+  /// moved.
+  ///
+  /// Throws [AccountStorageException] when a write or delete cannot be
+  /// verified by reading it back.
+  Future<String?> returnForeignOAuthSession({
+    required String activeOwner,
+    required bool Function(String pubkeyHex) isOAuthAccount,
+    void Function()? ensureCurrent,
+  }) => runCredentialTransaction(() async {
+    final storage = _storage;
+    if (storage == null) return null;
+    ensureCurrent?.call();
+    final raw = await storage.read(key: 'keycast_session');
+    ensureCurrent?.call();
+    if (raw == null) return null;
+    final KeycastSession session;
+    try {
+      session = KeycastSession.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } on Object {
+      // An unreadable session names no owner; sign-out keeps refusing it.
+      return null;
+    }
+    final owner = session.userPubkey;
+    if (owner == null ||
+        owner == activeOwner ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(owner) ||
+        !isOAuthAccount(owner)) {
+      return null;
+    }
+    final refreshToken = await storage.read(key: _kKeycastRefreshTokenKey);
+    ensureCurrent?.call();
+    final handle = await storage.read(key: _kKeycastAuthHandleKey);
+    ensureCurrent?.call();
+    if ((refreshToken != null && refreshToken != session.refreshToken) ||
+        (handle != null && handle != session.authorizationHandle)) {
+      return null;
+    }
+
+    final archiveKey = _keycastSessionKey(owner);
+    await storage.write(key: archiveKey, value: raw);
+    ensureCurrent?.call();
+    if (await storage.read(key: archiveKey) != raw) {
+      throw const AccountStorageException(
+        'Returned OAuth session archive readback did not match',
+      );
+    }
+    ensureCurrent?.call();
+    // The session goes last: it is the evidence that names the owner.
+    for (final key in const [
+      _kKeycastRefreshTokenKey,
+      _kKeycastAuthHandleKey,
+      'keycast_session',
+    ]) {
+      await storage.delete(key: key);
+      ensureCurrent?.call();
+      if (await storage.read(key: key) != null) {
+        throw const AccountStorageException(
+          'Shared OAuth slots kept a returned session',
+        );
+      }
+      ensureCurrent?.call();
+    }
     Log.info(
-      'clearArchive: removing all archives for ${pubkeyForLogs(pubkeyHex)}',
+      'returnForeignOAuthSession: moved the shared OAuth session of '
+      '${pubkeyForLogs(owner)} into its archive while '
+      '${pubkeyForLogs(activeOwner)} is active',
       name: 'SignerSecureStore',
       category: LogCategory.auth,
     );
-    try {
-      await _storage.delete(key: '${_kAmberPubkeyKey}_$pubkeyHex');
-      await _storage.delete(key: '${_kAmberPackageKey}_$pubkeyHex');
-      await _storage.delete(key: '${_kBunkerInfoKey}_$pubkeyHex');
-      await _storage.delete(key: _keycastSessionKey(pubkeyHex));
-    } catch (e) {
-      Log.warning(
-        'clearArchive: failed for ${pubkeyForLogs(pubkeyHex)}: $e',
-        name: 'SignerSecureStore',
-        category: LogCategory.auth,
-      );
-    }
-  }
+    return owner;
+  });
+
+  /// Deletes all per-account archived signer keys for a given pubkey.
+  Future<void> clearArchive(String pubkeyHex) =>
+      runCredentialTransaction(() async {
+        if (_storage == null) return;
+        Log.info(
+          'clearArchive: removing all archives for ${pubkeyForLogs(pubkeyHex)}',
+          name: 'SignerSecureStore',
+          category: LogCategory.auth,
+        );
+        try {
+          await _storage.delete(key: '${_kAmberPubkeyKey}_$pubkeyHex');
+          await _storage.delete(key: '${_kAmberPackageKey}_$pubkeyHex');
+          await _storage.delete(key: '${_kBunkerInfoKey}_$pubkeyHex');
+          await _storage.delete(key: _keycastSessionKey(pubkeyHex));
+        } catch (e) {
+          Log.warning(
+            'clearArchive: failed for ${pubkeyForLogs(pubkeyHex)}: $e',
+            name: 'SignerSecureStore',
+            category: LogCategory.auth,
+          );
+        }
+      });
 
   /// Removes only raw signer records with verified ownership and readback.
   /// Unknown or mismatched archives remain intact and make removal incomplete.
   Future<void> clearAccount(
     String pubkeyHex, {
     void Function()? ensureCurrent,
-  }) => _clearVerifiedAccount(pubkeyHex, ensureCurrent: ensureCurrent);
+  }) => runCredentialTransaction(
+    () => _clearVerifiedAccount(pubkeyHex, ensureCurrent: ensureCurrent),
+  );
 
   /// Whether a restorable per-account signer archive exists for [pubkeyHex]
   /// under [source]. For divineOAuth, also validates the archived session's
   /// bound pubkey matches.
-  Future<bool> hasArchive(String pubkeyHex, AuthenticationSource source) async {
-    final storage = _storage;
-    if (storage == null) return false;
-    try {
-      switch (source) {
-        case AuthenticationSource.amber:
-          final pubkey = await storage.read(
-            key: '${_kAmberPubkeyKey}_$pubkeyHex',
+  Future<bool> hasArchive(String pubkeyHex, AuthenticationSource source) =>
+      runCredentialTransaction(() async {
+        final storage = _storage;
+        if (storage == null) return false;
+        try {
+          switch (source) {
+            case AuthenticationSource.amber:
+              final pubkey = await storage.read(
+                key: '${_kAmberPubkeyKey}_$pubkeyHex',
+              );
+              return pubkey != null && pubkey.isNotEmpty;
+            case AuthenticationSource.bunker:
+              final bunkerUrl = await storage.read(
+                key: '${_kBunkerInfoKey}_$pubkeyHex',
+              );
+              return bunkerUrl != null && bunkerUrl.isNotEmpty;
+            case AuthenticationSource.divineOAuth:
+              final sessionJson = await storage.read(
+                key: _keycastSessionKey(pubkeyHex),
+              );
+              if (sessionJson == null || sessionJson.isEmpty) return false;
+              final sessionMap =
+                  jsonDecode(sessionJson) as Map<String, dynamic>;
+              final session = KeycastSession.fromJson(sessionMap);
+              return session.userPubkey == pubkeyHex;
+            case AuthenticationSource.automatic:
+            case AuthenticationSource.importedKeys:
+            case AuthenticationSource.none:
+            case AuthenticationSource.nip07:
+              return false;
+          }
+        } catch (e) {
+          Log.warning(
+            'hasArchive: failed for ${pubkeyForLogs(pubkeyHex)}: $e',
+            name: 'SignerSecureStore',
+            category: LogCategory.auth,
           );
-          return pubkey != null && pubkey.isNotEmpty;
-        case AuthenticationSource.bunker:
-          final bunkerUrl = await storage.read(
-            key: '${_kBunkerInfoKey}_$pubkeyHex',
-          );
-          return bunkerUrl != null && bunkerUrl.isNotEmpty;
-        case AuthenticationSource.divineOAuth:
-          final sessionJson = await storage.read(
-            key: _keycastSessionKey(pubkeyHex),
-          );
-          if (sessionJson == null || sessionJson.isEmpty) return false;
-          final sessionMap = jsonDecode(sessionJson) as Map<String, dynamic>;
-          final session = KeycastSession.fromJson(sessionMap);
-          return session.userPubkey == pubkeyHex;
-        case AuthenticationSource.automatic:
-        case AuthenticationSource.importedKeys:
-        case AuthenticationSource.none:
-        case AuthenticationSource.nip07:
           return false;
-      }
-    } catch (e) {
-      Log.warning(
-        'hasArchive: failed for ${pubkeyForLogs(pubkeyHex)}: $e',
-        name: 'SignerSecureStore',
-        category: LogCategory.auth,
-      );
-      return false;
-    }
-  }
+        }
+      });
 }

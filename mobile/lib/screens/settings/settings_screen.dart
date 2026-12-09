@@ -340,7 +340,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 await _offerReauthentication(account, e);
               } on AccountRestoreFailedException catch (e) {
                 await _offerReauthentication(account, e);
-              } on UserDataCleanupException {
+              } on UserDataCleanupException catch (e, stackTrace) {
+                // Without this a stuck switch leaves no trace in exported logs.
+                Log.error(
+                  'Account switch could not clear the previous account: '
+                  '${e.diagnostic}',
+                  name: 'SettingsScreen',
+                  stackTrace: stackTrace,
+                );
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   DivineSnackbarContainer.snackBar(

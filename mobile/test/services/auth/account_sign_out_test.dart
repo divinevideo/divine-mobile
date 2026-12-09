@@ -29,6 +29,7 @@ import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/shared_channel_override.dart';
+import '../../helpers/test_pubkeys.dart';
 import '../../test_setup.dart';
 
 class _Discovery extends Mock implements RelayDiscoveryService {}
@@ -1098,6 +1099,106 @@ void main() {
         value: session.authorizationHandle,
       );
     }
+
+    group("with another account's Keycast session in the shared slots", () {
+      final keycastOwner = testPubkeyFromSeed(7);
+
+      Future<String> seedLeftoverSession({
+        required bool ownerIsKnownOAuthAccount,
+      }) async {
+        if (ownerIsKnownOAuthAccount) {
+          final known = jsonDecode(prefs.getString('known_accounts')!) as List;
+          final now = DateTime.utc(2026, 12, 9).toIso8601String();
+          known.add({
+            'pubkeyHex': keycastOwner,
+            'authSource': AuthenticationSource.divineOAuth.code,
+            'addedAt': now,
+            'lastUsedAt': now,
+          });
+          await prefs.setString('known_accounts', jsonEncode(known));
+        }
+        // A token refresh that finished after a switch wrote it back.
+        final raw = jsonEncode(
+          KeycastSession(
+            bunkerUrl: 'https://keycast.example.invalid',
+            accessToken: 'synthetic-refreshed-token',
+            userPubkey: keycastOwner,
+            refreshToken: 'rotated-refresh',
+            authorizationHandle: 'owner-handle',
+          ).toJson(),
+        );
+        await secure.write(key: 'keycast_session', value: raw);
+        await secure.write(
+          key: 'keycast_refresh_token',
+          value: 'rotated-refresh',
+        );
+        await secure.write(key: 'keycast_auth_handle', value: 'owner-handle');
+        return raw;
+      }
+
+      test(
+        'removing a local-key account returns the session to its owner',
+        () async {
+          final auth = subject();
+          expect((await auth.importFromHex('3' * 64)).success, isTrue);
+          final raw = await seedLeftoverSession(ownerIsKnownOAuthAccount: true);
+
+          await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+
+          expect(auth.authState, AuthState.unauthenticated);
+          expect(native['keycast_session_$keycastOwner'], raw);
+          expect(native['keycast_session'], isNull);
+          expect(native['keycast_refresh_token'], isNull);
+          expect(native['keycast_auth_handle'], isNull);
+        },
+      );
+
+      test(
+        'adding an account from a local-key account returns the session to '
+        'its owner',
+        () async {
+          final auth = subject();
+          expect((await auth.importFromHex('3' * 64)).success, isTrue);
+          final raw = await seedLeftoverSession(ownerIsKnownOAuthAccount: true);
+
+          await auth.signOut();
+
+          expect(auth.authState, AuthState.unauthenticated);
+          expect(native['keycast_session_$keycastOwner'], raw);
+          expect(native['keycast_session'], isNull);
+        },
+      );
+
+      test('sign out still refuses a session of an unknown account', () async {
+        final auth = subject();
+        expect((await auth.importFromHex('3' * 64)).success, isTrue);
+        await seedLeftoverSession(ownerIsKnownOAuthAccount: false);
+        final beforeNative = Map<String, String>.of(native);
+
+        await expectLater(
+          auth.signOut(deleteKeys: true),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+        expect(native, beforeNative);
+      });
+
+      test(
+        'switching away from a local-key account returns the session to its '
+        'owner before the target restores',
+        () async {
+          final auth = subject();
+          expect((await auth.importFromHex('3' * 64)).success, isTrue);
+          final raw = await seedLeftoverSession(ownerIsKnownOAuthAccount: true);
+
+          await auth.archiveCurrentSignerInfo();
+
+          expect(native['keycast_session_$keycastOwner'], raw);
+          expect(native['keycast_session'], isNull);
+          expect(native['keycast_refresh_token'], isNull);
+          expect(native['keycast_auth_handle'], isNull);
+        },
+      );
+    });
 
     test(
       'known owner healthy OAuth cleanup proves all global slots absent',
