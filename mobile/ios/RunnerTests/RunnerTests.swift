@@ -8916,6 +8916,299 @@ final class MetalPreviewEffectTests: XCTestCase {
     XCTAssertEqual(renderer.draw(steps, over: source, into: output), .failed)
   }
 
+  // MARK: Drawn at the size the preview shows
+
+  /// The preview draws effects at the size the video shows on screen. Every
+  /// effect that allows it has to look the same that way as drawn at the
+  /// frame's size and shown smaller: each length it measures in pixels is a
+  /// pixel of the frame, not of the smaller texture.
+  func testEveryEffectLooksTheSameDrawnSmaller() throws {
+    let ids = VideoFrameEffects.registeredIds.sorted()
+    XCTAssertGreaterThan(ids.count, 40, "The app registered its effects")
+    // Effects that need more than an intensity to draw: an emoji's picture,
+    // and a strike or hit shortly before 1.5 s.
+    let params: [String: Any] = [
+      "intensity": 1.0, "emoji": ["text": "🍕", "image": emojiPng()],
+      "strikesUs": [1_400_000],
+      "bolts": [Double](repeating: 0.5, count: LightningStrikes.boltValues),
+    ]
+    let source = blockMeans(of: wholeFrame)
+    var compared = 0
+    var silent: [String] = []
+    var wholeOnly: [String] = []
+    for id in ids {
+      guard let make = VideoFrameEffects.factory(for: id),
+        make(params) is MetalVideoFrameEffect
+      else { continue }
+      let effect = { make(params) as! MetalVideoFrameEffect }
+      guard effect().drawsSmaller else {
+        wholeOnly.append(id)
+        continue
+      }
+      // Some effects start or end their show partway, so the first of these
+      // times they draw at is compared.
+      let drawn = [1_500_000, 500_000, 3_000_000, 6_000_000].lazy.compactMap {
+        (timeUs: Int64) in self.draw(effect(), at: 1, timeUs: timeUs).map { (timeUs, $0) }
+      }.first
+      guard let (timeUs, whole) = drawn else {
+        silent.append(id)
+        continue
+      }
+      let wholeMeans = blockMeans(of: whole)
+      XCTAssertGreaterThan(
+        zip(wholeMeans.fine, source.fine).map { abs($0 - $1) }.max() ?? 0, 8,
+        "\(id) changes the frame")
+      for scale in [0.5, 0.625] {
+        let small = try XCTUnwrap(
+          draw(effect(), at: scale, timeUs: timeUs), "\(id) draws at \(scale)")
+        let off = sizeDifference(blockMeans(of: small), wholeMeans)
+        XCTAssertLessThan(off.coarse, 8, "\(id) at \(scale): \(off)")
+        XCTAssertLessThan(off.fine, 0.01, "\(id) at \(scale): \(off)")
+      }
+      compared += 1
+    }
+    XCTAssertEqual(silent, [], "Effects that drew nothing")
+    XCTAssertGreaterThan(compared, 30, "Most effects draw with Metal")
+    // Their detail is finer than a pixel of a smaller picture; see each
+    // effect's drawsSmaller.
+    XCTAssertEqual(wholeOnly, ["divine.datamosh", "divine.pixelSort"])
+  }
+
+  /// An effect that draws a size in its texture's own pixels instead of the
+  /// frame's grows with the frame when drawn smaller, which the comparison
+  /// catches by far.
+  func testAnEffectMeasuringInItsTexturesPixelsLooksDifferentDrawnSmaller() throws {
+    let whole = try XCTUnwrap(draw(TextureSizedDiskEffect(), at: 1))
+    let small = try XCTUnwrap(draw(TextureSizedDiskEffect(), at: 0.5))
+    let off = sizeDifference(blockMeans(of: small), blockMeans(of: whole))
+    XCTAssertGreaterThan(off.coarse, 40, "\(off)")
+    XCTAssertGreaterThan(off.fine, 0.05, "\(off)")
+  }
+
+  /// Draws a white disk 200 of its texture's pixels wide around the middle,
+  /// the mistake every effect must avoid.
+  private final class TextureSizedDiskEffect: MetalVideoFrameEffect {
+    let historyOffsetsUs: [Int64] = []
+    let historyScale = 1.0
+
+    func render(_ image: CIImage, history: [CIImage?], timeUs: Int64, effectTimeUs: Int64)
+      -> CIImage
+    { image }
+
+    func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool {
+      let library = try commandBuffer.device.makeLibrary(
+        source: """
+          #include <metal_stdlib>
+          using namespace metal;
+          kernel void disk(
+            texture2d<float, access::sample> source [[texture(0)]],
+            texture2d<float, access::write> target [[texture(1)]],
+            uint2 gid [[thread_position_in_grid]]
+          ) {
+            uint2 size = uint2(target.get_width(), target.get_height());
+            if (gid.x >= size.x || gid.y >= size.y) return;
+            constexpr sampler linear(coord::normalized, filter::linear);
+            float2 at = float2(gid) + 0.5;
+            float2 middle = float2(size) / 2.0;
+            bool inside = distance(at, middle) < 200.0;
+            target.write(inside ? float4(1.0) : source.sample(linear, at / float2(size)), gid);
+          }
+          """, options: nil)
+      let pipeline = try commandBuffer.device.makeComputePipelineState(
+        function: library.makeFunction(name: "disk")!)
+      let encoder = commandBuffer.makeComputeCommandEncoder()!
+      encoder.setComputePipelineState(pipeline)
+      encoder.setTexture(frame.source, index: 0)
+      encoder.setTexture(frame.target, index: 1)
+      encoder.dispatchThreads(
+        MTLSize(width: frame.target.width, height: frame.target.height, depth: 1),
+        threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+      encoder.endEncoding()
+      return true
+    }
+  }
+
+  /// The size of the video the comparison draws over, the largest the
+  /// editor takes.
+  private let wholeWidth = 1080
+  private let wholeHeight = 1920
+
+  /// The picture the comparison draws over: `frame()`'s colours across the
+  /// whole video, its squares 90 pixels wide with edges about 4 pixels soft,
+  /// as a camera's are. A hard edge one pixel wide would have an effect that
+  /// samples single points, such as pixelate, pick a different colour once
+  /// the frame is scaled down, which no camera picture shows.
+  private lazy var wholeFrame: CVPixelBuffer = fill(
+    blank(width: wholeWidth, height: wholeHeight)
+  ) { u, v in
+    (u, v, 0.5 + 0.5 * min(1, max(-1, 14 * sin(.pi * u * 12) * sin(.pi * v * 21))))
+  }
+
+  /// Soft earlier frames that differ from the frame everywhere, by number
+  /// and size.
+  private var earlierFrames: [String: CVPixelBuffer] = [:]
+
+  private func sizedEarlier(_ k: Int, width: Int, height: Int) -> CVPixelBuffer {
+    let key = "\(k) \(width)x\(height)"
+    if let kept = earlierFrames[key] { return kept }
+    let made = fill(blank(width: width, height: height)) { u, v in
+      (
+        0.5 + 0.4 * sin(u * 9 + Double(k)), 0.5 + 0.4 * cos(v * 11 - Double(k)),
+        0.5 + 0.4 * sin((u + 2 * v) * 5)
+      )
+    }
+    earlierFrames[key] = made
+    return made
+  }
+
+  /// `effect` drawn over the whole frame at `timeUs` into `scale` times its
+  /// size, as the preview draws it; `nil` when it did not draw.
+  private func draw(
+    _ effect: MetalVideoFrameEffect, at scale: Double, timeUs: Int64 = 1_500_000
+  ) -> CVPixelBuffer? {
+    let history: [CVPixelBuffer?] = effect.historyOffsetsUs.indices.map { k in
+      sizedEarlier(
+        k, width: max(1, Int((Double(wholeWidth) * effect.historyScale).rounded())),
+        height: max(1, Int((Double(wholeHeight) * effect.historyScale).rounded())))
+    }
+    let output = blank(
+      width: Int((Double(wholeWidth) * scale).rounded()),
+      height: Int((Double(wholeHeight) * scale).rounded()))
+    let step = MetalFrameEffectRenderer.Step(
+      effect: effect, history: history, timeUs: timeUs, effectTimeUs: timeUs)
+    guard renderer.draw([step], over: wholeFrame, into: output) == .drawn else { return nil }
+    return output
+  }
+
+  /// How far a picture drawn smaller lies from the one drawn at the frame's
+  /// size, by their `blockMeans(of:)`: `coarse`, the largest difference of
+  /// any colour channel's mean over a coarse block, out of 255; `fine`, the
+  /// share of fine blocks with a channel's mean more than 24 apart.
+  ///
+  /// Comparing means rather than pixels lets an effect's grain, drawn anew
+  /// at every point, come out different point by point.
+  private func sizeDifference(_ small: BlockMeans, _ whole: BlockMeans)
+    -> (coarse: Double, fine: Double)
+  {
+    let coarse = zip(small.coarse, whole.coarse).map { abs($0 - $1) }.max() ?? 0
+    let fine = zip(small.fine, whole.fine).map { abs($0 - $1) }
+    let blocksOff = stride(from: 0, to: fine.count, by: 3).filter { i in
+      fine[i..<i + 3].contains { $0 > 24 }
+    }
+    return (coarse, Double(blocksOff.count) / Double(fine.count / 3))
+  }
+
+  /// Each colour channel's mean over the blocks of a coarse 12×16 grid, a
+  /// tenth of the video's width, and of a fine 36×64 one, block by block.
+  private struct BlockMeans {
+    let coarse: [Double]
+    let fine: [Double]
+  }
+
+  private func blockMeans(of buffer: CVPixelBuffer) -> BlockMeans {
+    let (columns, rows) = (36, 64)
+    let width = CVPixelBufferGetWidth(buffer)
+    let height = CVPixelBufferGetHeight(buffer)
+    CVPixelBufferLockBaseAddress(buffer, .readOnly)
+    defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+    let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+    let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+    let columnOf = (0..<width).map { $0 * columns / width }
+    var sums = [Int](repeating: 0, count: columns * rows * 3)
+    var counts = [Int](repeating: 0, count: columns * rows)
+    for y in 0..<height {
+      let row = base + y * rowBytes
+      let block = y * rows / height * columns
+      for x in 0..<width {
+        let b = block + columnOf[x]
+        let p = row + x * 4
+        // BGRA: red, green and blue in that order.
+        sums[b * 3] += Int(p[2])
+        sums[b * 3 + 1] += Int(p[1])
+        sums[b * 3 + 2] += Int(p[0])
+        counts[b] += 1
+      }
+    }
+    let fine = sums.indices.map { Double(sums[$0]) / Double(max(1, counts[$0 / 3])) }
+    // Each coarse block is 3×4 fine ones.
+    var coarseSums = [Int](repeating: 0, count: 12 * 16 * 3)
+    var coarseCounts = [Int](repeating: 0, count: 12 * 16)
+    for b in 0..<columns * rows {
+      let coarse = (b / columns / 4) * 12 + (b % columns) / 3
+      for c in 0..<3 { coarseSums[coarse * 3 + c] += sums[b * 3 + c] }
+      coarseCounts[coarse] += counts[b]
+    }
+    let coarse = coarseSums.indices.map {
+      Double(coarseSums[$0]) / Double(max(1, coarseCounts[$0 / 3]))
+    }
+    return BlockMeans(coarse: coarse, fine: fine)
+  }
+
+  /// A BGRA buffer the GPU can read and write, its pixels unset.
+  private func blank(width: Int, height: Int) -> CVPixelBuffer {
+    var made: CVPixelBuffer?
+    let attributes: [String: Any] = [
+      kCVPixelBufferIOSurfacePropertiesKey as String: [:] as [String: Any],
+      kCVPixelBufferMetalCompatibilityKey as String: true,
+    ]
+    CVPixelBufferCreate(
+      nil, width, height, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &made)
+    return made!
+  }
+
+  /// `buffer` with each pixel's red, green and blue from `shade` at the
+  /// pixel's middle, `u` and `v` from 0 to 1 across and down.
+  private func fill(
+    _ buffer: CVPixelBuffer, _ shade: (Double, Double) -> (Double, Double, Double)
+  ) -> CVPixelBuffer {
+    let width = CVPixelBufferGetWidth(buffer)
+    let height = CVPixelBufferGetHeight(buffer)
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+    let rowBytes = CVPixelBufferGetBytesPerRow(buffer)
+    func byte(_ value: Double) -> UInt8 { UInt8((min(max(value, 0), 1) * 255).rounded()) }
+    for y in 0..<height {
+      for x in 0..<width {
+        let (r, g, b) = shade(
+          (Double(x) + 0.5) / Double(width), (Double(y) + 0.5) / Double(height))
+        let p = base + y * rowBytes + x * 4
+        p[0] = byte(b)
+        p[1] = byte(g)
+        p[2] = byte(r)
+        p[3] = 255
+      }
+    }
+    return buffer
+  }
+
+  /// A PNG, base64-encoded, of a 32×32 picture standing in for an emoji:
+  /// red, green, blue and white quarters inside a transparent edge.
+  private func emojiPng() -> String {
+    let side = 32
+    var bytes = [UInt8](repeating: 0, count: side * side * 4)
+    for y in 4..<(side - 4) {
+      for x in 4..<(side - 4) {
+        let color: [UInt8] =
+          y < side / 2
+          ? (x < side / 2 ? [255, 0, 0] : [0, 255, 0])
+          : (x < side / 2 ? [0, 0, 255] : [255, 255, 255])
+        let i = (y * side + x) * 4
+        bytes[i..<i + 3] = color[...]
+        bytes[i + 3] = 255
+      }
+    }
+    let context = CGContext(
+      data: &bytes, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+    CGImageDestinationFinalize(destination)
+    return (data as Data).base64EncodedString()
+  }
+
   /// An effect whose Metal setup fails, as a texture it could not create.
   private final class FailingMetalEffect: MetalVideoFrameEffect {
     let historyOffsetsUs: [Int64] = []

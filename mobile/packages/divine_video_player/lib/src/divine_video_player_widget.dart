@@ -5,6 +5,7 @@ import 'package:divine_video_player/src/video_player_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -192,6 +193,11 @@ class _PlayerTexture extends StatelessWidget {
       builder: (context, snapshot) {
         final (rotation, crop) = snapshot.data ?? (0, null);
         Widget texture = Texture(textureId: controller.textureId!);
+        // Measured around the whole buffer, before the crop and rotation, so
+        // the size is the buffer's own shape at the scale it shows.
+        if (controller.reportsShownSize) {
+          texture = _ShownSizeReporter(controller: controller, child: texture);
+        }
         // The crop is in the buffer's orientation, so it goes inside the
         // rotation.
         if (crop != null) texture = _CroppedTexture(crop: crop, child: texture);
@@ -199,6 +205,100 @@ class _PlayerTexture extends StatelessWidget {
         return RotatedBox(quarterTurns: rotation ~/ 90, child: texture);
       },
     );
+  }
+}
+
+/// Tells [controller] the size, in physical pixels, its [child] shows at on
+/// screen, after every frame it is in, with every transform above it applied,
+/// such as a zoom.
+class _ShownSizeReporter extends SingleChildRenderObjectWidget {
+  const _ShownSizeReporter({required this.controller, required super.child});
+
+  final DivineVideoPlayerController controller;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderShownSizeReporter(
+        controller: controller,
+        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderShownSizeReporter renderObject,
+  ) {
+    renderObject
+      ..controller = controller
+      ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
+  }
+}
+
+class _RenderShownSizeReporter extends RenderProxyBox {
+  _RenderShownSizeReporter({
+    required DivineVideoPlayerController controller,
+    required this.devicePixelRatio,
+  }) : _controller = controller;
+
+  DivineVideoPlayerController _controller;
+  DivineVideoPlayerController get controller => _controller;
+  set controller(DivineVideoPlayerController value) {
+    if (identical(value, _controller)) return;
+    _controller.reportShownSize(this, null);
+    _controller = value;
+  }
+
+  double devicePixelRatio;
+
+  /// Whether a measurement waits for the end of the next frame.
+  bool _scheduled = false;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _scheduleMeasure();
+  }
+
+  @override
+  void detach() {
+    _controller.reportShownSize(this, null);
+    super.detach();
+  }
+
+  /// Measures after the next frame, and again after each one while attached:
+  /// a transform above can change without this box being laid out or
+  /// painted again. It schedules no frame, so a still screen costs nothing.
+  void _scheduleMeasure() {
+    if (_scheduled) return;
+    _scheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (!attached) return;
+      _measure();
+      _scheduleMeasure();
+    }, debugLabel: 'DivineVideoPlayer.shownSize');
+  }
+
+  void _measure() {
+    if (!hasSize) return;
+    final transform = getTransformTo(null);
+    final origin = MatrixUtils.transformPoint(transform, Offset.zero);
+    final across =
+        MatrixUtils.transformPoint(transform, Offset(size.width, 0)) - origin;
+    final down =
+        MatrixUtils.transformPoint(transform, Offset(0, size.height)) - origin;
+    final shown = Size(
+      across.distance * devicePixelRatio,
+      down.distance * devicePixelRatio,
+    );
+    // Nothing worth drawing for, such as a box scaled to nothing as it
+    // animates in.
+    if (!(shown.width >= 1 && shown.height >= 1) ||
+        !shown.width.isFinite ||
+        !shown.height.isFinite) {
+      return;
+    }
+    controller.reportShownSize(this, shown);
   }
 }
 

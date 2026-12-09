@@ -21,17 +21,43 @@ public protocol MetalVideoFrameEffect: VideoFrameEffect {
   /// Throws when Metal cannot draw the effect, such as a texture or kernel
   /// it could not set up; the frame is then drawn through Core Image.
   func encode(_ frame: MetalVideoFrame, on commandBuffer: MTLCommandBuffer) throws -> Bool
+
+  /// Whether the preview may draw the effect smaller than the frame, at the
+  /// size the video shows at (see ``MetalVideoFrame/size``).
+  ///
+  /// That spares the GPU the pixels the screen would not show, but each
+  /// point of the smaller picture takes the colour the full-size picture has
+  /// there. An effect whose detail is finer than a point of the smaller
+  /// picture, such as a thin line or a glyph, then shows a different
+  /// picture, and draws at the frame's size instead. `false` unless an
+  /// effect says otherwise.
+  var drawsSmaller: Bool { get }
+}
+
+extension MetalVideoFrameEffect {
+  public var drawsSmaller: Bool { false }
 }
 
 /// What a ``MetalVideoFrameEffect`` draws from and into.
 ///
 /// Every texture holds its picture top row first, the whole frame from its
 /// origin, as a Core Image processor kernel receives it.
+///
+/// The textures can be smaller than the frame: the preview draws effects at
+/// the size it shows the video at (see ``size``).
 public struct MetalVideoFrame {
-  /// The frame so far, with the effects before this one drawn on it.
+  /// The frame so far, with the effects before this one drawn on it: the
+  /// video frame itself for the first effect, at its own size, and after
+  /// that the size of `target`. Read it at points, not by texel.
   public let source: MTLTexture
-  /// Where the effect writes, the size of `source`.
+  /// Where the effect writes.
   public let target: MTLTexture
+  /// The video frame's size in pixels, which the effect draws as, the way
+  /// the export draws it: every length the effect measures in pixels is a
+  /// pixel of this size. `target` is this size or smaller; a smaller one
+  /// gets the same picture at fewer points, each the colour the full-size
+  /// picture has there.
+  public let size: CGSize
   /// One texture per ``VideoFrameEffect/historyOffsetsUs``, `nil` where the
   /// clip has not played that far back yet. Each is the earlier frame as it
   /// was kept, at the size ``VideoFrameEffect/historyScale`` asks for.
@@ -86,6 +112,11 @@ final class MetalFrameEffectRenderer {
 
   /// Draws `steps` over `buffer`, both BGRA, into `output`, and waits until
   /// the GPU is done, as Core Image's render does.
+  ///
+  /// An `output` smaller than `buffer` gets the picture the effects draw over
+  /// `buffer`, at fewer points (see ``MetalVideoFrame/size``). The first
+  /// effect reads `buffer` itself, and each effect its earlier frames as they
+  /// were kept, so they sample the video as sharp as the export does.
   func draw(_ steps: [Step], over buffer: CVPixelBuffer, into output: CVPixelBuffer) -> Outcome {
     // The Metal textures read the buffers only while these live.
     var wrapped: [CVMetalTexture] = []
@@ -108,13 +139,14 @@ final class MetalFrameEffectRenderer {
       return self.buffer(holding: image).flatMap(texture)
     }
 
-    guard let source = texture(buffer), let target = texture(output),
-      prepareScratch(width: source.width, height: source.height),
+    guard let full = texture(buffer), let target = texture(output),
       let commandBuffer = queue.makeCommandBuffer()
     else { return .failed }
+    let size = CGSize(width: full.width, height: full.height)
+    guard prepareScratch(width: target.width, height: target.height) else { return .failed }
 
     // Nothing encoded so far is committed when a step fails.
-    var current = source
+    var current = full
     for step in steps {
       let into = scratch[0] === current ? scratch[1] : scratch[0]
       var history: [MTLTexture?] = []
@@ -129,6 +161,7 @@ final class MetalFrameEffectRenderer {
       let frame = MetalVideoFrame(
         source: current,
         target: into,
+        size: size,
         history: history,
         timeUs: step.timeUs,
         effectTimeUs: step.effectTimeUs,
@@ -141,7 +174,7 @@ final class MetalFrameEffectRenderer {
         return .failed
       }
     }
-    guard current !== source else { return .unchanged }
+    guard current !== full else { return .unchanged }
     guard let blit = commandBuffer.makeBlitCommandEncoder() else { return .failed }
     blit.copy(from: current, to: target)
     blit.endEncoding()
