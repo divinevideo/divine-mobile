@@ -661,8 +661,9 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
 /// ``salvoStep`` apart from the launch's, which places and colours them
 /// elsewhere: kept that close, the seeds stay small, as the GPU's sine needs
 /// them to. Where the launches crowd, as on a fast beat, a salvo is cut to its
-/// share of the ``slots``, so every rocket in the air is drawn until it has
-/// faded.
+/// share of the ``slots``; the beats come at least a quarter of a second apart
+/// (the Dart side's `fireworksMinimumBeatGap`), so every rocket in the air is
+/// drawn until it has faded.
 ///
 /// The Android `FireworksShow` follows the same schedule, so the preview and
 /// the export burst alike on Android, iOS and macOS.

@@ -1,4 +1,5 @@
-// ABOUTME: Explains why two Time effects cannot run at the same time.
+// ABOUTME: Explains why two effects that read earlier frames, the Time
+// ABOUTME: effects and the datamosh, cannot run at the same time.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';

@@ -2145,11 +2145,34 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   final offsets = _offsetsInWindow(
     effect,
     timelineMap,
-    inWindow,
+    effect.id == fireworksVideoEffectId
+        ? _spacedForFireworks(inWindow)
+        : inWindow,
     toPlayer: toPlayer,
   );
   if (offsets.isEmpty) return null;
   return {...effect.params, EditorVideoEffect.beatsParam: offsets};
+}
+
+/// The shortest time between two launches of the fireworks on the beat.
+///
+/// A launch shows for 2.5 s, from its rockets rising to its sparks fading,
+/// and the shader draws twelve bursts at once (`FireworksShow.SLOTS`).
+/// Launches a quarter of a second apart keep every rocket in the air drawn
+/// until it has faded; closer ones, on beats down to the 150 ms the beat
+/// detection finds, would push the oldest sparks out before they fade.
+const fireworksMinimumBeatGap = Duration(milliseconds: 250);
+
+/// [beats], sorted, without each beat closer than [fireworksMinimumBeatGap]
+/// to the last one kept.
+List<Duration> _spacedForFireworks(List<Duration> beats) {
+  final kept = <Duration>[];
+  for (final beat in beats) {
+    if (kept.isEmpty || beat - kept.last >= fireworksMinimumBeatGap) {
+      kept.add(beat);
+    }
+  }
+  return kept;
 }
 
 /// The custom effects that repeat over their window when they play all

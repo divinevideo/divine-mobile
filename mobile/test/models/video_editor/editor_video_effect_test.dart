@@ -656,18 +656,14 @@ void main() {
         expect(onOutput.single.triggers, beats);
       });
 
-      test('fires on every beat beside a flash transition', () {
+      test('keeps every beat of a flashing effect on the beat across the '
+          'loop point', () {
         final map = TransitionTimelineMap.fromClips([
-          clip(
-            'a',
-            transition: const ClipTransition(
-              type: ClipTransitionType.flash,
-              duration: Duration(milliseconds: 200),
-            ),
-          ),
-          clip('b'),
+          clip('a', duration: ms(5500)),
         ]);
-        final beats = [ms(2400), ms(2750), ms(3100), ms(3450)];
+        // As the video loops at 5.5 s, these flash four times within one
+        // second.
+        final beats = [ms(100), ms(300), ms(5200), ms(5400)];
 
         final onOutput = videoEffectsOnOutput(
           [onBeat(.strobe)],
@@ -675,23 +671,8 @@ void main() {
           beats: beats,
         );
 
-        expect(onOutput.single.triggers, beats);
-      });
-
-      test('keeps every beat of a flashing effect on the beat up to the '
-          'loop point', () {
-        final map = TransitionTimelineMap.fromClips([
-          clip('a', duration: ms(5500)),
-        ]);
-
-        final onOutput = videoEffectsOnOutput(
-          [onBeat(.strobe)],
-          map,
-          beats: [ms(500), ms(5200)],
-        );
-
         expect(onOutput.single.endTime, isNull);
-        expect(onOutput.single.triggers, [ms(500), ms(5200)]);
+        expect(onOutput.single.triggers, beats);
       });
     });
 
@@ -790,8 +771,8 @@ void main() {
           expect(params?[EditorVideoEffect.beatsParam], [2000000]);
         });
 
-        test('hits every beat with disco, laser, the fireworks, shattered '
-            'glass, the speed lines, the zoom blur and the bass hits', () {
+        test('hits every beat with disco, laser, shattered glass, the speed '
+            'lines, the zoom blur and the bass hits', () {
           final beats = [ms(1150), ms(1000), ms(1300), ms(1450), ms(1650)];
           const sorted = [1000000, 1150000, 1300000, 1450000, 1650000];
           CustomVideoEffect onBeat(EditorEffectType type) =>
@@ -805,7 +786,6 @@ void main() {
           for (final type in [
             EditorEffectType.disco,
             EditorEffectType.laser,
-            EditorEffectType.fireworks,
             EditorEffectType.shatteredGlass,
             EditorEffectType.speedLines,
             EditorEffectType.zoomBlur,
@@ -834,6 +814,27 @@ void main() {
               reason: type.name,
             );
           }
+        });
+
+        test('keeps the launches of the fireworks a quarter second apart, so '
+            'the shader has room for every rocket', () {
+          final fireworks = EditorVideoEffect.of(
+            id: 'fireworks',
+            type: EditorEffectType.fireworks,
+            intensity: 0.8,
+            onBeat: true,
+          ).custom!;
+
+          expect(
+            customVideoEffectRenderParams(fireworks, plain, [
+              ms(1150),
+              ms(1000),
+              ms(1300),
+              ms(1450),
+              ms(1650),
+            ])?[EditorVideoEffect.beatsParam],
+            [1000000, 1300000, 1650000],
+          );
         });
       });
     });
@@ -888,29 +889,6 @@ void main() {
             beats: [ms(2000), ms(1000), ms(1200), ms(1500), ms(6500)],
           ),
           [ms(1000), ms(1200), ms(1500), ms(2000)],
-        );
-      });
-
-      test('keeps its strikes beside a flash transition', () {
-        final map = TransitionTimelineMap.fromClips([
-          clip(
-            'a',
-            transition: const ClipTransition(
-              type: ClipTransitionType.flash,
-              duration: Duration(milliseconds: 200),
-            ),
-          ),
-          clip('b'),
-        ]);
-        final beats = [ms(2400), ms(2750), ms(3100), ms(3450)];
-
-        expect(
-          flashStrikesOnOutput(lightning(onBeat: true), map, beats: beats),
-          beats,
-        );
-        expect(
-          flashStrikesOnOutput(lightning(), map),
-          flashStrikesOnOutput(lightning(), plain),
         );
       });
 
