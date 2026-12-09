@@ -47,8 +47,8 @@ class SeriesPartCutter {
   /// Cuts [window] out of the render of [series] into a file of its own, as
   /// the video of the part whose draft is [partId].
   ///
-  /// The part is proven as an edit of the recording, like the render it was
-  /// cut from.
+  /// The part is proven as an edit of the completed render, preserving its
+  /// full composition history and its decision about unattested sources.
   ///
   /// Throws a [VideoRenderFailedException] when the cut fails, and a
   /// [StateError] when [series] has no render.
@@ -96,7 +96,7 @@ class SeriesPartCutter {
     );
     final proof = await _prove(
       clip: clip,
-      clips: series.clips,
+      clips: [rendered],
       editorStateHistory: series.editorStateHistory,
     );
     return (clip: clip, proofManifestJson: proof);
