@@ -504,6 +504,7 @@ Stream<List<VideoEvent>> _listVideos({
         missingRefs,
         includeFeedShape: false,
         relayOnly: relayOnly,
+        prioritizeFirstPage: true,
       )) {
         var changed = false;
         for (final video in videos) {
