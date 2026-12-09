@@ -8,6 +8,8 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/utils/baked_flashing_effects.dart';
+import 'package:pro_image_editor/pro_image_editor.dart' show Layer;
 
 /// Content warnings derived from what a draft's edit contains.
 extension DraftContentWarnings on DivineVideoDraft {
@@ -17,7 +19,9 @@ extension DraftContentWarnings on DivineVideoDraft {
   /// decides (see [measuredContentWarningsFor]). Until then, and when the
   /// check failed, its video effects decide as well, read from the same
   /// editor metadata the render uses (see [DraftEditMeta.editMeta] and
-  /// [requiredContentLabelsForEffects]); see [hasCurrentFlashCheck] for why.
+  /// [requiredContentLabelsForEffects]), and so do flashing effects baked
+  /// into its clips, active detached layers or final render (see
+  /// [bakedEffectContentWarningsFor]); see [hasCurrentFlashCheck] for why.
   Set<ContentLabel> get requiredContentWarnings {
     final measured = measuredContentWarningsFor(finalRenderedClip);
     if (hasCurrentFlashCheck(finalRenderedClip)) return measured;
@@ -26,6 +30,10 @@ extension DraftContentWarnings on DivineVideoDraft {
       ...requiredContentLabelsForEffects(
         videoEffectsFromMeta(effects),
         customEffects: customVideoEffectsFromMeta(effects),
+      ),
+      ...bakedEffectContentWarningsFor(
+        [finalRenderedClip, ...clips],
+        layers: activeEditorHistoryLayers(editorStateHistory),
       ),
       ...measured,
     };
@@ -49,6 +57,18 @@ extension DraftContentWarnings on DivineVideoDraft {
 /// because the decoder gave up.
 bool hasCurrentFlashCheck(DivineVideoClip? render) =>
     render?.flashCheck?.isCurrent ?? false;
+
+/// The content warnings flashing effects baked into [clips] or the detached
+/// video layers among [layers] make mandatory while no current flash check
+/// decides: flashing lights when any of them carries
+/// [DivineVideoClip.hasBakedFlashingEffects], as a flashing effect on the
+/// timeline does.
+Set<ContentLabel> bakedEffectContentWarningsFor(
+  Iterable<DivineVideoClip?> clips, {
+  Iterable<Layer> layers = const [],
+}) => hasBakedFlashingEffects(clips: clips, layers: layers)
+    ? const {ContentLabel.flashingLights}
+    : const {};
 
 /// The content warnings the flash check of the final render [render] makes
 /// mandatory: flashing lights when it found the video flashing beyond WCAG

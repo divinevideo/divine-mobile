@@ -153,6 +153,60 @@ void main() {
       });
     });
 
+    group('with flashing effects baked into a clip', () {
+      DivineVideoClip clip({bool baked = false, ClipFlashCheck? check}) =>
+          DivineVideoClip(
+            id: 'clip',
+            video: EditorVideo.file(File('/tmp/clip.mp4')),
+            duration: const Duration(seconds: 6),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            hasBakedFlashingEffects: baked,
+            flashCheck: check,
+          );
+
+      DivineVideoDraft reusing({
+        List<DivineVideoClip> clips = const [],
+        DivineVideoClip? render,
+      }) => DivineVideoDraft.create(
+        clips: clips,
+        title: '',
+        description: '',
+        hashtags: const {},
+        selectedApproach: 'native',
+        finalRenderedClip: render,
+      );
+
+      test('adds flashing lights before the draft is rendered', () {
+        final draft = reusing(clips: [clip(baked: true)]);
+
+        expect(draft.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('adds flashing lights while the render carrying them has no '
+          'flash check', () {
+        final draft = reusing(render: clip(baked: true));
+
+        expect(draft.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('drops the warning once the render measures within the limits', () {
+        final draft = reusing(
+          clips: [clip(baked: true)],
+          render: clip(baked: true, check: const ClipFlashCheck()),
+        );
+
+        expect(draft.requiredContentWarnings, isEmpty);
+      });
+
+      test('adds nothing for clips without them', () {
+        final draft = reusing(clips: [clip()], render: clip());
+
+        expect(draft.requiredContentWarnings, isEmpty);
+      });
+    });
+
     test('adds flashing lights to a draft saved by backing out of the '
         'editor', () {
       // Backing out stores the history alone: the parameters are written on

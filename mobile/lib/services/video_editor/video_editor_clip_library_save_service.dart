@@ -17,16 +17,15 @@ import 'package:openvine/services/video_editor/draft_render_parameters_service.d
 import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/baked_flashing_effects.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
 
-/// A newly rendered draft clip, the source thumbnail it might borrow, and
-/// whether the draft's flashing effects were left out of it.
+/// A newly rendered draft clip and the source thumbnail it might borrow.
 typedef DraftLibraryRender = ({
   DivineVideoClip clip,
   String? sourceThumbnailPath,
-  bool leftOutFlashingEffects,
 });
 
 /// Service for saving a single timeline clip to the persistent clip library.
@@ -54,13 +53,16 @@ class VideoEditorClipLibrarySaveService {
   /// [overlays] are the layers/filters/tune/effects/blur that were over *this
   /// clip*, already windowed and rebased to start at zero by
   /// [EditorOverlaySnapshot.windowedTo]. They get baked into the output too, so
-  /// the saved clip looks the way it looked on the timeline, except for
-  /// flashing effects, which are left out. Pass `null` (or an empty snapshot)
-  /// to render the bare video. Only *visual* overlays are baked
-  /// — session audio (background music, voice-over) spans the whole project
-  /// timeline and is deliberately not carried onto a single saved clip. The
-  /// clip's own sound is the exception, even after Extract audio moved it onto
-  /// a track: see [withExtractedSound].
+  /// the saved clip looks the way it looked on the timeline. Flashing effects
+  /// among them, or already baked into [clip] or a video layer over it, mark
+  /// the saved clip with [DivineVideoClip.hasBakedFlashingEffects], so a video
+  /// reusing it still carries the Flashing Lights warning while no flash check
+  /// of its own decides. Pass `null` (or an empty snapshot) to render the bare
+  /// video. Only *visual* overlays are baked — session audio (background
+  /// music, voice-over) spans the whole project timeline and is deliberately
+  /// not carried onto a single saved clip. The clip's own sound is the
+  /// exception, even after Extract audio moved it onto a track: see
+  /// [withExtractedSound].
   ///
   /// [renderId] keys the native progress/cancel stream.
   ///
@@ -82,10 +84,7 @@ class VideoEditorClipLibrarySaveService {
       category: LogCategory.video,
     );
 
-    // A library clip keeps no record of the effects baked into it, so a video
-    // reusing it could neither require the Flashing Lights warning nor keep a
-    // second flashing effect off it.
-    final parameters = _renderParameters(overlays?.withoutFlashingEffects());
+    final parameters = _renderParameters(overlays);
 
     // usePersistentStorage writes into the documents dir, which the library
     // requires: it persists only a basename and resolves it back against
@@ -124,6 +123,14 @@ class VideoEditorClipLibrarySaveService {
       thumbnailPath: thumbnail?.path ?? clip.thumbnailPath,
       thumbnailTimestamp: thumbnail?.timestamp,
       lensMetadata: clip.lensMetadata,
+      hasBakedFlashingEffects:
+          hasBakedFlashingEffects(
+            clips: [clip],
+            layers:
+                parameters?.capturedLayers.map((item) => item.layer) ??
+                const [],
+          ) ||
+          (overlays?.hasFlashingEffects ?? false),
       // A flatten re-renders the same logical clip, so every imported-source
       // credit carries over unchanged — a merged clip keeps all of them, since
       // the library clip is reusable in later videos and a dropped credit here
@@ -149,12 +156,10 @@ class VideoEditorClipLibrarySaveService {
   ///
   /// This is the render a post from the library runs, with the overlays the
   /// stored parameters drop restored by [renderParameters], so the clip looks
-  /// and sounds like the draft. Flashing effects are left out and flash
-  /// transitions become dissolves, as in [flattenClipForLibrary] and the
-  /// merge: a library clip keeps no record of what is baked into it, so a
-  /// video reusing it could not carry the Flashing Lights warning. The
-  /// result's `leftOutFlashingEffects` says whether the draft had any, so the
-  /// user can be told.
+  /// and sounds like the draft, flashing effects included: as in
+  /// [flattenClipForLibrary], they mark the clip with
+  /// [DivineVideoClip.hasBakedFlashingEffects]. Flash transitions become
+  /// dissolves, as in the merge.
   ///
   /// [renderId] keys the native progress/cancel stream. Pending recorded
   /// chroma keys are baked through [bakeCapturedChromaKey] first.
@@ -182,8 +187,7 @@ class VideoEditorClipLibrarySaveService {
       category: LogCategory.video,
     );
 
-    final draftParameters = await renderParameters.buildForDraft(draft);
-    final parameters = _withoutFlashingEffects(draftParameters);
+    final parameters = await renderParameters.buildForDraft(draft);
     final clips = VideoEditorMergeService.withoutFlashTransitions(
       bakeCapturedChromaKey == null
           ? draft.clips
@@ -213,6 +217,14 @@ class VideoEditorClipLibrarySaveService {
       id: 'clip_library_${DateTime.now().microsecondsSinceEpoch}',
       lensMetadata: draft.clips.first.lensMetadata,
       sourceCredits: DivineVideoClip.combinedSourceCredits(draft.clips),
+      hasBakedFlashingEffects:
+          _hasFlashingEffects(parameters) ||
+          hasBakedFlashingEffects(
+            clips: draft.clips,
+            layers:
+                parameters?.capturedLayers.map((item) => item.layer) ??
+                const [],
+          ),
       // Its hash lets an offline conversion be signed later, as a flattened
       // clip is.
       proofManifestJson: proofJson,
@@ -227,34 +239,12 @@ class VideoEditorClipLibrarySaveService {
     );
     // The bake can give the source clip a new thumbnail before rendering.
     // The rendered clip can borrow that thumbnail when extraction fails.
-    return (
-      clip: clip,
-      sourceThumbnailPath: clips.first.thumbnailPath,
-      leftOutFlashingEffects: _hasFlashingEffects(draftParameters),
-    );
+    return (clip: clip, sourceThumbnailPath: clips.first.thumbnailPath);
   }
 
-  /// [parameters] without the flashing effects (see [isFlashingVideoEffect]
-  /// and [isFlashingCustomVideoEffect]) the render reads from its meta.
-  ///
-  /// An entry this build cannot read is kept: the render skips it anyway.
-  static CompleteParameters? _withoutFlashingEffects(
-    CompleteParameters? parameters,
-  ) {
-    const key = VideoEditorConstants.effectsStateHistoryKey;
-    final raw = parameters?.meta[key];
-    if (parameters == null || raw is! List) return parameters;
-
-    final kept = [
-      for (final entry in raw)
-        if (!_isFlashingEffectEntry(entry)) entry,
-    ];
-    if (kept.length == raw.length) return parameters;
-    return parameters.copyWith(meta: {...parameters.meta, key: kept});
-  }
-
-  /// Whether [parameters] carry a flashing effect that
-  /// [_withoutFlashingEffects] would leave out.
+  /// Whether [parameters] carry a flashing effect (see
+  /// [isFlashingVideoEffect] and [isFlashingCustomVideoEffect]) the render
+  /// reads from its meta.
   static bool _hasFlashingEffects(CompleteParameters? parameters) {
     final raw = parameters?.meta[VideoEditorConstants.effectsStateHistoryKey];
     return raw is List && raw.any(_isFlashingEffectEntry);

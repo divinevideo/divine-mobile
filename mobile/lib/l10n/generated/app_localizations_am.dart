@@ -7331,10 +7331,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'ረቂቅ ወደ ክሊፕ ተቀይሯል።';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'ረቂቁ ያለ ብልጭ ድርግም የሚሉ ኢፌክቶቹ ወደ ክሊፕ ተቀይሯል። ክሊፑ በቪዲዮ ውስጥ ከገባ በኋላ እንደገና ሊያክሏቸው ይችላሉ።';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar => 'ረቂቅን መቀየር አልተሳካም።';
 
   @override
@@ -11044,10 +11040,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'ክሊፕ ወደ ቤተ-መጽሐፍት ተቀምጧል';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'ክሊፑ ያለ ብልጭ ድርግም የሚሉ ኢፌክቶቹ ተቀምጧል። ክሊፑ በቪዲዮ ውስጥ ከገባ በኋላ እንደገና ሊያክሏቸው ይችላሉ።';
 
   @override
   String get videoEditorClipSaveFailed => 'ቅንጥብ ማስቀመጥ አልተሳካም።';

@@ -7575,10 +7575,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Черновата е превърната в клип';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'Черновата е превърната в клип без мигащите ефекти. Добави ги отново, когато клипът е във видео.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Не успяхме да превърнем черновата';
 
@@ -11374,10 +11370,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Клипът е запазен в библиотеката';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'Клипът е запазен без мигащите ефекти. Добави ги отново, когато клипът е във видео.';
 
   @override
   String get videoEditorClipSaveFailed => 'Не успяхме да запазим клипа';
