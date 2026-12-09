@@ -342,6 +342,26 @@ Get multiple videos in a single request. Max 100 videos.
 }
 ```
 
+Or resolve up to 100 exact video coordinates to their current visible revisions:
+
+```json
+{
+  "coordinates": [
+    {
+      "kind": 34236,
+      "pubkey": "1111111111111111111111111111111111111111111111111111111111111111",
+      "d_tag": "my-video"
+    }
+  ]
+}
+```
+
+Video coordinates use kind `34235` or `34236`, a 64-character hex public key,
+and a non-empty, case-sensitive `d_tag` of at most 4096 UTF-8 bytes. A d-tag
+can contain colons. Coordinates without a current visible row are omitted
+from `videos`; callers can resolve missing coordinates through their normal
+fallback. The request limit applies to coordinates as well as event IDs.
+
 Or resolve from a curation list:
 ```json
 {

@@ -6615,6 +6615,49 @@ class AppLocalizationsTr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Bir video paylaştı';
 
   @override
+  String get inboxFilePreviewFile => 'Bir dosya gönderdi';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Bir fotoğraf gönderdi';
+
+  @override
+  String get inboxFilePreviewVideo => 'Bir video gönderdi';
+
+  @override
+  String get inboxFilePreviewAudio => 'Bir sesli mesaj gönderdi';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Sesli mesaj';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Sesli mesajı oynat';
+
+  @override
+  String get inboxVoiceMessagePause => 'Sesli mesajı duraklat';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Sesli mesaj yükleniyor';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Sesli mesajdaki konum';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Bu sesli mesaj yüklenemedi. Tekrar denemek için oynata dokun.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Bu sesli mesaj artık kullanılamıyor.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Bu sesli mesaj burada oynatılamıyor.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'İşbirliği daveti';
 
   @override

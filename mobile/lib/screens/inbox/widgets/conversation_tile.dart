@@ -17,6 +17,7 @@ import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
@@ -353,6 +354,16 @@ _PreviewPayload _previewPayload(
   if (CollaboratorInviteService.hasInvitePlaintextSuffix(rawContent)) {
     return _PreviewPayload(
       text: context.l10n.inboxConversationCollabInvitePreview,
+      isDivineVideoShare: false,
+    );
+  }
+
+  // A file message has no words of its own: its stored preview names the
+  // kind of file, and the words are written here.
+  final filePreview = DmFilePreview.fromStoredPreview(rawContent);
+  if (filePreview != null) {
+    return _PreviewPayload(
+      text: dmFilePreviewText(context.l10n, filePreview),
       isDivineVideoShare: false,
     );
   }

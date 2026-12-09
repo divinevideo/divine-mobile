@@ -4874,6 +4874,62 @@
   "@inboxSharedVideoPreview": {
     "description": "Inbox row summary for a shared video. Any personal note follows on the next line."
   },
+  "inboxFilePreviewFile": "Sent a file",
+  "@inboxFilePreviewFile": {
+    "description": "Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewPhoto": "Sent a photo",
+  "@inboxFilePreviewPhoto": {
+    "description": "Inbox row summary when the latest message in a conversation is a photo sent as an encrypted file. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewVideo": "Sent a video",
+  "@inboxFilePreviewVideo": {
+    "description": "Inbox row summary when the latest message in a conversation is a video sent privately as an encrypted file. Not inboxSharedVideoPreview, which is a link to a published video. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewAudio": "Sent an audio message",
+  "@inboxFilePreviewAudio": {
+    "description": "Inbox row summary when the latest message in a conversation is an audio file, such as a voice message recorded in another app. May follow the sender's name and a colon in a group."
+  },
+  "inboxVoiceMessageLabel": "Voice message",
+  "@inboxVoiceMessageLabel": {
+    "description": "Caption on a voice message bubble in a direct-message conversation, shown before it is played when its length is not known. Also names the bubble for screen readers."
+  },
+  "inboxVoiceMessagePlay": "Play voice message",
+  "@inboxVoiceMessagePlay": {
+    "description": "Screen-reader label of the button that plays a voice message in a conversation."
+  },
+  "inboxVoiceMessagePause": "Pause voice message",
+  "@inboxVoiceMessagePause": {
+    "description": "Screen-reader label of the button that pauses the voice message that is playing."
+  },
+  "inboxVoiceMessageLoading": "Loading voice message",
+  "@inboxVoiceMessageLoading": {
+    "description": "Screen-reader label shown in place of the play button while a voice message downloads."
+  },
+  "inboxVoiceMessagePosition": "Position in voice message",
+  "@inboxVoiceMessagePosition": {
+    "description": "Screen-reader label of the bar that shows, and moves, the playback position within a voice message."
+  },
+  "inboxVoiceMessagePositionValue": "{position} of {duration}",
+  "@inboxVoiceMessagePositionValue": {
+    "description": "What a screen reader announces as the playback position of a voice message: how far it has played, then its whole length, each as minutes and seconds such as 0:05.",
+    "placeholders": {
+      "position": {"type": "String", "example": "0:05"},
+      "duration": {"type": "String", "example": "0:12"}
+    }
+  },
+  "inboxVoiceMessageFailed": "Couldn't load this voice message. Tap play to try again.",
+  "@inboxVoiceMessageFailed": {
+    "description": "Shown under a voice message that could not be downloaded this time. The play button stays, and tapping it tries again."
+  },
+  "inboxVoiceMessageGone": "This voice message is no longer available.",
+  "@inboxVoiceMessageGone": {
+    "description": "Shown under a voice message whose sender deleted it, or that was removed with its conversation."
+  },
+  "inboxVoiceMessageUnplayable": "This voice message can't be played here.",
+  "@inboxVoiceMessageUnplayable": {
+    "description": "Shown under a voice message that failed its checks or is in an audio format this device cannot play. Trying again would not help."
+  },
   "inboxConversationCollabInvitePreview": "Collaborator invite",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

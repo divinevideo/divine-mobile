@@ -1141,6 +1141,7 @@ void main() {
           StopMotionClipFrame(
             path: '/stills/frame-0.jpg',
             duration: Duration(milliseconds: 83),
+            derivedFrom: [C2paEditSource(path: '/videos/sampled.mp4')],
           ),
         ],
         thumbnailPath: '/thumbs/clip.jpg',
@@ -1172,6 +1173,7 @@ void main() {
         '/videos/forward.mp4',
         '/videos/reversed.mp4',
         '/stills/frame-0.jpg',
+        '/videos/sampled.mp4',
         '/thumbs/clip.jpg',
         '/ghosts/clip.png',
         '/videos/pre-key.mp4',
@@ -1304,6 +1306,20 @@ void main() {
 
       expect(keyed.unkeyedSources, const [recording]);
       expect(keyed.sourcesWithChromaKey(transparent), const [recording]);
+    });
+
+    test('keeps footage that is also its own backdrop', () {
+      const ownBackdrop = ClipChromaKey(
+        key: editor.ChromaKey.greenScreen(),
+        backgroundVideoPath: '/videos/recording.mp4',
+      );
+      final keyed = clip('/videos/keyed.mp4').copyWith(
+        chromaKey: ownBackdrop,
+        chromaKeySourcePath: '/videos/recording.mp4',
+        derivedFrom: const [recording, recording],
+      );
+
+      expect(keyed.unkeyedSources, const [recording]);
     });
 
     test('falls back to the pre-key file for a key baked before sources', () {

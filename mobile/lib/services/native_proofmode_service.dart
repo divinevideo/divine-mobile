@@ -1,6 +1,7 @@
 // ABOUTME: Flutter platform channel for native ProofMode library integration
 // ABOUTME: Bridges Dart to native Android/iOS libProofMode implementations
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -48,6 +49,27 @@ class NativeProofModeService {
   /// without a binding.
   static Future<NostrCreatorBindingAssertion?> Function(String filePath)?
   creatorBindingFactory;
+
+  /// Runs [body] with every file it signs bound through [factory] instead
+  /// of [creatorBindingFactory], which resolves whichever account is live.
+  ///
+  /// Late signing of one account's files can outlast an account switch, so a
+  /// caller that signs on behalf of a particular account pins that account's
+  /// binding here rather than letting a later file name the incoming one.
+  static Future<T> withCreatorBindingFactory<T>(
+    Future<NostrCreatorBindingAssertion?> Function(String filePath) factory,
+    Future<T> Function() body,
+  ) => runZoned(body, zoneValues: {_pinnedBindingFactoryKey: factory});
+
+  static final Object _pinnedBindingFactoryKey = Object();
+
+  /// The binding factory for the current signing: the one pinned by
+  /// [withCreatorBindingFactory], or else [creatorBindingFactory].
+  static Future<NostrCreatorBindingAssertion?> Function(String filePath)?
+  get _activeBindingFactory =>
+      Zone.current[_pinnedBindingFactoryKey]
+          as Future<NostrCreatorBindingAssertion?> Function(String)? ??
+      creatorBindingFactory;
 
   /// Looks up the hashes the camera wrote the signed-in account's own
   /// recordings with, by file name, for [signOwnRecordings].
@@ -219,7 +241,7 @@ class NativeProofModeService {
           creatorBindingAssertion ??
           (derivedFrom?.isEmpty ?? false
               ? null
-              : await creatorBindingFactory?.call(videoFile.path));
+              : await _activeBindingFactory?.call(videoFile.path));
 
       // Replaces videoFile's bytes in place — deliberately, so the ProofMode
       // hash below covers the credentialed media.
@@ -248,6 +270,19 @@ class NativeProofModeService {
           name: 'VideoRecorderProofService',
           category: LogCategory.video,
         );
+        // A ProofMode proof marks a photo as one the camera took (see
+        // [signOwnPhotos]), so a still that is an edit never gets one.
+        if (derivedFrom != null &&
+            C2paSigningService.photoMimeTypeFor(videoFile.path) != null) {
+          if (c2paResult.failureReason !=
+              C2paSigningFailureReason.sourceUnattested) {
+            return null;
+          }
+          return NativeProofData(
+            videoHash: await generateSha256FileHash(videoFile.path),
+            unattestedSources: true,
+          );
+        }
       }
 
       // Signing already read this back off the signed file to decide whether
@@ -515,6 +550,67 @@ class NativeProofModeService {
       } on Exception catch (error, stackTrace) {
         Log.warning(
           'Could not sign edit step "$path": $error',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        pending.add(path);
+      }
+    }
+    return pending;
+  }
+
+  /// Records a ProofMode proof of a photo the camera just took, so
+  /// [signOwnPhotos] can sign it as a camera capture before it leaves the
+  /// app.
+  ///
+  /// The proof is all that tells a photo the app took from any other picture
+  /// on the device, so only call this right after the camera wrote [path].
+  /// Best effort: where ProofMode is unavailable, or proving fails, the photo
+  /// is never signed, and nothing is thrown.
+  static Future<void> recordCapturedPhoto(String path) async {
+    if (!await isAvailable()) return;
+    await generateProof(path);
+  }
+
+  /// Signs the photos among [paths] that the camera took and that are still
+  /// without a C2PA manifest as camera captures, so they can leave the app
+  /// with credentials.
+  ///
+  /// Only a photo whose file still hashes to a ProofMode proof qualifies:
+  /// [recordCapturedPhoto] records one for each photo the camera takes, so
+  /// nothing else is ever signed as a capture. Returns the paths that
+  /// qualify but are still unsigned afterwards, for example offline. A
+  /// failure on one photo is logged and does not stop the others.
+  static Future<Set<String>> signOwnPhotos(Iterable<String> paths) async {
+    C2paSigningService? signingService;
+    final pending = <String>{};
+    for (final path in paths.toSet()) {
+      if (C2paSigningService.photoMimeTypeFor(path) == null) continue;
+      try {
+        if (!File(path).existsSync()) continue;
+        final hash = await generateSha256FileHash(path);
+        final proof = await readProofMetadata(hash, warnIfMissing: false);
+        // The hash alone is always there; a proof adds its files.
+        if (proof == null || proof.length < 2) continue;
+        signingService ??=
+            c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
+        final manifest = await signingService.readManifest(path);
+        if (manifest?.activeManifest != null) continue;
+        Log.info(
+          '🔐 Signing photo "$path" that was left unsigned',
+          name: 'NativeProofModeService',
+          category: LogCategory.video,
+        );
+        final result = await signingService.signPhotoInPlace(
+          photoPath: path,
+          creatorBindingAssertion: await _activeBindingFactory?.call(path),
+        );
+        if (!result.success) pending.add(path);
+      } on Exception catch (error, stackTrace) {
+        Log.warning(
+          'Could not sign photo "$path": $error',
           name: 'NativeProofModeService',
           category: LogCategory.video,
           error: error,

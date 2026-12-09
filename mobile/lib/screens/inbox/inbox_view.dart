@@ -29,6 +29,7 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
+import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/message_requests_banner.dart';
 import 'package:openvine/screens/inbox/messages/messages_home_page.dart';
 import 'package:openvine/screens/inbox/new_message_sheet.dart';
@@ -1085,8 +1086,13 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
     if (filter == InboxFilter.unread && pinned.isRead) return false;
     if (query.isEmpty) return true;
     final needle = query.toLowerCase();
-    final preview =
-        pinned.lastMessageContent ?? context.l10n.inboxSupportRowSubtitle;
+    final stored = pinned.lastMessageContent;
+    final file = stored == null
+        ? null
+        : DmFilePreview.fromStoredPreview(stored);
+    final preview = file != null
+        ? dmFilePreviewText(context.l10n, file)
+        : stored ?? context.l10n.inboxSupportRowSubtitle;
     return context.l10n.inboxSupportRowTitle.toLowerCase().contains(needle) ||
         preview.toLowerCase().contains(needle);
   }

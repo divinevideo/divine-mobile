@@ -3062,6 +3062,19 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "ایک ویڈیو شیئر کی",
+  "inboxFilePreviewFile": "ایک فائل بھیجی",
+  "inboxFilePreviewPhoto": "ایک تصویر بھیجی",
+  "inboxFilePreviewVideo": "ایک ویڈیو بھیجی",
+  "inboxFilePreviewAudio": "ایک آڈیو پیغام بھیجا",
+  "inboxVoiceMessageLabel": "صوتی پیغام",
+  "inboxVoiceMessagePlay": "صوتی پیغام چلائیں",
+  "inboxVoiceMessagePause": "صوتی پیغام روکیں",
+  "inboxVoiceMessageLoading": "صوتی پیغام لوڈ ہو رہا ہے",
+  "inboxVoiceMessagePosition": "صوتی پیغام میں مقام",
+  "inboxVoiceMessagePositionValue": "{duration} میں سے {position}",
+  "inboxVoiceMessageFailed": "یہ صوتی پیغام لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے چلائیں پر ٹیپ کریں۔",
+  "inboxVoiceMessageGone": "یہ صوتی پیغام اب دستیاب نہیں ہے۔",
+  "inboxVoiceMessageUnplayable": "یہ صوتی پیغام یہاں نہیں چل سکتا۔",
   "inboxConversationCollabInvitePreview": "شریک کار دعوت",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide AspectRatio;
 import 'package:openvine/blocs/dm/conversation/conversation_bloc.dart';
+import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -22,6 +23,7 @@ import 'package:openvine/screens/feed/dm_reply_context.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_target.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/encrypted_video_card.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/video_link_preview_cubit.dart';
+import 'package:openvine/screens/inbox/conversation/widgets/voice_message_card.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -179,6 +181,9 @@ class MessageBubble extends StatefulWidget {
     this.onDoubleTap,
     this.onTap,
     this.onOpenEncryptedVideo,
+    this.voicePlayback,
+    this.onToggleVoiceMessage,
+    this.onSeekVoiceMessage,
     this.deliveryStatus = DmDeliveryStatus.delivered,
     this.retractionStatus = DmRetractionStatus.none,
     this.dmReplyContext,
@@ -231,6 +236,18 @@ class MessageBubble extends StatefulWidget {
   /// keeps the outer resend affordance and ignores this.
   final VoidCallback? onOpenEncryptedVideo;
 
+  /// Playback of this bubble's voice message: null, like an idle state,
+  /// unless it is the one loaded. Read only when [fileMetadata] is audio.
+  final DmVoicePlaybackState? voicePlayback;
+
+  /// Called when the user plays, pauses or resumes this bubble's voice
+  /// message. Null when no player is wired; a failed own send keeps the
+  /// outer resend affordance and ignores this.
+  final VoidCallback? onToggleVoiceMessage;
+
+  /// Called when the user moves playback of this bubble's voice message.
+  final ValueChanged<Duration>? onSeekVoiceMessage;
+
   /// Per-bubble delivery state. Only rendered for sent messages; received
   /// bubbles ignore it. Defaults to [DmDeliveryStatus.delivered] so test
   /// fixtures and call sites that don't track outgoing-queue state work
@@ -257,7 +274,9 @@ class MessageBubble extends StatefulWidget {
 
   /// File metadata for a received kind 15 message. When
   /// [DmFileMetadata.isVideo] is true the bubble renders an
-  /// [EncryptedVideoCard] instead of text. Null for text messages.
+  /// [EncryptedVideoCard] instead of text, and when
+  /// [DmFileMetadata.isAudio] is true a [VoiceMessageCard]. Null for text
+  /// messages.
   final DmFileMetadata? fileMetadata;
 
   /// The card for an encrypted editing project.
@@ -382,6 +401,9 @@ class _MessageBubbleState extends State<MessageBubble> {
     // content on the wire is the ciphertext URL, so it must never fall through
     // to the text renderer.
     final hasEncryptedVideo = fileMetadata?.isVideo == true;
+    // A voice message's content on the wire is its ciphertext URL too. Its
+    // card sits in the text bubble's own frame rather than the media one.
+    final hasVoiceMessage = fileMetadata?.isAudio == true;
     // Both media cards share the neutral frame, the card-width cap, and the
     // standalone grouping.
     final hasMediaCard =
@@ -405,10 +427,11 @@ class _MessageBubbleState extends State<MessageBubble> {
     final hasQuotedVideo = quotedVideoRef != null && !hasMediaCard;
     final quotedReplyText = _content.quotedReplyText;
     // The ciphertext URL is not user-visible copy, so an encrypted video card
-    // suppresses the text expansion controls that a long body would otherwise
-    // grow.
+    // or a voice message suppresses the text expansion controls that a long
+    // body would otherwise grow.
     final hasExpansionControls =
         !hasEncryptedVideo &&
+        !hasVoiceMessage &&
         (_displaySlice.hasMore ||
             _visibleCodeUnitLimit > dmInitialDisplayCodeUnits);
 
@@ -468,9 +491,14 @@ class _MessageBubbleState extends State<MessageBubble> {
             // ~kDoubleTapTimeout after the first tap, so the inner onTap only
             // fires once that window elapses (~300 ms delay to tap-to-open).
             // A truncated bubble gives it up for the same reason: its Show
-            // more / Show less links must open on the first tap. Plain text
-            // bubbles keep double-tap-to-like.
-            onDoubleTap: hasMediaCard || hasQuotedVideo || hasExpansionControls
+            // more / Show less links must open on the first tap, and so does
+            // a voice message, whose play button must not wait either. Plain
+            // text bubbles keep double-tap-to-like.
+            onDoubleTap:
+                hasMediaCard ||
+                    hasVoiceMessage ||
+                    hasQuotedVideo ||
+                    hasExpansionControls
                 ? null
                 : onDoubleTap,
             child: Row(
@@ -572,6 +600,19 @@ class _MessageBubbleState extends State<MessageBubble> {
                                 onTap: isFailedOwnSend
                                     ? null
                                     : onOpenEncryptedVideo,
+                              ),
+                            ] else if (hasVoiceMessage) ...[
+                              // A failed own send keeps the outer resend
+                              // affordance as the only tap target.
+                              VoiceMessageCard(
+                                playback:
+                                    widget.voicePlayback ??
+                                    const DmVoicePlaybackState(),
+                                isOnSentFill: isOnSentFill,
+                                onToggle: isFailedOwnSend
+                                    ? null
+                                    : widget.onToggleVoiceMessage,
+                                onSeek: widget.onSeekVoiceMessage,
                               ),
                             ] else if (videoTarget != null) ...[
                               _VideoLinkPreview(

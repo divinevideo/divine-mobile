@@ -799,6 +799,7 @@ void main() {
           any(),
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
+          prioritizeFirstPage: true,
         ),
       ).thenAnswer((_) => answer);
     }
@@ -847,6 +848,7 @@ void main() {
           () => videosRepository.watchVideosForList(
             [missingVideoId, '34236:$_ownerB:d'],
             includeFeedShape: false,
+            prioritizeFirstPage: true,
           ),
         ).called(1);
       },
@@ -901,6 +903,7 @@ void main() {
         () => videosRepository.watchVideosForList(
           ['34236:$_ownerA:chapter-1'],
           includeFeedShape: false,
+          prioritizeFirstPage: true,
         ),
       ).called(1);
     });
@@ -1089,6 +1092,7 @@ void main() {
           any(),
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
+          prioritizeFirstPage: true,
         ),
       );
     });
@@ -1233,6 +1237,7 @@ void main() {
           ['34236:$_ownerA:part-1'],
           includeFeedShape: false,
           relayOnly: true,
+          prioritizeFirstPage: true,
         ),
       ).thenAnswer((_) => Stream.value([fromRead]));
       final container = ProviderContainer(
@@ -1297,6 +1302,7 @@ void main() {
           ['34236:$_ownerA:part-1'],
           includeFeedShape: false,
           relayOnly: true,
+          prioritizeFirstPage: true,
         ),
       ).thenAnswer((_) => Stream.value([episode]));
       final container = ProviderContainer(
@@ -1363,6 +1369,7 @@ void main() {
           ['34236:$_ownerA:part-1', '34236:$_ownerA:part-2'],
           includeFeedShape: false,
           relayOnly: true,
+          prioritizeFirstPage: true,
         ),
       ).thenAnswer((_) => Stream.value([ep2, ep1]));
       final container = ProviderContainer(
@@ -1404,6 +1411,7 @@ void main() {
           includeFeedShape: false,
           // A stored list can be the viewer's private one.
           relayOnly: true,
+          prioritizeFirstPage: true,
         ),
       ).thenAnswer((_) => Stream.value([fetched]));
 

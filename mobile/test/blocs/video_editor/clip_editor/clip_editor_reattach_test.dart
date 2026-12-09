@@ -298,16 +298,19 @@ void main() {
         derivedFrom: [C2paEditSource(path: sourcePath)],
       );
 
-      DetachedClipBakedChromaKey baked() => DetachedClipBakedChromaKey(
-        videoPath: bakedPath,
-        sourcePath: sourcePath,
-        chromaKey: key,
-        thumbnailPath: '${documents.path}/b_keyed_poster.jpg',
-      );
+      DetachedClipBakedChromaKey baked({bool signsAsEdit = false}) =>
+          DetachedClipBakedChromaKey(
+            videoPath: bakedPath,
+            sourcePath: sourcePath,
+            chromaKey: key,
+            thumbnailPath: '${documents.path}/b_keyed_poster.jpg',
+            signsAsEdit: signsAsEdit,
+          );
 
       Future<DivineVideoClip> reattach({
         DivineVideoClip? clip,
         ClipChromaKey? chromaKey = key,
+        bool signsAsEdit = false,
       }) async {
         final bloc = seeded([_clip('a')]);
         await bloc.stream.first;
@@ -317,7 +320,7 @@ void main() {
             clip: clip ?? unkeyed(),
             playhead: const Duration(seconds: 2),
             chromaKey: chromaKey,
-            bakedChromaKey: baked(),
+            bakedChromaKey: baked(signsAsEdit: signsAsEdit),
           ),
         );
         final state = await bloc.stream.first;
@@ -325,7 +328,7 @@ void main() {
       }
 
       test('swaps the baked file back in', () async {
-        final clip = await reattach();
+        final clip = await reattach(signsAsEdit: true);
 
         // A timeline clip only carries a key baked in, and the layer kept the
         // file that has it, so nothing is rendered again.
@@ -333,6 +336,50 @@ void main() {
         expect(clip.chromaKey, key);
         expect(clip.chromaKeySourcePath, sourcePath);
         expect(clip.thumbnailPath, '${documents.path}/b_keyed_poster.jpg');
+        expect(clip.derivedFrom, [C2paEditSource(path: sourcePath)]);
+      });
+
+      for (final id in ['b', 'clip_b', 'merged_b']) {
+        test('signs a received clip with id $id against the baked file '
+            'alone', () async {
+          // A received draft keeps the sender's clip ids, which a camera
+          // recording or a merge starts with its own prefix.
+          final clip = await reattach(
+            clip: unkeyed().copyWith(
+              id: id,
+              importedSource: true,
+              clearDerivedFrom: true,
+            ),
+          );
+
+          expect(clip.video?.file?.path, bakedPath);
+          expect(clip.derivedFrom, isNull);
+          expect(clip.signingSources, [C2paEditSource(path: bakedPath)]);
+        });
+      }
+
+      test('signs a key that came with a restored clip against the baked '
+          'file alone', () async {
+        // A backup restore drops the flag, and the clip is not marked as
+        // received: which footage the key was baked from is only the
+        // backup's word.
+        final clip = await reattach();
+
+        expect(clip.video?.file?.path, bakedPath);
+        expect(clip.derivedFrom, isNull);
+        expect(clip.signingSources, [C2paEditSource(path: bakedPath)]);
+      });
+
+      test('signs a key baked here on a received clip as the edit it '
+          'was', () async {
+        // The recipient keyed the clip on this device, so the baked file is
+        // their render of the footage the layer plays.
+        final clip = await reattach(
+          clip: unkeyed().copyWith(importedSource: true),
+          signsAsEdit: true,
+        );
+
+        expect(clip.video?.file?.path, bakedPath);
         expect(clip.derivedFrom, [C2paEditSource(path: sourcePath)]);
       });
 

@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -71,6 +72,24 @@ class C2paCreatorBindingFactory {
     }
   }
 
+  /// A [create] that only ever binds [pubkey]'s account.
+  ///
+  /// [create] reads the account at call time, so a session replaced in the
+  /// same container would bind the new identity. Late signing on one
+  /// account's behalf uses this instead: a binding for anyone else throws
+  /// [CreatorBindingAccountChangedException], which leaves the file
+  /// unsigned rather than credited to the wrong account. No binding at all
+  /// still signs, as with [create].
+  Future<NostrCreatorBindingAssertion?> Function(String filePath) boundTo(
+    String pubkey,
+  ) => (filePath) async {
+    final binding = await create(filePath);
+    if (binding != null && !pubkeysEqual(binding.pubkey, pubkey)) {
+      throw const CreatorBindingAccountChangedException();
+    }
+    return binding;
+  };
+
   // Hashing a whole video is tens of MB of pure-Dart SHA-256; on the UI
   // isolate it drops frames right as the recorder returns to preview.
   static Future<String> _sha256(String filePath) => Isolate.run(() async {
@@ -79,4 +98,15 @@ class C2paCreatorBindingFactory {
     ).openRead().transform(crypto.sha256).first;
     return digest.toString();
   });
+}
+
+/// Thrown by a factory from [C2paCreatorBindingFactory.boundTo] when the
+/// account signed in is no longer the one it was bound to.
+class CreatorBindingAccountChangedException implements Exception {
+  /// Creates a [CreatorBindingAccountChangedException].
+  const CreatorBindingAccountChangedException();
+
+  @override
+  String toString() =>
+      'CreatorBindingAccountChangedException: the signed-in account changed';
 }

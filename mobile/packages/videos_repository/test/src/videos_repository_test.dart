@@ -5738,6 +5738,12 @@ void main() {
         MockFunnelcakeApiClient availableApi() {
           final api = MockFunnelcakeApiClient();
           when(() => api.isAvailable).thenReturn(true);
+          when(
+            () => api.getVideosByCoordinates(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => api.getVideosByAuthor(pubkey: any(named: 'pubkey')),
+          ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
           return api;
         }
 
@@ -5755,12 +5761,532 @@ void main() {
           MockFunnelcakeApiClient api, {
           BlockedVideoFilter? blockFilter,
           VideoContentFilter? feedShapeFilter,
+          VideoContentFilter? contentFilter,
+          DeletedVideoFilter? deletedFilter,
+          VideoWarningLabelsResolver? warningLabelsResolver,
         }) => VideosRepository(
           nostrClient: mockNostrClient,
           funnelcakeApiClient: api,
           blockFilter: blockFilter,
           feedShapeFilter: feedShapeFilter,
+          contentFilter: contentFilter,
+          deletedFilter: deletedFilter,
+          warningLabelsResolver: warningLabelsResolver,
         );
+
+        test(
+          'resolves a 55-video public list in one coordinate request',
+          () async {
+            final api = availableApi();
+            final rows = [for (var i = 0; i < 55; i++) statsFor(i)];
+            when(
+              () => api.getVideosByCoordinates(any()),
+            ).thenAnswer((_) async => rows.reversed.toList());
+            final coordinates = [
+              for (final row in rows) '${row.kind}:${row.pubkey}:${row.dTag}',
+            ];
+            final result = await repositoryWith(
+              api,
+              blockFilter: (pubkey) => pubkey == rows.last.pubkey,
+            ).getVideosForList(coordinates);
+            expect(
+              result.map((video) => video.id),
+              rows.take(54).map((row) => row.id),
+            );
+            final batch =
+                verify(
+                      () => api.getVideosByCoordinates(captureAny()),
+                    ).captured.single
+                    as List<AId>;
+            expect(batch.map((address) => address.toAString()), coordinates);
+            verifyNever(() => mockNostrClient.queryEvents(any()));
+          },
+        );
+
+        group('list feedback regressions', () {
+          test(
+            'normalizes a coordinate pubkey without changing its d-tag',
+            () async {
+              final api = availableApi();
+              final author = authorFor(10);
+              final row = _createVideoStats(
+                id: videoIdFor(10),
+                pubkey: author,
+                dTag: 'Mixed:Tag',
+                videoUrl: 'https://example.com/10.mp4',
+              );
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => [row]);
+              _answerQueriesFrom(mockNostrClient, []);
+              final result = await repositoryWith(api).getVideosForList([
+                '34236:${author.toUpperCase()}:Mixed:Tag',
+              ]);
+              expect(result.map((video) => video.id), [row.id]);
+              final addresses =
+                  verify(
+                        () => api.getVideosByCoordinates(captureAny()),
+                      ).captured.single
+                      as List<AId>;
+              expect(addresses.single.toAString(), '34236:$author:Mixed:Tag');
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
+          test(
+            'reads the relay copy when a coordinate row has no playable media',
+            () async {
+              final api = availableApi();
+              final row = _createVideoStats(
+                id: videoIdFor(1),
+                pubkey: authorFor(1),
+                dTag: 'd-1',
+                videoUrl: '',
+              );
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => [row]);
+              _answerQueriesFrom(mockNostrClient, [
+                _createVideoEventWithDTag(
+                  id: row.id,
+                  pubkey: row.pubkey,
+                  dTag: row.dTag,
+                  videoUrl: 'https://example.com/relay.mp4',
+                  createdAt: 1704067200,
+                ),
+              ]);
+              final result = await repositoryWith(
+                api,
+              ).getVideosForList(['34236:${row.pubkey}:${row.dTag}']);
+              expect(result.single.videoUrl, 'https://example.com/relay.mp4');
+              verify(() => mockNostrClient.queryEvents(any())).called(1);
+            },
+          );
+
+          test(
+            'keeps hidden content refused when API media is absent',
+            () async {
+              final api = availableApi();
+              final row = _createVideoStats(
+                id: videoIdFor(1),
+                pubkey: authorFor(1),
+                dTag: 'd-1',
+                videoUrl: '',
+                moderationLabels: ['adult'],
+              );
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => [row]);
+              _answerQueriesFrom(mockNostrClient, [
+                _createVideoEventWithDTag(
+                  id: row.id,
+                  pubkey: row.pubkey,
+                  dTag: row.dTag,
+                  videoUrl: 'https://example.com/relay.mp4',
+                  createdAt: 1704067200,
+                ),
+              ]);
+              var checks = 0;
+              final result = await repositoryWith(
+                api,
+                contentFilter: (video) {
+                  checks++;
+                  return video.moderationLabels.contains('adult');
+                },
+              ).getVideosForList(['34236:${row.pubkey}:${row.dTag}']);
+              expect(result, isEmpty);
+              expect(checks, 1);
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
+          for (final restLabels in [true, false]) {
+            test('retains missing-media warnings before relay fallback '
+                '(REST labels $restLabels)', () async {
+              final api = availableApi();
+              final row = _createVideoStats(
+                id: videoIdFor(1),
+                pubkey: authorFor(1),
+                dTag: 'd-1',
+                videoUrl: '',
+                moderationLabels: restLabels ? ['adult'] : [],
+              );
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => [row]);
+              _answerQueriesFrom(mockNostrClient, [
+                _createVideoEventWithDTag(
+                  id: row.id,
+                  pubkey: row.pubkey,
+                  dTag: row.dTag,
+                  videoUrl: 'https://example.com/relay.mp4',
+                  createdAt: 1704067200,
+                ),
+              ]);
+              var checks = 0;
+              final result = await repositoryWith(
+                api,
+                warningLabelsResolver: (_) {
+                  checks++;
+                  return ['adult'];
+                },
+              ).getVideosForList(['34236:${row.pubkey}:d-1']);
+              expect(result, isEmpty);
+              expect(checks, 1);
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            });
+          }
+
+          for (final refusal in [
+            'blocked',
+            'deleted',
+            'expired',
+            'reply',
+            'shape',
+          ]) {
+            test('keeps a missing-media $refusal refusal answered', () async {
+              final api = availableApi();
+              final row = _createVideoStats(
+                id: videoIdFor(1),
+                pubkey: authorFor(1),
+                dTag: 'd-1',
+                videoUrl: '',
+                rawTags: {
+                  if (refusal == 'expired') 'expiration': '1',
+                  if (refusal == 'reply') ...{
+                    'E': videoIdFor(2),
+                    'e': videoIdFor(2),
+                  },
+                },
+              );
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => [row]);
+              var checks = 0;
+              bool refuse() {
+                checks++;
+                return true;
+              }
+
+              final repo = repositoryWith(
+                api,
+                blockFilter: refusal == 'blocked' ? (_) => refuse() : null,
+                deletedFilter: refusal == 'deleted' ? (_) => refuse() : null,
+                feedShapeFilter: refusal == 'shape' ? (_) => refuse() : null,
+              );
+              final result = await repo.getVideosForList([
+                '34236:${row.pubkey}:d-1',
+              ]);
+              expect(result, isEmpty);
+              if (['blocked', 'deleted', 'shape'].contains(refusal)) {
+                expect(checks, 1);
+              }
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            });
+          }
+
+          test(
+            'chunks 101 coordinates without exceeding the server limit',
+            () async {
+              final api = availableApi();
+              final rows = [for (var i = 0; i < 101; i++) statsFor(i)];
+              final requests = <List<String>>[];
+              when(() => api.getVideosByCoordinates(any())).thenAnswer((
+                call,
+              ) async {
+                final addresses = call.positionalArguments.single as List<AId>;
+                requests.add([for (final a in addresses) a.toAString()]);
+                return [
+                  for (final r in rows)
+                    if (addresses.any(
+                      (a) => a.pubkey == r.pubkey && a.dTag == r.dTag,
+                    ))
+                      r,
+                ];
+              });
+              final coordinates = [
+                for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}',
+              ];
+              final result = await repositoryWith(
+                api,
+              ).getVideosForList(coordinates);
+              expect(result.map((r) => r.id), rows.map((r) => r.id));
+              expect(requests, [
+                coordinates.take(100).toList(),
+                coordinates.skip(100).toList(),
+              ]);
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
+          test(
+            'propagates a later programming error after parallel reads start',
+            () async {
+              final api = availableApi();
+              final rows = [for (var i = 0; i < 16; i++) statsFor(i)];
+              final started = Completer<void>();
+              final first = Completer<List<VideoStats>>();
+              var reads = 0;
+              when(() => api.getVideosByCoordinates(any())).thenAnswer((call) {
+                if (++reads == 1) {
+                  started.complete();
+                  return first.future;
+                }
+                throw StateError('synthetic programming error');
+              });
+              final result = repositoryWith(api).watchVideosForList(
+                [for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}'],
+                prioritizeFirstPage: true,
+              ).toList();
+              final expectation = expectLater(
+                result,
+                throwsA(
+                  isA<ParallelWaitError<Object?, Object?>>().having(
+                    (error) => error.toString(),
+                    'original cause',
+                    contains('synthetic programming error'),
+                  ),
+                ),
+              );
+              await started.future;
+              try {
+                expect(reads, 2);
+              } finally {
+                first.complete(rows.take(8).toList());
+              }
+              await expectation;
+            },
+          );
+
+          test(
+            'starts both pages before the first response completes',
+            () async {
+              final api = availableApi();
+              final rows = [for (var i = 0; i < 16; i++) statsFor(i)];
+              final firstStarted = Completer<void>();
+              final first = Completer<List<VideoStats>>();
+              final rest = Completer<List<VideoStats>>();
+              final requests = <List<String>>[];
+              when(() => api.getVideosByCoordinates(any())).thenAnswer((call) {
+                final addresses = call.positionalArguments.single as List<AId>;
+                requests.add([for (final a in addresses) a.toAString()]);
+                if (requests.length == 1) {
+                  firstStarted.complete();
+                  return first.future;
+                }
+                return rest.future;
+              });
+              final coordinates = [
+                for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}',
+              ];
+              final done = repositoryWith(api)
+                  .watchVideosForList(coordinates, prioritizeFirstPage: true)
+                  .toList();
+              await firstStarted.future;
+              try {
+                expect(requests, [
+                  coordinates.take(8).toList(),
+                  coordinates.skip(8).toList(),
+                ]);
+              } finally {
+                first.complete(rows.take(8).toList());
+                rest.complete(rows.skip(8).toList());
+                await done;
+              }
+            },
+          );
+
+          test(
+            'keeps whole-list reads in one bulk request by default',
+            () async {
+              final api = availableApi();
+              final rows = [for (var i = 0; i < 16; i++) statsFor(i)];
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => rows);
+              final coordinates = [
+                for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}',
+              ];
+              final result = await repositoryWith(
+                api,
+              ).watchVideosForList(coordinates).last;
+              expect(result.map((r) => r.id), rows.map((r) => r.id));
+              final requests = verify(
+                () => api.getVideosByCoordinates(captureAny()),
+              ).captured.cast<List<AId>>();
+              expect(
+                requests
+                    .map((a) => a.map((r) => r.toAString()).toList())
+                    .toList(),
+                [coordinates],
+              );
+            },
+          );
+
+          test(
+            'reads only a missing coordinate after a partial bulk answer',
+            () async {
+              final api = availableApi();
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => [statsFor(1)]);
+              _answerQueriesFrom(mockNostrClient, [
+                _createVideoEventWithDTag(
+                  id: videoIdFor(2),
+                  pubkey: authorFor(2),
+                  dTag: 'd-2',
+                  videoUrl: 'https://example.com/relay-2.mp4',
+                  createdAt: 1704067200,
+                ),
+              ]);
+              final result = await repositoryWith(api).getVideosForList([
+                '34236:${authorFor(2)}:d-2',
+                '34236:${authorFor(1)}:d-1',
+              ]);
+              expect(result.map((r) => r.id), [videoIdFor(2), videoIdFor(1)]);
+              final filters =
+                  verify(
+                        () => mockNostrClient.queryEvents(captureAny()),
+                      ).captured.single
+                      as List<Filter>;
+              expect(filters.single.authors, [authorFor(2)]);
+              expect(filters.single.t, isNull);
+              expect(filters.single.d, ['d-2']);
+            },
+          );
+
+          test(
+            'falls back to relays after a failed coordinate batch',
+            () async {
+              final api = availableApi();
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenThrow(const FunnelcakeTimeoutException('bulk'));
+              _answerQueriesFrom(mockNostrClient, [
+                _createVideoEventWithDTag(
+                  id: videoIdFor(1),
+                  pubkey: authorFor(1),
+                  dTag: 'd-1',
+                  videoUrl: 'https://example.com/relay-1.mp4',
+                  createdAt: 1704067200,
+                ),
+              ]);
+              final result = await repositoryWith(
+                api,
+              ).getVideosForList(['34236:${authorFor(1)}:d-1']);
+              expect(result.single.id, videoIdFor(1));
+              verify(() => mockNostrClient.queryEvents(any())).called(1);
+            },
+          );
+
+          test(
+            'deduplicates an event id and its returned coordinate revision',
+            () async {
+              final api = availableApi();
+              answerApi(api, (_) async => [statsFor(1)]);
+              final newest = _createVideoStats(
+                id: videoIdFor(3),
+                pubkey: authorFor(1),
+                dTag: 'd-1',
+                videoUrl: 'https://example.com/3.mp4',
+                createdAt: 1704067201,
+              );
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => [newest]);
+              final result = await repositoryWith(
+                api,
+              ).getVideosForList([videoIdFor(1), '34236:${authorFor(1)}:d-1']);
+              expect(result.map((r) => r.id), [newest.id]);
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
+          for (final count in [15, 16]) {
+            test(
+              'splits exactly at sixteen references when opted in: $count',
+              () async {
+                final api = availableApi();
+                final rows = [for (var i = 0; i < count; i++) statsFor(i)];
+                final coordinates = [
+                  for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}',
+                ];
+                final requests = <List<String>>[];
+                when(() => api.getVideosByCoordinates(any())).thenAnswer((
+                  call,
+                ) async {
+                  final addresses =
+                      call.positionalArguments.single as List<AId>;
+                  requests.add([for (final a in addresses) a.toAString()]);
+                  return [
+                    for (final r in rows)
+                      if (addresses.any(
+                        (a) => a.pubkey == r.pubkey && a.dTag == r.dTag,
+                      ))
+                        r,
+                  ];
+                });
+                final result = await repositoryWith(api)
+                    .watchVideosForList(coordinates, prioritizeFirstPage: true)
+                    .last;
+                expect(result.map((r) => r.id), rows.map((r) => r.id));
+                expect(
+                  requests,
+                  count == 15
+                      ? [coordinates]
+                      : [
+                          coordinates.take(8).toList(),
+                          coordinates.skip(8).toList(),
+                        ],
+                );
+              },
+            );
+          }
+
+          test(
+            'sends only valid coordinates and bounds d-tags by UTF-8 bytes',
+            () async {
+              final api = availableApi();
+              final ascii = 'x' * 4096;
+              final unicode = 'é' * 2048;
+              final rows = [
+                statsFor(1),
+                _createVideoStats(
+                  id: videoIdFor(2),
+                  pubkey: authorFor(2),
+                  dTag: ascii,
+                  videoUrl: 'https://example.com/2.mp4',
+                ),
+                _createVideoStats(
+                  id: videoIdFor(3),
+                  pubkey: authorFor(3),
+                  dTag: unicode,
+                  videoUrl: 'https://example.com/3.mp4',
+                ),
+              ];
+              when(
+                () => api.getVideosByCoordinates(any()),
+              ).thenAnswer((_) async => rows);
+              _answerQueriesFrom(mockNostrClient, []);
+              final valid = [
+                for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}',
+              ];
+              await repositoryWith(api).getVideosForList([
+                ...valid,
+                '34236:${authorFor(1)}:',
+                '34236:not-a-pubkey:clip',
+                '34236:${authorFor(1)}:${'x' * 4097}',
+                '34236:${authorFor(1)}:${'é' * 2049}',
+                '1:${authorFor(1)}:clip',
+              ]);
+              final requests = verify(
+                () => api.getVideosByCoordinates(captureAny()),
+              ).captured.cast<List<AId>>();
+              expect(requests.single.map((a) => a.toAString()), valid);
+              verifyNever(() => api.getVideosByIds(any()));
+            },
+          );
+        });
 
         test('answers event ids in list order and skips the relays', () async {
           final api = availableApi();
@@ -6003,6 +6529,42 @@ void main() {
         });
 
         group('watchVideosForList', () {
+          test(
+            'shows eight videos before the rest of a public list arrives',
+            () async {
+              final api = availableApi();
+              final rows = [for (var i = 0; i < 55; i++) statsFor(i)];
+              final rest = Completer<List<VideoStats>>();
+              final requests = <int>[];
+              when(() => api.getVideosByCoordinates(any())).thenAnswer((
+                call,
+              ) async {
+                final addresses = call.positionalArguments.single as List<AId>;
+                requests.add(addresses.length);
+                if (requests.length == 1) {
+                  return rows.take(addresses.length).toList();
+                }
+                return rest.future;
+              });
+              final pages = StreamIterator(
+                repositoryWith(api).watchVideosForList([
+                  for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}',
+                ], prioritizeFirstPage: true),
+              );
+              addTearDown(pages.cancel);
+              expect(await pages.moveNext(), isTrue);
+              expect(
+                pages.current.map((v) => v.id),
+                rows.take(8).map((r) => r.id),
+              );
+              rest.complete(rows.skip(8).toList());
+              expect(await pages.moveNext(), isTrue);
+              expect(pages.current.map((v) => v.id), rows.map((r) => r.id));
+              expect(await pages.moveNext(), isFalse);
+              expect(requests, [8, 47]);
+            },
+          );
+
           test(
             'replaces an older event ID with the resolved revision',
             () async {
@@ -10062,6 +10624,9 @@ void main() {
         setUp(() {
           funnelcake = MockFunnelcakeApiClient();
           when(() => funnelcake.isAvailable).thenReturn(true);
+          when(
+            () => funnelcake.getVideosByCoordinates(any()),
+          ).thenAnswer((_) async => []);
           withFunnelcake = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: funnelcake,

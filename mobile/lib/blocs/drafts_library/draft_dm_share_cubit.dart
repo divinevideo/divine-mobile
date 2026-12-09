@@ -29,6 +29,7 @@ class DraftDmShareCubit extends Cubit<DraftDmShareState>
     required this.senderPubkey,
     required this.recipientPubkey,
     required Future<DivineVideoDraft?> Function(String) loadDraft,
+    required Future<void> Function(DivineVideoDraft) signDraft,
     required Future<File> Function(DivineVideoDraft) exportDraft,
     required Future<String?> Function(DivineVideoDraft) readCoverBlurhash,
     required bool Function() ownsSession,
@@ -36,6 +37,7 @@ class DraftDmShareCubit extends Cubit<DraftDmShareState>
     required bool Function(String) isBlocked,
     required VideoDmOutbox outbox,
   }) : _loadDraft = loadDraft,
+       _signDraft = signDraft,
        _exportDraft = exportDraft,
        _readCoverBlurhash = readCoverBlurhash,
        _ownsSession = ownsSession,
@@ -47,6 +49,11 @@ class DraftDmShareCubit extends Cubit<DraftDmShareState>
   final String senderPubkey;
   final String recipientPubkey;
   final Future<DivineVideoDraft?> Function(String) _loadDraft;
+
+  /// Signs what the draft holds of the sender's own footage and edits that
+  /// is still unsigned, since its recipient cannot. A failure to sign is
+  /// logged, not thrown.
+  final Future<void> Function(DivineVideoDraft) _signDraft;
   final Future<File> Function(DivineVideoDraft) _exportDraft;
   final Future<String?> Function(DivineVideoDraft) _readCoverBlurhash;
   final bool Function() _ownsSession;
@@ -74,6 +81,8 @@ class DraftDmShareCubit extends Cubit<DraftDmShareState>
         emitIfOpen(DraftDmShareState.failed);
         return;
       }
+      await _signDraft(draft);
+      if (!_checkSession()) return;
 
       // Never throws, so it cannot surface unhandled if the export fails.
       final coverBlurhash = _readCoverBlurhash(draft);

@@ -6777,6 +6777,49 @@ class AppLocalizationsFr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'A partagé une vidéo';
 
   @override
+  String get inboxFilePreviewFile => 'A envoyé un fichier';
+
+  @override
+  String get inboxFilePreviewPhoto => 'A envoyé une photo';
+
+  @override
+  String get inboxFilePreviewVideo => 'A envoyé une vidéo';
+
+  @override
+  String get inboxFilePreviewAudio => 'A envoyé un message audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Message vocal';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Lire le message vocal';
+
+  @override
+  String get inboxVoiceMessagePause => 'Mettre le message vocal en pause';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Chargement du message vocal';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position dans le message vocal';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position sur $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Impossible de charger ce message vocal. Touche lecture pour réessayer.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Ce message vocal n’est plus disponible.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Ce message vocal ne peut pas être lu ici.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invitation à collaborer';
 
   @override

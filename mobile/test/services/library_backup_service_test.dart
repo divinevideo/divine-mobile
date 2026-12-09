@@ -48,6 +48,7 @@ class _Device {
     String name, {
     NostrSigner? signer,
     ClipProvenanceVerifier? verifier,
+    LibraryBackupPhotoSigner? signOwnPhotos,
     LibraryBackupClipSigner? signOwnClips,
     LibraryBackupEditStepSigner? signEditSteps,
     LibraryBackupCredentialCheck? hasCredentials,
@@ -73,6 +74,7 @@ class _Device {
       ownerPubkey: _owner,
       documentsPath: documents.path,
       verifier: verifier,
+      signOwnPhotos: signOwnPhotos,
       signOwnClips: signOwnClips,
       signEditSteps: signEditSteps,
       hasCredentials: hasCredentials,
@@ -311,6 +313,7 @@ void main() {
 
       /// A device that checks every clip with [verifier].
       _Device checkedDevice({
+        LibraryBackupPhotoSigner? signPhotos,
         LibraryBackupClipSigner? sign,
         LibraryBackupEditStepSigner? signSteps,
         LibraryBackupCredentialCheck? hasCredentials,
@@ -319,6 +322,7 @@ void main() {
         final device = _Device(
           'backup_checked_',
           verifier: verifier,
+          signOwnPhotos: signPhotos,
           signOwnClips: sign,
           signEditSteps: signSteps,
           hasCredentials: hasCredentials,
@@ -375,6 +379,77 @@ void main() {
         );
         final json = record[LibraryBackupRecord.clip]! as Map<String, dynamic>;
         expect(json['proofManifestJson'], equals(lateProof));
+      });
+
+      test('signs the green-screen photos before the clips', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final order = <String>[];
+        final offered = <String>[];
+        final device = checkedDevice(
+          signPhotos: (paths) async {
+            order.add('photos');
+            offered.addAll(paths);
+            statuses['backdrop'] = ClipProvenanceStatus.verified;
+            return const {};
+          },
+          sign: (_) async {
+            order.add('clips');
+            return const {};
+          },
+        );
+        final backdrop = device.write('backdrop.jpg', const [9]);
+        await device.clips.saveClip(
+          _clip(
+            device,
+            'keyed',
+          ).copyWith(chromaKey: key.withImageBackground(backdrop.path)),
+        );
+        statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+        final collection = await device.backup.collect();
+
+        expect(order, equals(['photos', 'clips']));
+        expect(offered, equals([backdrop.path]));
+        final record = collection.contents.records.firstWhere(
+          (record) =>
+              record[LibraryBackupRecord.type] == LibraryBackupRecord.clipType,
+        );
+        final json = record[LibraryBackupRecord.clip]! as Map<String, dynamic>;
+        expect(
+          (json['chromaKey'] as Map)['backgroundImage'],
+          equals('backdrop.jpg'),
+        );
+      });
+
+      test('takes a green-screen photo without credentials out of its '
+          'key', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final device = checkedDevice(sign: (_) async => const {});
+        final backdrop = device.write('backdrop.jpg', const [9]);
+        await device.clips.saveClip(
+          _clip(
+            device,
+            'keyed',
+          ).copyWith(chromaKey: key.withImageBackground(backdrop.path)),
+        );
+        statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+        final collection = await device.backup.collect();
+
+        expect(collection.contents.clipCount, equals(1));
+        final record = collection.contents.records.firstWhere(
+          (record) =>
+              record[LibraryBackupRecord.type] == LibraryBackupRecord.clipType,
+        );
+        final json = record[LibraryBackupRecord.clip]! as Map<String, dynamic>;
+        final chromaKey = json['chromaKey'] as Map;
+        expect(chromaKey['backgroundImage'], isNull);
+        // The key itself stays; only its fill is gone.
+        expect(chromaKey['similarity'], equals(key.key.similarity));
+        expect(
+          [for (final file in collection.contents.files) file.archivePath],
+          isNot(contains('backdrop.jpg')),
+        );
       });
 
       test('names a clip that signing could not reach yet', () async {
@@ -918,14 +993,31 @@ void main() {
         );
       });
 
-      test('takes no recording hash from the backup, at any depth', () async {
+      test('takes no recording hash from the backup', () async {
+        // Every clip of these tests carries one.
+        await deviceA.clips.saveClip(_clip(deviceA, 'recording'));
+
+        await transfer();
+
+        final restored = (await deviceB.clips.getClipById('recording'))!;
+        expect(restored.recordingSha256, isNull);
+      });
+
+      test('takes no edit sources from the backup, at any depth', () async {
         final source = deviceA.write('source.mp4', const [5, 5, 5]);
         await deviceA.clips.saveClip(
           _clip(deviceA, 'edit').copyWith(
-            derivedFrom: [
-              C2paEditSource(
-                path: source.path,
-                recordingSha256: _recordingHash,
+            derivedFrom: [C2paEditSource(path: source.path)],
+            boomerang: ClipBoomerang(
+              sourcePath: deviceA.write('bounce.mp4', const [2]).path,
+              sourceDuration: const Duration(seconds: 3),
+              sourceDerivedFrom: [C2paEditSource(path: source.path)],
+            ),
+            stopMotionFrames: [
+              StopMotionClipFrame(
+                path: deviceA.write('turned.jpg', const [6]).path,
+                duration: const Duration(milliseconds: 83),
+                derivedFrom: [C2paEditSource(path: source.path)],
               ),
             ],
           ),
@@ -934,8 +1026,64 @@ void main() {
         await transfer();
 
         final restored = (await deviceB.clips.getClipById('edit'))!;
-        expect(restored.derivedFrom, hasLength(1));
-        expect(restored.derivedFrom!.single.recordingSha256, isNull);
+        expect(restored.derivedFrom, isNull);
+        expect(restored.boomerang, isNotNull);
+        expect(restored.boomerang!.sourceDerivedFrom, isNull);
+        expect(restored.stopMotionFrames!.single.derivedFrom, isNull);
+        expect(
+          restored.ownedFilePaths,
+          isNot(contains(endsWith('source.mp4'))),
+        );
+      });
+
+      test('takes no signing as an edit for a baked color mask', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final overlay = _clip(deviceA, 'overlay');
+        await deviceA.drafts.saveDraft(
+          DivineVideoDraft.create(
+            id: 'draft-1',
+            clips: [_clip(deviceA, 'take')],
+            title: 'Trip',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'native',
+          ).copyWith(
+            editorStateHistory: {
+              'history': [
+                {
+                  'layers': [
+                    DetachedClipLayerData(
+                      clip: overlay,
+                      layerId: 'layer-1',
+                      chromaKey: key,
+                      bakedChromaKey: DetachedClipBakedChromaKey(
+                        videoPath: deviceA.write('keyed.mp4', const [3]).path,
+                        sourcePath: overlay.video!.file!.path,
+                        chromaKey: key,
+                        signsAsEdit: true,
+                      ),
+                    ).toMeta(),
+                  ],
+                },
+              ],
+            },
+          ),
+        );
+
+        await transfer();
+
+        final restored = (await deviceB.drafts.getDraftById('draft-1'))!;
+        final layer = DetachedClipLayerData.fromMeta(
+          Map<String, dynamic>.from(
+            ((restored.editorStateHistory['history'] as List).single
+                        as Map)['layers']
+                    .single
+                as Map,
+          ),
+          deviceB.documents.path,
+        )!;
+        expect(layer.bakedChromaKey, isNotNull);
+        expect(layer.bakedChromaKey!.signsAsEdit, isFalse);
       });
 
       group('credentials', () {
@@ -977,6 +1125,65 @@ void main() {
               hashtags: const {},
               selectedApproach: 'native',
             );
+
+        test('takes a green-screen photo that does not verify out of its '
+            'key', () async {
+          await checkOnRestore();
+          statuses['foreign'] = ClipProvenanceStatus.noCredentials;
+          const key = ClipChromaKey(key: ChromaKey.greenScreen());
+          final own = deviceA.write('own.jpg', const [7]);
+          final foreign = deviceA.write('foreign.jpg', const [8]);
+          final overlay = _clip(deviceA, 'overlay');
+          await deviceA.clips.saveClip(
+            _clip(deviceA, 'keyed').copyWith(
+              chromaKey: key.withImageBackground(foreign.path),
+              captureChromaKey: key.withImageBackground(own.path),
+            ),
+          );
+          await deviceA.drafts.saveDraft(
+            draft([_clip(deviceA, 'take')]).copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'layers': [
+                      DetachedClipLayerData(
+                        clip: overlay,
+                        layerId: 'layer-1',
+                        chromaKey: key.withImageBackground(foreign.path),
+                      ).toMeta(),
+                    ],
+                  },
+                ],
+              },
+            ),
+          );
+
+          final result = await transfer();
+
+          expect(result.restoredClips, equals(1));
+          expect(result.restoredDrafts, equals(1));
+          final clip = (await deviceB.clips.getClipById('keyed'))!;
+          expect(clip.chromaKey, isNotNull);
+          expect(clip.chromaKey!.backgroundImagePath, isNull);
+          final ownPath = clip.captureChromaKey!.backgroundImagePath!;
+          expect(File(ownPath).readAsBytesSync(), equals(const [7]));
+          final restored = (await deviceB.drafts.getDraftById('draft-1'))!;
+          final layer = DetachedClipLayerData.fromMeta(
+            Map<String, dynamic>.from(
+              ((restored.editorStateHistory['history'] as List).single
+                          as Map)['layers']
+                      .single
+                  as Map,
+            ),
+            deviceB.documents.path,
+          )!;
+          expect(layer.chromaKey, isNotNull);
+          expect(layer.chromaKey!.backgroundImagePath, isNull);
+          expect(
+            _filesOn(deviceB).where((file) => file.contains('foreign')),
+            isEmpty,
+          );
+        });
 
         test('brings back a clip whose video verifies', () async {
           await checkOnRestore();
@@ -1479,7 +1686,7 @@ void main() {
           await deviceB.clips.hardDelete('clip');
 
           expect(restored.thumbnailPath, isNull);
-          expect(restored.derivedFrom!.single.path, isNot(equals(mine.path)));
+          expect(restored.derivedFrom, isNull);
           expect(mine.readAsBytesSync(), equals(const [6]));
           expect(picture.readAsBytesSync(), equals(const [6]));
         });

@@ -24,6 +24,8 @@ import 'package:unified_logger/unified_logger.dart';
 export 'package:openvine/services/dm_video_conversation_records.dart'
     show DmVideoMessageLocation;
 
+part 'dm_video_store_audio.dart';
+
 /// Downloads, verifies and decrypts a video DM, returning its plaintext. A
 /// null [maxBytes] or [timeLimit] keeps the fetcher's own limit, as does
 /// either once [limitsApply] says no, and a download may stop once
@@ -80,6 +82,9 @@ class DmVideoStore {
   /// [crashReporter] hears of a gone lookup that fails for a bug, which would
   /// fail every time and keep a gone message's files.
   ///
+  /// [fetchAudio] fetches a voice message's audio for `audioFor`, which
+  /// refuses without it.
+  ///
   /// [readFrame] defaults to [readDmVideoCardFrame] without its own timeout:
   /// the store bounds the UI wait separately from native completion.
   /// [rootDirectory] defaults to the app's cache directory, [now] to the
@@ -89,6 +94,7 @@ class DmVideoStore {
   DmVideoStore({
     required String ownerPubkey,
     required DmVideoFetcher fetchVideo,
+    DmAudioFetcher? fetchAudio,
     DmVideoFrameReader? readFrame,
     Future<bool> Function(String messageId)? isMessageGone,
     Future<bool> Function(String conversationId, int sentAt)?
@@ -107,6 +113,7 @@ class DmVideoStore {
        _launchId = launchId,
        _removalsAtCreation = _removals[dmVideoSafeName(ownerPubkey)] ?? 0,
        _fetchVideo = fetchVideo,
+       _fetchAudio = fetchAudio,
        _readFrame = readFrame ?? _readCardFrameUntilSettled,
        _rootDirectory = rootDirectory ?? getApplicationCacheDirectory,
        _now = now ?? DateTime.now {
@@ -210,6 +217,7 @@ class DmVideoStore {
   final String? _launchId;
   final int _removalsAtCreation;
   final DmVideoFetcher _fetchVideo;
+  final DmAudioFetcher? _fetchAudio;
   final DmVideoFrameReader _readFrame;
   late final DmVideoGoneLookups _gone;
   final Future<Directory> Function() _rootDirectory;

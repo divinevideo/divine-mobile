@@ -971,8 +971,19 @@ class _PickerMetrics {
   /// Measured in the styles the tabs, the section titles and the tile names
   /// are drawn in; their colours only keep each style complete.
   factory _PickerMetrics(TextScaler textScaler, VineThemeColors colors) {
-    double lineOf(TextStyle style) =>
-        textScaler.scale(style.fontSize!) * (style.height ?? 1.2);
+    // Measured rather than worked out from the font size: the text engine
+    // rounds a line to whole pixels, so at a text size such as 19 / 17 the
+    // product fell short and a tile overflowed its row.
+    double lineOf(TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(style: style),
+        textDirection: .ltr,
+        textScaler: textScaler,
+      );
+      final height = painter.preferredLineHeight;
+      painter.dispose();
+      return height;
+    }
 
     final tabs = VideoEditorCategoryTabs.extentsOf(textScaler, colors);
     final titleLine = lineOf(

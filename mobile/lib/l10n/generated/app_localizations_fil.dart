@@ -6716,6 +6716,50 @@ class AppLocalizationsFil extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Nagbahagi ng video';
 
   @override
+  String get inboxFilePreviewFile => 'Nagpadala ng file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Nagpadala ng larawan';
+
+  @override
+  String get inboxFilePreviewVideo => 'Nagpadala ng video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Nagpadala ng audio message';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Voice message';
+
+  @override
+  String get inboxVoiceMessagePlay => 'I-play ang voice message';
+
+  @override
+  String get inboxVoiceMessagePause => 'I-pause ang voice message';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Nilo-load ang voice message';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Posisyon sa voice message';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position ng $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Hindi na-load ang voice message na ito. I-tap ang play para subukan ulit.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Hindi na available ang voice message na ito.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Hindi mape-play dito ang voice message na ito.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Imbitasyon bilang collaborator';
 

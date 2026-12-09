@@ -34,6 +34,7 @@ import 'package:openvine/blocs/dm/encrypted_video_save/encrypted_video_save_cubi
 import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/blocs/dm/shared_video_save/shared_video_save_cubit.dart';
+import 'package:openvine/blocs/dm/voice_playback/dm_voice_playback_cubit.dart';
 import 'package:openvine/blocs/sound_requests/sound_requests_cubit.dart';
 import 'package:openvine/collab_room/view/collab_room_invite_card.dart';
 import 'package:openvine/config/official_accounts.dart';
@@ -74,6 +75,7 @@ import 'package:openvine/widgets/profile/more_sheet/more_sheet_result.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/save_original_progress_sheet.dart';
 import 'package:openvine/widgets/watermark_download_progress_sheet.dart';
+import 'package:sound_service/sound_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// View for a single DM conversation.
@@ -559,6 +561,15 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
           ),
         ),
         const DmClipSaveProvider(),
+        // Voice messages play from the signed-in account's kept files, so
+        // the store is looked up when one is played. Created with the first
+        // voice message shown: a conversation with none makes no player.
+        BlocProvider(
+          create: (_) => DmVoicePlaybackCubit(
+            resolveStore: () => ref.read(dmVideoStoreProvider),
+            createPlayer: LocalAudioPlayer.new,
+          ),
+        ),
       ],
       child: MultiBlocListener(
         listeners: [
@@ -2319,10 +2330,12 @@ class _MessageList extends StatelessWidget {
           DmPeerNameResolution? author,
         }) {
           final isDraft = message.fileMetadata?.isEditableDraft == true;
+          final isVoiceMessage = message.fileMetadata?.isAudio == true;
           Widget bubbleWith({
             String? encryptedVideoFramePath,
             DmVideoHold? encryptedVideoHold,
             String? encryptedVideoFrameBlurhash,
+            DmVoicePlaybackState? voicePlayback,
           }) => MessageBubble(
             message: isDraft ? context.l10n.dmSharedDraft : message.content,
             timestamp: LocalizedTimeFormatter.formatMessageTime(
@@ -2418,6 +2431,29 @@ class _MessageList extends StatelessWidget {
             encryptedVideoFramePath: encryptedVideoFramePath,
             encryptedVideoHold: encryptedVideoHold,
             encryptedVideoFrameBlurhash: encryptedVideoFrameBlurhash,
+            // Nothing of a voice message is downloaded until it is played. A
+            // failed own send ignores the tap and keeps the outer resend
+            // affordance.
+            voicePlayback: voicePlayback,
+            onToggleVoiceMessage: isVoiceMessage
+                ? () => runDetached(
+                    context.read<DmVoicePlaybackCubit>().toggle(message),
+                    'play or pause a voice message',
+                    logName: 'ConversationView',
+                    category: LogCategory.ui,
+                  )
+                : null,
+            onSeekVoiceMessage: isVoiceMessage
+                ? (position) => runDetached(
+                    context.read<DmVoicePlaybackCubit>().seek(
+                      message.id,
+                      position,
+                    ),
+                    'seek in a voice message',
+                    logName: 'ConversationView',
+                    category: LogCategory.ui,
+                  )
+                : null,
           );
           final sender = message.senderPubkey.toLowerCase();
           final isOwn = pubkeysEqual(sender, currentPubkey);
@@ -2435,6 +2471,16 @@ class _MessageList extends StatelessWidget {
                     encryptedVideoHold: hold,
                     encryptedVideoFrameBlurhash: frameBlurhash,
                   ),
+                )
+              : isVoiceMessage
+              // Only the bubble of the message that plays follows playback.
+              ? BlocSelector<
+                  DmVoicePlaybackCubit,
+                  DmVoicePlaybackState,
+                  DmVoicePlaybackState
+                >(
+                  selector: (state) => state.forMessage(message.id),
+                  builder: (_, playback) => bubbleWith(voicePlayback: playback),
                 )
               : bubbleWith();
           return Column(

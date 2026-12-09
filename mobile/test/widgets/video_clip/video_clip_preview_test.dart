@@ -17,6 +17,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
+import 'package:openvine/widgets/thumbnail_color_clouds.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:openvine/widgets/video_clip/video_clip_preview.dart';
@@ -745,13 +746,17 @@ void main() {
         // whatever is beneath it; the grid paints its card outside the hero.
         final placeholder = find.byType(VideoClipThumbnailPlaceholder);
         expect(placeholder, findsOneWidget);
-        final colors = tester.element(placeholder).vineColors;
-        final ground = tester.widget<DecoratedBox>(
-          find.descendant(of: placeholder, matching: find.byType(DecoratedBox)),
+        expect(
+          tester.widget<VideoClipThumbnailPlaceholder>(placeholder).seed,
+          clip.id,
         );
-        final gradient =
-            (ground.decoration as BoxDecoration).gradient! as LinearGradient;
-        expect(gradient.colors, [colors.containerLow, colors.surfaceContainer]);
+        expect(
+          find.descendant(
+            of: placeholder,
+            matching: find.byType(ThumbnailColorClouds),
+          ),
+          findsOneWidget,
+        );
 
         // The fallback bypasses `Image.excludeFromSemantics`, so the shuttle
         // keeps it out of the tree itself.

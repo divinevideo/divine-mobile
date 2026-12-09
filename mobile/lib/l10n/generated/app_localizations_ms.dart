@@ -6678,6 +6678,49 @@ class AppLocalizationsMs extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Berkongsi video';
 
   @override
+  String get inboxFilePreviewFile => 'Menghantar fail';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Menghantar foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Menghantar video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Menghantar mesej audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Mesej suara';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Mainkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePause => 'Jeda mesej suara';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Memuatkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Kedudukan dalam mesej suara';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position daripada $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Mesej suara ini tidak dapat dimuatkan. Ketik main untuk cuba semula.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Mesej suara ini tidak lagi tersedia.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Mesej suara ini tidak boleh dimainkan di sini.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Jemputan kolaborator';
 
   @override
