@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:c2pa_flutter/c2pa.dart';
 import 'package:fake_async/fake_async.dart';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
@@ -13,6 +12,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
+import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_publish/series_part_cutter.dart';
@@ -324,7 +324,7 @@ class _RenderManifestSigner extends C2paSigningService {
     required String outputPath,
     required List<C2paEditSource> sources,
     List<String> actions = const [C2paEditActions.edited],
-    creatorBindingAssertion,
+    NostrCreatorBindingAssertion? creatorBindingAssertion,
   }) async {
     this.sources = sources;
     final hasUnattestedRender =
