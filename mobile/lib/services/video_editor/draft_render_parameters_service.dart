@@ -113,6 +113,8 @@ class DraftRenderParametersService {
       parameters: parameters,
       editorStateHistory: draft.editorStateHistory,
       taskId: draft.id,
+      maxOutputDuration:
+          draft.maxOutputDuration ?? VideoEditorConstants.maxDuration,
     );
     return draft.copyWith(
       finalRenderedClip: clip,
