@@ -57,8 +57,18 @@ class BadgeVideosCubit extends Cubit<BadgeVideosState>
     if (isClosed) return;
     final generation = ++_loadGeneration;
     _pager = null;
+    // Reconciliation can expand or shrink the indexed holder preview. Keep
+    // playable tiles for confirmed holders while their new page is fetched.
+    final retained = state.videos
+        .where((v) => holders.contains(v.pubkey))
+        .toList();
     emit(
-      state.copyWith(status: BadgeVideosStatus.loading, isLoadingMore: false),
+      BadgeVideosState(
+        status: retained.isEmpty
+            ? BadgeVideosStatus.loading
+            : BadgeVideosStatus.loaded,
+        videos: retained,
+      ),
     );
     await _loadForHolders(holders, generation);
   }

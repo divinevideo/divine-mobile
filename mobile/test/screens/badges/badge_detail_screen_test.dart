@@ -165,10 +165,33 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('shows holder videos while the badge detail is pending', (
+      tester,
+    ) async {
+      final detail = Completer<BadgeDetailData>();
+      final videos = _MockVideosRepository();
+      final pager = _MockBadgeVideoPager();
+      when(() => repository.loadViewerDetail(any()))
+          .thenAnswer((_) => detail.future);
+      when(() => repository.loadAcceptedHolders(any()))
+          .thenAnswer((_) async => {_pubkey(3)});
+      when(() => videos.createBadgeVideoPager(any())).thenReturn(pager);
+      when(pager.loadMore).thenAnswer((_) async => [_video()]);
+      when(() => pager.hasMore).thenReturn(false);
+      await tester.pumpWidget(buildSubject(videosRepository: videos));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      detail.complete(_detail(definition: _definition(), isOwner: false));
+      await tester.pumpAndSettle();
+      verify(() => videos.createBadgeVideoPager(any())).called(1);
+      verify(() => repository.loadAcceptedHolders(any())).called(1);
+    });
+
     testWidgets('offers awarding and editing to the badge owner', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: true),
       );
 
@@ -188,7 +211,7 @@ void main() {
     testWidgets('hides and restores badge attribution after a block change', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: true),
       );
 
@@ -318,7 +341,7 @@ void main() {
           delivery: ReportDelivery.queued,
         ),
       );
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: definition, isOwner: false),
       );
       await tester.pumpWidget(
@@ -371,7 +394,7 @@ void main() {
     testWidgets('asks signed-out viewers to sign in before reporting', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       await tester.pumpWidget(
@@ -396,7 +419,7 @@ void main() {
         (
           tester,
         ) async {
-          when(() => repository.loadBadgeDetail(any())).thenAnswer(
+          when(() => repository.loadViewerDetail(any())).thenAnswer(
             (_) async => _detail(
               definition: _definition(
                 pubkey: official ? kDivineBadgeIssuerPubkey : null,
@@ -418,7 +441,7 @@ void main() {
     testWidgets('offers accepting to a recipient who has not accepted', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(
           definition: _definition(),
           isOwner: false,
@@ -442,7 +465,9 @@ void main() {
     testWidgets('offers removing to a recipient who already accepted', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(
+        () => repository.loadViewerDetail(any()),
+      ).thenAnswer(
         (_) async => _detail(
           definition: _definition(),
           isOwner: false,
@@ -461,7 +486,7 @@ void main() {
       tester,
     ) async {
       final claimants = {_pubkey(2), _pubkey(3)};
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(
@@ -499,7 +524,7 @@ void main() {
     testWidgets('shows an empty state when no claimants are found', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(
@@ -530,7 +555,7 @@ void main() {
     testWidgets('offers retry when loading claimants fails', (tester) async {
       var attempts = 0;
       final claimants = {_pubkey(2)};
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadClaimantPubkeys(any())).thenAnswer((_) async {
@@ -564,7 +589,7 @@ void main() {
       tester,
     ) async {
       final claimants = {_pubkey(2)};
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(
@@ -589,7 +614,7 @@ void main() {
     });
 
     testWidgets('deletes only after the owner confirms', (tester) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: true),
       );
       when(() => repository.deleteBadge(any())).thenAnswer((_) async {});
@@ -618,7 +643,7 @@ void main() {
     testWidgets('tells the owner when a relay refuses the deletion', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: true),
       );
       when(() => repository.deleteBadge(any())).thenThrow(
@@ -653,7 +678,7 @@ void main() {
     testWidgets('revokes a recipient only after the owner confirms', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(
           definition: _definition(),
           isOwner: true,
@@ -703,7 +728,7 @@ void main() {
     ) async {
       // The general copy says the badge stays until the recipient takes it
       // down. For your own pin that undersells it — the revoke removes it.
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(
           definition: _definition(),
           isOwner: true,
@@ -723,7 +748,7 @@ void main() {
     testWidgets('tells the owner when a relay refuses the revoke', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(
           definition: _definition(),
           isOwner: true,
@@ -762,7 +787,7 @@ void main() {
     });
 
     testWidgets('hides the revoke action from non-owners', (tester) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(
           definition: _definition(),
           isOwner: false,
@@ -777,7 +802,7 @@ void main() {
     });
 
     testWidgets('hides the delete action from non-owners', (tester) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
 
@@ -791,7 +816,7 @@ void main() {
       tester,
     ) async {
       when(
-        () => repository.loadBadgeDetail(any()),
+        () => repository.loadViewerDetail(any()),
       ).thenAnswer((_) async => _detail(isOwner: false));
 
       await tester.pumpWidget(buildSubject());
@@ -803,7 +828,7 @@ void main() {
     testWidgets('lists accepted holders with a holder tile', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(
@@ -822,7 +847,7 @@ void main() {
     });
 
     testWidgets('holder taps open the complete profile route', (tester) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -841,7 +866,7 @@ void main() {
     });
 
     testWidgets('collapses holders to six until Show more', (tester) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -880,7 +905,7 @@ void main() {
       final client = _MockFunnelcakeClient();
       final videos = _MockVideosRepository();
       final pager = _MockBadgeVideoPager();
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -919,7 +944,7 @@ void main() {
       final replacement = _MockVideosRepository();
       final replacementPager = _MockBadgeVideoPager();
       final activeRepository = StateProvider<VideosRepository>((_) => videos);
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -978,7 +1003,7 @@ void main() {
       final pager = _MockBadgeVideoPager();
       final tracker = _MockBrokenTracker();
       when(() => tracker.isVideoBroken(any())).thenReturn(true);
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -1009,7 +1034,7 @@ void main() {
     ) async {
       final videosRepository = _MockVideosRepository();
       final pager = _MockBadgeVideoPager();
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(
@@ -1041,7 +1066,7 @@ void main() {
       final videosRepository = _MockVideosRepository();
       final pager = _MockBadgeVideoPager();
       final videos = [_video(), _video('b')];
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(
@@ -1092,7 +1117,7 @@ void main() {
     ) async {
       final videos = _MockVideosRepository();
       final pager = _MockBadgeVideoPager();
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -1145,7 +1170,7 @@ void main() {
       final firstPager = _MockBadgeVideoPager();
       final secondPager = _MockBadgeVideoPager();
       final activeRepository = StateProvider<VideosRepository>((_) => first);
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(
@@ -1192,7 +1217,7 @@ void main() {
       final videos = _MockVideosRepository();
       final pager = _MockBadgeVideoPager();
       var blocked = false;
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -1221,7 +1246,7 @@ void main() {
       'pending subscription read shows Loading without guessing membership',
       (tester) async {
         final subscriptions = Completer<Set<BadgeCoordinate>>();
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
           (_) async => _detail(definition: _definition(), isOwner: false),
         );
         when(() => repository.loadSubscriptions(requireComplete: true))
@@ -1257,7 +1282,7 @@ void main() {
         final videos = _MockVideosRepository();
         final pager = _MockBadgeVideoPager();
         var reads = 0;
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
           (_) async => _detail(definition: _definition(), isOwner: false),
         );
         when(() => repository.loadAcceptedHolders(any()))
@@ -1306,7 +1331,7 @@ void main() {
           final subscriptions = Completer<Set<BadgeCoordinate>>();
           final videos = _MockVideosRepository();
           final pager = _MockBadgeVideoPager();
-          when(() => repository.loadBadgeDetail(any())).thenAnswer(
+          when(() => repository.loadViewerDetail(any())).thenAnswer(
             (_) async => _detail(definition: _definition(), isOwner: false),
           );
           when(() => repository.loadAcceptedHolders(any()))
@@ -1362,7 +1387,7 @@ void main() {
     ) async {
       final videos = _MockVideosRepository();
       final pager = _MockBadgeVideoPager();
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadAcceptedHolders(any()))
@@ -1414,7 +1439,7 @@ void main() {
     testWidgets('discloses public subscriptions beside the subscribe action', (
       tester,
     ) async {
-      when(() => repository.loadBadgeDetail(any())).thenAnswer(
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
         (_) async => _detail(definition: _definition(), isOwner: false),
       );
       when(() => repository.loadSubscriptions(requireComplete: true))
@@ -1442,7 +1467,7 @@ void main() {
 
     testWidgets('offers a retry when the lookup fails', (tester) async {
       when(
-        () => repository.loadBadgeDetail(any()),
+        () => repository.loadViewerDetail(any()),
       ).thenThrow(Exception('relay unavailable'));
 
       await tester.pumpWidget(buildSubject());

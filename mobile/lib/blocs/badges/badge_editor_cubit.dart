@@ -46,8 +46,7 @@ class BadgeEditorCubit extends Cubit<BadgeEditorState>
 
     emit(state.copyWith(status: BadgeEditorStatus.loading));
     try {
-      final detail = await _repository.loadBadgeDetail(coordinate);
-      final definition = detail.definition;
+      final definition = await _repository.loadDetailDefinition(coordinate);
       if (definition == null) {
         emitIfOpen(state.copyWith(status: BadgeEditorStatus.loadFailure));
         return;

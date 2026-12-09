@@ -6353,6 +6353,56 @@ void main() {
         expect(detail.viewerAward?.isAccepted, isTrue);
       });
 
+      test('a visitor only reads their own award and acceptance', () async {
+        final calls = _stubQueries(nostrClient, {
+          'awardsFor:${coordinate.value}': [
+            _awardEvent(
+              id: _eventId(70),
+              issuerPubkey: coordinate.pubkey,
+              definitionCoordinate: coordinate.value,
+              recipients: [_pubkey(1), _pubkey(3)],
+            ),
+          ],
+        });
+
+        final detail = await repository.loadViewerDetail(coordinate);
+        expect(detail.viewerAward?.awardEventId, _eventId(70));
+        expect(detail.recipients.map((r) => r.pubkey), [_pubkey(1)]);
+        expect(calls.keys.where((key) => key.startsWith('profileCurrent')), [
+          'profileCurrent:${_pubkey(1)}',
+        ]);
+        final filters = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>().expand((filters) => filters);
+        final awards = filters.singleWhere(
+          (filter) => filter.kinds?.contains(EventKind.badgeAward) ?? false,
+        );
+        expect(awards.p, [_pubkey(1)]);
+      });
+
+      test('batches both profile badge kinds for the issuer roster', () async {
+        final own = BadgeCoordinate(
+          pubkey: _pubkey(1),
+          identifier: 'community',
+        );
+        final recipients = [_pubkey(2), _pubkey(3)];
+        final calls = _stubQueries(nostrClient, {
+          'awardsFor:${own.value}': [
+            _awardEvent(
+              id: _eventId(70),
+              issuerPubkey: own.pubkey,
+              definitionCoordinate: own.value,
+              recipients: recipients,
+            ),
+          ],
+        });
+        final detail = await repository.loadViewerDetail(own);
+        expect(detail.isOwner, isTrue);
+        expect(detail.recipients.map((r) => r.pubkey), recipients);
+        expect(calls['profileCurrentBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
+      });
+
       test('marks the viewer among the recipients', () async {
         // The confirmation copy differs for your own award, and the UI should
         // not have to look up the signed-in pubkey to find that out.
@@ -6552,6 +6602,16 @@ void main() {
             ),
           ],
         });
+
+        final guestPage = await anonymous.loadViewerDetail(coordinate);
+        expect(guestPage.recipients, isEmpty);
+        expect(guestPage.viewerAward, isNull);
+        final guestFilters = verify(
+          () => nostrClient.queryEvents(captureAny()),
+        ).captured.cast<List<Filter>>().expand((filters) => filters);
+        expect(guestFilters.expand((filter) => filter.kinds ?? <int>[]), [
+          EventKind.badgeDefinition,
+        ]);
 
         final detail = await anonymous.loadBadgeDetail(coordinate);
 

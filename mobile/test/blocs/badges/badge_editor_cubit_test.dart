@@ -100,12 +100,10 @@ void main() {
     blocTest<BadgeEditorCubit, BadgeEditorState>(
       'lets an edit keep its own identifier',
       setUp: () {
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
-          (_) async => _detail(
-            definition: _definition(
-              name: 'Scene Stealer',
-              imageUrl: 'https://media.divine.video/scene.png',
-            ),
+        when(() => repository.loadDetailDefinition(any())).thenAnswer(
+          (_) async => _definition(
+            name: 'Scene Stealer',
+            imageUrl: 'https://media.divine.video/scene.png',
           ),
         );
       },
@@ -209,14 +207,12 @@ void main() {
     blocTest<BadgeEditorCubit, BadgeEditorState>(
       'load prefills the form from the existing definition',
       setUp: () {
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
-          (_) async => _detail(
-            definition: _definition(
-              name: 'Scene Stealer',
-              description: 'Steals the scroll.',
-              imageUrl: 'https://media.divine.video/scene.png',
-              thumbnails: const ['https://media.divine.video/thumb.png'],
-            ),
+        when(() => repository.loadDetailDefinition(any())).thenAnswer(
+          (_) async => _definition(
+            name: 'Scene Stealer',
+            description: 'Steals the scroll.',
+            imageUrl: 'https://media.divine.video/scene.png',
+            thumbnails: const ['https://media.divine.video/thumb.png'],
           ),
         );
       },
@@ -254,8 +250,8 @@ void main() {
       'load fails when the badge has no definition event',
       setUp: () {
         when(
-          () => repository.loadBadgeDetail(any()),
-        ).thenAnswer((_) async => _detail());
+          () => repository.loadDetailDefinition(any()),
+        ).thenAnswer((_) async => null);
       },
       build: () => buildCubit(coordinate: _coordinate),
       act: (cubit) => cubit.load(),
@@ -273,7 +269,7 @@ void main() {
       'load fails when the lookup throws',
       setUp: () {
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadDetailDefinition(any()),
         ).thenThrow(Exception('relay unavailable'));
       },
       build: () => buildCubit(coordinate: _coordinate),
@@ -321,8 +317,8 @@ void main() {
     blocTest<BadgeEditorCubit, BadgeEditorState>(
       'nameChanged never moves an existing badge identifier',
       setUp: () {
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
-          (_) async => _detail(definition: _definition(name: 'Scene Stealer')),
+        when(() => repository.loadDetailDefinition(any())).thenAnswer(
+          (_) async => _definition(name: 'Scene Stealer'),
         );
       },
       build: () => buildCubit(coordinate: _coordinate),
@@ -384,13 +380,11 @@ void main() {
     blocTest<BadgeEditorCubit, BadgeEditorState>(
       'uploadArtwork drops a carried-over thumbnail',
       setUp: () {
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
-          (_) async => _detail(
-            definition: _definition(
-              name: 'Scene Stealer',
-              imageUrl: 'https://media.divine.video/old.png',
-              thumbnails: const ['https://media.divine.video/old-thumb.png'],
-            ),
+        when(() => repository.loadDetailDefinition(any())).thenAnswer(
+          (_) async => _definition(
+            name: 'Scene Stealer',
+            imageUrl: 'https://media.divine.video/old.png',
+            thumbnails: const ['https://media.divine.video/old-thumb.png'],
           ),
         );
         when(
@@ -696,15 +690,6 @@ const _coordinate = BadgeCoordinate(
   pubkey: '0000000000000000000000000000000000000000000000000000000000000065',
   identifier: 'scene-stealer',
 );
-
-BadgeDetailData _detail({Nip58BadgeDefinition? definition}) {
-  return BadgeDetailData(
-    coordinate: _coordinate,
-    definition: definition,
-    recipients: const [],
-    isOwner: true,
-  );
-}
 
 Nip58BadgeDefinition _definition({
   required String name,

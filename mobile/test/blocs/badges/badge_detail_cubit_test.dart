@@ -36,7 +36,7 @@ void main() {
       'load emits loading then the loaded badge',
       setUp: () {
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadViewerDetail(any()),
         ).thenAnswer((_) async => _detail(definition: _definition()));
       },
       build: buildCubit,
@@ -62,7 +62,7 @@ void main() {
       'load flags a badge with no definition event as missing',
       setUp: () {
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadViewerDetail(any()),
         ).thenAnswer((_) async => _detail());
       },
       build: buildCubit,
@@ -81,7 +81,7 @@ void main() {
       'load emits failure when the lookup throws',
       setUp: () {
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadViewerDetail(any()),
         ).thenThrow(Exception('relay unavailable'));
       },
       build: buildCubit,
@@ -107,7 +107,7 @@ void main() {
           ),
         ).thenAnswer((_) async => _award());
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadViewerDetail(any()),
         ).thenAnswer((_) async => _detail(definition: _definition()));
       },
       build: buildCubit,
@@ -134,7 +134,7 @@ void main() {
         // The award screen pops the moment this completes, and reloading
         // first costs two relay round trips per recipient for a detail the
         // route throws away.
-        verifyNever(() => repository.loadBadgeDetail(any()));
+        verifyNever(() => repository.loadViewerDetail(any()));
       },
     );
 
@@ -165,7 +165,7 @@ void main() {
       'acceptAward pins the viewer award then reloads',
       setUp: () {
         when(() => repository.acceptAward(any())).thenAnswer((_) async {});
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
           (_) async => _detail(
             definition: _definition(),
             viewerAward: BadgeAwardViewData(award: _award()),
@@ -197,7 +197,9 @@ void main() {
       'removeAward unpins the viewer award then reloads',
       setUp: () {
         when(() => repository.removeAward(any())).thenAnswer((_) async {});
-        when(() => repository.loadBadgeDetail(any())).thenAnswer(
+        when(
+          () => repository.loadViewerDetail(any()),
+        ).thenAnswer(
           (_) async => _detail(
             definition: _definition(),
             viewerAward: BadgeAwardViewData(award: _award(), isAccepted: true),
@@ -235,7 +237,7 @@ void main() {
           ),
         ).thenAnswer((_) async {});
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadViewerDetail(any()),
         ).thenAnswer((_) async => _detail(definition: _definition()));
       },
       build: buildCubit,
@@ -285,7 +287,7 @@ void main() {
             recipientPubkey: _pubkey(2),
           ),
         ).called(1);
-        verify(() => repository.loadBadgeDetail(_coordinate)).called(2);
+        verify(() => repository.loadViewerDetail(_coordinate)).called(2);
       },
     );
 
@@ -415,7 +417,7 @@ void main() {
         verify(
           () => contentBlocklistRepository.blockUsers({_pubkey(2), _pubkey(3)}),
         ).called(1);
-        verifyNever(() => repository.loadBadgeDetail(any()));
+        verifyNever(() => repository.loadViewerDetail(any()));
       },
     );
 
@@ -481,7 +483,7 @@ void main() {
       ],
       verify: (_) {
         verify(() => repository.deleteBadge(_coordinate)).called(1);
-        verifyNever(() => repository.loadBadgeDetail(any()));
+        verifyNever(() => repository.loadViewerDetail(any()));
       },
     );
 
@@ -581,7 +583,7 @@ void main() {
       'refresh clears a previous action failure',
       setUp: () {
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadViewerDetail(any()),
         ).thenAnswer((_) async => _detail(definition: _definition()));
       },
       build: buildCubit,
@@ -604,7 +606,7 @@ void main() {
       'refresh leaves an in-flight action status alone',
       setUp: () {
         when(
-          () => repository.loadBadgeDetail(any()),
+          () => repository.loadViewerDetail(any()),
         ).thenAnswer((_) async => _detail(definition: _definition()));
       },
       build: buildCubit,

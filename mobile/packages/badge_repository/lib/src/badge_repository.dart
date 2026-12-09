@@ -1929,12 +1929,31 @@ class BadgeRepository {
   Future<BadgeDetailData> loadBadgeDetail(
     BadgeCoordinate coordinate, {
     int recipientCheckLimit = 50,
+  }) => _loadBadgeDetail(coordinate, recipientCheckLimit: recipientCheckLimit);
+
+  /// Loads the fields shown on the badge page. Only issuers see the recipient
+  /// roster. Visitors need their own award and guests need only the definition.
+  Future<BadgeDetailData> loadViewerDetail(BadgeCoordinate coordinate) =>
+      _loadBadgeDetail(coordinate, forDisplay: true);
+
+  Future<BadgeDetailData> _loadBadgeDetail(
+    BadgeCoordinate coordinate, {
+    int recipientCheckLimit = 50,
+    bool forDisplay = false,
   }) async {
     final viewerPubkey = _currentPubkey();
+    final viewerOnly = forDisplay && viewerPubkey != coordinate.pubkey;
     final memo = _DashboardLookupMemo();
     final results = await Future.wait<Object?>([
-      _loadDetailDefinition(coordinate),
-      _queryAwardsForCoordinate(coordinate, tempRelays: _publicReadRelays),
+      loadDetailDefinition(coordinate),
+      if (viewerOnly && viewerPubkey == null)
+        Future.value(const <Nip58BadgeAward>[])
+      else
+        _queryAwardsForCoordinate(
+          coordinate,
+          recipient: viewerOnly ? viewerPubkey : null,
+          tempRelays: _publicReadRelays,
+        ),
     ]);
     final definition = results[0] as Nip58BadgeDefinition?;
     final awards = results[1]! as List<Nip58BadgeAward>;
@@ -1944,6 +1963,7 @@ class BadgeRepository {
     final awardByRecipient = <String, Nip58BadgeAward>{};
     for (final award in awards) {
       for (final recipient in award.recipientPubkeys) {
+        if (viewerOnly && recipient != viewerPubkey) continue;
         final existing = awardByRecipient[recipient];
         if (existing == null ||
             award.event.createdAt > existing.event.createdAt) {
@@ -1957,11 +1977,17 @@ class BadgeRepository {
       if (viewerPubkey != null && awardByRecipient.containsKey(viewerPubkey))
         viewerPubkey,
     };
-    final profileBadges = await _profileBadgesByPubkey(
-      memo,
-      checked,
-      tempRelays: _publicReadRelays,
-    );
+    final profileBadges = forDisplay
+        ? await _profileBadgesByPubkeyChunked(
+            memo,
+            checked,
+            tempRelays: _publicReadRelays,
+          )
+        : await _profileBadgesByPubkey(
+            memo,
+            checked,
+            tempRelays: _publicReadRelays,
+          );
 
     final recipients = [
       for (final entry in awardByRecipient.entries)
@@ -2337,6 +2363,7 @@ class BadgeRepository {
   Future<List<Nip58BadgeAward>> _queryAwardsForCoordinate(
     BadgeCoordinate coordinate, {
     int limit = 200,
+    String? recipient,
     List<String>? tempRelays,
   }) async {
     final events = await _nostrClient.queryEvents([
@@ -2344,6 +2371,7 @@ class BadgeRepository {
         authors: [coordinate.pubkey],
         kinds: [EventKind.badgeAward],
         a: [coordinate.value],
+        p: recipient == null ? null : [recipient],
         limit: limit,
       ),
     ], tempRelays: tempRelays);
@@ -2415,8 +2443,9 @@ class BadgeRepository {
 
   Future<Map<String, Nip58ProfileBadges?>> _profileBadgesByPubkeyChunked(
     _DashboardLookupMemo memo,
-    Iterable<String> pubkeys,
-  ) async {
+    Iterable<String> pubkeys, {
+    List<String>? tempRelays,
+  }) async {
     final unique = pubkeys.toSet().toList(growable: false);
     final result = <String, Nip58ProfileBadges?>{};
     for (
@@ -2429,7 +2458,7 @@ class BadgeRepository {
       final chunk = unique.sublist(start, end);
       final badgesByPubkey = await memo.profileBadgeChunk(
         chunk,
-        () => _latestProfileBadgesForAuthors(chunk),
+        () => _latestProfileBadgesForAuthors(chunk, tempRelays: tempRelays),
       );
       for (final pubkey in chunk) {
         result[pubkey] = badgesByPubkey[pubkey];
@@ -2825,8 +2854,9 @@ class BadgeRepository {
   }
 
   Future<Map<String, Nip58ProfileBadges?>> _latestProfileBadgesForAuthors(
-    List<String> pubkeys,
-  ) async {
+    List<String> pubkeys, {
+    List<String>? tempRelays,
+  }) async {
     if (pubkeys.isEmpty) return const {};
     final pubkeySet = pubkeys.toSet();
     final results = await _nostrClient.queryEvents([
@@ -2841,7 +2871,7 @@ class BadgeRepository {
         d: ['profile_badges'],
         limit: pubkeys.length * _profileBadgeEventsPerAuthorLimit,
       ),
-    ]);
+    ], tempRelays: tempRelays);
 
     final byPubkey = <String, List<Event>>{};
     for (final event in results) {
@@ -2874,7 +2904,7 @@ class BadgeRepository {
 
   /// Detail routes carry a coordinate. Authenticate the actual event that will
   /// supply its attribution and report target, including a pending local edit.
-  Future<Nip58BadgeDefinition?> _loadDetailDefinition(
+  Future<Nip58BadgeDefinition?> loadDetailDefinition(
     BadgeCoordinate coordinate,
   ) async {
     final read = await _nostrClient.readEvents(

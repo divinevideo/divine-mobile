@@ -137,7 +137,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
 
   Future<void> _load() async {
     try {
-      final detail = await _repository.loadBadgeDetail(state.coordinate);
+      final detail = await _repository.loadViewerDetail(state.coordinate);
       emitIfOpen(
         state.copyWith(
           status: BadgeDetailStatus.loaded,
@@ -191,7 +191,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
         emitIfOpen(state.copyWith(actionStatus: completedStatus));
         return;
       }
-      final detail = await _repository.loadBadgeDetail(state.coordinate);
+      final detail = await _repository.loadViewerDetail(state.coordinate);
       emitIfOpen(
         state.copyWith(
           status: BadgeDetailStatus.loaded,
