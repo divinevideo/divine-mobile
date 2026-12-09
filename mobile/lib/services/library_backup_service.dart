@@ -156,7 +156,9 @@ class LibraryBackupService {
   /// * An edit is signed as made from a clip's `derivedFrom` (and from a
   ///   stabilization's, boomerang's or loop alignment's `sourceDerivedFrom`),
   ///   so a restored list could pair another creator's signed video with the
-  ///   restorer's own capture and take that creator's credit.
+  ///   restorer's own capture and take that creator's credit. A baked color
+  ///   mask's `signsAsEdit` would rebuild such a list when the layer is put
+  ///   back on the timeline.
   ///
   /// A restore only brings back videos that carry credentials, so none of
   /// them needs signing late, and a restored clip counts as footage of its
@@ -165,6 +167,7 @@ class LibraryBackupService {
     'recordingSha256',
     'derivedFrom',
     'sourceDerivedFrom',
+    detachedClipBakedChromaKeySignsAsEditKey,
   ];
 
   final ClipLibraryService _clipLibrary;

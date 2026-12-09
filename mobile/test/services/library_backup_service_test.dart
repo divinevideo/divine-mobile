@@ -961,6 +961,56 @@ void main() {
         );
       });
 
+      test('takes no signing as an edit for a baked color mask', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final overlay = _clip(deviceA, 'overlay');
+        await deviceA.drafts.saveDraft(
+          DivineVideoDraft.create(
+            id: 'draft-1',
+            clips: [_clip(deviceA, 'take')],
+            title: 'Trip',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'native',
+          ).copyWith(
+            editorStateHistory: {
+              'history': [
+                {
+                  'layers': [
+                    DetachedClipLayerData(
+                      clip: overlay,
+                      layerId: 'layer-1',
+                      chromaKey: key,
+                      bakedChromaKey: DetachedClipBakedChromaKey(
+                        videoPath: deviceA.write('keyed.mp4', const [3]).path,
+                        sourcePath: overlay.video!.file!.path,
+                        chromaKey: key,
+                        signsAsEdit: true,
+                      ),
+                    ).toMeta(),
+                  ],
+                },
+              ],
+            },
+          ),
+        );
+
+        await transfer();
+
+        final restored = (await deviceB.drafts.getDraftById('draft-1'))!;
+        final layer = DetachedClipLayerData.fromMeta(
+          Map<String, dynamic>.from(
+            ((restored.editorStateHistory['history'] as List).single
+                        as Map)['layers']
+                    .single
+                as Map,
+          ),
+          deviceB.documents.path,
+        )!;
+        expect(layer.bakedChromaKey, isNotNull);
+        expect(layer.bakedChromaKey!.signsAsEdit, isFalse);
+      });
+
       group('credentials', () {
         late _MockVerifier verifier;
         late Map<String, ClipProvenanceStatus> statuses;
