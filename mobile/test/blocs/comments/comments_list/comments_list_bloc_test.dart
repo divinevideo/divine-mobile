@@ -104,6 +104,181 @@ void main() {
       await bloc.close();
     });
 
+    group('CommentsRowsDisplayed', () {
+      final first = makeComment(validId('first'));
+      final second = makeComment(validId('second'));
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'backfill stays visible while Top can still rank once totals settle',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first},
+        ),
+        act: (bloc) async {
+          bloc.add(const CommentsRowsDisplayed());
+          await pumpEventQueue();
+          bloc.add(NewCommentsBatchReceived([second]));
+          await pumpEventQueue();
+          expect(
+            bloc.state.awaitsTopRanking(isLoadingVoteTotals: true),
+            isFalse,
+          );
+          expect(bloc.state.topOrder, isNull);
+          bloc.add(
+            CommentsTopOrderFrozen(
+              upvoteCounts: {first.id: 10},
+              downvoteCounts: const {},
+            ),
+          );
+        },
+        expect: () => [
+          isA<CommentsListState>().having(
+            (s) => s.hasDisplayedComments,
+            'exposed rows',
+            isTrue,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.commentsById.length,
+            'stream backfill',
+            2,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.topOrder,
+            'first settled ranking',
+            [first.id, second.id],
+          ),
+        ],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'switching sort after exposure does not reopen the initial loader',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first, second.id: second},
+          hasDisplayedComments: true,
+        ),
+        act: (bloc) async {
+          bloc.add(const CommentsSortModeChanged(CommentsSortMode.newest));
+          await pumpEventQueue();
+          bloc.add(
+            const CommentsSortModeChanged(CommentsSortMode.topEngagement),
+          );
+        },
+        expect: () => [
+          isA<CommentsListState>().having(
+            (s) => s.hasDisplayedComments,
+            'Recent retains exposure',
+            isTrue,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.awaitsTopRanking(isLoadingVoteTotals: true),
+            'Top remains visible',
+            isFalse,
+          ),
+        ],
+      );
+
+      for (final status in [
+        CommentsStatus.initial,
+        CommentsStatus.loading,
+        CommentsStatus.failure,
+      ]) {
+        blocTest<CommentsListBloc, CommentsListState>(
+          'ignores stale exposure while $status',
+          build: createBloc,
+          seed: () => CommentsListState(
+            status: status,
+            commentsById: {first.id: first},
+          ),
+          act: (bloc) => bloc.add(const CommentsRowsDisplayed()),
+          expect: () => <CommentsListState>[],
+        );
+      }
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'an empty result has not exposed rows',
+        build: createBloc,
+        seed: () => const CommentsListState(status: CommentsStatus.success),
+        act: (bloc) => bloc.add(const CommentsRowsDisplayed()),
+        expect: () => <CommentsListState>[],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'filtered-out rows do not count as exposed',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first},
+          moderation: CommentModeration(hiddenCommentIds: {first.id}),
+        ),
+        act: (bloc) => bloc.add(const CommentsRowsDisplayed()),
+        expect: () => <CommentsListState>[],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'revealing hidden rows keeps previously exposed comments visible',
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first, second.id: second},
+          moderation: CommentModeration(hiddenCommentIds: {second.id}),
+          hasDisplayedComments: true,
+        ),
+        act: (bloc) => bloc.add(const HiddenCommentsVisibilityToggled()),
+        expect: () => [
+          isA<CommentsListState>()
+              .having((s) => s.shownCommentsById.length, 'revealed rows', 2)
+              .having(
+                (s) => s.awaitsTopRanking(isLoadingVoteTotals: true),
+                'no renewed loader',
+                isFalse,
+              ),
+        ],
+      );
+
+      blocTest<CommentsListBloc, CommentsListState>(
+        'an explicit reload resets exposure until rows paint again',
+        setUp: () {
+          when(
+            () => mockCommentsRepository.loadComments(
+              rootEventId: any(named: 'rootEventId'),
+              rootEventKind: any(named: 'rootEventKind'),
+              rootAddressableId: any(named: 'rootAddressableId'),
+              limit: any(named: 'limit'),
+              includeVideoReplies: any(named: 'includeVideoReplies'),
+            ),
+          ).thenAnswer(
+            (_) async => CommentThread(
+              rootEventId: validId('root'),
+              comments: [first, second],
+              hasMore: false,
+            ),
+          );
+        },
+        build: createBloc,
+        seed: () => CommentsListState(
+          status: CommentsStatus.success,
+          commentsById: {first.id: first},
+          hasDisplayedComments: true,
+        ),
+        act: (bloc) => bloc.add(const CommentsLoadRequested()),
+        expect: () => [
+          isA<CommentsListState>().having(
+            (s) => s.hasDisplayedComments,
+            'reload resets exposure',
+            isFalse,
+          ),
+          isA<CommentsListState>().having(
+            (s) => s.awaitsTopRanking(isLoadingVoteTotals: true),
+            'new load can await initial ranking',
+            isTrue,
+          ),
+        ],
+      );
+    });
+
     group('CommentsLoadRequested', () {
       blocTest<CommentsListBloc, CommentsListState>(
         'emits [loading, success] and threads rootAddressableId (#4478)',

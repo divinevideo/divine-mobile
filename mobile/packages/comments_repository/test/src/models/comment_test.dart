@@ -186,9 +186,13 @@ void main() {
           stickerTags: const [
             ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
           ],
+          authorName: 'Alice',
+          authorAvatar: 'https://example.com/alice.jpg',
+          upvotes: 7,
+          downvotes: 2,
         );
 
-        expect(comment.props, hasLength(17));
+        expect(comment.props, hasLength(21));
         expect(
           comment.props,
           equals([
@@ -211,6 +215,10 @@ void main() {
             [
               ['sticker', 'reply', 'root', '0.5 0.5 0.5 0.1', '0'],
             ],
+            'Alice',
+            'https://example.com/alice.jpg',
+            7,
+            2,
           ]),
         );
       });

@@ -376,6 +376,7 @@ Future<_Harness> _harness({
 
   final relayManager = _MockRelayManager();
   when(() => relayManager.connectedRelays).thenReturn(urls);
+  when(() => relayManager.needsBackgroundPublishRecovery).thenReturn(false);
   when(() => relayManager.configuredRelays).thenReturn(urls);
   when(() => relayManager.isRelayAllowed(any())).thenReturn(true);
   when(() => relayManager.diagnosticsSink).thenReturn(null);

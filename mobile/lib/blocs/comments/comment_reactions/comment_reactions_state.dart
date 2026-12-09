@@ -82,6 +82,7 @@ final class CommentReactionsState extends Equatable {
     this.error,
     this.outbox,
     this.isLoadingVoteCounts = false,
+    this.isLoadingVoteTotals = false,
   });
 
   /// Upvote counts per comment ID.
@@ -102,14 +103,19 @@ final class CommentReactionsState extends Equatable {
   /// One-shot signal for the UI to bridge into [CommentsListBloc].
   final ReactionsOutbox? outbox;
 
-  /// Whether a read of vote totals is in flight. Turns false once every read
-  /// settled, whether it loaded the totals or failed.
+  /// Whether either aggregate totals or viewer-arrow reads are in flight.
+  /// Turns false once every read settles, including failures.
   final bool isLoadingVoteCounts;
+
+  /// Aggregate reads, including corrections to REST totals, still pending.
+  /// Independent of the slower read of the viewer's own arrows.
+  final bool isLoadingVoteTotals;
 
   /// Whether the first vote totals are still loading, so no comment can be
   /// ranked by its votes yet. The viewer's own votes can arrive later.
   bool get isLoadingFirstVoteTotals =>
-      isLoadingVoteCounts && commentUpvoteCounts.isEmpty;
+      isLoadingVoteTotals ||
+      (isLoadingVoteCounts && commentUpvoteCounts.isEmpty);
 
   CommentReactionsState copyWith({
     Map<String, int>? commentUpvoteCounts,
@@ -119,6 +125,7 @@ final class CommentReactionsState extends Equatable {
     ReactionsError? error,
     ReactionsOutbox? outbox,
     bool? isLoadingVoteCounts,
+    bool? isLoadingVoteTotals,
     bool clearError = false,
     bool clearOutbox = false,
   }) {
@@ -131,6 +138,7 @@ final class CommentReactionsState extends Equatable {
       error: clearError ? null : (error ?? this.error),
       outbox: clearOutbox ? null : (outbox ?? this.outbox),
       isLoadingVoteCounts: isLoadingVoteCounts ?? this.isLoadingVoteCounts,
+      isLoadingVoteTotals: isLoadingVoteTotals ?? this.isLoadingVoteTotals,
     );
   }
 
@@ -143,5 +151,6 @@ final class CommentReactionsState extends Equatable {
     error,
     outbox,
     isLoadingVoteCounts,
+    isLoadingVoteTotals,
   ];
 }
