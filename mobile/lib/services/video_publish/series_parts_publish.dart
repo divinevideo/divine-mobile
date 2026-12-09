@@ -4,6 +4,8 @@
 import 'dart:io';
 
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
+import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
@@ -67,15 +69,33 @@ DivineVideoDraft seriesPartDraft(
       : details?.coverTimestamp;
   final captions = draftCaptionTrack(series)
       ?.inWindow(window.start, window.end);
+  final meta = captions == null
+      ? null
+      : {
+          ...series.editMeta,
+          VideoEditorConstants.captionsStateHistoryKey: captions.toJson(),
+        };
+  final history = series.editorStateHistory;
+  final entries = history['history'];
+  final position = history['position'];
   return series.copyWith(
-    editorEditingParameters: captions == null
+    editorStateHistory: meta != null && activeEditorHistoryMeta(history) != null
+        ? {
+            ...history,
+            'history': [
+              for (var i = 0; i < (entries as List).length; i++)
+                if (i == (position as num).toInt())
+                  {...entries[i] as Map, 'meta': meta}
+                else
+                  entries[i],
+            ],
+          }
+        : null,
+    editorEditingParameters: meta == null
         ? null
         : {
             ...series.editorEditingParameters,
-            'meta': {
-              ...series.editorEditingParameters['meta'] as Map,
-              VideoEditorConstants.captionsStateHistoryKey: captions.toJson(),
-            },
+            'meta': meta,
           },
     id: seriesPartDraftId(series.id, index),
     title: switch (details?.title) {
@@ -219,7 +239,23 @@ class SeriesPartsPublish {
           publishPart: publishPart,
         );
         if (result is! PublishSuccess) return result;
-        first ??= result;
+        final previous = first;
+        first = previous == null
+            ? result
+            : PublishSuccess(
+                stableId: previous.stableId,
+                eventId: previous.eventId,
+                signedEventBody: previous.signedEventBody,
+                inviteWarnings: [
+                  ...previous.inviteWarnings,
+                  ...result.inviteWarnings,
+                ],
+                audioReuseDegraded:
+                    previous.audioReuseDegraded || result.audioReuseDegraded,
+                collabRoomNotificationPending:
+                    previous.collabRoomNotificationPending,
+                seriesEpisodeNotAdded: previous.seriesEpisodeNotAdded,
+              );
         if (result.seriesEpisodeNotAdded case final episode?) {
           // Counting the part would leave it out of the series for good, and
           // posting it again would post it twice: keep its address for a

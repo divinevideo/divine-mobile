@@ -6,6 +6,8 @@ import 'package:c2pa_flutter/c2pa.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart'
+    show VideoStickerAudience, VideoStickerKind, VideoStickerRegion;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -103,6 +105,91 @@ void main() {
           expect(provenClip, same(part.clip));
           expect(sources, [same(series.finalRenderedClip)]);
           expect(history, series.editorStateHistory);
+        },
+      );
+
+      test(
+        'clips and rebases timed hit regions with their geometry and audience',
+        () async {
+          VideoStickerRegion region(String target, {int? start, int? end}) =>
+              VideoStickerRegion(
+                kind: VideoStickerKind.prompt,
+                target: target,
+                centerX: .2,
+                centerY: .3,
+                width: .4,
+                height: .1,
+                rotation: .5,
+                style: 'dark',
+                label: 'Join us',
+                audience: VideoStickerAudience.following,
+                start: start == null ? null : Duration(seconds: start),
+                end: end == null ? null : Duration(seconds: end),
+              );
+          final untimed = region('untimed');
+          final original = _seriesDraft().finalRenderedClip!.copyWith(
+            stickerRegions: [
+              region('early', start: 1, end: 6),
+              region('late', start: 12, end: 14),
+              region('inside', start: 7, end: 8),
+              region('crossing', start: 5, end: 13),
+              region('from-start', end: 8),
+              region('until-end', start: 9),
+              untimed,
+            ],
+          );
+          final cutter = SeriesPartCutter(
+            outputDirectory: () async => outputDirectory,
+            render: (_, _) async {},
+            prove: ({
+              required clip,
+              required clips,
+              required editorStateHistory,
+            }) async => null,
+          );
+          final part = await cutter.cut(
+            _seriesDraft().copyWith(finalRenderedClip: original),
+            const VideoSeriesPartWindow(
+              start: Duration(seconds: 6),
+              end: Duration(seconds: 12),
+            ),
+            'part',
+          );
+          final regions = part.clip.stickerRegions;
+          expect(regions.map((r) => (r.target, r.start, r.end)), [
+            ('inside', const Duration(seconds: 1), const Duration(seconds: 2)),
+            ('crossing', Duration.zero, const Duration(seconds: 6)),
+            ('from-start', null, const Duration(seconds: 2)),
+            ('until-end', const Duration(seconds: 3), null),
+            ('untimed', null, null),
+          ]);
+          for (final actual in regions) {
+            expect(
+              (
+                actual.kind,
+                actual.centerX,
+                actual.centerY,
+                actual.width,
+                actual.height,
+                actual.rotation,
+                actual.style,
+                actual.label,
+                actual.audience,
+              ),
+              (
+                untimed.kind,
+                untimed.centerX,
+                untimed.centerY,
+                untimed.width,
+                untimed.height,
+                untimed.rotation,
+                untimed.style,
+                untimed.label,
+                untimed.audience,
+              ),
+            );
+          }
+          expect(original.stickerRegions[2].start, const Duration(seconds: 7));
         },
       );
 
