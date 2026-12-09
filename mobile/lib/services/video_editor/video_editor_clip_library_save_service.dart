@@ -54,14 +54,15 @@ class VideoEditorClipLibrarySaveService {
   /// clip*, already windowed and rebased to start at zero by
   /// [EditorOverlaySnapshot.windowedTo]. They get baked into the output too, so
   /// the saved clip looks the way it looked on the timeline. Flashing effects
-  /// among them mark the saved clip with
-  /// [DivineVideoClip.hasBakedFlashingEffects], so a video reusing it still
-  /// carries the Flashing Lights warning when its flash check fails. Pass
-  /// `null` (or an empty snapshot) to render the bare video. Only *visual* overlays are baked
-  /// — session audio (background music, voice-over) spans the whole project
-  /// timeline and is deliberately not carried onto a single saved clip. The
-  /// clip's own sound is the exception, even after Extract audio moved it onto
-  /// a track: see [withExtractedSound].
+  /// among them, or already baked into [clip] or a video layer over it, mark
+  /// the saved clip with [DivineVideoClip.hasBakedFlashingEffects], so a video
+  /// reusing it still carries the Flashing Lights warning while no flash check
+  /// of its own decides. Pass `null` (or an empty snapshot) to render the bare
+  /// video. Only *visual* overlays are baked — session audio (background
+  /// music, voice-over) spans the whole project timeline and is deliberately
+  /// not carried onto a single saved clip. The clip's own sound is the
+  /// exception, even after Extract audio moved it onto a track: see
+  /// [withExtractedSound].
   ///
   /// [renderId] keys the native progress/cancel stream.
   ///

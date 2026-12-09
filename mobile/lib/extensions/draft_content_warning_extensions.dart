@@ -58,10 +58,11 @@ extension DraftContentWarnings on DivineVideoDraft {
 bool hasCurrentFlashCheck(DivineVideoClip? render) =>
     render?.flashCheck?.isCurrent ?? false;
 
-/// The content warnings flashing effects baked into [clips] make mandatory
-/// while no current flash check decides: flashing lights when any of them
-/// carries [DivineVideoClip.hasBakedFlashingEffects], as a flashing effect on
-/// the timeline does.
+/// The content warnings flashing effects baked into [clips] or the detached
+/// video layers among [layers] make mandatory while no current flash check
+/// decides: flashing lights when any of them carries
+/// [DivineVideoClip.hasBakedFlashingEffects], as a flashing effect on the
+/// timeline does.
 Set<ContentLabel> bakedEffectContentWarningsFor(
   Iterable<DivineVideoClip?> clips, {
   Iterable<Layer> layers = const [],
