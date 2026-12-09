@@ -51,7 +51,8 @@ class LocalAudioPlayer {
   LocalAudioPlayer({
     AudioPlayer? audioPlayer,
     Future<bool> Function()? activateAudioSession,
-  }) : _audioPlayer = audioPlayer ?? AudioPlayer(),
+  }) : _audioPlayer =
+           audioPlayer ?? AudioPlayer(handleAudioSessionActivation: false),
        _activateAudioSession =
            activateAudioSession ?? _activateSharedAudioSession;
 
@@ -115,10 +116,9 @@ class LocalAudioPlayer {
 
   /// Starts or resumes playback, and completes once it stops.
   ///
-  /// The system is asked first whether audio may start. `just_audio` asks
-  /// the same when it plays, but when the answer is no it only reverts to
-  /// not playing and its `play` never completes, so nothing would say why
-  /// nothing plays.
+  /// This player activates the audio session itself so it can report a
+  /// refusal. Automatic activation in `just_audio` leaves its play future
+  /// pending when the system refuses.
   ///
   /// On Android, audio short enough to end inside the output buffer is
   /// played by a player released first: media3 decodes while paused, so such
@@ -130,10 +130,17 @@ class LocalAudioPlayer {
   /// let audio start, and whatever the system throws when it is asked.
   Future<void> play() async {
     final request = ++_requests;
-    if (!await _activateAudioSession()) {
-      throw const LocalAudioStartRefusedException();
+    final bool active;
+    try {
+      active = await _activateAudioSession();
+    } on Object {
+      if (request != _requests) return;
+      rethrow;
     }
     if (request != _requests) return;
+    if (!active) {
+      throw const LocalAudioStartRefusedException();
+    }
     if (_holdsShortAudioPaused) {
       await _audioPlayer.stop();
       if (request != _requests) return;
@@ -166,5 +173,8 @@ class LocalAudioPlayer {
   }
 
   /// Releases the player. It must not be used afterwards.
-  Future<void> dispose() => _audioPlayer.dispose();
+  Future<void> dispose() {
+    ++_requests;
+    return _audioPlayer.dispose();
+  }
 }

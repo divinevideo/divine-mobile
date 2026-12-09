@@ -192,6 +192,31 @@ void main() {
         verifyNever(() => audioPlayer.play());
       });
 
+      test('ignores a refused audio session from a superseded start', () async {
+        final first = Completer<bool>();
+        activateAudioSession = () => first.future;
+        final superseded = player.play();
+
+        activateAudioSession = () async => true;
+        await player.play();
+        first.complete(false);
+
+        await superseded;
+        verify(() => audioPlayer.play()).called(1);
+      });
+
+      test('ignores a late audio session error after disposal', () async {
+        final answer = Completer<bool>();
+        activateAudioSession = () => answer.future;
+        final starting = player.play();
+
+        await player.dispose();
+        answer.completeError(PlatformException(code: 'session'));
+        await starting;
+
+        verifyNever(() => audioPlayer.play());
+      });
+
       test('passes on what the system throws when it is asked', () async {
         loads(const Duration(seconds: 12));
         await player.load(path);
