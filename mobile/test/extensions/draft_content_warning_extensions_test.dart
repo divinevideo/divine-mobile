@@ -153,6 +153,63 @@ void main() {
       });
     });
 
+    group('with flash transitions', () {
+      const flash = ClipTransition(
+        type: ClipTransitionType.flash,
+        duration: Duration(milliseconds: 200),
+      );
+
+      DivineVideoClip clip(String id, {ClipTransition? transition}) =>
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file(File('/tmp/$id.mp4')),
+            duration: const Duration(milliseconds: 900),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            transition: transition,
+          );
+
+      DivineVideoDraft withTransitions(
+        ClipTransition transition, {
+        ClipFlashCheck? check,
+      }) => DivineVideoDraft.create(
+        clips: [
+          for (final id in ['a', 'b', 'c']) clip(id, transition: transition),
+        ],
+        title: '',
+        description: '',
+        hashtags: const {},
+        selectedApproach: 'native',
+        // A failed flash check leaves the render without one.
+        finalRenderedClip: clip('render').copyWith(flashCheck: check),
+      );
+
+      test('adds flashing lights while no flash check decides', () {
+        expect(withTransitions(flash).requiredContentWarnings, {
+          ContentLabel.flashingLights,
+        });
+      });
+
+      test('adds nothing for dissolves', () {
+        final dissolves = withTransitions(
+          flash.copyWith(type: ClipTransitionType.dissolve),
+        );
+
+        expect(dissolves.requiredContentWarnings, isEmpty);
+      });
+
+      test('drops the warning once the render measures within the '
+          'limits', () {
+        final measured = withTransitions(
+          flash,
+          check: const ClipFlashCheck(),
+        );
+
+        expect(measured.requiredContentWarnings, isEmpty);
+      });
+    });
+
     test('requires nothing for a draft without editor parameters', () {
       final plain = DivineVideoDraft.create(
         clips: const [],

@@ -23248,7 +23248,7 @@ abstract class AppLocalizations {
   /// **'Select all that apply'**
   String get videoMetadataContentWarningSelectAllThatApply;
 
-  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) from the editor.
+  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) or a flash transition from the editor.
   ///
   /// In en, this message translates to:
   /// **'Stays on: your video has a flashing effect'**

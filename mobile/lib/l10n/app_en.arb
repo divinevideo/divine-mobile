@@ -11763,7 +11763,7 @@
   "videoMetadataContentWarningSelectAllThatApply": "Select all that apply",
   "videoMetadataContentWarningRequiredByEffect": "Stays on: your video has a flashing effect",
   "@videoMetadataContentWarningRequiredByEffect": {
-    "description": "Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) from the editor."
+    "description": "Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) or a flash transition from the editor."
   },
   "videoMetadataContentWarningRequiredByFlashing": "Stays on: your video flashes rapidly",
   "@videoMetadataContentWarningRequiredByFlashing": {

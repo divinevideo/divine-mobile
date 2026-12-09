@@ -792,8 +792,7 @@ void main() {
         },
       );
 
-      test('renders the whole draft without its flashing effects, keeping '
-          'its flash transitions', () async {
+      test('renders the whole draft without its flashes', () async {
         final result =
             await VideoEditorClipLibrarySaveService.renderDraftForLibrary(
               draft: draft(
@@ -816,11 +815,13 @@ void main() {
               renderId: 'convert-1',
             );
 
-        // The library clip keeps no record of its effects, so every video
-        // reusing it would escape the Flashing Lights warning. A flash
-        // transition is measured by the flash check like anything filmed.
+        // The library clip keeps no record of either, so every video reusing
+        // it would escape the Flashing Lights warning.
         expect(renderedClips.map((c) => c.id), ['a', 'b']);
-        expect(renderedClips.first.transition?.type, ClipTransitionType.flash);
+        expect(
+          renderedClips.first.transition?.type,
+          ClipTransitionType.dissolve,
+        );
         expect(renderedParameters?.videoEffectsFromCompleteMeta, const [
           VideoEffect.vhs(),
         ]);

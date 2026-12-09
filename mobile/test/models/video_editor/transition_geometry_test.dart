@@ -889,5 +889,55 @@ void main() {
       });
       expect(renderedOutputDuration(clips), ms(3000));
     });
+
+    group('showsFlashTransition', () {
+      test('is true for a flash between two clips', () {
+        expect(
+          showsFlashTransition([
+            clip('a', ms(1200), transition: flash),
+            clip('b', ms(1200)),
+          ]),
+          isTrue,
+        );
+      });
+
+      test('is true for a light leak wrapping the loop', () {
+        expect(
+          showsFlashTransition([clip('a', ms(2000), transition: lightLeak)]),
+          isTrue,
+        );
+      });
+
+      test('is false for transitions that do not flash', () {
+        expect(
+          showsFlashTransition([
+            clip('a', ms(1200), transition: dissolve),
+            clip('b', ms(1200), transition: fadeToBlack),
+          ]),
+          isFalse,
+        );
+      });
+
+      test('is false for a flash with no room', () {
+        expect(
+          showsFlashTransition([
+            clip('a', Duration.zero, transition: flash),
+            clip('b', ms(1200)),
+          ]),
+          isFalse,
+        );
+      });
+
+      test('is false for a flash past where the export stops', () {
+        // Its blend starts at 6.8 s, after the export loops at its cap.
+        final clips = [
+          clip('a', ms(7000), transition: flash),
+          clip('b', ms(2000)),
+        ];
+
+        expect(clampTransitions(clips)['a'], flash);
+        expect(showsFlashTransition(clips), isFalse);
+      });
+    });
   });
 }

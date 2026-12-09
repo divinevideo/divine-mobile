@@ -284,14 +284,31 @@ class VideoEditorProviderState {
       ? const {}
       : editorEditingParameters?.requiredContentWarnings ?? const {};
 
+  /// Content warnings the edit makes mandatory until [finalRenderedClip]
+  /// holds a current flash check: [effectContentWarnings], plus flashing
+  /// lights while the export of [clips] shows a flash transition (see
+  /// [transitionContentWarningsFor]). The clips live in the clip manager, not
+  /// in this state.
+  Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
+      hasCurrentFlashCheck(finalRenderedClip)
+      ? const {}
+      : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
+
+  /// The content warnings a video made of [clips] is published with:
+  /// [effectiveContentWarnings] plus [editContentWarnings].
+  Set<ContentLabel> effectiveContentWarningsWith(
+    List<DivineVideoClip> clips,
+  ) => {...effectiveContentWarnings, ...editContentWarnings(clips)};
+
   /// Content warnings the measurement of [finalRenderedClip] makes
   /// mandatory: flashing lights when its flash check found it flashing
   /// beyond WCAG 2.3.1, from an effect or from what was filmed.
   Set<ContentLabel> get measuredContentWarnings =>
       measuredContentWarningsFor(finalRenderedClip);
 
-  /// The content warnings the video is published with: [contentWarnings]
-  /// plus [requiredContentWarnings].
+  /// [contentWarnings] plus [requiredContentWarnings]: what the video is
+  /// published with, but for the warning its flash transitions require, which
+  /// [effectiveContentWarningsWith] adds from the clips.
   Set<ContentLabel> get effectiveContentWarnings => {
     ...contentWarnings,
     ...requiredContentWarnings,

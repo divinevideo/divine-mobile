@@ -214,7 +214,7 @@ void main() {
     });
 
     test(
-      'keeps every transition as it is, flashes included',
+      'replaces all baked flashes but preserves other transition settings',
       () async {
         const flash = ClipTransition(
           type: ClipTransitionType.flash,
@@ -251,9 +251,15 @@ void main() {
         );
 
         expect(rendered, hasLength(3));
-        expect(rendered![0].transition, flash);
+        expect(
+          rendered![0].transition,
+          flash.copyWith(type: ClipTransitionType.dissolve),
+        );
         expect(rendered![1].transition, slide);
-        expect(rendered![2].transition, flash);
+        expect(
+          rendered![2].transition,
+          flash.copyWith(type: ClipTransitionType.dissolve),
+        );
       },
     );
 

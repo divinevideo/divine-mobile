@@ -152,6 +152,45 @@ Map<String, ClipTransition?> _clamp(
   return clamped;
 }
 
+/// Whether the exported video of [clips] shows a flash transition (see
+/// [ClipTransitionType.flashes]): one [clampTransitions] keeps, whose blend
+/// starts before the export loops.
+///
+/// Such a flash is authored, so until the flash check on the render decides,
+/// it needs the Flashing Lights warning as a flashing effect does. One with no
+/// room, or past where the export stops, never shows and does not count.
+bool showsFlashTransition(List<DivineVideoClip> clips) {
+  if (clips.isEmpty) return false;
+  final transitions = _clamp(clips, logClamps: false);
+  if (!transitions.values.any((t) => t?.type.flashes ?? false)) return false;
+
+  // As in [TransitionTimelineMap.fromClips]: the loop-restart wrap moves the
+  // first clip's head to the loop point, which pulls every interior blend
+  // earlier by its length.
+  final wrap = transitions[clips.last.id];
+  final wrapBlend = wrap != null && _shortensTimeline(wrap.type)
+      ? wrap.duration
+      : Duration.zero;
+  final blendStarts = <Duration>[];
+  var boundary = Duration.zero;
+  var removed = wrapBlend;
+  for (var i = 0; i < clips.length - 1; i++) {
+    boundary += clips[i].playbackDuration;
+    final transition = transitions[clips[i].id];
+    if (transition == null || !_shortensTimeline(transition.type)) continue;
+    if (transition.type.flashes) {
+      blendStarts.add(boundary - removed - transition.duration);
+    }
+    removed += transition.duration;
+  }
+  final outputDuration = boundary + clips.last.playbackDuration - removed;
+  if (wrap != null && wrap.type.flashes) {
+    blendStarts.add(outputDuration - wrap.duration);
+  }
+  final loopPoint = _loopPoint(outputDuration);
+  return blendStarts.any((start) => start < loopPoint);
+}
+
 /// Where an exported video [outputDuration] long ends and starts over: capped
 /// at [VideoEditorConstants.maxDuration].
 Duration _loopPoint(Duration outputDuration) =>

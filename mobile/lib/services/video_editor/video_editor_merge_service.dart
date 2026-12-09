@@ -4,11 +4,36 @@ import 'dart:io';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
-import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show ClipTransitionType, EditorVideo;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Service for flattening several timeline clips into a single new clip.
 class VideoEditorMergeService {
+  /// [clips] with every flash transition turned into a dissolve of the same
+  /// duration, for a render whose output keeps no record of its transitions.
+  ///
+  /// A flash transition requires the Flashing Lights warning until the flash
+  /// check of the final render decides (see `showsFlashTransition`). Baked
+  /// pixels keep no record of it, so a video made from them would post without
+  /// the warning whenever that check fails.
+  static List<DivineVideoClip> withoutFlashTransitions(
+    List<DivineVideoClip> clips,
+  ) {
+    if (!clips.any((clip) => clip.transition?.type.flashes ?? false)) {
+      return clips;
+    }
+    return [
+      for (final clip in clips)
+        if (clip.transition case final transition? when transition.type.flashes)
+          clip.copyWith(
+            transition: transition.copyWith(type: ClipTransitionType.dissolve),
+          )
+        else
+          clip,
+    ];
+  }
+
   /// Concatenates [clips] (already in timeline order) into one rendered file
   /// and returns it as a fresh [DivineVideoClip].
   ///
@@ -19,6 +44,9 @@ class VideoEditorMergeService {
   /// uncapped (`maxOutputDuration: null`) because the merged clip is an
   /// intermediate editor clip the user can still trim, not the final export
   /// (which applies the duration cap on its own).
+  ///
+  /// Flash transitions become dissolves of the same duration; see
+  /// [withoutFlashTransitions].
   ///
   /// Returns `null` when fewer than two clips are supplied, or when the render
   /// is cancelled / fails (both already surface as a `null` output path from
@@ -35,8 +63,10 @@ class VideoEditorMergeService {
       category: LogCategory.video,
     );
 
+    // Match library-save's rule for flashing effects: never bake a flash
+    // the next edit cannot see.
     final outputPath = await VideoEditorRenderService.renderVideo(
-      clips: clips,
+      clips: withoutFlashTransitions(clips),
       usePersistentStorage: true,
       taskId: renderId,
       maxOutputDuration: null,

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_content_label_name.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
 
@@ -27,6 +28,7 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
     FocusManager.instance.primaryFocus?.unfocus();
 
     final state = ref.read(videoEditorProvider);
+    final clips = ref.read(clipManagerProvider).clips;
 
     final result = await VineBottomSheet.show<Set<ContentLabel>>(
       context: context,
@@ -37,7 +39,7 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
       showDragHandle: false,
       buildScrollBody: (scrollController) => _ContentWarningMultiSelect(
         selected: state.contentWarnings,
-        requiredByEffect: state.effectContentWarnings,
+        requiredByEdit: state.editContentWarnings(clips),
         requiredByMeasurement: state.measuredContentWarnings,
         scrollController: scrollController,
       ),
@@ -50,8 +52,11 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final clips = ref.watch(clipManagerProvider.select((state) => state.clips));
     final warnings = ref.watch(
-      videoEditorProvider.select((state) => state.effectiveContentWarnings),
+      videoEditorProvider.select(
+        (state) => state.effectiveContentWarningsWith(clips),
+      ),
     );
 
     final isSet = warnings.isNotEmpty;
@@ -73,21 +78,21 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
 
 /// Multi-select bottom sheet for choosing content warning labels.
 ///
-/// Pops the creator's own picks only. Labels in [requiredByEffect] or
+/// Pops the creator's own picks only. Labels in [requiredByEdit] or
 /// [requiredByMeasurement] show as checked and cannot be turned off; they are
 /// added at publish time.
 class _ContentWarningMultiSelect extends StatefulWidget {
   const _ContentWarningMultiSelect({
     required this.selected,
-    required this.requiredByEffect,
+    required this.requiredByEdit,
     required this.requiredByMeasurement,
     required this.scrollController,
   });
 
   final Set<ContentLabel> selected;
 
-  /// Labels the video's effects make mandatory.
-  final Set<ContentLabel> requiredByEffect;
+  /// Labels the video's effects and flash transitions make mandatory.
+  final Set<ContentLabel> requiredByEdit;
 
   /// Labels the measurement of the final render makes mandatory.
   final Set<ContentLabel> requiredByMeasurement;
@@ -163,9 +168,9 @@ class _ContentWarningMultiSelectState
             ),
             itemBuilder: (_, index) {
               final label = ContentLabel.values[index];
-              // An effect is the reason the creator can act on, so it is
-              // named first.
-              final requiredReason = widget.requiredByEffect.contains(label)
+              // A flashing effect or flash transition is the reason the
+              // creator can act on, so it is named first.
+              final requiredReason = widget.requiredByEdit.contains(label)
                   ? context.l10n.videoMetadataContentWarningRequiredByEffect
                   : widget.requiredByMeasurement.contains(label)
                   ? context.l10n.videoMetadataContentWarningRequiredByFlashing
