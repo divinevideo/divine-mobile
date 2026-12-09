@@ -125,6 +125,11 @@
 		52A68EAAFC9BC066F61F92B5 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 76CC485D8D440214CA5DFBED /* AppShortcuts.strings */; };
 		AB1182800000000000000001 /* DivineWatchPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1182800000000000000002 /* DivineWatchPlayerTests.swift */; };
 		AB1182800000000000000003 /* LoopingPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E429C84D012135760C44065B /* LoopingPlayer.swift */; };
+		AB1192800000000000000101 /* watch-player-1280x720.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = AB1192800000000000000201 /* watch-player-1280x720.mp4 */; };
+		AB1192800000000000000102 /* watch-player-128x128.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = AB1192800000000000000202 /* watch-player-128x128.mp4 */; };
+		AB1192800000000000000103 /* watch-player-160x160.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = AB1192800000000000000203 /* watch-player-160x160.mp4 */; };
+		AB1192800000000000000104 /* watch-player-854x480-square-sar.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = AB1192800000000000000204 /* watch-player-854x480-square-sar.mp4 */; };
+		AB1192800000000000000105 /* watch-player-854x480.mp4 in Resources */ = {isa = PBXBuildFile; fileRef = AB1192800000000000000205 /* watch-player-854x480.mp4 */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -394,6 +399,11 @@
 		210221FD2B7B8E1769F1C194 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		2A835B8908DB8D9A9EB8A113 /* zh */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh; path = zh.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		AB1182800000000000000002 /* DivineWatchPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DivineWatchPlayerTests.swift; sourceTree = "<group>"; };
+		AB1192800000000000000201 /* watch-player-1280x720.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "watch-player-1280x720.mp4"; sourceTree = "<group>"; };
+		AB1192800000000000000202 /* watch-player-128x128.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "watch-player-128x128.mp4"; sourceTree = "<group>"; };
+		AB1192800000000000000203 /* watch-player-160x160.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "watch-player-160x160.mp4"; sourceTree = "<group>"; };
+		AB1192800000000000000204 /* watch-player-854x480-square-sar.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "watch-player-854x480-square-sar.mp4"; sourceTree = "<group>"; };
+		AB1192800000000000000205 /* watch-player-854x480.mp4 */ = {isa = PBXFileReference; lastKnownFileType = file; path = "watch-player-854x480.mp4"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -461,6 +471,7 @@
 			children = (
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 				AB1182800000000000000002 /* DivineWatchPlayerTests.swift */,
+				AB1192800000000000000300 /* WatchPlayer fixtures */,
 				0C9347549778D095FA4718F7 /* DivineWatchFeedTests.swift */,
 			);
 			path = RunnerTests;
@@ -694,6 +705,18 @@
 			path = Shared;
 			sourceTree = "<group>";
 		};
+		AB1192800000000000000300 /* WatchPlayer fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				AB1192800000000000000201 /* watch-player-1280x720.mp4 */,
+				AB1192800000000000000202 /* watch-player-128x128.mp4 */,
+				AB1192800000000000000203 /* watch-player-160x160.mp4 */,
+				AB1192800000000000000204 /* watch-player-854x480-square-sar.mp4 */,
+				AB1192800000000000000205 /* watch-player-854x480.mp4 */,
+			);
+			path = Fixtures/WatchPlayer;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -896,6 +919,11 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AB1192800000000000000101 /* watch-player-1280x720.mp4 in Resources */,
+				AB1192800000000000000102 /* watch-player-128x128.mp4 in Resources */,
+				AB1192800000000000000103 /* watch-player-160x160.mp4 in Resources */,
+				AB1192800000000000000104 /* watch-player-854x480-square-sar.mp4 in Resources */,
+				AB1192800000000000000105 /* watch-player-854x480.mp4 in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

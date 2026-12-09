@@ -9,12 +9,19 @@ uses the existing failure path. No feed or moderation contract changes.
 
 ## Automated native coverage
 
-`RunnerTests/DivineWatchPlayerTests.swift` generates H.264 clips with
-`AVAssetWriter` in the simulator's temporary directory. It deletes them after each
-test and uses synthetic identifiers. No network, accounts, or bundled media
-fixtures are required. The tests cover both legacy sizes, a non-square raster
-whose pixel aspect ratio restores square presentation, missing files, exhaustion,
-looping, pause/resume, pause while loading, stop, and replacing an in-flight load.
+`RunnerTests/DivineWatchPlayerTests.swift` copies pre-encoded anonymous black
+H.264 clips from its test bundle to fresh temporary files and deletes those
+copies after each test. The fixtures retain the original writer's dimensions,
+pixel aspect ratio, 15 frames at 30 fps and half-second duration, without
+requiring an encoder to finish before a player assertion can run. No network or
+account is used. [Fixture properties and offline regeneration](../ios/RunnerTests/Fixtures/WatchPlayer/README.md)
+are documented beside the files.
+
+The seven player cases and their eight-second playback wait are unchanged:
+both legacy sizes, a non-square raster whose pixel aspect ratio restores square
+presentation, missing files, exhaustion, looping, pause/resume, pause while
+loading, stop, and replacing an in-flight load. An additional native guard checks
+all five fixtures' raster/presentation dimensions, frame count and timestamps.
 
 Run the normal `RunnerTests` suite with the repository's supported Xcode version.
 For isolated verification when unrelated Flutter package resolution prevents
@@ -37,6 +44,8 @@ targets:
         excludes: [WatchFeedView.swift]
       - path: /absolute/repo/mobile/ios/RunnerTests/DivineWatchFeedTests.swift
       - path: /absolute/repo/mobile/ios/RunnerTests/DivineWatchPlayerTests.swift
+      - path: /absolute/repo/mobile/ios/RunnerTests/Fixtures/WatchPlayer
+        excludes: [README.md, generate.swift]
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -55,6 +64,13 @@ On 8 December 2026, Xcode 26.2 / iOS 26.2 ran all 65 tests successfully, includi
 original player with only the candidate-injection constructor added: it failed
 four assertions because it chose the wide file instead of the square original.
 The fixed player passes the same test.
+
+On 10 December 2026, Xcode 26.2 / iOS 26.2 ran the isolated target with all
+68 tests passing: the seven unchanged player cases, the new fixture-property
+guard and 60 feed/policy tests. The same local baseline passed before replacing
+the runtime encoder, so the exact hosted encoder stall was not reproduced.
+This isolated target does not validate the full Runner integration, which still
+needs the supported hosted toolchain. No physical-device behavior is claimed.
 
 ## Watch simulator reproduction
 

@@ -1,5 +1,5 @@
 // ABOUTME: Exercises the Watch player with real AVFoundation assets and playback.
-// ABOUTME: Generates anonymous color clips locally; no network or account is used.
+// ABOUTME: Copies bundled anonymous black clips; no encoder, network or account is used.
 
 import AVFoundation
 import XCTest
@@ -146,146 +146,54 @@ final class DivineWatchPlayerTests: XCTestCase {
   }
 
   private func clip(width: Int, height: Int, squarePixelAspect: Bool = true) async throws -> URL {
+    let suffix = squarePixelAspect ? "" : "-square-sar"
+    let name = "watch-player-\(width)x\(height)\(suffix)"
+    let source = try XCTUnwrap(Bundle(for: DivineWatchPlayerTests.self).url(
+      forResource: name, withExtension: "mp4"), "Missing synthetic player fixture: \(name)")
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
     files.append(url)
-    return try await WatchPlayerClipWriter(
-      url: url, width: width, height: height, squarePixelAspect: squarePixelAspect).write()
+    try FileManager.default.copyItem(at: source, to: url)
+    return url
   }
-}
 
-/// Serializes the pull-style source with the writer's readiness callbacks.
-/// A slow encoder may exert backpressure without having failed. All mutable
-/// state is confined to `queue`; initialization finishes before it is shared.
-private final class WatchPlayerClipWriter: @unchecked Sendable {
-  private let writer: AVAssetWriter
-  private let input: AVAssetWriterInput
-  private let adaptor: AVAssetWriterInputPixelBufferAdaptor
-  private let queue = DispatchQueue(label: "WatchPlayerClipWriter")
-  private var statusObservation: NSKeyValueObservation?
-  private var continuation: CheckedContinuation<URL, Error>?
-  private var isFinishing = false
-  private var frame = 0
-  private let frameCount = 15
+  func testBundledClipsPreserveRasterPresentationAndFrameTiming() async throws {
+    for (width, height, square) in [(128, 128, true), (160, 160, true), (854, 480, true),
+                                    (1280, 720, true), (854, 480, false)] {
+      let asset = AVURLAsset(url: try await clip(width: width, height: height, squarePixelAspect: square))
+      let tracks = try await asset.loadTracks(withMediaType: .video)
+      let track = try XCTUnwrap(tracks.first)
+      let formats = try await track.load(.formatDescriptions)
+      let format = try XCTUnwrap(formats.first)
+      let raster = CMVideoFormatDescriptionGetDimensions(format)
+      XCTAssertEqual(raster.width, Int32(width))
+      XCTAssertEqual(raster.height, Int32(height))
+      let presentation = CMVideoFormatDescriptionGetPresentationDimensions(
+        format, usePixelAspectRatio: true, useCleanAperture: true)
+      XCTAssertEqual(presentation.width, square ? Double(width) : Double(height), accuracy: 0.01)
+      XCTAssertEqual(presentation.height, Double(height), accuracy: 0.01)
+      let rate = try await track.load(.nominalFrameRate)
+      let duration = try await asset.load(.duration)
+      XCTAssertEqual(rate, 30)
+      XCTAssertEqual(duration.seconds, 0.5, accuracy: 0.000001)
 
-  /// A write still unfinished this long after it started fails with its
-  /// diagnostic instead of holding the test run until the CI job's own limit.
-  /// Far above any encoder backpressure seen so far, so it does not grade
-  /// encoder speed.
-  private static let stallLimit: DispatchTimeInterval = .seconds(120)
-
-  init(url: URL, width: Int, height: Int, squarePixelAspect: Bool) throws {
-    writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-    var settings: [String: Any] = [
-      AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
-    ]
-    if !squarePixelAspect {
-      settings[AVVideoPixelAspectRatioKey] = [
-        AVVideoPixelAspectRatioHorizontalSpacingKey: height,
-        AVVideoPixelAspectRatioVerticalSpacingKey: width,
-      ]
-    }
-    guard writer.canApply(outputSettings: settings, forMediaType: .video) else {
-      throw NSError(domain: "WatchPlayerClipWriter", code: 1, userInfo: [
-        NSLocalizedDescriptionKey: "Unsupported H.264 fixture settings: \(width)x\(height)",
-      ])
-    }
-    input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
-    adaptor = AVAssetWriterInputPixelBufferAdaptor(
-      assetWriterInput: input,
-      sourcePixelBufferAttributes: [
+      let reader = try AVAssetReader(asset: asset)
+      // Decoded presentation frames exclude H.264 preroll and end markers.
+      let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
-        kCVPixelBufferWidthKey as String: width, kCVPixelBufferHeightKey as String: height,
       ])
-    guard writer.canAdd(input) else {
-      throw NSError(domain: "WatchPlayerClipWriter", code: 2, userInfo: [
-        NSLocalizedDescriptionKey: "Cannot add H.264 fixture input: \(width)x\(height)",
-      ])
-    }
-    writer.add(input)
-  }
-
-  func write() async throws -> URL {
-    try await withCheckedThrowingContinuation { continuation in
-      queue.async {
-        self.continuation = continuation
-        self.statusObservation = self.writer.observe(\.status, options: [.new]) { [weak self] writer, _ in
-          let status = writer.status
-          guard status == .failed || status == .cancelled else { return }
-          guard let self else { return }
-          self.queue.async { self.fail("Writer became \(status.rawValue)") }
-        }
-        guard self.writer.startWriting() else {
-          self.fail("Could not start writing")
-          return
-        }
-        self.writer.startSession(atSourceTime: .zero)
-        self.queue.asyncAfter(deadline: .now() + Self.stallLimit) { [weak self] in
-          self?.fail("Writer did not finish before the watchdog")
-        }
-        self.input.requestMediaDataWhenReady(on: self.queue) { [weak self] in self?.appendReadyFrames() }
+      XCTAssertTrue(reader.canAdd(output))
+      reader.add(output)
+      XCTAssertTrue(reader.startReading())
+      var timestamps: [Double] = []
+      while let sample = output.copyNextSampleBuffer() {
+        XCTAssertNotNil(CMSampleBufferGetImageBuffer(sample))
+        timestamps.append(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+      }
+      XCTAssertEqual(reader.status, .completed)
+      XCTAssertEqual(timestamps.count, 15)
+      for (frame, time) in timestamps.enumerated() {
+        XCTAssertEqual(time, Double(frame) / 30, accuracy: 0.000001)
       }
     }
-  }
-
-  private func appendReadyFrames() {
-    dispatchPrecondition(condition: .onQueue(queue))
-    guard continuation != nil, !isFinishing else { return }
-    while input.isReadyForMoreMediaData, frame < frameCount {
-      guard writer.status == .writing else {
-        fail("Writer stopped accepting frames")
-        return
-      }
-      var buffer: CVPixelBuffer?
-      guard let pool = adaptor.pixelBufferPool else {
-        fail("Pixel buffer pool unavailable")
-        return
-      }
-      let status = CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
-      guard status == kCVReturnSuccess, let pixels = buffer else {
-        fail("Pixel buffer allocation failed: \(status)")
-        return
-      }
-      CVPixelBufferLockBaseAddress(pixels, [])
-      guard let bytes = CVPixelBufferGetBaseAddress(pixels) else {
-        CVPixelBufferUnlockBaseAddress(pixels, [])
-        fail("Pixel buffer has no writable bytes")
-        return
-      }
-      memset(bytes, 0, CVPixelBufferGetDataSize(pixels))
-      CVPixelBufferUnlockBaseAddress(pixels, [])
-      guard adaptor.append(pixels, withPresentationTime: CMTime(value: Int64(frame), timescale: 30)) else {
-        fail("Could not append frame")
-        return
-      }
-      frame += 1
-    }
-    guard frame == frameCount else { return }
-    isFinishing = true
-    input.markAsFinished()
-    writer.finishWriting {
-      self.queue.async {
-        guard self.writer.status == .completed else {
-          self.fail("Could not finish writing")
-          return
-        }
-        let continuation = self.continuation
-        self.continuation = nil
-        self.statusObservation = nil
-        continuation?.resume(returning: self.writer.outputURL)
-      }
-    }
-  }
-
-  private func fail(_ stage: String) {
-    dispatchPrecondition(condition: .onQueue(queue))
-    guard let continuation else { return }
-    self.continuation = nil
-    statusObservation = nil
-    var details: [String: Any] = [
-      NSLocalizedDescriptionKey: "\(stage); frame=\(frame)/\(frameCount), writerStatus=\(writer.status.rawValue)",
-    ]
-    if let error = writer.error { details[NSUnderlyingErrorKey] = error }
-    if writer.status == .writing { writer.cancelWriting() }
-    continuation.resume(throwing: NSError(domain: "WatchPlayerClipWriter", code: 3, userInfo: details))
   }
 }
