@@ -39,7 +39,8 @@ enum DmVoicePlaybackStatus {
   unplayable,
 }
 
-/// [DmVoicePlaybackCubit] state: the one voice message it loads or plays.
+/// [DmVoicePlaybackCubit] state: the one voice message it loads or plays,
+/// and the ones it found will never play.
 class DmVoicePlaybackState extends Equatable {
   /// Creates a [DmVoicePlaybackState].
   const DmVoicePlaybackState({
@@ -47,6 +48,7 @@ class DmVoicePlaybackState extends Equatable {
     this.status = DmVoicePlaybackStatus.idle,
     this.position = Duration.zero,
     this.duration,
+    this.refused = const {},
   });
 
   /// Id of the message this state is about, or `null` when none was played.
@@ -60,6 +62,11 @@ class DmVoicePlaybackState extends Equatable {
 
   /// How long its audio is, or `null` while that is unknown.
   final Duration? duration;
+
+  /// The messages found [DmVoicePlaybackStatus.gone] or
+  /// [DmVoicePlaybackStatus.unplayable], by id. Trying one again would end
+  /// the same way, so it stays as it was found while others are played.
+  final Map<String, DmVoicePlaybackStatus> refused;
 
   /// Whether the audio is in the player, playing or paused.
   bool get isLoaded =>
@@ -75,9 +82,15 @@ class DmVoicePlaybackState extends Equatable {
   }
 
   /// What the bubble of the message [id] names shows: this state when it is
-  /// about that message, and an idle one for any other.
-  DmVoicePlaybackState forMessage(String id) =>
-      id == messageId ? this : const DmVoicePlaybackState();
+  /// about that message, how the message was refused when it was, and an
+  /// idle state for any other.
+  DmVoicePlaybackState forMessage(String id) {
+    if (id == messageId) return this;
+    final refusedAs = refused[id];
+    return refusedAs == null
+        ? const DmVoicePlaybackState()
+        : DmVoicePlaybackState(messageId: id, status: refusedAs);
+  }
 
   /// This state with the given fields replaced.
   DmVoicePlaybackState copyWith({
@@ -89,10 +102,11 @@ class DmVoicePlaybackState extends Equatable {
     status: status ?? this.status,
     position: position ?? this.position,
     duration: duration ?? this.duration,
+    refused: refused,
   );
 
   @override
-  List<Object?> get props => [messageId, status, position, duration];
+  List<Object?> get props => [messageId, status, position, duration, refused];
 }
 
 /// Plays the voice messages of one conversation, one at a time.
@@ -128,12 +142,22 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
   /// The kept audio in the player: a store hold to let go of, not UI state.
   ({DmVideoStore store, File audio})? _held;
 
+  /// Counts the times a message was started. What a download or a load
+  /// brings back is used only while its own start is still the latest: the
+  /// same message can be started twice, so its id cannot tell them apart.
+  int _attempt = 0;
+
+  /// Set as closing begins, which is before `isClosed` turns true: closing
+  /// waits for the player, and nothing may start meanwhile.
+  bool _closing = false;
+
   /// Plays [message]'s audio, or pauses or resumes it when it is the one
   /// loaded. Whatever else played is stopped first.
   ///
-  /// A message still loading, gone or unplayable is left as it is; one that
-  /// failed is tried again.
+  /// A message still loading is left to load, and one found gone or
+  /// unplayable is left as it is; one that failed is tried again.
   Future<void> toggle(DmMessage message) async {
+    if (_closing || state.refused.containsKey(message.id)) return;
     if (state.messageId == message.id) {
       switch (state.status) {
         case DmVoicePlaybackStatus.loading:
@@ -143,7 +167,7 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
         case DmVoicePlaybackStatus.playing:
           return _guarded(() async => _player?.pause());
         case DmVoicePlaybackStatus.paused:
-          unawaited(_play(message.id));
+          unawaited(_play(_attempt));
           return;
         case DmVoicePlaybackStatus.idle:
         case DmVoicePlaybackStatus.failed:
@@ -168,37 +192,48 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
   }
 
   Future<void> _start(DmMessage message) async {
+    final attempt = ++_attempt;
     final id = message.id;
+    // Asked before anything is awaited: what answers is the screen's, and
+    // the screen can be gone by the time the player has stopped.
+    final store = _resolveStore();
     emitIfOpen(
       DmVoicePlaybackState(
         messageId: id,
         status: DmVoicePlaybackStatus.loading,
+        refused: state.refused,
       ),
     );
     try {
       await _stopAndLetGo();
-      final store = _resolveStore();
+      if (!_isLatest(attempt)) return;
       if (store == null) {
         throw const DmVideoUnavailableException(
           'no account is signed in, or this is the web',
         );
       }
       final audio = await store.audioFor(message);
-      // Another message was tapped, or the conversation closed, meanwhile.
-      if (!_isLoading(id)) {
+      // Another start replaced this one, or the conversation is closing.
+      if (!_isLatest(attempt)) {
         store.releaseAudio(audio);
         return;
       }
       _held = (store: store, audio: audio);
       final duration = await _playerOrNew().load(audio.path);
       // Whatever replaced it let go of the file when it stopped the player.
-      if (!_isLoading(id)) return;
-      emitIfOpen(state.copyWith(duration: duration));
-      unawaited(_play(id));
+      if (!_isLatest(attempt)) return;
+      emitIfOpen(
+        state.copyWith(
+          status: DmVoicePlaybackStatus.paused,
+          duration: duration,
+        ),
+      );
+      unawaited(_play(attempt));
     } on DmVideoGoneException catch (error, stackTrace) {
-      _refuse(id, DmVoicePlaybackStatus.gone, error, stackTrace);
+      _refuse(attempt, id, DmVoicePlaybackStatus.gone, error, stackTrace);
     } on DmVideoUnavailableException catch (error, stackTrace) {
       _refuse(
+        attempt,
         id,
         error.mayPass
             ? DmVoicePlaybackStatus.failed
@@ -207,38 +242,51 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
         stackTrace,
       );
     } on LocalAudioUnplayableException catch (error, stackTrace) {
-      _refuse(id, DmVoicePlaybackStatus.unplayable, error, stackTrace);
+      _refuse(attempt, id, DmVoicePlaybackStatus.unplayable, error, stackTrace);
     } catch (error, stackTrace) {
-      _refuse(id, DmVoicePlaybackStatus.failed, error, stackTrace);
+      _refuse(attempt, id, DmVoicePlaybackStatus.failed, error, stackTrace);
     }
   }
 
-  bool _isLoading(String id) =>
-      !isClosed &&
-      state.messageId == id &&
-      state.status == DmVoicePlaybackStatus.loading;
+  bool _isLatest(int attempt) => !_closing && !isClosed && attempt == _attempt;
 
   /// Starts or resumes the loaded audio. Completes once playback stops, so
   /// nothing waits for it.
-  Future<void> _play(String id) async {
+  ///
+  /// A player that will not start is shown as failed, not as unplayable: the
+  /// system can refuse it for now, as during a phone call.
+  Future<void> _play(int attempt) async {
     try {
       await _player?.play();
     } catch (error, stackTrace) {
-      _refuse(id, DmVoicePlaybackStatus.unplayable, error, stackTrace);
+      final id = state.messageId;
+      if (id == null) return;
+      _refuse(attempt, id, DmVoicePlaybackStatus.failed, error, stackTrace);
     }
   }
 
-  /// Reports [error] and shows the message [id] names as [status], unless
-  /// another message replaced it, and lets go of its audio.
+  /// Reports [error] and, while [attempt] is still the latest, shows the
+  /// message [id] names as [status] and lets go of its audio. What an older
+  /// attempt brings back is reported and changes nothing on screen.
   void _refuse(
+    int attempt,
     String id,
     DmVoicePlaybackStatus status,
     Object error,
     StackTrace stackTrace,
   ) {
     addError(error, stackTrace);
-    if (isClosed || state.messageId != id) return;
-    emitIfOpen(DmVoicePlaybackState(messageId: id, status: status));
+    if (!_isLatest(attempt)) return;
+    final isForGood =
+        status == DmVoicePlaybackStatus.gone ||
+        status == DmVoicePlaybackStatus.unplayable;
+    emitIfOpen(
+      DmVoicePlaybackState(
+        messageId: id,
+        status: status,
+        refused: isForGood ? {...state.refused, id: status} : state.refused,
+      ),
+    );
     unawaited(_guarded(_stopAndLetGo));
   }
 
@@ -250,18 +298,15 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
       ..add(player.playingStream.listen(_onPlaying))
       ..add(player.positionStream.listen(_onPosition))
       ..add(player.completionStream.listen((_) => unawaited(_rewind())))
-      ..add(player.failureStream.listen((_) => _onPlaybackFailed()));
+      ..add(player.failureStream.listen(_onPlaybackFailed));
     return player;
   }
 
   void _onPlaying(bool playing) {
     final status = state.status;
-    if (playing) {
-      final starts = status == DmVoicePlaybackStatus.loading && _held != null;
-      if (starts || status == DmVoicePlaybackStatus.paused) {
-        emitIfOpen(state.copyWith(status: DmVoicePlaybackStatus.playing));
-      }
-    } else if (status == DmVoicePlaybackStatus.playing) {
+    if (playing && status == DmVoicePlaybackStatus.paused) {
+      emitIfOpen(state.copyWith(status: DmVoicePlaybackStatus.playing));
+    } else if (!playing && status == DmVoicePlaybackStatus.playing) {
       emitIfOpen(state.copyWith(status: DmVoicePlaybackStatus.paused));
     }
   }
@@ -272,24 +317,29 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
 
   /// Leaves audio that reached its end paused at its start, to play again.
   Future<void> _rewind() async {
-    final id = state.messageId;
+    final attempt = _attempt;
     if (!state.isLoaded) return;
     await _guarded(() async {
       await _player?.pause();
       await _player?.seek(Duration.zero);
     });
-    if (state.messageId == id && state.isLoaded) {
+    if (_isLatest(attempt) && state.isLoaded) {
       emitIfOpen(state.copyWith(position: Duration.zero));
     }
   }
 
-  void _onPlaybackFailed() {
+  /// Shows a failure the platform reports while the audio plays as failed,
+  /// not as unplayable for good: it can pass, as when the system's audio
+  /// services restart, and trying again plays the kept file without a
+  /// download.
+  void _onPlaybackFailed(int code) {
     final id = state.messageId;
     if (id == null || !state.isLoaded) return;
     _refuse(
+      _attempt,
       id,
-      DmVoicePlaybackStatus.unplayable,
-      const LocalAudioUnplayableException(),
+      DmVoicePlaybackStatus.failed,
+      LocalAudioUnplayableException(code),
       StackTrace.current,
     );
   }
@@ -317,6 +367,11 @@ class DmVoicePlaybackCubit extends Cubit<DmVoicePlaybackState>
 
   @override
   Future<void> close() async {
+    if (_closing) return super.close();
+    // First, so nothing a download or a load brings back while the player
+    // is stopped below is taken up.
+    _closing = true;
+    _attempt++;
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

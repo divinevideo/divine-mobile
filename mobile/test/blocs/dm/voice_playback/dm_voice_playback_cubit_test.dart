@@ -17,13 +17,28 @@ class _FakePlayer implements LocalAudioPlayer {
   final positions = StreamController<Duration>.broadcast(sync: true);
   final playing = StreamController<bool>.broadcast(sync: true);
   final completions = StreamController<void>.broadcast(sync: true);
-  final failures = StreamController<void>.broadcast(sync: true);
+  final failures = StreamController<int>.broadcast(sync: true);
 
   /// What was asked of the player, in order.
   final calls = <String>[];
 
   /// What loading a file throws, if anything.
   Object? loadError;
+
+  /// What starting playback throws, if anything.
+  Object? playError;
+
+  /// What pausing throws, if anything.
+  Object? pauseError;
+
+  /// Holds every stop until it completes, when set.
+  Completer<void>? stopGate;
+
+  /// Holds a load until it completes, when set as the load starts.
+  Completer<void>? loadGate;
+
+  /// Completes once a file is first loaded.
+  final loadStarted = Completer<void>();
 
   int asked(String call) => calls.where((made) => made == call).length;
 
@@ -39,11 +54,13 @@ class _FakePlayer implements LocalAudioPlayer {
   Stream<void> get completionStream => completions.stream;
 
   @override
-  Stream<void> get failureStream => failures.stream;
+  Stream<int> get failureStream => failures.stream;
 
   @override
   Future<Duration?> load(String filePath) async {
     calls.add('load $filePath');
+    if (!loadStarted.isCompleted) loadStarted.complete();
+    await loadGate?.future;
     final error = loadError;
     if (error != null) throw error;
     return _length;
@@ -52,18 +69,23 @@ class _FakePlayer implements LocalAudioPlayer {
   @override
   Future<void> play() async {
     calls.add('play');
+    final error = playError;
+    if (error != null) throw error;
     playing.add(true);
   }
 
   @override
   Future<void> pause() async {
     calls.add('pause');
+    final error = pauseError;
+    if (error != null) throw error;
     playing.add(false);
   }
 
   @override
   Future<void> stop() async {
     calls.add('stop');
+    await stopGate?.future;
     playing.add(false);
   }
 
@@ -111,6 +133,7 @@ void main() {
     late bool gone;
     late DmVideoStore? store;
     late int playersCreated;
+    late int storeAsks;
     late DmVoicePlaybackCubit cubit;
     late List<DmVoicePlaybackState> states;
     late List<Object> errors;
@@ -143,9 +166,13 @@ void main() {
       player = _FakePlayer();
 
       playersCreated = 0;
+      storeAsks = 0;
       errors = [];
       cubit = _RecordingCubit(
-        resolveStore: () => store,
+        resolveStore: () {
+          storeAsks++;
+          return store;
+        },
         createPlayer: () {
           playersCreated++;
           return player;
@@ -193,7 +220,7 @@ void main() {
             ),
             DmVoicePlaybackState(
               messageId: first.id,
-              status: DmVoicePlaybackStatus.loading,
+              status: DmVoicePlaybackStatus.paused,
               duration: _length,
             ),
             DmVoicePlaybackState(
@@ -276,6 +303,8 @@ void main() {
             : Future.value((bytes: _audio, fileExtension: 'm4a'));
 
         final loadingFirst = cubit.toggle(first);
+        // Its download is under way by the time the second is tapped.
+        await pumpEventQueue();
         await cubit.toggle(second);
         fetchedFirst.complete((bytes: _audio, fileExtension: 'm4a'));
         await loadingFirst;
@@ -287,6 +316,156 @@ void main() {
         expect(await letGoOf(keptAudioOf(first)), isTrue);
       });
 
+      test('downloads nothing of a message replaced before its download '
+          'began', () async {
+        final replaced = cubit.toggle(first);
+        await cubit.toggle(second);
+        await replaced;
+
+        expect(fetches, equals(1));
+        expect(keptAudioOf(first).existsSync(), isFalse);
+        expect(cubit.state.messageId, equals(second.id));
+      });
+
+      test('plays once, and holds its file once, a message tapped again '
+          'while its first download still runs', () async {
+        final fetchedFirst = Completer<DmPlayableAudio>();
+        fetch = (message) => message.id == first.id
+            ? fetchedFirst.future
+            : Future.value((bytes: _audio, fileExtension: 'm4a'));
+
+        final firstTap = cubit.toggle(first);
+        // Its download is under way by the time the other is tapped.
+        await pumpEventQueue();
+        await cubit.toggle(second);
+        final secondTap = cubit.toggle(first);
+        fetchedFirst.complete((bytes: _audio, fileExtension: 'm4a'));
+        await firstTap;
+        await secondTap;
+
+        expect(cubit.state.messageId, equals(first.id));
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        expect(cubit.state.duration, equals(_length));
+        expect(player.asked('load ${keptAudioOf(first).path}'), equals(1));
+        await cubit.close();
+        expect(await letGoOf(keptAudioOf(first)), isTrue);
+      });
+
+      test('asks which account plays before it waits for anything', () async {
+        await cubit.toggle(first);
+        expect(storeAsks, equals(1));
+        // The player takes its time to stop.
+        final stopped = player.stopGate = Completer<void>();
+        addTearDown(() {
+          if (!stopped.isCompleted) stopped.complete();
+        });
+
+        final tap = cubit.toggle(second);
+
+        expect(storeAsks, equals(2));
+        stopped.complete();
+        await tap;
+      });
+
+      test('shows a player that will not start as failed, and starts it on '
+          'the next tap', () async {
+        player.playError = const LocalAudioStartRefusedException();
+        await cubit.toggle(first);
+        await pumpEventQueue();
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.failed));
+        expect(errors, equals([isA<LocalAudioStartRefusedException>()]));
+        player.playError = null;
+
+        await cubit.toggle(first);
+
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        // Its audio was kept the first time.
+        expect(fetches, equals(1));
+      });
+
+      test('keeps a message it cannot play as it found it while another '
+          'plays, and does not fetch it again', () async {
+        fetch = (message) async => message.id == first.id
+            ? throw const DmVideoUnavailableException(
+                'the audio is in no container that is played',
+              )
+            : (bytes: _audio, fileExtension: 'm4a');
+        await cubit.toggle(first);
+        expect(fetches, equals(1));
+
+        await cubit.toggle(second);
+        await cubit.toggle(first);
+
+        expect(
+          cubit.state.forMessage(first.id).status,
+          equals(DmVoicePlaybackStatus.unplayable),
+        );
+        expect(cubit.state.messageId, equals(second.id));
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        expect(fetches, equals(2));
+      });
+
+      test('reports what an older start brings back once another replaced '
+          'it, and shows none of it', () async {
+        final fetchedFirst = Completer<DmPlayableAudio>();
+        fetch = (message) => message.id == first.id
+            ? fetchedFirst.future
+            : Future.value((bytes: _audio, fileExtension: 'm4a'));
+        final replaced = cubit.toggle(first);
+        await pumpEventQueue();
+        await cubit.toggle(second);
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        final stops = player.asked('stop');
+
+        fetchedFirst.completeError(
+          const DmVideoUnavailableException('the audio is in no container'),
+        );
+        await replaced;
+        await pumpEventQueue();
+
+        expect(errors, equals([isA<DmVideoUnavailableException>()]));
+        expect(cubit.state.messageId, equals(second.id));
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        expect(cubit.state.refused, isEmpty);
+        // The message that plays was not stopped for it, nor let go of.
+        expect(player.asked('stop'), equals(stops));
+        expect(await letGoOf(keptAudioOf(second)), isFalse);
+      });
+
+      test('takes up nothing of a message replaced while the player loads '
+          'it', () async {
+        final loaded = player.loadGate = Completer<void>();
+        addTearDown(() {
+          if (!loaded.isCompleted) loaded.complete();
+        });
+        final replaced = cubit.toggle(first);
+        await player.loadStarted.future;
+        expect(player.loads, equals(1));
+        player.loadGate = null;
+
+        await cubit.toggle(second);
+        loaded.complete();
+        await replaced;
+        await pumpEventQueue();
+
+        expect(cubit.state.messageId, equals(second.id));
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        expect(player.asked('play'), equals(1));
+        expect(await letGoOf(keptAudioOf(first)), isTrue);
+        expect(await letGoOf(keptAudioOf(second)), isFalse);
+      });
+
+      test('shows what nothing here expects as failed, and reports '
+          'it', () async {
+        fetch = (_) async => throw StateError('the store was closed');
+
+        await cubit.toggle(first);
+
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.failed));
+        expect(cubit.state.refused, isEmpty);
+        expect(errors, equals([isA<StateError>()]));
+      });
+
       test('shows a retracted message as gone, and leaves it alone on a '
           'later tap', () async {
         gone = true;
@@ -294,15 +473,8 @@ void main() {
         await cubit.toggle(first);
         await cubit.toggle(first);
 
-        expect(
-          cubit.state,
-          equals(
-            DmVoicePlaybackState(
-              messageId: first.id,
-              status: DmVoicePlaybackStatus.gone,
-            ),
-          ),
-        );
+        expect(cubit.state.messageId, equals(first.id));
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.gone));
         expect(errors, equals([isA<DmVideoGoneException>()]));
         expect(fetches, equals(0));
       });
@@ -395,14 +567,52 @@ void main() {
         );
       });
 
-      test('shows a failure while the message plays as unplayable', () async {
+      test('shows a failure while the message plays as failed, and plays '
+          'its kept audio again on the next tap', () async {
         await cubit.toggle(first);
 
-        player.failures.add(null);
+        player.failures.add(-11819);
         await pumpEventQueue();
 
-        expect(cubit.state.status, equals(DmVoicePlaybackStatus.unplayable));
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.failed));
+        // What a platform reports while it plays can pass, as when its audio
+        // services restart, so it is not remembered as refused for good.
+        expect(cubit.state.refused, isEmpty);
+        // The platform's number for it reaches whoever reads the report.
+        expect(
+          errors.single,
+          isA<LocalAudioUnplayableException>().having(
+            (error) => error.code,
+            'code',
+            equals(-11819),
+          ),
+        );
+
+        await cubit.toggle(first);
+
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
+        expect(fetches, equals(1));
+      });
+
+      test('lets go of the file when the message fails while it '
+          'plays', () async {
+        await cubit.toggle(first);
+
+        player.failures.add(-11819);
+        await pumpEventQueue();
+
         expect(await letGoOf(keptAudioOf(first)), isTrue);
+      });
+
+      test('reports a player that will not pause, and stays as it '
+          'was', () async {
+        await cubit.toggle(first);
+        player.pauseError = StateError('the player was released');
+
+        await cubit.toggle(first);
+
+        expect(errors, equals([isA<StateError>()]));
+        expect(cubit.state.status, equals(DmVoicePlaybackStatus.playing));
       });
     });
 
@@ -457,6 +667,55 @@ void main() {
 
         expect(player.calls, containsAllInOrder(['stop', 'dispose']));
         expect(await letGoOf(keptAudioOf(first)), isTrue);
+      });
+
+      test(
+        'takes up nothing a download brings back while it is closing',
+        () async {
+          await cubit.toggle(first);
+          final fetchedSecond = Completer<DmPlayableAudio>();
+          fetch = (message) => message.id == second.id
+              ? fetchedSecond.future
+              : Future.value((bytes: _audio, fileExtension: 'm4a'));
+          final tap = cubit.toggle(second);
+          await pumpEventQueue();
+          // Closing waits here for the player to stop.
+          final stopped = player.stopGate = Completer<void>();
+          addTearDown(() {
+            if (!stopped.isCompleted) stopped.complete();
+          });
+
+          final closing = cubit.close();
+          fetchedSecond.complete((bytes: _audio, fileExtension: 'm4a'));
+          await tap;
+          stopped.complete();
+          await closing;
+
+          expect(player.asked('load ${keptAudioOf(second).path}'), equals(0));
+          expect(playersCreated, equals(1));
+          expect(await letGoOf(keptAudioOf(second)), isTrue);
+        },
+      );
+
+      test('starts nothing for a message tapped while it closes', () async {
+        await cubit.toggle(first);
+        // Closing waits here for the player to stop.
+        final stopped = player.stopGate = Completer<void>();
+        addTearDown(() {
+          if (!stopped.isCompleted) stopped.complete();
+        });
+
+        final closing = cubit.close();
+        await pumpEventQueue();
+        final tap = cubit.toggle(second);
+        stopped.complete();
+        await closing;
+        await tap;
+        await pumpEventQueue();
+
+        expect(playersCreated, equals(1));
+        expect(player.loads, equals(1));
+        expect(fetches, equals(1));
       });
 
       test('plays nothing that finishes loading after it closed', () async {
