@@ -51,6 +51,7 @@ import 'package:openvine/services/device_memory_service.dart';
 import 'package:openvine/services/device_storage_service.dart';
 import 'package:openvine/services/feed_mode_persistence.dart';
 import 'package:openvine/services/install_source_service.dart';
+import 'package:openvine/services/library_backup_service.dart';
 import 'package:openvine/services/locale_preference_service.dart';
 import 'package:openvine/services/media_cache_budget.dart';
 import 'package:openvine/services/pro_video_editor_log_forwarder.dart';
@@ -763,6 +764,13 @@ Future<void> startOpenVineApp({
   // paths without awaiting: iOS rewrites the container path on every app
   // update, and the plugin lookup behind it is a Future.
   final documentsPath = await getDocumentsPath();
+  // A killed restore cannot clean its staging. Finish that cleanup before any
+  // account container or UI can start another restore, including when signed out.
+  if (!kIsWeb) {
+    await LibraryBackupService.deleteInterruptedStaging(
+      documentsPath: documentsPath,
+    );
+  }
   await AppEngagementStore(
     sharedPreferences: sharedPreferences,
   ).recordSession();
