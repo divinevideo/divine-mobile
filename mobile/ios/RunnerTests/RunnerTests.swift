@@ -1748,6 +1748,72 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     }
   }
 
+  func testLoopingRebuildWaitsForSeekBeforePlayingReplacement() throws {
+    let player = try playLooping()
+    var replacementRates: [Float] = []
+    let observation = player.observe(\.currentItem, options: [.prior, .new]) { player, _ in
+      replacementRates.append(player.rate)
+    }
+
+    _ = try invoke("setLooping", ["looping": false])
+    observation.invalidate()
+
+    // A replacement inherits the player's rate. It must not run from its
+    // own start and finish while the seek back to the old position waits.
+    XCTAssertFalse(replacementRates.isEmpty, "the rebuild must replace the queue")
+    XCTAssertEqual(
+      replacementRates.filter { $0 != 0 }, [],
+      "the replacement must stay paused until its restoration seek lands"
+    )
+    try waitForState("the restored clip plays on to its end") {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testConsecutiveLoopingRebuildsPreservePlaybackIntent() throws {
+    try playLooping()
+    let reportsBeforeRebuilds = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("setLooping", ["looping": false])
+
+    try waitForState("the latest rebuild plays on to its end", since: reportsBeforeRebuilds) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRebuildFollowedBySeekKeepsPlaying() throws {
+    try playLooping()
+    let reportsBeforeSeek = registrar.fakeMessenger.sentMessages.count
+
+    _ = try invoke("setLooping", ["looping": false])
+    _ = try invoke("seekTo", ["positionMs": 400])
+
+    try waitForState("the resynchronized clip plays on to its end", since: reportsBeforeSeek) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
+  func testLoopingRebuildWhileInactivePreservesForegroundResume() throws {
+    let player = try playLooping()
+    _ = try invoke("setLooping", ["looping": false])
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    defer {
+      NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+    // Complete a resynchronization seek while inactive, as detached clips
+    // send, before returning to the foreground.
+    _ = try invoke("seekTo", ["positionMs": 400])
+    XCTAssertEqual(player.rate, 0, "the rebuilding player must stay paused while inactive")
+
+    let reportsBeforeForeground = registrar.fakeMessenger.sentMessages.count
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+    try waitForState("the rebuild resumes and plays to its end", since: reportsBeforeForeground) {
+      $0["status"] as? String == "completed"
+    }
+  }
+
   func testPauseDuringLoopingRebuildStaysPaused() throws {
     let player = try playLooping()
     // Far enough in that the rebuild's seek back to here is told apart from
