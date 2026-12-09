@@ -86,7 +86,7 @@ jobs:
         run: |
           flutter test --no-pub \
             test/services/file_storage_transaction_test.dart \
-            test/services/windows_pending_verification_test.dart \
+            test/services/windows_secure_storage_pending_verification_test.dart \
             test/services/windows_secure_storage_native_smoke.dart
       - name: Verify macOS tooling against native signing commands
         if: matrix.platform == 'macos'

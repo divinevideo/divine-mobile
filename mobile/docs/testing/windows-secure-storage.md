@@ -46,7 +46,7 @@ Validation uses synthetic values and temporary directories:
 ```sh
 flutter test --no-pub \
   test/services/file_storage_transaction_test.dart \
-  test/services/windows_pending_verification_test.dart
+  test/services/windows_secure_storage_pending_verification_test.dart
 ```
 
 The first suite uses actual separate Dart processes and the production lease
