@@ -5,14 +5,21 @@
 import 'dart:async';
 
 import 'package:comments_repository/comments_repository.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:likes_repository/likes_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/blocs/comments/comment_reactions/comment_reactions_bloc.dart';
 import 'package:openvine/blocs/feed_top_comment/feed_top_comment_cubit.dart';
+import 'package:openvine/services/auth_service.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+class _Auth extends Mock implements AuthService {}
+
+class _Blocks extends Mock implements ContentBlocklistRepository {}
 
 class _MockCommentsRepository extends Mock implements CommentsRepository {}
 
@@ -41,13 +48,13 @@ Comment _comment(String id, {required Duration age}) => Comment(
   rootAuthorPubkey: _creator,
 );
 
-Event _upvote(String pubkey, String target) => Event(
+Event _upvote(String pubkey, String target, {String content = '+'}) => Event(
   pubkey,
   EventKind.reaction,
   [
     ['e', target],
   ],
-  '+',
+  content,
   createdAt: 1700000000,
 );
 
@@ -66,6 +73,8 @@ void main() {
     late LikesRepository likes;
     late _MockCommentsRepository comments;
     late _MockCommentModerationRepository moderation;
+    late Map<String, int> restUp;
+    late Map<String, int> restDown;
 
     setUpAll(() {
       registerFallbackValue(<Filter>[]);
@@ -74,6 +83,8 @@ void main() {
 
     setUp(() {
       final client = _MockNostrClient();
+      restUp = {};
+      restDown = {};
       List<Event> matching(Invocation invocation) {
         final filters = invocation.positionalArguments.first as List;
         return [
@@ -89,7 +100,11 @@ void main() {
       ).thenAnswer((invocation) async => matching(invocation));
       // The vote reads (#10996), each one the relay finished answering.
       when(
-        () => client.readEvents(any(), timeout: any(named: 'timeout')),
+        () => client.readEvents(
+          any(),
+          timeout: any(named: 'timeout'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
       ).thenAnswer(
         (invocation) async => QueryResult(
           events: matching(invocation),
@@ -117,8 +132,14 @@ void main() {
         (_) async => CommentThread(
           rootEventId: _root,
           comments: [
-            _comment(_newer, age: const Duration(hours: 1)),
-            _comment(_older, age: const Duration(hours: 2)),
+            _comment(
+              _newer,
+              age: const Duration(hours: 1),
+            ).copyWith(upvotes: restUp[_newer], downvotes: restDown[_newer]),
+            _comment(
+              _older,
+              age: const Duration(hours: 2),
+            ).copyWith(upvotes: restUp[_older], downvotes: restDown[_older]),
           ],
         ),
       );
@@ -150,6 +171,89 @@ void main() {
     test('control: the newer comment wins a tie', () async {
       expect(await topCommentId(), equals(_newer));
     });
+
+    test('a queued like corrects REST totals before feed ranking', () async {
+      restUp = {_newer: 1, _older: 1};
+      restDown = {_newer: 0, _older: 0};
+      queue.add((eventId: _older, isLike: true));
+      expect(await topCommentId(), _older);
+    });
+
+    test('a queued unlike corrects REST totals before feed ranking', () async {
+      relay.add(_upvote(_me, _older));
+      restUp = {_newer: 1, _older: 2};
+      restDown = {_newer: 0, _older: 0};
+      queue.add((eventId: _older, isLike: false));
+      expect(await topCommentId(), _newer);
+    });
+
+    for (final scenario in [
+      (
+        name: 'queued like',
+        own: null,
+        like: true,
+        restUp: 1,
+        restDown: 0,
+        up: 2,
+        down: 0,
+      ),
+      (
+        name: 'queued unlike',
+        own: '+',
+        like: false,
+        restUp: 2,
+        restDown: 0,
+        up: 1,
+        down: 0,
+      ),
+      (
+        name: 'already published',
+        own: '+',
+        like: true,
+        restUp: 2,
+        restDown: 0,
+        up: 2,
+        down: 0,
+      ),
+      (
+        name: 'replace downvote',
+        own: '-',
+        like: true,
+        restUp: 1,
+        restDown: 1,
+        up: 2,
+        down: 0,
+      ),
+    ]) {
+      test('the sheet corrects REST totals: ${scenario.name}', () async {
+        if (scenario.own != null) {
+          relay.add(_upvote(_me, _older, content: scenario.own!));
+        }
+        queue.add((eventId: _older, isLike: scenario.like));
+        final auth = _Auth();
+        when(() => auth.isAuthenticated).thenReturn(true);
+        when(() => auth.currentPublicKeyHex).thenReturn(_me);
+        final bloc = CommentReactionsBloc(
+          authService: auth,
+          likesRepository: likes,
+          commentsRepository: comments,
+          contentBlocklistRepository: _Blocks(),
+          rootEventId: _root,
+        );
+        addTearDown(bloc.close);
+        bloc.add(
+          CommentVoteCountsFetchRequested(
+            [_older],
+            initialUpvoteCounts: {_older: scenario.restUp},
+            initialDownvoteCounts: {_older: scenario.restDown},
+          ),
+        );
+        await pumpEventQueue();
+        expect(bloc.state.commentUpvoteCounts[_older], scenario.up);
+        expect(bloc.state.commentDownvoteCounts[_older], scenario.down);
+        expect(bloc.state.upvotedCommentIds.contains(_older), scenario.like);
+      });
+    }
 
     test('a queued like lifts the older comment to the top', () async {
       queue.add((eventId: _older, isLike: true));

@@ -50,6 +50,14 @@ void main() {
         () => mockAuthService.currentPublicKeyHex,
       ).thenReturn(validId('currentuser'));
 
+      when(
+        () => mockLikesRepository.getVoteCountCorrections(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer(
+        (_) async => (upvotes: <String, int>{}, downvotes: <String, int>{}),
+      );
       when(() => mockLikesRepository.getVoteCounts(any())).thenAnswer(
         (_) async => (upvotes: <String, int>{}, downvotes: <String, int>{}),
       );
@@ -617,6 +625,15 @@ void main() {
               .having((s) => s.commentDownvoteCounts[validId('c1')], 'down', 1),
           isA<CommentReactionsState>()
               .having((s) => s.commentUpvoteCounts[validId('c1')], 'up', 5)
+              .having((s) => s.commentDownvoteCounts[validId('c1')], 'down', 1)
+              .having((s) => s.isLoadingVoteTotals, 'totals settled', false)
+              .having(
+                (s) => s.isLoadingVoteCounts,
+                'viewer still loading',
+                true,
+              ),
+          isA<CommentReactionsState>()
+              .having((s) => s.commentUpvoteCounts[validId('c1')], 'up', 5)
               .having(
                 (s) => s.upvotedCommentIds.contains(validId('c1')),
                 'isUpvoted',
@@ -833,6 +850,18 @@ void main() {
             'loading',
             true,
           ),
+          isA<CommentReactionsState>()
+              .having(
+                (s) => s.isLoadingVoteCounts,
+                'viewer still loading',
+                true,
+              )
+              .having((s) => s.isLoadingVoteTotals, 'totals settled', false)
+              .having(
+                (s) => s.error,
+                'error retained',
+                ReactionsError.voteFailed,
+              ),
           isA<CommentReactionsState>().having(
             (s) => s.isLoadingVoteCounts,
             'loading',
@@ -973,6 +1002,18 @@ void main() {
             'loading',
             true,
           ),
+          isA<CommentReactionsState>()
+              .having(
+                (s) => s.isLoadingVoteCounts,
+                'viewer still loading',
+                true,
+              )
+              .having((s) => s.isLoadingVoteTotals, 'totals settled', false)
+              .having(
+                (s) => s.downvotedCommentIds.contains(validId('c1')),
+                'downvote retained',
+                true,
+              ),
           isA<CommentReactionsState>().having(
             (s) => s.isLoadingVoteCounts,
             'loading',

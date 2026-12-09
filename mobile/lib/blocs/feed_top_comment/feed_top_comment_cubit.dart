@@ -221,7 +221,8 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
     emitIfOpen(state.copyWith(hasCompletedLoop: true));
   }
 
-  /// A failed fetch gives every comment zero votes, so recency decides.
+  /// Corrects REST totals for local votes and fetches missing aggregates.
+  /// A failed subset keeps the other known totals for ranking.
   Future<({Map<String, int> upvotes, Map<String, int> downvotes})> _voteCounts(
     List<Comment> comments,
   ) async {
@@ -236,20 +237,49 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
         missing.add(comment);
       }
     }
-    if (missing.isEmpty) {
-      return (upvotes: upvotes, downvotes: downvotes);
-    }
+    final seeded = [
+      for (final comment in comments)
+        if (upvotes.containsKey(comment.id)) comment,
+    ];
+    final reads = await Future.wait([
+      if (missing.isNotEmpty)
+        _readVoteCounts(
+          () => _likesRepository.getVoteCounts(
+            [for (final comment in missing) comment.id],
+            addressableIds: {
+              for (final comment in missing) comment.id: ?comment.addressableId,
+            },
+          ),
+        ),
+      if (seeded.isNotEmpty)
+        _readVoteCounts(
+          () => _likesRepository.getVoteCountCorrections(
+            [for (final comment in seeded) comment.id],
+            addressableIds: {
+              for (final comment in seeded) comment.id: ?comment.addressableId,
+            },
+          ),
+        ),
+    ]);
+    return (
+      upvotes: {
+        ...upvotes,
+        for (final read in reads) ...read.upvotes,
+      },
+      downvotes: {
+        ...downvotes,
+        for (final read in reads) ...read.downvotes,
+      },
+    );
+  }
+
+  Future<({Map<String, int> upvotes, Map<String, int> downvotes})>
+  _readVoteCounts(
+    Future<({Map<String, int> upvotes, Map<String, int> downvotes})> Function()
+    read,
+  ) async {
     try {
-      final fetched = await _likesRepository.getVoteCounts(
-        [for (final comment in missing) comment.id],
-        addressableIds: {
-          for (final comment in missing) comment.id: ?comment.addressableId,
-        },
-      );
-      return (
-        upvotes: {...upvotes, ...fetched.upvotes},
-        downvotes: {...downvotes, ...fetched.downvotes},
-      );
+      return await read();
     } on LikesRepositoryException catch (error, stackTrace) {
       addError(error, stackTrace);
       Log.warning(
@@ -259,13 +289,13 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
         error: error,
         stackTrace: stackTrace,
       );
-      return (upvotes: upvotes, downvotes: downvotes);
+      return (upvotes: <String, int>{}, downvotes: <String, int>{});
     } catch (error, stackTrace) {
       addError(
         Reportable(error, context: 'FeedTopCommentCubit._voteCounts'),
         stackTrace,
       );
-      return (upvotes: upvotes, downvotes: downvotes);
+      return (upvotes: <String, int>{}, downvotes: <String, int>{});
     }
   }
 

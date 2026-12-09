@@ -74,6 +74,14 @@ void main() {
       commentsRepository = _MockCommentsRepository();
       likesRepository = _MockLikesRepository();
       moderationRepository = _MockCommentModerationRepository();
+      when(
+        () => likesRepository.getVoteCountCorrections(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer(
+        (_) async => (upvotes: <String, int>{}, downvotes: <String, int>{}),
+      );
       stubModeration(CommentModeration.empty);
       loops = StreamController<void>.broadcast();
     });
@@ -755,6 +763,63 @@ void main() {
         ],
       );
     });
+
+    for (final correctionFails in [true, false]) {
+      blocTest<FeedTopCommentCubit, FeedTopCommentState>(
+        'keeps the healthy count read when another fails: '
+        'corrections $correctionFails',
+        setUp: () {
+          stubComments([
+            _comment(
+              'seeded',
+              age: const Duration(minutes: 5),
+            ).copyWith(upvotes: 0, downvotes: 0),
+            _comment('missing', age: const Duration(hours: 2)),
+          ]);
+          if (correctionFails) {
+            stubUpvotes({'missing': 5});
+            when(
+              () => likesRepository.getVoteCountCorrections(
+                any(),
+                addressableIds: any(named: 'addressableIds'),
+              ),
+            ).thenThrow(const LikesRepositoryException('correction failed'));
+          } else {
+            when(
+              () => likesRepository.getVoteCounts(
+                any(),
+                addressableIds: any(named: 'addressableIds'),
+              ),
+            ).thenThrow(const LikesRepositoryException('missing read failed'));
+            when(
+              () => likesRepository.getVoteCountCorrections(
+                any(),
+                addressableIds: any(named: 'addressableIds'),
+              ),
+            ).thenAnswer(
+              (_) async => (upvotes: {'seeded': 4}, downvotes: {'seeded': 0}),
+            );
+          }
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        skip: 1,
+        errors: () => [isA<LikesRepositoryException>()],
+        expect: () => [
+          isA<FeedTopCommentState>()
+              .having(
+                (state) => state.status,
+                'status',
+                FeedTopCommentStatus.ready,
+              )
+              .having(
+                (state) => state.topComment?.id,
+                'healthy ranking',
+                correctionFails ? 'missing' : 'seeded',
+              ),
+        ],
+      );
+    }
 
     group('isOverlayVisible', () {
       setUp(() {

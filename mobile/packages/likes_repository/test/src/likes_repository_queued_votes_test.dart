@@ -272,6 +272,101 @@ void main() {
       });
     });
 
+    group('getVoteCountCorrections', () {
+      test('clean REST targets need no aggregate relay reads', () async {
+        relay.vote(_other, _comment);
+        final corrections = await repository.getVoteCountCorrections([
+          _comment,
+        ]);
+        expect(corrections.upvotes, isEmpty);
+        expect(corrections.downvotes, isEmpty);
+        verifyNever(
+          () => relay.client.readEvents(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            timeout: any(named: 'timeout'),
+          ),
+        );
+      });
+
+      for (final scenario in [
+        (name: 'queued like', own: null, like: true, up: 2, down: 0),
+        (name: 'queued unlike', own: '+', like: false, up: 1, down: 0),
+        (
+          name: 'published but queued like',
+          own: '+',
+          like: true,
+          up: 2,
+          down: 0,
+        ),
+        (name: 'replace downvote', own: '-', like: true, up: 2, down: 0),
+        (name: 'unlike keeps downvote', own: '-', like: false, up: 1, down: 1),
+      ]) {
+        test('corrects only the dirty target: ${scenario.name}', () async {
+          relay.vote(_other, _comment);
+          if (scenario.own != null) {
+            relay.vote(_me, _comment, content: scenario.own!);
+          }
+          queue.add((eventId: _comment, isLike: scenario.like));
+          final counts = await repository.getVoteCountCorrections([
+            _comment,
+            _otherComment,
+          ]);
+          expect(counts.upvotes, {_comment: scenario.up});
+          expect(counts.downvotes, {_comment: scenario.down});
+          final reads = verify(
+            () => relay.client.readEvents(
+              captureAny(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              timeout: any(named: 'timeout'),
+            ),
+          ).captured.cast<List<Filter>>();
+          for (final filter in reads.expand((filters) => filters)) {
+            if (filter.kinds?.contains(EventKind.reaction) ?? false) {
+              expect(filter.e, isNot(contains(_otherComment)));
+            }
+          }
+        });
+      }
+
+      test(
+        'uses the newest queued intent rather than applying two deltas',
+        () async {
+          relay.vote(_other, _comment);
+          queue.addAll([
+            (eventId: _comment, isLike: true),
+            (eventId: _comment, isLike: false),
+          ]);
+          final counts = await repository.getVoteCountCorrections([_comment]);
+          expect(counts.upvotes, {_comment: 1});
+        },
+      );
+
+      test(
+        'refreshes a completed local unlike after its queue is gone',
+        () async {
+          relay.vote(_other, _comment);
+          await repository.likeEvent(eventId: _comment, authorPubkey: _author);
+          await repository.unlikeEvent(_comment);
+          expect(queue, isEmpty);
+          final counts = await repository.getVoteCountCorrections([_comment]);
+          expect(counts.upvotes, {_comment: 1});
+          expect(counts.downvotes, {_comment: 0});
+        },
+      );
+
+      test(
+        'an unresolved dirty read cannot replace a REST total with zero',
+        () async {
+          queue.add((eventId: _comment, isLike: true));
+          relay.checksAreConclusive = false;
+          final counts = await repository.getVoteCountCorrections([_comment]);
+          expect(counts.upvotes, isEmpty);
+          expect(counts.downvotes, isEmpty);
+        },
+      );
+    });
+
     group('getUserVoteStatuses', () {
       test("reports a queued like as the viewer's upvote", () async {
         queue.add((eventId: _comment, isLike: true));

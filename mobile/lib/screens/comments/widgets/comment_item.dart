@@ -479,15 +479,17 @@ class _CommentHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileReactiveProvider(authorPubkey)).value;
 
-    final trimmedFallbackName = fallbackAuthorName?.trim();
+    final trimmedFallbackName = fallbackAuthorName == null
+        ? null
+        : UserProfile.sanitizeDisplayName(fallbackAuthorName!).trim();
     final hasFallbackName =
         trimmedFallbackName != null && trimmedFallbackName.isNotEmpty;
     final trimmedFallbackAvatar = fallbackAuthorAvatar?.trim();
-    final resolvedAvatar =
-        profile?.picture ??
-        (trimmedFallbackAvatar != null && trimmedFallbackAvatar.isNotEmpty
-            ? trimmedFallbackAvatar
-            : null);
+    final resolvedAvatar = profile != null
+        ? profile.picture
+        : (trimmedFallbackAvatar != null && trimmedFallbackAvatar.isNotEmpty
+              ? trimmedFallbackAvatar
+              : null);
 
     final profileLabel =
         profile?.bestDisplayName ??

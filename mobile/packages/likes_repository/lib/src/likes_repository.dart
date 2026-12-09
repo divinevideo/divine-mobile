@@ -284,6 +284,10 @@ class LikesRepository {
   final Map<String, Object> _inFlightInteractions = {};
   int _nextInteractionRevision = 0;
 
+  /// REST totals cannot prove that they include a vote changed this session.
+  /// Keep those targets on the relay path until the account cache is cleared.
+  final Set<String> _locallyChangedVoteTargets = {};
+
   /// In-memory cache of downvote records keyed by target event ID.
   ///
   /// Mirror of [_likeRecords] for kind-7 reactions whose content is `-`.
@@ -627,7 +631,15 @@ class LikesRepository {
     return _downvoteRecords[eventId];
   }
 
-  Object _beginInteraction(String eventId) {
+  void _markVoteCountChanged(String eventId, String? addressableId) {
+    _locallyChangedVoteTargets.add(eventId);
+    if (addressableId != null && addressableId.isNotEmpty) {
+      _locallyChangedVoteTargets.add(addressableId);
+    }
+  }
+
+  Object _beginInteraction(String eventId, {String? addressableId}) {
+    _markVoteCountChanged(eventId, addressableId);
     final token = Object();
     _inFlightInteractions[eventId] = token;
     return token;
@@ -815,7 +827,10 @@ class LikesRepository {
       throw AlreadyLikedException(eventId);
     }
 
-    final interactionToken = _beginInteraction(eventId);
+    final interactionToken = _beginInteraction(
+      eventId,
+      addressableId: addressableId,
+    );
     final interactionRevision = ++_nextInteractionRevision;
     try {
       // Snapshot for rollback if the network publish fails
@@ -1489,7 +1504,10 @@ class LikesRepository {
       addressableId: addressableId,
     );
 
-    final interactionToken = _beginInteraction(eventId);
+    final interactionToken = _beginInteraction(
+      eventId,
+      addressableId: addressableId,
+    );
     try {
       // 1. Optimistic-first: remove from memory + local storage and tick the
       // watchLikedEventIds stream BEFORE any network I/O (mirror of likeEvent).
@@ -1657,6 +1675,7 @@ class LikesRepository {
     String eventId, {
     String? addressableId,
   }) async {
+    _markVoteCountChanged(eventId, addressableId);
     // Usually gone: [unlikeEvent] removes the record before it queues this.
     var record = _likeRecords[eventId];
     if (record == null && addressableId != null && addressableId.isNotEmpty) {
@@ -2034,6 +2053,39 @@ class LikesRepository {
       _writeCachedLikeCount(id, counts[id]!);
     }
     return LikeCounts(counts: counts);
+  }
+
+  /// Relay corrections for supplied REST totals on [eventIds].
+  ///
+  /// Clean targets need no aggregate relay read. Queued actions, locally
+  /// changed targets and stored own votes use [getVoteCounts], which counts
+  /// each voter once and applies the latest queued intent. A queued publish
+  /// already on the relay is therefore never added twice. Clean or unsettled
+  /// targets are omitted, so callers retain their supplied totals for them.
+  Future<({Map<String, int> upvotes, Map<String, int> downvotes})>
+  getVoteCountCorrections(
+    List<String> eventIds, {
+    Map<String, String> addressableIds = const {},
+  }) async {
+    if (eventIds.isEmpty) {
+      return (upvotes: <String, int>{}, downvotes: <String, int>{});
+    }
+    final queued = await _queuedLikesOn(eventIds.toSet());
+    final refresh = [
+      for (final id in eventIds)
+        if (queued.containsKey(id) ||
+            _locallyChangedVoteTargets.contains(id) ||
+            _locallyChangedVoteTargets.contains(addressableIds[id]) ||
+            _likeRecords.containsKey(id) ||
+            (addressableIds[id] != null &&
+                _likeRecordForCoordinate(addressableIds[id]!) != null) ||
+            _lookupDownvoteRecord(id, addressableIds[id]) != null)
+          id,
+    ];
+    if (refresh.isEmpty) {
+      return (upvotes: <String, int>{}, downvotes: <String, int>{});
+    }
+    return getVoteCounts(refresh, addressableIds: addressableIds);
   }
 
   /// Get vote counts (upvotes and downvotes) for multiple events.
@@ -2658,6 +2710,7 @@ class LikesRepository {
     // 1. Optimistic-first: remove from memory and tick the stream. Deindex by
     // the record's own target id: a coordinate hit can resolve to a record
     // filed under a superseded event id.
+    _markVoteCountChanged(eventId, addressableId);
     _deindexDownvoteRecord(snapshotRecord.targetEventId);
     _emitDownvotedIds();
 
@@ -3973,6 +4026,7 @@ class LikesRepository {
     _unlikeRequestedWhilePending.clear();
     _downvoteRecords.clear();
     _downvoteRecordsByAddressableId.clear();
+    _locallyChangedVoteTargets.clear();
     _likeCountCache.clear();
     _likeCountCacheByAddressableId.clear();
     _emitLikedIds();
