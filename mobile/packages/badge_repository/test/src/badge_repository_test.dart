@@ -4932,6 +4932,31 @@ void main() {
     );
 
     test(
+      'loads a dashboard roster with a single batch of recipient profiles',
+      () async {
+        final recipients = List.generate(50, (i) => _pubkey(i + 2));
+        final calls = _stubQueries(nostrClient, {
+          'issued': [
+            _awardEvent(
+              id: _eventId(32),
+              issuerPubkey: _pubkey(1),
+              definitionCoordinate: '30009:${_pubkey(1)}:community',
+              recipients: recipients,
+            ),
+          ],
+        });
+        final dashboard = await repository.loadDashboard();
+        expect(
+          dashboard.issued.single.recipients.map((r) => r.pubkey),
+          recipients,
+        );
+        expect(calls['profileCurrentBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileLegacyBatch:${recipients.join(',')}'], 1);
+        expect(calls['profileCurrent:${recipients.first}'], isNull);
+      },
+    );
+
+    test(
       'loadDashboard shares the own profile badges lookup between halves',
       () async {
         final awardedAward = _awardEvent(
@@ -5003,11 +5028,7 @@ void main() {
           nostrClient,
           {
             'issued': [award],
-            'profileCurrent:${_pubkey(3)}': [acceptance],
-          },
-          delaysByQueryKey: {
-            'profileCurrent:${_pubkey(2)}': const Duration(milliseconds: 40),
-            'profileCurrent:${_pubkey(3)}': const Duration(milliseconds: 1),
+            'profileCurrentBatch:${_pubkey(2)},${_pubkey(3)}': [acceptance],
           },
         );
 

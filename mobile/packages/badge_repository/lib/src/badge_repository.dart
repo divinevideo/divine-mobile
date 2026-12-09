@@ -1834,7 +1834,7 @@ class BadgeRepository {
       _definitionsByCoordinate(memo, [
         for (final award in awards) award.definitionCoordinate,
       ]),
-      _profileBadgesByPubkey(memo, checked),
+      _profileBadgesByPubkeyChunked(memo, checked),
     ]);
     final definitions = results[0]! as Map<String, Nip58BadgeDefinition?>;
     final profileBadges = results[1]! as Map<String, Nip58ProfileBadges?>;
@@ -2458,7 +2458,8 @@ class BadgeRepository {
       final chunk = unique.sublist(start, end);
       final badgesByPubkey = await memo.profileBadgeChunk(
         chunk,
-        () => _latestProfileBadgesForAuthors(chunk, tempRelays: tempRelays),
+        (missing) =>
+            _latestProfileBadgesForAuthors(missing, tempRelays: tempRelays),
       );
       for (final pubkey in chunk) {
         result[pubkey] = badgesByPubkey[pubkey];
@@ -3264,8 +3265,6 @@ class BadgeRepository {
 class _DashboardLookupMemo {
   final Map<String, Future<Nip58BadgeDefinition?>> _definitions = {};
   final Map<String, Future<Nip58ProfileBadges?>> _profileBadges = {};
-  final Map<String, Future<Map<String, Nip58ProfileBadges?>>>
-  _profileBadgeChunks = {};
   final Map<String, Future<List<Nip58BadgeAward>>> _issuedAwards = {};
 
   Future<Nip58BadgeDefinition?> definition(
@@ -3280,10 +3279,23 @@ class _DashboardLookupMemo {
 
   Future<Map<String, Nip58ProfileBadges?>> profileBadgeChunk(
     List<String> pubkeys,
-    Future<Map<String, Nip58ProfileBadges?>> Function() load,
-  ) {
-    final key = pubkeys.join(',');
-    return _profileBadgeChunks.putIfAbsent(key, load);
+    Future<Map<String, Nip58ProfileBadges?>> Function(List<String>) load,
+  ) async {
+    // The awarded section may already be reading the viewer's own profile.
+    // Share that future and issue one request for the remaining authors.
+    final missing = pubkeys
+        .where((key) => !_profileBadges.containsKey(key))
+        .toList();
+    if (missing.isNotEmpty) {
+      final batch = load(missing);
+      for (final key in missing) {
+        _profileBadges[key] = batch.then((profiles) => profiles[key]);
+      }
+    }
+    final profiles = await Future.wait([
+      for (final key in pubkeys) _profileBadges[key]!,
+    ]);
+    return {for (final (index, key) in pubkeys.indexed) key: profiles[index]};
   }
 
   /// Awards authored by [pubkey]. Shared by the issued and created passes,
