@@ -1003,7 +1003,6 @@ class VideosRepository {
   }) => watchVideosForList(
     videoRefs,
     includeFeedShape: includeFeedShape,
-    prioritizeFirstPage: false,
   ).last;
 
   /// The videos a curated list names, in [videoRefs]' order, each time more
@@ -1019,8 +1018,11 @@ class VideosRepository {
   /// that resolves to no video, or to one this viewer's filters hide, is left
   /// out. [includeFeedShape] works as for [getVideosByIds].
   ///
-  /// With [prioritizeFirstPage], a long public list fetches its first eight
-  /// references first so a screen can paint while the rest are loading.
+  /// With [prioritizeFirstPage], a long public list starts a separate read
+  /// for its first eight references and emits that page before awaiting the
+  /// rest. Both reads start together, so a failed first page does not add
+  /// another timeout before relay fallback. Whole-list callers keep one read
+  /// unless they explicitly opt in.
   ///
   /// [relayOnly] reads every reference from the relays alone, with no
   /// Funnelcake read, fallback or counts, for a list whose contents must not
@@ -1029,13 +1031,13 @@ class VideosRepository {
     List<String> videoRefs, {
     bool includeFeedShape = true,
     bool relayOnly = false,
-    bool prioritizeFirstPage = true,
+    bool prioritizeFirstPage = false,
   }) async* {
     final refToVideo = <String, VideoEvent>{};
     List<VideoEvent> inListOrder() {
       final byVideoKey = <String, VideoEvent>{};
       for (final ref in videoRefs) {
-        final video = refToVideo[ref.contains(':') ? ref : ref.toLowerCase()];
+        final video = refToVideo[_canonicalListReference(ref)];
         if (video == null) continue;
         final existing = byVideoKey[video.feedDedupKey];
         if (existing == null || isNewerVideoRevision(video, existing)) {
@@ -1046,26 +1048,30 @@ class VideosRepository {
     }
 
     final refs = {
-      for (final ref in videoRefs)
-        if (_hex64.hasMatch(ref)) ref.toLowerCase() else ref,
+      for (final ref in videoRefs) _canonicalListReference(ref),
     }.toList();
     final answered = <String>{};
     if (!relayOnly && (_funnelcakeApiClient?.isAvailable ?? false)) {
-      // A full page can carry over a megabyte of video and provenance data.
       // Split only when at least a second screenful remains.
       const firstPageSize = 8;
       final split = prioritizeFirstPage && refs.length >= 2 * firstPageSize;
       final pages = split
           ? [refs.sublist(0, firstPageSize), refs.sublist(firstPageSize)]
           : [refs];
-      for (final page in pages) {
-        final fromApi = await _listVideosFromApi(
-          page,
-          includeFeedShape: includeFeedShape,
-        );
+      final reads = [
+        for (final page in pages)
+          _listVideosFromApi(page, includeFeedShape: includeFeedShape),
+      ];
+      // A consumer may stop after the first emission. Observe each pending
+      // read even then; awaiting it below still propagates programming errors.
+      for (final read in reads) {
+        read.ignore();
+      }
+      for (var index = 0; index < reads.length; index++) {
+        final fromApi = await reads[index];
         refToVideo.addAll(fromApi.videos);
         answered.addAll(fromApi.answeredRefs);
-        if (split && identical(page, pages.first) && refToVideo.isNotEmpty) {
+        if (split && index == 0 && refToVideo.isNotEmpty) {
           yield inListOrder();
         }
       }
@@ -1118,8 +1124,26 @@ class VideosRepository {
     yield inListOrder();
   }
 
-  /// Answered references include filtered videos so a relay cannot restore
-  /// one the viewer's policy hid. IDs and coordinates are separate batches:
+  /// Canonicalizes only the hex identity in a list reference. A d-tag is
+  /// case-sensitive and can contain colons; legacy non-hex references remain
+  /// unchanged for their existing fallback path.
+  static String _canonicalListReference(String ref) {
+    if (_hex64.hasMatch(ref)) return ref.toLowerCase();
+    final address = AId.fromString(ref);
+    if (address == null || !_hex64.hasMatch(address.pubkey)) return ref;
+    return AId(
+      kind: address.kind,
+      pubkey: address.pubkey.toLowerCase(),
+      dTag: address.dTag,
+    ).toAString();
+  }
+
+  /// Reads only valid hex IDs and video coordinates through the bulk API.
+  /// A failed batch answers none of its references, so they can use fallback.
+  /// Answered references include policy-filtered videos so a relay cannot
+  /// restore one the viewer hid. Missing media alone remains unanswered;
+  /// labeled rows stay answered so fallback cannot discard known warnings.
+  /// IDs and coordinates are separate batches:
   /// an old event ID need not be the current revision at its coordinate.
   Future<({Map<String, VideoEvent> videos, Set<String> answeredRefs})>
   _listVideosFromApi(
@@ -1134,7 +1158,8 @@ class VideosRepository {
           (a) =>
               _hex64.hasMatch(a.pubkey) &&
               a.dTag.isNotEmpty &&
-              utf8.encode(a.dTag).length <= 4096,
+              utf8.encode(a.dTag).length <=
+                  FunnelcakeApiClient.maxVideoCoordinateDTagBytes,
         )
         .toSet()
         .toList();
@@ -1142,6 +1167,7 @@ class VideosRepository {
       Future.wait([
         for (var start = 0; start < ids.length; start += perRequest)
           _readListBatch(
+            'event-id',
             () => api.getVideosByIds(
               ids.sublist(start, min(start + perRequest, ids.length)),
             ),
@@ -1150,6 +1176,7 @@ class VideosRepository {
       Future.wait([
         for (var start = 0; start < addresses.length; start += perRequest)
           _readListBatch(
+            'coordinate',
             () => api.getVideosByCoordinates(
               addresses.sublist(
                 start,
@@ -1164,30 +1191,59 @@ class VideosRepository {
         for (final video in batch) video.id.toLowerCase(): video,
       for (final batch in coordinateBatches)
         for (final video in batch)
-          '${video.kind}:${video.pubkey}:${video.dTag}': video,
+          '${video.kind}:${video.pubkey.toLowerCase()}:${video.dTag}': video,
     };
+    final missingMedia = Set<VideoStats>.identity();
     final visible = _transformVideoStats(
       rows.values.toList(),
       sortByCreatedAt: false,
       includeFeedShape: includeFeedShape,
+      onUnplayable: (stats, video) {
+        // Blocked, deleted and reply-only rows have already been refused by
+        // the shared pipeline. Complete its remaining policy checks before
+        // allowing missing-media fallback, without repeating earlier filters.
+        if (video.isExpired ||
+            (_contentFilter?.call(video) ?? false) ||
+            (includeFeedShape && (_feedShapeFilter?.call(video) ?? false))) {
+          return;
+        }
+        final warnings =
+            _warningLabelsResolver?.call(video) ?? video.warnLabels;
+        // A different relay revision cannot inherit these labels safely.
+        if (warnings.isEmpty &&
+            video.moderationLabels.isEmpty &&
+            video.contentWarningLabels.isEmpty) {
+          missingMedia.add(stats);
+        }
+      },
     );
     final byId = {for (final video in visible) video.id: video};
+    final answeredRefs = {
+      for (final entry in rows.entries)
+        if (byId.containsKey(entry.value.id) ||
+            !missingMedia.contains(entry.value))
+          entry.key,
+    };
     return (
       videos: {
         for (final entry in rows.entries) entry.key: ?byId[entry.value.id],
       },
-      answeredRefs: rows.keys.toSet(),
+      answeredRefs: answeredRefs,
     );
   }
 
+  /// Reads one typed batch, turning an unavailable response into missing
+  /// rows while retaining its failure kind in diagnostics. Programming errors
+  /// still propagate to the stream consumer.
   Future<List<VideoStats>> _readListBatch(
+    String referenceKind,
     Future<List<VideoStats>> Function() read,
   ) async {
     try {
       return await read();
     } on Exception catch (error, stackTrace) {
       Log.warning(
-        'List videos API read failed; reading relays instead',
+        'List videos $referenceKind API batch failed; reading relays instead',
         name: 'VideosRepository',
         category: LogCategory.video,
         error: error,
@@ -2796,11 +2852,14 @@ class VideosRepository {
   ///
   /// By default, sorts by creation time (newest first). Set [sortByCreatedAt]
   /// to false to preserve the API's original order (e.g., trending sort).
-  /// [includeFeedShape] works as for [getVideosByIds].
+  /// [includeFeedShape] works as for [getVideosByIds]. [onUnplayable] observes
+  /// missing media after owner/reply refusals but before expiry/content checks,
+  /// so list reads can distinguish repairable media from an answered refusal.
   List<VideoEvent> _transformVideoStats(
     List<VideoStats> videoStatsList, {
     bool sortByCreatedAt = true,
     bool includeFeedShape = true,
+    void Function(VideoStats stats, VideoEvent video)? onUnplayable,
   }) {
     final videos = <VideoEvent>[];
 
@@ -2812,8 +2871,12 @@ class VideosRepository {
       if (_blockFilter?.call(video.pubkey) ?? false) continue;
       if (_deletedFilter?.call(video) ?? false) continue;
 
-      // Skip videos without a playable URL
-      if (!video.hasVideo) continue;
+      // Skip videos without a playable URL. List reads can still repair
+      // missing media without treating a policy refusal as a missing answer.
+      if (!video.hasVideo) {
+        onUnplayable?.call(stats, video);
+        continue;
+      }
 
       // Reject non-loopback http:// URLs that the OS layer blocks under
       // release transport security (#3836).

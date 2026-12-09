@@ -7157,15 +7157,25 @@ void main() {
         });
       });
 
-      test('rejects an empty or oversized coordinate batch', () {
-        const address = AId(kind: 34235, pubkey: testPubkey, dTag: 'clip');
-        for (final batch in [<AId>[], List.filled(101, address)]) {
-          expect(
-            () => client.getVideosByCoordinates(batch),
-            throwsA(isA<FunnelcakeException>()),
-          );
-        }
-      });
+      test(
+        'rejects an empty or oversized coordinate batch before HTTP',
+        () async {
+          const address = AId(kind: 34235, pubkey: testPubkey, dTag: 'clip');
+          for (final batch in [<AId>[], List.filled(101, address)]) {
+            await expectLater(
+              client.getVideosByCoordinates(batch),
+              throwsA(isA<FunnelcakeException>()),
+            );
+            verifyNever(
+              () => mockHttpClient.post(
+                any(),
+                headers: any(named: 'headers'),
+                body: any(named: 'body'),
+              ),
+            );
+          }
+        },
+      );
 
       test('requires a configured endpoint for coordinates', () {
         final offline = FunnelcakeApiClient(
