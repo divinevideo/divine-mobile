@@ -1,19 +1,38 @@
 // ABOUTME: Plays one local audio file: load, play, pause and seek, with its
 // ABOUTME: position, end and failures reported and no file name logged.
 
+import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
 /// Thrown when the platform cannot play a local audio file.
 ///
 /// Carries no message: the platform's names the file, and a caller's file
-/// name can be private.
+/// name can be private. It keeps the platform's [code], which names none.
 class LocalAudioUnplayableException implements Exception {
   /// Creates a [LocalAudioUnplayableException].
-  const LocalAudioUnplayableException();
+  const LocalAudioUnplayableException([this.code]);
+
+  /// The platform's number for the failure, when it gave one. On iOS and
+  /// macOS it is the system's own error code. On Android it mostly says
+  /// only where the failure was: 0 in reading the file, 1 in decoding or
+  /// output, 2 elsewhere.
+  final int? code;
 
   @override
-  String toString() => 'LocalAudioUnplayableException';
+  String toString() => code == null
+      ? 'LocalAudioUnplayableException'
+      : 'LocalAudioUnplayableException($code)';
+}
+
+/// Thrown when the system will not let audio start now, as it can during a
+/// phone call. Playing may work the next time it is asked.
+class LocalAudioStartRefusedException implements Exception {
+  /// Creates a [LocalAudioStartRefusedException].
+  const LocalAudioStartRefusedException();
+
+  @override
+  String toString() => 'LocalAudioStartRefusedException';
 }
 
 /// A player for one local audio file at a time.
@@ -25,14 +44,25 @@ class LocalAudioUnplayableException implements Exception {
 class LocalAudioPlayer {
   /// Creates a [LocalAudioPlayer].
   ///
-  /// An optional [audioPlayer] can be injected for testing within the
-  /// `sound_service` package.
+  /// An optional [audioPlayer], and what asks the system to let audio
+  /// start in place of the shared audio session, can be injected for
+  /// testing within the `sound_service` package.
   // coverage:ignore-start
-  LocalAudioPlayer({AudioPlayer? audioPlayer})
-    : _audioPlayer = audioPlayer ?? AudioPlayer();
+  LocalAudioPlayer({
+    AudioPlayer? audioPlayer,
+    Future<bool> Function()? activateAudioSession,
+  }) : _audioPlayer = audioPlayer ?? AudioPlayer(),
+       _activateAudioSession =
+           activateAudioSession ?? _activateSharedAudioSession;
+
+  static Future<bool> _activateSharedAudioSession() async =>
+      (await AudioSession.instance).setActive(true);
   // coverage:ignore-end
 
   final AudioPlayer _audioPlayer;
+
+  /// Asks the system to let audio start, and says whether it will.
+  final Future<bool> Function() _activateAudioSession;
 
   /// How long the loaded audio is, or `null` while that is unknown.
   Duration? _duration;
@@ -51,14 +81,18 @@ class LocalAudioPlayer {
   /// Whether the audio plays, as that changes.
   Stream<bool> get playingStream => _audioPlayer.playingStream;
 
-  /// Emits once the audio reaches its end without being stopped.
+  /// Emits once each time the audio reaches its end without being stopped,
+  /// though the player reports the end again when it is paused there.
   Stream<void> get completionStream => _audioPlayer.playerStateStream
-      .where((state) => state.processingState == ProcessingState.completed)
+      .map((state) => state.processingState == ProcessingState.completed)
+      .distinct()
+      .where((completed) => completed)
       .map((_) {});
 
-  /// Emits when playback fails after the audio loaded, as on a file that
-  /// breaks off partway.
-  Stream<void> get failureStream => _audioPlayer.errorStream.map((_) {});
+  /// Emits the platform's number for the failure when playback fails after
+  /// the audio loaded, as on a file that breaks off partway.
+  Stream<int> get failureStream =>
+      _audioPlayer.errorStream.map((error) => error.code);
 
   /// Loads the audio file at [filePath], replacing what was loaded.
   ///
@@ -74,20 +108,32 @@ class LocalAudioPlayer {
       return _duration = await _audioPlayer.setFilePath(filePath);
     } on PlayerInterruptedException {
       return null;
-    } on PlayerException {
-      throw const LocalAudioUnplayableException();
+    } on PlayerException catch (error) {
+      throw LocalAudioUnplayableException(error.code);
     }
   }
 
   /// Starts or resumes playback, and completes once it stops.
+  ///
+  /// The system is asked first whether audio may start. `just_audio` asks
+  /// the same when it plays, but when the answer is no it only reverts to
+  /// not playing and its `play` never completes, so nothing would say why
+  /// nothing plays.
   ///
   /// On Android, audio short enough to end inside the output buffer is
   /// played by a player released first: media3 decodes while paused, so such
   /// audio reaches its output with its end before playback starts, and ends
   /// in silence. A released player is prepared again with the play request
   /// ahead of the audio. A pause, a stop or a load meanwhile wins.
+  ///
+  /// Throws a [LocalAudioStartRefusedException] when the system will not
+  /// let audio start, and whatever the system throws when it is asked.
   Future<void> play() async {
     final request = ++_requests;
+    if (!await _activateAudioSession()) {
+      throw const LocalAudioStartRefusedException();
+    }
+    if (request != _requests) return;
     if (_holdsShortAudioPaused) {
       await _audioPlayer.stop();
       if (request != _requests) return;

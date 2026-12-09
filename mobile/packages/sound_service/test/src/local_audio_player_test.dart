@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:mocktail/mocktail.dart';
@@ -16,10 +17,15 @@ void main() {
     const path = '/kept/voice.m4a';
     late _MockAudioPlayer audioPlayer;
     late LocalAudioPlayer player;
+    late Future<bool> Function() activateAudioSession;
 
     setUp(() {
       audioPlayer = _MockAudioPlayer();
-      player = LocalAudioPlayer(audioPlayer: audioPlayer);
+      activateAudioSession = () async => true;
+      player = LocalAudioPlayer(
+        audioPlayer: audioPlayer,
+        activateAudioSession: () => activateAudioSession(),
+      );
       when(() => audioPlayer.play()).thenAnswer((_) async {});
       when(() => audioPlayer.pause()).thenAnswer((_) async {});
       when(() => audioPlayer.stop()).thenAnswer((_) async {});
@@ -48,16 +54,16 @@ void main() {
         () async {
           when(
             () => audioPlayer.setFilePath(path),
-          ).thenThrow(PlayerException(0, 'Cannot open $path', null));
+          ).thenThrow(PlayerException(-11828, 'Cannot open $path', null));
 
           await expectLater(
             player.load(path),
             throwsA(
-              isA<LocalAudioUnplayableException>().having(
-                (error) => '$error',
-                'text',
-                isNot(contains('voice')),
-              ),
+              isA<LocalAudioUnplayableException>()
+                  .having((error) => '$error', 'text', isNot(contains('voice')))
+                  // The platform's number for the failure, which names no file.
+                  .having((error) => error.code, 'code', equals(-11828))
+                  .having((error) => '$error', 'text', contains('-11828')),
             ),
           );
         },
@@ -140,6 +146,9 @@ void main() {
           when(() => audioPlayer.stop()).thenAnswer((_) => released.future);
 
           final playing = player.play();
+          // The system has answered, and the player is being released.
+          await pumpEventQueue();
+          verify(() => audioPlayer.stop()).called(1);
           await player.pause();
           released.complete();
           await playing;
@@ -147,6 +156,52 @@ void main() {
           verifyNever(() => audioPlayer.play());
         },
       );
+
+      test('throws a $LocalAudioStartRefusedException, and asks nothing of '
+          'the player, when the system will not let audio start', () async {
+        loads(const Duration(seconds: 12));
+        await player.load(path);
+        activateAudioSession = () async => false;
+
+        await expectLater(
+          player.play(),
+          throwsA(
+            isA<LocalAudioStartRefusedException>().having(
+              (error) => '$error',
+              'text',
+              equals('LocalAudioStartRefusedException'),
+            ),
+          ),
+        );
+
+        verifyNever(() => audioPlayer.play());
+        verifyNever(() => audioPlayer.stop());
+      });
+
+      test('does not start once paused while the system was asked', () async {
+        loads(const Duration(seconds: 12));
+        await player.load(path);
+        final answered = Completer<bool>();
+        activateAudioSession = () => answered.future;
+
+        final playing = player.play();
+        await player.pause();
+        answered.complete(true);
+        await playing;
+
+        verifyNever(() => audioPlayer.play());
+      });
+
+      test('passes on what the system throws when it is asked', () async {
+        loads(const Duration(seconds: 12));
+        await player.load(path);
+        activateAudioSession = () async =>
+            throw PlatformException(code: 'session');
+
+        await expectLater(player.play(), throwsA(isA<PlatformException>()));
+
+        verifyNever(() => audioPlayer.play());
+      });
     });
 
     group('controls', () {
@@ -210,12 +265,27 @@ void main() {
         expect(player.completionStream, emitsInOrder([null, emitsDone]));
       });
 
-      test('failureStream reports a failure while it plays', () {
-        when(() => audioPlayer.errorStream).thenAnswer(
-          (_) => Stream.value(PlayerException(0, 'decoder failed', null)),
+      test('completionStream reports each end once, though the player says '
+          'it again when it is paused there', () {
+        when(() => audioPlayer.playerStateStream).thenAnswer(
+          (_) => Stream.fromIterable([
+            PlayerState(true, ProcessingState.completed),
+            // Pausing at the end reports the end again.
+            PlayerState(false, ProcessingState.completed),
+            PlayerState(true, ProcessingState.ready),
+            PlayerState(true, ProcessingState.completed),
+          ]),
         );
 
-        expect(player.failureStream, emitsInOrder([null, emitsDone]));
+        expect(player.completionStream, emitsInOrder([null, null, emitsDone]));
+      });
+
+      test('failureStream reports a failure while it plays', () {
+        when(() => audioPlayer.errorStream).thenAnswer(
+          (_) => Stream.value(PlayerException(-11829, 'decoder failed', null)),
+        );
+
+        expect(player.failureStream, emitsInOrder([-11829, emitsDone]));
       });
     });
   });
