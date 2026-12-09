@@ -6,11 +6,15 @@ a NIP-17 video attachment from Divine HQ. Once an inbox relay acknowledges
 the message, the tool requests the standard private DM push. Tapping that
 push takes the creator to the message in Divine. The native DM player plays
 the full file and lets the creator share the decrypted MP4 on platforms with
-file sharing. On Linux, use Save Video to export the MP4 to Downloads.
+file sharing. On Android, starting another share can invalidate the previous
+share's file URI before the receiving app finishes opening it. On Linux, use
+Save Video to export the MP4 to Downloads.
 
 The approved generation job supplies a delivery manifest. Bind the MP4's hash
 to its creator at render time. Fill the relay lists from verified NIP-17 inbox
-resolution for the creator and Divine HQ. Set `dmEligible` to true only after
+resolution for the creator and Divine HQ. Each list needs at least one relay
+that accepts gift-wrap writes without NIP-42 authentication. Set
+`dmEligible` to true only after
 the creator passes Divine's DM eligibility rules, including protected-minor
 restrictions. The tool requires all of these fields and checks the hash before
 it can send. Delivery waits for relay acceptance; creator readability depends
