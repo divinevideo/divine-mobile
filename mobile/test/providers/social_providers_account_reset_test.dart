@@ -2,6 +2,11 @@
 // ABOUTME: departing account's cached preferences, and must not leave a watched
 // ABOUTME: service for a widget build to rebuild (#8121).
 
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -13,6 +18,8 @@ import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/subtitle_language_preference_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/flutter_assets_channel.dart';
 
 void main() {
   group('accountScopedPreferenceServicesResetProvider', () {
@@ -77,9 +84,14 @@ void main() {
     }) async {
       final container = await pumpScope(tester);
       if (warmUp != null) {
-        // Asset futures may have been cached by a regular test in the merged
-        // isolate. Finish that real async work before entering widget builds.
-        await tester.runAsync(() => warmUp(container));
+        // rootBundle caches futures in their originating zone. A prior test's
+        // completed fake-zone future cannot deliver a new listener in runAsync
+        // once that zone stops being pumped. Load a fresh manifest here rather
+        // than inheriting that future from another test in the merged isolate.
+        await tester.runAsync(() {
+          rootBundle.evict('assets/sounds/sounds_manifest.json');
+          return warmUp(container);
+        });
       }
       buildThenPause(container, dependent);
 
@@ -144,6 +156,42 @@ void main() {
         warmUp: (container) =>
             container.read(soundLibraryServiceProvider.future),
       ),
+    );
+
+    testWidgets(
+      'sound reset does not await a manifest future from a retired fake zone',
+      (tester) async {
+        const manifestPath = 'assets/sounds/sounds_manifest.json';
+        rootBundle.evict(manifestPath);
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMessageHandler('flutter/assets', (_) async {
+          return Uint8List.fromList(
+            utf8.encode('{"sounds":[]}'),
+          ).buffer.asByteData();
+        });
+        addTearDown(() {
+          rootBundle.evict(manifestPath);
+          restoreFlutterAssetsDefaultHandler();
+        });
+        var primed = false;
+        fakeAsync((clock) {
+          unawaited(
+            rootBundle.loadString(manifestPath).then((_) => primed = true),
+          );
+          clock.flushMicrotasks();
+          expect(primed, isTrue);
+        });
+        restoreFlutterAssetsDefaultHandler();
+        await expectResetLeavesServiceReadable(
+          tester,
+          dependent: soundLibraryServiceSyncProvider,
+          service: soundLibraryServiceProvider,
+          warmUp: (container) =>
+              container.read(soundLibraryServiceProvider.future),
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 5)),
     );
 
     test(

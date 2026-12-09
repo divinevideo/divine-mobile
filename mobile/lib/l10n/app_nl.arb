@@ -1346,6 +1346,7 @@
   "authCreateNewAccount": "Nieuw Divine-account aanmaken",
   "authCreateNewAccountShort": "Nieuw account maken",
   "authSignInDifferentAccount": "Inloggen met een ander account",
+  "authRegisteredKeyRecoveryDescription": "Deze sleutel is al gekoppeld aan een Divine-account. Log in met je e-mailadres om het te herstellen.",
   "authUseAnotherAccount": "Een ander account gebruiken",
   "authContinueAs": "Doorgaan als {displayName}",
   "authRecoveryDraftsOwner": "Je concepten en clips zijn opgeslagen voor dit account",

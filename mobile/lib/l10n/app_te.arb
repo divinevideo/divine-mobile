@@ -2096,6 +2096,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "ఇప్పటికే ఉన్న ఖాతాతో సైన్ ఇన్ చేయండి",
+  "authRegisteredKeyRecoveryDescription": "ఈ కీ ఇప్పటికే ఒక Divine ఖాతాకు లింక్ అయింది. దాన్ని పునరుద్ధరించడానికి మీ ఈమెయిల్‌తో సైన్ ఇన్ చేయండి.",
   "authUseAnotherAccount": "మరొక ఖాతాను ఉపయోగించండి",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."

@@ -1,12 +1,46 @@
 // ABOUTME: Tests for PendingVerification expiry window
 // ABOUTME: Verifies the 24h verify window so the PIN path works on late return
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/pending_verification_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+
+class _PublicationStore extends InMemorySharedPreferencesStore {
+  _PublicationStore({this.optimisticOnFailure = false}) : super.empty();
+
+  final bool optimisticOnFailure;
+  final durableValues = <String, Object>{};
+  bool refuseNext = false;
+  bool throwOnRefusal = false;
+  bool failReads = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (refuseNext) {
+      refuseNext = false;
+      if (optimisticOnFailure) await super.setValue(valueType, key, value);
+      if (throwOnRefusal) throw StateError('synthetic publication failure');
+      return false;
+    }
+    final result = await super.setValue(valueType, key, value);
+    durableValues[key] = value;
+    return result;
+  }
+
+  @override
+  Future<Map<String, Object>> getAll() async {
+    if (failReads) throw StateError('synthetic read failure');
+    return super.getAll();
+  }
+}
 
 void main() {
   group(PendingVerification, () {
@@ -49,11 +83,27 @@ void main() {
     late _MockFlutterSecureStorage storage;
     late Map<String, String> storedValues;
     late PendingVerificationService service;
+    late SharedPreferences preferences;
+    late SharedPreferencesStorePlatform originalStore;
+    late PendingVerificationStorageQueue queue;
+    late String Function() newRecordKey;
 
-    setUp(() {
+    setUp(() async {
+      originalStore = SharedPreferencesStorePlatform.instance;
+      SharedPreferences.setMockInitialValues({});
+      preferences = await SharedPreferences.getInstance();
       storage = _MockFlutterSecureStorage();
       storedValues = <String, String>{};
-      service = PendingVerificationService(storage);
+      queue = PendingVerificationStorageQueue();
+      var recordNumber = 0;
+      newRecordKey = () =>
+          'pending_verification_record_${String.fromCharCode(97 + recordNumber++)}';
+      service = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: queue,
+        newRecordKey: newRecordKey,
+      );
 
       when(
         () => storage.write(
@@ -80,6 +130,650 @@ void main() {
       });
     });
 
+    tearDown(() {
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = originalStore;
+    });
+
+    test(
+      'attempt cleanup ignores a value that was not loaded from storage',
+      () async {
+        await service.save(
+          deviceCode: 'current',
+          verifier: 'current-verifier',
+          email: 'current@example.com',
+        );
+        await service.clearAttempt(
+          PendingVerification(
+            deviceCode: 'unowned',
+            verifier: 'unowned-verifier',
+            email: 'unowned@example.com',
+            createdAt: DateTime.now(),
+          ),
+        );
+        expect((await service.load())?.deviceCode, 'current');
+      },
+    );
+
+    test('attempt cleanup write failure cannot erase another tab', () async {
+      await service.save(
+        deviceCode: 'older',
+        verifier: 'older-verifier',
+        email: 'older@example.com',
+      );
+      final attempt = (await service.load())!;
+      final other = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      await other.save(
+        deviceCode: 'newer',
+        verifier: 'newer-verifier',
+        email: 'newer@example.com',
+      );
+      when(
+        () => storage.write(key: 'pending_verification_record_a', value: '{}'),
+      ).thenThrow(StateError('synthetic consumed-record write failure'));
+      await service.clearAttempt(attempt);
+      expect((await other.load())?.deviceCode, 'newer');
+      expect((await other.load())?.verifier, 'newer-verifier');
+    });
+
+    test(
+      'attempt cleanup does not change a newer publication during deletion',
+      () async {
+        await service.save(
+          deviceCode: 'older',
+          verifier: 'older-verifier',
+          email: 'older@example.com',
+        );
+        final attempt = (await service.load())!;
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        var held = false;
+        when(() => storage.delete(key: 'pending_verification_record_a'))
+            .thenAnswer((_) async {
+              if (!held) {
+                held = true;
+                entered.complete();
+                await release.future;
+              }
+              storedValues.remove('pending_verification_record_a');
+            });
+        final clearing = service.clearAttempt(attempt);
+        await entered.future;
+        SharedPreferences.resetStatic();
+        final other = PendingVerificationService(
+          storage,
+          await SharedPreferences.getInstance(),
+          storageQueue: PendingVerificationStorageQueue(),
+        );
+        await other.save(
+          deviceCode: 'newer',
+          verifier: 'newer-verifier',
+          email: 'newer@example.com',
+        );
+        release.complete();
+        await clearing;
+        expect((await other.load())?.deviceCode, 'newer');
+        expect((await other.load())?.verifier, 'newer-verifier');
+      },
+    );
+
+    test(
+      'attempt cleanup leaves a legacy successor publication alone',
+      () async {
+        storedValues.addAll({
+          'pending_verification_device_code': 'legacy',
+          'pending_verification_verifier': 'legacy-verifier',
+          'pending_verification_email': 'legacy@example.com',
+          'pending_verification_created_at': DateTime.now().toIso8601String(),
+        });
+        final legacy = (await service.load())!;
+        final other = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+        );
+        await other.save(
+          deviceCode: 'newer',
+          verifier: 'newer-verifier',
+          email: 'newer@example.com',
+        );
+        await service.clearAttempt(legacy);
+        expect((await other.load())?.deviceCode, 'newer');
+        expect(
+          storedValues,
+          isNot(contains('pending_verification_device_code')),
+        );
+      },
+    );
+
+    for (final legacy in [false, true]) {
+      test(
+        'attempt cleanup remains unreadable after failed deletion (legacy $legacy)',
+        () async {
+          if (legacy) {
+            storedValues.addAll({
+              'pending_verification_device_code': 'older',
+              'pending_verification_verifier': 'older-verifier',
+              'pending_verification_email': 'older@example.com',
+              'pending_verification_created_at': DateTime.now()
+                  .toIso8601String(),
+            });
+          } else {
+            await service.save(
+              deviceCode: 'older',
+              verifier: 'older-verifier',
+              email: 'older@example.com',
+            );
+          }
+          final attempt = (await service.load())!;
+          when(() => storage.delete(key: any(named: 'key')))
+              .thenThrow(StateError('synthetic delete failure'));
+          await service.clearAttempt(attempt);
+          expect(await service.load(), isNull);
+          final cold = PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: PendingVerificationStorageQueue(),
+          );
+          expect(await cold.load(), isNull);
+        },
+      );
+    }
+
+    test(
+      'independent runtimes cannot overwrite a published staged record',
+      () async {
+        await service.save(
+          deviceCode: 'original',
+          verifier: 'original-verifier',
+          email: 'original@example.com',
+        );
+        final other = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+        );
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        var current = true;
+        when(
+          () => storage.write(
+            key: any(named: 'key'),
+            value: any(named: 'value'),
+          ),
+        ).thenAnswer((invocation) async {
+          final key = invocation.namedArguments[#key]! as String;
+          final value = invocation.namedArguments[#value]! as String;
+          if ((jsonDecode(value) as Map<String, dynamic>)['deviceCode'] ==
+              'retired') {
+            entered.complete();
+            await release.future;
+          }
+          storedValues[key] = value;
+        });
+        final lateSave = service.save(
+          deviceCode: 'retired',
+          verifier: 'retired-verifier',
+          email: 'retired@example.com',
+          isCurrentActivation: () => current,
+        );
+        await entered.future;
+        await other.save(
+          deviceCode: 'published',
+          verifier: 'published-verifier',
+          email: 'published@example.com',
+        );
+        expect((await other.load())?.deviceCode, 'published');
+        current = false;
+        release.complete();
+        await lateSave;
+        expect((await other.load())?.deviceCode, 'published');
+      },
+    );
+
+    test('expired read cannot clear another runtime publication', () async {
+      await service.save(
+        deviceCode: 'expired',
+        verifier: 'expired-verifier',
+        email: 'expired@example.com',
+      );
+      const oldKey = 'pending_verification_record_a';
+      final expiredRecord =
+          jsonDecode(storedValues[oldKey]!) as Map<String, dynamic>;
+      expiredRecord['createdAt'] = DateTime.now()
+          .subtract(const Duration(hours: 25))
+          .toIso8601String();
+      storedValues[oldKey] = jsonEncode(expiredRecord);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      when(() => storage.read(key: oldKey)).thenAnswer((_) async {
+        final captured = storedValues[oldKey];
+        entered.complete();
+        await release.future;
+        return captured;
+      });
+      final expiredLoad = service.load();
+      await entered.future;
+      final other = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      await other.save(
+        deviceCode: 'fresh',
+        verifier: 'fresh-verifier',
+        email: 'fresh@example.com',
+      );
+      expect((await other.load())?.deviceCode, 'fresh');
+      release.complete();
+      expect(await expiredLoad, isNull);
+      final cold = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      expect((await cold.load())?.deviceCode, 'fresh');
+    });
+
+    for (final clear in [false, true]) {
+      for (final throwsError in [false, true]) {
+        for (final optimistic in [false, true]) {
+          test(
+            'failed ${clear ? 'clear' : 'save'} publication '
+            '(${throwsError ? 'error' : 'false'}, platform cache $optimistic) '
+            'fences storage and preserves the durable slot',
+            () async {
+              final platform = _PublicationStore(
+                optimisticOnFailure: optimistic,
+              )..throwOnRefusal = throwsError;
+              SharedPreferencesStorePlatform.instance = platform;
+              await service.save(
+                deviceCode: 'original',
+                verifier: 'original-verifier',
+                email: 'original@example.com',
+              );
+              platform.refuseNext = true;
+              if (clear) {
+                await service.clear();
+              } else {
+                await expectLater(
+                  service.save(
+                    deviceCode: 'failed',
+                    verifier: 'failed-verifier',
+                    email: 'failed@example.com',
+                  ),
+                  throwsStateError,
+                );
+              }
+              expect(
+                platform
+                    .durableValues['flutter.pending_verification_committed_slot'],
+                'pending_verification_record_a',
+              );
+              final preserved = Map<String, String>.of(storedValues);
+              expect(preserved, contains('pending_verification_record_a'));
+              expect(await service.load(), isNull);
+              final recreated = PendingVerificationService(
+                storage,
+                preferences,
+                storageQueue: queue,
+              );
+              await expectLater(
+                recreated.save(
+                  deviceCode: 'retired',
+                  verifier: 'retired-verifier',
+                  email: 'retired@example.com',
+                  isCurrentActivation: () => false,
+                ),
+                throwsStateError,
+              );
+              await recreated.clear();
+              expect(storedValues, preserved);
+              expect(await recreated.load(), isNull);
+              SharedPreferencesStorePlatform.instance =
+                  InMemorySharedPreferencesStore.withData(
+                    platform.durableValues,
+                  );
+              SharedPreferences.resetStatic();
+              final coldPreferences = await SharedPreferences.getInstance();
+              final cold = PendingVerificationService(
+                storage,
+                coldPreferences,
+                storageQueue: PendingVerificationStorageQueue(),
+              );
+              expect((await cold.load())?.deviceCode, 'original');
+            },
+          );
+        }
+      }
+    }
+
+    test('failed durable read prevents slot reuse and restoration', () async {
+      final platform = _PublicationStore();
+      SharedPreferencesStorePlatform.instance = platform;
+      await service.save(
+        deviceCode: 'original',
+        verifier: 'verifier',
+        email: 'original@example.com',
+      );
+      final before = Map<String, String>.of(storedValues);
+      expect(before, contains('pending_verification_record_a'));
+      platform.failReads = true;
+      await expectLater(
+        service.save(
+          deviceCode: 'unsafe',
+          verifier: 'verifier',
+          email: 'unsafe@example.com',
+        ),
+        throwsStateError,
+      );
+      expect(await service.load(), isNull);
+      expect(storedValues, before);
+      platform.failReads = false;
+      expect((await service.load())?.deviceCode, 'original');
+    });
+
+    test('discards a save retired during a native write', () async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      var current = true;
+      when(
+        () => storage.write(
+          key: 'pending_verification_record_a',
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((invocation) async {
+        started.complete();
+        await release.future;
+        storedValues['pending_verification_record_a'] =
+            invocation.namedArguments[#value]! as String;
+      });
+      final save = service.save(
+        deviceCode: 'retired-device',
+        verifier: 'retired-verifier',
+        email: 'old@example.com',
+        isCurrentActivation: () => current,
+      );
+      await started.future;
+      expect(
+        preferences.getString('pending_verification_committed_slot'),
+        isNull,
+      );
+      current = false;
+      release.complete();
+      await save;
+
+      expect(await service.load(), isNull);
+      expect(
+        await PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: queue,
+        ).load(),
+        isNull,
+      );
+    });
+
+    test('retired save cannot clobber a queued successor container', () async {
+      final queue = PendingVerificationStorageQueue();
+      final outgoing = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: queue,
+        newRecordKey: newRecordKey,
+      );
+      final incoming = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: queue,
+        newRecordKey: newRecordKey,
+      );
+      final started = Completer<void>();
+      final release = Completer<void>();
+      var current = true;
+      when(
+        () => storage.write(
+          key: 'pending_verification_record_a',
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((invocation) async {
+        final value = invocation.namedArguments[#value]! as String;
+        if ((jsonDecode(value) as Map<String, dynamic>)['deviceCode'] ==
+            'old-device') {
+          started.complete();
+          await release.future;
+        }
+        storedValues['pending_verification_record_a'] = value;
+      });
+      final oldSave = outgoing.save(
+        deviceCode: 'old-device',
+        verifier: 'old-verifier',
+        email: 'old@example.com',
+        isCurrentActivation: () => current,
+      );
+      await started.future;
+      current = false;
+      final newSave = incoming.save(
+        deviceCode: 'new-device',
+        verifier: 'new-verifier',
+        email: 'new@example.com',
+      );
+      release.complete();
+      await Future.wait([oldSave, newSave]);
+
+      final pending = await incoming.load();
+      expect(pending, isNotNull);
+      expect(pending!.deviceCode, 'new-device');
+      expect(pending.verifier, 'new-verifier');
+      expect(pending.email, 'new@example.com');
+    });
+
+    test(
+      'a completed current save remains restorable by a new service',
+      () async {
+        const owner =
+            '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+        var current = true;
+        await service.save(
+          deviceCode: 'device123',
+          verifier: 'verifier456',
+          email: 'test@example.com',
+          ownerPublicKeyHex: owner,
+          isCurrentActivation: () => current,
+        );
+        current = false;
+        final restored = await PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: queue,
+        ).load();
+        expect(restored, isNotNull);
+        expect(restored!.deviceCode, 'device123');
+        expect(restored.ownerPublicKeyHex, owner);
+      },
+    );
+
+    test(
+      'an already retired save leaves a successor record untouched',
+      () async {
+        await service.save(
+          deviceCode: 'current-device',
+          verifier: 'current-verifier',
+          email: 'current@example.com',
+        );
+        await service.save(
+          deviceCode: 'retired-device',
+          verifier: 'retired-verifier',
+          email: 'old@example.com',
+          isCurrentActivation: () => false,
+        );
+        final pending = await service.load();
+        expect(pending, isNotNull);
+        expect(pending!.deviceCode, 'current-device');
+      },
+    );
+
+    test('a failed storage operation does not poison the queue', () async {
+      when(
+        () => storage.write(
+          key: 'pending_verification_record_a',
+          value: any(named: 'value'),
+        ),
+      ).thenThrow(StateError('synthetic storage failure'));
+      await expectLater(
+        service.save(
+          deviceCode: 'failing-device',
+          verifier: 'failing-verifier',
+          email: 'failed@example.com',
+        ),
+        throwsStateError,
+      );
+      when(
+        () => storage.write(
+          key: 'pending_verification_record_a',
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((invocation) async {
+        storedValues['pending_verification_record_a'] =
+            invocation.namedArguments[#value]! as String;
+      });
+      await service.save(
+        deviceCode: 'healthy-device',
+        verifier: 'healthy-verifier',
+        email: 'healthy@example.com',
+      );
+      expect((await service.load())?.deviceCode, 'healthy-device');
+    });
+
+    test(
+      'retired staging remains unreadable even when all deletes fail',
+      () async {
+        var current = true;
+        when(
+          () => storage.write(
+            key: 'pending_verification_record_a',
+            value: any(named: 'value'),
+          ),
+        ).thenAnswer((invocation) async {
+          storedValues['pending_verification_record_a'] =
+              invocation.namedArguments[#value]! as String;
+          current = false;
+        });
+        when(
+          () => storage.delete(key: any(named: 'key')),
+        ).thenAnswer(
+          (_) async => throw StateError('synthetic cleanup failure'),
+        );
+        await service.save(
+          deviceCode: 'retiring-device',
+          verifier: 'retiring-verifier',
+          email: 'old@example.com',
+          isCurrentActivation: () => current,
+        );
+        expect(storedValues, contains('pending_verification_record_a'));
+        expect(await service.load(), isNull);
+        expect(
+          await PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: queue,
+          ).load(),
+          isNull,
+        );
+        expect(await service.hasPending(), isFalse);
+      },
+    );
+
+    test('expired load clears within the same storage operation', () async {
+      storedValues.addAll({
+        'pending_verification_device_code': 'expired-device',
+        'pending_verification_verifier': 'expired-verifier',
+        'pending_verification_email': 'old@example.com',
+        'pending_verification_created_at': DateTime.now()
+            .subtract(const Duration(hours: 25))
+            .toIso8601String(),
+      });
+      expect(storedValues, contains('pending_verification_device_code'));
+      expect(await service.load(), isNull);
+      expect(storedValues, isEmpty);
+    });
+
+    test(
+      'a retired replacement preserves the committed verification',
+      () async {
+        await service.save(
+          deviceCode: 'original-device',
+          verifier: 'original-verifier',
+          email: 'original@example.com',
+        );
+        final started = Completer<void>();
+        final release = Completer<void>();
+        var current = true;
+        when(
+          () => storage.write(
+            key: 'pending_verification_record_b',
+            value: any(named: 'value'),
+          ),
+        ).thenAnswer((invocation) async {
+          started.complete();
+          await release.future;
+          storedValues['pending_verification_record_b'] =
+              invocation.namedArguments[#value]! as String;
+        });
+        final save = service.save(
+          deviceCode: 'retired-device',
+          verifier: 'retired-verifier',
+          email: 'retired@example.com',
+          isCurrentActivation: () => current,
+        );
+        await started.future;
+        expect(
+          preferences.getString('pending_verification_committed_slot'),
+          'pending_verification_record_a',
+        );
+        current = false;
+        release.complete();
+        await save;
+        final pending = await PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: queue,
+        ).load();
+        expect(pending, isNotNull);
+        expect(pending!.deviceCode, 'original-device');
+        expect(pending.verifier, 'original-verifier');
+        expect(pending.email, 'original@example.com');
+      },
+    );
+
+    test(
+      'clear keeps both slots unreadable when native deletes fail',
+      () async {
+        await service.save(
+          deviceCode: 'device',
+          verifier: 'verifier',
+          email: 'test@example.com',
+        );
+        when(
+          () => storage.delete(key: any(named: 'key')),
+        ).thenAnswer((_) async => throw StateError('synthetic delete failure'));
+        await service.clear();
+        expect(storedValues, contains('pending_verification_record_a'));
+        expect(
+          await PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: queue,
+          ).load(),
+          isNull,
+        );
+      },
+    );
+
     test('round-trips the full owner public-key hex', () async {
       const ownerPublicKeyHex =
           '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
@@ -97,16 +791,78 @@ void main() {
     });
 
     test('loads a legacy ownerless record as ownerless', () async {
-      await service.save(
-        deviceCode: 'device123',
-        verifier: 'verifier456',
-        email: 'test@example.com',
-      );
+      storedValues.addAll({
+        'pending_verification_device_code': 'device123',
+        'pending_verification_verifier': 'verifier456',
+        'pending_verification_email': 'test@example.com',
+        'pending_verification_created_at': DateTime.now().toIso8601String(),
+      });
 
       final pending = await service.load();
       expect(pending, isNotNull);
       expect(pending!.ownerPublicKeyHex, isNull);
     });
+
+    test(
+      'successful replacements use unique records and clean the old one',
+      () async {
+        for (final device in ['first', 'second', 'third']) {
+          await service.save(
+            deviceCode: device,
+            verifier: 'verifier',
+            email: 'test@example.com',
+          );
+          expect((await service.load())?.deviceCode, device);
+          expect(await service.hasPending(), isTrue);
+        }
+        expect(
+          storedValues.keys,
+          unorderedEquals([
+            'pending_verification_record_c',
+          ]),
+        );
+      },
+    );
+
+    test(
+      'retirement after publication preserves the completed record',
+      () async {
+        var current = true;
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        when(
+          () => storage.delete(key: 'pending_verification_invite_code'),
+        ).thenAnswer((_) async {
+          entered.complete();
+          await release.future;
+        });
+        final save = service.save(
+          deviceCode: 'committed-device',
+          verifier: 'verifier',
+          email: 'test@example.com',
+          isCurrentActivation: () => current,
+        );
+        await entered.future;
+        expect(
+          preferences.getString('pending_verification_committed_slot'),
+          'pending_verification_record_a',
+        );
+        current = false;
+        release.complete();
+        await save;
+        when(
+          () => storage.delete(key: 'pending_verification_invite_code'),
+        ).thenAnswer((_) async {});
+        expect(
+          (await PendingVerificationService(
+            storage,
+            preferences,
+            storageQueue: queue,
+          ).load())?.deviceCode,
+          'committed-device',
+        );
+      },
+    );
 
     test('save removes retired invite-code data', () async {
       storedValues['pending_verification_invite_code'] = 'ABCD-EFGH';

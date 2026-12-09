@@ -3740,6 +3740,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get authSignInDifferentAccount => 'Inloggen met een ander account';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Deze sleutel is al gekoppeld aan een Divine-account. Log in met je e-mailadres om het te herstellen.';
+
+  @override
   String get authUseAnotherAccount => 'Een ander account gebruiken';
 
   @override

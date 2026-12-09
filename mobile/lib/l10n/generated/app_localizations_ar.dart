@@ -3730,6 +3730,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get authSignInDifferentAccount => 'تسجيل الدخول بحساب آخر';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'هذا المفتاح مرتبط بالفعل بحساب على Divine. يمكن استعادة الحساب بتسجيل الدخول باستخدام البريد الإلكتروني.';
+
+  @override
   String get authUseAnotherAccount => 'استخدام حساب آخر';
 
   @override

@@ -3687,6 +3687,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get authSignInDifferentAccount => 'Đăng nhập bằng tài khoản hiện có';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Khóa này đã được liên kết với một tài khoản Divine. Đăng nhập bằng email của bạn để khôi phục tài khoản.';
+
+  @override
   String get authUseAnotherAccount => 'Dùng tài khoản khác';
 
   @override

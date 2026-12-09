@@ -3720,6 +3720,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get authSignInDifferentAccount => 'Logga in med ett annat konto';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Den här nyckeln är redan kopplad till ett Divine-konto. Logga in med din e-postadress för att återställa det.';
+
+  @override
   String get authUseAnotherAccount => 'Använd ett annat konto';
 
   @override

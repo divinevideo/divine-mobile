@@ -3739,6 +3739,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mag-sign in gamit ang ibang account';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Naka-link na ang key na ito sa isang Divine account. Mag-sign in gamit ang email mo para ma-recover ito.';
+
+  @override
   String get authUseAnotherAccount => 'Gumamit ng ibang account';
 
   @override

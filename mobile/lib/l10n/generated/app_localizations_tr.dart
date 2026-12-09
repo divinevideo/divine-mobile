@@ -3660,6 +3660,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get authSignInDifferentAccount => 'Farklı bir hesapla giriş yap';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Bu anahtar zaten bir Divine hesabına bağlı. Hesabını kurtarmak için e-postanla giriş yap.';
+
+  @override
   String get authUseAnotherAccount => 'Başka bir hesap kullan';
 
   @override

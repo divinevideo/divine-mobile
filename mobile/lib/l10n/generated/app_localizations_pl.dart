@@ -3844,6 +3844,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get authSignInDifferentAccount => 'Zaloguj się na inne konto';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Ten klucz jest już powiązany z kontem Divine. Zaloguj się za pomocą swojego adresu e-mail, aby je odzyskać.';
+
+  @override
   String get authUseAnotherAccount => 'Użyj innego konta';
 
   @override

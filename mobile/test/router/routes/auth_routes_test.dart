@@ -304,6 +304,12 @@ void main() {
         );
       });
 
+      test('recovery location carries intent without an email', () {
+        final location = const LoginOptionsRouteData(recovery: 'true').location;
+        expect(location, '/welcome/login-options?recovery=true');
+        expect(Uri.parse(location).queryParameters, isNot(contains('email')));
+      });
+
       test('an empty sign-in email still passes the anonymous gate', () {
         final typed = const LoginOptionsRouteData(email: '').location;
         final built = WelcomeScreen.loginOptionsPathWithRecovery(email: '');
@@ -492,6 +498,36 @@ void main() {
                 'person@example.com',
               )
               .having((s) => s.initialError, 'initialError', 'Nope'),
+        );
+      });
+
+      testWidgets('recovery marker does not reconstruct an email prefill', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        final screen = build(
+          'login-options',
+          '/welcome/login-options?recovery=true',
+        );
+        expect(
+          screen,
+          isA<LoginOptionsScreen>()
+              .having((s) => s.initialEmail, 'initialEmail', isNull)
+              .having((s) => s.initialError, 'initialError', isNull),
+        );
+      });
+
+      testWidgets('sign in tolerates an unrecognized recovery marker', (
+        tester,
+      ) async {
+        await captureContext(tester);
+        expect(
+          build('login-options', '/welcome/login-options?recovery=1'),
+          isA<LoginOptionsScreen>().having(
+            (s) => s.initialEmail,
+            'initialEmail',
+            isNull,
+          ),
         );
       });
 

@@ -1767,6 +1767,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "Log masuk dengan akaun sedia ada",
+  "authRegisteredKeyRecoveryDescription": "Kunci ini sudah dipautkan kepada akaun Divine. Log masuk dengan e-mel anda untuk memulihkannya.",
   "authUseAnotherAccount": "Guna akaun lain",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."

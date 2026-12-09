@@ -926,6 +926,7 @@
   "authCreateNewAccount": "새 Divine 계정 만들기",
   "authCreateNewAccountShort": "새 계정 만들기",
   "authSignInDifferentAccount": "다른 계정으로 로그인",
+  "authRegisteredKeyRecoveryDescription": "이 키는 이미 Divine 계정에 연결되어 있어요. 계정을 복구하려면 이메일로 로그인하세요.",
   "authUseAnotherAccount": "다른 계정 사용",
   "authContinueAs": "{displayName}(으)로 계속",
   "authRecoveryDraftsOwner": "임시저장 및 클립이 이 계정에 저장되어 있어요",

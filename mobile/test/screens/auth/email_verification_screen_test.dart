@@ -9,6 +9,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
@@ -41,6 +42,8 @@ class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
 class _MockGeoBlockingService extends Mock implements GeoBlockingService {}
 
+class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
 
@@ -62,6 +65,17 @@ void main() {
   late _MockPendingVerificationService mockPendingVerification;
   late StreamController<AuthState> authStateController;
 
+  setUpAll(() {
+    registerFallbackValue(
+      PendingVerification(
+        deviceCode: 'fallback-device',
+        verifier: 'fallback-verifier',
+        email: 'fallback@example.com',
+        createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+      ),
+    );
+  });
+
   setUp(() {
     mockCubit = _MockEmailVerificationCubit();
     mockAuthService = _MockAuthService();
@@ -79,7 +93,8 @@ void main() {
     when(() => mockAuthService.currentPublicKeyHex).thenReturn(null);
 
     // Stub pending verification service
-    when(() => mockPendingVerification.clear()).thenAnswer((_) async {});
+    when(() => mockPendingVerification.clearAttempt(any()))
+        .thenAnswer((_) async {});
     when(() => mockPendingVerification.load()).thenAnswer((_) async => null);
     when(
       () => mockCubit.verifyEmailToken(
@@ -94,6 +109,17 @@ void main() {
     await authStateController.close();
   });
 
+  void stubSavedRegistration() {
+    when(() => mockPendingVerification.load()).thenAnswer(
+      (_) async => PendingVerification(
+        deviceCode: 'test-device-code',
+        verifier: 'test-verifier',
+        email: 'user@example.com',
+        createdAt: DateTime.now(),
+      ),
+    );
+  }
+
   Widget createTestWidget({
     String? deviceCode,
     String? verifier,
@@ -105,6 +131,7 @@ void main() {
     Stream<EmailVerificationState>? stateStream,
     EmailConfirmationCubit? emailConfirmationCubit,
     SharedPreferences? prefs,
+    PendingVerificationService? pendingVerification,
   }) {
     // Set up cubit state
     when(() => mockCubit.state).thenReturn(initialState);
@@ -122,7 +149,7 @@ void main() {
         ),
         oauthClientProvider.overrideWithValue(mockOAuth),
         pendingVerificationServiceProvider.overrideWithValue(
-          mockPendingVerification,
+          pendingVerification ?? mockPendingVerification,
         ),
       ],
       child: _withConfirmation(
@@ -209,6 +236,101 @@ void main() {
         emailConfirmationCubit: emailConfirmationCubit,
       ),
     );
+  }
+
+  for (final exit in ['close', 'success', 'start over', 'sign in']) {
+    testWidgets('older tab $exit preserves a newer verification attempt', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final firstPreferences = await SharedPreferences.getInstance();
+      final storage = _MockFlutterSecureStorage();
+      final records = <String, String>{};
+      when(
+        () => storage.write(
+          key: any(named: 'key'),
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((invocation) async {
+        records[invocation.namedArguments[#key]! as String] =
+            invocation.namedArguments[#value]! as String;
+      });
+      when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+        (invocation) async =>
+            records[invocation.namedArguments[#key]! as String],
+      );
+      when(() => storage.delete(key: any(named: 'key')))
+          .thenAnswer((invocation) async {
+            records.remove(invocation.namedArguments[#key]! as String);
+          });
+      final first = PendingVerificationService(
+        storage,
+        firstPreferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      await first.save(
+        deviceCode: 'older-device',
+        verifier: 'older-verifier',
+        email: 'older@example.com',
+      );
+      SharedPreferences.resetStatic();
+      final otherPreferences = await SharedPreferences.getInstance();
+      expect(identical(firstPreferences, otherPreferences), isFalse);
+      final other = PendingVerificationService(
+        storage,
+        otherPreferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      final terminal = exit == 'start over' || exit == 'sign in';
+      await tester.pumpWidget(
+        createTestWidget(
+          restored: true,
+          prefs: firstPreferences,
+          pendingVerification: first,
+          initialState: terminal
+              ? EmailVerificationState(
+                  status: EmailVerificationStatus.failure,
+                  pendingEmail: 'older@example.com',
+                  errorCode: exit == 'sign in'
+                      ? EmailVerificationError.emailAlreadyRegistered
+                      : EmailVerificationError.pollFailed,
+                )
+              : const EmailVerificationState(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      verify(
+        () => mockCubit.startPolling(
+          deviceCode: 'older-device',
+          verifier: 'older-verifier',
+          email: 'older@example.com',
+        ),
+      ).called(1);
+      await other.save(
+        deviceCode: 'newer-device',
+        verifier: 'newer-verifier',
+        email: 'newer@example.com',
+      );
+      if (exit == 'success') {
+        authStateController.add(AuthState.authenticated);
+      } else {
+        await tester.tap(
+          exit == 'close'
+              ? _divineIcon(DivineIconName.x)
+              : find.widgetWithText(
+                  DivineButton,
+                  exit == 'start over' ? 'Start over' : 'Sign in',
+                ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(find.byType(EmailVerificationScreen), findsNothing);
+      final pending = await other.load();
+      expect(pending?.deviceCode, 'newer-device');
+      expect(pending?.verifier, 'newer-verifier');
+      expect(pending?.email, 'newer@example.com');
+    });
   }
 
   group(EmailVerificationScreen, () {
@@ -546,6 +668,7 @@ void main() {
       testWidgets('already authenticated when mounted navigates to explore', (
         tester,
       ) async {
+        stubSavedRegistration();
         when(() => mockAuthService.authState)
             .thenReturn(AuthState.authenticated);
         await pumpVerificationScreen(
@@ -559,12 +682,13 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Explore popular'), findsOneWidget);
-        verify(() => mockPendingVerification.clear()).called(1);
+        verify(() => mockPendingVerification.clearAttempt(any())).called(1);
       });
 
       testWidgets('polling success recovers a missed authenticated event', (
         tester,
       ) async {
+        stubSavedRegistration();
         final states = StreamController<EmailVerificationState>.broadcast();
         addTearDown(states.close);
         await pumpVerificationScreen(
@@ -587,7 +711,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Explore popular'), findsOneWidget);
-        verify(() => mockPendingVerification.clear()).called(1);
+        verify(() => mockPendingVerification.clearAttempt(any())).called(1);
       });
 
       testWidgets('renders success content', (tester) async {
@@ -679,9 +803,10 @@ void main() {
           when(() => mockPendingVerification.load()).thenAnswer(
             (_) async => pending,
           );
-          when(() => mockPendingVerification.clear()).thenAnswer((_) async {
-            pending = null;
-          });
+          when(() => mockPendingVerification.clearAttempt(any()))
+              .thenAnswer((_) async {
+                pending = null;
+              });
           final states = StreamController<EmailVerificationState>.broadcast();
           addTearDown(states.close);
           await tester.pumpWidget(
@@ -767,6 +892,7 @@ void main() {
       testWidgets('auth success navigates to the Popular explore tab by URL', (
         tester,
       ) async {
+        stubSavedRegistration();
         await tester.pumpWidget(
           createTestWidget(
             deviceCode: 'test-device-code',
@@ -784,7 +910,8 @@ void main() {
 
         expect(find.text('Explore popular'), findsOneWidget);
         verify(() => mockCubit.stopPolling()).called(greaterThan(0));
-        verify(() => mockPendingVerification.clear()).called(greaterThan(0));
+        verify(() => mockPendingVerification.clearAttempt(any()))
+            .called(greaterThan(0));
       });
     });
 
@@ -862,6 +989,7 @@ void main() {
       testWidgets('renders sign-in recovery for duplicate email conflicts', (
         tester,
       ) async {
+        stubSavedRegistration();
         await tester.pumpWidget(
           createTestWidget(
             deviceCode: 'test-device-code',
@@ -885,7 +1013,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Login Options user@example.com'), findsOneWidget);
-        verify(() => mockPendingVerification.clear()).called(greaterThan(0));
+        verify(() => mockPendingVerification.clearAttempt(any()))
+            .called(greaterThan(0));
         verify(() => mockCubit.stopPolling()).called(greaterThan(0));
       });
     });
@@ -1035,7 +1164,8 @@ void main() {
               email: any(named: 'email'),
             ),
           );
-          verify(() => mockPendingVerification.clear()).called(greaterThan(0));
+          verify(() => mockPendingVerification.clearAttempt(any()))
+              .called(greaterThan(0));
         },
       );
 
@@ -1243,6 +1373,7 @@ void main() {
       testWidgets(
         'sign-in completes when saved-sound storage switches accounts',
         (tester) async {
+          stubSavedRegistration();
           SharedPreferences.setMockInitialValues({});
           final preferences = await SharedPreferences.getInstance();
           final service = ValueNotifier(SavedSoundsService(preferences));
@@ -1258,7 +1389,7 @@ void main() {
           );
           final clearCompleter = Completer<void>();
           when(
-            () => mockPendingVerification.clear(),
+            () => mockPendingVerification.clearAttempt(any()),
           ).thenAnswer((_) => clearCompleter.future);
 
           await tester.binding.setSurfaceSize(const Size(800, 1200));
@@ -1316,9 +1447,10 @@ void main() {
       testWidgets(
         'authenticated navigation racing a Cancel tap navigates only once',
         (tester) async {
+          stubSavedRegistration();
           final clearCompleter = Completer<void>();
           when(
-            () => mockPendingVerification.clear(),
+            () => mockPendingVerification.clearAttempt(any()),
           ).thenAnswer((_) => clearCompleter.future);
 
           await pumpVerificationScreen(
@@ -1349,7 +1481,7 @@ void main() {
 
           // Only the handler that claimed the exit first cleared the
           // pending record and navigated; the second is a no-op.
-          verify(() => mockPendingVerification.clear()).called(1);
+          verify(() => mockPendingVerification.clearAttempt(any())).called(1);
           expect(find.byType(EmailVerificationScreen), findsNothing);
         },
       );
@@ -1696,6 +1828,7 @@ void main() {
       testWidgets(
         'closing in restored mode clears the pending record and returns home',
         (tester) async {
+          stubSavedRegistration();
           await pumpVerificationScreen(
             tester,
             deviceCode: 'test-device-code',
@@ -1709,7 +1842,7 @@ void main() {
           await tester.tap(_divineIcon(DivineIconName.x));
           await tester.pumpAndSettle();
 
-          verify(() => mockPendingVerification.clear()).called(1);
+          verify(() => mockPendingVerification.clearAttempt(any())).called(1);
           expect(find.byType(EmailVerificationScreen), findsNothing);
         },
       );
@@ -1717,6 +1850,7 @@ void main() {
       testWidgets(
         'closing in normal (non-restored) mode keeps the pending record',
         (tester) async {
+          stubSavedRegistration();
           await pumpVerificationScreen(
             tester,
             deviceCode: 'test-device-code',
@@ -1729,13 +1863,14 @@ void main() {
           await tester.tap(_divineIcon(DivineIconName.x));
           await tester.pumpAndSettle();
 
-          verifyNever(() => mockPendingVerification.clear());
+          verifyNever(() => mockPendingVerification.clearAttempt(any()));
         },
       );
 
       testWidgets(
         'Start Over from a terminal failure clears the pending record',
         (tester) async {
+          stubSavedRegistration();
           await pumpVerificationScreen(
             tester,
             deviceCode: 'test-device-code',
@@ -1750,7 +1885,8 @@ void main() {
           await tester.tap(find.widgetWithText(DivineButton, 'Start over'));
           await tester.pumpAndSettle();
 
-          verify(() => mockPendingVerification.clear()).called(greaterThan(0));
+          verify(() => mockPendingVerification.clearAttempt(any()))
+              .called(greaterThan(0));
         },
       );
 
@@ -2478,7 +2614,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Login Options'), findsOneWidget);
-        verify(() => mockPendingVerification.clear()).called(1);
+        verify(() => mockPendingVerification.clearAttempt(any())).called(1);
       },
     );
   });

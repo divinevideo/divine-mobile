@@ -1343,6 +1343,7 @@
   "authCreateNewAccount": "Yeni bir Divine hesabı oluştur",
   "authCreateNewAccountShort": "Yeni hesap oluştur",
   "authSignInDifferentAccount": "Farklı bir hesapla giriş yap",
+  "authRegisteredKeyRecoveryDescription": "Bu anahtar zaten bir Divine hesabına bağlı. Hesabını kurtarmak için e-postanla giriş yap.",
   "authUseAnotherAccount": "Başka bir hesap kullan",
   "authContinueAs": "{displayName} olarak devam et",
   "authRecoveryDraftsOwner": "Taslakların ve kliplerin bu hesaba kaydedildi",

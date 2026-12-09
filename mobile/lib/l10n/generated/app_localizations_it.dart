@@ -3778,6 +3778,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get authSignInDifferentAccount => 'Accedi con un account diverso';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Questa chiave è già collegata a un account Divine. Accedi con la tua email per recuperarlo.';
+
+  @override
   String get authUseAnotherAccount => 'Usa un altro account';
 
   @override

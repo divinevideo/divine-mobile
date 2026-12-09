@@ -3709,6 +3709,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get authSignInDifferentAccount => 'Log masuk dengan akaun sedia ada';
 
   @override
+  String get authRegisteredKeyRecoveryDescription =>
+      'Kunci ini sudah dipautkan kepada akaun Divine. Log masuk dengan e-mel anda untuk memulihkannya.';
+
+  @override
   String get authUseAnotherAccount => 'Guna akaun lain';
 
   @override

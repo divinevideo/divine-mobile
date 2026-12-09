@@ -19,20 +19,30 @@ import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/providers/route_normalization_provider.dart';
 import 'package:openvine/screens/auth/email_verification_screen.dart';
 import 'package:openvine/screens/auth/secure_account_screen.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth/registered_key_conflict_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/autofill_context_mock.dart';
+import '../../helpers/committed_list_account.dart';
 import '../../helpers/test_provider_overrides.dart';
 
 class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 
-class _MockAuthService extends Mock implements AuthService {}
+class _MockAuthService extends Mock implements AuthService {
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      const Stream.empty();
+}
 
 class _MockPendingVerificationService extends Mock
     implements PendingVerificationService {}
+
+class _MockRegisteredKeyConflictStore extends Mock
+    implements RegisteredKeyConflictStore {}
 
 class _MockEmailVerificationCubit extends MockCubit<EmailVerificationState>
     implements EmailVerificationCubit {}
@@ -47,12 +57,14 @@ void main() {
     late _MockKeycastOAuth mockOAuth;
     late _MockAuthService mockAuthService;
     late _MockPendingVerificationService mockPendingVerification;
+    late _MockRegisteredKeyConflictStore mockRegisteredKeyConflictStore;
     late StreamController<AuthState> authStateController;
 
-    setUp(() {
+    setUp(() async {
       mockOAuth = _MockKeycastOAuth();
       mockAuthService = _MockAuthService();
       mockPendingVerification = _MockPendingVerificationService();
+      mockRegisteredKeyConflictStore = _MockRegisteredKeyConflictStore();
       authStateController = StreamController<AuthState>.broadcast();
 
       // Default stubs
@@ -71,6 +83,11 @@ void main() {
         () => mockAuthService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
       when(() => mockPendingVerification.clear()).thenAnswer((_) async {});
+      await stubCommittedListAccount(
+        auth: mockAuthService,
+        preferences: await SharedPreferences.getInstance(),
+        replaceLiveAccount: true,
+      );
     });
 
     tearDown(() async {
@@ -87,6 +104,9 @@ void main() {
           ...getStandardTestOverrides(),
           oauthClientProvider.overrideWithValue(mockOAuth),
           authServiceProvider.overrideWithValue(mockAuthService),
+          registeredKeyConflictStoreProvider.overrideWithValue(
+            mockRegisteredKeyConflictStore,
+          ),
         ],
         child: BlocProvider<EmailVerificationCubit>(
           create: (_) => EmailVerificationCubit(
@@ -360,6 +380,7 @@ void main() {
               verifier: any(named: 'verifier'),
               email: any(named: 'email'),
               ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
+              isCurrentActivation: any(named: 'isCurrentActivation'),
             ),
           ).thenAnswer((_) async {});
           when(() => mockPendingVerification.load()).thenAnswer(
@@ -455,6 +476,7 @@ void main() {
               verifier: 'test-verifier',
               email: 'test@example.com',
               ownerPublicKeyHex: automaticOwnerPublicKeyHex,
+              isCurrentActivation: any(named: 'isCurrentActivation'),
             ),
           ).called(1);
           final location = router.routeInformationProvider.value.uri.toString();
@@ -671,12 +693,24 @@ void main() {
     });
 
     group('Key conflict recovery', () {
+      setUp(() {
+        when(
+          () => mockRegisteredKeyConflictStore.record(
+            expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
+            expectedActivation: any(named: 'expectedActivation'),
+          ),
+        ).thenReturn(null);
+      });
+
       Future<GoRouter> pumpConflict(
         WidgetTester tester, {
         String errorCode = 'CONFLICT',
         String errorDescription =
             'This Nostr key is already registered. '
             'Please log in instead or use a different key.',
+        bool useRealStore = false,
+        Future<(HeadlessRegisterResult, String)>? registrationResponse,
+        PendingVerificationService? pendingVerification,
       }) async {
         await setRegistrationTestSurface(tester);
         when(
@@ -686,15 +720,16 @@ void main() {
             nsec: any(named: 'nsec'),
             scope: any(named: 'scope'),
           ),
-        ).thenAnswer(
-          (_) async => (
+        ).thenAnswer((_) async {
+          if (registrationResponse != null) return registrationResponse;
+          return (
             HeadlessRegisterResult.error(
               errorDescription,
               code: errorCode,
             ),
             'test-verifier',
-          ),
-        );
+          );
+        });
 
         final router = GoRouter(
           initialLocation: '/welcome',
@@ -712,6 +747,10 @@ void main() {
               path: '/support-center',
               builder: (_, _) => const Text('support-center-stub'),
             ),
+            GoRoute(
+              path: EmailVerificationScreen.path,
+              builder: (_, _) => const Text('verification-stub'),
+            ),
           ],
         );
 
@@ -721,6 +760,14 @@ void main() {
               ...getStandardTestOverrides(),
               oauthClientProvider.overrideWithValue(mockOAuth),
               authServiceProvider.overrideWithValue(mockAuthService),
+              if (pendingVerification != null)
+                pendingVerificationServiceProvider.overrideWithValue(
+                  pendingVerification,
+                ),
+              if (!useRealStore)
+                registeredKeyConflictStoreProvider.overrideWithValue(
+                  mockRegisteredKeyConflictStore,
+                ),
             ],
             child: MaterialApp.router(
               localizationsDelegates: appLocalizationsDelegates,
@@ -804,6 +851,37 @@ void main() {
           expect(emailField.enabled, isTrue);
           // The raw server sentence never reaches the user.
           expect(find.textContaining('Nostr key'), findsNothing);
+          final expectedActivation =
+              mockAuthService.committedAccountActivationReceipt;
+          verify(
+            () => mockRegisteredKeyConflictStore.record(
+              expectedPubkeyHex: automaticOwnerPublicKeyHex,
+              expectedActivation: expectedActivation,
+            ),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        'email reuse offers recovery without recording a key conflict',
+        (
+          tester,
+        ) async {
+          await pumpConflict(tester, errorCode: 'EMAIL_ALREADY_EXISTS');
+          expect(
+            find.text(
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).authSecureAccountAlreadyRegistered,
+            ),
+            findsOneWidget,
+          );
+          verifyNever(
+            () => mockRegisteredKeyConflictStore.record(
+              expectedPubkeyHex: any(named: 'expectedPubkeyHex'),
+              expectedActivation: any(named: 'expectedActivation'),
+            ),
+          );
         },
       );
 
@@ -824,6 +902,141 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Email already registered'), findsNothing);
+      });
+
+      testWidgets('records into the provider read by later entry points', (
+        tester,
+      ) async {
+        await pumpConflict(tester, useRealStore: true);
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(SecureAccountScreen)),
+        );
+
+        expect(
+          container.read(registeredKeyConflictProvider)?.pubkeyHex,
+          automaticOwnerPublicKeyHex,
+        );
+      });
+
+      testWidgets('ignores a conflict from before same-key reactivation', (
+        tester,
+      ) async {
+        final response = Completer<(HeadlessRegisterResult, String)>();
+        await pumpConflict(
+          tester,
+          useRealStore: true,
+          registrationResponse: response.future,
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(SecureAccountScreen)),
+        );
+        final store = container.read(registeredKeyConflictStoreProvider);
+        final firstActivation =
+            mockAuthService.committedAccountActivationReceipt!;
+        expect(firstActivation.isCurrent, isTrue);
+        verify(
+          () => mockOAuth.headlessRegister(
+            email: 'existing@example.com',
+            password: any(named: 'password'),
+            nsec: any(named: 'nsec'),
+            scope: any(named: 'scope'),
+          ),
+        ).called(1);
+
+        when(() => mockAuthService.isAuthenticated).thenReturn(false);
+        when(() => mockAuthService.authState)
+            .thenReturn(AuthState.unauthenticated);
+        authStateController.add(AuthState.unauthenticated);
+        await tester.pump();
+        expect(firstActivation.isCurrent, isFalse);
+
+        when(() => mockAuthService.isAuthenticated).thenReturn(true);
+        when(() => mockAuthService.authState)
+            .thenReturn(AuthState.authenticated);
+        final nextActivation = await tester.runAsync(
+          () async => stubCommittedListAccount(
+            auth: mockAuthService,
+            preferences: await SharedPreferences.getInstance(),
+            replaceLiveAccount: true,
+          ),
+        );
+        expect(nextActivation, isNotNull);
+        expect(nextActivation!.isCurrent, isTrue);
+        expect(identical(firstActivation, nextActivation), isFalse);
+        expect(
+          mockAuthService.currentPublicKeyHex,
+          automaticOwnerPublicKeyHex,
+        );
+        authStateController.add(AuthState.authenticated);
+        await tester.pump();
+
+        response.complete((
+          HeadlessRegisterResult.error('Already registered', code: 'CONFLICT'),
+          'test-verifier',
+        ));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(store.current, isNull);
+        expect(container.read(registeredKeyConflictProvider), isNull);
+      });
+
+      testWidgets('does not navigate when activation retires during save', (
+        tester,
+      ) async {
+        final saveEntered = Completer<void>();
+        final saveFinished = Completer<void>();
+        bool Function()? saveIsCurrent;
+        when(
+          () => mockPendingVerification.save(
+            deviceCode: any(named: 'deviceCode'),
+            verifier: any(named: 'verifier'),
+            email: any(named: 'email'),
+            ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
+            isCurrentActivation: any(named: 'isCurrentActivation'),
+          ),
+        ).thenAnswer((invocation) {
+          saveIsCurrent =
+              invocation.namedArguments[#isCurrentActivation]
+                  as bool Function()?;
+          saveEntered.complete();
+          return saveFinished.future;
+        });
+        final router = await pumpConflict(
+          tester,
+          pendingVerification: mockPendingVerification,
+          registrationResponse: Future.value((
+            HeadlessRegisterResult(
+              success: true,
+              pubkey: automaticOwnerPublicKeyHex,
+              verificationRequired: true,
+              deviceCode: 'held-device-code',
+              email: 'existing@example.com',
+            ),
+            'held-verifier',
+          )),
+        );
+        expect(saveEntered.isCompleted, isTrue);
+        expect(saveIsCurrent, isNotNull);
+        expect(saveIsCurrent!(), isTrue);
+        final activation = mockAuthService.committedAccountActivationReceipt!;
+        expect(activation.isCurrent, isTrue);
+        await tester.runAsync(() async {
+          await AccountActivationCoordinator.forPreferences(
+            await SharedPreferences.getInstance(),
+          ).begin(
+            ownerPubkey: automaticOwnerPublicKeyHex,
+            replaceLiveAccount: true,
+            isCurrent: () => true,
+          );
+        });
+        expect(activation.isCurrent, isFalse);
+        expect(saveIsCurrent!(), isFalse);
+        expect(mockAuthService.authState, AuthState.authenticated);
+        saveFinished.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(router.routeInformationProvider.value.uri.path, '/welcome');
       });
 
       testWidgets('editing the email clears the conflict for a fresh retry', (

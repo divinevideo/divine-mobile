@@ -1430,6 +1430,7 @@
   "authCreateNewAccount": "Създай нов Divine акаунт",
   "authCreateNewAccountShort": "Създай нов профил",
   "authSignInDifferentAccount": "Влез с друг акаунт",
+  "authRegisteredKeyRecoveryDescription": "Този ключ вече е свързан с акаунт в Divine. Влез с имейла си, за да го възстановиш.",
   "authUseAnotherAccount": "Използвай друг профил",
   "authContinueAs": "Продължи като {displayName}",
   "authRecoveryDraftsOwner": "Черновите и клиповете ти са запазени за този акаунт",

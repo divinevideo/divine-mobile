@@ -441,6 +441,46 @@ void main() {
   });
 
   group('authenticatedRedirectsFromAuthEntry', () {
+    test(
+      'repeated recovery markers have a pending anonymous home redirect',
+      () {
+        for (final query in [
+          'recovery=false&recovery=true',
+          'recovery=true&recovery=false',
+          'recovery=true&recovery=true',
+        ]) {
+          expect(
+            authenticatedRedirectsFromAuthEntry(
+              '${WelcomeScreen.loginOptionsPath}?$query',
+              hasExpiredOAuthSession: false,
+              isAnonymous: true,
+            ),
+            isTrue,
+            reason: query,
+          );
+        }
+      },
+    );
+
+    test('anonymous recovery marker has no pending home redirect', () {
+      expect(
+        authenticatedRedirectsFromAuthEntry(
+          '${WelcomeScreen.loginOptionsPath}?recovery=true',
+          hasExpiredOAuthSession: false,
+          isAnonymous: true,
+        ),
+        isFalse,
+      );
+      expect(
+        authenticatedRedirectsFromAuthEntry(
+          '${WelcomeScreen.loginOptionsPath}?recovery=true',
+          hasExpiredOAuthSession: false,
+          isAnonymous: false,
+        ),
+        isTrue,
+      );
+    });
+
     test('anonymous email recovery has no pending home redirect', () {
       expect(
         authenticatedRedirectsFromAuthEntry(

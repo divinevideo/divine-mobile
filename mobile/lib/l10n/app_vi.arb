@@ -1767,6 +1767,7 @@
     "description": "Short returning-user welcome-screen action label for creating a new account."
   },
   "authSignInDifferentAccount": "Đăng nhập bằng tài khoản hiện có",
+  "authRegisteredKeyRecoveryDescription": "Khóa này đã được liên kết với một tài khoản Divine. Đăng nhập bằng email của bạn để khôi phục tài khoản.",
   "authUseAnotherAccount": "Dùng tài khoản khác",
   "@authUseAnotherAccount": {
     "description": "Returning-user welcome-screen action label for signing in with a different existing account."
