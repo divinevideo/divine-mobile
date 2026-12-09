@@ -1003,6 +1003,7 @@ class VideosRepository {
   }) => watchVideosForList(
     videoRefs,
     includeFeedShape: includeFeedShape,
+    prioritizeFirstPage: false,
   ).last;
 
   /// The videos a curated list names, in [videoRefs]' order, each time more
@@ -1018,6 +1019,9 @@ class VideosRepository {
   /// that resolves to no video, or to one this viewer's filters hide, is left
   /// out. [includeFeedShape] works as for [getVideosByIds].
   ///
+  /// With [prioritizeFirstPage], a long public list fetches its first eight
+  /// references first so a screen can paint while the rest are loading.
+  ///
   /// [relayOnly] reads every reference from the relays alone, with no
   /// Funnelcake read, fallback or counts, for a list whose contents must not
   /// reach Funnelcake in one request, such as the viewer's own private list.
@@ -1025,17 +1029,8 @@ class VideosRepository {
     List<String> videoRefs, {
     bool includeFeedShape = true,
     bool relayOnly = false,
+    bool prioritizeFirstPage = true,
   }) async* {
-    final eventIds = <String>[];
-    final addressableIds = <String>[];
-    for (final ref in videoRefs) {
-      if (ref.contains(':')) {
-        addressableIds.add(ref);
-      } else {
-        eventIds.add(ref);
-      }
-    }
-
     final refToVideo = <String, VideoEvent>{};
     List<VideoEvent> inListOrder() {
       final byVideoKey = <String, VideoEvent>{};
@@ -1050,28 +1045,44 @@ class VideosRepository {
       return byVideoKey.values.toList();
     }
 
-    final fromApi = relayOnly
-        ? (videos: const <String, VideoEvent>{}, answeredRefs: const <String>{})
-        : await _listVideosFromApi(
-            eventIds,
-            addressableIds,
-            includeFeedShape: includeFeedShape,
-          );
-    refToVideo.addAll(fromApi.videos);
+    final refs = {
+      for (final ref in videoRefs)
+        if (_hex64.hasMatch(ref)) ref.toLowerCase() else ref,
+    }.toList();
+    final answered = <String>{};
+    if (!relayOnly && (_funnelcakeApiClient?.isAvailable ?? false)) {
+      // A full page can carry over a megabyte of video and provenance data.
+      // Split only when at least a second screenful remains.
+      const firstPageSize = 8;
+      final split = prioritizeFirstPage && refs.length >= 2 * firstPageSize;
+      final pages = split
+          ? [refs.sublist(0, firstPageSize), refs.sublist(firstPageSize)]
+          : [refs];
+      for (final page in pages) {
+        final fromApi = await _listVideosFromApi(
+          page,
+          includeFeedShape: includeFeedShape,
+        );
+        refToVideo.addAll(fromApi.videos);
+        answered.addAll(fromApi.answeredRefs);
+        if (split && identical(page, pages.first) && refToVideo.isNotEmpty) {
+          yield inListOrder();
+        }
+      }
+    }
     final unanswered = [
-      for (final id in eventIds)
-        if (!fromApi.answeredRefs.contains(id.toLowerCase()))
-          if (_hex64.hasMatch(id)) id.toLowerCase() else id,
+      for (final ref in refs)
+        if (!ref.contains(':') && !answered.contains(ref)) ref,
     ];
     final missingAddresses = [
-      for (final ref in addressableIds)
-        if (!fromApi.answeredRefs.contains(ref)) ref,
+      for (final ref in refs)
+        if (ref.contains(':') && !answered.contains(ref)) ref,
     ];
     if (unanswered.isEmpty && missingAddresses.isEmpty) {
       yield inListOrder();
       return;
     }
-    if (fromApi.videos.isNotEmpty) yield inListOrder();
+    if (refToVideo.isNotEmpty) yield inListOrder();
 
     final results = await Future.wait([
       if (unanswered.isEmpty)
@@ -1112,24 +1123,13 @@ class VideosRepository {
   /// an old event ID need not be the current revision at its coordinate.
   Future<({Map<String, VideoEvent> videos, Set<String> answeredRefs})>
   _listVideosFromApi(
-    List<String> eventIds,
-    List<String> addressableIds, {
+    List<String> refs, {
     required bool includeFeedShape,
   }) async {
-    final api = _funnelcakeApiClient;
-    final ids = <String>{
-      for (final id in eventIds)
-        if (_hex64.hasMatch(id)) id.toLowerCase(),
-    }.toList();
-    if (api == null || !api.isAvailable) {
-      return (
-        videos: const <String, VideoEvent>{},
-        answeredRefs: const <String>{},
-      );
-    }
-
+    final api = _funnelcakeApiClient!;
+    final ids = refs.where(_hex64.hasMatch).toList();
     const perRequest = FunnelcakeApiClient.maxVideosPerBulkRequest;
-    final addresses = _videoAddresses(addressableIds)
+    final addresses = _videoAddresses(refs)
         .where(
           (a) =>
               _hex64.hasMatch(a.pubkey) &&

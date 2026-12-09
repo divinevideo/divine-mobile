@@ -6036,6 +6036,41 @@ void main() {
 
         group('watchVideosForList', () {
           test(
+            'shows eight videos before the rest of a public list arrives',
+            () async {
+              final api = availableApi();
+              final rows = [for (var i = 0; i < 55; i++) statsFor(i)];
+              final rest = Completer<List<VideoStats>>();
+              final requests = <int>[];
+              when(() => api.getVideosByCoordinates(any())).thenAnswer((
+                call,
+              ) async {
+                final addresses = call.positionalArguments.single as List<AId>;
+                requests.add(addresses.length);
+                if (requests.length == 1)
+                  return rows.take(addresses.length).toList();
+                return rest.future;
+              });
+              final pages = StreamIterator(
+                repositoryWith(api).watchVideosForList([
+                  for (final r in rows) '${r.kind}:${r.pubkey}:${r.dTag}',
+                ]),
+              );
+              addTearDown(pages.cancel);
+              expect(await pages.moveNext(), isTrue);
+              expect(
+                pages.current.map((v) => v.id),
+                rows.take(8).map((r) => r.id),
+              );
+              rest.complete(rows.skip(8).toList());
+              expect(await pages.moveNext(), isTrue);
+              expect(pages.current.map((v) => v.id), rows.map((r) => r.id));
+              expect(await pages.moveNext(), isFalse);
+              expect(requests, [8, 47]);
+            },
+          );
+
+          test(
             'replaces an older event ID with the resolved revision',
             () async {
               final api = availableApi();
