@@ -31,6 +31,7 @@ export 'profile_stats_dao.dart';
 export 'removed_conversations_dao.dart';
 export 'removed_message_ids_dao.dart';
 export 'saved_caption_styles_dao.dart';
+export 'saved_effect_styles_dao.dart';
 export 'saved_title_styles_dao.dart';
 export 'scheduled_posts_dao.dart';
 export 'seen_videos_dao.dart';

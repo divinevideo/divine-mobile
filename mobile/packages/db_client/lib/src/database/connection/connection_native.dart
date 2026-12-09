@@ -307,6 +307,7 @@ const salvageableLocalOnlyTables = <String>[
   'clip_categories',
   'saved_caption_styles',
   'saved_title_styles',
+  'saved_effect_styles',
   'scheduled_posts',
   'pending_uploads',
   'pending_actions',

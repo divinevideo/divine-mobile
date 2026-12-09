@@ -10990,6 +10990,30 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu stili zaten kullanan metinler görünümünü korur.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Kaydedilmiş efekt stilleri';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Bu videonun efektlerini kaydet';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Bir stil uygulamak bu videonun efektlerinin yerini alır. Geri al ile onları geri getirebilirsin.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Önce bu videoya bir efekt ekle, sonra görünümü buraya kaydet.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Henüz kaydedilmiş bir şey yok. Efekt karışımını buraya kaydet ve sonraki videona tek dokunuşla aynı görünümü ver.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Bu stili zaten kullanan videolar efektlerini korur.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Klasik';
 
   @override

@@ -540,8 +540,91 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 42', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 42);
+    test('current schema version is 43', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 43);
+    });
+
+    test('v43 adds saved_effect_styles with its owner index and keeps the '
+        'other saved styles', () async {
+      final schema = await verifier.schemaAt(42);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute(
+        'INSERT INTO saved_title_styles (id, name, style, order_index, '
+        "created_at, owner_pubkey) VALUES ('kept-across-v43', 'Intro', '{}', "
+        "0, 1700000000, 'a')",
+      );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 43);
+
+      final titles = await db.savedTitleStylesDao.getStyles();
+      expect([for (final row in titles) row.id], ['kept-across-v43']);
+      await db.savedEffectStylesDao.upsertStyle(
+        id: 'e1',
+        name: 'Series look',
+        style: '{}',
+        createdAt: DateTime.utc(2026, 12),
+        ownerPubkey: 'a',
+      );
+      final effects = await db.savedEffectStylesDao.getStyles(
+        ownerPubkey: 'a',
+      );
+      expect([for (final row in effects) row.name], ['Series look']);
+      // The upgrade step creates the owner index by hand; a fresh install
+      // gets it from `createAll`. Both must agree.
+      final indexes = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'index' "
+            "AND tbl_name = 'saved_effect_styles'",
+          )
+          .get();
+      expect(
+        [for (final row in indexes) row.data['name']],
+        contains('idx_saved_effect_style_owner_pubkey'),
+      );
+    });
+
+    test(
+      'v43 keeps the DM tables of a healthy v42 database in place',
+      () async {
+        final schema = await verifier.schemaAt(42);
+        await addNormalizationIndexes(schema.rawDatabase.execute);
+        final before = {
+          for (final row in schema.rawDatabase.select(_dmTableRootPages))
+            row['name'] as String: row['rootpage'] as int,
+        };
+        final db = AppDatabase(schema.newConnection());
+        addTearDown(db.close);
+
+        await verifier.migrateAndValidate(db, 43);
+
+        final after = {
+          for (final row in await db.customSelect(_dmTableRootPages).get())
+            row.read<String>('name'): row.read<int>('rootpage'),
+        };
+        expect(after, equals(before));
+      },
+    );
+
+    // A v42 database repaired itself on every open, which an upgrade skips;
+    // the v43 step must still bring back a push-ticket table it lost.
+    test('v43 restores a push-ticket table a v42 database lost', () async {
+      final schema = await verifier.schemaAt(42);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE dm_push_ticket_revocations');
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 43);
+
+      final tables = await db
+          .customSelect(
+            "SELECT name FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'dm_push_ticket_revocations'",
+          )
+          .get();
+      expect(tables, hasLength(1));
     });
 
     test('v42 backfills push tickets from the tags of stored 1:1 '

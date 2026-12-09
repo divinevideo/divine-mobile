@@ -122,6 +122,7 @@ const _v34Columns = <(String, String)>[
     VanishedProfiles,
     SavedCaptionStyles,
     SavedTitleStyles,
+    SavedEffectStyles,
     ScheduledPosts,
     ConcordStoreEntries,
     SoundRequestStates,
@@ -169,6 +170,7 @@ const _v34Columns = <(String, String)>[
     VanishedProfilesDao,
     SavedCaptionStylesDao,
     SavedTitleStylesDao,
+    SavedEffectStylesDao,
     ScheduledPostsDao,
     ConcordStoreDao,
     SoundRequestStateDao,
@@ -186,7 +188,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 42;
+  int get schemaVersion => 43;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -482,6 +484,25 @@ class AppDatabase extends _$AppDatabase {
         }
         await _backfillPushTicketsBestEffort();
       }
+      if (from == 42 && to >= 43) {
+        // A v42 database ran this recovery on every open, including the
+        // development shapes of the push-ticket tables. Upgrades skip
+        // beforeOpen, so the step after v42 runs it instead.
+        if (await _needsSchemaRepair(
+          expectedVersion: from,
+          useV36CacheIndexes: true,
+        )) {
+          await _repairDamagedSchema(to);
+        } else {
+          await _ensureDmPushTickets(m);
+        }
+      }
+      if (from < 43 && to >= 43) {
+        await m.createTable(savedEffectStyles);
+        // `createTable` does not emit `@TableIndex.sql` indexes; see the
+        // `from < 13` step above.
+        await _createSavedEffectStyleIndexes();
+      }
     },
     beforeOpen: (details) async {
       // Salvage may preserve only one of these local-only tables. A missing
@@ -508,7 +529,7 @@ class AppDatabase extends _$AppDatabase {
           useV36CacheIndexes: details.versionNow >= 36,
         )) {
           await _repairDamagedSchema(details.versionNow);
-        } else if (details.versionNow == 42) {
+        } else if (details.versionNow >= 42) {
           await _ensureDmPushTickets(createMigrator());
         }
       }
@@ -1164,6 +1185,15 @@ class AppDatabase extends _$AppDatabase {
     await customStatement(
       'CREATE INDEX IF NOT EXISTS idx_saved_title_style_owner_pubkey '
       'ON saved_title_styles (owner_pubkey)',
+    );
+  }
+
+  /// Creates the `saved_effect_styles` indexes (#11695), for the same reason
+  /// as [_createSavedCaptionStyleIndexes].
+  Future<void> _createSavedEffectStyleIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey '
+      'ON saved_effect_styles (owner_pubkey)',
     );
   }
 

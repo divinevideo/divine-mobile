@@ -2308,6 +2308,53 @@ class SavedTitleStyles extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// Combinations of video effects the user saved from the video editor's
+/// effects editor (#11695), so a signature look, several effects with their
+/// intensity, settings and on-beat choice, can be applied to later videos
+/// with one tap.
+///
+/// The third saved-style table beside [SavedCaptionStyles] and
+/// [SavedTitleStyles], with the same shape: the effects are a JSON blob
+/// (`EffectStyle.toJson`), so a new effect or setting is an app-level change
+/// rather than a migration.
+///
+/// Unbounded on purpose: every row is one the user saved by hand and can
+/// delete in the picker, so the table only grows as fast as someone names
+/// styles. It is cleared with the account's other styles on destructive
+/// sign-out.
+@TableIndex.sql(
+  'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey '
+  'ON saved_effect_styles (owner_pubkey)',
+)
+@DataClassName('SavedEffectStyleRow')
+class SavedEffectStyles extends Table {
+  @override
+  String get tableName => 'saved_effect_styles';
+
+  /// Unique style identifier.
+  TextColumn get id => text()();
+
+  /// User-entered display name. Not localized — it is the user's own text.
+  TextColumn get name => text()();
+
+  /// JSON-serialized `EffectStyle` payload.
+  TextColumn get style => text()();
+
+  /// Position of this style in the picker (0-based).
+  IntColumn get orderIndex =>
+      integer().withDefault(const Constant(0)).named('order_index')();
+
+  /// When the style was saved.
+  DateTimeColumn get createdAt => dateTime().named('created_at')();
+
+  /// Hex public key of the account that owns this style.
+  /// NULL for styles saved before an account was known.
+  TextColumn get ownerPubkey => text().nullable().named('owner_pubkey')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Outbox of posts scheduled for a future publish time (#3538).
 ///
 /// One row per pre-signed kind-34236 event. The event is signed on the device

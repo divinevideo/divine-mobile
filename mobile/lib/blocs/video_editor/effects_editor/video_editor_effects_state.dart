@@ -252,6 +252,11 @@ class VideoEditorEffectsState extends Equatable {
   /// before the editor said, when a new one has no day.
   final DateStampDefaults? dateStamp;
 
+  /// The committed effects as a style to save, to put on another video; see
+  /// [EffectStyle.of].
+  EffectStyle get appliedStyle =>
+      EffectStyle.of(applied, videoEnd: timelineEnd, dateStamp: dateStamp);
+
   /// The settings a picked effect of [type] stores next to its intensity:
   /// the user's for the picked type, and otherwise what a new one starts at
   /// (see [effectSettingStartsOf]).

@@ -11070,6 +11070,30 @@ class AppLocalizationsUr extends AppLocalizations {
       'جو ٹیکسٹ پہلے سے یہ اسٹائل استعمال کر رہا ہے اس کا لُک برقرار رہے گا۔';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'محفوظ ایفیکٹ اسٹائلز';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'اس ویڈیو کے ایفیکٹس محفوظ کریں';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'اسٹائل لگانے سے اس ویڈیو کے ایفیکٹس بدل جاتے ہیں۔ واپس کریں سے آپ انہیں دوبارہ لا سکتے ہیں۔';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'پہلے اس ویڈیو میں کوئی ایفیکٹ شامل کریں، پھر یہاں اس کا لُک محفوظ کریں۔';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'ابھی تک کچھ محفوظ نہیں۔ اپنے ایفیکٹس کا مکس یہاں محفوظ کریں اور اگلی ویڈیو کو ایک ٹیپ میں وہی لُک دیں۔';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'جو ویڈیوز پہلے سے یہ اسٹائل استعمال کر رہی ہیں ان کے ایفیکٹس برقرار رہیں گے۔';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'کلاسک';
 
   @override

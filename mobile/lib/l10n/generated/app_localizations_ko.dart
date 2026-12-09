@@ -10597,6 +10597,28 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 스타일을 이미 쓰고 있는 텍스트는 그대로 유지돼요.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel => '저장된 효과 스타일';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => '이 영상의 효과 저장';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      '스타일을 적용하면 이 영상의 효과가 바뀌어요. 실행 취소로 되돌릴 수 있어요.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      '먼저 이 영상에 효과를 추가한 다음 여기에 저장해 보세요.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      '아직 저장된 스타일이 없어요. 효과 조합을 여기에 저장하면 다음 영상에도 한 번의 탭으로 같은 모습을 줄 수 있어요.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      '이 스타일을 이미 쓰고 있는 영상의 효과는 그대로 유지돼요.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => '클래식';
 
   @override

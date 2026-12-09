@@ -10836,6 +10836,28 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን ስታይል አስቀድሞ የሚጠቀም ጽሑፍ መልኩን ይይዛል።';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel => 'የተቀመጡ የተፅዕኖ ስታይሎች';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'የዚህን ቪዲዮ ተፅዕኖዎች ያስቀምጡ';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'ስታይል መተግበር የዚህን ቪዲዮ ተፅዕኖዎች ይተካል። በመቀልበስ መመለስ ይችላሉ።';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'መጀመሪያ ለዚህ ቪዲዮ ተፅዕኖ ያክሉ፣ ከዚያ መልኩን እዚህ ያስቀምጡ።';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'እስካሁን ምንም አልተቀመጠም። የተፅዕኖዎችዎን ቅንብር እዚህ ያስቀምጡ እና ለሚቀጥለው ቪዲዮዎ በአንድ መንካት ያንኑ መልክ ይስጡ።';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'ይህን ስታይል አስቀድመው የሚጠቀሙ ቪዲዮዎች ተፅዕኖዎቻቸውን ይይዛሉ።';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'ክላሲክ';
 
   @override
