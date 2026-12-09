@@ -17287,14 +17287,16 @@ class DmRepository {
 
   DmMessage _messageFromRow(DirectMessageRow row) {
     final tags = _parseTagsJson(row.tagsJson);
+    final fileType = row.fileType;
     final DmFileMetadata? fileMetadata;
     if (row.messageKind != EventKind.fileMessage) {
       fileMetadata = null;
-    } else if (row.fileType != null &&
+    } else if (fileType != null &&
+        fileType.isNotEmpty &&
         row.decryptionKey != null &&
         row.decryptionNonce != null) {
       fileMetadata = DmFileMetadata(
-        fileType: row.fileType!,
+        fileType: fileType,
         encryptionAlgorithm: row.encryptionAlgorithm ?? 'aes-gcm',
         decryptionKey: row.decryptionKey!,
         decryptionNonce: row.decryptionNonce!,
@@ -17306,8 +17308,8 @@ class DmRepository {
         thumbnailUrl: row.thumbnailUrl,
       );
     } else {
-      // Stored before another app's tags were understood: its file columns
-      // are empty, and its tags still say what the file is.
+      // Older rows can have missing file columns or an empty file-type.
+      // Recover the file details from the original tags in either case.
       fileMetadata = _fileMetadataFromTags(tags);
     }
 

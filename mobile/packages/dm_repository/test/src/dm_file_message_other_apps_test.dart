@@ -462,6 +462,39 @@ void main() {
         expect(messages.single.fileMetadata?.isAudio, isTrue);
         expect(messages.single.fileMetadata?.fileHash, isNull);
       });
+
+      test(
+        'reads m for a stored kind-15 message with an empty file type',
+        () async {
+          final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
+          await DirectMessagesDao(db).insertMessage(
+            id: _id('7'),
+            conversationId: _Inbox.conversationId,
+            senderPubkey: _peer,
+            content: _fileUrl,
+            createdAt: _createdAt,
+            giftWrapId: _id('e'),
+            messageKind: EventKind.fileMessage,
+            ownerPubkey: _owner,
+            fileType: '',
+            encryptionAlgorithm: 'aes-gcm',
+            decryptionKey: _key,
+            decryptionNonce: _nonce12,
+            fileHash: _cipherHash,
+            tagsJson: jsonEncode([
+              ['p', _owner],
+              ..._nospeakTags(fileType: ''),
+              ['m', 'audio/webm'],
+            ]),
+          );
+
+          final messages = await inbox.repository.getMessages(
+            _Inbox.conversationId,
+          );
+
+          expect(messages.single.fileMetadata?.fileType, equals('audio/webm'));
+        },
+      );
     });
   });
 }
