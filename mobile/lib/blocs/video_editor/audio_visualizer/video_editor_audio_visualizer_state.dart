@@ -95,8 +95,17 @@ class VideoEditorAudioVisualizerState extends Equatable {
       VideoEditorAudioLevelStatus.ready || VideoEditorAudioLevelStatus.noSound,
       final energies?,
     ) =>
-      EffectSoundLevels.of(energies),
+      EffectSoundLevels.of(energies, loudestWithin: loudestWithin),
     _ => null,
+  };
+
+  /// How many of the first rows of [energies] the levels drawn from them are
+  /// measured against: those before where the export stops, so the preview
+  /// draws them as loud as the export does; `null` before the editor said
+  /// what plays. See [audioVisualizerLevels].
+  int? get loudestWithin => switch (input) {
+    final input? => audioBandRowsUntil(input.exportEnd),
+    null => null,
   };
 
   VideoEditorAudioVisualizerState copyWith({

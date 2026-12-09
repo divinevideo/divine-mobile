@@ -70,6 +70,11 @@ void main() {
 
       expect(length, greaterThan(VideoEditorConstants.maxDuration));
       expect(cubit.state.input?.videoEnd, length);
+      // Levels are measured against the rows the export reads.
+      expect(
+        cubit.state.loudestWithin,
+        audioBandRowsUntil(VideoEditorConstants.maxDuration),
+      );
       await cubit.close();
     });
 

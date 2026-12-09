@@ -4,7 +4,6 @@
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 
 /// The part of the video's sound an effect's strength follows (#11693): the
@@ -65,24 +64,27 @@ int _firstBandFrom(double hertz) {
 /// How loud each [EffectSoundBand] of a video's sound is over the exported
 /// video, read from its band [energies] (see `bandEnergies`): one level a
 /// row, [audioBandFrameRate] rows a second, from 0 (silent) to 1 (the loudest
-/// moment of that band before [VideoEditorConstants.maxDuration], where the
-/// export stops). The preview reads the sound past it, and measuring against
-/// the same moment keeps its levels before it the export's. See
-/// [audioLoudnessLevels].
+/// moment of that band within its first [loudestWithin] rows, or all of
+/// them). See [audioLoudnessLevels].
 class EffectSoundLevels {
-  EffectSoundLevels._(this.energies);
+  EffectSoundLevels._(this.energies, this.loudestWithin);
 
   /// The levels of [energies], kept for as long as the list lives, so every
-  /// preview frame and every effect reads the levels of one band once.
-  factory EffectSoundLevels.of(Float32List energies) =>
-      _kept[energies] ??= EffectSoundLevels._(energies);
+  /// preview frame and every effect reads the levels of one band once. The
+  /// first call for a list decides its [loudestWithin].
+  factory EffectSoundLevels.of(Float32List energies, {int? loudestWithin}) =>
+      _kept[energies] ??= EffectSoundLevels._(energies, loudestWithin);
 
   static final _kept = Expando<EffectSoundLevels>();
 
   /// [EffectSoundLevels.of] [energies], or `null` without any, as before the
   /// sound has been read.
-  static EffectSoundLevels? maybeOf(Float32List? energies) =>
-      energies == null ? null : EffectSoundLevels.of(energies);
+  static EffectSoundLevels? maybeOf(
+    Float32List? energies, {
+    int? loudestWithin,
+  }) => energies == null
+      ? null
+      : EffectSoundLevels.of(energies, loudestWithin: loudestWithin);
 
   /// How far apart two levels lie on the exported video.
   static const step = Duration(
@@ -92,6 +94,12 @@ class EffectSoundLevels {
   /// The band energies of everything that plays, on the exported video.
   final Float32List energies;
 
+  /// How many of the first rows of [energies] the loudest moment is looked
+  /// for in, or `null` for all of them. The editor's preview reads the sound
+  /// past where the export stops and passes the rows before it, so its levels
+  /// there are the export's.
+  final int? loudestWithin;
+
   final _levels = <EffectSoundBand, Float32List>{};
 
   /// The levels of [band], row after row.
@@ -100,7 +108,7 @@ class EffectSoundLevels {
         energies,
         fromBand: band.firstBand,
         toBand: band.endBand,
-        loudestWithin: audioBandRowsUntil(VideoEditorConstants.maxDuration),
+        loudestWithin: loudestWithin,
       );
 
   /// How loud [band] is at [time] on the exported video, from 0 to 1, on a

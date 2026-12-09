@@ -110,7 +110,12 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
   }
 
   LayerAudioVisualizer _visualizerFor(AudioVisualizerLayerData data) =>
-      data.visualizerFor(_energies);
+      data.visualizerFor(
+        _energies,
+        loudestWithin: _videoEnergies == null
+            ? null
+            : widget.soundLevels?.state.loudestWithin,
+      );
 
   /// Runs the loop, or holds the loudest moment with reduced motion.
   void _syncMotion() {

@@ -78,15 +78,27 @@ void main() {
       );
     });
 
-    test("are the export's before where it stops, also when the preview reads "
-        'louder sound past it', () {
+    test("are the export's before where it stops when told how many rows "
+        'that is, and measured against all of them otherwise', () {
       final exported = audioBandRowsUntil(VideoEditorConstants.maxDuration);
       final quiet = [for (var row = 0; row < exported; row++) 0.1];
-      final previewed = EffectSoundLevels.of(bass([...quiet, 1, 1, 1]));
+      final exportLevels = EffectSoundLevels.of(
+        bass(quiet),
+      ).levelsOf(EffectSoundBand.bass);
+
+      final previewed = EffectSoundLevels.of(
+        bass([...quiet, 1, 1, 1]),
+        loudestWithin: exported,
+      );
+      final whole = EffectSoundLevels.of(bass([...quiet, 1, 1, 1]));
 
       expect(
         previewed.levelsOf(EffectSoundBand.bass).sublist(0, exported),
-        EffectSoundLevels.of(bass(quiet)).levelsOf(EffectSoundBand.bass),
+        exportLevels,
+      );
+      expect(
+        whole.levelsOf(EffectSoundBand.bass).sublist(0, exported),
+        isNot(exportLevels),
       );
     });
 

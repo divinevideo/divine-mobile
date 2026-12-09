@@ -65,18 +65,20 @@ void main() {
   });
 
   group('soundCreditLevels', () {
-    test("matches the export's before where it stops, also when the preview "
-        'reads louder sound past it', () {
-      final exported =
-          audioBandRowsUntil(VideoEditorConstants.maxDuration) * audioBandCount;
+    test("matches the export's before where it stops when told how many "
+        'rows that is, and measures all of them otherwise', () {
+      final rows = audioBandRowsUntil(VideoEditorConstants.maxDuration);
+      final exported = rows * audioBandCount;
       final previewed = Float32List(exported * 2)
         ..fillRange(0, exported, 0.01)
         ..fillRange(exported, exported * 2, 1);
-
-      final levels = soundCreditLevels(previewed);
       final exportLevels = soundCreditLevels(previewed.sublist(0, exported));
 
+      final levels = soundCreditLevels(previewed, loudestWithin: rows);
+      final whole = soundCreditLevels(previewed);
+
       expect(levels.sublist(0, exportLevels.length), exportLevels);
+      expect(whole.sublist(0, exportLevels.length), isNot(exportLevels));
     });
   });
 
