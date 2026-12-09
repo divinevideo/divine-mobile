@@ -10,16 +10,18 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_content_warning_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show EditorVideo, VideoEffect;
+    show ClipTransition, ClipTransitionType, EditorVideo, VideoEffect;
 
 import '../../helpers/go_router.dart';
 
@@ -43,9 +45,11 @@ void main() {
     Widget buildWidget({
       VideoEditorProviderState? state,
       _MockVideoEditorNotifier? notifier,
+      List<DivineVideoClip> clips = const [],
     }) {
       return ProviderScope(
         overrides: [
+          clipManagerProvider.overrideWith(() => _ClipManagerNotifier(clips)),
           videoEditorProvider.overrideWith(
             () =>
                 notifier ??
@@ -410,6 +414,57 @@ void main() {
       });
     });
 
+    group('with a flash transition', () {
+      final clips = [
+        for (final id in ['a', 'b'])
+          DivineVideoClip(
+            id: id,
+            video: EditorVideo.file(File('/tmp/$id.mp4')),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+            transition: id == 'a'
+                ? const ClipTransition(type: ClipTransitionType.flash)
+                : null,
+          ),
+      ];
+
+      testWidgets('shows flashing lights as the value', (tester) async {
+        await tester.pumpWidget(buildWidget(clips: clips));
+
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is EditableText &&
+                w.controller.text == l10n.contentLabelFlashingLights,
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('locks flashing lights on until the render is measured', (
+        tester,
+      ) async {
+        addTearDown(tester.view.reset);
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1;
+
+        await tester.pumpWidget(buildWidget(clips: clips));
+        await tester.tap(
+          find.bySemanticsLabel(
+            l10n.videoMetadataSelectContentWarningsSemanticLabel,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoMetadataContentWarningRequiredByEffect),
+          findsOneWidget,
+        );
+      });
+    });
+
     group('with a render the flash check flagged', () {
       final state = VideoEditorProviderState(
         finalRenderedClip: DivineVideoClip(
@@ -524,4 +579,13 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   void setContentWarnings(Set<ContentLabel> labels) {
     state = state.copyWith(contentWarnings: Set.of(labels));
   }
+}
+
+class _ClipManagerNotifier extends ClipManagerNotifier {
+  _ClipManagerNotifier(this._clips);
+
+  final List<DivineVideoClip> _clips;
+
+  @override
+  ClipManagerState build() => ClipManagerState(clips: _clips);
 }

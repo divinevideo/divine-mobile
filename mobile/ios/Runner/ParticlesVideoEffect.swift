@@ -653,8 +653,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
 /// or late by ``burstTime(_:speed:)``, never closer than 0.38 s to the launch
 /// before: no more than three bursts a second, at any speed. A burst's own
 /// time runs `speed` times as fast as real time. On the beat, rockets go up on
-/// each beat, which the Dart editor keeps a third of a second apart, and a
-/// burst's own time runs at least as fast as real time.
+/// each beat, and a burst's own time runs at least as fast as real time.
 ///
 /// Each launch sends up ``rockets(_:intensity:)`` rockets together, more the
 /// higher the intensity, one to three: they burst at the same moment, so a
@@ -662,8 +661,9 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
 /// ``salvoStep`` apart from the launch's, which places and colours them
 /// elsewhere: kept that close, the seeds stay small, as the GPU's sine needs
 /// them to. Where the launches crowd, as on a fast beat, a salvo is cut to its
-/// share of the ``slots``, so every rocket in the air is drawn until it has
-/// faded.
+/// share of the ``slots``; the beats come at least a quarter of a second apart
+/// (the Dart side's `fireworksMinimumBeatGap`), so every rocket in the air is
+/// drawn until it has faded.
 ///
 /// The Android `FireworksShow` follows the same schedule, so the preview and
 /// the export burst alike on Android, iOS and macOS.

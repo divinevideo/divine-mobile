@@ -9590,9 +9590,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'I-toggle ang grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'I-toggle ang ghost frame';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Naka-sync ang mga clip mo sa sound na ito. I-delete mo sila para pumili ng iba.';
 
@@ -9718,6 +9715,23 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Ghost frame';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Off';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Huling shot';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Tingnan kung saan natapos ang huling shot mo, at ituloy mula roon.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Simula ng loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Tingnan ang unang frame ng video mo, at doon tapusin para seamless ang loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';
@@ -10591,14 +10605,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'I-shuffle';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Isang kumikislap na effect lang sa isang pagkakataon. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito, kaya pinalitan namin ang isa pa dito.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Isang kumikislap na effect lang sa isang pagkakataon. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12568,10 +12574,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Wala pang isang segundo mula sa isa pang flash, kaya dissolve ang lalabas dito. Puwedeng makasama ang sobrang pagkislap sa mga taong sensitibo rito.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

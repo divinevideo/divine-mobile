@@ -106,9 +106,10 @@ class EffectStyle extends Equatable {
   /// end. Without both lengths, the windows stay where they were.
   ///
   /// Windows a shorter video pushes together can overlap where the video
-  /// they came from kept them apart, so a flashing effect, or one that reads
-  /// earlier frames, is cut out of the windows of the ones of its kind after
-  /// it (see [withoutExclusiveOverlaps]).
+  /// they came from kept them apart, so an effect that reads earlier frames
+  /// is cut out of the windows of the ones of its kind after it (see
+  /// [withoutExclusiveOverlaps]). Others, flashing effects among them, may
+  /// overlap.
   ///
   /// A date stamp the style forgot the day of (see [EffectStyle.of]) shows
   /// [dateStamp]'s day.
@@ -180,9 +181,9 @@ Duration _min(Duration a, Duration b) => a < b ? a : b;
 Duration _atLeastZero(Duration value) =>
     value.isNegative ? Duration.zero : value;
 
-/// [effects] with no two flashing effects, and no two effects that read
-/// earlier frames, overlapping: each one is cut out of the ones of its kind
-/// after it, in order.
+/// [effects] with no two effects of one [EditorEffectType.exclusiveGroup],
+/// that is no two that read earlier frames, overlapping: each one is cut out
+/// of the ones of its kind after it, in order.
 List<EditorVideoEffect> _withoutAnyExclusiveOverlaps(
   List<EditorVideoEffect> effects, {
   required String Function() createId,

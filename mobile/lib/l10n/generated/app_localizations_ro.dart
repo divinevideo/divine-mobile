@@ -9733,10 +9733,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Activează/dezactivează grila';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Activează/dezactivează cadrul fantomă';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Clipurile tale sunt sincronizate cu acest sunet. Șterge-le ca să alegi altul.';
 
@@ -9866,6 +9862,23 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Cadru fantomă';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Dezactivat';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Ultima filmare';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Vezi unde s-a terminat ultima filmare și continuă exact de acolo.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Începutul buclei';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Vezi primul cadru al videoclipului și termină pe el pentru o buclă fără cusur.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grilă';
@@ -10744,14 +10757,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Amestecă';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un singur efect intermitent odată. Prea multe clipiri pot face rău persoanelor sensibile, așa că l-am înlocuit aici pe celălalt.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un singur efect intermitent odată. Prea multe clipiri pot face rău persoanelor sensibile.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12719,10 +12724,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'La mai puțin de o secundă de alt bliț, așa că aici apare ca disolvare. Prea multe clipiri pot face rău persoanelor sensibile.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editează tranziția';

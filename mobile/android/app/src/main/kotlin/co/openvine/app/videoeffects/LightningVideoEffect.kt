@@ -19,11 +19,10 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * ARGB integer), `strikesUs`, when it strikes, in microseconds after the
  * effect's start, and `bolts`, the shape of each strike's bolt (14 values each,
  * as the Dart `lightningBolt` describes). The Dart side times the strikes, on
- * the beat or at irregular intervals, within three flashes a second together
- * with the video's other flashes, so this draws them as they come. `fadeInUs`,
- * `fadeOutUs` and `durationUs` dim the flashes and bolts towards the ends of
- * the effect's window, at each moment by as far as it has faded; see
- * [EffectFade].
+ * the beat or at irregular intervals, and this draws them as they come.
+ * `fadeInUs`, `fadeOutUs` and `durationUs` dim the flashes and bolts towards
+ * the ends of the effect's window, at each moment by as far as it has faded;
+ * see [EffectFade].
  */
 class LightningVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
 

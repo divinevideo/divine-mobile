@@ -88,6 +88,8 @@ class CommentReactionsBloc
   /// comment is read again once the read and any publish finish.
   final _voteReads = <String, _VoteRead>{};
 
+  final _voteTotalReads = <String>{};
+
   /// Comments with a vote publishing. A set is enough because
   /// [sequentialByKey] runs one vote per comment at a time.
   final _publishingVotes = <String>{};
@@ -215,17 +217,48 @@ class CommentReactionsBloc
       commentIds.add(id);
     }
     if (commentIds.isEmpty) return;
-    emit(state.copyWith(isLoadingVoteCounts: true));
+    _voteTotalReads.addAll(commentIds);
 
     bool canApply(String id) => _voteReads[id] == _VoteRead.current;
 
-    Future<void> loadCounts() async {
-      final counts = await _likesRepository.getVoteCounts(
-        commentIds,
-        addressableIds: event.addressableIdsByCommentId,
-      );
-      if (emit.isDone) return;
+    final seededUpvotes = <String, int>{};
+    final seededDownvotes = <String, int>{};
+    final missingCountIds = <String>[];
+    for (final id in commentIds) {
+      final up = event.initialUpvoteCounts[id];
+      final down = event.initialDownvoteCounts[id];
+      if (up != null && down != null && canApply(id)) {
+        seededUpvotes[id] = up;
+        seededDownvotes[id] = down;
+      } else {
+        missingCountIds.add(id);
+      }
+    }
 
+    emit(
+      state.copyWith(
+        isLoadingVoteCounts: true,
+        isLoadingVoteTotals: true,
+        commentUpvoteCounts: seededUpvotes.isEmpty
+            ? state.commentUpvoteCounts
+            : {...state.commentUpvoteCounts, ...seededUpvotes},
+        commentDownvoteCounts: seededDownvotes.isEmpty
+            ? state.commentDownvoteCounts
+            : {...state.commentDownvoteCounts, ...seededDownvotes},
+      ),
+    );
+
+    void settleTotals(Iterable<String> ids) {
+      _voteTotalReads.removeAll(ids);
+      if (!emit.isDone) {
+        emit(state.copyWith(isLoadingVoteTotals: _voteTotalReads.isNotEmpty));
+      }
+    }
+
+    void applyCounts(
+      ({Map<String, int> upvotes, Map<String, int> downvotes}) counts,
+    ) {
+      if (emit.isDone) return;
       emit(
         state.copyWith(
           commentUpvoteCounts: {
@@ -240,6 +273,40 @@ class CommentReactionsBloc
           },
         ),
       );
+    }
+
+    Future<void> loadCounts() async {
+      if (missingCountIds.isEmpty) return;
+      try {
+        applyCounts(
+          await _likesRepository.getVoteCounts(
+            missingCountIds,
+            addressableIds: {
+              for (final id in missingCountIds)
+                id: ?event.addressableIdsByCommentId[id],
+            },
+          ),
+        );
+      } finally {
+        settleTotals(missingCountIds);
+      }
+    }
+
+    Future<void> loadCorrections() async {
+      if (seededUpvotes.isEmpty) return;
+      try {
+        applyCounts(
+          await _likesRepository.getVoteCountCorrections(
+            seededUpvotes.keys.toList(),
+            addressableIds: {
+              for (final id in seededUpvotes.keys)
+                id: ?event.addressableIdsByCommentId[id],
+            },
+          ),
+        );
+      } finally {
+        settleTotals(seededUpvotes.keys);
+      }
     }
 
     Future<void> loadViewerVotes() async {
@@ -262,8 +329,35 @@ class CommentReactionsBloc
           .where(canApply)
           .toSet()
           .difference(votes.unknownIds);
+
+      // Reconcile edge-cached or offline-queued viewer votes against REST
+      // totals so a viewer's active vote never renders beside a 0 total.
+      var reconciledUpvotes = state.commentUpvoteCounts;
+      var reconciledDownvotes = state.commentDownvoteCounts;
+      if (seededUpvotes.isNotEmpty) {
+        Map<String, int>? nextUp;
+        Map<String, int>? nextDown;
+        for (final id in seededUpvotes.keys) {
+          if (!refreshed.contains(id)) continue;
+          if (votes.upvotedIds.contains(id) &&
+              (reconciledUpvotes[id] ?? 0) < 1) {
+            nextUp ??= Map<String, int>.from(reconciledUpvotes);
+            nextUp[id] = 1;
+          }
+          if (votes.downvotedIds.contains(id) &&
+              (reconciledDownvotes[id] ?? 0) < 1) {
+            nextDown ??= Map<String, int>.from(reconciledDownvotes);
+            nextDown[id] = 1;
+          }
+        }
+        if (nextUp != null) reconciledUpvotes = nextUp;
+        if (nextDown != null) reconciledDownvotes = nextDown;
+      }
+
       emit(
         state.copyWith(
+          commentUpvoteCounts: reconciledUpvotes,
+          commentDownvoteCounts: reconciledDownvotes,
           upvotedCommentIds: {
             ...state.upvotedCommentIds.difference(refreshed),
             ...votes.upvotedIds.where(refreshed.contains),
@@ -297,6 +391,7 @@ class CommentReactionsBloc
     try {
       await Future.wait([
         reportingFailure(loadCounts, 'Error fetching comment vote counts'),
+        reportingFailure(loadCorrections, 'Error correcting REST vote counts'),
         reportingFailure(loadViewerVotes, 'Error fetching viewer votes'),
       ]);
     } finally {

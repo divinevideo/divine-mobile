@@ -9523,9 +9523,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Växla rutnät';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Växla spökram';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Dina klipp är synkade till det här ljudet. Radera dem för att välja ett annat.';
 
@@ -9652,6 +9649,23 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Spökram';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Av';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Senaste tagning';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Se var din senaste tagning slutade och fortsätt precis där.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Loopens början';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Se videons första bildruta och sluta på den för en sömlös loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Rutnät';
@@ -10522,14 +10536,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Blanda';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'En blinkande effekt i taget. För mycket blinkande kan skada känsliga personer, så vi har ersatt den andra här.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'En blinkande effekt i taget. För mycket blinkande kan skada känsliga personer.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12483,10 +12489,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Mindre än en sekund från en annan blixt, så här blir det en övertoning. För mycket blinkande kan skada känsliga personer.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Redigera övergång';

@@ -57,6 +57,12 @@ final class NewCommentsBatchReceived extends CommentsListEvent {
   final List<Comment> comments;
 }
 
+/// The view exposed nonempty rows after the initial loading/ranking gate.
+/// Keeps later backfill from reopening that gate; does not freeze Top order.
+final class CommentsRowsDisplayed extends CommentsListEvent {
+  const CommentsRowsDisplayed();
+}
+
 /// The relay backfill reached EOSE; subsequent events are live.
 ///
 /// Fires again each time the subscription is replayed, after a reconnect or

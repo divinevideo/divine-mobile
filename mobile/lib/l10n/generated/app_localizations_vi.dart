@@ -9475,9 +9475,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Bật/tắt lưới';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Bật/tắt khung ma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Các clip của bạn đã được đồng bộ với âm thanh này. Hãy xóa chúng để chọn âm thanh khác.';
 
@@ -9602,6 +9599,23 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Khung ma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Tắt';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Cảnh quay cuối';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Xem cảnh quay cuối kết thúc ở đâu và quay tiếp ngay từ đó.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Điểm bắt đầu loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Xem khung hình đầu tiên của video và kết thúc ở đó để loop liền mạch.';
 
   @override
   String get videoRecorderRailGridLabel => 'Lưới';
@@ -10473,14 +10487,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Xáo trộn';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm, nên chúng mình đã thay hiệu ứng kia ở đây.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12425,10 +12431,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Khối lập phương';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Cách một lần lóe sáng khác chưa đến một giây, nên ở đây sẽ phát dạng hòa tan. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sửa chuyển cảnh';

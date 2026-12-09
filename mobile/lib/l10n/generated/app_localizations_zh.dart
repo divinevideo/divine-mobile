@@ -8967,9 +8967,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderToggleGridLabel => '切换网格';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => '切换洋葱皮';
-
-  @override
   String get videoRecorderSoundLockedHint => '你的片段已与这个声音同步。删除片段即可选择其他声音。';
 
   @override
@@ -9089,6 +9086,23 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => '洋葱皮';
+
+  @override
+  String get videoRecorderGhostFrameOff => '关闭';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '上一个镜头';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '查看上一个镜头结束的位置，从那里接着拍。';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => '循环起点';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '查看视频的第一帧，在这一帧结束，循环就能无缝衔接。';
 
   @override
   String get videoRecorderRailGridLabel => '网格';
@@ -9940,14 +9954,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => '随机排列';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人，所以我们在这里替换了另一个。';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人。';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -11784,10 +11790,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '立方体';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '与另一个闪光相隔不到一秒，所以这里会以叠化播放。闪烁太多可能会伤害对闪光敏感的人。';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '编辑转场';

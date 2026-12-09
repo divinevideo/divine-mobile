@@ -14,8 +14,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/series_shelf/series_shelf_cubit.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/features/people_lists/view/create_people_list_page.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -119,7 +117,6 @@ void main() {
     Widget buildSubject({
       ThemeData? theme,
       Override? hydrationOverride,
-      bool largeScreenLayout = false,
       SeriesShelfCubit? seriesShelf,
     }) => testProviderScope(
       additionalOverrides: [
@@ -128,9 +125,6 @@ void main() {
             myListsWithThumbnailsProvider.overrideWith(
               (ref) async => mockListService.myLists,
             ),
-        isFeatureEnabledProvider(
-          FeatureFlag.largeScreenLayout,
-        ).overrideWithValue(largeScreenLayout),
       ],
       child: BlocProvider<PeopleListsBloc>.value(
         value: peopleBloc,
@@ -269,7 +263,7 @@ void main() {
         when(() => peopleBloc.state).thenReturn(
           readyPeople([_peopleList('mid', createdAt: DateTime(2026, 2))]),
         );
-        await tester.pumpWidget(buildSubject(largeScreenLayout: true));
+        await tester.pumpWidget(buildSubject());
         await tester.pumpAndSettle();
 
         // 968 pt between the padding crosses two breakpoints: 4 columns.

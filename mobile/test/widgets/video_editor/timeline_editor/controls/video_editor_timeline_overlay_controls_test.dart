@@ -3642,26 +3642,22 @@ void main() {
           expect(duplicated.map((e) => e.onBeat), [isTrue, isTrue]);
         });
 
-        testWidgets('duplicate leaves a flashing effect alone and says why', (
+        testWidgets('duplicate leaves a Time effect alone and says why', (
           tester,
         ) async {
-          const strobe = EditorVideoEffect(
-            id: 'strobe-1',
-            effect: pve.VideoEffect.strobe(),
+          final echo = EditorVideoEffect.of(
+            id: 'echo-1',
+            type: EditorEffectType.echo,
+            intensity: 0.5,
           );
           when(() => mockStateManager.activeMeta).thenReturn({
-            VideoEditorConstants.effectsStateHistoryKey: [strobe.toMap()],
+            VideoEditorConstants.effectsStateHistoryKey: [echo.toMap()],
           });
           when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
 
           await tester.pumpWidget(
             buildWithEditor(
-              item.copyWith(
-                id: 'strobe-1',
-                effectType: const EditorEffectType.builtIn(
-                  pve.VideoEffectType.strobe,
-                ),
-              ),
+              item.copyWith(id: 'echo-1', effectType: EditorEffectType.echo),
               mockEditor,
               mainBloc,
             ),
@@ -3675,7 +3671,7 @@ void main() {
 
           verifyNever(() => mockEditor.addHistory(meta: any(named: 'meta')));
           expect(
-            find.text(l10n.videoEditorEffectsFlashingNotDuplicated),
+            find.text(l10n.videoEditorEffectsTimeNotDuplicated),
             findsOneWidget,
           );
         });

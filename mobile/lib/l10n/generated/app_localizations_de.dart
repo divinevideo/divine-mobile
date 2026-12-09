@@ -9651,10 +9651,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Raster ein-/ausblenden';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Geisterbild ein-/ausblenden';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Deine Clips laufen synchron zu diesem Sound. Lösch sie, um einen anderen auszuwählen.';
 
@@ -9780,6 +9776,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Geisterbild';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Aus';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Letzte Aufnahme';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Zeigt, wo deine letzte Aufnahme aufgehört hat, damit du genau dort weitermachst.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Loop-Start';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Zeigt das erste Bild deines Videos, damit du für einen nahtlosen Loop darauf endest.';
 
   @override
   String get videoRecorderRailGridLabel => 'Raster';
@@ -10651,14 +10664,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Neu mischen';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Immer nur ein blinkender Effekt. Zu viel Blinken kann empfindlichen Menschen schaden, deshalb haben wir den anderen hier ersetzt.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Immer nur ein blinkender Effekt. Zu viel Blinken kann empfindlichen Menschen schaden.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12622,10 +12627,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Würfel';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Keine Sekunde von einem anderen Blitz entfernt, darum wird hier überblendet. Zu viel Blinken kann empfindlichen Menschen schaden.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Übergang bearbeiten';

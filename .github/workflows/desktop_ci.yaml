@@ -57,6 +57,11 @@ jobs:
           test -d "$DEVELOPER_DIR"
           echo "DEVELOPER_DIR=$DEVELOPER_DIR" >> "$GITHUB_ENV"
           xcodebuild -version
+      - name: Install unzip for Windows Flutter SDK downloads
+        if: matrix.platform == 'windows'
+        run: |
+          choco install unzip --version=6.0.0.20250209 --yes --no-progress
+          unzip -v
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.47.9"

@@ -17,6 +17,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/widgets/aspect_ratio_icon_stretch.dart';
 import 'package:openvine/widgets/video_recorder/modes/capture/video_recorder_chroma_key_settings.dart';
 import 'package:openvine/widgets/video_recorder/remote_record_pause.dart';
+import 'package:openvine/widgets/video_recorder/video_recorder_ghost_frame_menu.dart';
 
 /// Width of the pill behind the rail's icons: each icon is 24 wide with 8 of
 /// padding around it, and the pill leaves 4 on either side.
@@ -315,29 +316,28 @@ class VideoRecorderCaptureActions extends ConsumerWidget {
   }
 }
 
-/// Toggles the ghost-frame (onion-skin) overlay on the capture rail, mirroring
-/// the classic-mode ghost toggle.
+/// Opens the ghost-frame (onion-skin) menu on the capture rail, like the
+/// classic-mode ghost button.
 class _GhostFrameButton extends StatelessWidget {
   const _GhostFrameButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final isVisible = context.select(
-      (VideoRecorderBloc b) => b.state.showLastClipOverlay,
+    final mode = context.select(
+      (VideoRecorderBloc b) => b.state.ghostFrameMode,
     );
     return _RailButton(
       icon: .ghost,
-      label: context.l10n.videoRecorderToggleGhostFrameLabel,
+      label: context.l10n.videoRecorderRailGhostFrameLabel,
       caption: context.l10n.videoRecorderRailGhostFrameLabel,
       identifier: SemanticIds.cameraGhostFrameButton,
       sortKey: _ghostFrameReadingOrder,
-      toggled: isVisible,
+      value: ghostFrameModeLabel(context.l10n, mode),
+      toggled: mode.isOn,
       // Shows the state at a glance: the ghost frame has nothing to draw
       // until something has been captured.
-      iconSlashed: !isVisible,
-      onTap: () => context.read<VideoRecorderBloc>().add(
-        const VideoRecorderShowLastClipOverlayToggled(),
-      ),
+      iconSlashed: !mode.isOn,
+      onTap: () => showVideoRecorderGhostFrameMenu(context),
     );
   }
 }

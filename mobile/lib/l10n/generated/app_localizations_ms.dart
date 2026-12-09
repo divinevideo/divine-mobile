@@ -9526,9 +9526,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Togol grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Togol bingkai hantu';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Klip anda diselaraskan dengan bunyi ini. Padam klip untuk memilih bunyi lain.';
 
@@ -9653,6 +9650,23 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Bingkai hantu';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Mati';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Rakaman terakhir';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Lihat di mana rakaman terakhir anda berakhir dan sambung tepat dari situ.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Mula loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';
@@ -10523,14 +10537,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Kocok';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif, jadi kami menggantikan yang satu lagi di sini.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12485,10 +12491,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kiub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Kurang daripada sesaat dari kilat lain, jadi di sini ia dimainkan sebagai larut. Kelipan berlebihan boleh memudaratkan orang yang sensitif.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sunting peralihan';

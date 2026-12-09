@@ -637,16 +637,29 @@ class OutboxBridges extends StatelessWidget {
             // Video replies are addressable; their votes are only reachable by
             // coordinate once the reply has been edited (#6124).
             final addressableIds = <String, String>{};
+            final initialUpvotes = <String, int>{};
+            final initialDownvotes = <String, int>{};
             for (final id in newIds) {
-              final coordinate = state.commentsById[id]?.addressableId;
+              final comment = state.commentsById[id];
+              final coordinate = comment?.addressableId;
               if (coordinate != null && coordinate.isNotEmpty) {
                 addressableIds[id] = coordinate;
+              }
+              // REST counts by event id only; an edited reply also needs
+              // votes on its earlier revisions, reached by coordinate.
+              if ((coordinate == null || coordinate.isEmpty) &&
+                  comment?.upvotes != null &&
+                  comment?.downvotes != null) {
+                initialUpvotes[id] = comment!.upvotes!;
+                initialDownvotes[id] = comment.downvotes!;
               }
             }
             ctx.read<CommentReactionsBloc>().add(
               CommentVoteCountsFetchRequested(
                 newIds,
                 addressableIdsByCommentId: addressableIds,
+                initialUpvoteCounts: initialUpvotes,
+                initialDownvoteCounts: initialDownvotes,
               ),
             );
           },
@@ -659,7 +672,7 @@ class OutboxBridges extends StatelessWidget {
               next.sortMode == CommentsSortMode.topEngagement,
           listener: (ctx, _) {
             final votes = ctx.read<CommentReactionsBloc>().state;
-            if (votes.isLoadingVoteCounts) return;
+            if (votes.isLoadingFirstVoteTotals) return;
             ctx.read<CommentsListBloc>().add(
               CommentsTopOrderFrozen(
                 upvoteCounts: votes.commentUpvoteCounts,
@@ -668,11 +681,11 @@ class OutboxBridges extends StatelessWidget {
             );
           },
         ),
-        // Top holds its order once the vote totals of the loaded comments
-        // are in, whether the reads loaded them or failed.
+        // Freeze the first aggregate totals independently of viewer arrows,
+        // so a later arrow read cannot move rows that already painted.
         BlocListener<CommentReactionsBloc, CommentReactionsState>(
           listenWhen: (prev, next) =>
-              prev.isLoadingVoteCounts && !next.isLoadingVoteCounts,
+              prev.isLoadingFirstVoteTotals && !next.isLoadingFirstVoteTotals,
           listener: (ctx, state) => ctx.read<CommentsListBloc>().add(
             CommentsTopOrderFrozen(
               upvoteCounts: state.commentUpvoteCounts,

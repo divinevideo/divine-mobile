@@ -15903,12 +15903,6 @@ abstract class AppLocalizations {
   /// **'Toggle grid'**
   String get videoRecorderToggleGridLabel;
 
-  /// No description provided for @videoRecorderToggleGhostFrameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle ghost frame'**
-  String get videoRecorderToggleGhostFrameLabel;
-
   /// Snackbar when the capture sound chip is tapped after the first clip. Clips are recorded in sync with the picked sound, so it can only change once they are deleted.
   ///
   /// In en, this message translates to:
@@ -16077,11 +16071,41 @@ abstract class AppLocalizations {
   /// **'Timer'**
   String get videoRecorderRailTimerLabel;
 
-  /// Short visible name of the control that overlays the last clip faintly on the viewfinder, shown next to its icon while the recorder's control rail is unfolded.
+  /// Short name of the ghost-frame control, which lays a frame faintly over the viewfinder: shown next to its icon while the recorder's control rail is unfolded, spoken as the control's name, and the title of the menu it opens.
   ///
   /// In en, this message translates to:
   /// **'Ghost frame'**
   String get videoRecorderRailGhostFrameLabel;
+
+  /// Option in the recorder's ghost-frame menu that lays no frame over the viewfinder. Also what a screen reader announces as the ghost control's value while it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get videoRecorderGhostFrameOff;
+
+  /// Option in the recorder's ghost-frame menu that lays the end of the last recorded clip (or the last stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last shot'**
+  String get videoRecorderGhostFrameLastTake;
+
+  /// Line under the 'Last shot' option in the recorder's ghost-frame menu: the overlay shows where the previous shot ended, so the next one can continue from that exact spot.
+  ///
+  /// In en, this message translates to:
+  /// **'See where your last shot ended, and pick up right there.'**
+  String get videoRecorderGhostFrameLastTakeDescription;
+
+  /// Option in the recorder's ghost-frame menu that lays the first frame of the video (or the first stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop start'**
+  String get videoRecorderGhostFrameLoopStart;
+
+  /// Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump.
+  ///
+  /// In en, this message translates to:
+  /// **'See your video\'s first frame, and end on it for a seamless loop.'**
+  String get videoRecorderGhostFrameLoopStartDescription;
 
   /// Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded.
   ///
@@ -16653,7 +16677,7 @@ abstract class AppLocalizations {
   /// **'Old Film'**
   String get videoEditorEffectOldFilm;
 
-  /// Name of a video effect: the picture flashes white twice a second, like a strobe light.
+  /// Name of a video effect: the picture flashes white, like a strobe light, as often as its tempo is set, up to eight times a second.
   ///
   /// In en, this message translates to:
   /// **'Strobe'**
@@ -17714,18 +17738,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shuffle'**
   String get videoEditorDropsShuffle;
-
-  /// Snack bar after a flashing video effect (strobe, negative flash) replaced another flashing effect where the two overlapped on the timeline. Explains, without technical terms, that overlapping flashes can harm people with photosensitivity.
-  ///
-  /// In en, this message translates to:
-  /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it, so we swapped out the other one here.'**
-  String get videoEditorEffectsFlashingReplaced;
-
-  /// Snack bar when the user tries to duplicate a flashing video effect (strobe, negative flash): the copy would flash on top of the original, so it is not duplicated. Same reason as videoEditorEffectsFlashingReplaced.
-  ///
-  /// In en, this message translates to:
-  /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.'**
-  String get videoEditorEffectsFlashingNotDuplicated;
 
   /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp, clone trail, tape rewind) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
   ///
@@ -21243,12 +21255,6 @@ abstract class AppLocalizations {
   /// **'Cube'**
   String get videoEditorTransitionCube;
 
-  /// Hint under the transition options when the 'Flash' or 'Light leak' transition is picked but is less than a second from another such transition, so the video shows a plain dissolve there instead. Keep the second sentence consistent with videoEditorEffectsFlashingNotDuplicated.
-  ///
-  /// In en, this message translates to:
-  /// **'Within a second of another flash, so it plays as a dissolve here. Too much flashing can hurt people who are sensitive to it.'**
-  String get videoEditorTransitionFlashTooClose;
-
   /// Accessibility label for the button between two clips that opens the transition picker.
   ///
   /// In en, this message translates to:
@@ -23374,7 +23380,7 @@ abstract class AppLocalizations {
   /// **'Select all that apply'**
   String get videoMetadataContentWarningSelectAllThatApply;
 
-  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) from the editor.
+  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) or a flash transition from the editor.
   ///
   /// In en, this message translates to:
   /// **'Stays on: your video has a flashing effect'**

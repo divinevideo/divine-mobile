@@ -212,8 +212,13 @@ class LibraryBackupService {
   /// open it. A cached render whose credentials do not verify is dropped
   /// from the draft, so it is rendered and signed again, and so is a file
   /// the editor could swap in as a clip's video: that edit can then no
-  /// longer be undone. A green-screen photo without valid credentials is
-  /// taken out of the key that names it, in clips and drafts alike.
+  /// longer be undone. A green-screen photo that signing could still reach,
+  /// for example once the device is online, leaves the clip or draft that
+  /// names it out as [LibraryBackupLeftOutReason.signingUnavailable], so a
+  /// later backup keeps its backdrop. Any other green-screen photo without
+  /// valid credentials, such as one taken before the camera recorded a proof
+  /// for each photo, is taken out of the key that names it, in clips and
+  /// drafts alike.
   ///
   /// Throws when the library or the drafts cannot be read.
   Future<LibraryBackupCollection> collect() async {
@@ -268,12 +273,22 @@ class LibraryBackupService {
       canSign: _canSign,
       pendingClips: pending?.clips ?? const {},
       pendingFiles: pending?.files ?? const {},
+      pendingPhotos: pending?.photos ?? const {},
     );
 
     for (final clip in clips) {
       final problem = await check.problemOf(clip);
       if (problem != null) {
         leftOut.add(LibraryBackupLeftOutClip(clip, problem));
+        continue;
+      }
+      if (await _namesPendingBackdrop(clip.toJson(), check)) {
+        leftOut.add(
+          LibraryBackupLeftOutClip(
+            clip,
+            LibraryBackupLeftOutReason.signingUnavailable,
+          ),
+        );
         continue;
       }
       final (json, refused) = await _withoutUnprovenFiles(
@@ -309,6 +324,15 @@ class LibraryBackupService {
       final reason = await _firstProblem(_clipsOf(unchecked), check);
       if (reason != null) {
         leftOutDrafts.add(LibraryBackupLeftOutDraft(unchecked, reason));
+        continue;
+      }
+      if (await _namesPendingBackdrop(unchecked.toJson(), check)) {
+        leftOutDrafts.add(
+          LibraryBackupLeftOutDraft(
+            unchecked,
+            LibraryBackupLeftOutReason.signingUnavailable,
+          ),
+        );
         continue;
       }
       final render = unchecked.finalRenderedClip;
@@ -381,6 +405,24 @@ class LibraryBackupService {
   static bool _hasVideoFile(DivineVideoClip clip) {
     final path = clip.video?.file?.path;
     return path != null && File(path).existsSync();
+  }
+
+  /// Whether the serialized clip or draft [json] names a green-screen photo
+  /// that is still unsigned but that signing could still reach.
+  ///
+  /// Taken out of its key, a laid-over clip would play without its backdrop
+  /// after a restore, and a later backup could have kept it.
+  Future<bool> _namesPendingBackdrop(
+    Map<String, dynamic> json,
+    _CredentialCheck check,
+  ) async {
+    for (final name in _backdropNamesIn(json)) {
+      final path = _localPath(name);
+      if (check.isPendingPhoto(path) && !await check.accepts(path)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /// [json] without the files the editor can swap in (see
@@ -475,9 +517,10 @@ class LibraryBackupService {
   /// Signs the camera's unsigned [photos], then the app's own unsigned clips
   /// among [clips], then the edit [steps], whose sources those clips'
   /// recordings and photos may be. Returns the ids of the clips and the paths
-  /// of the steps that signing again later can still fix, or null when
-  /// nothing was signed because this device or build cannot.
-  Future<({Set<String> clips, Set<String> files})?> _signLate(
+  /// of the steps and photos that signing again later can still fix, or null
+  /// when nothing was signed because this device or build cannot.
+  Future<({Set<String> clips, Set<String> files, Set<String> photos})?>
+  _signLate(
     List<DivineVideoClip> clips, {
     required List<String> photos,
     required List<C2paEditStep> steps,
@@ -485,14 +528,15 @@ class LibraryBackupService {
     final sign = _signOwnClips;
     if (_verifier == null || sign == null || !_canSign) return null;
     if (clips.isEmpty && steps.isEmpty && photos.isEmpty) return null;
+    var pendingPhotos = const <String>{};
     final signPhotos = _signOwnPhotos;
     if (signPhotos != null && photos.isNotEmpty) {
       try {
-        // A photo still unsigned afterwards is checked like any other, and
-        // taken out of its key.
-        await signPhotos(photos);
+        pendingPhotos = await signPhotos(photos);
       } on Exception catch (error, stackTrace) {
         _logSigningFailure(error, stackTrace);
+        // Nothing is known about what was signed, so a later backup may help.
+        pendingPhotos = photos.toSet();
       }
     }
     Set<String> pendingClips;
@@ -516,7 +560,7 @@ class LibraryBackupService {
         pendingFiles = {for (final step in steps) step.path};
       }
     }
-    return (clips: pendingClips, files: pendingFiles);
+    return (clips: pendingClips, files: pendingFiles, photos: pendingPhotos);
   }
 
   static void _logSigningFailure(Exception error, StackTrace stackTrace) =>
@@ -570,14 +614,39 @@ class LibraryBackupService {
   );
 
   /// Deletes staging directories a restore that was interrupted left behind.
-  Future<void> deleteStaleStaging() async {
+  Future<void> deleteStaleStaging() =>
+      deleteInterruptedStaging(documentsPath: documentsPath);
+
+  /// Removes interrupted restores before startup creates account containers.
+  ///
+  /// Does not need a signed-in account or a ready signer. Only the exact
+  /// reserved UUID names [newStagingPath] creates are disposable; similarly
+  /// named directories, ordinary files and symbolic links are kept. Call
+  /// before a restore can start, so an active job is never mistaken for debris.
+  static Future<void> deleteInterruptedStaging({
+    required String documentsPath,
+  }) async {
+    if (documentsPath.isEmpty) return;
     final documents = Directory(documentsPath);
-    if (!documents.existsSync()) return;
-    await for (final entity in documents.list()) {
-      if (entity is Directory &&
-          p.basename(entity.path).startsWith(stagingDirectoryPrefix)) {
-        await _deleteQuietly(entity);
+    final stagingName = RegExp(
+      '^${RegExp.escape(stagingDirectoryPrefix)}'
+      r'[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+    try {
+      if (!documents.existsSync()) return;
+      await for (final entity in documents.list(followLinks: false)) {
+        if (entity is Directory &&
+            stagingName.hasMatch(p.basename(entity.path))) {
+          await _deleteQuietly(entity);
+        }
       }
+    } on FileSystemException catch (error) {
+      // A storage failure must not prevent the app opening its existing library.
+      Log.warning(
+        'Could not inspect restore staging: ${error.osError?.errorCode}',
+        name: 'LibraryBackupService',
+        category: LogCategory.storage,
+      );
     }
   }
 
@@ -944,6 +1013,7 @@ class _CredentialCheck {
     required bool canSign,
     required Set<String> pendingClips,
     required Set<String> pendingFiles,
+    Set<String> pendingPhotos = const {},
     bool refuseUnchecked = false,
     String Function(String path) locate = _inPlace,
   }) : _verifier = verifier,
@@ -952,6 +1022,7 @@ class _CredentialCheck {
        _canSign = canSign,
        _pendingClips = pendingClips,
        _pendingFiles = pendingFiles,
+       _pendingPhotos = pendingPhotos,
        _locate = locate;
 
   final ClipProvenanceVerifier? _verifier;
@@ -967,6 +1038,13 @@ class _CredentialCheck {
 
   /// Paths of the edit steps signing could not reach yet.
   final Set<String> _pendingFiles;
+
+  /// Paths of the green-screen photos signing could not reach yet.
+  final Set<String> _pendingPhotos;
+
+  /// Whether signing could not reach the green-screen photo at [path] yet,
+  /// but a later backup may.
+  bool isPendingPhoto(String path) => _pendingPhotos.contains(path);
 
   /// Where the video a clip names is read from.
   final String Function(String path) _locate;

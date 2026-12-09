@@ -9431,9 +9431,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Ganti grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Ganti frame hantu';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Klip kamu sudah disinkronkan dengan suara ini. Hapus klipnya untuk memilih suara lain.';
 
@@ -9557,6 +9554,23 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Frame hantu';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Nonaktif';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Rekaman terakhir';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Lihat di mana rekaman terakhirmu berakhir, lalu lanjutkan tepat dari sana.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Awal loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Lihat frame pertama videomu dan akhiri di sana agar loop-nya mulus.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';
@@ -10427,14 +10441,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Acak';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Satu efek berkedip dalam satu waktu. Kedipan berlebihan bisa membahayakan orang yang sensitif, jadi kami mengganti efek lainnya di sini.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Satu efek berkedip dalam satu waktu. Kedipan berlebihan bisa membahayakan orang yang sensitif.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12382,10 +12388,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kubus';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Kurang dari sedetik dari kilat lain, jadi di sini diputar sebagai larut. Kedipan berlebihan bisa membahayakan orang yang sensitif.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transisi';

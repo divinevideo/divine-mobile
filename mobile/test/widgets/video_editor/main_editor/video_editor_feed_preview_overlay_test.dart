@@ -8,8 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -56,7 +54,6 @@ void main() {
     Future<void> pumpOverlay(
       WidgetTester tester, {
       Size screenSize = _screenSize,
-      bool largeScreenLayout = false,
       NostrSessionReadiness? nostrSession,
     }) async {
       tester.view
@@ -71,11 +68,6 @@ void main() {
         testProviderScope(
           nostrSession: nostrSession,
           mockProfileRepository: createMockProfileRepository(),
-          additionalOverrides: [
-            isFeatureEnabledProvider(
-              FeatureFlag.largeScreenLayout,
-            ).overrideWithValue(largeScreenLayout),
-          ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -145,11 +137,7 @@ void main() {
 
       testWidgets('shows the feed of a phone held upright in a landscape '
           'window with the large-screen layouts', (tester) async {
-        await pumpOverlay(
-          tester,
-          screenSize: const Size(951, 669),
-          largeScreenLayout: true,
-        );
+        await pumpOverlay(tester, screenSize: const Size(951, 669));
 
         final frame = find.descendant(
           of: find.byType(FittedBox),
@@ -160,27 +148,6 @@ void main() {
         expect(
           tester.getSize(frame.first),
           equals(const Size(402, 874 - vineBottomNavBarHeight - _bottomInset)),
-        );
-      });
-
-      testWidgets('keeps the window-shaped frame in a landscape window with '
-          'the flag off', (tester) async {
-        const window = Size(951, 669);
-        await pumpOverlay(tester, screenSize: window);
-
-        final frame = find.descendant(
-          of: find.byType(FittedBox),
-          matching: find.byType(Stack),
-        );
-
-        expect(
-          tester.getSize(frame.first),
-          equals(
-            Size(
-              window.width,
-              window.height - vineBottomNavBarHeight - _bottomInset,
-            ),
-          ),
         );
       });
 

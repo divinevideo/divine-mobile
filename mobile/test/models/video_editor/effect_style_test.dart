@@ -237,7 +237,7 @@ void main() {
         expect(windowsOf(placed), [(start: s(3), end: s(4))]);
       });
 
-      test('keeps flashing effects a shorter video pushes together apart', () {
+      test('lets flashing effects a shorter video pushes together overlap', () {
         final style = EffectStyle(
           effects: [
             effect('first', strobe, start: Duration.zero, end: s(3)),
@@ -248,13 +248,42 @@ void main() {
 
         final placed = style.placedOn(videoEnd: s(4), createId: idsFrom('x'));
 
-        // The outro-like flash keeps its two seconds up to the end, so it
-        // would start inside the first one; it starts where that one ends.
+        // The outro-like flash keeps its two seconds up to the end, inside
+        // the first one: flashing effects may overlap like any other.
+        expect(windowsOf(placed), [
+          (start: Duration.zero, end: s(3)),
+          (start: s(2), end: null),
+        ]);
+        expect(placed.map((e) => e.type), [strobe, negativeFlash]);
+      });
+
+      test('keeps effects that read earlier frames a shorter video pushes '
+          'together apart', () {
+        final style = EffectStyle(
+          effects: [
+            effect(
+              'first',
+              EditorEffectType.echo,
+              start: Duration.zero,
+              end: s(3),
+            ),
+            effect('second', EditorEffectType.timeWarp, start: s(4)),
+          ],
+          videoEnd: s(6),
+        );
+
+        final placed = style.placedOn(videoEnd: s(4), createId: idsFrom('x'));
+
+        // The outro-like Time effect keeps its two seconds up to the end, so
+        // it would start inside the first one; it starts where that one ends.
         expect(windowsOf(placed), [
           (start: Duration.zero, end: s(3)),
           (start: s(3), end: null),
         ]);
-        expect(placed.map((e) => e.type), [strobe, negativeFlash]);
+        expect(placed.map((e) => e.type), [
+          EditorEffectType.echo,
+          EditorEffectType.timeWarp,
+        ]);
       });
 
       test('shows the day the video was recorded on a date stamp that '

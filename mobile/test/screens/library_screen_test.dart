@@ -667,7 +667,6 @@ void main() {
         ).thenAnswer((_) async => [clip]);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: true,
             theme: VineTheme.theme,
             overrides: [
               sharedPreferencesProvider.overrideWithValue(sharedPreferences),

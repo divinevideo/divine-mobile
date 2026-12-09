@@ -9056,9 +9056,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'グリッドを切り替え';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'ゴーストフレームを切り替え';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'クリップはこのサウンドに合わせて撮影されています。別のサウンドを選ぶには、クリップを削除してください。';
 
@@ -9180,6 +9177,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'ゴーストフレーム';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'オフ';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '最後のショット';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '最後のショットが終わった位置を表示して、そこからぴったり続けられます。';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'ループの始まり';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '動画の最初のフレームを表示します。そこで終えると、ループが途切れずにつながります。';
 
   @override
   String get videoRecorderRailGridLabel => 'グリッド';
@@ -10036,14 +10050,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'シャッフル';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '点滅エフェクトは一度にひとつだけ。点滅が多すぎると、敏感な人の体に負担がかかることがあるので、ここではもう一方を置き換えました。';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '点滅エフェクトは一度にひとつだけ。点滅が多すぎると、敏感な人の体に負担がかかることがあります。';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -11910,10 +11916,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'キューブ';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '別のフラッシュから1秒以内なので、ここではディゾルブになります。点滅が多すぎると、敏感な人の体に負担がかかることがあります。';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'トランジションを編集';

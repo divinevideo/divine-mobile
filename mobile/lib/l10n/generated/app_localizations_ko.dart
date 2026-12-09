@@ -9074,9 +9074,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoRecorderToggleGridLabel => '그리드 전환';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => '고스트 프레임 전환';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       '클립이 이 사운드에 맞춰져 있어요. 다른 사운드를 고르려면 클립을 삭제하세요.';
 
@@ -9198,6 +9195,23 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => '고스트 프레임';
+
+  @override
+  String get videoRecorderGhostFrameOff => '끔';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '마지막 촬영';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '마지막 촬영이 끝난 지점을 보고 바로 거기서 이어서 찍어요.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => '루프 시작';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '영상의 첫 프레임을 보고 거기서 끝내면 루프가 자연스럽게 이어져요.';
 
   @override
   String get videoRecorderRailGridLabel => '그리드';
@@ -10055,14 +10069,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => '섞기';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어서 여기서는 다른 효과를 바꿨어요.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -11929,10 +11935,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '큐브';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '다른 플래시와 1초 이내라서 여기서는 디졸브로 재생돼요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '전환 편집';

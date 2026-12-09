@@ -9606,10 +9606,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Превключване на мрежата';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Превключване на призрачна рамка';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Клиповете ти са синхронизирани с този звук. Изтрий ги, за да избереш друг.';
 
@@ -9736,6 +9732,23 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Призрачна рамка';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Изкл.';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Последно заснемане';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Виж къде е свършило последното заснемане и продължи точно оттам.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Начало на лупа';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Виж първия кадър на видеото си и завърши на него за плавен луп.';
 
   @override
   String get videoRecorderRailGridLabel => 'Мрежа';
@@ -10612,14 +10625,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Разбъркай';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Само един мигащ ефект наведнъж. Прекаленото мигане може да навреди на чувствителни хора, затова тук заменихме другия.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Само един мигащ ефект наведнъж. Прекаленото мигане може да навреди на чувствителни хора.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12580,10 +12585,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Куб';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'На по-малко от секунда от друга светкавица, затова тук се показва като преливане. Прекаленото мигане може да навреди на чувствителни хора.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

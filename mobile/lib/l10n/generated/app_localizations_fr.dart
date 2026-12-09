@@ -9668,10 +9668,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Afficher/masquer la grille';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Afficher/masquer le cadre fantôme';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Tes clips sont synchronisés avec ce son. Supprime-les pour en choisir un autre.';
 
@@ -9801,6 +9797,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Cadre fantôme';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Désactivé';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Dernière prise';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Vois où ta dernière prise s\'est arrêtée et reprends pile là.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Début de la boucle';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Vois la première image de ta vidéo et termine dessus pour une boucle sans accroc.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grille';
@@ -10682,14 +10695,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Mélanger';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un seul effet clignotant à la fois. Trop de clignotements peuvent faire du mal aux personnes sensibles, alors on a remplacé l\'autre ici.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un seul effet clignotant à la fois. Trop de clignotements peuvent faire du mal aux personnes sensibles.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12662,10 +12667,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'À moins d\'une seconde d\'un autre flash, il s\'affiche donc ici en fondu enchaîné. Trop de clignotements peuvent faire du mal aux personnes sensibles.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

@@ -5497,7 +5497,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "టోగుల్ గ్రిడ్",
-  "videoRecorderToggleGhostFrameLabel": "గోస్ట్ ఫ్రేమ్‌ని టోగుల్ చేయండి",
   "videoRecorderSoundLockedHint": "మీ క్లిప్‌లు ఈ శబ్దంతో సింక్ అయ్యాయి. వేరే శబ్దాన్ని ఎంచుకోవడానికి వాటిని తొలగించండి.",
   "videoRecorderClipDeletedMessage": "క్లిప్ ట్రాష్‌కి తరలించబడింది",
   "videoRecorderClipUndoLabel": "అన్డు",
@@ -5587,6 +5586,11 @@
   "videoRecorderRailAspectRatioLabel": "కారక నిష్పత్తి",
   "videoRecorderRailTimerLabel": "టైమర్",
   "videoRecorderRailGhostFrameLabel": "గోస్ట్ ఫ్రేమ్",
+  "videoRecorderGhostFrameOff": "ఆఫ్",
+  "videoRecorderGhostFrameLastTake": "చివరి షాట్",
+  "videoRecorderGhostFrameLastTakeDescription": "మీ చివరి షాట్ ఎక్కడ ముగిసిందో చూసి, సరిగ్గా అక్కడి నుంచే కొనసాగించండి.",
+  "videoRecorderGhostFrameLoopStart": "లూప్ ప్రారంభం",
+  "videoRecorderGhostFrameLoopStartDescription": "మీ వీడియో మొదటి ఫ్రేమ్‌ను చూసి, అక్కడే ముగించండి, లూప్ సాఫీగా కలుస్తుంది.",
   "videoRecorderRailGridLabel": "గ్రిడ్",
   "videoRecorderRailDualCameraLabel": "డ్యూయల్ కెమెరా",
   "videoRecorderRailShowOptionsLabel": "కెమెరా ఎంపికలను చూపించు",
@@ -5904,8 +5908,6 @@
   "videoEditorDropsFrostLabel": "మసక గాజు",
   "videoEditorDropsFringesLabel": "రంగు అంచులు",
   "videoEditorDropsShuffle": "కలపండి",
-  "videoEditorEffectsFlashingReplaced": "ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.",
-  "videoEditorEffectsFlashingNotDuplicated": "ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.",
   "videoEditorEffectsTimeReplaced": "ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.",
   "videoEditorEffectsTimeNotDuplicated": "ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి.",
   "videoEditorEffectsOnBeat": "బీట్‌కు అనుగుణంగా",
@@ -6675,7 +6677,6 @@
   "videoEditorTransitionDiagonalWipe": "వికర్ణ తుడవడం",
   "videoEditorTransitionFlip": "తిరగేయు",
   "videoEditorTransitionCube": "క్యూబ్",
-  "videoEditorTransitionFlashTooClose": "మరో ఫ్లాష్‌కు ఒక సెకను లోపే ఉంది, కాబట్టి ఇక్కడ ఇది రద్దుగా ప్లే అవుతుంది. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

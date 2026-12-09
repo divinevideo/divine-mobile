@@ -9626,10 +9626,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Mostrar u ocultar cuadrícula';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Mostrar u ocultar fotograma fantasma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Tus clips están sincronizados con este sonido. Borralos para elegir otro.';
 
@@ -9758,6 +9754,23 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Fotograma fantasma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Desactivado';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Última toma';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Mirá dónde terminó tu última toma y seguí justo desde ahí.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Inicio del loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Mirá el primer cuadro de tu video y terminá ahí para que el loop no se corte.';
 
   @override
   String get videoRecorderRailGridLabel => 'Cuadrícula';
@@ -10631,14 +10644,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Mezclar';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Solo un efecto parpadeante a la vez. Demasiado parpadeo puede hacer daño a las personas sensibles, así que aquí hemos reemplazado el otro.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Solo un efecto parpadeante a la vez. Demasiado parpadeo puede hacer daño a las personas sensibles.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12600,10 +12605,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cubo';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Está a menos de un segundo de otro destello, así que acá se ve como disolvencia. Demasiado parpadeo puede hacer daño a las personas sensibles.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editar transición';

@@ -9642,10 +9642,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Mostra/nascondi griglia';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Mostra/nascondi fotogramma fantasma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Le tue clip sono sincronizzate con questo suono. Eliminale per sceglierne un altro.';
 
@@ -9774,6 +9770,23 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Fotogramma fantasma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Disattivato';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Ultima ripresa';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Guarda dove è finita la tua ultima ripresa e riprendi proprio da lì.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Inizio del loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Guarda il primo fotogramma del tuo video e chiudi lì per un loop senza stacchi.';
 
   @override
   String get videoRecorderRailGridLabel => 'Griglia';
@@ -10650,14 +10663,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Mescola';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un solo effetto lampeggiante alla volta. Troppi lampeggiamenti possono fare male alle persone sensibili, quindi qui abbiamo sostituito l\'altro.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un solo effetto lampeggiante alla volta. Troppi lampeggiamenti possono fare male alle persone sensibili.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12623,10 +12628,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cubo';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'A meno di un secondo da un altro lampo, quindi qui diventa una dissolvenza incrociata. Troppi lampeggiamenti possono fare male alle persone sensibili.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Modifica transizione';

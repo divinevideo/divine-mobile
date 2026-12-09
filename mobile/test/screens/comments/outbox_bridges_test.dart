@@ -384,16 +384,23 @@ void main() {
         },
       );
 
-      for (final reading in [false, true]) {
+      for (final (reading, viewerReading) in [
+        (false, false),
+        (false, true),
+        (true, false),
+        (true, true),
+      ]) {
         testWidgets(
-          'after a switch to Top, ${reading ? 'waits for the vote reads' : 'freezes it at once'}',
+          'after switching to Top, wait only for aggregate reads: '
+          'totals $reading, viewer $viewerReading',
           (tester) async {
             final id = validId('c1');
             when(() => reactions.state).thenReturn(
               CommentReactionsState(
                 commentUpvoteCounts: {id: 2},
                 commentDownvoteCounts: {id: 0},
-                isLoadingVoteCounts: reading,
+                isLoadingVoteCounts: reading || viewerReading,
+                isLoadingVoteTotals: reading,
               ),
             );
             final comment = makeComment(id);

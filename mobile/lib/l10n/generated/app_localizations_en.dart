@@ -9616,9 +9616,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Toggle grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Toggle ghost frame';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Your clips are synced to this sound. Delete them to pick another one.';
 
@@ -9743,6 +9740,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Ghost frame';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Off';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Last shot';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'See where your last shot ended, and pick up right there.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Loop start';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'See your video\'s first frame, and end on it for a seamless loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';
@@ -10612,14 +10626,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Shuffle';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it, so we swapped out the other one here.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12571,10 +12577,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Within a second of another flash, so it plays as a dissolve here. Too much flashing can hurt people who are sensitive to it.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transition';

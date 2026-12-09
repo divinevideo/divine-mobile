@@ -9300,9 +9300,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'ፍርግርግ ቀያይር';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'የGhost ፍሬም ሁኔታ ቀይር';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'ክሊፖችዎ ከዚህ ድምፅ ጋር ተመሳስለዋል። ሌላ ድምፅ ለመምረጥ ክሊፖቹን ይሰርዙ።';
 
@@ -9427,6 +9424,23 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Ghost ፍሬም';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'ጠፍቷል';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'የመጨረሻ ቀረጻ';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'የመጨረሻው ቀረጻ የት እንዳበቃ ያሳያል፤ ከዚያው ለመቀጠል።';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'የሉፕ መጀመሪያ';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'የቪዲዮውን የመጀመሪያ ፍሬም ያሳያል፤ እዚያ ላይ በመጨረስ ሉፑ ያለ ክፍተት ይቀጥላል።';
 
   @override
   String get videoRecorderRailGridLabel => 'ፍርግርግ';
@@ -10292,14 +10306,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'አደባልቅ';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12201,10 +12207,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'ኩብ';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'ከሌላ ብልጭታ አንድ ሰከንድ ውስጥ ስለሆነ እዚህ እንደ መሟሟት ይጫወታል። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'ሽግግርን አርትዕ';

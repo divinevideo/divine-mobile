@@ -261,14 +261,12 @@ void main() {
       Future<void> pumpPreview(
         WidgetTester tester, {
         required double width,
-        required bool largeScreenLayout,
         required ListSearchState state,
       }) async {
         when(() => mockBloc.state).thenReturn(state);
         setTestWindowSize(tester, width);
         await tester.pumpWidget(
           largeScreenLayoutApp(
-            enabled: largeScreenLayout,
             overrides: getStandardTestOverrides(),
             home: Scaffold(
               body: BlocProvider<ListSearchBloc>.value(
@@ -294,7 +292,6 @@ void main() {
         await pumpPreview(
           tester,
           width: 402,
-          largeScreenLayout: true,
           state: results,
         );
 
@@ -308,7 +305,6 @@ void main() {
         await pumpPreview(
           tester,
           width: 1000,
-          largeScreenLayout: true,
           state: results,
         );
 
@@ -321,27 +317,12 @@ void main() {
         expect(tester.getSize(cards.first).width, moreOrLessEquals(233));
       });
 
-      testWidgets('keeps the two-card row with the flag off', (tester) async {
-        await pumpPreview(
-          tester,
-          width: 1000,
-          largeScreenLayout: false,
-          state: results,
-        );
-
-        final cards = find.byType(DivineListThumbnail);
-        expect(cards, findsNWidgets(2));
-        // (968 - 12) / 2.
-        expect(tester.getSize(cards.first).width, moreOrLessEquals(478));
-      });
-
       testWidgets('loads with one silhouette per column of the row', (
         tester,
       ) async {
         await pumpPreview(
           tester,
           width: 1000,
-          largeScreenLayout: true,
           state: const ListSearchState(status: ListSearchStatus.loading),
         );
 

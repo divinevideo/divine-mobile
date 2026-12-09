@@ -13,9 +13,7 @@ void main() {
 
       expect(
         config.getDefault(FeatureFlag.debugTools),
-        equals(
-          const bool.fromEnvironment('FF_DEBUG_TOOLS', defaultValue: true),
-        ),
+        equals(const bool.fromEnvironment('FF_DEBUG_TOOLS')),
       );
     });
 
@@ -27,11 +25,10 @@ void main() {
       expect(config.getDefault(FeatureFlag.blueskyPublishing), isFalse);
     });
 
-    test('should have debug tools enabled by default in debug builds', () {
+    test('keeps debug tools off unless the build turns them on', () {
       const config = BuildConfiguration();
 
-      // Debug tools should be enabled by default for development
-      expect(config.getDefault(FeatureFlag.debugTools), isTrue);
+      expect(config.getDefault(FeatureFlag.debugTools), isFalse);
     });
 
     test('should provide all flags with defaults', () {
@@ -133,19 +130,6 @@ void main() {
         equals('FF_GROUP_MESSAGES'),
       );
     });
-
-    test(
-      'largeScreenLayout is on by default and maps to FF_LARGE_SCREEN_LAYOUT',
-      () {
-        const config = BuildConfiguration();
-
-        expect(config.getDefault(FeatureFlag.largeScreenLayout), isTrue);
-        expect(
-          config.getEnvironmentKey(FeatureFlag.largeScreenLayout),
-          equals('FF_LARGE_SCREEN_LAYOUT'),
-        );
-      },
-    );
 
     test('concordChat derives its default from the configured community', () {
       const config = BuildConfiguration();

@@ -38,6 +38,7 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:user_ranking/user_ranking.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../../../helpers/large_screen_layout.dart';
 import '../../../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -229,6 +230,10 @@ void main() {
           final seen = <String>{};
           return videos.where((video) => seen.add(video.feedDedupKey)).toList();
         });
+        // With no AdaptiveLayoutScope above it the grid draws two columns at
+        // any width, so in the 800 px default window the third tile is below
+        // the window and never built.
+        setTestWindowSize(tester, 402, height: 874);
         await tester.pumpWidget(
           createTestWidget(
             flagOverrides: [

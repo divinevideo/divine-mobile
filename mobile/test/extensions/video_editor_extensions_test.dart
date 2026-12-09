@@ -884,8 +884,50 @@ void main() {
       );
     });
 
-    test('separateExclusiveVideoEffects cuts the other flashing effect in '
+    test('separateExclusiveVideoEffects cuts the other Time effect in '
         'place and reports its group', () {
+      final echo = EditorVideoEffect.of(
+        id: 'echo',
+        type: EditorEffectType.echo,
+        intensity: 0.5,
+        startTime: Duration.zero,
+        endTime: const Duration(seconds: 4),
+      );
+      final timeWarp = EditorVideoEffect.of(
+        id: 'timeWarp',
+        type: EditorEffectType.timeWarp,
+        intensity: 0.5,
+        startTime: const Duration(seconds: 3),
+        endTime: const Duration(seconds: 6),
+      );
+      final activeMeta = <String, dynamic>{
+        VideoEditorConstants.effectsStateHistoryKey: [
+          echo.toMap(),
+          timeWarp.toMap(),
+        ],
+      };
+      when(() => stateManager.activeMeta).thenReturn(activeMeta);
+
+      expect(
+        editor.separateExclusiveVideoEffects('timeWarp'),
+        EditorEffectExclusiveGroup.earlierFrames,
+      );
+
+      verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
+      expect(
+        stateManager.videoEffectEntries.map(
+          (e) => (e.id, e.startTime, e.endTime),
+        ),
+        [
+          ('echo', Duration.zero, const Duration(seconds: 3)),
+          ('timeWarp', const Duration(seconds: 3), const Duration(seconds: 6)),
+        ],
+      );
+      expect(editor.separateExclusiveVideoEffects('timeWarp'), isNull);
+    });
+
+    test('separateExclusiveVideoEffects leaves overlapping flashing effects '
+        'alone', () {
       const strobe = EditorVideoEffect(
         id: 'strobe',
         effect: VideoEffect.strobe(
@@ -900,30 +942,23 @@ void main() {
           endTime: Duration(seconds: 6),
         ),
       );
-      final activeMeta = <String, dynamic>{
+      when(() => stateManager.activeMeta).thenReturn({
         VideoEditorConstants.effectsStateHistoryKey: [
           strobe.toMap(),
           negative.toMap(),
         ],
-      };
-      when(() => stateManager.activeMeta).thenReturn(activeMeta);
+      });
 
-      expect(
-        editor.separateExclusiveVideoEffects('negative'),
-        EditorEffectExclusiveGroup.flashing,
-      );
-
-      verifyNever(() => editor.addHistory(meta: any(named: 'meta')));
+      expect(editor.separateExclusiveVideoEffects('negative'), isNull);
       expect(
         stateManager.videoEffectEntries.map(
           (e) => (e.id, e.startTime, e.endTime),
         ),
         [
-          ('strobe', Duration.zero, const Duration(seconds: 3)),
+          ('strobe', Duration.zero, const Duration(seconds: 4)),
           ('negative', const Duration(seconds: 3), const Duration(seconds: 6)),
         ],
       );
-      expect(editor.separateExclusiveVideoEffects('negative'), isNull);
     });
 
     test('videoEffectEntries skips an entry this build cannot read and '

@@ -18,9 +18,8 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  * left light's and the right light's colour, as ARGB integers), `size`
  * (0.5–2: how far the lights reach, as a share of the default) and
  * `strikesUs`, when it strikes, in microseconds after the effect's start. The
- * Dart side times the strikes, on the beat or every half second, within three
- * flashes a second together with the video's other flashes, so this draws
- * them as they come. `fadeInUs`, `fadeOutUs` and `durationUs` fade its
+ * Dart side times the strikes, on the beat or every half second, and this
+ * draws them as they come. `fadeInUs`, `fadeOutUs` and `durationUs` fade its
  * strength in and out.
  */
 class PoliceLightsVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGMENT_SHADER) {
@@ -93,9 +92,9 @@ void main() {
  * The strikes take turns: the first, the third and so on light the left
  * light, the others the right one. Each lights its side up over [RISE_US],
  * holds it until [FALL_AT_US] after the strike, and lets it go dark over
- * [FALL_US], eased in and out, so it flashes once and is dark again long
- * before its side's next strike, at least two thirds of a second later. The
- * other side may light up while it is still going dark. Before the first
+ * [FALL_US], eased in and out, so it flashes once and is dark again 0.4 s
+ * after its strike; a strike on its side before then starts its flash over.
+ * The other side may light up while it is still going dark. Before the first
  * strike both are dark.
  */
 object PoliceLightsPulses {

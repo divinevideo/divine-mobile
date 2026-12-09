@@ -4755,7 +4755,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "Togol grid",
-  "videoRecorderToggleGhostFrameLabel": "Togol bingkai hantu",
   "videoRecorderSoundLockedHint": "Klip anda diselaraskan dengan bunyi ini. Padam klip untuk memilih bunyi lain.",
   "videoRecorderClipDeletedMessage": "Klip dialihkan ke tong sampah",
   "videoRecorderClipUndoLabel": "Buat Asal",
@@ -4830,6 +4829,11 @@
   "videoRecorderRailAspectRatioLabel": "Nisbah aspek",
   "videoRecorderRailTimerLabel": "Pemasa",
   "videoRecorderRailGhostFrameLabel": "Bingkai hantu",
+  "videoRecorderGhostFrameOff": "Mati",
+  "videoRecorderGhostFrameLastTake": "Rakaman terakhir",
+  "videoRecorderGhostFrameLastTakeDescription": "Lihat di mana rakaman terakhir anda berakhir dan sambung tepat dari situ.",
+  "videoRecorderGhostFrameLoopStart": "Mula loop",
+  "videoRecorderGhostFrameLoopStartDescription": "Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.",
   "videoRecorderRailGridLabel": "Grid",
   "videoRecorderRailDualCameraLabel": "Dwi kamera",
   "videoRecorderRailShowOptionsLabel": "Tunjukkan pilihan kamera",
@@ -5117,8 +5121,6 @@
   "videoEditorDropsFrostLabel": "Kabur",
   "videoEditorDropsFringesLabel": "Pinggir warna",
   "videoEditorDropsShuffle": "Kocok",
-  "videoEditorEffectsFlashingReplaced": "Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif, jadi kami menggantikan yang satu lagi di sini.",
-  "videoEditorEffectsFlashingNotDuplicated": "Satu kesan berkelip pada satu masa. Kelipan berlebihan boleh memudaratkan orang yang sensitif.",
   "videoEditorEffectsTimeReplaced": "Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport, jadi kami menggantikan yang satu lagi di sini.",
   "videoEditorEffectsTimeNotDuplicated": "Satu kesan Masa atau Datamosh pada satu masa. Dua bersama akan kelihatan berbeza selepas dieksport.",
   "videoEditorEffectsOnBeat": "Ikut rentak",
@@ -5879,7 +5881,6 @@
   "videoEditorTransitionDiagonalWipe": "Sapu pepenjuru",
   "videoEditorTransitionFlip": "Balik",
   "videoEditorTransitionCube": "Kiub",
-  "videoEditorTransitionFlashTooClose": "Kurang daripada sesaat dari kilat lain, jadi di sini ia dimainkan sebagai larut. Kelipan berlebihan boleh memudaratkan orang yang sensitif.",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

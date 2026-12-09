@@ -9442,9 +9442,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Izgarayı değiştir';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Hayalet kareyi değiştir';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Kliplerin bu sesle senkronize. Başka bir ses seçmek için onları sil.';
 
@@ -9569,6 +9566,23 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Hayalet kare';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Kapalı';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Son çekim';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Son çekimin nerede bittiğini gör ve tam oradan devam et.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Döngü başı';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Videonun ilk karesini gör, kesintisiz bir döngü için onunla bitir.';
 
   @override
   String get videoRecorderRailGridLabel => 'Izgara';
@@ -10438,14 +10452,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorDropsShuffle => 'Karıştır';
-
-  @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir, bu yüzden buradaki diğerini değiştirdik.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir.';
 
   @override
   String get videoEditorEffectsTimeReplaced =>
@@ -12391,10 +12397,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Küp';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Başka bir flaşa bir saniyeden yakın, bu yüzden burada erime olarak oynatılır. Fazla yanıp sönme hassas kişilere zarar verebilir.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';

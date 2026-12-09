@@ -2,6 +2,7 @@
 // ABOUTME: Validates ghost frame overlay rendering and AnimatedSwitcher behavior
 
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_camera/divine_camera.dart' show CameraLensMetadata;
@@ -14,8 +15,11 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_recorder/video_recorder_ghost_frame.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 
@@ -73,14 +77,14 @@ void main() {
     }
 
     Widget buildTestWidget({
-      bool showLastClipOverlay = false,
+      GhostFrameMode ghostFrameMode = GhostFrameMode.off,
       VideoRecorderMode recorderMode = VideoRecorderMode.capture,
       bool isChromaKeyEnabled = false,
       List<DivineVideoClip> clips = const [],
     }) {
       when(() => recorderBloc.state).thenReturn(
         VideoRecorderBlocState(
-          showLastClipOverlay: showLastClipOverlay,
+          ghostFrameMode: ghostFrameMode,
           recorderMode: recorderMode,
           isLiveChromaKeySupported: isChromaKeyEnabled,
           isChromaKeyEnabled: isChromaKeyEnabled,
@@ -109,7 +113,7 @@ void main() {
           buildTestWidget(clips: [createClip(ghostFramePath: tempFile.path)]),
         );
 
-        // Default showLastClipOverlay is false
+        // The ghost is off by default.
         expect(find.byType(SizedBox), findsOneWidget);
         expect(find.byType(Opacity), findsNothing);
       });
@@ -126,7 +130,7 @@ void main() {
       testWidgets('$SizedBox while the color mask is on', (tester) async {
         await tester.pumpWidget(
           buildTestWidget(
-            showLastClipOverlay: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
             isChromaKeyEnabled: true,
             clips: [createClip(ghostFramePath: tempFile.path)],
           ),
@@ -154,7 +158,7 @@ void main() {
       testWidgets('wraps overlay in $IgnorePointer', (tester) async {
         await tester.pumpWidget(
           buildTestWidget(
-            showLastClipOverlay: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
             clips: [createClip(ghostFramePath: tempFile.path)],
           ),
         );
@@ -187,7 +191,7 @@ void main() {
 
         await tester.pumpWidget(
           buildTestWidget(
-            showLastClipOverlay: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
             clips: [clipWithGhost, clipWithoutGhost],
           ),
         );
@@ -219,7 +223,7 @@ void main() {
 
         await tester.pumpWidget(
           buildTestWidget(
-            showLastClipOverlay: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
             clips: [frontCameraClip],
           ),
         );
@@ -245,7 +249,7 @@ void main() {
 
         await tester.pumpWidget(
           buildTestWidget(
-            showLastClipOverlay: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
             clips: [backCameraClip],
           ),
         );
@@ -276,7 +280,7 @@ void main() {
 
           await tester.pumpWidget(
             buildTestWidget(
-              showLastClipOverlay: true,
+              ghostFrameMode: GhostFrameMode.lastTake,
               clips: [backCameraClip],
             ),
           );
@@ -290,12 +294,16 @@ void main() {
     });
 
     group('stop-motion ghost', () {
-      Widget buildStopMotionWidget({required bool isFrontCamera}) {
+      Widget buildStopMotionWidget({
+        required bool isFrontCamera,
+        GhostFrameMode ghostFrameMode = GhostFrameMode.lastTake,
+        List<String>? stopMotionFrames,
+      }) {
         when(() => recorderBloc.state).thenReturn(
           VideoRecorderBlocState(
             recorderMode: VideoRecorderMode.stopMotion,
-            showLastClipOverlay: true,
-            stopMotionFrames: [tempFile.path],
+            ghostFrameMode: ghostFrameMode,
+            stopMotionFrames: stopMotionFrames ?? [tempFile.path],
             isFrontCamera: isFrontCamera,
           ),
         );
@@ -348,13 +356,209 @@ void main() {
       );
     });
 
+    group('stop-motion loop start', () {
+      testWidgets('ghosts the first still of the session, not the last', (
+        tester,
+      ) async {
+        when(() => recorderBloc.state).thenReturn(
+          VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.stopMotion,
+            ghostFrameMode: GhostFrameMode.loopStart,
+            stopMotionFrames: [tempFile.path, '/path/to/last_still.jpg'],
+          ),
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clipManagerProvider.overrideWith(
+                () => _TestClipManagerNotifier(const []),
+              ),
+            ],
+            child: BlocProvider<VideoRecorderBloc>.value(
+              value: recorderBloc,
+              child: const MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(body: VideoRecorderGhostFrame()),
+              ),
+            ),
+          ),
+        );
+
+        expect(
+          tester
+              .widget<ClipThumbnailImage>(find.byType(ClipThumbnailImage))
+              .path,
+          tempFile.path,
+        );
+      });
+    });
+
+    group('loop start', () {
+      late ProVideoEditor originalEditor;
+      late _FrameEditor editor;
+
+      setUp(() {
+        originalEditor = ProVideoEditor.instance;
+        editor = _FrameEditor(Uint8List.fromList(tempFile.readAsBytesSync()));
+        ProVideoEditor.instance = editor;
+      });
+
+      tearDown(() => ProVideoEditor.instance = originalEditor);
+
+      MemoryImage? shownFrame(WidgetTester tester) {
+        final images = tester.widgetList<Image>(find.byType(Image));
+        for (final image in images) {
+          final provider = image.image;
+          if (provider is ResizeImage &&
+              provider.imageProvider is MemoryImage) {
+            return provider.imageProvider as MemoryImage;
+          }
+        }
+        return null;
+      }
+
+      testWidgets('shows the frame the first clip starts on after its trim', (
+        tester,
+      ) async {
+        final first = createClip(
+          ghostFramePath: tempFile.path,
+        ).copyWith(trimStart: const Duration(milliseconds: 400));
+        final last = DivineVideoClip(
+          id: 'clip_last',
+          video: EditorVideo.file('/path/to/last.mp4'),
+          duration: const Duration(seconds: 1),
+          recordedAt: DateTime.now(),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+          ghostFramePath: '/path/to/last_ghost.jpg',
+        );
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            ghostFrameMode: GhostFrameMode.loopStart,
+            clips: [first, last],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(editor.requests, hasLength(1));
+        expect(
+          editor.requests.single.video.file?.path,
+          '/path/to/video.mp4',
+        );
+        expect(editor.requests.single.timestamps, [
+          const Duration(milliseconds: 400),
+        ]);
+        expect(shownFrame(tester)?.bytes, editor.frame);
+        // Not the end of a take: no ghost frame file is drawn.
+        expect(find.byType(ClipThumbnailImage), findsNothing);
+        expect(
+          find.byWidgetPredicate((w) => w is Opacity && w.opacity == 0.48),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('mirrors the first clip when the front camera filmed it', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            ghostFrameMode: GhostFrameMode.loopStart,
+            clips: [
+              createClip(
+                lensMetadata: const CameraLensMetadata(lensType: 'front'),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is Transform && w.transform.getColumn(0)[0] == -1.0,
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('shows nothing when the frame cannot be extracted', (
+        tester,
+      ) async {
+        editor.frame = Uint8List(0);
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            ghostFrameMode: GhostFrameMode.loopStart,
+            clips: [createClip()],
+          ),
+        );
+        // Lets the extraction's retries run out.
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+
+        expect(shownFrame(tester), isNull);
+      });
+
+      testWidgets('shows nothing before the first take in capture mode', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(ghostFrameMode: GhostFrameMode.loopStart),
+        );
+        await tester.pumpAndSettle();
+
+        expect(editor.requests, isEmpty);
+        expect(find.byType(Opacity), findsNothing);
+      });
+
+      testWidgets('shows the still a stop-motion clip starts on', (
+        tester,
+      ) async {
+        final clip = DivineVideoClip(
+          id: 'stop_motion_clip',
+          stopMotionFrames: [
+            const StopMotionClipFrame(
+              path: '/path/to/first_still.jpg',
+              duration: Duration(milliseconds: 100),
+            ),
+            StopMotionClipFrame(
+              path: tempFile.path,
+              duration: const Duration(milliseconds: 100),
+            ),
+          ],
+          duration: const Duration(milliseconds: 200),
+          recordedAt: DateTime.now(),
+          targetAspectRatio: .vertical,
+          originalAspectRatio: 9 / 16,
+          trimStart: const Duration(milliseconds: 150),
+        );
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            ghostFrameMode: GhostFrameMode.loopStart,
+            clips: [clip],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<ClipThumbnailImage>(find.byType(ClipThumbnailImage))
+              .path,
+          tempFile.path,
+        );
+        expect(editor.requests, isEmpty);
+      });
+    });
+
     group('decode bounds', () {
       testWidgets('bounds the ghost frame decode with cacheHeight', (
         tester,
       ) async {
         await tester.pumpWidget(
           buildTestWidget(
-            showLastClipOverlay: true,
+            ghostFrameMode: GhostFrameMode.lastTake,
             clips: [createClip(ghostFramePath: tempFile.path)],
           ),
         );
@@ -373,6 +577,26 @@ void main() {
       });
     });
   });
+}
+
+/// Answers every frame request with [frame] and records the request.
+class _FrameEditor extends ProVideoEditor {
+  _FrameEditor(this.frame);
+
+  Uint8List frame;
+  final List<ThumbnailConfigs> requests = [];
+
+  @override
+  Stream<dynamic> initializeStream() => const Stream.empty();
+
+  @override
+  Future<List<Uint8List>> getThumbnails(
+    ThumbnailConfigs value, {
+    NativeLogLevel? nativeLogLevel,
+  }) async {
+    requests.add(value);
+    return [frame];
+  }
 }
 
 /// Test helper notifier that pre-populates clips.

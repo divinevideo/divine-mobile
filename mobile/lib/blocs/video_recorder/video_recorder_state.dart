@@ -94,7 +94,7 @@ class VideoRecorderBlocState extends Equatable {
     this.isVideoStabilizationSupported = false,
     this.timerDuration = TimerDuration.off,
     this.initializationError,
-    this.showLastClipOverlay = false,
+    this.ghostFrameMode = GhostFrameMode.off,
     this.showGridLines = false,
     this.isLevelSupported = false,
     this.showLevel = false,
@@ -289,9 +289,9 @@ class VideoRecorderBlocState extends Equatable {
   /// [CameraInitializationError].
   final CameraInitializationError? initializationError;
 
-  /// Whether to show a semi-transparent overlay of the last recorded clip
-  /// on the camera preview (ghost frame).
-  final bool showLastClipOverlay;
+  /// Which frame, if any, is laid semi-transparently over the camera preview
+  /// (the ghost frame).
+  final GhostFrameMode ghostFrameMode;
 
   /// Whether to show the rule-of-thirds grid overlay on the camera preview.
   final bool showGridLines;
@@ -590,6 +590,9 @@ class VideoRecorderBlocState extends Equatable {
       ? ChromaKeyMeasurementStatus.superseded
       : ChromaKeyMeasurementStatus.idle;
 
+  /// Path of the first stop-motion frame of this session, if any.
+  String? get stopMotionFirstFrame => stopMotionFrames.firstOrNull;
+
   /// Path of the most recently captured stop-motion frame, if any.
   String? get stopMotionLastFrame => stopMotionFrames.lastOrNull;
 
@@ -666,7 +669,7 @@ class VideoRecorderBlocState extends Equatable {
     bool? isVideoStabilizationSupported,
     TimerDuration? timerDuration,
     CameraInitializationError? initializationError,
-    bool? showLastClipOverlay,
+    GhostFrameMode? ghostFrameMode,
     bool? showGridLines,
     bool? isLevelSupported,
     bool? showLevel,
@@ -754,7 +757,7 @@ class VideoRecorderBlocState extends Equatable {
           isVideoStabilizationSupported ?? this.isVideoStabilizationSupported,
       timerDuration: timerDuration ?? this.timerDuration,
       initializationError: initializationError ?? this.initializationError,
-      showLastClipOverlay: showLastClipOverlay ?? this.showLastClipOverlay,
+      ghostFrameMode: ghostFrameMode ?? this.ghostFrameMode,
       showGridLines: showGridLines ?? this.showGridLines,
       isLevelSupported: isLevelSupported ?? this.isLevelSupported,
       showLevel: showLevel ?? this.showLevel,
@@ -845,7 +848,7 @@ class VideoRecorderBlocState extends Equatable {
     isVideoStabilizationSupported,
     timerDuration,
     initializationError,
-    showLastClipOverlay,
+    ghostFrameMode,
     showGridLines,
     isLevelSupported,
     showLevel,
