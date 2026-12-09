@@ -2620,6 +2620,7 @@ class FunnelcakeApiClient {
     int limit = 25,
     int offset = 0,
     String? cacheBustToken,
+    bool includeVotes = true,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -2640,6 +2641,7 @@ class FunnelcakeApiClient {
         'sort': sort,
         'limit': limit.toString(),
         'offset': offset.toString(),
+        if (includeVotes) 'include': 'votes',
         if (cacheBustToken != null && cacheBustToken.isNotEmpty)
           '_cb': cacheBustToken,
       },

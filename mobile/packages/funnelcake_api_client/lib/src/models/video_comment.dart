@@ -13,6 +13,8 @@ class VideoComment {
     this.authorAvatar,
     this.replyToEventId,
     this.replyToPubkey,
+    this.upvotes,
+    this.downvotes,
   });
 
   /// Parses a comment payload from the FunnelCake API.
@@ -33,6 +35,8 @@ class VideoComment {
       authorAvatar: json['author_avatar'] as String?,
       replyToEventId: json['reply_to_event_id'] as String?,
       replyToPubkey: json['reply_to_pubkey'] as String?,
+      upvotes: (json['upvotes'] as num?)?.toInt(),
+      downvotes: (json['downvotes'] as num?)?.toInt(),
     );
   }
 
@@ -68,4 +72,12 @@ class VideoComment {
 
   /// The parent author's public key when this comment is a reply.
   final String? replyToPubkey;
+
+  /// Server-counted upvotes when requested with `include=votes`, or `null`
+  /// when unavailable (rollout disabled or server vote read timed out).
+  final int? upvotes;
+
+  /// Server-counted downvotes when requested with `include=votes`, or `null`
+  /// when unavailable (rollout disabled or server vote read timed out).
+  final int? downvotes;
 }

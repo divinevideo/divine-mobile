@@ -198,14 +198,16 @@ final class CommentsListState extends Equatable {
   /// Whether Top holds the list back until the vote totals it ranks by have
   /// loaded, so the comments do not jump into place when they land.
   ///
-  /// Only until Top first holds its order, and never while the list has a
-  /// comment to bring into view.
+  /// Only until Top first holds its order, never while the list has a
+  /// comment to bring into view, and never when there is at most one visible
+  /// comment (whose display order cannot change regardless of votes).
   bool awaitsTopRanking({required bool isLoadingVoteTotals}) =>
       isLoadingVoteTotals &&
       sortMode == CommentsSortMode.topEngagement &&
       topOrder == null &&
       scrollToCommentId == null &&
-      pendingFocusCommentId == null;
+      pendingFocusCommentId == null &&
+      shownCommentsById.length > 1;
 
   /// Whether this root has the coordinate required to persist moderation.
   bool get supportsModeration => rootAddressableId?.isNotEmpty ?? false;

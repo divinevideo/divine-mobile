@@ -4637,6 +4637,69 @@ void main() {
         expect(uri.queryParameters['sort'], equals('oldest'));
         expect(uri.queryParameters['limit'], equals('50'));
         expect(uri.queryParameters['offset'], equals('100'));
+        expect(uri.queryParameters['include'], equals('votes'));
+      });
+
+      test('omits include param when includeVotes is false', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response(validResponse, 200));
+
+        await client.getVideoComments(
+          videoId: testVideoId,
+          includeVotes: false,
+        );
+
+        final uri =
+            verify(
+                  () => mockHttpClient.get(
+                    captureAny(),
+                    headers: any(named: 'headers'),
+                  ),
+                ).captured.first
+                as Uri;
+        expect(uri.queryParameters.containsKey('include'), isFalse);
+      });
+
+      test('parses upvotes and downvotes when returned by REST', () async {
+        const responseWithVotes =
+            '''
+{
+  "data": [
+    {
+      "id": "comment1",
+      "pubkey": "$testPubkey",
+      "created_at": 1700000000,
+      "kind": 1111,
+      "content": "Voted",
+      "sig": "sig1",
+      "tags": [["E", "$testVideoId"]],
+      "upvotes": 12,
+      "downvotes": 3
+    },
+    {
+      "id": "comment2",
+      "pubkey": "$testPubkey",
+      "created_at": 1700000010,
+      "kind": 1111,
+      "content": "Unknown votes",
+      "sig": "sig2",
+      "tags": [["E", "$testVideoId"]]
+    }
+  ],
+  "pagination": {"has_more": false}
+}
+''';
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response(responseWithVotes, 200));
+
+        final response = await client.getVideoComments(videoId: testVideoId);
+
+        expect(response!.comments.first.upvotes, equals(12));
+        expect(response.comments.first.downvotes, equals(3));
+        expect(response.comments.last.upvotes, isNull);
+        expect(response.comments.last.downvotes, isNull);
       });
 
       test('includes _cb param when cacheBustToken is set (#5854)', () async {

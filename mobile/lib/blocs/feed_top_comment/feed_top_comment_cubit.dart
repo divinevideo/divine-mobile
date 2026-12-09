@@ -225,12 +225,30 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
   Future<({Map<String, int> upvotes, Map<String, int> downvotes})> _voteCounts(
     List<Comment> comments,
   ) async {
+    final upvotes = <String, int>{};
+    final downvotes = <String, int>{};
+    final missing = <Comment>[];
+    for (final comment in comments) {
+      if (comment.upvotes != null && comment.downvotes != null) {
+        upvotes[comment.id] = comment.upvotes!;
+        downvotes[comment.id] = comment.downvotes!;
+      } else {
+        missing.add(comment);
+      }
+    }
+    if (missing.isEmpty) {
+      return (upvotes: upvotes, downvotes: downvotes);
+    }
     try {
-      return await _likesRepository.getVoteCounts(
-        [for (final comment in comments) comment.id],
+      final fetched = await _likesRepository.getVoteCounts(
+        [for (final comment in missing) comment.id],
         addressableIds: {
-          for (final comment in comments) comment.id: ?comment.addressableId,
+          for (final comment in missing) comment.id: ?comment.addressableId,
         },
+      );
+      return (
+        upvotes: {...upvotes, ...fetched.upvotes},
+        downvotes: {...downvotes, ...fetched.downvotes},
       );
     } on LikesRepositoryException catch (error, stackTrace) {
       addError(error, stackTrace);
@@ -241,13 +259,13 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
         error: error,
         stackTrace: stackTrace,
       );
-      return const (upvotes: <String, int>{}, downvotes: <String, int>{});
+      return (upvotes: upvotes, downvotes: downvotes);
     } catch (error, stackTrace) {
       addError(
         Reportable(error, context: 'FeedTopCommentCubit._voteCounts'),
         stackTrace,
       );
-      return const (upvotes: <String, int>{}, downvotes: <String, int>{});
+      return (upvotes: upvotes, downvotes: downvotes);
     }
   }
 

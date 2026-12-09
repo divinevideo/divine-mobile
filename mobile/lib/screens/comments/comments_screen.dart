@@ -637,16 +637,25 @@ class OutboxBridges extends StatelessWidget {
             // Video replies are addressable; their votes are only reachable by
             // coordinate once the reply has been edited (#6124).
             final addressableIds = <String, String>{};
+            final initialUpvotes = <String, int>{};
+            final initialDownvotes = <String, int>{};
             for (final id in newIds) {
-              final coordinate = state.commentsById[id]?.addressableId;
+              final comment = state.commentsById[id];
+              final coordinate = comment?.addressableId;
               if (coordinate != null && coordinate.isNotEmpty) {
                 addressableIds[id] = coordinate;
+              }
+              if (comment?.upvotes != null && comment?.downvotes != null) {
+                initialUpvotes[id] = comment!.upvotes!;
+                initialDownvotes[id] = comment.downvotes!;
               }
             }
             ctx.read<CommentReactionsBloc>().add(
               CommentVoteCountsFetchRequested(
                 newIds,
                 addressableIdsByCommentId: addressableIds,
+                initialUpvoteCounts: initialUpvotes,
+                initialDownvoteCounts: initialDownvotes,
               ),
             );
           },

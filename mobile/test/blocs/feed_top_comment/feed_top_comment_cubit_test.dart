@@ -800,5 +800,33 @@ void main() {
         await cubit.close();
       });
     });
+
+    test(
+      'ranks comments from REST vote counts without calling getVoteCounts',
+      () async {
+        final low = _comment(
+          'low',
+          age: const Duration(minutes: 5),
+        ).copyWith(upvotes: 1, downvotes: 0);
+        final high = _comment(
+          'high',
+          age: const Duration(hours: 2),
+        ).copyWith(upvotes: 6, downvotes: 1);
+        stubComments([low, high]);
+
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        expect(cubit.state.status, FeedTopCommentStatus.ready);
+        expect(cubit.state.topComment?.id, equals('high'));
+        verifyNever(
+          () => likesRepository.getVoteCounts(
+            any(),
+            addressableIds: any(named: 'addressableIds'),
+          ),
+        );
+      },
+    );
   });
 }

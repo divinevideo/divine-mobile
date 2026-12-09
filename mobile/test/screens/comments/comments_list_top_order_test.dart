@@ -460,5 +460,66 @@ void main() {
       expect(reactions.state.commentUpvoteCounts[older.id], 1);
       expect(order(tester), [newer.id, older.id]);
     });
+
+    testWidgets(
+      'renders a single comment immediately without waiting on vote totals',
+      (tester) async {
+        final [only] = comments(1);
+        final pendingCounts =
+            Completer<
+              ({Map<String, int> upvotes, Map<String, int> downvotes})
+            >();
+        when(
+          () => likes.getVoteCounts(
+            any(),
+            addressableIds: any(named: 'addressableIds'),
+          ),
+        ).thenAnswer((_) => pendingCounts.future);
+        addTearDown(() {
+          if (!pendingCounts.isCompleted) {
+            pendingCounts.complete((
+              upvotes: <String, int>{},
+              downvotes: <String, int>{},
+            ));
+          }
+        });
+
+        await pumpSheet(tester, [only], readsSettle: false);
+
+        expect(find.byType(CommentsSkeletonLoader), findsNothing);
+        expect(order(tester), [only.id]);
+      },
+    );
+
+    testWidgets(
+      'renders the empty state immediately without waiting on vote totals',
+      (tester) async {
+        stubCounts({});
+        await pumpSheet(tester, const []);
+
+        expect(find.byType(CommentsSkeletonLoader), findsNothing);
+        expect(find.byType(CommentsEmptyState), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'ranks comments from REST vote totals without calling getVoteCounts',
+      (tester) async {
+        final [newer, older] = comments(2);
+        final seededNewer = newer.copyWith(upvotes: 1, downvotes: 0);
+        final seededOlder = older.copyWith(upvotes: 5, downvotes: 0);
+
+        await pumpSheet(tester, [seededNewer, seededOlder]);
+
+        expect(find.byType(CommentsSkeletonLoader), findsNothing);
+        expect(order(tester), [seededOlder.id, seededNewer.id]);
+        verifyNever(
+          () => likes.getVoteCounts(
+            any(),
+            addressableIds: any(named: 'addressableIds'),
+          ),
+        );
+      },
+    );
   });
 }

@@ -35,6 +35,10 @@ class Comment extends Equatable {
     this.videoDuration,
     this.videoBlurhash,
     this.stickerTags = const [],
+    this.authorName,
+    this.authorAvatar,
+    this.upvotes,
+    this.downvotes,
   });
 
   /// Unique comment ID (Nostr event ID).
@@ -104,6 +108,23 @@ class Comment extends Equatable {
   /// sticker a viewer can tap stands on the video and what it opens.
   final List<List<String>> stickerTags;
 
+  /// Author display name from REST bootstrap metadata, if present.
+  ///
+  /// Used as an immediate display fallback before the Kind 0 profile loads.
+  final String? authorName;
+
+  /// Author avatar URL from REST bootstrap metadata, if present.
+  ///
+  /// Used as an immediate display fallback before the Kind 0 profile loads.
+  final String? authorAvatar;
+
+  /// Server-counted upvotes from REST (`include=votes`), or `null` if unknown.
+  final int? upvotes;
+
+  /// Server-counted downvotes from REST (`include=votes`), or `null` if
+  /// unknown.
+  final int? downvotes;
+
   /// Whether this comment has an attached video.
   bool get hasVideo => videoUrl != null && videoUrl!.isNotEmpty;
 
@@ -126,6 +147,10 @@ class Comment extends Equatable {
     int? videoDuration,
     String? videoBlurhash,
     List<List<String>>? stickerTags,
+    String? authorName,
+    String? authorAvatar,
+    int? upvotes,
+    int? downvotes,
   }) => Comment(
     id: id ?? this.id,
     content: content ?? this.content,
@@ -144,6 +169,10 @@ class Comment extends Equatable {
     videoDuration: videoDuration ?? this.videoDuration,
     videoBlurhash: videoBlurhash ?? this.videoBlurhash,
     stickerTags: stickerTags ?? this.stickerTags,
+    authorName: authorName ?? this.authorName,
+    authorAvatar: authorAvatar ?? this.authorAvatar,
+    upvotes: upvotes ?? this.upvotes,
+    downvotes: downvotes ?? this.downvotes,
   );
 
   @override
@@ -165,5 +194,9 @@ class Comment extends Equatable {
     videoDuration,
     videoBlurhash,
     stickerTags,
+    authorName,
+    authorAvatar,
+    upvotes,
+    downvotes,
   ];
 }

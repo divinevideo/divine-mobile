@@ -1868,6 +1868,10 @@ class CommentsRepository {
         videoDuration: videoMetadata.videoDuration,
         videoBlurhash: videoMetadata.videoBlurhash,
         stickerTags: _stickerTagsOf(restComment.tags),
+        authorName: restComment.authorName,
+        authorAvatar: restComment.authorAvatar,
+        upvotes: restComment.upvotes,
+        downvotes: restComment.downvotes,
       );
     } on Exception {
       return null;

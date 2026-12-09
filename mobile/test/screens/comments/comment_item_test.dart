@@ -1367,4 +1367,48 @@ void main() {
       },
     );
   });
+
+  group('REST author fallback identity', () {
+    testWidgets(
+      'displays REST authorName and authorAvatar without skeletonizing while '
+      'the profile has not resolved',
+      (tester) async {
+        final mocks = buildMocks();
+        final comment = CommentBuilder()
+            .withAuthorPubkey(_testHexPubkey)
+            .withRootEventId(_testRootEventId)
+            .withRootAuthorPubkey(_testRootAuthorPubkey)
+            .withContent('Hello world')
+            .build()
+            .copyWith(
+              authorName: 'Rest Display Name',
+              authorAvatar: 'https://example.com/rest-avatar.jpg',
+            );
+
+        await tester.pumpWidget(
+          buildTestWidget(
+            comment.content,
+            composerBloc: mocks.composer,
+            reactionsBloc: mocks.reactions,
+            comment: comment,
+            overrides: [
+              _signedOutSession,
+              userProfileReactiveProvider(
+                _testHexPubkey,
+              ).overrideWith((ref) => const Stream<UserProfile?>.empty()),
+            ],
+          ),
+        );
+
+        final skeletonizer = tester.widget<IdentitySkeletonizer>(
+          find.byType(IdentitySkeletonizer),
+        );
+        expect(skeletonizer.isLoading, isFalse);
+        expect(find.text('Rest Display Name'), findsOneWidget);
+
+        final avatar = tester.widget<UserAvatar>(find.byType(UserAvatar));
+        expect(avatar.imageUrl, equals('https://example.com/rest-avatar.jpg'));
+      },
+    );
+  });
 }

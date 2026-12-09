@@ -160,6 +160,8 @@ class _CommentItemState extends ConsumerState<CommentItem> {
                 children: [
                   _CommentHeader(
                     authorPubkey: widget.comment.authorPubkey,
+                    fallbackAuthorName: widget.comment.authorName,
+                    fallbackAuthorAvatar: widget.comment.authorAvatar,
                     isCurrentUser: isCurrentUser,
                     relativeTime: LocalizedTimeFormatter.formatRelativeVerbose(
                       context.l10n,
@@ -450,6 +452,8 @@ class _CommentHeader extends ConsumerWidget {
     required this.authorPubkey,
     required this.isCurrentUser,
     required this.relativeTime,
+    this.fallbackAuthorName,
+    this.fallbackAuthorAvatar,
     this.avatarSize = 36,
   });
 
@@ -462,6 +466,12 @@ class _CommentHeader extends ConsumerWidget {
   /// Relative time string (e.g., "2h ago")
   final String relativeTime;
 
+  /// Display name returned by REST comments before the Kind 0 profile loads.
+  final String? fallbackAuthorName;
+
+  /// Avatar URL returned by REST comments before the Kind 0 profile loads.
+  final String? fallbackAuthorAvatar;
+
   /// Avatar size (smaller for deeply nested comments)
   final double avatarSize;
 
@@ -469,8 +479,21 @@ class _CommentHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileReactiveProvider(authorPubkey)).value;
 
+    final trimmedFallbackName = fallbackAuthorName?.trim();
+    final hasFallbackName =
+        trimmedFallbackName != null && trimmedFallbackName.isNotEmpty;
+    final trimmedFallbackAvatar = fallbackAuthorAvatar?.trim();
+    final resolvedAvatar =
+        profile?.picture ??
+        (trimmedFallbackAvatar != null && trimmedFallbackAvatar.isNotEmpty
+            ? trimmedFallbackAvatar
+            : null);
+
     final profileLabel =
-        profile?.bestDisplayName ?? UserProfile.generatedNameFor(authorPubkey);
+        profile?.bestDisplayName ??
+        (hasFallbackName
+            ? trimmedFallbackName
+            : UserProfile.generatedNameFor(authorPubkey));
     final openProfileLabel = context.l10n.commentAuthorAvatarSemanticLabel(
       profileLabel,
     );
@@ -478,13 +501,13 @@ class _CommentHeader extends ConsumerWidget {
     void openAuthorProfile() => context.pushOtherProfile(authorPubkey);
 
     return IdentitySkeletonizer(
-      isLoading: profile == null,
+      isLoading: profile == null && !hasFallbackName,
       child: Row(
         spacing: 8,
         children: [
           UserAvatar(
             size: avatarSize,
-            imageUrl: profile?.picture,
+            imageUrl: resolvedAvatar,
             placeholderSeed: authorPubkey,
             onTap: openAuthorProfile,
             semanticLabel: openProfileLabel,
@@ -524,7 +547,9 @@ class _CommentHeader extends ConsumerWidget {
                     onTap: openAuthorProfile,
                     child: profile == null
                         ? Text(
-                            UserProfile.generatedNameFor(authorPubkey),
+                            hasFallbackName
+                                ? trimmedFallbackName
+                                : UserProfile.generatedNameFor(authorPubkey),
                             style: VineTheme.titleSmallFont(
                               color: context.vineColors.onSurface,
                             ),

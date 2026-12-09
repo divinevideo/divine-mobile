@@ -215,14 +215,46 @@ class CommentReactionsBloc
       commentIds.add(id);
     }
     if (commentIds.isEmpty) return;
-    emit(state.copyWith(isLoadingVoteCounts: true));
 
     bool canApply(String id) => _voteReads[id] == _VoteRead.current;
 
+    final seededUpvotes = <String, int>{};
+    final seededDownvotes = <String, int>{};
+    final missingCountIds = <String>[];
+    for (final id in commentIds) {
+      final up = event.initialUpvoteCounts[id];
+      final down = event.initialDownvoteCounts[id];
+      if (up != null && down != null && canApply(id)) {
+        seededUpvotes[id] = up;
+        seededDownvotes[id] = down;
+      } else {
+        missingCountIds.add(id);
+      }
+    }
+
+    emit(
+      state.copyWith(
+        isLoadingVoteCounts: true,
+        commentUpvoteCounts: seededUpvotes.isEmpty
+            ? state.commentUpvoteCounts
+            : {...state.commentUpvoteCounts, ...seededUpvotes},
+        commentDownvoteCounts: seededDownvotes.isEmpty
+            ? state.commentDownvoteCounts
+            : {...state.commentDownvoteCounts, ...seededDownvotes},
+      ),
+    );
+
     Future<void> loadCounts() async {
+      if (missingCountIds.isEmpty) return;
+      final missingAddressableIds = event.addressableIdsByCommentId.isEmpty
+          ? const <String, String>{}
+          : {
+              for (final id in missingCountIds)
+                id: ?event.addressableIdsByCommentId[id],
+            };
       final counts = await _likesRepository.getVoteCounts(
-        commentIds,
-        addressableIds: event.addressableIdsByCommentId,
+        missingCountIds,
+        addressableIds: missingAddressableIds,
       );
       if (emit.isDone) return;
 
@@ -262,8 +294,35 @@ class CommentReactionsBloc
           .where(canApply)
           .toSet()
           .difference(votes.unknownIds);
+
+      // Reconcile edge-cached or offline-queued viewer votes against REST
+      // totals so a viewer's active vote never renders beside a 0 total.
+      var reconciledUpvotes = state.commentUpvoteCounts;
+      var reconciledDownvotes = state.commentDownvoteCounts;
+      if (seededUpvotes.isNotEmpty) {
+        Map<String, int>? nextUp;
+        Map<String, int>? nextDown;
+        for (final id in seededUpvotes.keys) {
+          if (!refreshed.contains(id)) continue;
+          if (votes.upvotedIds.contains(id) &&
+              (reconciledUpvotes[id] ?? 0) < 1) {
+            nextUp ??= Map<String, int>.from(reconciledUpvotes);
+            nextUp[id] = 1;
+          }
+          if (votes.downvotedIds.contains(id) &&
+              (reconciledDownvotes[id] ?? 0) < 1) {
+            nextDown ??= Map<String, int>.from(reconciledDownvotes);
+            nextDown[id] = 1;
+          }
+        }
+        if (nextUp != null) reconciledUpvotes = nextUp;
+        if (nextDown != null) reconciledDownvotes = nextDown;
+      }
+
       emit(
         state.copyWith(
+          commentUpvoteCounts: reconciledUpvotes,
+          commentDownvoteCounts: reconciledDownvotes,
           upvotedCommentIds: {
             ...state.upvotedCommentIds.difference(refreshed),
             ...votes.upvotedIds.where(refreshed.contains),
