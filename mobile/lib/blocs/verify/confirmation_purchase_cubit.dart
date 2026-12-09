@@ -191,8 +191,10 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   }
 
   /// Reads access and takes the answer, returning it, or null when the read
-  /// failed, which keeps the last answer rather than turning a known "has"
-  /// back into an offer to buy.
+  /// failed. An unknown answer keeps the last definite answer for display,
+  /// rather than turning a known "has" back into an offer to buy. Callers
+  /// still receive the fresh answer, so a checkout cannot succeed on the
+  /// remembered answer alone.
   ///
   /// A "has" answer also ends a "not active yet" status: a received purchase
   /// becomes [ConfirmationPurchaseStatus.success], and a Supporter's
@@ -218,7 +220,12 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
             _ => null,
           }
         : null;
-    emitIfOpen(state.copyWith(access: access, status: status));
+    emitIfOpen(
+      state.copyWith(
+        access: access == ConfirmationAccess.unknown ? state.access : access,
+        status: status,
+      ),
+    );
     return access;
   }
 

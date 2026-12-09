@@ -346,6 +346,54 @@ void main() {
         ],
       );
 
+      test('an unknown settlement answer is received, not success', () async {
+        access = _AccessReader([_hasNot, ConfirmationAccess.unknown]);
+        final cubit = build();
+        addTearDown(cubit.close);
+
+        await buy(cubit);
+        await settle();
+
+        expect(
+          cubit.state.status,
+          ConfirmationPurchaseStatus.receivedNotActive,
+        );
+        expect(cubit.state.access, _hasNot);
+        expect(cubit.state.canBuy, isFalse);
+      });
+
+      test(
+        'a remembered has cannot make an unknown settlement succeed',
+        () async {
+          final initialAccess = Completer<ConfirmationAccess>();
+          var reads = 0;
+          final cubit = ConfirmationPurchaseCubit(
+            repository: repository,
+            readConfirmationAccess: ({bool refresh = false}) {
+              reads++;
+              return reads == 1
+                  ? initialAccess.future
+                  : Future.value(ConfirmationAccess.unknown);
+            },
+          );
+          addTearDown(cubit.close);
+          await buy(cubit);
+          initialAccess.complete(_has);
+          await pumpEventQueue();
+          expect(cubit.state.access, _has);
+          expect(cubit.state.status, ConfirmationPurchaseStatus.confirming);
+
+          await settle();
+
+          expect(
+            cubit.state.status,
+            ConfirmationPurchaseStatus.receivedNotActive,
+          );
+          expect(cubit.state.access, _has);
+          expect(cubit.state.canBuy, isFalse);
+        },
+      );
+
       blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
         'a claim settling before the store returns still succeeds',
         setUp: () {
@@ -752,6 +800,31 @@ void main() {
     });
 
     group('account changes', () {
+      for (final (previous, answer, expected) in [
+        (_has, ConfirmationAccess.unknown, _has),
+        (_hasNot, ConfirmationAccess.unknown, _hasNot),
+        (
+          ConfirmationAccess.unknown,
+          ConfirmationAccess.unknown,
+          ConfirmationAccess.unknown,
+        ),
+        (_has, _hasNot, _hasNot),
+      ]) {
+        test('access $previous followed by $answer keeps $expected', () async {
+          access = _AccessReader([previous, answer]);
+          final cubit = build();
+          addTearDown(cubit.close);
+          await start(cubit);
+          expect(cubit.state.access, previous);
+
+          repository.changesController.add(SupporterEntitlement.inactive);
+          await pumpEventQueue();
+
+          expect(cubit.state.access, expected);
+          expect(cubit.state.canBuy, expected != _has);
+        });
+      }
+
       blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
         'a claim landing later asks the verifier afresh',
         setUp: () => access = _AccessReader([_hasNot, _has]),
