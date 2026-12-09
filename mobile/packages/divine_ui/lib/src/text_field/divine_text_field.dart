@@ -293,26 +293,20 @@ class DivineTextField extends StatelessWidget {
         fillColor: filled ? (fillColor ?? colors.containerLow) : null,
         contentPadding: contentPadding,
         floatingLabelStyle: WidgetStateTextStyle.resolveWith((states) {
-          // Disabled comes first: a disabled field cannot focus or act,
-          // so it never shows the focused or "filled" accent colours.
-          if (states.contains(WidgetState.disabled)) {
-            return VineTheme.labelSmallFont(color: colors.disabled).copyWith(
-              // The TextField scale the floating-label by a factor of 0.75.
-              fontSize: 11 / 0.75,
-            );
-          }
           // Why: the resolver reads `controller?.text` synchronously on each
           // Material rebuild without subscribing to the controller. Safe
           // because Flutter's [TextField] re-resolves this style whenever
           // its text changes, so the read happens at the right moment.
           final isFilled =
               primaryWhenFilled && (controller?.text.isNotEmpty ?? false);
-          return VineTheme.labelSmallFont(
-            color: states.contains(WidgetState.focused) || isFilled
-                ? VineTheme.primary
-                : colors.onSurfaceVariant,
-          ).copyWith(
-            // The TextField scale the floating-label by a factor of 0.75.
+          // Disabled wins: a disabled field never shows the accent.
+          final color = states.contains(WidgetState.disabled)
+              ? colors.disabled
+              : states.contains(WidgetState.focused) || isFilled
+              ? VineTheme.primary
+              : colors.onSurfaceVariant;
+          return VineTheme.labelSmallFont(color: color).copyWith(
+            // The TextField scales the floating label by a factor of 0.75.
             fontSize: 11 / 0.75,
           );
         }),
