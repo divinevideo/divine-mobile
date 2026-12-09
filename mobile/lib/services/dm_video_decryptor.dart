@@ -104,7 +104,11 @@ class DmVideoDecryptor {
   static const Set<int> _redirectStatuses = {301, 302, 303, 307, 308};
 
   static final RegExp _hexKey = RegExp(r'^[0-9a-fA-F]{64}$');
-  static final RegExp _hexNonce = RegExp(r'^[0-9a-fA-F]{24}$');
+
+  /// 12 bytes, or the 16 several other apps send: NIP-17 fixes no length.
+  static final RegExp _hexNonce = RegExp(
+    r'^(?:[0-9a-fA-F]{24}|[0-9a-fA-F]{32})$',
+  );
 
   final Dio _dio;
   final FileEncryption _encryption;
