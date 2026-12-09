@@ -468,21 +468,30 @@ void main() {
           );
         });
 
-        testWidgets('holding the delete key removes the word before the '
-            'cursor', (tester) async {
-          final controller = await openWith(
-            tester,
-            const TextEditingValue(
-              text: 'see you soon',
-              selection: TextSelection.collapsed(offset: 12),
-            ),
-          );
+        // A line break or a tab ends a word as a space does, so a held
+        // delete never reaches into the line above.
+        for (final (separator, text, kept) in const [
+          ('a space', 'see you soon', 'see you'),
+          ('a line break', 'first\nsecond', 'first'),
+          ('a line break after spaces', 'first line\nsecond', 'first line'),
+          ('a tab', 'one\ttwo', 'one'),
+        ]) {
+          testWidgets('holding the delete key removes the word before the '
+              'cursor up to $separator', (tester) async {
+            final controller = await openWith(
+              tester,
+              TextEditingValue(
+                text: text,
+                selection: TextSelection.collapsed(offset: text.length),
+              ),
+            );
 
-          await tester.longPress(deleteKey());
-          await tester.pump();
+            await tester.longPress(deleteKey());
+            await tester.pump();
 
-          expect(controller.text, equals('see you'));
-        });
+            expect(controller.text, equals(kept));
+          });
+        }
 
         testWidgets('a pick replaces the selected text', (tester) async {
           final controller = await openWith(
@@ -1021,10 +1030,7 @@ void main() {
         await tester.enterText(find.byType(TextField), 'a' * typed);
         await tester.pump();
 
-        expect(
-          find.text('${dmComposerMaxCharacters - typed}'),
-          findsOneWidget,
-        );
+        expect(find.text('${dmComposerMaxCharacters - typed}'), findsOneWidget);
       });
 
       testWidgets('sends the truncated text, never the full paste', (

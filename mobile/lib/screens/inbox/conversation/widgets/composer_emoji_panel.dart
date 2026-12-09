@@ -260,12 +260,15 @@ TextEditingValue _deleteBackward(TextEditingValue value) {
 }
 
 /// [value] with its selection removed, or, when nothing is selected, the
-/// word before its cursor and the spaces in front of that word.
+/// word before its cursor and the whitespace in front of that word.
+///
+/// Any whitespace ends a word, line breaks and tabs included, so the delete
+/// never reaches into the line above.
 TextEditingValue _deleteWordBackward(TextEditingValue value) {
   final selection = _validSelection(value);
   if (!selection.isCollapsed) return _withoutRange(value, selection);
   final before = selection.textBefore(value.text).trimRight();
-  final lastSpace = before.lastIndexOf(' ');
+  final lastSpace = before.lastIndexOf(_whitespace);
   final kept = lastSpace == -1
       ? ''
       : before.substring(0, lastSpace).trimRight();
@@ -274,6 +277,9 @@ TextEditingValue _deleteWordBackward(TextEditingValue value) {
     TextRange(start: kept.length, end: selection.start),
   );
 }
+
+/// Any whitespace character, the separator between words.
+final RegExp _whitespace = RegExp(r'\s');
 
 /// The selection of [value], or a cursor at its end when it has none.
 TextSelection _validSelection(TextEditingValue value) => value.selection.isValid
