@@ -63,7 +63,7 @@ void main() {
     group('renders', () {
       // The label a sender gives its audio varies: 0xchat calls AAC audio/mp3.
       for (final fileType in ['audio/mpeg', 'audio/mp3', 'audio/webm']) {
-        testWidgets('a voice message card, and no ciphertext URL, for a '
+        testWidgets('a voice message card, and no ciphertext URL, for an '
             '$fileType file', (tester) async {
           await tester.pumpWidget(bubble(fileType));
           await tester.pump();
