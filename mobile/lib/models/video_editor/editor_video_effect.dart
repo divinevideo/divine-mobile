@@ -2472,10 +2472,11 @@ Duration tunnelStepDuration(double intensity, {double speed = 1}) {
 /// A whole number of steps fits into the effect's window on the exported
 /// video, which ends where the export stops at the latest, also in a preview
 /// that plays past it, so a tunnel over the whole video ends on the picture
-/// it starts with and zooms on across the loop without a jump. The count is how many steps of [tunnelStepDuration]
-/// the window holds, rounded to the nearest whole number: rounding the count
-/// rather than the step keeps the zoom speed, in steps a second, nearest the
-/// natural one. A window shorter than half a step keeps the natural step.
+/// it starts with and zooms on across the loop without a jump. The count is
+/// how many steps of [tunnelStepDuration] the window holds, rounded to the
+/// nearest whole number: rounding the count rather than the step keeps the
+/// zoom speed, in steps a second, nearest the natural one. A window shorter
+/// than half a step keeps the natural step.
 int tunnelPeriodUs(
   CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
