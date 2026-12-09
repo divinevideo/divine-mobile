@@ -170,41 +170,72 @@ class ContentBlocklistRepository {
 
   void _restorePendingBlocks(String? owner) {
     if (owner == null || _onDmPeersHidden == null) return;
-    final pending = _journal(owner)['blocks'] as List<dynamic>?;
+    final journal = _journal(owner);
+    final pending = journal['blocks'] as List<dynamic>?;
     if (pending == null || pending.isEmpty) return;
+    final stamped = (journal['blockIntents'] as Map<String, dynamic>? ?? {})
+        .cast<String, int>();
     var restored = false;
     for (final peer in pending.cast<String>()) {
-      // A completed revision or a newer unblock defeats an older DM journal
-      // entry left behind by a refused cleanup write. Timestamped intents
-      // are authoritative once this version has adopted the old journal.
-      if (_pendingUnblocks.containsKey(peer) ||
-          (!_pendingBlocks.containsKey(peer) &&
-              (_syncState.accountedBlocks.containsKey(peer) ||
-                  _syncState.accountedUnblocks.containsKey(peer)))) {
-        continue;
+      final timestamp = stamped[peer];
+      final existing = _pendingBlocks[peer];
+      if (timestamp != null) {
+        // The DM journal is a second durable copy of the exact local edit.
+        // An older acknowledged edit cannot erase a fresh saved reblock
+        // merely because writing the timestamped preferences key failed.
+        final floor = math.max(
+          _syncState.accountedBlocks[peer] ?? -1,
+          _syncState.accountedUnblocks[peer] ?? -1,
+        );
+        if (timestamp <= floor || (_pendingUnblocks[peer] ?? -1) > timestamp) {
+          continue;
+        }
+        if (existing == null || timestamp > existing) {
+          _pendingBlocks[peer] = timestamp;
+          _pendingBlockRevisions[peer] = ++_intentRevision;
+          restored = true;
+        }
+      } else {
+        // Untyped entries predate this recovery format. Once an account
+        // has recorded an exact acknowledgment for this peer, an untyped
+        // leftover cannot establish a newer edit. New writes carry stamps.
+        if (_pendingUnblocks.containsKey(peer) ||
+            (existing == null &&
+                (_syncState.accountedBlocks.containsKey(peer) ||
+                    _syncState.accountedUnblocks.containsKey(peer)))) {
+          continue;
+        }
+        if (existing == null) {
+          _pendingBlocks[peer] = _nextIntentTimestamp(peer);
+          _pendingBlockRevisions[peer] = ++_intentRevision;
+          restored = true;
+        }
       }
       _addOwnedHide(_runtimeBlocklist, peer);
-      if (!_pendingBlocks.containsKey(peer)) {
-        _pendingBlocks[peer] = _nextIntentTimestamp(peer);
-        _pendingBlockRevisions[peer] = ++_intentRevision;
-        restored = true;
-      }
     }
     if (restored) {
+      _reconcileLoadedPendingIntents();
       unawaited(_savePendingBlocks());
       unawaited(_saveBlockedUsers());
     }
     if (_pendingBlocks.isNotEmpty) _muteListPublishPending = true;
   }
 
-  Future<void> _markPendingBlocks(String? owner, Iterable<String> peers) async {
+  Future<void> _markPendingBlocks(
+    String? owner,
+    Map<String, int> intents,
+  ) async {
     _muteListPublishPending = true;
     if (owner == null || _onDmPeersHidden == null || _prefs == null) return;
     final journal = _journal(owner);
     journal['blocks'] = {
       ...(journal['blocks'] as List<dynamic>? ?? []).cast<String>(),
-      ...peers,
+      ...intents.keys,
     }.toList();
+    journal['blockIntents'] = {
+      ...(journal['blockIntents'] as Map<String, dynamic>? ?? {}),
+      ...intents,
+    };
     await _saveJournal(owner, journal);
   }
 
@@ -218,6 +249,11 @@ class ContentBlocklistRepository {
     if (pending == null) return;
     pending.removeWhere(peers.contains);
     if (pending.isEmpty) journal.remove('blocks');
+    final stamps = journal['blockIntents'] as Map<String, dynamic>?;
+    if (stamps != null) {
+      stamps.removeWhere((peer, _) => peers.contains(peer));
+      if (stamps.isEmpty) journal.remove('blockIntents');
+    }
     await _saveJournal(owner, journal);
   }
 
@@ -2447,6 +2483,7 @@ class ContentBlocklistRepository {
     final newlyHidden = <String>{};
     var retiredPendingUnblock = false;
     var recordedPendingBlock = false;
+    final capturedBlockIntents = <String, int>{};
     // Confirmed unless a publish is attempted and comes back unconfirmed.
     var published = true;
     for (final pubkey in pubkeys) {
@@ -2474,6 +2511,7 @@ class ContentBlocklistRepository {
         // Make opposite toggles sortable on disk even in the same second.
         _pendingBlocks[pubkey] = nextTimestamp;
         _pendingBlockRevisions[pubkey] = ++_intentRevision;
+        capturedBlockIntents[pubkey] = nextTimestamp;
         recordedPendingBlock = true;
       }
     }
@@ -2498,9 +2536,9 @@ class ContentBlocklistRepository {
     // Queue every account-scoped write before a relay event can retire
     // the new intent or an account switch can change the storage key.
     if (recordedPendingBlock) unawaited(_savePendingBlocks());
-    final saveDmBlockJournal = newlyBlocked.isEmpty
+    final saveDmBlockJournal = capturedBlockIntents.isEmpty
         ? null
-        : _markPendingBlocks(owner, newlyBlocked);
+        : _markPendingBlocks(owner, capturedBlockIntents);
     final announceBlocks = newlyBlocked.isEmpty
         ? null
         : _saveBlockedUsers().then((_) {
@@ -2841,31 +2879,34 @@ class ContentBlocklistRepository {
   /// Get runtime blocked users (can be modified)
   Set<String> get runtimeBlockedUsers => Set.unmodifiable(_runtimeBlocklist);
 
-  /// Clear all runtime blocks (keeps internal blocks)
+  /// Clears runtime blocks while retaining durable local-only upgrade holds.
+  /// Only [unblockUser] retires those holds as an explicit user decision.
   Future<void> clearRuntimeBlocks() async {
     final owner = _activeAccountPubkey;
+    final revision = _intentRevision;
     while (_dmHideWrites.containsKey(owner)) {
       if (!await _commitPendingDmHides(owner!)) return;
     }
-    if (owner != _activeAccountPubkey) return;
+    if (owner != _activeAccountPubkey || revision != _intentRevision) return;
     if (_runtimeBlocklist.isNotEmpty) {
-      final cleared = _runtimeBlocklist.toList();
+      final cleared = _runtimeBlocklist
+          .where((key) => _syncState.localDecisions[key] != true)
+          .toList();
+      if (cleared.isEmpty) return;
       await _forgetPendingBlocks(owner, cleared);
-      if (owner != _activeAccountPubkey) return;
+      if (owner != _activeAccountPubkey || revision != _intentRevision) return;
+      // The journal wait may have admitted a newer local edit. Once fenced,
+      // clear its matching intent and membership together before yielding.
       for (final pubkey in cleared) {
         _pendingBlocks.remove(pubkey);
         _pendingBlockRevisions.remove(pubkey);
-      }
-      await _savePendingBlocks();
-      if (owner != _activeAccountPubkey) return;
-      for (final pubkey in cleared) {
         _removeOwnedHide(_runtimeBlocklist, pubkey);
       }
-      await _saveBlockedUsers();
+      await Future.wait([_savePendingBlocks(), _saveBlockedUsers()]);
       await _forgetInactiveEdges(owner);
 
       Log.debug(
-        'Cleared all runtime blocks',
+        'Cleared runtime blocks',
         name: 'ContentBlocklistRepository',
         category: LogCategory.system,
       );

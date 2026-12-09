@@ -546,6 +546,200 @@ void main() {
       },
     );
 
+    test('a runtime clear waiting on journal cleanup cannot erase a newer '
+        'reblock revision', () async {
+      final storage = <String, Object>{'blocklist_active_pubkey': ourPubkey};
+      final prefs = trackedPrefs(storage);
+      final repo = ContentBlocklistRepository(
+        prefs: prefs,
+        onDmPeersHidden: (_, _, _, _) async {},
+      );
+      addTearDown(repo.dispose);
+      expect(await repo.blockUser(targetA), isFalse);
+      final started = Completer<void>();
+      final finish = Completer<void>();
+      var hold = true;
+      final key = ContentBlocklistRepository.moderationJournalKey(ourPubkey);
+      when(() => prefs.remove(key)).thenAnswer((_) async {
+        if (hold) {
+          hold = false;
+          started.complete();
+          await finish.future;
+        }
+        storage.remove(key);
+        return true;
+      });
+      final clearing = repo.clearRuntimeBlocks();
+      await started.future;
+      expect(await repo.unblockUser(targetA), isFalse);
+      expect(await repo.blockUser(targetA), isFalse);
+      finish.complete();
+      await clearing;
+      expect(repo.isBlocked(targetA), isTrue);
+      final restarted = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(restarted.dispose);
+      expect(restarted.isBlocked(targetA), isTrue);
+      expect(restarted.publishableBlockedPubkeysForAccount(ourPubkey), {
+        targetA,
+      });
+    });
+
+    test('runtime cleanup retains upgrade holds until an explicit unblock '
+        'while clearing ordinary pending blocks', () async {
+      final prefs = await createPrefs({
+        'blocklist_active_pubkey': ourPubkey,
+        'blocked_users_list.$ourPubkey': jsonEncode([targetA]),
+        'blocklist_sync_state.$ourPubkey': syncState(local: {targetA: true}),
+      });
+      final repo = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(repo.dispose);
+      expect(await repo.blockUser(targetB), isFalse);
+      await repo.clearRuntimeBlocks();
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(repo.isBlocked(targetB), isFalse);
+      expect(repo.publishableBlockedPubkeysForAccount(ourPubkey), isEmpty);
+      final heldRevision = repo.dmHiddenRevision;
+      await repo.clearRuntimeBlocks();
+      expect(repo.isBlocked(targetA), isTrue);
+      expect(repo.dmHiddenRevision, heldRevision);
+      final afterCleanup = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(afterCleanup.dispose);
+      expect(afterCleanup.isBlocked(targetA), isTrue);
+      expect(afterCleanup.isBlocked(targetB), isFalse);
+      expect(await repo.unblockUser(targetA), isTrue);
+      final afterUnblock = ContentBlocklistRepository(prefs: prefs);
+      addTearDown(afterUnblock.dispose);
+      expect(afterUnblock.isBlocked(targetA), isFalse);
+      verifyNever(() => mockClient.publishEventAwaitOk(any()));
+    });
+
+    for (final previous in ['block', 'unblock']) {
+      for (final cacheRefused in [false, true]) {
+        test('a fresh DM journal intent survives typed-journal refusal '
+            '(previous=$previous, cacheRefused=$cacheRefused)', () async {
+          final storage = <String, Object>{
+            'blocklist_active_pubkey': ourPubkey,
+            'block_list_migrated_to_mute_list.$ourPubkey': true,
+            'block_list_retired.$ourPubkey': true,
+            'blocklist_sync_state.$ourPubkey': syncState(
+              snapshot: [],
+              established: [targetA],
+              blocks: previous == 'block' ? {targetA: 1000} : {},
+              unblocks: previous == 'unblock' ? {targetA: 1000} : {},
+              local: previous == 'unblock' ? {targetA: false} : {},
+            ),
+          };
+          final prefs = trackedPrefs(
+            storage,
+            writeString: (key, value) async =>
+                key != 'pending_blocks.$ourPubkey' &&
+                (!cacheRefused || key != 'blocked_users_list.$ourPubkey'),
+          );
+          final repo = ContentBlocklistRepository(
+            prefs: prefs,
+            onDmPeersHidden: (_, _, _, _) async {},
+          );
+          expect(await repo.blockUser(targetA), isFalse);
+          repo.dispose();
+          final restarted = ContentBlocklistRepository(
+            prefs: prefs,
+            onDmPeersHidden: (_, _, _, _) async {},
+          );
+          addTearDown(restarted.dispose);
+          expect(restarted.isBlocked(targetA), isTrue);
+          await connect(restarted);
+          stubMuteRead(events: [buildOwnMuteList()]);
+          expect(await restarted.refreshOwnMuteList(), isTrue);
+          expect(restarted.isBlocked(targetA), isTrue);
+        });
+      }
+    }
+
+    for (final state in [
+      'accounted-block',
+      'accounted-unblock',
+      'newer-unblock',
+      'older-unblock',
+      'newer-block',
+      'older-block',
+    ]) {
+      test(
+        'stamped DM recovery preserves exact intent ordering ($state)',
+        () async {
+          final shouldBlock =
+              state == 'older-unblock' ||
+              state == 'newer-block' ||
+              state == 'older-block';
+          final prefs = await createPrefs({
+            'blocklist_active_pubkey': ourPubkey,
+            ContentBlocklistRepository.moderationJournalKey(
+              ourPubkey,
+            ): jsonEncode({
+              'blocks': [targetA],
+              'blockIntents': {targetA: 2000},
+            }),
+            'blocklist_sync_state.$ourPubkey': syncState(
+              snapshot: [],
+              established: [targetA],
+              blocks: {targetA: state == 'accounted-block' ? 2000 : 1000},
+              unblocks: state == 'accounted-unblock' ? {targetA: 2000} : {},
+            ),
+            if (state == 'newer-unblock' || state == 'older-unblock')
+              'pending_unblocks.$ourPubkey': jsonEncode({
+                targetA: state == 'newer-unblock' ? 3000 : 1500,
+              }),
+            if (state == 'newer-block' || state == 'older-block')
+              'pending_blocks.$ourPubkey': jsonEncode({
+                targetA: state == 'newer-block' ? 3000 : 1500,
+              }),
+          });
+          final sent = <Event>[];
+          stubSigningAndPublishing(
+            onPublish: (event) async {
+              sent.add(event);
+              return accepted(event);
+            },
+          );
+          final repo = ContentBlocklistRepository(
+            prefs: prefs,
+            onDmPeersHidden: (_, _, _, _) async {},
+          );
+          addTearDown(repo.dispose);
+          expect(repo.isBlocked(targetA), shouldBlock);
+          await pumpEventQueue();
+          if (shouldBlock) {
+            expect(
+              jsonDecode(prefs.getString('pending_blocks.$ourPubkey')!) as Map,
+              {targetA: state == 'newer-block' ? 3000 : 2000},
+            );
+          }
+          await connect(repo);
+          expect(await repo.refreshOwnMuteList(), isTrue);
+          expect(repo.isBlocked(targetA), shouldBlock);
+          if (shouldBlock) {
+            expect(sent.single.tags, [
+              ['p', targetA],
+            ]);
+          } else {
+            expect(
+              sent.every(
+                (event) => !event.tags.any(
+                  (tag) => tag.length > 1 && tag[1] == targetA,
+                ),
+              ),
+              isTrue,
+            );
+          }
+          final restarted = ContentBlocklistRepository(
+            prefs: prefs,
+            onDmPeersHidden: (_, _, _, _) async {},
+          );
+          addTearDown(restarted.dispose);
+          expect(restarted.isBlocked(targetA), shouldBlock);
+        },
+      );
+    }
+
     test('exhaustive absence retires provisional DM ownership and completed '
         'grant-revocation markers', () async {
       final prefs = await createPrefs({

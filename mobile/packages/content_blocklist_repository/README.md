@@ -10,7 +10,9 @@ Old device-cached blocks that have no established relay provenance remain hidden
 locally until explicitly unblocked on this device. They never become pending
 publications simply because a refresh omits them. Publishing an unrelated block
 uses the current relay list and explicit pending edits, excluding these local-only
-holds. Entries established on a relay continue to follow cross-device unblocks.
+holds. Runtime cleanup keeps these durable holds; only an explicit unblock
+retires them. Entries established on a relay continue to follow cross-device
+unblocks.
 
 Signed own-list additions hide immediately, except pending local unblocks. A
 durable provisional overlay keeps them separate from the confirmed publish base.
@@ -21,6 +23,10 @@ All owned hides advance the DM policy revision. New hides capture their signed
 cutoff or local grant snapshot, and DM eligibility remains unavailable until the
 revocation commits. Recovery and legacy migration preserve this ownership; stale
 DM block journals cannot override already accounted block or unblock revisions.
+New DM journal writes atomically mirror each edit's timestamp alongside their
+peer list, so a refused typed-journal write cannot turn a fresh reblock into stale
+residue. Recovery compares both copies with the exact acknowledgment floors and
+newer unblock intents.
 
 An account-scoped `blocklist_sync_state` record stores the last confirmed public
 membership, relay provenance, local-only decisions (including explicit-unblock
