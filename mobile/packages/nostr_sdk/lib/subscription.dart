@@ -82,6 +82,10 @@ class Subscription {
   /// silence. See [StoredEventsEnd] for what it reports.
   void Function(StoredEventsEnd end)? onStoredEventsEnd;
 
+  /// Reports current per-relay coverage independently of stored-phase timing.
+  /// Reconnects, AUTH retries and refusals invalidate a prior complete answer.
+  void Function(SubscriptionCoverage coverage)? onCoverageChanged;
+
   /// [filters] parsed once at construction.
   ///
   /// [matchesEvent] runs on every inbound frame, and `Filter.fromJson` copies
@@ -113,6 +117,7 @@ class Subscription {
     this.onClosed,
     this.onStoredEventsStart,
     this.onStoredEventsEnd,
+    this.onCoverageChanged,
   }) : assert(
          id == null ||
              (id.isNotEmpty && id.length <= nip01MaxSubscriptionIdLength),
@@ -168,4 +173,43 @@ class StoredEventsEnd {
   /// withheld. The value is null when a batch held no event matching the
   /// filters, so no stamp bounds what the relay withheld.
   final Map<String, int?> possiblyCappedRelays;
+}
+
+/// What the current held request proves about one relay's stored history.
+enum SubscriptionRelayCoverageState {
+  pending,
+  complete,
+  possiblyCapped,
+  closed,
+  authBlocked,
+  disconnected,
+}
+
+/// Immutable evidence for the request currently held at one relay URL.
+class SubscriptionRelayCoverage {
+  const SubscriptionRelayCoverage({
+    required this.connectionGeneration,
+    required this.requestRevision,
+    required this.state,
+    this.storedEventsComplete = false,
+  });
+
+  final int connectionGeneration;
+  final int requestRevision;
+  final SubscriptionRelayCoverageState state;
+
+  /// Positive evidence: an empty completed answer or valid NIP-67 finish.
+  /// [state] alone can classify a short answer below an advertised upper limit.
+  final bool storedEventsComplete;
+}
+
+/// Immutable current coverage plus the number of events delivered so far.
+class SubscriptionCoverage {
+  SubscriptionCoverage({
+    required this.deliveredEventCount,
+    required Map<String, SubscriptionRelayCoverage> relays,
+  }) : relays = Map.unmodifiable(relays);
+
+  final int deliveredEventCount;
+  final Map<String, SubscriptionRelayCoverage> relays;
 }

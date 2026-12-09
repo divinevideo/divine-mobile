@@ -69,6 +69,11 @@ class _MockEvent extends Mock implements Event {
       DateTime.now().millisecondsSinceEpoch ~/ 1000,
     );
     when(() => id).thenReturn('e' * 64);
+    when(() => pubkey).thenReturn(
+      'a1b2c3d4e5f6789012345678901234567890abcdef1234567890123456789012',
+    );
+    when(() => kind).thenReturn(EventKind.contactList);
+    when(() => tags).thenReturn(const []);
   }
 }
 

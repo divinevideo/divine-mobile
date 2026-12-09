@@ -46,6 +46,7 @@ class MockNostrServiceWithHeldEose implements NostrClient {
     bool handleDeletionRequests = true,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     // The test releases EOSE after observing cache delivery.
     if (onEose != null) _pendingEose.add(onEose);

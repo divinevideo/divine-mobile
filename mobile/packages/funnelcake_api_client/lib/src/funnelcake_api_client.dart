@@ -1327,6 +1327,7 @@ class FunnelcakeApiClient {
           queryParameters: {
             'limit': limit.clamp(1, 50).toString(),
             'content_safety': contentSafety,
+            'policy_version': '2',
             'cursor': ?cursor,
           },
         );
@@ -1378,7 +1379,7 @@ class FunnelcakeApiClient {
       } on FormatException {
         body = null;
       }
-      if (body is! Map<String, dynamic> || body['policy_version'] != 1) {
+      if (body is! Map<String, dynamic> || body['policy_version'] != 2) {
         throw FunnelcakeApiException(
           message: 'Required people discovery policy unavailable',
           statusCode: 503,

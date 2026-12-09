@@ -57,6 +57,52 @@ void main() {
           equals(ContentFilterPreference.show),
         );
       });
+
+      test('keeps valid saved entries after an invalid one, without '
+          'reporting the saved policy as loaded', () async {
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          jsonEncode({'violence': 'bogus', 'spoiler': 'hide'}),
+        );
+
+        await service.initialize();
+
+        expect(service.isInitialized, isTrue);
+        expect(
+          service.getPreference(ContentLabel.spoiler),
+          equals(ContentFilterPreference.hide),
+        );
+        expect(service.hasLoadedPreferences, isFalse);
+      });
+
+      test('does not save over an unreadable entry, so the next load is '
+          'still not reported as loaded', () async {
+        await preferences.setBool(
+          ContentFilterService.filterMigratedStorageKey,
+          true,
+        );
+        final stored = jsonEncode({'spoiler': 'invalid', 'violence': 'show'});
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          stored,
+        );
+
+        await service.initialize();
+
+        expect(
+          service.getPreference(ContentLabel.violence),
+          equals(ContentFilterPreference.hide),
+        );
+        expect(
+          preferences.getString(ContentFilterService.filterPrefsStorageKey),
+          equals(stored),
+        );
+        final reloaded = ContentFilterService(
+          ageVerificationService: ageService,
+        );
+        await reloaded.initialize();
+        expect(reloaded.hasLoadedPreferences, isFalse);
+      });
     });
 
     group('default preferences', () {
@@ -178,14 +224,19 @@ void main() {
 
     group('reloadFromStorage', () {
       test('restores defaults once the stored preferences are cleared, '
-          'notifying once', () async {
+          'publishing unavailable then loaded policy', () async {
         await service.initialize();
         await service.setPreference(
           ContentLabel.spoiler,
           ContentFilterPreference.hide,
         );
-        var notificationCount = 0;
-        service.addListener(() => notificationCount++);
+        final readiness = <bool>[];
+        final subscription = service.preferenceReadinessChanges.listen(
+          readiness.add,
+        );
+        addTearDown(subscription.cancel);
+        var notifications = 0;
+        service.addListener(() => notifications++);
 
         await preferences.remove(ContentFilterService.filterPrefsStorageKey);
         await service.reloadFromStorage();
@@ -194,22 +245,31 @@ void main() {
           service.getPreference(ContentLabel.spoiler),
           equals(ContentFilterPreference.warn),
         );
-        expect(notificationCount, equals(1));
+        expect(readiness, [false, true]);
+        expect(notifications, 1);
       });
 
-      test('stays silent when nothing stored has changed, even before its '
-          'first load completes', () async {
-        var notificationCount = 0;
-        service.addListener(() => notificationCount++);
+      test(
+        'publishes readiness even when stored preferences are unchanged',
+        () async {
+          final readiness = <bool>[];
+          final subscription = service.preferenceReadinessChanges.listen(
+            readiness.add,
+          );
+          addTearDown(subscription.cancel);
+          var notifications = 0;
+          service.addListener(() => notifications++);
 
-        await service.reloadFromStorage();
+          await service.reloadFromStorage();
 
-        expect(
-          service.getPreference(ContentLabel.spoiler),
-          equals(ContentFilterPreference.warn),
-        );
-        expect(notificationCount, equals(0));
-      });
+          expect(
+            service.getPreference(ContentLabel.spoiler),
+            equals(ContentFilterPreference.warn),
+          );
+          expect(readiness, [true, false, true]);
+          expect(notifications, 0);
+        },
+      );
     });
 
     group('age gate enforcement', () {

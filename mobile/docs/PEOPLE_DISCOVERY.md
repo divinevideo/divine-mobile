@@ -6,9 +6,9 @@ setup can offer it as an optional step; Skip and Continue require no follows.
 Existing search and profile pages remain the way to look up a particular person.
 The permanent page uses a responsive one-to-four column creator grid (bounded
 to a 1040 px content width), collapsing to one column on narrow screens or with
-larger text. The initial safe policy uses avatar cards with creator identity, Follow and
-Dismiss. Tapping the identity or avatar opens the profile. The client retains
-optional preview rendering for future responses with complete safety metadata.
+larger text. Cards retain image-only video previews when complete warnings and current viewer
+policy allow them, alongside creator identity, Follow and Dismiss. Tapping the
+identity or avatar opens the profile; tapping a visible preview opens its video.
 
 ## Release switches
 
@@ -36,18 +36,19 @@ prerequisites, not permission to deploy or enable this client change.
 
 ### Safety contract and deployment
 
-The client accepts only a response with `policy_version: 1`. Missing or unknown
+The client requests `policy_version=2` and accepts only a response with `policy_version: 2`. Missing or unknown
 versions, and a successful response whose body is not a JSON object, are a
 policy refusal, equivalent to HTTP 503: every subscribed surface clears its
 suggestions until a fresh supported response succeeds.
 This prevents a flag-enabled client from rendering an older server's results.
-The client checks only the version marker. The presentation rules below are
-backend obligations: a version 1 response that still carried a preview or an
-archive flag would render them, so verify the backend's output before enabling.
+Each preview also requires complete, strictly parsed safety metadata. Invalid
+optional previews preserve the eligible creator as an avatar card. Account
+exclusions and archive provenance remain backend obligations; verify deployed
+output before enabling.
 Both feature defaults remain off. Deploy and verify the policy-capable backend
 before enabling both switches; the Home card also requires `FF_FIND_PEOPLE`.
 
-Policy version 1 requires:
+Policy version 2 requires:
 
 1. **Account eligibility.** Funnelcake checks the internal Relay Manager
    discovery-exclusions endpoint on every page, including continuations. The
@@ -57,13 +58,57 @@ Policy version 1 requires:
    those ambiguous accounts are not newly classified as minors. Recorded
    registry lifecycles take precedence over historical cases. A missing policy,
    unavailable lookup or malformed service response returns 503.
-2. **Preview safety.** The narrow recommendation reader cannot establish
-   complete creator warnings. Version 1 therefore omits `video_preview`,
-   including its thumbnail and blurhash, and uses the existing neutral avatar
-   fallback for every viewer preference. No preview image is painted before
-   its safety can be established.
+2. **Preview safety.** The same qualifying current row supplies complete creator
+   warnings and full event/hash/address coordinates, together with strict
+   Default-profile resolved moderation labels. A preview needs
+   `labels_complete: true`, both label arrays, a canonical full SHA256, a video
+   kind and complete d-tag. More than 128 combined labels, labels over 256 UTF-8
+   bytes, total label bytes over 8192, or malformed/oversized metadata omit only
+   that preview. Warning sets are never truncated and attested as complete.
+   The client merges creator, server and personal trusted-labeler e/a/x/p
+   warnings before creating thumbnail or blurhash widgets. Hide uses an avatar;
+   Warn uses an opaque localized warning and explicit reveal; Show renders the
+   image. Unknown categories and bare warnings require at least Warn, even when Other is set to Show. Reveals reset on metadata,
+   filter, label, account and age-policy changes. Persisted settings, all intended
+   labeler histories and matching per-relay live-tail coverage must be ready.
+   Every required relay needs an empty stored answer or a valid NIP-67 `finish`,
+   or complete gap-free history walks for every intended labeler begun after
+   that same live request's
+   EOSE. A nonempty plain EOSE alone is never proof. The latter keeps the
+   request active, covering new arrivals while history fills a capped stored
+   replay; it does not rebuild and repeat the same capped window. History starts
+   without a time bound, including future-dated labels. All delivered callbacks
+   must be applied first. Failed or incomplete history cannot certify the gap.
+   Socket/request revisions, required relay changes, CLOSED, rejected authentication,
+   socket replacement and unanswered requests invalidate coverage; an old EOSE
+   cannot certify a resent request. The shared live mirror has no aggregate
+   500-event cap, so existing feed warnings are retained as well as preview labels.
+   History paging keeps every returned warning and uses per-relay network cursors;
+   crossing a nonempty same-second boundary requires a valid per-relay NIP-67
+   `finish`. Requested limits and NIP-11 `max_limit` are upper bounds: a short
+   plain EOSE cannot prove that bucket complete, even for a singleton;
+   earlier page sizes do not prove a later effective cap is unchanged. Such
+   ambiguous history retains known warnings and keeps previews closed. Live
+   resume watermarks never advance beyond an event's receipt time, so future
+   creation timestamps cannot skip current warnings after a reconnect.
+   Timestamp-bucket gaps, ignored cursors and failed saved-filter reads keep media
+   hidden. A new serving relay requires a complete history walk for its cohort.
+   Replay expires after two minutes even during silence and starts coalesced
+   history recovery with cancellable retries bounded from two seconds to one
+   minute. Its deadline requests recovery once per unchanged live-request epoch;
+   healthy in-flight reads and completed author proofs remain valid while the
+   cohort finishes. Each history walk retains its own page/time limits, and failed
+   reads use the retry queue. Every rebuilt tail uses a fresh subscription identity.
+   Followed labelers additionally need an observable, account-bound confirmed
+   membership snapshot; optimistic changes cannot remove warning trust. A dropped
+   or reconciling tail hides media immediately, including after a late stale EOSE.
+   Personal history still comes from the existing relay-backed label mirror;
+   there is no new REST endpoint proving that history and no per-card relay read.
+   Requests without a policy selector retain avatar-only version 1, and cursors
+   bind the selected version.
+
 3. **Archive presentation.** Ranking-pool membership and publisher platform
-   tags are not archive proof. Version 1 returns `is_classic: false`, preserving
+   tags are not archive proof. Version 2 returns `is_classic: false`, preserving
    classic ranking reasons without showing an unverified archive distinction.
 
 The internal service returns only submitted exclusion keys, without case
@@ -80,7 +125,7 @@ The analytics rollout prerequisites above still apply.
 follow-graph, personalized, classic and cold-start candidates. Gorse contributes
 creators from its video candidates; this is independent of video-feed watched
 filtering and pagination. Classic-pool membership affects ranking only. It does not prove restored
-archive provenance; no archive distinction is rendered under policy version 1.
+archive provenance; no archive distinction is rendered under policy version 2.
 Generic explanations are used when a specific recommendation reason cannot be
 shown with evidence.
 
@@ -91,10 +136,11 @@ signed-in account, and are capped at the 200 most recent entries per account
 exclusions still apply. Account changes retire in-flight requests and replace
 the visible discovery state.
 
-The model retains the optional `video_preview` response field (`id`,
-`thumbnail_url` and optional `blurhash`) for future policy-compatible preview
-support. Version 1 deliberately omits it. Cards use the existing neutral avatar
-fallback and rendering starts no per-creator video lookup, decoder or autoplay.
+The optional `video_preview` includes `id`, `sha256`, `kind`, `d_tag`,
+`thumbnail_url`, optional `blurhash`, both warning arrays and a completeness
+attestation. Creator warnings include bare NIP-36, NIP-32 content-warning values
+and adult/NSFW markers. Rendering starts no per-creator video lookup, decoder or
+autoplay. Missing metadata and unavailable personal policy use the avatar.
 
 ## Feed card
 

@@ -90,6 +90,7 @@ class ContentFilterService extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     unawaited(_accountSubscription?.cancel());
+    unawaited(_preferenceReadiness.close());
     super.dispose();
   }
 
@@ -116,6 +117,10 @@ class ContentFilterService extends ChangeNotifier {
 
   final Map<ContentLabel, ContentFilterPreference> _preferences = {};
   bool _initialized = false;
+  bool _preferencesLoaded = false;
+  bool _reloading = false;
+  bool _publishedReadiness = false;
+  final _preferenceReadiness = StreamController<bool>.broadcast(sync: true);
   Future<void>? _initializeFuture;
 
   /// Categories considered "adult content" — locked to hide unless 18+ verified.
@@ -170,13 +175,28 @@ class ContentFilterService extends ChangeNotifier {
   /// Whether the service has been initialized.
   bool get isInitialized => _initialized;
 
+  /// Defaults after a failed read are not proof of the viewer's saved policy.
+  bool get hasLoadedPreferences =>
+      !_disposed && !_reloading && _initialized && _preferencesLoaded;
+
+  /// Preview readiness is separate from effective-preference notifications.
+  Stream<bool> get preferenceReadinessChanges => _preferenceReadiness.stream;
+
+  void _publishPreferenceReadiness() {
+    if (_disposed) return;
+    final ready = hasLoadedPreferences;
+    if (ready == _publishedReadiness) return;
+    _publishedReadiness = ready;
+    _preferenceReadiness.add(ready);
+  }
+
   /// Completes when persisted content-filter preferences have loaded.
   Future<void> get initialized => _initializeFuture ??= _initialize();
 
   /// Load preferences from SharedPreferences.
   Future<void> initialize() => initialized;
 
-  /// Reloads the stored preferences, notifying only when they changed.
+  /// Reloads stored preferences, publishing loss and recovery of readiness.
   ///
   /// The account-boundary sweep clears the stored preferences and calls this,
   /// so every holder of this instance sees the incoming account's filters.
@@ -185,15 +205,27 @@ class ContentFilterService extends ChangeNotifier {
 
     // Cleanup may already have removed the unbound projection. Keep the last
     // observed effective snapshot until the reloaded values are reconciled.
+    _reloading = true;
     _preferences.clear();
     _initialized = false;
-    _initializeFuture = _initialize(captureEffectivePreferences: false);
-    await initialized;
-    await _refreshEffectivePreferences();
+    _preferencesLoaded = false;
+    _publishPreferenceReadiness();
+    try {
+      _initializeFuture = _initialize(captureEffectivePreferences: false);
+      await initialized;
+      await _refreshEffectivePreferences();
+    } catch (_) {
+      _preferencesLoaded = false;
+      rethrow;
+    } finally {
+      _reloading = false;
+      _publishPreferenceReadiness();
+    }
   }
 
   Future<void> _initialize({bool captureEffectivePreferences = true}) async {
     if (_initialized) return;
+    _preferencesLoaded = false;
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -203,12 +235,17 @@ class ContentFilterService extends ChangeNotifier {
 
       // Load saved preferences
       final json = prefs.getString(filterPrefsStorageKey);
+      // An unreadable entry must not discard the valid saved entries after it,
+      // but it does mean the saved policy is not fully known.
+      var sawInvalidPreference = false;
       if (json != null) {
         final map = jsonDecode(json) as Map<String, dynamic>;
         for (final entry in map.entries) {
           final label = ContentLabel.fromValue(entry.key);
           final pref = _preferenceFromString(entry.value as String);
-          if (label != null && pref != null) {
+          if (label != null && pref == null) {
+            sawInvalidPreference = true;
+          } else if (label != null && pref != null) {
             _preferences[label] = pref;
           }
         }
@@ -219,11 +256,14 @@ class ContentFilterService extends ChangeNotifier {
         if (label == ContentLabel.other) continue;
         _preferences.putIfAbsent(label, () => _defaultFor(label));
       }
-      if (_enforceAlwaysFilteredCategories()) {
+      // Saving over an unreadable entry would let the next load read the
+      // filled-in defaults as the user's saved policy.
+      if (_enforceAlwaysFilteredCategories() && !sawInvalidPreference) {
         await _save();
       }
 
       _initialized = true;
+      _preferencesLoaded = !sawInvalidPreference;
 
       Log.debug(
         'Content filter preferences loaded: ${_preferences.length} categories',
@@ -245,6 +285,7 @@ class ContentFilterService extends ChangeNotifier {
       _initialized = true;
     }
     if (captureEffectivePreferences) _captureEffectivePreferences();
+    _publishPreferenceReadiness();
   }
 
   /// Get the preference for a specific content label.

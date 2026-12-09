@@ -163,12 +163,18 @@ void main() {
       await pumpEventQueue();
       expect(filters.adultPlaybackPreference, ContentFilterPreference.hide);
       expect(revocations, 1);
+      expect(
+        filters.hasLoadedPreferences,
+        isFalse,
+        reason: 'previews must wait until previous adult access is revoked',
+      );
       expect(notifications, 1);
       expect(reloadCompleted, isFalse);
 
       releaseRevocation.complete();
       await reload;
       expect(reloadCompleted, isTrue);
+      expect(filters.hasLoadedPreferences, isTrue);
     });
   });
 

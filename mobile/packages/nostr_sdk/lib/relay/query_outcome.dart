@@ -3,6 +3,8 @@
 
 import 'query_result.dart';
 
+export 'query_relay_summary.dart';
+
 /// Why a caller's silence bound ended a read early: the relay that showed no
 /// sign of life for [bound], and whether it had left the pool before
 /// answering rather than gone quiet in it.
@@ -88,25 +90,4 @@ class QueryOutcome {
   /// frames the pool rejected, or with a NIP-67 `more` hint and no events
   /// lands here.
   final List<String> cappedWithoutEvents;
-}
-
-/// What one relay sent for a one-shot query, as the relay pool counted it.
-class QueryRelaySummary {
-  /// Creates the summary of one relay's part in a query.
-  const QueryRelaySummary({
-    required this.url,
-    required this.oldestCreatedAt,
-    required this.capped,
-  });
-
-  /// The relay's url.
-  final String url;
-
-  /// The oldest `created_at` among the relay's `EVENT` frames that matched
-  /// the query's filters, block-listed ones included.
-  final int oldestCreatedAt;
-
-  /// Whether the relay may have stopped at its result-size limit rather than
-  /// run out of matching events; see [QueryResult.possiblyCapped].
-  final bool capped;
 }

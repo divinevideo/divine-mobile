@@ -311,6 +311,119 @@ void main() {
 
   group('NostrClient.readEvents', () {
     test(
+      'preserves all page rows and relay evidence only when requested',
+      () async {
+        final source = _newNostr();
+        final notes = await _signedNotes(source, 3);
+        const summary = QueryRelaySummary(
+          url: 'wss://page.example',
+          oldestCreatedAt: 100,
+          capped: true,
+          boundaryComplete: true,
+        );
+        final page = QueryResult(
+          events: notes,
+          endedBy: QueryEnd.complete,
+          relays: [summary],
+          cappedWithoutEvents: ['wss://empty.example'],
+          sentTo: ['wss://page.example'],
+        );
+        final nostr = _ScriptedReadsNostr([page, page]);
+        final client = _clientOver(
+          nostr,
+          connectedRelays: ['wss://page.example'],
+        );
+        final ordinary = await client.readEvents(
+          [
+            Filter(kinds: [1], limit: 1),
+          ],
+          useCache: false,
+          useQueryPool: false,
+        );
+        expect(ordinary.events, hasLength(1));
+        final preserved = await client.readEvents(
+          [
+            Filter(kinds: [1], limit: 1),
+          ],
+          useCache: false,
+          useQueryPool: false,
+          preserveAllPageEvents: true,
+        );
+        expect(preserved.events, hasLength(3));
+        expect(preserved.relays, [summary]);
+        expect(preserved.relays.single.boundaryComplete, isTrue);
+        expect(preserved.cappedWithoutEvents, ['wss://empty.example']);
+        expect(preserved.sentTo, ['wss://page.example']);
+        await client.dispose();
+        source.close();
+      },
+    );
+
+    test(
+      'carries actual SDK per-relay page evidence through the client',
+      () async {
+        final nostr = _newNostr();
+        final a = _ScriptedRelay('wss://a.example');
+        final b = _ScriptedRelay('wss://b.example');
+        await nostr.relayPool.add(a);
+        await nostr.relayPool.add(b);
+        final note = (await _signedNotes(nostr, 1)).single;
+        final client = _clientOver(nostr, connectedRelays: [a.url, b.url]);
+        final pending = client.readEvents(
+          [_textNotes()],
+          subscriptionId: 'page-evidence',
+          useCache: false,
+          useQueryPool: false,
+          requireAllRelaysSettled: true,
+          preserveAllPageEvents: true,
+        );
+        await a.awaitReq(0);
+        await b.awaitReq(0);
+        await a.deliver(['EVENT', 'page-evidence', note.toJson()]);
+        await a.deliver([
+          'EOSE',
+          'page-evidence',
+          ['more'],
+        ]);
+        await b.deliver([
+          'EOSE',
+          'page-evidence',
+          ['more'],
+        ]);
+        final result = await pending;
+        expect(result.relays, hasLength(1));
+        expect(result.relays.single.url, a.url);
+        expect(result.relays.single.oldestCreatedAt, note.createdAt);
+        expect(result.relays.single.capped, isTrue);
+        expect(result.cappedWithoutEvents, [b.url]);
+        expect(result.sentTo, unorderedEquals([a.url, b.url]));
+        await client.dispose();
+      },
+    );
+
+    test('forwards live request coverage from the SDK', () async {
+      final nostr = _newNostr();
+      final relay = _ScriptedRelay('wss://live.example');
+      await nostr.relayPool.add(relay);
+      final client = _clientOver(nostr, connectedRelays: [relay.url]);
+      final coverage = <SubscriptionCoverage>[];
+      final stream = client.subscribe(
+        [_textNotes()],
+        subscriptionId: 'coverage-forward',
+        onCoverageChanged: coverage.add,
+      );
+      final listener = stream.listen((_) {});
+      await pumpEventQueue();
+      await relay.deliver(['EOSE', 'coverage-forward']);
+      expect(
+        coverage.last.relays[relay.url]!.state,
+        SubscriptionRelayCoverageState.complete,
+      );
+      await listener.cancel();
+      await client.dispose();
+    });
+
+    test(
       'keeps the events a relay already sent when the deadline fires',
       () async {
         final nostr = _newNostr();
