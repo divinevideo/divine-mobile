@@ -9743,10 +9743,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Przełącz siatkę';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Przełącz klatkę odniesienia';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Twoje klipy są zsynchronizowane z tym dźwiękiem. Usuń je, aby wybrać inny.';
 
@@ -9877,6 +9873,23 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Klatka odniesienia';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Wyłączona';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Ostatnie ujęcie';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Zobacz, gdzie skończyło się ostatnie ujęcie, i kontynuuj dokładnie stamtąd.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Początek pętli';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Zobacz pierwszą klatkę filmu i zakończ na niej, żeby pętla była płynna.';
 
   @override
   String get videoRecorderRailGridLabel => 'Siatka';

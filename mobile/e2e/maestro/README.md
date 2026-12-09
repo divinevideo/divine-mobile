@@ -254,8 +254,9 @@ rail*, the two capture-stack modes drive them with the same three files —
 `utils/driveAspectRatioControl`, `utils/driveLensControl`,
 `utils/driveFlashControl`. Capture wraps those in
 `utils/driveCaptureRail.yaml`, which adds the stabilization control it alone
-renders, the timer, the grid and the ghost toggle. The grid toggle
-(`supportGridLines`) and the ghost toggle (`supportsGhostFrame`) are shared by
+renders, the timer, the grid and the ghost control. The grid toggle
+(`supportGridLines`) and the ghost control (`supportsGhostFrame`, which opens
+a menu of frames to ghost) are shared by
 capture, stop-motion and classic, so they are
 per-control utils on the same rule — `utils/driveGridControl`,
 `utils/driveGhostFrameControl`. Each mode's

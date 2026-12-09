@@ -9535,9 +9535,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'تبديل الشبكة';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'تبديل الإطار الشبحي';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'المقاطع متزامنة مع هذا الصوت. لاختيار صوت آخر، يجب حذفها أولًا.';
 
@@ -9674,6 +9671,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'الإطار الشبحي';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'إيقاف';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'اللقطة الأخيرة';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'عرض نهاية اللقطة الأخيرة لمتابعة التصوير من النقطة نفسها.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'بداية التكرار';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'عرض الإطار الأول من الفيديو لإنهاء التصوير عليه وإغلاق التكرار بسلاسة.';
 
   @override
   String get videoRecorderRailGridLabel => 'الشبكة';

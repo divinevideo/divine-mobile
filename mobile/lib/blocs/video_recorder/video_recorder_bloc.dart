@@ -38,6 +38,7 @@ import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_recorder/camera_initialization_error.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
+import 'package:openvine/models/video_recorder/ghost_frame_mode.dart';
 import 'package:openvine/models/video_recorder/secondary_camera_take.dart';
 import 'package:openvine/models/video_recorder/video_recorder_flash_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
@@ -348,7 +349,7 @@ class VideoRecorderBloc
     on<VideoRecorderRecorderModeSet>(_onRecorderModeSet);
     on<VideoRecorderTimerCycled>(_onTimerCycled);
     on<VideoRecorderResetRequested>(_onResetRequested);
-    on<VideoRecorderShowLastClipOverlayToggled>(_onShowLastClipOverlayToggled);
+    on<VideoRecorderGhostFrameModeSet>(_onGhostFrameModeSet);
     on<VideoRecorderGridLinesToggled>(_onGridLinesToggled);
     on<VideoRecorderLevelChanged>(_onLevelChanged);
     on<VideoRecorderCameraSettingsReset>(_onCameraSettingsReset);
@@ -2774,11 +2775,11 @@ class VideoRecorderBloc
     );
   }
 
-  void _onShowLastClipOverlayToggled(
-    VideoRecorderShowLastClipOverlayToggled event,
+  void _onGhostFrameModeSet(
+    VideoRecorderGhostFrameModeSet event,
     Emitter<VideoRecorderBlocState> emit,
   ) {
-    emit(state.copyWith(showLastClipOverlay: !state.showLastClipOverlay));
+    emit(state.copyWith(ghostFrameMode: event.mode));
   }
 
   Future<void> _onDualCameraToggled(
@@ -3796,7 +3797,7 @@ class VideoRecorderBloc
             _cameraService.availableVideoStabilizationModes,
         isVideoStabilizationSupported:
             _cameraService.isVideoStabilizationSupported,
-        showLastClipOverlay: state.showLastClipOverlay,
+        ghostFrameMode: state.ghostFrameMode,
         recorderMode: state.recorderMode,
         modeBeforeUpload: state.modeBeforeUpload,
         isCollabPart: state.isCollabPart,

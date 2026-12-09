@@ -9475,9 +9475,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Bật/tắt lưới';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Bật/tắt khung ma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Các clip của bạn đã được đồng bộ với âm thanh này. Hãy xóa chúng để chọn âm thanh khác.';
 
@@ -9602,6 +9599,23 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Khung ma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Tắt';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Cảnh quay cuối';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Xem cảnh quay cuối kết thúc ở đâu và quay tiếp ngay từ đó.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Điểm bắt đầu loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Xem khung hình đầu tiên của video và kết thúc ở đó để loop liền mạch.';
 
   @override
   String get videoRecorderRailGridLabel => 'Lưới';

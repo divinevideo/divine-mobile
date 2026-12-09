@@ -9524,9 +9524,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'گرڈ ٹوگل کریں';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'گھوسٹ فریم ٹوگل کریں';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'آپ کے کلپس اس آواز کے ساتھ ہم آہنگ ہیں۔ دوسری آواز چننے کے لیے انہیں حذف کریں۔';
 
@@ -9651,6 +9648,23 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'گھوسٹ فریم';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'بند';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'آخری شاٹ';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'دیکھیں کہ آپ کا آخری شاٹ کہاں ختم ہوا، اور وہیں سے جاری رکھیں۔';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'لوپ کا آغاز';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'اپنی ویڈیو کا پہلا فریم دیکھیں اور اسی پر ختم کریں تاکہ لوپ بغیر رکاوٹ چلے۔';
 
   @override
   String get videoRecorderRailGridLabel => 'گرڈ';

@@ -74,6 +74,9 @@ enum DivineIconName {
   circleDuo('circle_duo'),
   circlesThree('circles_three'),
   clipboard('clipboard'),
+
+  /// A frame with a bar at its end: the last frame of a shot.
+  clipEnd('clip_end'),
   clockCountdown('clock_countdown'),
   clockCountdown10('clock_countdown_10'),
   clockCountdown3('clock_countdown_3'),

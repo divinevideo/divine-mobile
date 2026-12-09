@@ -9526,9 +9526,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Togol grid';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Togol bingkai hantu';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Klip anda diselaraskan dengan bunyi ini. Padam klip untuk memilih bunyi lain.';
 
@@ -9653,6 +9650,23 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Bingkai hantu';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Mati';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Rakaman terakhir';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Lihat di mana rakaman terakhir anda berakhir dan sambung tepat dari situ.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Mula loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Lihat bingkai pertama video anda dan tamatkan di situ untuk loop yang lancar.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grid';

@@ -15903,12 +15903,6 @@ abstract class AppLocalizations {
   /// **'Toggle grid'**
   String get videoRecorderToggleGridLabel;
 
-  /// No description provided for @videoRecorderToggleGhostFrameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Toggle ghost frame'**
-  String get videoRecorderToggleGhostFrameLabel;
-
   /// Snackbar when the capture sound chip is tapped after the first clip. Clips are recorded in sync with the picked sound, so it can only change once they are deleted.
   ///
   /// In en, this message translates to:
@@ -16077,11 +16071,41 @@ abstract class AppLocalizations {
   /// **'Timer'**
   String get videoRecorderRailTimerLabel;
 
-  /// Short visible name of the control that overlays the last clip faintly on the viewfinder, shown next to its icon while the recorder's control rail is unfolded.
+  /// Short name of the ghost-frame control, which lays a frame faintly over the viewfinder: shown next to its icon while the recorder's control rail is unfolded, spoken as the control's name, and the title of the menu it opens.
   ///
   /// In en, this message translates to:
   /// **'Ghost frame'**
   String get videoRecorderRailGhostFrameLabel;
+
+  /// Option in the recorder's ghost-frame menu that lays no frame over the viewfinder. Also what a screen reader announces as the ghost control's value while it is off.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get videoRecorderGhostFrameOff;
+
+  /// Option in the recorder's ghost-frame menu that lays the end of the last recorded clip (or the last stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last shot'**
+  String get videoRecorderGhostFrameLastTake;
+
+  /// Line under the 'Last shot' option in the recorder's ghost-frame menu: the overlay shows where the previous shot ended, so the next one can continue from that exact spot.
+  ///
+  /// In en, this message translates to:
+  /// **'See where your last shot ended, and pick up right there.'**
+  String get videoRecorderGhostFrameLastTakeDescription;
+
+  /// Option in the recorder's ghost-frame menu that lays the first frame of the video (or the first stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop start'**
+  String get videoRecorderGhostFrameLoopStart;
+
+  /// Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump.
+  ///
+  /// In en, this message translates to:
+  /// **'See your video\'s first frame, and end on it for a seamless loop.'**
+  String get videoRecorderGhostFrameLoopStartDescription;
 
   /// Short visible name of the rule-of-thirds grid control, shown next to its icon while the recorder's control rail is unfolded.
   ///
