@@ -1338,6 +1338,10 @@
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },
+  "videoActionSave": "Save video",
+  "@videoActionSave": {
+    "description": "Screen reader label for the Save action button in the video overlay action column. Tapping adds the video to the viewer's saved videos."
+  },
   "videoActionEditLabel": "Edit",
   "@videoActionEditLabel": {
     "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."

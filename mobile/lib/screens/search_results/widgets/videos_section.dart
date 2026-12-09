@@ -126,7 +126,6 @@ class _VideosContentState extends ConsumerState<_VideosContent> {
           tileOrigin: captureOrigin(),
           contextTitle: 'Search Results',
           trafficSource: ViewTrafficSource.search,
-          sourceDetail: bloc.state.query,
         ),
       ).push<void>(context),
       'open search video result',

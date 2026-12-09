@@ -1923,6 +1923,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoActionReport => 'Báo cáo video';
 
   @override
+  String get videoActionSave => 'Lưu video';
+
+  @override
   String get videoActionEditLabel => 'Sửa';
 
   @override

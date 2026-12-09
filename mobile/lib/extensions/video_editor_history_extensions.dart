@@ -290,6 +290,25 @@ bool editorHistoryHasEntries(Map<String, dynamic> history) {
   return entries is List && entries.isNotEmpty;
 }
 
+/// The metadata of the entry the user last had active in [history], an
+/// editor history as the editor exports it, or `null` when the position it
+/// stores names no entry.
+///
+/// This is the metadata the editor hands its complete callback as
+/// `CompleteParameters.meta`. An active entry without metadata has none, so
+/// it reads as empty rather than `null`.
+Map<String, dynamic>? activeEditorHistoryMeta(Map<String, dynamic> history) {
+  final entries = history['history'];
+  final position = history['position'];
+  if (entries is! List || position is! num) return null;
+  final index = position.toInt();
+  if (index < 0 || index >= entries.length) return null;
+  final entry = entries[index];
+  if (entry is! Map) return null;
+  final meta = entry['meta'];
+  return meta is Map ? Map<String, dynamic>.from(meta) : const {};
+}
+
 /// The ids of the clips whose look a history entry's [meta] records as
 /// placed; see [VideoEditorHistoryExtensions.placeCaptureLookTuneSets].
 Set<String> placedCaptureLookClipIdsOf(Map<String, dynamic> meta) {

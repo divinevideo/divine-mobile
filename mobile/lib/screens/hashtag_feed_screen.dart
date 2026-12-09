@@ -237,7 +237,6 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
           tileOrigin: tileOrigin,
           contextTitle: '#${widget.hashtag}',
           trafficSource: ViewTrafficSource.search,
-          sourceDetail: widget.hashtag,
         ),
       ).push<void>(context),
       'open hashtag video',
