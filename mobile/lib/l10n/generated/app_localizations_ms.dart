@@ -1931,6 +1931,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoActionReport => 'Laporkan video';
 
   @override
+  String get videoActionSave => 'Simpan video';
+
+  @override
   String get videoActionEditLabel => 'Sunting';
 
   @override

@@ -2,6 +2,7 @@
 // ABOUTME: picks plus the ones its effects or its flash check make mandatory.
 
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -15,16 +16,14 @@ extension DraftContentWarnings on DivineVideoDraft {
   /// Once its final render holds a current flash check, that measurement
   /// decides (see [measuredContentWarningsFor]). Until then, and when the
   /// check failed, its video effects decide as well, read from the same
-  /// editor metadata the render uses (see [requiredContentLabelsForEffects]),
-  /// and so do flashing effects baked into its clips or its render (see
-  /// [bakedEffectContentWarningsFor]); see [hasCurrentFlashCheck] for why.
+  /// editor metadata the render uses (see [DraftEditMeta.editMeta] and
+  /// [requiredContentLabelsForEffects]), and so do flashing effects baked into
+  /// its clips or its render (see [bakedEffectContentWarningsFor]); see
+  /// [hasCurrentFlashCheck] for why.
   Set<ContentLabel> get requiredContentWarnings {
     final measured = measuredContentWarningsFor(finalRenderedClip);
     if (hasCurrentFlashCheck(finalRenderedClip)) return measured;
-    final meta = editorEditingParameters['meta'];
-    final effects = meta is Map
-        ? meta[VideoEditorConstants.effectsStateHistoryKey]
-        : null;
+    final effects = editMeta[VideoEditorConstants.effectsStateHistoryKey];
     return {
       ...requiredContentLabelsForEffects(
         videoEffectsFromMeta(effects),

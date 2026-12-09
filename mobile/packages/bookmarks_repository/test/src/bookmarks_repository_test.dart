@@ -1209,6 +1209,43 @@ void main() {
       });
     });
 
+    group('setVideoBookmarkedGlobally', () {
+      test('Save keeps an existing bookmark from another device', () async {
+        stubRelay(
+          events: [
+            bookmarkListEvent(['wanted']),
+          ],
+        );
+        final service = createService();
+        expect(service.isVideoBookmarkedGlobally('wanted'), isFalse);
+
+        final result = await service.setVideoBookmarkedGlobally(
+          'wanted',
+          bookmarked: true,
+        );
+
+        expect(result.succeeded, isTrue);
+        expect(service.isVideoBookmarkedGlobally('wanted'), isTrue);
+        verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
+
+      test('Remove stays removed when another device removed it', () async {
+        await seedCachedBookmarks(['wanted']);
+        stubRelay(events: []);
+        final service = createService();
+        expect(service.isVideoBookmarkedGlobally('wanted'), isTrue);
+
+        final result = await service.setVideoBookmarkedGlobally(
+          'wanted',
+          bookmarked: false,
+        );
+
+        expect(result.succeeded, isTrue);
+        expect(service.isVideoBookmarkedGlobally('wanted'), isFalse);
+        verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
+    });
+
     // An edit republishes an addressable video under the same coordinate with
     // a new event id, so a bookmark has to name the coordinate (#7135).
     group('addressable videos', () {

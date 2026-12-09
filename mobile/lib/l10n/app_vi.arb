@@ -1009,6 +1009,7 @@
     "description": "Short caption shown beneath the Report icon in the video overlay action column."
   },
   "videoActionReport": "Báo cáo video",
+  "videoActionSave": "Lưu video",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
   },

@@ -1995,6 +1995,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoActionReport => 'వీడియోను నివేదించండి';
 
   @override
+  String get videoActionSave => 'వీడియోను సేవ్ చేయండి';
+
+  @override
   String get videoActionEditLabel => 'సవరించండి';
 
   @override

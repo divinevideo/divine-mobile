@@ -10,11 +10,13 @@ import 'package:models/models.dart'
     show AspectRatio, AudioEvent, LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
+import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/sticker_group.dart';
@@ -32,7 +34,7 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_view
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_group.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show ChromaKey, EditorVideo;
+    show ChromaKey, EditorVideo, VideoEffect;
 
 DivineVideoClip _clip({double originalAspectRatio = 9 / 16}) => DivineVideoClip(
   id: 'clip_1',
@@ -72,6 +74,17 @@ DivineVideoDraft _draft({
 Map<String, dynamic> _persistedParameters({Size? bodySize}) => {
   if (bodySize != null)
     'bodySize': {'width': bodySize.width, 'height': bodySize.height},
+};
+
+/// The history a session exports, its one entry holding [meta]. A draft
+/// saved by backing out of the editor stores only this: the editor writes its
+/// parameters on Next.
+Map<String, dynamic> _historyWithMeta(Map<String, dynamic> meta) => {
+  'position': 0,
+  'references': const <String, dynamic>{},
+  'history': [
+    {'layers': const <Object>[], 'meta': meta},
+  ],
 };
 
 Map<String, dynamic> _historyWithTextLayer() => {
@@ -438,6 +451,63 @@ void main() {
         );
       },
     );
+
+    group('the edit metadata', () {
+      const effectsKey = VideoEditorConstants.effectsStateHistoryKey;
+      const strobe = EditorVideoEffect(
+        id: 'strobe',
+        effect: VideoEffect.strobe(),
+      );
+      const vhs = EditorVideoEffect(id: 'vhs', effect: VideoEffect.vhs());
+      final music = AudioEvent(
+        id: 'music-1',
+        pubkey: 'pubkey-1',
+        createdAt: 1735689600,
+        url: 'https://example.com/track.mp3',
+        duration: 6,
+      );
+
+      test(
+        'restores the effects and sounds of a draft saved by backing out',
+        () async {
+          final parameters = await service.buildForDraft(
+            _draft(
+              editorStateHistory: _historyWithMeta({
+                effectsKey: [strobe.toMap()],
+                VideoEditorConstants.audioStateHistoryKey: [music.toJson()],
+              }),
+            ),
+          );
+
+          expect(parameters!.videoEffectEntriesFromCompleteMeta, [strobe]);
+          expect(
+            parameters.audioTracksFromMeta.map((track) => track.id),
+            ['music-1'],
+            reason: 'the render reads fades and ducking from these',
+          );
+          expect(parameters.audioTracks.map((track) => track.id), [
+            'music-1',
+          ]);
+        },
+      );
+
+      test('renders an effect changed after the last Next', () async {
+        final parameters = await service.buildForDraft(
+          _draft(
+            editorEditingParameters: {
+              'meta': {
+                effectsKey: [strobe.toMap()],
+              },
+            },
+            editorStateHistory: _historyWithMeta({
+              effectsKey: [vhs.toMap()],
+            }),
+          ),
+        );
+
+        expect(parameters!.videoEffectEntriesFromCompleteMeta, [vhs]);
+      });
+    });
 
     test('falls back to the image size even when the editor body grew', () async {
       // `bodySize` only reaches storage through the editor's Done callback, so

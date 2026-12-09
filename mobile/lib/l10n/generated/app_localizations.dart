@@ -3343,6 +3343,12 @@ abstract class AppLocalizations {
   /// **'Report video'**
   String get videoActionReport;
 
+  /// Screen reader label for the Save action button in the video overlay action column. Tapping adds the video to the viewer's saved videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Save video'**
+  String get videoActionSave;
+
   /// Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video.
   ///
   /// In en, this message translates to:

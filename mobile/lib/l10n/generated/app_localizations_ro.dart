@@ -2005,6 +2005,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoActionReport => 'Raportează videoclipul';
 
   @override
+  String get videoActionSave => 'Salvează videoclipul';
+
+  @override
   String get videoActionEditLabel => 'Editează';
 
   @override
