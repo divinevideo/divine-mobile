@@ -10489,14 +10489,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Xáo trộn';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm, nên chúng mình đã thay hiệu ứng kia ở đây.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Mỗi lúc chỉ một hiệu ứng nhấp nháy. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Mỗi lúc chỉ một hiệu ứng Thời gian hoặc Datamosh. Dùng hai cùng lúc sẽ trông khác sau khi xuất, nên chúng mình đã thay hiệu ứng kia ở đây.';
 
@@ -12439,10 +12431,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Khối lập phương';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Cách một lần lóe sáng khác chưa đến một giây, nên ở đây sẽ phát dạng hòa tan. Nhấp nháy quá nhiều có thể gây hại cho người nhạy cảm.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Sửa chuyển cảnh';

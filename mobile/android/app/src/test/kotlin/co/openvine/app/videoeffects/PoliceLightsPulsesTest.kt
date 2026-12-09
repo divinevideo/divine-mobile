@@ -30,7 +30,7 @@ class PoliceLightsPulsesTest {
 
     @Test
     fun aLightKeepsGoingDarkWhileTheOtherSideComesOn() {
-        // On the beat strikes may be a third of a second apart.
+        // On the beat strikes may come close together.
         val strikes = longArrayOf(0, 333_334)
 
         val pulse = PoliceLightsPulses.at(strikes, 358_334)

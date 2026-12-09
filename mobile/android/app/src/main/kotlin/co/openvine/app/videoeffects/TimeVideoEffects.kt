@@ -701,9 +701,7 @@ class CloneTrailVideoEffect private constructor(
  * changes with every frame, the bands and the wobble with the time since the
  * effect started, so the preview and the export look the same. Only the
  * tearing widens over the jump: the bands darken and snow at their usual
- * width, so the jump back never dims the picture. The flash budget that keeps
- * the flashing effects under three flashes a second does not count this
- * effect, which may overlap them.
+ * width, so the jump back never dims the picture.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how fast
  * it rewinds, from 1.5 to 3 times as fast as the video plays, so how far

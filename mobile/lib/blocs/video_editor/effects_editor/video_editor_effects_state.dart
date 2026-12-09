@@ -287,11 +287,7 @@ class VideoEditorEffectsState extends Equatable {
   ///
   /// While editing, the selection takes the edited effect's place, or joins
   /// the others as a new one. It shows over the whole video, so the pick is
-  /// visible wherever the playhead is. A flashing pick hides the other
-  /// flashing effects, which would otherwise flash along with it while the
-  /// video plays, and a pick that reads earlier frames the other effects that
-  /// do; confirming replaces them where they overlap anyway (see
-  /// [EditorEffectType.exclusiveGroup]). While [isPickingFromPicture], the
+  /// visible wherever the playhead is. While [isPickingFromPicture], the
   /// selection shows nowhere.
   ///
   /// Only built-in effects: `VideoEffectPreview` cannot show a custom one,
@@ -301,15 +297,13 @@ class VideoEditorEffectsState extends Equatable {
     final picked = selection?.effect == null || isPickingFromPicture
         ? null
         : selection;
-    final hidden = selection?.type.exclusiveGroup;
     final effects = <EditorVideoEffect>[];
     var edited = false;
     for (final entry in applied) {
       if (isEditing && entry.id == editingId) {
         edited = true;
         if (picked != null) effects.add(picked);
-      } else if (entry.effect != null &&
-          (hidden == null || entry.type.exclusiveGroup != hidden)) {
+      } else if (entry.effect != null) {
         effects.add(entry);
       }
     }
@@ -319,9 +313,9 @@ class VideoEditorEffectsState extends Equatable {
 
   /// The effects Divine renders itself that the preview shows, placed like
   /// [previewEffects], except a picked intro or outro, which shows over its
-  /// own window (see [selection]): the native player draws these. A flashing
-  /// pick hides the flashing ones among them, and a pick that reads earlier
-  /// frames the others that do, as in [previewEffects]. While
+  /// own window (see [selection]): the native player draws these. A pick that
+  /// reads earlier frames hides the others that do, which confirming replaces
+  /// where they overlap anyway (see [EditorEffectType.exclusiveGroup]). While
   /// [isPickingFromPicture], neither the selection nor any committed effect
   /// of its type shows, so another colour splash cannot grey the colour the
   /// eyedropper is after.

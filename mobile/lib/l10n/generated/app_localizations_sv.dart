@@ -10538,14 +10538,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Blanda';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'En blinkande effekt i taget. För mycket blinkande kan skada känsliga personer, så vi har ersatt den andra här.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'En blinkande effekt i taget. För mycket blinkande kan skada känsliga personer.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'En Tid-effekt eller Datamosh i taget. Två tillsammans skulle se annorlunda ut efter exporten, så vi har ersatt den andra här.';
 
@@ -12497,10 +12489,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kub';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Mindre än en sekund från en annan blixt, så här blir det en övertoning. För mycket blinkande kan skada känsliga personer.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Redigera övergång';

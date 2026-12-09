@@ -262,15 +262,15 @@ class VideoEditorProviderState {
 
   /// NIP-32 content warning labels the creator picked for self-labeling.
   ///
-  /// Holds only their own picks; see [effectiveContentWarnings] for what is
-  /// published.
+  /// Holds only their own picks; see [effectiveContentWarningsWith] for what
+  /// is published.
   final Set<ContentLabel> contentWarnings;
 
   /// Content warnings the edit makes mandatory, which the creator cannot turn
   /// off: flashing lights when the final render's flash check found it
   /// flashing beyond WCAG 2.3.1, or, until the render holds a current check,
-  /// while the video has a flashing effect on the timeline or baked into
-  /// [finalRenderedClip].
+  /// while the video has a flashing effect on the timeline, or
+  /// [finalRenderedClip] has one baked in or shows a flash transition.
   Set<ContentLabel> get requiredContentWarnings => {
     ...effectContentWarnings,
     ...measuredContentWarnings,
@@ -278,8 +278,8 @@ class VideoEditorProviderState {
 
   /// Content warnings the video's effects make mandatory: flashing lights
   /// while it has a flashing effect, or [finalRenderedClip] has one baked in
-  /// from a clip or a video layer (see [bakedEffectContentWarningsFor]), and
-  /// holds no current flash check. Once it does, the measurement decides
+  /// from a clip or a video layer or shows a flash transition (see
+  /// [bakedEffectContentWarningsFor]), and holds no current flash check. Once it does, the measurement decides
   /// instead; see [hasCurrentFlashCheck].
   Set<ContentLabel> get effectContentWarnings =>
       hasCurrentFlashCheck(finalRenderedClip)
@@ -289,18 +289,32 @@ class VideoEditorProviderState {
           ...bakedEffectContentWarningsFor([finalRenderedClip]),
         };
 
+  /// Content warnings the edit makes mandatory until [finalRenderedClip]
+  /// holds a current flash check: [effectContentWarnings], plus flashing
+  /// lights while the export of [clips] shows a flash transition (see
+  /// [transitionContentWarningsFor]). The clips live in the clip manager, not
+  /// in this state.
+  Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
+      hasCurrentFlashCheck(finalRenderedClip)
+      ? const {}
+      : {...effectContentWarnings, ...transitionContentWarningsFor(clips)};
+
+  /// The content warnings a video made of [clips] is published with: the
+  /// creator's [contentWarnings], [requiredContentWarnings] and
+  /// [editContentWarnings].
+  Set<ContentLabel> effectiveContentWarningsWith(
+    List<DivineVideoClip> clips,
+  ) => {
+    ...contentWarnings,
+    ...requiredContentWarnings,
+    ...editContentWarnings(clips),
+  };
+
   /// Content warnings the measurement of [finalRenderedClip] makes
   /// mandatory: flashing lights when its flash check found it flashing
   /// beyond WCAG 2.3.1, from an effect or from what was filmed.
   Set<ContentLabel> get measuredContentWarnings =>
       measuredContentWarningsFor(finalRenderedClip);
-
-  /// The content warnings the video is published with: [contentWarnings]
-  /// plus [requiredContentWarnings].
-  Set<ContentLabel> get effectiveContentWarnings => {
-    ...contentWarnings,
-    ...requiredContentWarnings,
-  };
 
   /// ProofMode attestation manifest JSON for the final rendered clip.
   final String? proofManifestJson;

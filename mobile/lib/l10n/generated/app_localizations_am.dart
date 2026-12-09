@@ -10308,14 +10308,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorDropsShuffle => 'አደባልቅ';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'አንድ ብልጭ ድርግም የሚል ኢፌክት በአንድ ጊዜ። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'አንድ የጊዜ ኢፌክት ወይም ዳታሞሽ በአንድ ጊዜ። ሁለቱ አብረው ሲሆኑ ከኤክስፖርት በኋላ የተለየ ይመስላሉ፣ ስለዚህ ሌላውን እዚህ ተክተነዋል።';
 
@@ -12215,10 +12207,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'ኩብ';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'ከሌላ ብልጭታ አንድ ሰከንድ ውስጥ ስለሆነ እዚህ እንደ መሟሟት ይጫወታል። ብዙ ብልጭታ ለሚነኩ ሰዎች ሊጎዳ ይችላል።';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'ሽግግርን አርትዕ';

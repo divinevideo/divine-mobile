@@ -10454,14 +10454,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Karıştır';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir, bu yüzden buradaki diğerini değiştirdik.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Aynı anda tek bir yanıp sönen efekt. Fazla yanıp sönme hassas kişilere zarar verebilir.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Aynı anda tek bir Zaman efekti veya Datamosh. İkisi birlikte dışa aktarıldıktan sonra farklı görünür, bu yüzden buradaki diğerini değiştirdik.';
 
@@ -12405,10 +12397,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Küp';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Başka bir flaşa bir saniyeden yakın, bu yüzden burada erime olarak oynatılır. Fazla yanıp sönme hassas kişilere zarar verebilir.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Geçişi düzenle';

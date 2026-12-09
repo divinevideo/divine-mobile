@@ -10561,14 +10561,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorDropsShuffle => 'خلط';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'تأثير وامض واحد في كل مرة. الوميض الكثير قد يؤذي الأشخاص الحساسين له، لذلك استبدلنا التأثير الآخر هنا.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'تأثير وامض واحد في كل مرة. الوميض الكثير قد يؤذي الأشخاص الحساسين له.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'تأثير زمني واحد أو داتاموش في كل مرة. تأثيران معًا سيبدوان مختلفين بعد التصدير، لذلك استبدلنا التأثير الآخر هنا.';
 
@@ -12500,10 +12492,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'مكعب';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'يقع على بُعد أقل من ثانية من وميض آخر، لذا يُعرض هنا كإذابة. الوميض الكثير قد يؤذي الأشخاص الحساسين له.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'تعديل الانتقال';

@@ -10802,14 +10802,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorDropsShuffle => 'కలపండి';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'ఒకసారి ఒక మెరిసే ఎఫెక్ట్ మాత్రమే. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'ఒకసారి ఒక సమయం ఎఫెక్ట్ లేదా డేటామోష్ మాత్రమే. రెండు కలిపితే ఎక్స్‌పోర్ట్ తర్వాత వేరేలా కనిపిస్తాయి, అందుకే ఇక్కడ మరొకదాన్ని మార్చాం.';
 
@@ -12789,10 +12781,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'క్యూబ్';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'మరో ఫ్లాష్‌కు ఒక సెకను లోపే ఉంది, కాబట్టి ఇక్కడ ఇది రద్దుగా ప్లే అవుతుంది. ఎక్కువ మెరుపులు సున్నితమైన వారికి హాని చేయవచ్చు.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'పరివర్తనను సవరించండి';

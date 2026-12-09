@@ -1,6 +1,9 @@
 // ABOUTME: Tests for VideoEditorMergeService - flattening selected clips into
 // ABOUTME: a single rendered clip via the concat render pipeline.
 
+import 'dart:io';
+import 'dart:ui' show Size;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio, ClipSourceCredit;
 import 'package:models/models.dart' show NativeProofData;
@@ -8,7 +11,6 @@ import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/loop_repair_input.dart';
-import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
@@ -20,6 +22,7 @@ DivineVideoClip _createClip({
   required String id,
   Duration duration = const Duration(seconds: 2),
   double? playbackSpeed,
+  ClipTransition? transition,
 }) {
   return DivineVideoClip(
     id: id,
@@ -29,13 +32,53 @@ DivineVideoClip _createClip({
     targetAspectRatio: model.AspectRatio.vertical,
     originalAspectRatio: 9 / 16,
     playbackSpeed: playbackSpeed,
+    transition: transition,
   );
 }
 
+class _MetadataProVideoEditor extends ProVideoEditor {
+  _MetadataProVideoEditor(this.duration);
+
+  /// What the encoded file reports, or `null` to fail the read.
+  final Duration? duration;
+
+  @override
+  void initializeStream() {}
+
+  @override
+  Future<VideoMetadata> getMetadata(
+    EditorVideo value, {
+    bool checkStreamingOptimization = false,
+    NativeLogLevel? nativeLogLevel,
+  }) async {
+    final duration = this.duration;
+    if (duration == null) throw StateError('unreadable');
+    return VideoMetadata(
+      duration: duration,
+      extension: 'mp4',
+      fileSize: 1024,
+      resolution: const Size(1080, 1920),
+      rotation: 0,
+      bitrate: 1_000_000,
+    );
+  }
+}
+
+/// The length the fake reports for every merged file.
+const _encodedLength = Duration(milliseconds: 4321);
+
 void main() {
   group(VideoEditorMergeService, () {
+    late ProVideoEditor originalEditor;
+
+    setUp(() {
+      originalEditor = ProVideoEditor.instance;
+      ProVideoEditor.instance = _MetadataProVideoEditor(_encodedLength);
+    });
+
     tearDown(() {
       VideoEditorRenderService.renderVideoOverride = null;
+      ProVideoEditor.instance = originalEditor;
     });
 
     test('signs the merged clip as a composite of its clips', () async {
@@ -215,57 +258,6 @@ void main() {
     });
 
     test(
-      'does not restore a flash suppressed by the surrounding timeline',
-      () async {
-        const flash = ClipTransition(
-          type: ClipTransitionType.flash,
-          duration: Duration(milliseconds: 100),
-        );
-        final before = _createClip(id: 'before').copyWith(transition: flash);
-        final a = _createClip(
-          id: 'a',
-          duration: const Duration(milliseconds: 600),
-        ).copyWith(transition: flash);
-        final b = _createClip(id: 'b');
-        expect(
-          clampTransitions([before, a, b])['a']?.type,
-          ClipTransitionType.dissolve,
-        );
-        expect(clampTransitions([a, b])['a']?.type, ClipTransitionType.flash);
-
-        List<DivineVideoClip>? rendered;
-        VideoEditorRenderService.renderVideoOverride =
-            ({
-              required clips,
-              required usePersistentStorage,
-              aspectRatio,
-              parameters,
-              taskId,
-              maxOutputDuration,
-            }) async {
-              rendered = clips;
-              return null;
-            };
-
-        await VideoEditorMergeService.mergeClips(
-          clips: [a, b],
-          renderId: 'merge-flash',
-        );
-
-        expect(rendered, hasLength(2));
-        expect(
-          rendered!.first.transition,
-          flash.copyWith(type: ClipTransitionType.dissolve),
-        );
-        expect(
-          a.transition,
-          flash,
-          reason: 'merging must not mutate the source clip',
-        );
-      },
-    );
-
-    test(
       'replaces all baked flashes but preserves other transition settings',
       () async {
         const flash = ClipTransition(
@@ -354,7 +346,7 @@ void main() {
           result!.requireVideo.file?.path,
           equals('/documents/merged.mp4'),
         );
-        expect(result.duration, equals(const Duration(seconds: 5)));
+        expect(result.duration, equals(_encodedLength));
         expect(result.trimStart, equals(Duration.zero));
         expect(result.trimEnd, equals(Duration.zero));
         expect(result.targetAspectRatio, equals(model.AspectRatio.vertical));
@@ -386,7 +378,7 @@ void main() {
         renderId: 'merge-1',
       );
 
-      expect(result!.duration, equals(const Duration(seconds: 10)));
+      expect(result, isNotNull);
       expect(
         capWasSet,
         isFalse,
@@ -396,30 +388,68 @@ void main() {
       );
     });
 
-    test('accounts for playback speed when summing duration', () async {
-      VideoEditorRenderService.renderVideoOverride = ({
-        required clips,
-        required usePersistentStorage,
-        aspectRatio,
-        parameters,
-        taskId,
-        maxOutputDuration,
-      }) async => '/documents/merged.mp4';
+    group('length', () {
+      setUp(() {
+        VideoEditorRenderService.renderVideoOverride = ({
+          required clips,
+          required usePersistentStorage,
+          aspectRatio,
+          parameters,
+          taskId,
+          maxOutputDuration,
+        }) async => '/documents/merged.mp4';
+      });
 
-      // 4s at 2x = 2s playback; 2s at 1x = 2s → 4s total.
-      final result = await VideoEditorMergeService.mergeClips(
-        clips: [
-          _createClip(
-            id: 'a',
-            duration: const Duration(seconds: 4),
-            playbackSpeed: 2,
-          ),
-          _createClip(id: 'b'),
-        ],
-        renderId: 'merge-1',
-      );
+      List<DivineVideoClip> dissolved() => [
+        // The default length, 500 ms.
+        _createClip(
+          id: 'a',
+          transition: const ClipTransition(type: ClipTransitionType.dissolve),
+        ),
+        _createClip(id: 'b'),
+      ];
 
-      expect(result!.duration, equals(const Duration(seconds: 4)));
+      test('takes the length the file reports, as when a blend fell back to '
+          'a hard cut', () async {
+        ProVideoEditor.instance = _MetadataProVideoEditor(
+          const Duration(seconds: 4),
+        );
+
+        final result = await VideoEditorMergeService.mergeClips(
+          clips: dissolved(),
+          renderId: 'merge-hard-cut',
+        );
+
+        expect(result!.duration, equals(const Duration(seconds: 4)));
+      });
+
+      for (final (reason, reported) in [
+        ('cannot be read', null),
+        ('reports no length', Duration.zero),
+      ]) {
+        test('fails and deletes the merged file when it $reason', () async {
+          final dir = Directory.systemTemp.createTempSync('merge_length_');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final output = File('${dir.path}/merged.mp4')..writeAsStringSync('');
+          VideoEditorRenderService.renderVideoOverride = ({
+            required clips,
+            required usePersistentStorage,
+            aspectRatio,
+            parameters,
+            taskId,
+            maxOutputDuration,
+          }) async => output.path;
+          ProVideoEditor.instance = _MetadataProVideoEditor(reported);
+
+          final result = await VideoEditorMergeService.mergeClips(
+            clips: dissolved(),
+            renderId: 'merge-unreadable',
+          );
+
+          expect(result, isNull);
+          expect(output.existsSync(), isFalse);
+        });
+      }
     });
 
     test('marks the merged clip when one input has flashing effects baked '

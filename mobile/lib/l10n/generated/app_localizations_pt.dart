@@ -10637,14 +10637,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Embaralhar';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Só um efeito piscante de cada vez. Piscar demais pode fazer mal a pessoas sensíveis, por isso substituímos o outro aqui.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Só um efeito piscante de cada vez. Piscar demais pode fazer mal a pessoas sensíveis.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Só um efeito de Tempo ou Datamosh de cada vez. Dois juntos ficariam diferentes depois de exportar, por isso substituímos o outro aqui.';
 
@@ -12600,10 +12592,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cubo';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Fica a menos de um segundo de outro clarão, então aqui vira uma dissolução. Piscar demais pode fazer mal a pessoas sensíveis.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editar transição';

@@ -1,5 +1,6 @@
 // ABOUTME: The content warnings a draft is published with: the creator's own
-// ABOUTME: picks plus the ones its effects or its flash check make mandatory.
+// ABOUTME: picks plus the ones its effects, flash transitions or flash check
+// ABOUTME: make mandatory.
 
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
@@ -8,6 +9,7 @@ import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/utils/baked_flashing_effects.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show Layer;
 
@@ -21,7 +23,9 @@ extension DraftContentWarnings on DivineVideoDraft {
   /// editor metadata the render uses (see [DraftEditMeta.editMeta] and
   /// [requiredContentLabelsForEffects]), and so do flashing effects baked
   /// into its clips, active detached layers or final render (see
-  /// [bakedEffectContentWarningsFor]); see [hasCurrentFlashCheck] for why.
+  /// [bakedEffectContentWarningsFor]) and the flash transitions between its
+  /// clips (see [transitionContentWarningsFor]); see [hasCurrentFlashCheck]
+  /// for why.
   Set<ContentLabel> get requiredContentWarnings {
     final measured = measuredContentWarningsFor(finalRenderedClip);
     if (hasCurrentFlashCheck(finalRenderedClip)) return measured;
@@ -35,6 +39,7 @@ extension DraftContentWarnings on DivineVideoDraft {
         [finalRenderedClip, ...clips],
         layers: activeEditorHistoryLayers(editorStateHistory),
       ),
+      ...transitionContentWarningsFor(clips),
       ...measured,
     };
   }
@@ -50,25 +55,40 @@ extension DraftContentWarnings on DivineVideoDraft {
 /// Whether the final render [render] holds a flash check from the current
 /// detector, so the measurement alone decides the flashing lights warning.
 ///
-/// The measurement replaces the flashing effects because it sees what they
-/// actually do to the picture: a weak strobe stays far below WCAG 2.3.1 and
-/// needs no warning. The effects still decide while the check runs and when
-/// it failed, so a flashing effect never posts without a warning only
-/// because the decoder gave up.
+/// The measurement replaces the flashing effects and flash transitions
+/// because it sees what they actually do to the picture: a weak strobe stays
+/// far below WCAG 2.3.1 and needs no warning. They still decide while the
+/// check runs and when it failed, so a flash the editor added never posts
+/// without a warning only because the decoder gave up.
 bool hasCurrentFlashCheck(DivineVideoClip? render) =>
     render?.flashCheck?.isCurrent ?? false;
 
-/// The content warnings flashing effects baked into [clips] or the detached
-/// video layers among [layers] make mandatory while no current flash check
-/// decides: flashing lights when any of them carries
-/// [DivineVideoClip.hasBakedFlashingEffects], as a flashing effect on the
-/// timeline does.
+/// The content warnings flashes baked into [clips] or the detached video
+/// layers among [layers] make mandatory while no current flash check decides:
+/// flashing lights when any of them carries
+/// [DivineVideoClip.hasBakedFlashingEffects], which a flashing effect baked in
+/// sets, and so does a flash transition a final render shows.
 Set<ContentLabel> bakedEffectContentWarningsFor(
   Iterable<DivineVideoClip?> clips, {
   Iterable<Layer> layers = const [],
 }) => hasBakedFlashingEffects(clips: clips, layers: layers)
     ? const {ContentLabel.flashingLights}
     : const {};
+
+/// The content warnings the flash transitions between [clips] make mandatory
+/// while no current flash check decides: flashing lights when the exported
+/// video shows one (see [showsFlashTransition]), as a flashing effect does.
+///
+/// A frames-only stop-motion clip is rendered to a video before the export,
+/// which can lengthen it and move every flash after it, so the timeline of
+/// [clips] cannot tell where those flashes land. With one, any flash
+/// transition counts.
+Set<ContentLabel> transitionContentWarningsFor(List<DivineVideoClip> clips) {
+  final shows = clips.any((clip) => clip.isStopMotion)
+      ? clips.any((clip) => clip.transition?.type.flashes ?? false)
+      : showsFlashTransition(clips);
+  return shows ? const {ContentLabel.flashingLights} : const {};
+}
 
 /// The content warnings the flash check of the final render [render] makes
 /// mandatory: flashing lights when it found the video flashing beyond WCAG

@@ -10628,14 +10628,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Shuffle';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it, so we swapped out the other one here.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'One Time effect or Datamosh at a time. Two together would look different once exported, so we swapped out the other one here.';
 
@@ -12585,10 +12577,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cube';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Within a second of another flash, so it plays as a dissolve here. Too much flashing can hurt people who are sensitive to it.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edit transition';

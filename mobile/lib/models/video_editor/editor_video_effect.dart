@@ -424,9 +424,6 @@ enum EditorEffectCategory {
 /// A group of effects only one of which may play at any moment; see
 /// [EditorEffectType.exclusiveGroup] and [withoutExclusiveOverlaps].
 enum EditorEffectExclusiveGroup {
-  /// The effects that flash: two at once could pass three flashes a second.
-  flashing,
-
   /// The effects that read earlier frames, the [EditorEffectCategory.time]
   /// ones and the datamosh (see [EditorEffectType.readsEarlierFrames]). A
   /// second one running with the first would read the first one's
@@ -711,9 +708,9 @@ class EditorEffectType {
 
   /// Fireworks: rockets climb and burst into sparks that spread, fall and
   /// fade, all the time or on the beat. The bursts light only the sky around
-  /// them, so they do not flash; all the time they burst no more than three
-  /// times a second, and on the beat they keep a third of a second apart
-  /// (see [_partyLightVideoEffectIds]).
+  /// them, so they do not flash. All the time a rocket goes up at most about
+  /// three times a second; on the beat, on every beat at least a quarter
+  /// second after the last launch (see [fireworksMinimumBeatGap]).
   static const fireworks = EditorEffectType.custom(fireworksVideoEffectId);
 
   /// Fog: soft fog drifts across the picture, thicker low down.
@@ -780,8 +777,7 @@ class EditorEffectType {
 
   /// Speed lines: comic-style lines rush in from the edges towards a centre,
   /// all the time or in a burst on each beat. They cover well under a quarter
-  /// of the picture, so they do not flash, but on the beat they keep a third
-  /// of a second between bursts (see [_beatSpacedVideoEffectIds]).
+  /// of the picture, so they do not flash.
   static const speedLines = EditorEffectType.custom(speedLinesVideoEffectId);
 
   /// Shockwave: a ring of pressure races from the centre past the corners,
@@ -1146,11 +1142,8 @@ class EditorEffectType {
 
   /// The group of effects this type may not overlap, or `null` for one that
   /// may overlap any other; see [withoutExclusiveOverlaps].
-  EditorEffectExclusiveGroup? get exclusiveGroup => isFlashing
-      ? EditorEffectExclusiveGroup.flashing
-      : readsEarlierFrames
-      ? EditorEffectExclusiveGroup.earlierFrames
-      : null;
+  EditorEffectExclusiveGroup? get exclusiveGroup =>
+      readsEarlierFrames ? EditorEffectExclusiveGroup.earlierFrames : null;
 
   /// The category the effects picker lists this type under.
   ///
@@ -1831,30 +1824,21 @@ List<CustomVideoEffect> customVideoEffectsInRenderOrder(
 /// An effect on the beat fires on the [beats], on the exported video, that
 /// fall in its window, and is left out when none does; see
 /// [customVideoEffectRenderParams]. Lightning, the blasts and the police
-/// lights strike where [flashStrikesOnOutput] says, keeping clear of the
-/// flashes of the built-in [flashingEffects], on the exported video as
-/// [videoEffectsOnOutput] times them. An effect that follows the sound grows
-/// and shrinks with [soundLevels]; see [customVideoEffectRenderParams].
+/// lights strike where [flashStrikesOnOutput] says. An effect that follows
+/// the sound grows and shrinks with [soundLevels]; see
+/// [customVideoEffectRenderParams].
 List<CustomVideoEffect> customVideoEffectsOnOutput(
   List<CustomVideoEffect> effects,
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
-  List<VideoEffect> flashingEffects = const [],
   EffectSoundLevels? soundLevels,
 }) {
-  final strikes = flashStrikesOnOutput(
-    effects,
-    timelineMap,
-    beats: beats,
-    flashingEffects: flashingEffects,
-  );
   return [
     for (final effect in effects)
       if (customVideoEffectRenderParams(
             effect,
             timelineMap,
             beats,
-            strikes: strikes[effect],
             soundLevels: soundLevels,
           )
           case final params?)
@@ -1885,25 +1869,19 @@ List<CustomVideoEffect> customVideoEffectsOnOutput(
 /// handheld sway and the speed lines, which repeat over it (see
 /// [loopingEffectWindowUs]). One on the beat also gets the times it fires
 /// at, under [EditorVideoEffect.beatsParam]: the [beats] of the exported
-/// video that fall in its window, as microseconds after its start. Disco,
-/// laser, the fireworks, shattered glass and the speed lines skip beats
-/// closer than [minimumFlashGap] to the one before, as flashing effects do;
-/// see [_partyLightVideoEffectIds] and [_beatSpacedVideoEffectIds].
+/// video that fall in its window, as microseconds after its start.
 /// It moves with the time since it started in the preview as in the export,
 /// so the beats are counted the same way. For a player whose
 /// timeline is not the exported video's, [toPlayer] maps a time on the editor
 /// timeline onto the player's, and the beats are counted on it.
 ///
 /// A flashing one, lightning, a blast or the police lights, on the beat or
-/// not, gets the times it strikes at instead, under
-/// [EditorVideoEffect.strikesParam], counted the same way, and lightning the
-/// shape of each bolt, under
-/// [EditorVideoEffect.boltsParam]. They are [strikes], on the exported video,
-/// which [flashStrikesOnOutput] times against the other flashes of the video;
-/// without them it is timed as if it were the only one. A bass hit gets the
-/// times it hits at under [EditorVideoEffect.strikesParam] too (see
-/// [_hitCandidates]), and it and a blast how long one hit lasts, under
-/// [HitTimingSettings.hitParam].
+/// not, gets the times it strikes at instead, where [flashStrikesOnOutput]
+/// says, under [EditorVideoEffect.strikesParam], counted the same way, and
+/// lightning the shape of each bolt, under [EditorVideoEffect.boltsParam]. A
+/// bass hit gets the times it hits at under [EditorVideoEffect.strikesParam]
+/// too (see [_hitCandidates]), and it and a blast how long one hit lasts,
+/// under [HitTimingSettings.hitParam].
 ///
 /// An effect that fades in or out also gets its fades and how long its window
 /// lasts, all on the time its renderer counts in, under
@@ -1928,7 +1906,6 @@ Map<String, Object?>? customVideoEffectRenderParams(
   List<Duration> beats, {
   Duration Function(Duration editorTime)? toPlayer,
   Duration Function(Duration playerTime)? fromPlayer,
-  List<Duration>? strikes,
   EffectSoundLevels? soundLevels,
 }) {
   final params = _customVideoEffectRenderParams(
@@ -1936,7 +1913,6 @@ Map<String, Object?>? customVideoEffectRenderParams(
     timelineMap,
     beats,
     toPlayer: toPlayer,
-    strikes: strikes,
   );
   if (params == null || EditorEffectType.custom(effect.id).isIntroOutro) {
     return params;
@@ -2086,7 +2062,6 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   TransitionTimelineMap timelineMap,
   List<Duration> beats, {
   Duration Function(Duration editorTime)? toPlayer,
-  List<Duration>? strikes,
 }) {
   final timing = _hitTimingOf(effect);
   if (bassHitVideoEffectIds.contains(effect.id) && timing != null) {
@@ -2104,9 +2079,7 @@ Map<String, Object?>? _customVideoEffectRenderParams(
     };
   }
   if (isFlashingCustomVideoEffect(effect.id)) {
-    final times =
-        strikes ??
-        flashStrikesOnOutput([effect], timelineMap, beats: beats)[effect]!;
+    final times = flashStrikesOnOutput(effect, timelineMap, beats: beats);
     if (times.isEmpty) return null;
     return {
       ...effect.params,
@@ -2174,8 +2147,8 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   final offsets = _offsetsInWindow(
     effect,
     timelineMap,
-    _beatSpacedVideoEffectIds.contains(effect.id)
-        ? _spacedForFlashing(inWindow)
+    effect.id == fireworksVideoEffectId
+        ? _spacedForFireworks(inWindow)
         : inWindow,
     toPlayer: toPlayer,
   );
@@ -2183,33 +2156,26 @@ Map<String, Object?>? _customVideoEffectRenderParams(
   return {...effect.params, EditorVideoEffect.beatsParam: offsets};
 }
 
-/// The custom effects whose lights change colour and turn round on every beat,
-/// and the fireworks, which burst on every beat.
+/// The shortest time between two launches of the fireworks on the beat.
 ///
-/// They are not flashing: disco and laser move their lights over the
-/// picture, and a firework lights only the sky right around its burst, well
-/// under a quarter of the picture. But on a fast song a change or a burst on
-/// every beat would light parts of the picture up and down more than three
-/// times a second, so they keep their beats [minimumFlashGap] apart, as
-/// flashing effects do.
-const Set<String> _partyLightVideoEffectIds = {
-  discoVideoEffectId,
-  laserVideoEffectId,
-  fireworksVideoEffectId,
-};
+/// A launch shows for 2.5 s, from its rockets rising to its sparks fading,
+/// and the shader draws twelve bursts at once (`FireworksShow.SLOTS`).
+/// Launches a quarter of a second apart keep every rocket in the air drawn
+/// until it has faded; closer ones, on beats down to the 150 ms the beat
+/// detection finds, would push the oldest sparks out before they fade.
+const fireworksMinimumBeatGap = Duration(milliseconds: 250);
 
-/// The custom effects on the beat that keep their beats [minimumFlashGap]
-/// apart without flashing: the party lights, shattered glass, whose bright
-/// cracks appear with each beat and fade out after it, and the speed lines,
-/// which rush in together on each beat and fade out after it. The cracks are
-/// thin and the lines cover well under a quarter of the picture, so neither
-/// flashes, but on a fast song they would still light up more than three
-/// times a second.
-const Set<String> _beatSpacedVideoEffectIds = {
-  ..._partyLightVideoEffectIds,
-  shatteredGlassVideoEffectId,
-  speedLinesVideoEffectId,
-};
+/// [beats], sorted, without each beat closer than [fireworksMinimumBeatGap]
+/// to the last one kept.
+List<Duration> _spacedForFireworks(List<Duration> beats) {
+  final kept = <Duration>[];
+  for (final beat in beats) {
+    if (kept.isEmpty || beat - kept.last >= fireworksMinimumBeatGap) {
+      kept.add(beat);
+    }
+  }
+  return kept;
+}
 
 /// The custom effects that repeat over their window when they play all
 /// through it, so one over the whole video ends where it began and loops
@@ -2247,9 +2213,7 @@ const lightningFirstStrike = Duration(milliseconds: 300);
 
 /// The gaps between the strikes of lightning that does not follow the beat,
 /// in turn, so it strikes at irregular intervals; they fill the longest video
-/// and start over for a longer window. Each is long enough that lightning on
-/// its own never flashes more than twice in a second, which leaves room for a
-/// flash transition; see [minimumFlashTransitionGap].
+/// and start over for a longer window.
 const lightningStrikeGaps = [
   Duration(milliseconds: 1400),
   Duration(milliseconds: 800),
@@ -2260,102 +2224,31 @@ const lightningStrikeGaps = [
 
 /// The gap between two strikes of the police lights that do not follow the
 /// beat, the left light and the right one taking turns. Each strike lights
-/// one side up and lets it fade, one flash, so on their own they flash twice
-/// a second, which leaves room for a flash transition within the three a
-/// second WCAG 2.3.1 allows; see [minimumFlashTransitionGap].
+/// one side up and lets it fade, one flash, so they flash twice a second.
 const policeLightsStrikeGap = Duration(milliseconds: 500);
 
-/// Where each flashing custom effect of [effects], lightning, a blast or the
-/// police lights, strikes on the exported video, by effect (compared by
-/// identity); other effects are left out.
+/// Where the flashing custom [effect], lightning, a blast or the police
+/// lights, strikes on the exported video, in order; nowhere for any other
+/// effect.
 ///
 /// On the beat it strikes on the [beats], on the exported video, in its
-/// window, skipping those closer than [minimumFlashGap] to the one before, as
-/// a built-in flashing effect does. Otherwise lightning first strikes
-/// [lightningFirstStrike] after its start and then after each of
-/// [lightningStrikeGaps] in turn, a blast where its [HitTimingSettings] say
-/// (see [_hitCandidates]), and the police lights at the start of their window
-/// and then every [policeLightsStrikeGap]. Its window ends where the video
-/// loops at the latest.
-///
-/// A strike that would put more than three flashes into one second of the
-/// looping video, across its loop point too, is dropped. The flash
-/// transitions on [timelineMap], the flashes of the built-in
-/// [flashingEffects], on the exported video as [videoEffectsOnOutput] times
-/// them, and the strikes of the flashing effects before it in [effects] all
-/// count toward those three, and stay: in each second with a fourth flash,
-/// the latest strike of the effect in it goes, until none has. They already
-/// keep to three a second among themselves, so dropping strikes always gets
-/// there.
-Map<CustomVideoEffect, List<Duration>> flashStrikesOnOutput(
-  List<CustomVideoEffect> effects,
+/// window. Otherwise lightning first strikes [lightningFirstStrike] after its
+/// start and then after each of [lightningStrikeGaps] in turn, a blast where
+/// its [HitTimingSettings] say (see [_hitCandidates]), and the police lights
+/// at the start of their window and then every [policeLightsStrikeGap]. Its
+/// window ends where the video loops at the latest.
+List<Duration> flashStrikesOnOutput(
+  CustomVideoEffect effect,
   TransitionTimelineMap timelineMap, {
   List<Duration> beats = const [],
-  List<VideoEffect> flashingEffects = const [],
 }) {
-  final result = Map<CustomVideoEffect, List<Duration>>.identity();
-  if (!effects.any((effect) => isFlashingCustomVideoEffect(effect.id))) {
-    return result;
-  }
-  final loopPoint = timelineMap.loopPoint;
-  final others = [
-    for (final invertReturns in [false, true])
-      [
-        ...timelineMap.flashes,
-        ..._flashOnsets(
-          flashingEffects,
-          loopPoint,
-          invertReturns: invertReturns,
-        ),
-      ],
-  ];
-  for (final effect in effects) {
-    if (!isFlashingCustomVideoEffect(effect.id)) continue;
-    var strikes = _strikeCandidates(effect, timelineMap, beats);
-    while (true) {
-      Duration? drop;
-      for (final crowded in others.expand(
-        (onsets) => _crowdedSeconds([...onsets, ...strikes], loopPoint),
-      )) {
-        Duration? latestAt;
-        for (final strike in strikes) {
-          final at = _lastOccurrenceIn(strike, crowded, loopPoint);
-          if (at != null && (latestAt == null || at > latestAt)) {
-            latestAt = at;
-            drop = strike;
-          }
-        }
-        if (drop != null) break;
-      }
-      if (drop == null) break;
-      strikes = [
-        for (final strike in strikes)
-          if (strike != drop) strike,
-      ];
-    }
-    result[effect] = strikes;
-    if (customVideoEffectIntensity(effect) > 0) {
-      for (final onsets in others) {
-        onsets.addAll(strikes);
-      }
-    }
-  }
-  return result;
-}
-
-/// Where the flashing [effect] would strike on the exported video on its own,
-/// before [flashStrikesOnOutput] thins the strikes out.
-List<Duration> _strikeCandidates(
-  CustomVideoEffect effect,
-  TransitionTimelineMap timelineMap,
-  List<Duration> beats,
-) {
+  if (!isFlashingCustomVideoEffect(effect.id)) return const [];
   final (:start, :end) = _outputWindow(effect, timelineMap);
   if (effect.params[EditorVideoEffect.onBeatParam] == true) {
-    return _spacedForFlashing([
-      for (final beat in beats)
+    return [
+      for (final beat in [...beats]..sort())
         if (beat >= start && beat < end) beat,
-    ]);
+    ];
   }
   if (_hitTimingOf(effect) case final timing?) {
     return _hitCandidates(effect, timelineMap, beats, timing);
@@ -2671,23 +2564,10 @@ double introOutroSwing(double progress, {required bool ending}) {
 /// exported video, which an overlap transition makes shorter.
 ///
 /// A `null` start or end stays open, so a whole-video effect runs from the
-/// first output frame. A flashing effect starts on [flashingEffectStartGrid]
-/// instead, and is left out when no whole grid step fits before its end. When
-/// the video flashes from its first frame, flashing effects also end on the
-/// last grid step before the loop point.
+/// first output frame.
 ///
 /// An effect [EditorVideoEffect.onBeat] fires on the [beats], on the
 /// exported video, that fall in its window, and is left out when none does.
-/// A flashing one skips beats closer than [minimumFlashGap] to the one before,
-/// so it flashes on every other beat of a song too fast for every one, and
-/// drops the beats that would still put more than three flashes in one second
-/// of the looping video, across its loop point too. The flash transitions on
-/// [timelineMap] count toward those three.
-///
-/// A continuous strobe with a custom tempo ends before its final dark tail,
-/// retaining every pulse and earlier dim interval. Otherwise returning from
-/// that tail can add a flash at its boundary, crowded by video frames whose
-/// pulse became visible slightly after its mathematical onset.
 ///
 /// An effect that follows the sound (see [EditorVideoEffect.soundBand]) gets
 /// a `VideoEffect.strengthCurve` through the levels of its band in
@@ -2710,7 +2590,7 @@ List<VideoEffect> videoEffectsOnOutput(
     // Custom effects go through [customVideoEffectsOnOutput].
     final effect = entry.effect;
     if (effect == null) continue;
-    var start = timelineMap.editorToOutputOrNull(effect.startTime);
+    final start = timelineMap.editorToOutputOrNull(effect.startTime);
     // Ends where the video loops at the latest, as a custom effect does, so
     // its fade out ends there too.
     final requestedEnd = timelineMap.editorToOutputOrNull(effect.endTime);
@@ -2733,10 +2613,7 @@ List<VideoEffect> videoEffectsOnOutput(
         for (final beat in beats)
           if (beat >= from && (end == null || beat < end)) beat,
       ];
-      final triggers = isFlashingVideoEffect(effect.type)
-          ? _spacedForFlashing(inWindow)
-          : inWindow;
-      if (triggers.isEmpty) continue;
+      if (inWindow.isEmpty) continue;
       final (:fadeIn, :fadeOut) = _outputFadesOf(effect, end, timelineMap);
       result.add(
         VideoEffect(
@@ -2744,11 +2621,10 @@ List<VideoEffect> videoEffectsOnOutput(
           intensity: effect.intensity,
           startTime: start,
           endTime: end,
-          triggers: triggers,
-          // Beat-synced negative hits keep their default duration. A custom
-          // hold can crowd the presented recoveries at fractional frame
-          // rates despite unchanged onset spacing. Keep the authored params
-          // intact so continuous playback restores the user's length.
+          triggers: inWindow,
+          // Beat hits of a negative flash keep their default hold, as the
+          // settings promise by hiding Length on the beat. The authored
+          // params stay intact so continuous playback restores the length.
           params: {
             for (final MapEntry(:key, :value) in _rendererParamsOf(
               effect.params,
@@ -2770,10 +2646,6 @@ List<VideoEffect> videoEffectsOnOutput(
       );
       continue;
     }
-    if (start != null && isFlashingVideoEffect(effect.type)) {
-      start = _roundUp(start, flashingEffectStartGrid);
-      if (end != null && start >= end) continue;
-    }
     final (:fadeIn, :fadeOut) = _outputFadesOf(effect, end, timelineMap);
     result.add(
       VideoEffect(
@@ -2794,17 +2666,7 @@ List<VideoEffect> videoEffectsOnOutput(
       ),
     );
   }
-  return _withinFlashLimit(
-    [
-      for (final effect in _endFlashingBeforeLoopPoint(
-        result,
-        loopPoint: loopPoint,
-      ))
-        _endCustomStrobeBeforeDimmingRecovery(effect, loopPoint),
-    ],
-    loopPoint: loopPoint,
-    transitionFlashes: timelineMap.flashes,
-  );
+  return result;
 }
 
 /// [mask], the shape mask of an effect starting at [editorStart] on the
@@ -2824,43 +2686,6 @@ LayerShapeMask? effectShapeMaskOnOutput(
   renderedStart: outputStart ?? Duration.zero,
   toRendered: toOutput,
 );
-
-/// [effects] with every flashing effect that flashes on its own clock ended
-/// on the last [flashingEffectStartGrid] step before [loopPoint], if the
-/// video flashes from its first frame. Effects on the beat are left to
-/// [_withinFlashLimit].
-///
-/// The grid keeps flashes in step within one pass, but a [loopPoint] off the
-/// grid restarts them off it. A negative flash's echo a quarter second after
-/// its last onset then lands right next to the first flashes of the next
-/// pass: a 5.5 s video flashed at 5.0, 5.25, 5.5 and 5.75 s (#9873). Stopping
-/// on the grid step before the loop point keeps both passes together at three
-/// flashes a second or fewer.
-List<VideoEffect> _endFlashingBeforeLoopPoint(
-  List<VideoEffect> effects, {
-  required Duration loopPoint,
-}) {
-  final lastStep = _roundDown(loopPoint, flashingEffectStartGrid);
-  if (lastStep == loopPoint) return effects;
-  final flashesFromStart = effects.any(
-    (effect) =>
-        _flashesOnItsOwnClock(effect) &&
-        effect.intensity > 0 &&
-        (effect.startTime ?? Duration.zero) == Duration.zero,
-  );
-  if (!flashesFromStart) return effects;
-  return [
-    for (final effect in effects)
-      if (!_flashesOnItsOwnClock(effect))
-        effect
-      else if ((effect.startTime ?? Duration.zero) < lastStep)
-        effect.copyWith(
-          endTime: effect.endTime == null || effect.endTime! > lastStep
-              ? lastStep
-              : effect.endTime,
-        ),
-  ];
-}
 
 /// [params] of a built-in effect without its fades and the part of the sound
 /// it follows, which go to the effect's own [VideoEffect.fadeIn],
@@ -2919,326 +2744,9 @@ VideoEffectStrengthCurve _soundStrengthCurve(
   );
 }
 
-/// Removes only a custom-tempo strobe's final dark tail, if it has one.
-///
-/// Unlike its earlier dim intervals, this tail ends at an arbitrary window
-/// boundary rather than a white pulse. Going back to the plain picture there
-/// is a new flash. Video frame sampling can crowd it with neighbouring pulses
-/// even when their mathematical onsets are just over a second apart.
-VideoEffect _endCustomStrobeBeforeDimmingRecovery(
-  VideoEffect effect,
-  Duration loopPoint,
-) {
-  if (effect.type != VideoEffectType.strobe ||
-      effect.triggers.isNotEmpty ||
-      !effect.params.containsKey(VideoEffectParams.tempo)) {
-    return effect;
-  }
-  final start = effect.startTime ?? Duration.zero;
-  final end = effect.endTime != null && effect.endTime! < loopPoint
-      ? effect.endTime!
-      : loopPoint;
-  if (end <= start ||
-      effect.frameAt(end - const Duration(microseconds: 1)).brightness >= 0) {
-    return effect;
-  }
-
-  // The plugin's continuous animation advances on a local 24 Hz clock.
-  // Walk back from the final dark bucket to the preceding flash/fade, then
-  // end at the exact start of the tail. Ceil to the first microsecond whose
-  // integer bucket lookup is the next bucket.
-  const rate = 24;
-  Duration bucketStart(int bucket) =>
-      start +
-      Duration(
-        microseconds:
-            (bucket * Duration.microsecondsPerSecond + rate - 1) ~/ rate,
-      );
-  var bucket =
-      ((end - start).inMicroseconds - 1) *
-      rate ~/
-      Duration.microsecondsPerSecond;
-  while (bucket > 0 && effect.frameAt(bucketStart(bucket)).brightness < 0) {
-    bucket--;
-  }
-  return effect.copyWith(endTime: bucketStart(bucket + 1));
-}
-
-/// Whether [effect] flashes on its own clock rather than on the beat.
-bool _flashesOnItsOwnClock(VideoEffect effect) =>
-    isFlashingVideoEffect(effect.type) && effect.triggers.isEmpty;
-
-/// The shortest gap between two flashes of an effect on the beat: three
-/// flashes a second at most, the WCAG 2.3.1 limit.
-const minimumFlashGap = Duration(microseconds: 1000000 ~/ 3);
-
-/// [beats], sorted, without each beat closer than [minimumFlashGap] to the
-/// last one kept.
-List<Duration> _spacedForFlashing(List<Duration> beats) {
-  final kept = <Duration>[];
-  for (final beat in [...beats]..sort()) {
-    if (kept.isEmpty || beat - kept.last >= minimumFlashGap) kept.add(beat);
-  }
-  return kept;
-}
-
-/// [effects] with flashes removed where they would put more than three
-/// within one second of the video as it loops at [loopPoint].
-///
-/// Each flashing effect keeps its own beats [minimumFlashGap] apart, but a
-/// neighbouring flashing effect, a flash transition at one of
-/// [transitionFlashes], or the start of the next pass, can still flash right
-/// next to them. This looks at the flashes the renderers will show, so it
-/// holds whatever the effects' own timing: in each second that has a fourth
-/// flash, the latest beat in it goes. A strobe with a custom tempo can drift
-/// off the shared grid, and ending any continuous strobe can flash as its
-/// dimming stops. If a crowded second has no beat to drop, schedule its
-/// pulses individually, without dimming between them, so a conflicting pulse
-/// or dimming recovery can be removed. Transitions keep their timing.
-List<VideoEffect> _withinFlashLimit(
-  List<VideoEffect> effects, {
-  required Duration loopPoint,
-  List<Duration> transitionFlashes = const [],
-}) {
-  if (!effects.any(
-    (e) =>
-        isFlashingVideoEffect(e.type) &&
-        (e.triggers.isNotEmpty || e.type == VideoEffectType.strobe),
-  )) {
-    return effects;
-  }
-  var current = effects;
-  while (true) {
-    // The latest beat in a crowded second, or a strobe flash if there are no
-    // beats in it.
-    ({
-      int index,
-      List<Duration> triggers,
-      Duration onset,
-      Duration at,
-      bool automatic,
-    })?
-    latest;
-    for (final crowded in _crowdedFlashSeconds(
-      current,
-      loopPoint,
-      transitionFlashes,
-    )) {
-      for (final (i, effect) in current.indexed) {
-        if (!isFlashingVideoEffect(effect.type)) continue;
-        final automatic = effect.triggers.isEmpty;
-        final candidates = automatic && effect.type == VideoEffectType.strobe
-            ? _flashOnsets([effect], loopPoint)
-            : effect.triggers;
-        // Returning from dim footage at the window's end (or loop point)
-        // consumes a flash, but is not a pulse to recreate. Scheduling only
-        // the actual pulses removes that dimming recovery without adding a
-        // new flash at the boundary.
-        final triggers = automatic
-            ? [
-                for (final onset in candidates)
-                  if (onset >= (effect.startTime ?? Duration.zero) &&
-                      (effect.endTime == null || onset < effect.endTime!))
-                    onset,
-              ]
-            : effect.triggers;
-        for (final onset in candidates) {
-          final at = _lastOccurrenceIn(onset, crowded, loopPoint);
-          if (at == null) continue;
-          final previous = latest;
-          if (previous == null ||
-              (previous.automatic && !automatic) ||
-              (previous.automatic == automatic && at > previous.at)) {
-            latest = (
-              index: i,
-              triggers: triggers,
-              onset: onset,
-              at: at,
-              automatic: automatic,
-            );
-          }
-        }
-      }
-      if (latest != null) break;
-    }
-    final drop = latest;
-    if (drop == null) return current;
-    final thinned = [
-      for (final onset in drop.triggers)
-        if (onset != drop.onset) onset,
-    ];
-    current = [
-      for (var i = 0; i < current.length; i++)
-        if (i != drop.index)
-          current[i]
-        else if (thinned.isNotEmpty)
-          current[i].copyWith(triggers: thinned),
-    ];
-  }
-}
-
-/// Where [time], repeating every [loopPoint] as the video loops, last occurs
-/// within the second from [from], or `null` when it does not occur in it.
-///
-/// A short video may repeat several times within the second; this finds the
-/// last occurrence without expanding every repetition.
-Duration? _lastOccurrenceIn(Duration time, Duration from, Duration loopPoint) {
-  final repeat =
-      (from.inMicroseconds + 999999 - time.inMicroseconds) ~/
-      loopPoint.inMicroseconds;
-  final at = time + loopPoint * repeat;
-  return repeat >= 0 && at >= from && at < from + const Duration(seconds: 1)
-      ? at
-      : null;
-}
-
-/// Where the seconds of the looping video start that hold more than three
-/// flashes, in order.
-///
-/// A flash starts where a frame turns clearly whiter or turns negative,
-/// sampled at the rate the renderers place beats at, and at each of
-/// [transitionFlashes].
-Iterable<Duration> _crowdedFlashSeconds(
-  List<VideoEffect> effects,
-  Duration loopPoint,
-  List<Duration> transitionFlashes,
-) sync* {
-  // Negative turns dark footage light when it starts, but light footage
-  // light when it ends. Check both clocks separately: counting both edges
-  // as separate flashes would double-count every negative pulse.
-  for (final invertReturns in [false, true]) {
-    yield* _crowdedSeconds([
-      ..._flashOnsets(effects, loopPoint, invertReturns: invertReturns),
-      ...transitionFlashes,
-    ], loopPoint);
-  }
-}
-
-/// Where flashing effects brighten the video as it loops at [loopPoint].
-///
-/// [invertReturns] selects the return from negative, which brightens light
-/// footage, instead of its start, which brightens dark footage. White flashes
-/// and recovery from strobe dimming count on both clocks, conservatively,
-/// since their luminance change depends on the footage.
-List<Duration> _flashOnsets(
-  List<VideoEffect> effects,
-  Duration loopPoint, {
-  bool invertReturns = false,
-}) {
-  final flashing = [
-    for (final effect in effects)
-      if (isFlashingVideoEffect(effect.type)) effect,
-  ];
-  if (flashing.isEmpty || loopPoint <= Duration.zero) return const [];
-
-  // A flashing effect is piecewise constant on its own 1/120 s grid (a
-  // continuous one changes only every fifth tick). Include every exact
-  // boundary, rounded up to the first microsecond in the next bucket, plus
-  // window ends. An accumulated 8333 us step misses a negative echo clipped
-  // to 250–253 ms; a global grid can also miss a hit on an offset window.
-  const rate = 120;
-  final times = <Duration>{Duration.zero};
-  for (final effect in flashing) {
-    final start = effect.startTime ?? Duration.zero;
-    final end = effect.endTime != null && effect.endTime! < loopPoint
-        ? effect.endTime!
-        : loopPoint;
-    if (end <= Duration.zero || start >= end) continue;
-    if (end < loopPoint) times.add(end);
-    var tick = start.isNegative
-        ? -start.inMicroseconds * rate ~/ Duration.microsecondsPerSecond
-        : 0;
-    while (true) {
-      final at =
-          start +
-          Duration(
-            microseconds:
-                (tick * Duration.microsecondsPerSecond + rate - 1) ~/ rate,
-          );
-      if (at >= end) break;
-      if (at >= Duration.zero) times.add(at);
-      tick++;
-    }
-  }
-  ({double flash, double invert, double brightness}) sample(Duration at) {
-    final frame = VideoEffect.resolve(flashing, at);
-    return (
-      flash: frame.flash,
-      invert: frame.invert,
-      brightness: frame.brightness,
-    );
-  }
-
-  // A flash can rise while the preceding hit is still fading. Strobe peaks
-  // at 0.25 + intensity, even below half intensity. Its fade-out never rises,
-  // but returning from its dimmed state to the normal picture does.
-  final onsets = <Duration>[];
-  var before = sample(loopPoint - const Duration(microseconds: 1));
-  for (final at in times.toList()..sort()) {
-    final now = sample(at);
-    final invertEdge = invertReturns
-        ? now.invert < 0.5 && before.invert >= 0.5
-        : now.invert >= 0.5 && before.invert < 0.5;
-    if ((now.flash >= flashOnsetStrength && now.flash >= before.flash + 0.1) ||
-        invertEdge ||
-        now.brightness > before.brightness) {
-      onsets.add(at);
-    }
-    before = now;
-  }
-  return onsets;
-}
-
-/// Where the seconds of the video, which loops at [loopPoint], start that
-/// hold more than three of the flashes starting at [onsets], in order.
-Iterable<Duration> _crowdedSeconds(
-  List<Duration> onsets,
-  Duration loopPoint,
-) sync* {
-  final sorted = [...onsets]..sort();
-  for (final onset in sorted) {
-    var inSecond = 0;
-    for (final other in sorted) {
-      final distance =
-          (other - onset).inMicroseconds % loopPoint.inMicroseconds;
-      if (distance < Duration.microsecondsPerSecond) {
-        inSecond += 1 + (999999 - distance) ~/ loopPoint.inMicroseconds;
-      }
-    }
-    if (inSecond > 3) yield onset;
-  }
-}
-
-/// Where flashing effects may start in the exported video: on whole seconds.
-///
-/// An effect's animation starts with its window, and both flashing effects
-/// flash at the start of each of their cycles, which are at most a second
-/// long. A piece starting anywhere else would flash out of step with the one
-/// before it: splitting a negative flash at 1.3 s would put flashes at 1.0,
-/// 1.25, 1.3 and 1.55 s. On a shared grid, split pieces, the parts left
-/// around a replacing effect and neighbouring flashing effects stay in step,
-/// so together they flash no more than three times a second, the WCAG 2.3.1
-/// limit, whatever an overlap transition does to their windows. Where the
-/// video loops, [videoEffectsOnOutput] ends them on the grid as well.
-const flashingEffectStartGrid = Duration(seconds: 1);
-
-Duration _roundUp(Duration value, Duration step) {
-  final micros = step.inMicroseconds;
-  return Duration(
-    microseconds: (value.inMicroseconds + micros - 1) ~/ micros * micros,
-  );
-}
-
-Duration _roundDown(Duration value, Duration step) {
-  final micros = step.inMicroseconds;
-  return Duration(microseconds: value.inMicroseconds ~/ micros * micros);
-}
-
-/// Whether [type] flashes.
-///
-/// Each flashing effect stays below the three flashes a second that WCAG
-/// 2.3.1 allows, but overlapping ones add their flashes up, so only one may
-/// run at a time.
+/// Whether [type] flashes, so a video with it needs the flashing lights
+/// warning until the flash check on its render has decided; see
+/// [requiredContentLabelsForEffects].
 bool isFlashingVideoEffect(VideoEffectType type) =>
     type == VideoEffectType.strobe || type == VideoEffectType.negativeFlash;
 
@@ -3246,12 +2754,7 @@ bool isFlashingVideoEffect(VideoEffectType type) =>
 /// blasts, whose white-hot or red-hot core or burst of smoke changes much of
 /// the picture at once, and the police lights, whose saturated red and blue
 /// wash over large parts of the picture in turn, a red flash in the sense of
-/// WCAG 2.3.1 each time the red comes on.
-///
-/// Like a built-in flashing effect (see [isFlashingVideoEffect]), only one
-/// flashing effect may run at a time, and [flashStrikesOnOutput] keeps its
-/// strikes within three flashes a second together with the video's other
-/// flashes.
+/// WCAG 2.3.1 each time the red comes on. See [isFlashingVideoEffect].
 bool isFlashingCustomVideoEffect(String id) =>
     id == lightningVideoEffectId ||
     id == policeLightsVideoEffectId ||
@@ -3288,8 +2791,8 @@ Set<ContentLabel> requiredContentLabelsForEffects(
 const minimumVideoEffectPiece = Duration(milliseconds: 100);
 
 /// Cuts every other effect of its [EditorEffectExclusiveGroup] out of the
-/// window of the effect with [keepId], so no two flashing effects, and no two
-/// effects that read earlier frames, overlap.
+/// window of the effect with [keepId], so no two effects that read earlier
+/// frames overlap.
 ///
 /// A cut effect keeps whatever lies before and after that window; the part
 /// after it becomes a new effect, named by [createId], whose animation starts

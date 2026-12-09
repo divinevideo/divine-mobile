@@ -10665,14 +10665,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Mescola';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Un solo effetto lampeggiante alla volta. Troppi lampeggiamenti possono fare male alle persone sensibili, quindi qui abbiamo sostituito l\'altro.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Un solo effetto lampeggiante alla volta. Troppi lampeggiamenti possono fare male alle persone sensibili.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Un solo effetto Tempo o Datamosh alla volta. Due insieme apparirebbero diversi una volta esportati, quindi qui abbiamo sostituito l\'altro.';
 
@@ -12636,10 +12628,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cubo';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'A meno di un secondo da un altro lampo, quindi qui diventa una dissolvenza incrociata. Troppi lampeggiamenti possono fare male alle persone sensibili.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Modifica transizione';

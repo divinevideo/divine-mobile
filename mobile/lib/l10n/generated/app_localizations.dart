@@ -16677,7 +16677,7 @@ abstract class AppLocalizations {
   /// **'Old Film'**
   String get videoEditorEffectOldFilm;
 
-  /// Name of a video effect: the picture flashes white twice a second, like a strobe light.
+  /// Name of a video effect: the picture flashes white, like a strobe light, as often as its tempo is set, up to eight times a second.
   ///
   /// In en, this message translates to:
   /// **'Strobe'**
@@ -17738,18 +17738,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shuffle'**
   String get videoEditorDropsShuffle;
-
-  /// Snack bar after a flashing video effect (strobe, negative flash) replaced another flashing effect where the two overlapped on the timeline. Explains, without technical terms, that overlapping flashes can harm people with photosensitivity.
-  ///
-  /// In en, this message translates to:
-  /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it, so we swapped out the other one here.'**
-  String get videoEditorEffectsFlashingReplaced;
-
-  /// Snack bar when the user tries to duplicate a flashing video effect (strobe, negative flash): the copy would flash on top of the original, so it is not duplicated. Same reason as videoEditorEffectsFlashingReplaced.
-  ///
-  /// In en, this message translates to:
-  /// **'One flashing effect at a time. Too much flashing can hurt people who are sensitive to it.'**
-  String get videoEditorEffectsFlashingNotDuplicated;
 
   /// Snack bar after a Time video effect (echo, time split, long exposure, motion only, stutter, time warp, clone trail, tape rewind) or the Datamosh effect (videoEditorEffectDatamosh, which follows the same rule) replaced another of them where the two overlapped on the timeline. Explains, without technical terms, that two of them together would render differently in the exported video than in the preview. 'Time' is the effects picker group named by videoEditorEffectCategoryTime.
   ///
@@ -21267,12 +21255,6 @@ abstract class AppLocalizations {
   /// **'Cube'**
   String get videoEditorTransitionCube;
 
-  /// Hint under the transition options when the 'Flash' or 'Light leak' transition is picked but is less than a second from another such transition, so the video shows a plain dissolve there instead. Keep the second sentence consistent with videoEditorEffectsFlashingNotDuplicated.
-  ///
-  /// In en, this message translates to:
-  /// **'Within a second of another flash, so it plays as a dissolve here. Too much flashing can hurt people who are sensitive to it.'**
-  String get videoEditorTransitionFlashTooClose;
-
   /// Accessibility label for the button between two clips that opens the transition picker.
   ///
   /// In en, this message translates to:
@@ -23398,7 +23380,7 @@ abstract class AppLocalizations {
   /// **'Select all that apply'**
   String get videoMetadataContentWarningSelectAllThatApply;
 
-  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) from the editor.
+  /// Note under the Flashing Lights content warning, which is locked on because the video uses a flashing effect (strobe, negative flash) or a flash transition from the editor.
   ///
   /// In en, this message translates to:
   /// **'Stays on: your video has a flashing effect'**

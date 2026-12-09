@@ -10052,14 +10052,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorDropsShuffle => 'シャッフル';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '点滅エフェクトは一度にひとつだけ。点滅が多すぎると、敏感な人の体に負担がかかることがあるので、ここではもう一方を置き換えました。';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '点滅エフェクトは一度にひとつだけ。点滅が多すぎると、敏感な人の体に負担がかかることがあります。';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       '時間エフェクトとデータモッシュは一度にひとつだけ。ふたつ重ねると書き出し後の見え方が変わるので、ここではもう一方を置き換えました。';
 
@@ -11924,10 +11916,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'キューブ';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '別のフラッシュから1秒以内なので、ここではディゾルブになります。点滅が多すぎると、敏感な人の体に負担がかかることがあります。';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'トランジションを編集';

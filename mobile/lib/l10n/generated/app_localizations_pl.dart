@@ -10767,14 +10767,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Wymieszaj';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Tylko jeden migający efekt naraz. Zbyt dużo migania może szkodzić osobom wrażliwym, więc zastąpiliśmy tutaj ten drugi.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Tylko jeden migający efekt naraz. Zbyt dużo migania może szkodzić osobom wrażliwym.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Tylko jeden efekt z grupy Czas lub Datamosh naraz. Dwa razem wyglądałyby inaczej po eksporcie, więc zastąpiliśmy tutaj ten drugi.';
 
@@ -12727,10 +12719,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Sześcian';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Mniej niż sekundę od innego błysku, więc tutaj będzie przenikaniem. Zbyt dużo migania może szkodzić osobom wrażliwym.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Edytuj przejście';

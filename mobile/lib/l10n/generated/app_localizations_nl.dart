@@ -10587,14 +10587,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Husselen';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Eén knipperend effect tegelijk. Te veel knipperen kan schadelijk zijn voor mensen die er gevoelig voor zijn, dus hebben we het andere hier vervangen.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Eén knipperend effect tegelijk. Te veel knipperen kan schadelijk zijn voor mensen die er gevoelig voor zijn.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Eén Tijd-effect of Datamosh tegelijk. Twee samen zien er na het exporteren anders uit, dus hebben we het andere hier vervangen.';
 
@@ -12548,10 +12540,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Kubus';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Minder dan een seconde van een andere flits, dus hier vervloeit het beeld. Te veel knipperen kan schadelijk zijn voor mensen die er gevoelig voor zijn.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Overgang bewerken';
