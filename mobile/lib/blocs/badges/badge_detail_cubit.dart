@@ -30,6 +30,7 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
     emit(
       state.copyWith(
         status: BadgeDetailStatus.loading,
+        clearDetail: true,
         actionStatus: BadgeDetailActionStatus.idle,
       ),
     );
@@ -42,9 +43,9 @@ class BadgeDetailCubit extends Cubit<BadgeDetailState>
   /// Awards this badge to [recipientPubkeys].
   ///
   /// Does not reload afterwards: the award screen owns this cubit purely to
-  /// publish, and pops the moment it completes. Reloading first would spend
-  /// two relay round trips per recipient building a detail the route throws
-  /// away — the screen underneath refreshes itself on return.
+  /// publish, and pops the moment it completes. Reloading first would perform
+  /// another detail read the route throws away — the screen underneath
+  /// refreshes itself on return.
   Future<void> award(List<String> recipientPubkeys) {
     return _runAction(
       BadgeDetailActionStatus.awarding,

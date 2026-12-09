@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/blocs/badges/badge_detail_cubit.dart';
 import 'package:openvine/blocs/badges/badge_videos_cubit.dart';
 import 'package:openvine/config/badge_issuers.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -182,11 +183,129 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      expect(find.text(_coordinate.identifier), findsNothing);
+      final gridTop = tester.getTopLeft(find.byType(VideoThumbnailWidget)).dy;
       detail.complete(_detail(definition: _definition(), isOwner: false));
       await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byType(VideoThumbnailWidget)).dy, gridTop);
       verify(() => videos.createBadgeVideoPager(any())).called(1);
       verify(() => repository.loadAcceptedHolders(any())).called(1);
     });
+
+    testWidgets('a successful refresh reloads holders and their videos once', (
+      tester,
+    ) async {
+      final videos = _MockVideosRepository();
+      final pager = _MockBadgeVideoPager();
+      when(() => repository.loadViewerDetail(any())).thenAnswer(
+        (_) async => _detail(definition: _definition(), isOwner: false),
+      );
+      when(() => repository.loadAcceptedHolders(any()))
+          .thenAnswer((_) async => {_pubkey(3)});
+      when(() => videos.createBadgeVideoPager(any())).thenReturn(pager);
+      when(pager.loadMore).thenAnswer((_) async => [_video()]);
+      when(() => pager.hasMore).thenReturn(false);
+      await tester.pumpWidget(buildSubject(videosRepository: videos));
+      await tester.pumpAndSettle();
+      final cubit = tester
+          .element(find.byType(VideoThumbnailWidget))
+          .read<BadgeDetailCubit>();
+      await cubit.refresh();
+      await tester.pumpAndSettle();
+      expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+      verify(() => repository.loadAcceptedHolders(any())).called(2);
+      verify(() => videos.createBadgeVideoPager(any())).called(2);
+    });
+
+    testWidgets(
+      'retry after a failed refresh starts a single fresh holder read',
+      (tester) async {
+        final retry = Completer<BadgeDetailData>();
+        final videos = _MockVideosRepository();
+        final pager = _MockBadgeVideoPager();
+        var reads = 0;
+        when(() => repository.loadViewerDetail(any())).thenAnswer((_) async {
+          switch (reads++) {
+            case 0:
+              return _detail(definition: _definition(), isOwner: false);
+            case 1:
+              throw Exception('refresh unavailable');
+            default:
+              return retry.future;
+          }
+        });
+        when(() => repository.loadAcceptedHolders(any()))
+            .thenAnswer((_) async => {_pubkey(3)});
+        when(() => videos.createBadgeVideoPager(any())).thenReturn(pager);
+        when(pager.loadMore).thenAnswer((_) async => [_video()]);
+        when(() => pager.hasMore).thenReturn(false);
+        await tester.pumpWidget(buildSubject(videosRepository: videos));
+        await tester.pumpAndSettle();
+        final cubit = tester
+            .element(find.byType(VideoThumbnailWidget))
+            .read<BadgeDetailCubit>();
+        await cubit.refresh();
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.badgeDetailLoadError), findsOneWidget);
+        await tester.tap(find.text(l10n.commonRetry));
+        await tester.pump();
+        await tester.pump();
+        final staleTitleVisible = find
+            .text('Scene Stealer')
+            .evaluate()
+            .isNotEmpty;
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+        retry.complete(_detail(definition: _definition(), isOwner: false));
+        await tester.pumpAndSettle();
+        expect(find.text('Scene Stealer'), findsWidgets);
+        verify(() => repository.loadAcceptedHolders(any())).called(2);
+        verify(() => videos.createBadgeVideoPager(any())).called(2);
+        expect(staleTitleVisible, isFalse);
+      },
+    );
+
+    testWidgets(
+      'a failed replacement keeps confirmed holder tiles with retry',
+      (tester) async {
+        final videos = _MockVideosRepository();
+        final pager = _MockBadgeVideoPager();
+        when(() => repository.loadViewerDetail(any())).thenAnswer(
+          (_) async => _detail(definition: _definition(), isOwner: false),
+        );
+        when(() => repository.loadAcceptedHolders(any()))
+            .thenAnswer((_) async => {_pubkey(3)});
+        when(() => videos.createBadgeVideoPager(any())).thenReturn(pager);
+        when(pager.loadMore).thenAnswer((_) async => [_video()]);
+        when(() => pager.hasMore).thenReturn(false);
+        await tester.pumpWidget(buildSubject(videosRepository: videos));
+        await tester.pumpAndSettle();
+        final cubit = tester
+            .element(find.byType(VideoThumbnailWidget))
+            .read<BadgeVideosCubit>();
+        when(pager.loadMore).thenThrow(Exception('replacement unavailable'));
+        await cubit.loadForHolders({_pubkey(3)});
+        await tester.pumpAndSettle();
+        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
+        expect(find.text(l10n.feedFailedToLoadVideos), findsOneWidget);
+        when(pager.loadMore).thenAnswer((_) async => [_video('b')]);
+        await tester.scrollUntilVisible(
+          find.text(l10n.commonRetry),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.commonRetry));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<VideoThumbnailWidget>(find.byType(VideoThumbnailWidget))
+              .video
+              .id,
+          _video('b').id,
+        );
+        expect(find.text(l10n.feedFailedToLoadVideos), findsNothing);
+      },
+    );
 
     testWidgets('offers awarding and editing to the badge owner', (
       tester,
@@ -1420,9 +1539,20 @@ void main() {
         tester.getBottomLeft(thumbnail).dy,
         lessThan(tester.getTopLeft(subscribe).dy),
       );
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      final thumbnailBottom =
+          tester.getBottomLeft(thumbnail).dy + scroll.position.pixels;
+      await tester.scrollUntilVisible(
+        holders,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(
-        tester.getBottomLeft(thumbnail).dy,
-        lessThan(tester.getTopLeft(holders).dy),
+        thumbnailBottom,
+        lessThan(tester.getTopLeft(holders).dy + scroll.position.pixels),
       );
       await tester.scrollUntilVisible(
         issuer,

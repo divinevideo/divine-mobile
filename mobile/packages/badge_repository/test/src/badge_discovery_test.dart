@@ -1377,7 +1377,7 @@ void main() {
           ),
         ).thenAnswer((call) async => answer(call));
         expect(
-          (await repository.loadBadgeDetail(coordinate)).definition?.event.id,
+          (await repository.loadDetailDefinition(coordinate))?.event.id,
           genuine.id,
         );
       },
@@ -1400,8 +1400,8 @@ void main() {
           (_) async =>
               QueryResult(events: [response], endedBy: QueryEnd.complete),
         );
-        final valid = await repository.loadBadgeDetail(coordinate);
-        expect(valid.definition?.event.id, response.id);
+        final valid = await repository.loadDetailDefinition(coordinate);
+        expect(valid?.event.id, response.id);
         for (final invalid in [
           definition(key1)..sig = '0' * 128,
           definition(key1)
@@ -1417,7 +1417,7 @@ void main() {
         ]) {
           response = invalid;
           expect(
-            (await repository.loadBadgeDetail(coordinate)).definition,
+            await repository.loadDetailDefinition(coordinate),
             isNull,
           );
         }

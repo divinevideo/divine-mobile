@@ -132,8 +132,7 @@ void main() {
           ),
         ).called(1);
         // The award screen pops the moment this completes, and reloading
-        // first costs two relay round trips per recipient for a detail the
-        // route throws away.
+        // first would read a detail the route throws away.
         verifyNever(() => repository.loadViewerDetail(any()));
       },
     );

@@ -182,7 +182,9 @@ class BadgeDetailView extends ConsumerWidget {
               message: l10n.badgeDetailLoadError,
               onRetry: () => context.read<BadgeDetailCubit>().load(),
             ),
-            _ => _BadgeDetailBody(state: state),
+            BadgeDetailStatus.initial ||
+            BadgeDetailStatus.loading ||
+            BadgeDetailStatus.loaded => _BadgeDetailBody(state: state),
           },
         );
       },
@@ -283,31 +285,42 @@ class _BadgeDetailBodyState extends State<_BadgeDetailBody> {
                 sliver: SliverMainAxisGroup(
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 20,
-                        children: [
-                          _BadgeHero(
-                            definition: detail?.definition,
-                            coordinate: state.coordinate,
-                          ),
-                          if (state.isMissing)
-                            Text(
-                              l10n.badgeDetailMissing,
-                              style: VineTheme.bodySmallFont(
-                                color: context.vineColors.onSurfaceVariant,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 160),
+                        child: detail == null
+                            ? const SizedBox(
+                                height: 160,
+                                child: Center(
+                                  child: BrandedLoadingIndicator(size: 40),
+                                ),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 20,
+                                children: [
+                                  _BadgeHero(
+                                    definition: detail.definition,
+                                    coordinate: state.coordinate,
+                                  ),
+                                  if (state.isMissing)
+                                    Text(
+                                      l10n.badgeDetailMissing,
+                                      style: VineTheme.bodySmallFont(
+                                        color:
+                                            context.vineColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  if (state.actionStatus ==
+                                      BadgeDetailActionStatus.failure)
+                                    Text(
+                                      l10n.badgeDetailActionError,
+                                      style: VineTheme.bodySmallFont(
+                                        color: VineTheme.error,
+                                      ),
+                                    ),
+                                  _BadgeActions(state: state),
+                                ],
                               ),
-                            ),
-                          if (state.actionStatus ==
-                              BadgeDetailActionStatus.failure)
-                            Text(
-                              l10n.badgeDetailActionError,
-                              style: VineTheme.bodySmallFont(
-                                color: VineTheme.error,
-                              ),
-                            ),
-                          if (detail != null) _BadgeActions(state: state),
-                        ],
                       ),
                     ),
                     _AcceptedHolders(
@@ -716,15 +729,17 @@ class _BadgeVideoGrid extends ConsumerWidget {
           BadgeVideosStatus.loading => const SliverToBoxAdapter(
             child: Center(child: BrandedLoadingIndicator(size: 40)),
           ),
-          BadgeVideosStatus.failure => SliverToBoxAdapter(
-            child: _DetailMessage(
-              message: context.l10n.feedFailedToLoadVideos,
-              onRetry: () => cubit.loadForHolders(
-                context.read<BadgeHoldersCubit>().state.holders.toSet(),
+          BadgeVideosStatus.failure when state.videos.isEmpty =>
+            SliverToBoxAdapter(
+              child: _DetailMessage(
+                message: context.l10n.feedFailedToLoadVideos,
+                onRetry: () => cubit.loadForHolders(
+                  context.read<BadgeHoldersCubit>().state.holders.toSet(),
+                ),
               ),
             ),
-          ),
-          BadgeVideosStatus.loaded => VideoGridFilter(
+          BadgeVideosStatus.loaded ||
+          BadgeVideosStatus.failure => VideoGridFilter(
             videos: state.videos,
             loadingBuilder: (_) => const SliverToBoxAdapter(
               child: Center(child: BrandedLoadingIndicator(size: 40)),
@@ -795,6 +810,16 @@ class _BadgeVideoGrid extends ConsumerWidget {
                   ),
           ),
         },
+        if (state.status == BadgeVideosStatus.failure &&
+            state.videos.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _DetailMessage(
+              message: context.l10n.feedFailedToLoadVideos,
+              onRetry: () => cubit.loadForHolders(
+                context.read<BadgeHoldersCubit>().state.holders.toSet(),
+              ),
+            ),
+          ),
         if (state.status == BadgeVideosStatus.loaded && state.hasMore)
           SliverToBoxAdapter(
             child: Center(

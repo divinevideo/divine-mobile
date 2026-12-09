@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   group('public badge reads with no account relays', () {
     test(
-      'discovers a badge and opens its accepted holders on the primary relay',
+      'discovers guest detail and accepted holders separately on the primary relay',
       () async {
         final issuerKey = '1'.padLeft(64, '0');
         final memberKey = '2'.padLeft(64, '0');
@@ -130,13 +130,10 @@ void main() {
         expect(client.isInitialized, isFalse);
         final discovered = await repository.loadPublicDefinitions();
         expect(discovered.single.event.id, badge.id);
-        final detail = await repository.loadBadgeDetail(coordinate);
+        final detail = await repository.loadViewerDetail(coordinate);
         expect(detail.definition?.event.id, badge.id);
         expect(detail.viewerAward, isNull);
-        final recipient = detail.recipients.singleWhere(
-          (person) => person.pubkey == member,
-        );
-        expect(recipient.isAccepted, isTrue);
+        expect(detail.recipients, isEmpty);
         expect(await repository.loadAcceptedHolders(coordinate), {member});
         expect(client.isInitialized, isFalse);
       },

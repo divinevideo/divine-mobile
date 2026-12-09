@@ -8,10 +8,10 @@ enum BadgeVideosStatus {
   /// The holders and first page are loading.
   loading,
 
-  /// At least the first page loaded.
+  /// A page or retained confirmed-holder tiles are available.
   loaded,
 
-  /// The holders or first page could not be loaded.
+  /// The holders or replacement page failed; confirmed tiles may remain.
   failure,
 }
 

@@ -1917,32 +1917,15 @@ class BadgeRepository {
     return List<CreatedBadgeViewData>.unmodifiable(created);
   }
 
-  /// Loads one badge's definition, its awardees, and the viewer's relation
-  /// to it.
+  /// Loads the badge page for the current viewer.
   ///
-  /// Only awards published by the badge's own issuer count, so a third party
-  /// cannot inject awardees into someone else's badge. Every awardee is
-  /// listed; when more than [recipientCheckLimit] people hold the badge,
-  /// acceptance is resolved for that many and left null for the rest, so a
-  /// long list costs a bounded number of relay lookups. The viewer's own
-  /// status is always resolved.
-  Future<BadgeDetailData> loadBadgeDetail(
-    BadgeCoordinate coordinate, {
-    int recipientCheckLimit = 50,
-  }) => _loadBadgeDetail(coordinate, recipientCheckLimit: recipientCheckLimit);
-
-  /// Loads the fields shown on the badge page. Only issuers see the recipient
-  /// roster. Visitors need their own award and guests need only the definition.
-  Future<BadgeDetailData> loadViewerDetail(BadgeCoordinate coordinate) =>
-      _loadBadgeDetail(coordinate, forDisplay: true);
-
-  Future<BadgeDetailData> _loadBadgeDetail(
-    BadgeCoordinate coordinate, {
-    int recipientCheckLimit = 50,
-    bool forDisplay = false,
-  }) async {
+  /// Guests receive only its authenticated definition, which can be null.
+  /// Signed-in visitors receive their own award and acceptance, never the
+  /// issuer roster. The issuer receives all recipients with at most 50
+  /// acceptance checks, plus their own status when they awarded themselves.
+  Future<BadgeDetailData> loadViewerDetail(BadgeCoordinate coordinate) async {
     final viewerPubkey = _currentPubkey();
-    final viewerOnly = forDisplay && viewerPubkey != coordinate.pubkey;
+    final viewerOnly = viewerPubkey != coordinate.pubkey;
     final memo = _DashboardLookupMemo();
     final results = await Future.wait<Object?>([
       loadDetailDefinition(coordinate),
@@ -1973,21 +1956,15 @@ class BadgeRepository {
     }
 
     final checked = <String>{
-      ...awardByRecipient.keys.take(recipientCheckLimit),
+      ...awardByRecipient.keys.take(50),
       if (viewerPubkey != null && awardByRecipient.containsKey(viewerPubkey))
         viewerPubkey,
     };
-    final profileBadges = forDisplay
-        ? await _profileBadgesByPubkeyChunked(
-            memo,
-            checked,
-            tempRelays: _publicReadRelays,
-          )
-        : await _profileBadgesByPubkey(
-            memo,
-            checked,
-            tempRelays: _publicReadRelays,
-          );
+    final profileBadges = await _profileBadgesByPubkeyChunked(
+      memo,
+      checked,
+      tempRelays: _publicReadRelays,
+    );
 
     final recipients = [
       for (final entry in awardByRecipient.entries)
@@ -2516,22 +2493,6 @@ class BadgeRepository {
     return profiles;
   }
 
-  Future<Map<String, Nip58ProfileBadges?>> _profileBadgesByPubkey(
-    _DashboardLookupMemo memo,
-    Iterable<String> pubkeys, {
-    List<String>? tempRelays,
-  }) async {
-    final unique = pubkeys.toSet().toList(growable: false);
-    final loaded = await Future.wait([
-      for (final pubkey in unique)
-        memo.profileBadges(
-          pubkey,
-          () => _latestProfileBadges(pubkey, tempRelays: tempRelays),
-        ),
-    ]);
-    return {for (var i = 0; i < unique.length; i++) unique[i]: loaded[i]};
-  }
-
   /// Accepts [award] by publishing the current user's profile badge list.
   ///
   /// Throws:
@@ -2903,8 +2864,11 @@ class BadgeRepository {
     ]);
   }
 
-  /// Detail routes carry a coordinate. Authenticate the actual event that will
-  /// supply its attribution and report target, including a pending local edit.
+  /// Returns the authenticated definition for any viewer, including guests.
+  ///
+  /// The exact coordinate is verified for attribution and report targets,
+  /// including a pending local edit. Returns null when no authentic matching
+  /// definition is available; this read does not load awards or acceptance.
   Future<Nip58BadgeDefinition?> loadDetailDefinition(
     BadgeCoordinate coordinate,
   ) async {
