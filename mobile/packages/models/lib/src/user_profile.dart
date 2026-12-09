@@ -451,19 +451,25 @@ class UserProfile {
   /// - New subdomain format: `_@username.divine.video`
   /// - Legacy formats: `username@divine.video`, `username@openvine.co`
   ///
+  /// NIP-05 identifiers are case-insensitive, so `_@Alice.divine.video` is
+  /// recognized too. The username comes back lowercased, the form the name
+  /// server registers.
+  ///
   /// Returns `null` if [nip05] is null, empty, or not a recognized domain.
   String? get divineUsername {
     if (nip05 == null || nip05!.isEmpty) return null;
+    final identifier = nip05!.toLowerCase();
 
     // New subdomain format: _@username.divine.video
     final subdomainMatch = RegExp(
       r'^_@([a-z0-9\-_.]+)\.divine\.video$',
-    ).firstMatch(nip05!);
+    ).firstMatch(identifier);
     if (subdomainMatch != null) return subdomainMatch.group(1);
 
     // Legacy format: username@divine.video or username@openvine.co
-    if (nip05!.endsWith('@divine.video') || nip05!.endsWith('@openvine.co')) {
-      return nip05!.split('@')[0];
+    if (identifier.endsWith('@divine.video') ||
+        identifier.endsWith('@openvine.co')) {
+      return identifier.split('@')[0];
     }
 
     return null;

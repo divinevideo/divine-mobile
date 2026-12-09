@@ -61,6 +61,7 @@ class UserAvatar extends StatelessWidget {
     this.decodeSize,
     this.previewDecodeSize,
     this.contentOverride,
+    this.loadingContent,
     this.avatarSvgRepository,
   });
 
@@ -107,6 +108,14 @@ class UserAvatar extends StatelessWidget {
   /// For rows whose identity is known ahead of the network and whose remote
   /// picture cannot be trusted to render.
   final Widget? contentOverride;
+
+  /// Shown while the network picture loads, in place of the generated
+  /// placeholder.
+  ///
+  /// The generated placeholder reads as "this account has no picture", so a
+  /// row that already knows a picture is on its way can show something
+  /// neutral instead of a figure that the picture then replaces.
+  final Widget? loadingContent;
 
   /// Corner radius of an avatar rendered at [size] without a [cornerRadius]
   /// override. Exposed so skeleton stand-ins can match avatar geometry
@@ -257,11 +266,12 @@ class UserAvatar extends StatelessWidget {
         imageUrl: imageUrl!,
         memCacheWidth: _decodeWidth(context),
         placeholder: (context, url) => previewDecodeSize == null
-            ? _buildPlaceholder()
+            ? loadingContent ?? _buildPlaceholder()
             : VineCachedImage(
                 imageUrl: url,
                 memCacheWidth: _decodeWidth(context, previewDecodeSize),
-                placeholder: (context, url) => _buildPlaceholder(),
+                placeholder: (context, url) =>
+                    loadingContent ?? _buildPlaceholder(),
               ),
         errorWidget: (context, url, error) {
           final failureKind = AvatarFailureCache.instance.recordFailureForError(

@@ -3,6 +3,8 @@
 // ABOUTME: engagement lists all render, so the picker and the screens it feeds
 // ABOUTME: have to agree about who an account is (#8421 adjacent).
 
+import 'dart:async';
+
 import 'package:clock/clock.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +167,66 @@ void main() {
         );
 
         expect(find.text('@aeontropy'), findsOneWidget);
+      });
+    });
+
+    group('while the profile loads', () {
+      Future<void> pumpWithProfiles(
+        WidgetTester tester,
+        Stream<UserProfile?> profiles,
+      ) async {
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              profileVanishedProvider(pubkey).overrideWith((ref) => false),
+              followRelationshipProvider(
+                pubkey,
+              ).overrideWith((ref) => Stream.value(FollowRelationship.none)),
+              userProfileReactiveProvider(
+                pubkey,
+              ).overrideWith((ref) => profiles),
+            ],
+            home: const Scaffold(
+              body: UserProfileTile(
+                pubkey: pubkey,
+                showFollowButton: false,
+                videoCount: 18,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      testWidgets('shows neither a generated name nor a second line', (
+        tester,
+      ) async {
+        final profiles = StreamController<UserProfile?>();
+        addTearDown(profiles.close);
+        await pumpWithProfiles(tester, profiles.stream);
+
+        expect(
+          find.text(UserProfile.defaultDisplayNameFor(pubkey)),
+          findsNothing,
+        );
+        expect(find.byType(UserIndicatorLine), findsNothing);
+
+        profiles.add(profileWith());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Aeontropy'), findsOneWidget);
+        expect(find.byType(UserIndicatorLine), findsOneWidget);
+      });
+
+      testWidgets('shows the generated name once it is known there is none', (
+        tester,
+      ) async {
+        await pumpWithProfiles(tester, Stream.value(null));
+
+        expect(
+          find.text(UserProfile.defaultDisplayNameFor(pubkey)),
+          findsOneWidget,
+        );
       });
     });
 
