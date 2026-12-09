@@ -530,6 +530,31 @@ void main() {
         );
       });
 
+      test('leaves out a clip whose green-screen photo was offered when '
+          'photo signing failed outright', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final device = checkedDevice(
+          signPhotos: (_) async => throw const SocketException('offline'),
+          sign: (_) async => const {},
+        );
+        final backdrop = device.write('backdrop.jpg', const [9]);
+        await device.clips.saveClip(
+          _clip(
+            device,
+            'keyed',
+          ).copyWith(chromaKey: key.withImageBackground(backdrop.path)),
+        );
+        statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+        final collection = await device.backup.collect();
+
+        expect(collection.contents.clipCount, isZero);
+        expect(
+          [for (final clip in collection.leftOut) (clip.clip.id, clip.reason)],
+          equals([('keyed', LibraryBackupLeftOutReason.signingUnavailable)]),
+        );
+      });
+
       test('names a clip that signing could not reach yet', () async {
         final device = checkedDevice(
           sign: (clips) async => {for (final clip in clips) clip.id},
