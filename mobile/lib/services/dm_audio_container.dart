@@ -241,7 +241,9 @@ Iterable<({String type, int body, int end, int typeOffset})> _mp4Boxes(
   final bytes = Uint8List.sublistView(data);
   var offset = start;
   while (offset < end) {
-    if (end - offset < 8) throw const FormatException('truncated MP4 box');
+    if (end - offset < 8) {
+      throw const FormatException('truncated MP4 box');
+    }
     var size = data.getUint32(offset);
     var header = 8;
     if (allowExtended && size == 1 && end - offset >= 16) {
@@ -279,8 +281,9 @@ bool _hasAacSampleDescriptions(ByteData data, int start, int end) {
     for (final box in _mp4Boxes(data, entry.body + 28, entry.end)) {
       switch (box.type) {
         case 'esds':
-          if (hasAac || !_hasAacDescriptor(data, box.body, box.end))
+          if (hasAac || !_hasAacDescriptor(data, box.body, box.end)) {
             return false;
+          }
           hasAac = true;
         case 'btrt' || 'chan' || 'chnl' || 'srat' || 'sbtd' || 'free' || 'skip':
           break;
@@ -307,8 +310,9 @@ bool _hasAacDescriptor(ByteData data, int start, int end) {
   final objectType = data.getUint8(config.body);
   final streamType = data.getUint8(config.body + 1) >> 2;
   if (streamType != 5) return false; // AudioStream.
-  if (objectType != 0x40 && (objectType < 0x66 || objectType > 0x68))
+  if (objectType != 0x40 && (objectType < 0x66 || objectType > 0x68)) {
     return false;
+  }
   final specific = _mp4Descriptor(data, 5, config.body + 13, config.end);
   if (specific == null || specific.end - specific.body < 2) return false;
   final first = data.getUint8(specific.body) >> 3;
