@@ -22133,6 +22133,431 @@ class SavedTitleStylesCompanion extends UpdateCompanion<SavedTitleStyleRow> {
   }
 }
 
+class $SavedEffectStylesTable extends SavedEffectStyles
+    with TableInfo<$SavedEffectStylesTable, SavedEffectStyleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedEffectStylesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _styleMeta = const VerificationMeta('style');
+  @override
+  late final GeneratedColumn<String> style = GeneratedColumn<String>(
+    'style',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderIndexMeta = const VerificationMeta(
+    'orderIndex',
+  );
+  @override
+  late final GeneratedColumn<int> orderIndex = GeneratedColumn<int>(
+    'order_index',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ownerPubkeyMeta = const VerificationMeta(
+    'ownerPubkey',
+  );
+  @override
+  late final GeneratedColumn<String> ownerPubkey = GeneratedColumn<String>(
+    'owner_pubkey',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    style,
+    orderIndex,
+    createdAt,
+    ownerPubkey,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_effect_styles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SavedEffectStyleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('style')) {
+      context.handle(
+        _styleMeta,
+        style.isAcceptableOrUnknown(data['style']!, _styleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_styleMeta);
+    }
+    if (data.containsKey('order_index')) {
+      context.handle(
+        _orderIndexMeta,
+        orderIndex.isAcceptableOrUnknown(data['order_index']!, _orderIndexMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('owner_pubkey')) {
+      context.handle(
+        _ownerPubkeyMeta,
+        ownerPubkey.isAcceptableOrUnknown(
+          data['owner_pubkey']!,
+          _ownerPubkeyMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SavedEffectStyleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SavedEffectStyleRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      style: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}style'],
+      )!,
+      orderIndex: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}order_index'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      ownerPubkey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_pubkey'],
+      ),
+    );
+  }
+
+  @override
+  $SavedEffectStylesTable createAlias(String alias) {
+    return $SavedEffectStylesTable(attachedDatabase, alias);
+  }
+}
+
+class SavedEffectStyleRow extends DataClass
+    implements Insertable<SavedEffectStyleRow> {
+  /// Unique style identifier.
+  final String id;
+
+  /// User-entered display name. Not localized — it is the user's own text.
+  final String name;
+
+  /// JSON-serialized `EffectStyle` payload.
+  final String style;
+
+  /// Position of this style in the picker (0-based).
+  final int orderIndex;
+
+  /// When the style was saved.
+  final DateTime createdAt;
+
+  /// Hex public key of the account that owns this style.
+  /// NULL for styles saved before an account was known.
+  final String? ownerPubkey;
+  const SavedEffectStyleRow({
+    required this.id,
+    required this.name,
+    required this.style,
+    required this.orderIndex,
+    required this.createdAt,
+    this.ownerPubkey,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['style'] = Variable<String>(style);
+    map['order_index'] = Variable<int>(orderIndex);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    if (!nullToAbsent || ownerPubkey != null) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey);
+    }
+    return map;
+  }
+
+  SavedEffectStylesCompanion toCompanion(bool nullToAbsent) {
+    return SavedEffectStylesCompanion(
+      id: Value(id),
+      name: Value(name),
+      style: Value(style),
+      orderIndex: Value(orderIndex),
+      createdAt: Value(createdAt),
+      ownerPubkey: ownerPubkey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownerPubkey),
+    );
+  }
+
+  factory SavedEffectStyleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SavedEffectStyleRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      style: serializer.fromJson<String>(json['style']),
+      orderIndex: serializer.fromJson<int>(json['orderIndex']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      ownerPubkey: serializer.fromJson<String?>(json['ownerPubkey']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'style': serializer.toJson<String>(style),
+      'orderIndex': serializer.toJson<int>(orderIndex),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'ownerPubkey': serializer.toJson<String?>(ownerPubkey),
+    };
+  }
+
+  SavedEffectStyleRow copyWith({
+    String? id,
+    String? name,
+    String? style,
+    int? orderIndex,
+    DateTime? createdAt,
+    Value<String?> ownerPubkey = const Value.absent(),
+  }) => SavedEffectStyleRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    style: style ?? this.style,
+    orderIndex: orderIndex ?? this.orderIndex,
+    createdAt: createdAt ?? this.createdAt,
+    ownerPubkey: ownerPubkey.present ? ownerPubkey.value : this.ownerPubkey,
+  );
+  SavedEffectStyleRow copyWithCompanion(SavedEffectStylesCompanion data) {
+    return SavedEffectStyleRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      style: data.style.present ? data.style.value : this.style,
+      orderIndex: data.orderIndex.present
+          ? data.orderIndex.value
+          : this.orderIndex,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      ownerPubkey: data.ownerPubkey.present
+          ? data.ownerPubkey.value
+          : this.ownerPubkey,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEffectStyleRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('style: $style, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('ownerPubkey: $ownerPubkey')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, style, orderIndex, createdAt, ownerPubkey);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SavedEffectStyleRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.style == this.style &&
+          other.orderIndex == this.orderIndex &&
+          other.createdAt == this.createdAt &&
+          other.ownerPubkey == this.ownerPubkey);
+}
+
+class SavedEffectStylesCompanion extends UpdateCompanion<SavedEffectStyleRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> style;
+  final Value<int> orderIndex;
+  final Value<DateTime> createdAt;
+  final Value<String?> ownerPubkey;
+  final Value<int> rowid;
+  const SavedEffectStylesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.style = const Value.absent(),
+    this.orderIndex = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.ownerPubkey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SavedEffectStylesCompanion.insert({
+    required String id,
+    required String name,
+    required String style,
+    this.orderIndex = const Value.absent(),
+    required DateTime createdAt,
+    this.ownerPubkey = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       style = Value(style),
+       createdAt = Value(createdAt);
+  static Insertable<SavedEffectStyleRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? style,
+    Expression<int>? orderIndex,
+    Expression<DateTime>? createdAt,
+    Expression<String>? ownerPubkey,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (style != null) 'style': style,
+      if (orderIndex != null) 'order_index': orderIndex,
+      if (createdAt != null) 'created_at': createdAt,
+      if (ownerPubkey != null) 'owner_pubkey': ownerPubkey,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SavedEffectStylesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? style,
+    Value<int>? orderIndex,
+    Value<DateTime>? createdAt,
+    Value<String?>? ownerPubkey,
+    Value<int>? rowid,
+  }) {
+    return SavedEffectStylesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      style: style ?? this.style,
+      orderIndex: orderIndex ?? this.orderIndex,
+      createdAt: createdAt ?? this.createdAt,
+      ownerPubkey: ownerPubkey ?? this.ownerPubkey,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (style.present) {
+      map['style'] = Variable<String>(style.value);
+    }
+    if (orderIndex.present) {
+      map['order_index'] = Variable<int>(orderIndex.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (ownerPubkey.present) {
+      map['owner_pubkey'] = Variable<String>(ownerPubkey.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedEffectStylesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('style: $style, ')
+          ..write('orderIndex: $orderIndex, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('ownerPubkey: $ownerPubkey, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ScheduledPostsTable extends ScheduledPosts
     with TableInfo<$ScheduledPostsTable, ScheduledPostRow> {
   @override
@@ -27452,6 +27877,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SavedTitleStylesTable savedTitleStyles = $SavedTitleStylesTable(
     this,
   );
+  late final $SavedEffectStylesTable savedEffectStyles =
+      $SavedEffectStylesTable(this);
   late final $ScheduledPostsTable scheduledPosts = $ScheduledPostsTable(this);
   late final $ConcordStoreEntriesTable concordStoreEntries =
       $ConcordStoreEntriesTable(this);
@@ -27554,6 +27981,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_saved_title_style_owner_pubkey',
     'CREATE INDEX IF NOT EXISTS idx_saved_title_style_owner_pubkey ON saved_title_styles (owner_pubkey)',
   );
+  late final Index idxSavedEffectStyleOwnerPubkey = Index(
+    'idx_saved_effect_style_owner_pubkey',
+    'CREATE INDEX IF NOT EXISTS idx_saved_effect_style_owner_pubkey ON saved_effect_styles (owner_pubkey)',
+  );
   late final Index idxScheduledPostsOwnerStatus = Index(
     'idx_scheduled_posts_owner_status',
     'CREATE INDEX IF NOT EXISTS idx_scheduled_posts_owner_status ON scheduled_posts (owner_pubkey, status)',
@@ -27644,6 +28075,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final SavedTitleStylesDao savedTitleStylesDao = SavedTitleStylesDao(
     this as AppDatabase,
   );
+  late final SavedEffectStylesDao savedEffectStylesDao = SavedEffectStylesDao(
+    this as AppDatabase,
+  );
   late final ScheduledPostsDao scheduledPostsDao = ScheduledPostsDao(
     this as AppDatabase,
   );
@@ -27704,6 +28138,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     vanishedProfiles,
     savedCaptionStyles,
     savedTitleStyles,
+    savedEffectStyles,
     scheduledPosts,
     concordStoreEntries,
     soundRequestStates,
@@ -27735,6 +28170,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxPersonalEventsPubkeyCreatedAt,
     idxSavedCaptionStyleOwnerPubkey,
     idxSavedTitleStyleOwnerPubkey,
+    idxSavedEffectStyleOwnerPubkey,
     idxScheduledPostsOwnerStatus,
   ];
 }
@@ -38209,6 +38645,242 @@ typedef $$SavedTitleStylesTableProcessedTableManager =
       SavedTitleStyleRow,
       PrefetchHooks Function()
     >;
+typedef $$SavedEffectStylesTableCreateCompanionBuilder =
+    SavedEffectStylesCompanion Function({
+      required String id,
+      required String name,
+      required String style,
+      Value<int> orderIndex,
+      required DateTime createdAt,
+      Value<String?> ownerPubkey,
+      Value<int> rowid,
+    });
+typedef $$SavedEffectStylesTableUpdateCompanionBuilder =
+    SavedEffectStylesCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> style,
+      Value<int> orderIndex,
+      Value<DateTime> createdAt,
+      Value<String?> ownerPubkey,
+      Value<int> rowid,
+    });
+
+class $$SavedEffectStylesTableFilterComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SavedEffectStylesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get style => $composableBuilder(
+    column: $table.style,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SavedEffectStylesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SavedEffectStylesTable> {
+  $$SavedEffectStylesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get style =>
+      $composableBuilder(column: $table.style, builder: (column) => column);
+
+  GeneratedColumn<int> get orderIndex => $composableBuilder(
+    column: $table.orderIndex,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerPubkey => $composableBuilder(
+    column: $table.ownerPubkey,
+    builder: (column) => column,
+  );
+}
+
+class $$SavedEffectStylesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SavedEffectStylesTable,
+          SavedEffectStyleRow,
+          $$SavedEffectStylesTableFilterComposer,
+          $$SavedEffectStylesTableOrderingComposer,
+          $$SavedEffectStylesTableAnnotationComposer,
+          $$SavedEffectStylesTableCreateCompanionBuilder,
+          $$SavedEffectStylesTableUpdateCompanionBuilder,
+          (
+            SavedEffectStyleRow,
+            BaseReferences<
+              _$AppDatabase,
+              $SavedEffectStylesTable,
+              SavedEffectStyleRow
+            >,
+          ),
+          SavedEffectStyleRow,
+          PrefetchHooks Function()
+        > {
+  $$SavedEffectStylesTableTableManager(
+    _$AppDatabase db,
+    $SavedEffectStylesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SavedEffectStylesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SavedEffectStylesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SavedEffectStylesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> style = const Value.absent(),
+                Value<int> orderIndex = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<String?> ownerPubkey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedEffectStylesCompanion(
+                id: id,
+                name: name,
+                style: style,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                ownerPubkey: ownerPubkey,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String style,
+                Value<int> orderIndex = const Value.absent(),
+                required DateTime createdAt,
+                Value<String?> ownerPubkey = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SavedEffectStylesCompanion.insert(
+                id: id,
+                name: name,
+                style: style,
+                orderIndex: orderIndex,
+                createdAt: createdAt,
+                ownerPubkey: ownerPubkey,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SavedEffectStylesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SavedEffectStylesTable,
+      SavedEffectStyleRow,
+      $$SavedEffectStylesTableFilterComposer,
+      $$SavedEffectStylesTableOrderingComposer,
+      $$SavedEffectStylesTableAnnotationComposer,
+      $$SavedEffectStylesTableCreateCompanionBuilder,
+      $$SavedEffectStylesTableUpdateCompanionBuilder,
+      (
+        SavedEffectStyleRow,
+        BaseReferences<
+          _$AppDatabase,
+          $SavedEffectStylesTable,
+          SavedEffectStyleRow
+        >,
+      ),
+      SavedEffectStyleRow,
+      PrefetchHooks Function()
+    >;
 typedef $$ScheduledPostsTableCreateCompanionBuilder =
     ScheduledPostsCompanion Function({
       required String eventId,
@@ -41120,6 +41792,8 @@ class $AppDatabaseManager {
       $$SavedCaptionStylesTableTableManager(_db, _db.savedCaptionStyles);
   $$SavedTitleStylesTableTableManager get savedTitleStyles =>
       $$SavedTitleStylesTableTableManager(_db, _db.savedTitleStyles);
+  $$SavedEffectStylesTableTableManager get savedEffectStyles =>
+      $$SavedEffectStylesTableTableManager(_db, _db.savedEffectStyles);
   $$ScheduledPostsTableTableManager get scheduledPosts =>
       $$ScheduledPostsTableTableManager(_db, _db.scheduledPosts);
   $$ConcordStoreEntriesTableTableManager get concordStoreEntries =>

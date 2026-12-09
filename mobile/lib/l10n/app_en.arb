@@ -8988,6 +8988,30 @@
   "@videoEditorTitleSavedStyleDeleteConfirmMessage": {
     "description": "Body of the confirmation before deleting a saved title style, reassuring that text overlays already styled with it are unaffected."
   },
+  "videoEditorEffectStylesButtonSemanticLabel": "Saved effect styles",
+  "@videoEditorEffectStylesButtonSemanticLabel": {
+    "description": "Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos."
+  },
+  "videoEditorEffectStylesSaveCurrent": "Save this video's effects",
+  "@videoEditorEffectStylesSaveCurrent": {
+    "description": "Button in the saved effect styles sheet that saves every effect of the video being edited as a new style."
+  },
+  "videoEditorEffectStylesApplyReplaces": "Applying a style replaces this video's effects. Undo brings them back.",
+  "@videoEditorEffectStylesApplyReplaces": {
+    "description": "Note under the save button of the saved effect styles sheet, shown while the video has effects: tapping a saved style replaces all of them, and the editor's Undo restores them."
+  },
+  "videoEditorEffectStylesNothingToSave": "Add an effect to this video first, then save the look here.",
+  "@videoEditorEffectStylesNothingToSave": {
+    "description": "Note under the disabled save button of the saved effect styles sheet, shown while the video has no effects to save."
+  },
+  "videoEditorEffectStylesEmpty": "Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.",
+  "@videoEditorEffectStylesEmpty": {
+    "description": "Empty state of the saved effect styles sheet, before any combination of effects was saved."
+  },
+  "videoEditorEffectStyleDeleteConfirmMessage": "Videos already using this style keep their effects.",
+  "@videoEditorEffectStyleDeleteConfirmMessage": {
+    "description": "Body of the confirmation before deleting a saved effect style, reassuring that videos already using it keep their effects."
+  },
   "videoEditorCaptionsPresetClassic": "Classic",
   "videoEditorCaptionsPresetKaraoke": "Karaoke",
   "@videoEditorCaptionsPresetKaraoke": {

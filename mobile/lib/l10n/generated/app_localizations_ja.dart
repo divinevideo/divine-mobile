@@ -10570,6 +10570,28 @@ class AppLocalizationsJa extends AppLocalizations {
       'このスタイルをすでに使っているテキストの見た目は変わりません。';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel => '保存済みのエフェクトスタイル';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'この動画のエフェクトを保存';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'スタイルを適用すると、この動画のエフェクトが置き換わります。元に戻すで戻せます。';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'まずこの動画にエフェクトを追加してから、ここで保存してください。';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'まだ保存されたスタイルはありません。エフェクトの組み合わせをここに保存すると、次の動画にもワンタップで同じ見た目を使えます。';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'このスタイルをすでに使っている動画のエフェクトは変わりません。';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'クラシック';
 
   @override

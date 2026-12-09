@@ -1004,6 +1004,56 @@ class VideosRepository {
     includeFeedShape: includeFeedShape,
   ).last;
 
+  /// Fetches hydrated videos from a public NIP-51 curated list via Funnelcake's
+  /// `GET /api/v2/lists/{pubkey}/{d_tag}/items?include=details` endpoint.
+  ///
+  /// Follows opaque pagination cursors up to [maxPages] pages and applies
+  /// standard block, deletion, expiry, transport, and content preference
+  /// filtering while preserving list order.
+  ///
+  /// Returns an empty list when Funnelcake is not configured or [maxPages] is
+  /// less than 1. Propagates [FunnelcakeException] on API request failures.
+  Future<List<VideoEvent>> getCuratedListVideos({
+    required String pubkey,
+    required String dTag,
+    PublicListKind kind = PublicListKind.videos,
+    int maxPages = 4,
+  }) async {
+    final api = _funnelcakeApiClient;
+    if (api == null || !api.isAvailable || maxPages < 1) {
+      return const [];
+    }
+
+    final collected = <VideoStats>[];
+    final seenCursors = <String>{};
+    String? cursor;
+
+    for (var page = 0; page < maxPages; page++) {
+      final response = await api.getListItemDetails(
+        pubkey: pubkey,
+        dTag: dTag,
+        kind: kind,
+        cursor: cursor,
+      );
+      collected.addAll(response.videos);
+      final next = response.nextCursor;
+      if (!response.hasMore ||
+          next == null ||
+          next.isEmpty ||
+          !seenCursors.add(next)) {
+        break;
+      }
+      cursor = next;
+    }
+
+    final videos = _transformVideoStats(collected, sortByCreatedAt: false);
+    final seenKeys = <String>{};
+    return [
+      for (final video in videos)
+        if (seenKeys.add(video.feedDedupKey)) video,
+    ];
+  }
+
   /// The videos a curated list names, in [videoRefs]' order, each time more
   /// of them resolve.
   ///

@@ -823,6 +823,99 @@ void main() {
       });
     });
 
+    group('reportShownSize', () {
+      List<MethodCall> shownSizeCalls() => playerCalls
+          .where((call) => call.method == 'setFrameEffectsShownSize')
+          .toList();
+
+      setUp(() async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        controller = DivineVideoPlayerController(useTexture: true);
+        await initController(textureId: 5);
+      });
+
+      test('sends the size a texture shows at on iOS and macOS', () async {
+        controller.reportShownSize(#view, const Size(540, 960));
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        controller.reportShownSize(#view, const Size(270, 480));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls().map((call) => call.arguments), [
+          {'width': 540.0, 'height': 960.0},
+          {'width': 270.0, 'height': 480.0},
+        ]);
+      });
+
+      test('sends the largest size any widget shows the video at', () async {
+        controller
+          ..reportShownSize(#wide, const Size(300, 100))
+          ..reportShownSize(#tall, const Size(100, 400));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls().last.arguments, {
+          'width': 300.0,
+          'height': 400.0,
+        });
+      });
+
+      test('does not send an unchanged size again', () async {
+        controller
+          ..reportShownSize(#view, const Size(540, 960))
+          ..reportShownSize(#view, const Size(540, 960))
+          ..reportShownSize(#other, const Size(100, 100));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), hasLength(1));
+      });
+
+      test('forgets the size of a widget that stops showing it', () async {
+        controller
+          ..reportShownSize(#view, const Size(540, 960))
+          ..reportShownSize(#view, null);
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), hasLength(2));
+        expect(shownSizeCalls().last.arguments, isNull);
+      });
+
+      test('sends nothing on other platforms', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        controller.reportShownSize(#view, const Size(540, 960));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), isEmpty);
+      });
+
+      test('sends nothing for a player without a texture', () async {
+        await controller.dispose();
+        controller = DivineVideoPlayerController();
+        await initController();
+        addTearDown(controller.dispose);
+
+        controller.reportShownSize(#view, const Size(540, 960));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), isEmpty);
+      });
+
+      test('sends nothing before initialize or after dispose', () async {
+        final uninitialized = DivineVideoPlayerController(useTexture: true);
+        addTearDown(uninitialized.dispose);
+        // Sending would read the channel initialize sets up, and throw.
+        expect(
+          () => uninitialized.reportShownSize(#view, const Size(1, 1)),
+          returnsNormally,
+        );
+
+        await controller.dispose();
+        controller.reportShownSize(#view, const Size(540, 960));
+        await pumpEventQueue();
+
+        expect(shownSizeCalls(), isEmpty);
+      });
+    });
+
     group('setSource and setClips', () {
       setUp(() async {
         await initController();

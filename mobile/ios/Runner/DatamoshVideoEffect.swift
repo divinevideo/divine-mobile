@@ -57,6 +57,10 @@ final class DatamoshVideoEffect: ShaderVideoEffect {
 
   override var historyOffsetsUs: [Int64] { offsets }
 
+  /// A point follows the motion block by block, so a point a pixel away can
+  /// end up in another block: a smaller picture would show other smears.
+  override var drawsSmaller: Bool { false }
+
   init(params: [String: Any]) {
     fade = EffectFade.read(params)
     offsets = Self.framesBack(Self.readIntensity(params)).map(TimeVideoEffects.frameOffsetUs)

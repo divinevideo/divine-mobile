@@ -1,6 +1,6 @@
 // ABOUTME: Overlay controls of the video effects editor: close/done toolbar,
-// ABOUTME: intensity slider, the buttons to the effect's settings and to star
-// ABOUTME: it, and the play/pause tap area.
+// ABOUTME: intensity slider, the buttons to the effect's settings, to star it
+// ABOUTME: and to the saved effect styles, and the play/pause tap area.
 
 import 'dart:math';
 
@@ -20,6 +20,7 @@ import 'package:openvine/widgets/video_editor/effects_editor/exclusive_effect_sn
 import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart'
     show videoEffectLabel;
+import 'package:openvine/widgets/video_editor/effects_editor/video_editor_saved_effect_styles_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
@@ -36,8 +37,9 @@ const double _sliderClearance = 72;
 /// with a button below it that shows the effect's settings in the bar under
 /// the preview when it has any (see [VideoEditorEffectsState.hasSettings]),
 /// and a star on the left that adds it to the favourites the effects picker
-/// leads with, or takes it out of them. Says so when this device cannot
-/// preview effects at all.
+/// leads with, or takes it out of them. While no effect is picked, the button
+/// on the left opens the saved effect styles instead. Says so when this device
+/// cannot preview effects at all.
 class VideoEditorEffectsOverlayControls extends StatelessWidget {
   const VideoEditorEffectsOverlayControls({super.key});
 
@@ -167,7 +169,7 @@ class _ControlsLayout extends StatelessWidget {
             const Positioned(
               left: 16,
               bottom: _gap,
-              child: _FavoriteButton(),
+              child: _LeftButton(),
             ),
           ],
         );
@@ -205,6 +207,56 @@ class _SettingsButton extends StatelessWidget {
               open: !isOpen,
             ),
       ),
+    );
+  }
+}
+
+/// The button on the left above the bottom bar: the picked effect's star, or,
+/// while no effect is picked, the saved effect styles.
+class _LeftButton extends StatelessWidget {
+  const _LeftButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final hasEffect = context.select(
+      (VideoEditorEffectsCubit c) => c.state.selectedType != null,
+    );
+    return hasEffect ? const _FavoriteButton() : const _StylesButton();
+  }
+}
+
+/// Opens the saved effect styles: saves the video's effects as one, or puts
+/// one on the video in place of all its effects, as one undo step, and closes
+/// the editor.
+class _StylesButton extends StatelessWidget {
+  const _StylesButton();
+
+  Future<void> _open(BuildContext context) async {
+    final cubit = context.read<VideoEditorEffectsCubit>();
+    final mainBloc = context.read<VideoEditorMainBloc>();
+    final scope = VideoEditorScope.of(context);
+    final style = await showSavedEffectStylesSheet(
+      context,
+      currentStyle: cubit.state.appliedStyle,
+    );
+    // The editor can be closed, or torn down, while the sheet is open; a style
+    // picked then would land on nothing.
+    if (style == null || !context.mounted || !cubit.state.isEditing) return;
+    final effects = cubit.applyStyle(style);
+    scope.editor?.setVideoEffectEntries(effects);
+    mainBloc.add(const VideoEditorMainSubEditorClosed());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.videoEditorEffectStylesButtonSemanticLabel;
+    return DivineIconButton(
+      icon: .bookmarkSimple,
+      type: .secondary,
+      size: .small,
+      tooltip: label,
+      semanticLabel: label,
+      onPressed: () => _open(context),
     );
   }
 }

@@ -15,6 +15,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/hit_timing_settings.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -2011,6 +2012,66 @@ void main() {
         cubit.syncApplied([glow]);
         expect(cubit.state.needsSoundLevels, isTrue);
         await cubit.close();
+      });
+    });
+
+    group('styles', () {
+      const videoEnd = Duration(seconds: 3);
+      final outro = EditorVideoEffect.of(
+        id: 'outro',
+        type: EditorEffectType.outroFade,
+        intensity: 1,
+        startTime: const Duration(seconds: 5),
+      );
+
+      VideoEditorEffectsCubit buildNumbered() {
+        var next = 0;
+        final cubit = VideoEditorEffectsCubit(createId: () => 'style-${++next}')
+          ..emit(
+            const VideoEditorEffectsState(
+              timelineEnd: videoEnd,
+              applied: [vignette, vhs],
+            ),
+          );
+        addTearDown(cubit.close);
+        return cubit;
+      }
+
+      test('lifts the committed effects off with where the video ends', () {
+        final cubit = buildNumbered();
+
+        expect(
+          cubit.state.appliedStyle,
+          const EffectStyle(effects: [vignette, vhs], videoEnd: videoEnd),
+        );
+      });
+
+      test('replaces every committed effect with the style placed on this '
+          'video', () {
+        final cubit = buildNumbered();
+
+        final effects = cubit.applyStyle(
+          EffectStyle(effects: [outro], videoEnd: const Duration(seconds: 6)),
+        );
+
+        expect(effects.map((e) => e.id), ['style-1']);
+        expect(effects.single.startTime, const Duration(seconds: 2));
+        expect(cubit.state.applied, effects);
+      });
+
+      test('closes the editor and drops the picked effect', () {
+        final cubit = buildNumbered()
+          ..startEditing()
+          ..selectType(const EditorEffectType.builtIn(VideoEffectType.glitch));
+        expect(cubit.state.isEditing, isTrue);
+
+        final effects = cubit.applyStyle(
+          const EffectStyle(effects: [vhs], videoEnd: Duration(seconds: 6)),
+        );
+
+        expect(cubit.state.isEditing, isFalse);
+        expect(effects.map((e) => e.type), [vhs.type]);
+        expect(cubit.state.previewEffects, effects);
       });
     });
   });

@@ -14,6 +14,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_setting.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
+import 'package:openvine/models/video_editor/effect_style.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/video_editor_beat_resolver.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -469,6 +470,32 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       replaced: separated == null ? null : picked?.type.exclusiveGroup,
       used: used,
     );
+  }
+
+  /// Closes the editor and returns the effects of [style], placed on this
+  /// video (see [EffectStyle.placedOn]), to commit to the history in place of
+  /// every committed effect.
+  ///
+  /// The picked effect, new or edited, is dropped, as [cancel] drops it.
+  List<EditorVideoEffect> applyStyle(EffectStyle style) {
+    final effects = List<EditorVideoEffect>.unmodifiable(
+      style.placedOn(
+        videoEnd: state.timelineEnd,
+        createId: _createId,
+        dateStamp: state.dateStamp,
+      ),
+    );
+    emit(
+      state.copyWith(
+        isEditing: false,
+        clearEditingId: true,
+        isSettingsOpen: false,
+        isPickingFromPicture: false,
+        applied: effects,
+      ),
+    );
+    unawaited(_refreshBeats());
+    return effects;
   }
 
   /// The settings [effect] stores, as its type reads them: a custom effect's

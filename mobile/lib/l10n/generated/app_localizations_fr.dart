@@ -11230,6 +11230,30 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les textes qui utilisent déjà ce style gardent leur look.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Styles d\'effets enregistrés';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Enregistrer les effets de cette vidéo';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Appliquer un style remplace les effets de cette vidéo. Annuler les ramène.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Ajoute d\'abord un effet à cette vidéo, puis enregistre le look ici.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Rien d\'enregistré pour l\'instant. Enregistre ici ton mix d\'effets et donne le même look à ta prochaine vidéo en un seul geste.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Les vidéos qui utilisent déjà ce style gardent leurs effets.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Classique';
 
   @override

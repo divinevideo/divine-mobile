@@ -11288,6 +11288,30 @@ class AppLocalizationsRo extends AppLocalizations {
       'Textele care folosesc deja acest stil își păstrează look-ul.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Stiluri de efecte salvate';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Salvează efectele acestui video';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Aplicarea unui stil înlocuiește efectele acestui video. Cu Anulează le recuperezi.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Adaugă mai întâi un efect acestui video, apoi salvează look-ul aici.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Nimic salvat încă. Salvează aici mixul tău de efecte și dă-i următorului video același look dintr-o atingere.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Videoclipurile care folosesc deja acest stil își păstrează efectele.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Clasic';
 
   @override
