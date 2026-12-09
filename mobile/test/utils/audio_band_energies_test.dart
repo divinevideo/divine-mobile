@@ -155,6 +155,27 @@ void main() {
       expect(levels[30 * audioBandCount + 2], 0);
     });
 
+    test('measures against the loudest of the first rows when told to', () {
+      // The second half is 12 dB louder.
+      final energies = Float32List(90 * audioBandCount);
+      for (var row = 0; row < 90; row++) {
+        energies[row * audioBandCount] = row < 30
+            ? math.pow(10, -1.2).toDouble()
+            : 1;
+      }
+
+      final all = audioVisualizerLevels(energies, bandCount: audioBandCount);
+      final within = audioVisualizerLevels(
+        energies,
+        bandCount: audioBandCount,
+        loudestWithin: 30,
+      );
+
+      expect(all[29 * audioBandCount], lessThan(1));
+      expect(within[29 * audioBandCount], 1);
+      expect(within[89 * audioBandCount], 1);
+    });
+
     test('merges neighbouring bands', () {
       final levels = audioVisualizerLevels(
         bandEnergies(_tone(1000), sampleRate: _sampleRate),
@@ -270,6 +291,25 @@ void main() {
       expect(levels.length, 90);
       expect(levels[29], 1);
       expect(levels[89], closeTo(0.5, 1e-5));
+    });
+
+    test('measures against the loudest of the first rows when told to, '
+        'or of every row when none of those sounds', () {
+      // The stretch past the first 30 rows is 12 dB louder.
+      final quietFirst = rows([
+        ...held(math.pow(10, -1.2).toDouble(), 30),
+        ...held(1, 60),
+      ]);
+      final silentFirst = rows([...held(0, 30), ...held(1, 60)]);
+
+      expect(audioLoudnessLevels(quietFirst)[29], closeTo(0.5, 1e-5));
+      final within = audioLoudnessLevels(quietFirst, loudestWithin: 30);
+      expect(within[29], 1);
+      expect(within[89], 1);
+      expect(
+        audioLoudnessLevels(silentFirst, loudestWithin: 30)[89],
+        closeTo(1, 1e-6),
+      );
     });
 
     test('climbs within a tenth of a second and sinks over 0.4 s', () {

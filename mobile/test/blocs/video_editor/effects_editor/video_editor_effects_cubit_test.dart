@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/date_stamp.dart';
 import 'package:openvine/models/video_editor/drops_effect_settings.dart';
@@ -793,6 +794,77 @@ void main() {
         // A kick every half second of the six-second video.
         expect(state.beats.length, inInclusiveRange(11, 12));
         expect(reads, hasLength(1));
+        await cubit.close();
+      });
+
+      test('finds the beats through every clip the preview plays, while an '
+          'outro is placed against where the export stops', () async {
+        final cubit = buildWithMusic()
+          ..syncBeatSource(
+            sounds: [music],
+            clips: [mutedClip.copyWith(duration: const Duration(seconds: 10))],
+          )
+          ..startEditing()
+          ..selectType(
+            const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+          )
+          ..setOnBeat(onBeat: true);
+        final state = await settled(cubit);
+
+        expect(state.beats.last, greaterThan(VideoEditorConstants.maxDuration));
+        expect(state.timelineEnd, VideoEditorConstants.maxDuration);
+        await cubit.close();
+      });
+
+      test('finds the beats the export finds before where it stops, also '
+          'when the music swells past it', () async {
+        // Quiet kicks every half second, 46 dB louder from 8 s on: read
+        // through all ten seconds, the quiet ones fall below the floor.
+        Uint8List swellingDrums(AudioExtractConfigs configs) {
+          final from = configs.startTime ?? Duration.zero;
+          final to = configs.endTime ?? const Duration(seconds: 30);
+          final samples = silentAudio(to - from);
+          for (
+            var kick = const Duration(milliseconds: 250);
+            kick < to;
+            kick += const Duration(milliseconds: 500)
+          ) {
+            if (kick < from) continue;
+            addKick(
+              samples,
+              kick - from,
+              level: kick < const Duration(seconds: 8) ? 0.02 : 4,
+            );
+          }
+          return wavBytes(samples, bits: 32, float: true);
+        }
+
+        final cubit =
+            VideoEditorEffectsCubit(
+                createId: () => 'new',
+                beatResolver: VideoEditorBeatResolver(
+                  extractAudio: (configs) async => swellingDrums(configs),
+                ),
+              )
+              ..syncBeatSource(
+                sounds: [music],
+                clips: [
+                  mutedClip.copyWith(duration: const Duration(seconds: 10)),
+                ],
+              )
+              ..startEditing()
+              ..selectType(
+                const EditorEffectType.builtIn(VideoEffectType.zoomPulse),
+              )
+              ..setOnBeat(onBeat: true);
+        final state = await settled(cubit);
+
+        // A kick every half second from 0.25 s, as the export reads them.
+        expect(
+          state.beats.where((beat) => beat < VideoEditorConstants.maxDuration),
+          hasLength(13),
+        );
+        expect(state.beats.last, greaterThan(const Duration(seconds: 8)));
         await cubit.close();
       });
 

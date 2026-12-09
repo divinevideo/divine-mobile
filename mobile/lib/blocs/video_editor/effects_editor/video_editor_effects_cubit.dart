@@ -93,12 +93,18 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
   /// Mirrors what plays in the video, [sounds] over [clips], which the beats
   /// of effects on the beat come from, and the day its first clip was
   /// recorded on, which a new date stamp shows.
+  ///
+  /// The beats run through every clip, as the preview plays them, also past
+  /// where the export stops, and fall where the export's do before it (see
+  /// [VideoEditorBeatInput]). An outro is placed against where the export
+  /// stops and closes there.
   void syncBeatSource({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
   }) {
     final timelineMap = TransitionTimelineMap.fromClips(clips);
-    final videoEnd = timelineMap.loopPoint;
+    final previewEnd = timelineMap.outputDuration;
+    final exportEnd = timelineMap.loopPoint;
     final recordedAt = clips.firstOrNull?.recordedAt;
     emit(
       state.copyWith(
@@ -112,11 +118,17 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
           parts: beatSourceFor(
             sounds: sounds,
             clips: clips,
-            videoEnd: videoEnd,
+            videoEnd: previewEnd,
           ),
-          videoEnd: videoEnd,
+          videoEnd: previewEnd,
+          exportParts: beatSourceFor(
+            sounds: sounds,
+            clips: clips,
+            videoEnd: exportEnd,
+          ),
+          exportEnd: exportEnd,
         ),
-        timelineEnd: timelineMap.outputToEditor(videoEnd),
+        timelineEnd: timelineMap.outputToEditor(exportEnd),
       ),
     );
     unawaited(_refreshBeats());
@@ -490,10 +502,10 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       );
       return;
     }
-    if (!_beatResolver.hasRead(input.parts)) {
+    if (!_beatResolver.hasRead(input.partsToRead)) {
       emit(state.copyWith(beatStatus: VideoEditorBeatStatus.loading));
       try {
-        await _beatResolver.read(input.parts);
+        await _beatResolver.read(input.partsToRead);
       } on Exception catch (error, stackTrace) {
         Log.error(
           'Could not read the beats of the music',
@@ -514,13 +526,22 @@ class VideoEditorEffectsCubit extends Cubit<VideoEditorEffectsState>
       }
     }
     final current = state.beatInput;
-    if (current == null || !_beatResolver.hasRead(current.parts)) return;
+    if (current == null || !_beatResolver.hasRead(current.partsToRead)) {
+      return;
+    }
     emitIfOpen(
       state.copyWith(
-        beats: _beatResolver.beatsOnOutput(
-          current.parts,
-          videoEnd: current.videoEnd,
-        ),
+        beats: [
+          ..._beatResolver.beatsOnOutput(
+            current.exportParts,
+            videoEnd: current.exportEnd,
+          ),
+          for (final beat in _beatResolver.beatsOnOutput(
+            current.parts,
+            videoEnd: current.videoEnd,
+          ))
+            if (beat >= current.exportEnd) beat,
+        ],
         beatStatus: VideoEditorBeatStatus.ready,
       ),
     );

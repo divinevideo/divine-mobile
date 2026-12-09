@@ -771,7 +771,12 @@ class _SoundCreditState extends State<_SoundCredit> {
       _timelineMap = timelineMap;
       if (!identical(energies, _levelsFrom)) {
         _levelsFrom = energies;
-        _levels = energies == null ? null : soundCreditLevels(energies);
+        _levels = energies == null
+            ? null
+            : soundCreditLevels(
+                energies,
+                loudestWithin: state?.loudestWithin,
+              );
       }
     });
   }

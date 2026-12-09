@@ -86,9 +86,16 @@ List<double>? soundCreditLevelsAt(Float32List? levels, Duration time) {
 }
 
 /// The levels of the equalizer's bars, rows of [soundCreditEqualizerBars]
-/// levels a frame, for [energies], the sound's band energies.
-Float32List soundCreditLevels(Float32List energies) =>
-    audioVisualizerLevels(energies, bandCount: soundCreditEqualizerBars);
+/// levels a frame, for [energies], the sound's band energies: measured against
+/// the loudest moment within the first [loudestWithin] rows, or all of them.
+/// The editor's preview reads the sound past where the export stops and passes
+/// the rows before it, so it draws them as the export does.
+Float32List soundCreditLevels(Float32List energies, {int? loudestWithin}) =>
+    audioVisualizerLevels(
+      energies,
+      bandCount: soundCreditEqualizerBars,
+      loudestWithin: loudestWithin,
+    );
 
 /// The turns a second of a record: 33⅓ a minute.
 const double _recordTurnsPerSecond = 100 / 3 / 60;

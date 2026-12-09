@@ -11,6 +11,11 @@ const int audioBandFrameRate = 60;
 /// bands merges neighbouring ones, see [audioVisualizerLevels].
 const int audioBandCount = 48;
 
+/// How many rows of band energies cover a video ending at [end],
+/// [audioBandFrameRate] a second; a part of a row counts as one.
+int audioBandRowsUntil(Duration end) =>
+    math.max(0, (end.inMicroseconds * audioBandFrameRate / 1e6).ceil());
+
 /// The lowest frequency the bands start at, in hertz: below it a phone
 /// speaker plays almost nothing.
 const double _lowestFrequency = 40;
@@ -114,7 +119,9 @@ Float32List bandEnergies(Float32List samples, {required int sampleRate}) {
 /// [audioBandCount] merges one band into some and two into others, and a
 /// sum would draw every other bar 3 dB taller. A level follows the loudness
 /// in decibels, measured against the loudest band of the loudest row, so a
-/// quiet video moves as much as a loud one.
+/// quiet video moves as much as a loud one. With [loudestWithin], that row is
+/// looked for among the first [loudestWithin] rows only, unless none of them
+/// sounds: a louder row past them is at the top.
 ///
 /// [reaction] runs from 0 (calm) to 1 (lively): the livelier, the further a
 /// bar swings between quiet and loud and the faster it falls; below the
@@ -124,6 +131,7 @@ Float32List audioVisualizerLevels(
   Float32List energies, {
   required int bandCount,
   double reaction = 0.5,
+  int? loudestWithin,
 }) {
   final lively = reaction.clamp(0.0, 1.0);
   final levelRange =
@@ -142,7 +150,9 @@ Float32List audioVisualizerLevels(
   if (rows == 0 || bandCount <= 0) return levels;
 
   final decibels = Float64List(rows * bandCount);
+  final referenceRows = loudestWithin ?? rows;
   var loudest = double.negativeInfinity;
+  var loudestAnywhere = double.negativeInfinity;
   for (var row = 0; row < rows; row++) {
     for (var band = 0; band < bandCount; band++) {
       final from = band * audioBandCount ~/ bandCount;
@@ -158,9 +168,11 @@ Float32List audioVisualizerLevels(
                 _tiltPerOctave * octave
           : double.negativeInfinity;
       decibels[row * bandCount + band] = value;
-      if (value > loudest) loudest = value;
+      if (value > loudestAnywhere) loudestAnywhere = value;
+      if (row < referenceRows && value > loudest) loudest = value;
     }
   }
+  if (loudest == double.negativeInfinity) loudest = loudestAnywhere;
   if (loudest == double.negativeInfinity) return levels;
 
   for (var band = 0; band < bandCount; band++) {
@@ -206,7 +218,9 @@ const double _loudnessPulseSeconds =
 ///
 /// A level follows the summed energy of the bands in decibels, measured
 /// against the loudest row of those bands, so a quiet bass line swings as far
-/// as a loud one. It rises and falls no faster and turns back no more often
+/// as a loud one. With [loudestWithin], that row is looked for among the first
+/// [loudestWithin] rows only, unless none of them sounds: a louder row past
+/// them is at the top. It rises and falls no faster and turns back no more often
 /// than an effect may pulse, holding still at a peak or a dip until it may;
 /// see [_loudnessRisePerSecond] and [_loudnessPulseSeconds]. A sound silent
 /// throughout is 0 everywhere.
@@ -214,6 +228,7 @@ Float32List audioLoudnessLevels(
   Float32List energies, {
   int fromBand = 0,
   int toBand = audioBandCount,
+  int? loudestWithin,
 }) {
   final rows = energies.length ~/ audioBandCount;
   final levels = Float32List(rows);
@@ -222,7 +237,9 @@ Float32List audioLoudnessLevels(
   if (rows == 0 || from == to) return levels;
 
   final decibels = Float64List(rows);
+  final referenceRows = loudestWithin ?? rows;
   var loudest = double.negativeInfinity;
+  var loudestAnywhere = double.negativeInfinity;
   for (var row = 0; row < rows; row++) {
     var sum = 0.0;
     for (var band = from; band < to; band++) {
@@ -232,8 +249,10 @@ Float32List audioLoudnessLevels(
         ? 10 * math.log(sum) / math.ln10
         : double.negativeInfinity;
     decibels[row] = value;
-    if (value > loudest) loudest = value;
+    if (value > loudestAnywhere) loudestAnywhere = value;
+    if (row < referenceRows && value > loudest) loudest = value;
   }
+  if (loudest == double.negativeInfinity) loudest = loudestAnywhere;
   if (loudest == double.negativeInfinity) return levels;
 
   const rise = _loudnessRisePerSecond / audioBandFrameRate;

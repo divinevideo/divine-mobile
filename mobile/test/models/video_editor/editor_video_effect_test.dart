@@ -1967,7 +1967,7 @@ void main() {
       });
 
       test('stops counting at the loop point of a timeline longer than the '
-          'export', () {
+          'export, also on a map through all clips', () {
         final long = TransitionTimelineMap.fromClips([
           clip('a', duration: ms(6800)),
         ]);
@@ -1975,6 +1975,7 @@ void main() {
         // The export stops at 6.3 s, which holds 4.3 steps: 4 of 1.575 s.
         expect(tunnelPeriodUs(tunnel(), long), 1575000);
         expect(tunnelPeriodUs(tunnel(endTime: ms(6800)), long), 1575000);
+        expect(tunnelPeriodUs(tunnel(), long.throughAllClips), 1575000);
       });
 
       test('keeps the natural step in a window shorter than half of it', () {
@@ -2095,6 +2096,24 @@ void main() {
             long,
           ),
           500000,
+        );
+      });
+
+      test('closes an outro where the export stops on a map through all '
+          'clips', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a', duration: ms(10000)),
+        ]).throughAllClips;
+
+        expect(
+          introOutroDurationUs(
+            introOutro(
+              EditorEffectType.outroFade,
+              startTime: VideoEditorConstants.maxDuration - ms(1000),
+            ),
+            long,
+          ),
+          1000000,
         );
       });
 
@@ -3262,6 +3281,22 @@ void main() {
             const [],
           )?[EditorVideoEffect.durationParam],
           5000000,
+        );
+      });
+
+      test('ends a window without an end where the export stops on a map '
+          'through all clips', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a').copyWith(duration: ms(10000)),
+        ]).throughAllClips;
+
+        // From 1 s to where the export stops at 6.3 s.
+        expect(
+          loopingEffectWindowUs(
+            looping(EditorEffectType.handheldSway, end: null),
+            long,
+          ),
+          5300000,
         );
       });
 
