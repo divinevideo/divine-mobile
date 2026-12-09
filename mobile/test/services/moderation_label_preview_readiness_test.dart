@@ -16,6 +16,8 @@ import 'package:openvine/services/moderation_pubkey_resolver.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Client extends Mock implements NostrClient {
+  QueryResult? historyOverride;
+  int historyReads = 0;
   @override
   Future<QueryResult> readEvents(
     List<Filter> filters, {
@@ -32,6 +34,8 @@ class _Client extends Mock implements NostrClient {
     int? maxCollectedBytes,
     bool preserveAllPageEvents = false,
   }) async {
+    historyReads++;
+    if (historyOverride case final result?) return result;
     final old = await queryEventsDetailed(
       filters,
       requireAllRelaysSettled: requireAllRelaysSettled,
@@ -96,6 +100,7 @@ void main() {
     late _Client client;
     late ModerationLabelService service;
     late List<StreamController<Event>> tails;
+    late List<Event> storedRows;
     late List<List<Filter>> tailFilters;
     late List<String?> requestedTailIds;
     late List<void Function()> eoses;
@@ -137,16 +142,27 @@ void main() {
       );
     }
 
-    ModerationLabelService buildService(SharedPreferences preferences) =>
-        ModerationLabelService(
-          nostrClient: client,
-          authService: _Auth(),
-          sharedPreferences: preferences,
-          pubkeyResolver: ModerationPubkeyResolver(
-            lookupPubkey: (_) async =>
-                ModerationLabelService.fallbackModerationPubkeyHex,
-          ),
-        );
+    ModerationLabelService buildService(
+      SharedPreferences preferences, {
+      bool observePreviews = true,
+    }) {
+      final service = ModerationLabelService(
+        nostrClient: client,
+        authService: _Auth(),
+        sharedPreferences: preferences,
+        pubkeyResolver: ModerationPubkeyResolver(
+          lookupPubkey: (_) async =>
+              ModerationLabelService.fallbackModerationPubkeyHex,
+        ),
+      );
+      if (observePreviews) {
+        // These coverage tests model a visible preview surface. The service
+        // owns completion of this stream when the fixture disposes it.
+        service.previewChanges.listen((_) {});
+      }
+      return service;
+    }
+
     void completeTail() {
       eoses.last();
       ends.last(const StoredEventsEnd(deliveredEventCount: 0));
@@ -157,6 +173,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       client = _Client();
       tails = [];
+      storedRows = [];
       tailFilters = [];
       requestedTailIds = [];
       eoses = [];
@@ -240,6 +257,14 @@ void main() {
           },
         );
         tails.add(tail);
+        // Script actual stored replay from the emitted REQ, including limit:0.
+        final filter = (call.positionalArguments.first as List<Filter>).single;
+        scheduleMicrotask(() {
+          storedRows
+              .where(filter.checkEvent)
+              .take(filter.limit ?? storedRows.length)
+              .forEach(tail.add);
+        });
         return tail.stream;
       });
       service = buildService(await SharedPreferences.getInstance());
@@ -251,6 +276,382 @@ void main() {
         await tail.close();
       }
     });
+    test(
+      'without a preview observer tail epochs keep the ordinary mirror only',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences, observePreviews: false);
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return (events: <Event>[], timedOut: false, noRelays: false);
+          });
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          expect(reads, 1);
+          completeTail();
+          async.flushMicrotasks();
+          expect(reads, 1, reason: 'no preview needs a post-EOSE proof');
+          coverageGeneration++;
+          reportCoverage(
+            states: {
+              'wss://relay.example': SubscriptionRelayCoverageState.pending,
+            },
+          );
+          reportCoverage();
+          async.flushMicrotasks();
+          expect(reads, 1);
+          tails.last.add(_Label(value: 'nudity'));
+          async.flushMicrotasks();
+          expect(
+            service.getContentWarnings('cd' * 32).single.labelValue,
+            'nudity',
+          );
+          service.dispose();
+        });
+      },
+    );
+    test(
+      'ordinary reconnect replays a warning missed without preview demand',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences, observePreviews: false);
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((call) async {
+            reads++;
+            final filter =
+                (call.positionalArguments.first as List<Filter>).single;
+            return (
+              events: storedRows.where(filter.checkEvent).toList(),
+              timedOut: false,
+              noRelays: false,
+            );
+          });
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          completeTail();
+          async.flushMicrotasks();
+          tails.last.addError(StateError('relay disconnected'));
+          async.flushMicrotasks();
+          storedRows.add(_Label(value: 'nudity'));
+          expect(service.getContentWarnings('cd' * 32), isEmpty);
+          async.elapse(const Duration(seconds: 2));
+          async.flushMicrotasks();
+          completeTail();
+          async.flushMicrotasks();
+          expect(
+            service.getContentWarnings('cd' * 32).single.labelValue,
+            'nudity',
+          );
+          expect(
+            reads,
+            1,
+            reason: 'ordinary recent replay needs no full-history proof',
+          );
+          service.dispose();
+        });
+      },
+    );
+    test(
+      'the last preview observer retires and a new one renews history proof',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences, observePreviews: false);
+          var reads = 0;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) async {
+            reads++;
+            return (events: <Event>[], timedOut: false, noRelays: false);
+          });
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          final first = service.previewChanges.listen((_) {});
+          final retained = service.previewChanges.listen((_) {});
+          async.flushMicrotasks();
+          completeTail();
+          async.flushMicrotasks();
+          expect(reads, 2);
+          expect(service.previewLabelsReady(), isTrue);
+          unawaited(first.cancel());
+          async.flushMicrotasks();
+          expect(service.previewLabelsReady(), isTrue);
+          unawaited(retained.cancel());
+          async.flushMicrotasks();
+          coverageGeneration++;
+          reportCoverage(
+            states: {
+              'wss://relay.example': SubscriptionRelayCoverageState.pending,
+            },
+          );
+          reportCoverage();
+          async.flushMicrotasks();
+          expect(reads, 2, reason: 'all preview consumers have closed');
+          expect(service.previewLabelsReady(), isFalse);
+          final replacement = service.previewChanges.listen((_) {});
+          async.flushMicrotasks();
+          expect(reads, 2, reason: 'the new request must settle first');
+          expect(service.previewLabelsReady(), isFalse);
+          completeTail();
+          async.flushMicrotasks();
+          expect(reads, 3);
+          expect(service.previewLabelsReady(), isTrue);
+          unawaited(replacement.cancel());
+          service.dispose();
+        });
+      },
+    );
+    test(
+      'immediate observer replacement still requires a fresh held request',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(preferences, observePreviews: false);
+          final first = service.previewChanges.listen((_) {});
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          completeTail();
+          async.flushMicrotasks();
+          expect(service.previewLabelsReady(), isTrue);
+          final requests = tails.length;
+          unawaited(first.cancel());
+          final next = service.previewChanges.listen((_) {});
+          expect(service.previewLabelsReady(), isFalse);
+          async.flushMicrotasks();
+          expect(tails, hasLength(requests + 1));
+          expect(tailFilters.last.single.limit, 0);
+          expect(service.previewLabelsReady(), isFalse);
+          completeTail();
+          async.flushMicrotasks();
+          expect(service.previewLabelsReady(), isTrue);
+          unawaited(next.cancel());
+          service.dispose();
+        });
+      },
+    );
+    test('a stored history batch publishes one preview refresh', () async {
+      service.dispose();
+      final preferences = await SharedPreferences.getInstance();
+      fakeAsync((async) {
+        service = buildService(preferences, observePreviews: false);
+        var reads = 0;
+        final history =
+            Completer<({List<Event> events, bool timedOut, bool noRelays})>();
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((_) {
+          reads++;
+          return reads == 2
+              ? history.future
+              : Future.value((
+                  events: <Event>[],
+                  timedOut: false,
+                  noRelays: false,
+                ));
+        });
+        final revisions = <int>[];
+        final observer = service.previewChanges.listen(revisions.add);
+        unawaited(service.initialize());
+        async.flushMicrotasks();
+        completeTail();
+        async.flushMicrotasks();
+        revisions.clear();
+        history.complete((
+          events: List.generate(
+            20,
+            (index) => _Label(
+              eventId: index.toRadixString(16).padLeft(64, '0'),
+              value: 'custom-$index',
+            ),
+          ),
+          timedOut: false,
+          noRelays: false,
+        ));
+        async.flushMicrotasks();
+        expect(service.getContentWarnings('cd' * 32), hasLength(20));
+        expect(service.previewLabelsReady(), isTrue);
+        expect(revisions, hasLength(1));
+        unawaited(observer.cancel());
+        service.dispose();
+      });
+    });
+    test(
+      'a healthy EOSE resets reconnect delay despite another offline relay',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          statusValue['wss://offline.example'] =
+              RelayConnectionStatus.disconnected('wss://offline.example');
+          service = buildService(preferences, observePreviews: false);
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          tails.last.addError(StateError('first drop'));
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 2));
+          async.flushMicrotasks();
+          expect(tails, hasLength(2));
+          tails.last.addError(StateError('second drop'));
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 4));
+          async.flushMicrotasks();
+          expect(tails, hasLength(3));
+          eoses.last();
+          expect(service.previewLabelsReady(), isFalse);
+          tails.last.addError(StateError('after healthy EOSE'));
+          async.flushMicrotasks();
+          async.elapse(const Duration(seconds: 2));
+          async.flushMicrotasks();
+          expect(tails, hasLength(4));
+          service.dispose();
+        });
+      },
+    );
+    test(
+      'restricted history augments warnings from an earlier partial read',
+      () async {
+        service.dispose();
+        service = buildService(
+          await SharedPreferences.getInstance(),
+          observePreviews: false,
+        );
+        client.historyOverride = QueryResult(
+          events: [_Label(eventId: '41' * 32, value: 'nudity')],
+          endedBy: QueryEnd.deadline,
+        );
+        await service.initialize();
+        expect(
+          service.getContentWarnings('cd' * 32).single.labelValue,
+          'nudity',
+        );
+        client.historyOverride = QueryResult(
+          events: [_Label(eventId: '42' * 32, value: 'spoiler')],
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          sentTo: const ['wss://relay.example'],
+          possiblyCapped: true,
+          authRestrictedRelays: const ['wss://relay.example'],
+        );
+        await service.subscribeToLabeler(
+          ModerationLabelService.fallbackModerationPubkeyHex,
+        );
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue),
+          containsAll(['nudity', 'spoiler']),
+        );
+        expect(tails, hasLength(1));
+        tails.last.add(_Label(eventId: '43' * 32));
+        await pumpEventQueue();
+        expect(
+          service
+              .getContentWarnings('cd' * 32)
+              .map((label) => label.labelValue),
+          containsAll(['nudity', 'spoiler', 'profanity']),
+        );
+      },
+    );
+    for (final hasStoredRows in [false, true]) {
+      test(
+        'auth-restricted ${hasStoredRows ? 'nonempty' : 'empty'} history keeps live warnings without certifying previews',
+        () async {
+          service.dispose();
+          final preferences = await SharedPreferences.getInstance();
+          service = buildService(preferences, observePreviews: false);
+          statusValue['wss://healthy.example'] =
+              RelayConnectionStatus.connected('wss://healthy.example');
+          final known = _Label(eventId: '11' * 32, value: 'spoiler');
+          client.historyOverride = QueryResult(
+            events: [if (hasStoredRows) known],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 2,
+            sentTo: const ['wss://relay.example', 'wss://healthy.example'],
+            possiblyCapped: true,
+            authRestrictedRelays: const ['wss://relay.example'],
+            cappedWithoutEvents: hasStoredRows
+                ? const []
+                : const ['wss://relay.example'],
+            relays: [
+              if (hasStoredRows)
+                QueryRelaySummary(
+                  url: 'wss://relay.example',
+                  oldestCreatedAt: known.createdAt,
+                  capped: true,
+                  authRestricted: true,
+                ),
+            ],
+          );
+          await service.initialize();
+          expect(
+            tails,
+            hasLength(1),
+            reason: 'authorization limits history, not healthy live deliveries',
+          );
+          final admittedReads = client.historyReads;
+          await service.subscribeToLabeler(
+            ModerationLabelService.fallbackModerationPubkeyHex,
+          );
+          expect(
+            client.historyReads,
+            admittedReads,
+            reason: 'ordinary subscription is already admitted; only fresh preview epochs retry certification',
+          );
+          tails.last.add(_Label(eventId: '22' * 32, value: 'nudity'));
+          await pumpEventQueue();
+          expect(
+            service
+                .getContentWarnings('cd' * 32)
+                .map((label) => label.labelValue),
+            contains('nudity'),
+          );
+          final observer = service.previewChanges.listen((_) {});
+          await pumpEventQueue();
+          completeTail();
+          await pumpEventQueue();
+          expect(service.previewLabelsReady(), isFalse);
+          expect(
+            service
+                .getContentWarnings('cd' * 32)
+                .map((label) => label.labelValue),
+            contains('nudity'),
+            reason: 'a later restricted history must not erase a known live warning',
+          );
+          tails.last.add(_Label(eventId: '33' * 32, value: 'flashing_lights'));
+          await pumpEventQueue();
+          expect(
+            service
+                .getContentWarnings('cd' * 32)
+                .map((label) => label.labelValue),
+            contains('flashing_lights'),
+          );
+          await observer.cancel();
+        },
+      );
+    }
     test(
       'the shared mirror retains warnings beyond 500 stored events',
       () async {
@@ -1051,6 +1452,7 @@ void main() {
             tailReconnectDelay: Duration.zero,
           );
           addTearDown(rebuilding.dispose);
+          rebuilding.previewChanges.listen((_) {});
           await rebuilding.initialize();
           completeTail();
           await pumpEventQueue();

@@ -1234,6 +1234,7 @@ void main() {
           expect(result.confirmedExhaustive, isFalse);
           expect(result.possiblyCapped, isTrue);
           expect(result.cappedWithoutEvents, contains(relay.url));
+          expect(result.authRestrictedRelays, contains(relay.url));
         });
       }
 

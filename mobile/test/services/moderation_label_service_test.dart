@@ -2507,6 +2507,9 @@ void main() {
     test(
       'all followed labelers share one live relay subscription',
       () async {
+        // This assertion exercises the preview-specific live-only profile;
+        // ordinary moderation retains its bounded recent stored replay.
+        service.previewChanges.listen((_) {});
         stubCompletedBackfill();
         final tails = <StreamController<Event>>[];
         var activeListeners = 0;

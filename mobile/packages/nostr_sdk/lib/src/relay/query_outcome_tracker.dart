@@ -259,6 +259,12 @@ class QueryOutcomeTracker {
       // No event means no summary above, so nothing else would report that
       // this relay may be holding matching events back. `_isCapped` leaves
       // out cache relays, as the summaries do.
+      authRestrictedRelays: [
+        for (final tally in _tallies.values)
+          if (tally.relay.relayStatus.relayType != RelayType.cache &&
+              tally.hints.contains('auth'))
+            tally.relay.url,
+      ],
       cappedWithoutEvents: [
         for (final tally in _tallies.values)
           if (tally.oldestCreatedAt == null && _isCapped(tally))

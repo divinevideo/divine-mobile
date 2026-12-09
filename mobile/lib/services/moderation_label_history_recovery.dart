@@ -1,5 +1,7 @@
 // ABOUTME: Owns retries for incomplete moderation label history.
 // ABOUTME: Coalesces identities while keeping retry timers cancellable.
+import 'dart:async';
+
 import 'package:openvine/utils/async_utils.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -124,6 +126,69 @@ class ModerationLabelHistoryRecovery {
       // A request can arrive after cancellation but before this loop unwinds.
       _start();
     }
+  }
+}
+
+/// Owns reconnect backoff independently of preview completeness evidence.
+class ModerationLabelTailRecovery {
+  ModerationLabelTailRecovery({
+    required Duration initialDelay,
+    required Duration maxDelay,
+    required bool Function(int generation) isCurrent,
+    required void Function() reconnect,
+  }) : _initialDelay = initialDelay,
+       _maxDelay = maxDelay,
+       _isCurrent = isCurrent,
+       _reconnect = reconnect;
+
+  final Duration _initialDelay;
+  final Duration _maxDelay;
+  final bool Function(int generation) _isCurrent;
+  final void Function() _reconnect;
+  Timer? _timer;
+  int _attempt = 0;
+  bool _disposed = false;
+
+  bool schedule(int generation, {bool dropped = false, Object? error}) {
+    if (_disposed || _timer != null || !_isCurrent(generation)) return false;
+    final delay = boundedLabelRecoveryDelay(
+      baseDelay: _initialDelay,
+      maxDelay: _maxDelay,
+      attempt: _attempt,
+    );
+    if (dropped) {
+      final reason = error == null
+          ? 'stream closed'
+          : 'subscription error: $error';
+      Log.warning(
+        'Moderation label tail dropped ($reason)',
+        name: 'ModerationLabelService',
+        category: LogCategory.system,
+      );
+      Log.info(
+        'Re-subscribing to moderation labels in ${delay.inSeconds}s',
+        name: 'ModerationLabelService',
+        category: LogCategory.system,
+      );
+    }
+    _timer = Timer(delay, () {
+      _timer = null;
+      if (!_disposed && _isCurrent(generation)) _reconnect();
+    });
+    _attempt++;
+    return true;
+  }
+
+  void resetBackoff() => _attempt = 0;
+
+  void cancel() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void dispose() {
+    _disposed = true;
+    cancel();
   }
 }
 

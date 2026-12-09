@@ -1942,6 +1942,7 @@ class NostrClient {
       closedRelayReasons: network.closedRelayReasons,
       relays: network.relays,
       cappedWithoutEvents: network.cappedWithoutEvents,
+      authRestrictedRelays: network.authRestrictedRelays,
       sentTo: network.sentTo,
       possiblyCapped: network.possiblyCapped,
       hasCapEvidence: network.hasCapEvidence,

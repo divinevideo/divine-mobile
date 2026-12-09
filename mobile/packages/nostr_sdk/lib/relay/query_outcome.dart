@@ -30,6 +30,7 @@ class QueryOutcome {
     this.confirmedExhaustive = false,
     this.relays = const [],
     this.cappedWithoutEvents = const [],
+    this.authRestrictedRelays = const [],
   });
 
   /// Why the query ended.
@@ -90,4 +91,9 @@ class QueryOutcome {
   /// frames the pool rejected, or with a NIP-67 `more` hint and no events
   /// lands here.
   final List<String> cappedWithoutEvents;
+
+  /// Non-cache relays whose NIP-67 answer declared authorization restrictions,
+  /// including empty answers that have no per-event relay summary. This does
+  /// not imply the read was exhaustive or remove any independent cap evidence.
+  final List<String> authRestrictedRelays;
 }

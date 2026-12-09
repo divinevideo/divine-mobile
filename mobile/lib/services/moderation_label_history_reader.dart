@@ -15,6 +15,9 @@ typedef LabelerHistoryResult = ({
   // The first page's network cohort, retained only after a completed walk.
   Set<String> coveredRelays,
   bool completeForPreview,
+  // A settled authorization restriction prevents absence certification, but
+  // does not make a healthy live subscription to this author unusable.
+  bool authRestricted,
   bool timedOut,
   bool noRelays,
   LabelerHistoryStop stop,
@@ -55,6 +58,7 @@ class ModerationLabelHistoryReader {
           events: collected,
           coveredRelays: <String>{},
           completeForPreview: completeForPreview,
+          authRestricted: false,
           timedOut: false,
           noRelays: false,
           stop: LabelerHistoryStop.cancelled,
@@ -77,6 +81,7 @@ class ModerationLabelHistoryReader {
           events: collected,
           coveredRelays: <String>{},
           completeForPreview: completeForPreview,
+          authRestricted: false,
           timedOut: false,
           noRelays: false,
           stop: LabelerHistoryStop.incomplete,
@@ -100,6 +105,7 @@ class ModerationLabelHistoryReader {
           events: collected,
           coveredRelays: <String>{},
           completeForPreview: completeForPreview,
+          authRestricted: false,
           timedOut: false,
           noRelays: false,
           stop: LabelerHistoryStop.incomplete,
@@ -142,8 +148,24 @@ class ModerationLabelHistoryReader {
           events: collected,
           coveredRelays: <String>{},
           completeForPreview: completeForPreview,
+          authRestricted: false,
           timedOut: result.endedBy != QueryEnd.noRelay,
           noRelays: result.endedBy == QueryEnd.noRelay,
+          stop: LabelerHistoryStop.incomplete,
+        );
+      }
+
+      if (result.authRestrictedRelays.isNotEmpty ||
+          result.relays.any((relay) => relay.authRestricted)) {
+        // Leave all history incomplete, including other cap evidence. The
+        // service may still retain this author's live warnings independently.
+        return (
+          events: collected,
+          coveredRelays: <String>{},
+          completeForPreview: false,
+          authRestricted: true,
+          timedOut: false,
+          noRelays: false,
           stop: LabelerHistoryStop.incomplete,
         );
       }
@@ -171,6 +193,7 @@ class ModerationLabelHistoryReader {
             events: collected,
             coveredRelays: Set<String>.unmodifiable(firstSentTo),
             completeForPreview: completeForPreview,
+            authRestricted: false,
             timedOut: false,
             noRelays: false,
             stop: LabelerHistoryStop.complete,
@@ -193,6 +216,7 @@ class ModerationLabelHistoryReader {
             events: collected,
             coveredRelays: <String>{},
             completeForPreview: completeForPreview,
+            authRestricted: false,
             timedOut: false,
             noRelays: false,
             stop: LabelerHistoryStop.incomplete,

@@ -266,20 +266,26 @@ ModerationLabelService _service(
   _Client client,
   SharedPreferences preferences, {
   Duration? reconnectDelay,
-}) => ModerationLabelService(
-  nostrClient: client,
-  authService: _Auth(),
-  sharedPreferences: preferences,
-  labelerHistoryPageSize: 5,
-  tailReconnectDelay:
-      reconnectDelay ?? ModerationLabelService.defaultTailReconnectDelay,
-  tailMaxReconnectDelay:
-      reconnectDelay ?? ModerationLabelService.defaultTailMaxReconnectDelay,
-  pubkeyResolver: ModerationPubkeyResolver(
-    lookupPubkey: (_) async =>
-        ModerationLabelService.fallbackModerationPubkeyHex,
-  ),
-);
+}) {
+  final service = ModerationLabelService(
+    nostrClient: client,
+    authService: _Auth(),
+    sharedPreferences: preferences,
+    labelerHistoryPageSize: 5,
+    tailReconnectDelay:
+        reconnectDelay ?? ModerationLabelService.defaultTailReconnectDelay,
+    tailMaxReconnectDelay:
+        reconnectDelay ?? ModerationLabelService.defaultTailMaxReconnectDelay,
+    pubkeyResolver: ModerationPubkeyResolver(
+      lookupPubkey: (_) async =>
+          ModerationLabelService.fallbackModerationPubkeyHex,
+    ),
+  );
+  // Every proof fixture represents an active preview observer; no-consumer
+  // behavior is exercised independently by the readiness suite.
+  service.previewChanges.listen((_) {});
+  return service;
+}
 
 void _dispose(_Client client, ModerationLabelService service, FakeAsync async) {
   service.dispose();

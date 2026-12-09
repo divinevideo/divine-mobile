@@ -6,17 +6,16 @@ import 'dart:async';
 import 'package:clock/clock.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
-import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:nostr_sdk/subscription.dart';
 import 'package:openvine/config/official_accounts.dart';
-import 'package:openvine/constants/nostr_event_kinds.dart';
 import 'package:openvine/models/moderation_label.dart';
 import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/moderation_account_preferences.dart';
 import 'package:openvine/services/moderation_label_history_reader.dart';
 import 'package:openvine/services/moderation_label_history_recovery.dart';
+import 'package:openvine/services/moderation_label_preview_observation.dart';
 import 'package:openvine/services/moderation_label_replay_window.dart';
 import 'package:openvine/services/moderation_label_tail_history_proof.dart';
 import 'package:openvine/services/moderation_pubkey_resolver.dart';
@@ -66,8 +65,13 @@ class ModerationLabelService {
     }
   }
 
-  final _previewChanges = StreamController<int>.broadcast(sync: true);
-  var _previewRevision = 0;
+  late final _previewObservation = ModerationLabelPreviewObservation(
+    readStatuses: () => _nostrClient.relayStatuses,
+    statusChanges: () => _nostrClient.relayStatusStream,
+    onFirstListener: _watchPreviewRelays,
+    onLastListener: _stopPreviewObservation,
+    onRelayChange: () => _updateTailCoverage(_tailGeneration),
+  );
   bool _tailCaughtUp = false;
   bool _tailActive = false;
   final _previewIncompleteHistories = <String>{};
@@ -76,10 +80,8 @@ class ModerationLabelService {
   late final _historyRecovery = ModerationLabelHistoryRecovery(
     reload: _reloadPreviewHistories,
   );
-  StreamSubscription<Map<String, RelayConnectionStatus>>?
-  _previewRelaySubscription;
-  final _previewRequiredRelays = <String>{};
-  bool _previewDisconnected = true;
+  Set<String> get _previewRequiredRelays => _previewObservation.requiredRelays;
+  bool get _previewDisconnected => _previewObservation.disconnected;
   int _tailAppliedCount = 0;
   int? _tailExpectedCount;
   SubscriptionCoverage? _tailCoverage;
@@ -91,45 +93,37 @@ class ModerationLabelService {
   );
 
   void _watchPreviewRelays() {
-    if (_disposed || _previewRelaySubscription != null) return;
-    void update(Map<String, RelayConnectionStatus> statuses) {
-      final wanted = statuses.values
-          .where((s) => s.isConfigured)
-          .map((s) => s.url)
-          .toSet();
-      final changed =
-          wanted.length != _previewRequiredRelays.length ||
-          !wanted.containsAll(_previewRequiredRelays);
-      _previewRequiredRelays
-        ..clear()
-        ..addAll(wanted);
-      final disconnected =
-          wanted.isEmpty ||
-          wanted.any((url) => statuses[url]?.isConnected != true);
-      final wasReady = _tailCaughtUp;
-      final wasDisconnected = _previewDisconnected;
-      _previewDisconnected = disconnected;
-      // The SDK invalidates request coverage before a socket replays. A
-      // delayed connected-status notification must not erase a new EOSE.
-      _updateTailCoverage(_tailGeneration);
-      if (changed ||
-          wasReady != _tailCaughtUp ||
-          disconnected != wasDisconnected) {
-        _publishPreviewChange();
-      }
+    if (_disposed ||
+        !_previewObservation.hasListeners ||
+        _previewObservation.isWatching) {
+      return;
     }
+    if (_tailActive && !_tailForPreviews) {
+      // An ordinary replay request cannot authorize preview absence. Open a
+      // fresh live-only request before observing its post-settlement history.
+      _tailHistoryProof.reset();
+      _tailCaughtUp = false;
+      unawaited(_requestTailRebuild(urgent: true));
+      return;
+    }
+    _previewObservation.watchRelays();
+  }
 
-    // Read the current coverage without retiring a completed phase merely
-    // because its first observer arrived after the stored batch.
-    final initial = _nostrClient.relayStatuses;
-    _previewRequiredRelays.addAll(
-      initial.values.where((s) => s.isConfigured).map((s) => s.url),
-    );
-    _previewDisconnected =
-        _previewRequiredRelays.isEmpty ||
-        _previewRequiredRelays.any((url) => initial[url]?.isConnected != true);
-    _updateTailCoverage(_tailGeneration);
-    _previewRelaySubscription = _nostrClient.relayStatusStream.listen(update);
+  void _stopPreviewObservation() {
+    if (_disposed) return;
+    _previewObservation.stopWatching();
+    _tailHistoryProof.reset();
+    _tailCaughtUp = false;
+    _tailReplay.finish();
+    _recoveringHistories.forEach(_historyRecovery.remove);
+    _recoveringHistories.clear();
+    final replaceTail = _tailActive && _tailForPreviews;
+    // A new observer must not reuse this retired request, even if it arrives
+    // before the queued ordinary-tail rebuild has run.
+    _tailForPreviews = false;
+    if (replaceTail) {
+      unawaited(_requestTailRebuild(urgent: true));
+    }
   }
 
   // The proof owns required-relay connectivity and request-epoch checks.
@@ -140,7 +134,13 @@ class ModerationLabelService {
       _tailAppliedCount >= _tailCoverage!.deliveredEventCount;
 
   void _updateTailCoverage(int generation) {
-    if (_disposed || generation != _tailGeneration || !_tailActive) return;
+    if (_disposed ||
+        !_previewObservation.hasListeners ||
+        !_tailForPreviews ||
+        generation != _tailGeneration ||
+        !_tailActive) {
+      return;
+    }
     _tailHistoryProof.observe(
       _tailCoverage,
       requiredRelays: _previewRequiredRelays,
@@ -162,9 +162,8 @@ class ModerationLabelService {
         applied: _tailAppliedCount,
         expected: _tailCoverage!.deliveredEventCount,
       );
-      _tailReconnectTimer?.cancel();
-      _tailReconnectTimer = null;
-      _tailReconnectAttempt = 0;
+      _tailRecovery.cancel();
+      _tailRecovery.resetBackoff();
     } else if (_tailCoverage case final coverage?) {
       // Bound pending and uncertified stored answers without extending a window.
       // A pure disconnect is not a new request and must not arm its deadline.
@@ -181,16 +180,18 @@ class ModerationLabelService {
     }
     if (_tailCaughtUp == ready) return;
     _tailCaughtUp = ready;
-    _publishPreviewChange();
+    _previewObservation.notify();
   }
 
-  Stream<int> get previewChanges => _previewChanges.stream;
+  Stream<int> get previewChanges => _previewObservation.changes;
 
   /// Absence of a warning is usable only after all intended histories and
   /// their matching live tail have caught up for this account.
   bool previewLabelsReady({Set<String>? confirmedFollowedPubkeys}) {
     _watchPreviewRelays();
     if (_disposed ||
+        !_previewObservation.hasListeners ||
+        !_tailForPreviews ||
         _suspended ||
         !_canQueryRelays() ||
         _previewDisconnected ||
@@ -224,10 +225,6 @@ class ModerationLabelService {
         _tailAuthors.containsAll(wanted);
   }
 
-  void _publishPreviewChange() {
-    if (!_previewChanges.isClosed) _previewChanges.add(++_previewRevision);
-  }
-
   final AccountPreferenceStore? _accountPreferences;
 
   /// Set by [suspend] for the length of an account switch.
@@ -248,7 +245,7 @@ class ModerationLabelService {
       ..addAll(snapshot.labelers)
       ..add(_divineModerationPubkey);
     _isFollowingModerationEnabled = snapshot.followingEnabled;
-    _publishPreviewChange();
+    _previewObservation.notify();
     for (final removed in previous.difference(_subscribedLabelers)) {
       if (_disposed || !isCurrent()) return;
       if (!_followedLabelers.contains(removed)) await _unloadLabeler(removed);
@@ -390,6 +387,10 @@ class ModerationLabelService {
   /// Labelers whose historical labels have already been loaded.
   final Set<String> _loadedLabelers = {};
 
+  /// Authors whose settled auth-restricted history cannot certify absence but
+  /// whose live events must still reach ordinary moderation consumers.
+  final Set<String> _authRestrictedLabelers = {};
+
   /// Labelers currently being loaded from relays.
   final Map<String, _LabelerLoad> _loadingLabelers = {};
 
@@ -432,7 +433,7 @@ class ModerationLabelService {
   bool _isLabelerLoadCurrent(String pubkey, int generation) =>
       !_disposed && _labelerLoadGeneration(pubkey) == generation;
 
-  /// One multiplexed live tail for every loaded trusted labeler.
+  /// One multiplexed live tail for every loaded or admitted trusted labeler.
   StreamSubscription<Event>? _tailSubscription;
 
   /// Cancels the old stream before opening its replacement.
@@ -440,6 +441,7 @@ class ModerationLabelService {
 
   /// Stable identity of the author set currently carried by the live tail.
   Set<String> _tailAuthors = {};
+  bool _tailForPreviews = false;
 
   /// Invalidates callbacks from a tail intentionally replaced or disposed.
   int _tailGeneration = 0;
@@ -457,8 +459,15 @@ class ModerationLabelService {
   final Map<String, int> _tailWatermark = {};
 
   /// Pending reconnect for the one shared tail. #8255.
-  Timer? _tailReconnectTimer;
-  int _tailReconnectAttempt = 0;
+  late final _tailRecovery = ModerationLabelTailRecovery(
+    initialDelay: _tailReconnectDelay,
+    maxDelay: _tailMaxReconnectDelay,
+    isCurrent: (generation) =>
+        !_disposed &&
+        generation == _tailGeneration &&
+        _wantedTailLabelers.isNotEmpty,
+    reconnect: () => unawaited(_requestTailRebuild(urgent: true)),
+  );
 
   /// Whether persisted settings have been loaded.
   bool _loadedPersistedState = false;
@@ -516,7 +525,7 @@ class ModerationLabelService {
       }
 
       _loadedPersistedState = true;
-      _publishPreviewChange();
+      _previewObservation.notify();
 
       Log.info(
         'ModerationLabelService loaded '
@@ -556,7 +565,9 @@ class ModerationLabelService {
     String pubkey, {
     bool refresh = false,
   }) async {
-    while (refresh || !_loadedLabelers.contains(pubkey)) {
+    while (refresh ||
+        (!_loadedLabelers.contains(pubkey) &&
+            !_authRestrictedLabelers.contains(pubkey))) {
       final generation = _labelerLoadGeneration(pubkey);
       final inFlight = _loadingLabelers[pubkey];
       if (inFlight != null) {
@@ -588,6 +599,7 @@ class ModerationLabelService {
     Iterable<String> pubkeys, {
     bool immediately = false,
   }) {
+    if (!_previewObservation.hasListeners) return;
     final fresh = <String>{};
     for (final pubkey in pubkeys) {
       _previewIncompleteHistories.add(pubkey);
@@ -605,7 +617,7 @@ class ModerationLabelService {
   Future<Set<String>> _reloadPreviewHistories(Set<String> pubkeys) async {
     bool wanted(String key) =>
         _subscribedLabelers.contains(key) || _followedLabelers.contains(key);
-    if (_disposed) return {};
+    if (_disposed || !_previewObservation.hasListeners) return {};
     if (_suspended || !_canQueryRelays()) return pubkeys.where(wanted).toSet();
     await _withDeferredTailRebuild(() async {
       for (final key in pubkeys) {
@@ -644,8 +656,12 @@ class ModerationLabelService {
     }
 
     final tailStart = clock.now().millisecondsSinceEpoch ~/ 1000;
-    final refreshing = _loadedLabelers.contains(pubkey);
-    final historyProof = _tailHistoryProof.beginHistory();
+    final refreshing =
+        _loadedLabelers.contains(pubkey) ||
+        _authRestrictedLabelers.contains(pubkey);
+    final historyProof = _previewObservation.hasListeners
+        ? _tailHistoryProof.beginHistory()
+        : null;
     try {
       final result = await _loadLabelerHistory(pubkey, generation);
 
@@ -666,18 +682,30 @@ class ModerationLabelService {
 
       // Recovery augments the existing mirror: an incomplete read cannot
       // erase a known warning, including one delivered while reading history.
-      if (!isIncomplete) {
+      if (!isIncomplete || result.authRestricted) {
         final previous = _tailWatermark[pubkey] ?? 0;
         _tailWatermark[pubkey] = previous > tailStart ? previous : tailStart;
         _previewHistoryRelays[pubkey] = result.coveredRelays;
       }
-      if (refreshing) {
+      if (refreshing || result.authRestricted) {
         for (final event in events) {
           _processLabelEvent(event, deduplicateValues: true);
         }
       } else if (events.isNotEmpty || !isIncomplete) {
         _removeLabelsForLabeler(pubkey);
         events.forEach(_processLabelEvent);
+      }
+
+      if (result.authRestricted) {
+        _tailHistoryProof.forget(pubkey);
+        _previewIncompleteHistories.add(pubkey);
+        _recoveringHistories.remove(pubkey);
+        _removePendingLabelerRetry(pubkey);
+        // This never latches history as loaded or authorizes preview absence.
+        // Keep healthy relays' live warnings despite another relay's auth hint.
+        if (_authRestrictedLabelers.add(pubkey)) await _requestTailRebuild();
+        _previewObservation.notify();
+        return;
       }
 
       if (isIncomplete) {
@@ -709,6 +737,7 @@ class ModerationLabelService {
       // without retrying that same successful read forever.
       _recoveringHistories.remove(pubkey);
       _loadedLabelers.add(pubkey);
+      _authRestrictedLabelers.remove(pubkey);
       final retainedRequest = refreshing && historyProof != null;
       if (retainedRequest && result.completeForPreview) {
         _tailHistoryProof.confirmHistory(
@@ -719,6 +748,7 @@ class ModerationLabelService {
       }
       // Only a new epoch or cohort needs another completed history walk.
       final changedRequest =
+          _previewObservation.hasListeners &&
           retainedRequest &&
           (historyProof != _tailHistoryProof.beginHistory() ||
               !result.coveredRelays.containsAll(_previewRequiredRelays));
@@ -728,7 +758,7 @@ class ModerationLabelService {
       }
       if (retainedRequest) {
         _updateTailCoverage(_tailGeneration);
-        _publishPreviewChange();
+        _previewObservation.notify();
       } else {
         await _requestTailRebuild();
       }
@@ -748,7 +778,10 @@ class ModerationLabelService {
     }
   }
 
-  Set<String> get _wantedLoadedLabelers => Set<String>.of(_loadedLabelers);
+  Set<String> get _wantedTailLabelers => {
+    ..._loadedLabelers,
+    ..._authRestrictedLabelers,
+  };
 
   Future<void> _requestTailRebuild({bool urgent = false}) {
     _tailRebuildPending = true;
@@ -796,39 +829,43 @@ class ModerationLabelService {
     _tailAppliedCount = 0;
     _tailExpectedCount = null;
     _tailCoverage = null;
-    _publishPreviewChange();
-    _tailReconnectTimer?.cancel();
-    _tailReconnectTimer = null;
+    _previewObservation.notify();
+    _tailRecovery.cancel();
     final previous = _tailSubscription;
     _tailSubscription = null;
     await previous?.cancel();
     if (_disposed || generation != _tailGeneration) return;
 
-    final authors = _wantedLoadedLabelers;
+    final authors = _wantedTailLabelers;
     _tailAuthors = authors;
     if (authors.isEmpty) return;
 
+    _tailForPreviews = _previewObservation.hasListeners;
     _snapshotTailReplayFloors();
     _tailActive = true;
-    // Completion must retire the deadline even before a UI asks for readiness.
+    // Only active preview observers need relay/history completeness evidence.
     _watchPreviewRelays();
     final stream = _nostrClient.subscribe(
       [
-        Filter(
-          authors: authors.toList(),
-          kinds: [NostrEventKinds.label],
-          // NIP-01: skip stored replay while retaining every newly received
-          // matching event, regardless of its signed creation timestamp.
-          limit: 0,
+        _tailReplay.liveFilter(
+          authors,
+          _tailWatermark,
+          forPreviews: _tailForPreviews,
         ),
       ],
-      onEose: () => _updateTailCoverage(generation),
+      onEose: () {
+        if (_disposed || generation != _tailGeneration || !_tailActive) return;
+        // An answering live tail is healthy even if another relay cannot
+        // establish the stronger all-relay preview proof.
+        _tailRecovery.resetBackoff();
+        _updateTailCoverage(generation);
+      },
       onStoredEventsStart: () {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
         _snapshotTailReplayFloors();
         _tailCaughtUp = false;
         _tailExpectedCount = null;
-        _publishPreviewChange();
+        _previewObservation.notify();
       },
       onStoredEventsEnd: (end) {
         if (_disposed || generation != _tailGeneration || !_tailActive) return;
@@ -845,7 +882,7 @@ class ModerationLabelService {
               relay.state == SubscriptionRelayCoverageState.closed ||
               relay.state == SubscriptionRelayCoverageState.authBlocked,
         )) {
-          _queueTailReconnect(generation);
+          _tailRecovery.schedule(generation);
         }
       },
     );
@@ -866,13 +903,14 @@ class ModerationLabelService {
   void _onTailEvent(Event event) {
     final watermark = _tailWatermark[event.pubkey];
     if (watermark == null || !_tailAuthors.contains(event.pubkey)) return;
+    _tailRecovery.resetBackoff();
     _tailReplay.expireIfNeeded();
-    final floor = _tailDedupFloor(event.pubkey, watermark);
+    final floor = _tailReplay.floor(event.pubkey, watermark);
     final observedAt = _tailReplay.observedWatermark(event.createdAt);
     if (observedAt > watermark) {
       _tailWatermark[event.pubkey] = observedAt;
       // Retain recent ids; older arrivals still coalesce by warning value.
-      final floor = _tailDedupFloor(event.pubkey, observedAt);
+      final floor = _tailReplay.floor(event.pubkey, observedAt);
       _appliedLabelEventIds[event.pubkey]?.removeWhere((_, createdAt) {
         return createdAt < floor;
       });
@@ -891,73 +929,38 @@ class ModerationLabelService {
   }
 
   void _onTailReplayExpired() {
-    if (_disposed || !_tailActive) return;
+    if (_disposed || !_previewObservation.hasListeners || !_tailActive) return;
     if (!_tailHistoryProof.beginRecovery()) return;
     _requireFreshHistories(
       _tailAuthors.where(_tailHistoryProof.needsHistory),
     );
-    _publishPreviewChange();
+    _previewObservation.notify();
   }
 
   void _snapshotTailReplayFloors() {
-    if (!_tailHistoryProof.needsReplayDeadline) return;
+    if (!_previewObservation.hasListeners ||
+        !_tailHistoryProof.needsReplayDeadline) {
+      return;
+    }
     _tailReplay.start({
       for (final key in _tailAuthors)
         if (_tailWatermark[key] != null) key: _tailWatermark[key]!,
     });
   }
 
-  int _tailDedupFloor(String pubkey, int watermark) =>
-      _tailReplay.floor(pubkey, watermark);
-
   void _scheduleTailReconnect(int generation, [Object? error]) {
     if (_disposed || generation != _tailGeneration) return;
     _tailHistoryProof.reset();
     _tailCaughtUp = false;
     _tailActive = false;
-    _publishPreviewChange();
-    if (_tailReconnectTimer != null || _wantedLoadedLabelers.isEmpty) return;
+    _previewObservation.notify();
+    if (!_tailRecovery.schedule(generation, dropped: true, error: error)) {
+      return;
+    }
 
-    final delay = _nextTailReconnectDelay();
-    final reason = error == null
-        ? 'stream closed'
-        : 'subscription error: $error';
-    Log.warning(
-      'Moderation label tail dropped ($reason)',
-      name: 'ModerationLabelService',
-      category: LogCategory.system,
-    );
-    Log.info(
-      'Re-subscribing to moderation labels in ${delay.inSeconds}s',
-      name: 'ModerationLabelService',
-      category: LogCategory.system,
-    );
-
-    _queueTailReconnect(generation);
     unawaited(_tailSubscription?.cancel());
     _tailSubscription = null;
   }
-
-  void _queueTailReconnect(int generation) {
-    if (_disposed ||
-        generation != _tailGeneration ||
-        _tailReconnectTimer != null ||
-        _wantedLoadedLabelers.isEmpty) {
-      return;
-    }
-    _tailReconnectTimer = Timer(_nextTailReconnectDelay(), () {
-      _tailReconnectTimer = null;
-      if (_disposed || generation != _tailGeneration) return;
-      unawaited(_requestTailRebuild(urgent: true));
-    });
-    _tailReconnectAttempt++;
-  }
-
-  Duration _nextTailReconnectDelay() => boundedLabelRecoveryDelay(
-    baseDelay: _tailReconnectDelay,
-    maxDelay: _tailMaxReconnectDelay,
-    attempt: _tailReconnectAttempt,
-  );
 
   /// Retries unloaded labelers on a disconnected-to-connected transition.
   /// A connected but silent relay waits for that edge rather than retrying in
@@ -1028,7 +1031,7 @@ class ModerationLabelService {
       return;
     }
     _subscribedLabelers.add(pubkey);
-    _publishPreviewChange();
+    _previewObservation.notify();
     await _saveSubscribedLabelers();
     await subscribeToLabeler(pubkey);
   }
@@ -1045,7 +1048,7 @@ class ModerationLabelService {
     }
 
     _subscribedLabelers.remove(pubkey);
-    _publishPreviewChange();
+    _previewObservation.notify();
     await _saveSubscribedLabelers();
     if (!_followedLabelers.contains(pubkey)) {
       await _unloadLabeler(pubkey);
@@ -1069,7 +1072,7 @@ class ModerationLabelService {
       return;
     }
     _isFollowingModerationEnabled = enabled;
-    _publishPreviewChange();
+    _previewObservation.notify();
     await _saveFollowingModerationEnabled();
     await _syncFollowedLabelersInternal(
       enabled ? followedPubkeys : const <String>[],
@@ -1079,7 +1082,7 @@ class ModerationLabelService {
   /// Sync the currently followed pubkeys that should act as trusted labelers.
   Future<void> syncFollowedLabelers(Iterable<String> followedPubkeys) async {
     _lastFollowedPubkeys = followedPubkeys.toSet();
-    _publishPreviewChange();
+    _previewObservation.notify();
     await _ensurePersistedStateLoaded();
     if (!_isFollowingModerationEnabled) return;
     await _syncFollowedLabelersInternal(followedPubkeys);
@@ -1170,7 +1173,7 @@ class ModerationLabelService {
 
       final watermark = _tailWatermark[labelerPubkey];
       if (watermark != null &&
-          event.createdAt >= _tailDedupFloor(labelerPubkey, watermark)) {
+          event.createdAt >= _tailReplay.floor(labelerPubkey, watermark)) {
         final applied = _appliedLabelEventIds.putIfAbsent(
           labelerPubkey,
           () => <String, int>{},
@@ -1268,7 +1271,7 @@ class ModerationLabelService {
           );
         }
       }
-      _publishPreviewChange();
+      _previewObservation.notify();
     } catch (e) {
       Log.error(
         'Error processing label event: $e',
@@ -1293,13 +1296,13 @@ class ModerationLabelService {
   /// could otherwise save into the keys the next account reads (#8313).
   void suspend() {
     _suspended = true;
-    _publishPreviewChange();
+    _previewObservation.notify();
   }
 
   /// Undoes [suspend] after a switch that rolled back.
   void resume() {
     _suspended = false;
-    _publishPreviewChange();
+    _previewObservation.notify();
   }
 
   /// Persist subscribed labeler pubkeys.
@@ -1342,7 +1345,7 @@ class ModerationLabelService {
     next: followedPubkeys,
     followed: _followedLabelers,
     subscribed: _subscribedLabelers,
-    loaded: _loadedLabelers,
+    loaded: _wantedTailLabelers,
     unload: _unloadLabeler,
     subscribe: subscribeToLabeler,
     deferTail: _withDeferredTailRebuild,
@@ -1360,8 +1363,9 @@ class ModerationLabelService {
     _tailWatermark.remove(pubkey);
     _removePendingLabelerRetry(pubkey);
     _loadedLabelers.remove(pubkey);
+    _authRestrictedLabelers.remove(pubkey);
     _previewIncompleteHistories.remove(pubkey);
-    _publishPreviewChange();
+    _previewObservation.notify();
     _removeLabelsForLabeler(pubkey);
     await _requestTailRebuild();
   }
@@ -1436,7 +1440,7 @@ class ModerationLabelService {
     _adoptModerationPubkey(resolvedPubkey);
     _subscribedLabelers.remove(previousPubkey);
     _subscribedLabelers.add(resolvedPubkey);
-    _publishPreviewChange();
+    _previewObservation.notify();
     await _saveSubscribedLabelers();
     await _unloadLabeler(previousPubkey);
 
@@ -1482,17 +1486,13 @@ class ModerationLabelService {
     _disposed = true;
     _tailReplay.dispose();
     _historyRecovery.dispose();
-    unawaited(_previewRelaySubscription?.cancel());
-    _previewRelaySubscription = null;
-    _publishPreviewChange();
-    unawaited(_previewChanges.close());
+    _previewObservation.close();
     _tailGeneration++;
     unawaited(_relayReadyRetrySubscription?.cancel());
     _relayReadyRetrySubscription = null;
     _labelersAwaitingRelay.clear();
     _hadConnectedRelayWhileWaiting = false;
-    _tailReconnectTimer?.cancel();
-    _tailReconnectTimer = null;
+    _tailRecovery.dispose();
     unawaited(_tailSubscription?.cancel());
     _tailSubscription = null;
     _tailAuthors = {};

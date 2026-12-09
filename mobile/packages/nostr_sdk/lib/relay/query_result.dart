@@ -82,6 +82,7 @@ class QueryResult {
     this.confirmedExhaustive = false,
     this.relays = const [],
     this.cappedWithoutEvents = const [],
+    this.authRestrictedRelays = const [],
     this.sentTo,
   });
 
@@ -171,6 +172,11 @@ class QueryResult {
 
   /// Relays possibly capped without a matching event to page from.
   final List<String> cappedWithoutEvents;
+
+  /// Non-cache relays whose NIP-67 answer declared authorization restrictions,
+  /// including empty answers that have no per-event relay summary. This does
+  /// not imply the read was exhaustive or remove any independent cap evidence.
+  final List<String> authRestrictedRelays;
 
   /// Relays that took the REQ, or null when the caller ended the read before
   /// settlement established the complete fan-out.

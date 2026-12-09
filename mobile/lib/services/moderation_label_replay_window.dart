@@ -3,6 +3,8 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:nostr_sdk/filter.dart';
+import 'package:openvine/constants/nostr_event_kinds.dart';
 
 /// Retains recent event ids until catch-up completes or times out.
 class ModerationLabelReplayWindow {
@@ -23,6 +25,24 @@ class ModerationLabelReplayWindow {
   bool _disposed = false;
 
   bool get isActive => _startedAt != null;
+
+  /// Ordinary moderation replays recent gaps. Active previews require a fresh
+  /// live-only request admitting backdated labels, then complete history.
+  /// The owner passes its nonempty loaded/admitted author cohort.
+  Filter liveFilter(
+    Set<String> authors,
+    Map<String, int> watermarks, {
+    required bool forPreviews,
+  }) => Filter(
+    authors: authors.toList(),
+    kinds: [NostrEventKinds.label],
+    since: forPreviews
+        ? null
+        : authors
+              .map((author) => movingFloor(watermarks[author]!))
+              .reduce((oldest, value) => value < oldest ? value : oldest),
+    limit: forPreviews ? 0 : null,
+  );
 
   /// Snapshots id retention floors without extending an overlapping catch-up.
   void start(Map<String, int> watermarks) {

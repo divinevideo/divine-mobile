@@ -10,6 +10,60 @@ void main() {
   final first = '11' * 32;
   final second = '22' * 32;
 
+  group('ModerationLabelTailRecovery', () {
+    test('retry delays are bounded and healthy traffic resets the backoff', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final recovery = ModerationLabelTailRecovery(
+          initialDelay: const Duration(seconds: 2),
+          maxDelay: const Duration(seconds: 8),
+          isCurrent: (generation) => generation == 1,
+          reconnect: () => calls++,
+        );
+        for (final delay in [2, 4, 8, 8]) {
+          expect(recovery.schedule(1), isTrue);
+          expect(recovery.schedule(1), isFalse);
+          final previous = calls;
+          async.elapse(Duration(seconds: delay - 1));
+          expect(calls, previous);
+          async.elapse(const Duration(seconds: 1));
+          expect(calls, previous + 1);
+        }
+        recovery.resetBackoff();
+        expect(recovery.schedule(1), isTrue);
+        async.elapse(const Duration(seconds: 2));
+        expect(calls, 5);
+        recovery.dispose();
+      });
+    });
+    test('retired generations, cancellation and disposal cannot reconnect', () {
+      fakeAsync((async) {
+        var generation = 1;
+        var calls = 0;
+        final recovery = ModerationLabelTailRecovery(
+          initialDelay: const Duration(seconds: 2),
+          maxDelay: const Duration(seconds: 8),
+          isCurrent: (value) => value == generation,
+          reconnect: () => calls++,
+        );
+        expect(recovery.schedule(generation), isTrue);
+        generation++;
+        async.elapse(const Duration(seconds: 8));
+        expect(calls, 0);
+        expect(recovery.schedule(1), isFalse);
+        expect(recovery.schedule(generation), isTrue);
+        recovery.cancel();
+        async.elapse(const Duration(seconds: 8));
+        expect(calls, 0);
+        expect(recovery.schedule(generation), isTrue);
+        recovery.dispose();
+        async.elapse(const Duration(seconds: 8));
+        expect(calls, 0);
+        expect(recovery.schedule(generation), isFalse);
+      });
+    });
+  });
+
   group('boundedLabelRecoveryDelay', () {
     test('zero or negative base delays remain immediate', () {
       for (final base in [Duration.zero, const Duration(seconds: -1)]) {

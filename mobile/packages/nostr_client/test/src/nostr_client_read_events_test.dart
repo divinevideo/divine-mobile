@@ -326,6 +326,7 @@ void main() {
           endedBy: QueryEnd.complete,
           relays: [summary],
           cappedWithoutEvents: ['wss://empty.example'],
+          authRestrictedRelays: ['wss://empty.example'],
           sentTo: ['wss://page.example'],
         );
         final nostr = _ScriptedReadsNostr([page, page]);
@@ -353,6 +354,7 @@ void main() {
         expect(preserved.relays, [summary]);
         expect(preserved.relays.single.boundaryComplete, isTrue);
         expect(preserved.cappedWithoutEvents, ['wss://empty.example']);
+        expect(preserved.authRestrictedRelays, ['wss://empty.example']);
         expect(preserved.sentTo, ['wss://page.example']);
         await client.dispose();
         source.close();
@@ -383,12 +385,12 @@ void main() {
         await a.deliver([
           'EOSE',
           'page-evidence',
-          ['more'],
+          ['more', 'auth'],
         ]);
         await b.deliver([
           'EOSE',
           'page-evidence',
-          ['more'],
+          ['more', 'auth'],
         ]);
         final result = await pending;
         expect(result.relays, hasLength(1));
@@ -396,6 +398,8 @@ void main() {
         expect(result.relays.single.oldestCreatedAt, note.createdAt);
         expect(result.relays.single.capped, isTrue);
         expect(result.cappedWithoutEvents, [b.url]);
+        expect(result.authRestrictedRelays, unorderedEquals([a.url, b.url]));
+        expect(result.relays.single.authRestricted, isTrue);
         expect(result.sentTo, unorderedEquals([a.url, b.url]));
         await client.dispose();
       },

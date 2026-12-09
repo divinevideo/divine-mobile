@@ -886,6 +886,7 @@ class Nostr {
           closedRelayReasons: outcome.closedRelayReasons,
           relays: outcome.relays,
           cappedWithoutEvents: outcome.cappedWithoutEvents,
+          authRestrictedRelays: outcome.authRestrictedRelays,
           sentTo: sentTo,
           possiblyCapped: collectionLimited || outcome.possiblyCapped,
           hasCapEvidence: collectionLimited || outcome.hasCapEvidence,

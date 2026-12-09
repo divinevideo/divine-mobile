@@ -44,6 +44,7 @@ QueryResult _page(
   List<QueryRelaySummary>? relays,
   List<String> sentTo = const [_relayA],
   List<String> cappedWithoutEvents = const [],
+  List<String> authRestrictedRelays = const [],
   int unsent = 0,
   int unanswered = 0,
   int? answered,
@@ -65,6 +66,7 @@ QueryResult _page(
       ],
   sentTo: sentTo,
   cappedWithoutEvents: cappedWithoutEvents,
+  authRestrictedRelays: authRestrictedRelays,
 );
 
 void main() {
@@ -101,10 +103,35 @@ void main() {
       final result = await reader.read(pubkey, isCurrent: () => true);
       expect(result.stop, LabelerHistoryStop.incomplete);
       expect(result.coveredRelays, isEmpty);
+      expect(result.completeForPreview, isFalse);
+      expect(result.authRestricted, isTrue);
       expect(result.events, [known]);
       expect(reads, 1);
     });
 
+    for (final auth in [false, true]) {
+      test(
+        'empty capped page keeps authorization reason separate: auth=$auth',
+        () async {
+          final reader = ModerationLabelHistoryReader(
+            pageSize: 500,
+            maxPages: 10,
+            budget: const Duration(seconds: 5),
+            readPage: (_) async => _page(
+              [],
+              capped: true,
+              cappedWithoutEvents: [_relayA],
+              authRestrictedRelays: [if (auth) _relayA],
+            ),
+          );
+          final result = await reader.read(pubkey, isCurrent: () => true);
+          expect(result.stop, LabelerHistoryStop.incomplete);
+          expect(result.coveredRelays, isEmpty);
+          expect(result.authRestricted, auth);
+          if (auth) expect(result.completeForPreview, isFalse);
+        },
+      );
+    }
     test('a slower relay cannot skip a capped relay history', () async {
       final recent = [
         for (final timestamp in [110, 109, 108, 107, 106])
