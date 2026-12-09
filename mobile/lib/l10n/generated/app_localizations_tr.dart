@@ -8429,6 +8429,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bir şeyler ters gitti. Lütfen tekrar dene.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Bu bölüm paylaşıldı ama henüz serinde değil. Eklemek için tekrar dene.';
+
+  @override
   String get publishErrorRateLimited =>
       'Şu anda çok fazla yükleme var. Biraz bekleyip tekrar dene.';
 
@@ -14962,6 +14966,37 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Kapak karesi seçmek için videoda gezin';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Bölüm $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Bölüm $number/$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Buradan kes';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Kesimi kaldır';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '$first. ve $second. bölüm arasındaki kesim';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Seri';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'Bir dakika, bölümler halinde';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine videoları en fazla 6,3 saniye sürer, bu yüzden dakikan sırayla bir seri olarak paylaşılan bölümlere kesilir. Farklı kesimler mi istiyorsun? Düzenleyicide kesimleri taşı veya yenilerini ekle.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Etiket ara veya ekle';

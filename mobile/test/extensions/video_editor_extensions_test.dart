@@ -132,6 +132,32 @@ void main() {
       );
     });
 
+    test('setSeriesCuts writes the cuts and keeps the rest of the entry', () {
+      when(() => stateManager.activeMeta).thenReturn({
+        VideoEditorConstants.timelineMarkersStateHistoryKey: [1500],
+      });
+
+      editor.setSeriesCuts(const [
+        Duration(milliseconds: 2628),
+        Duration(milliseconds: 5588),
+      ]);
+
+      final meta =
+          verify(
+                () => editor.addHistory(meta: captureAny(named: 'meta')),
+              ).captured.single
+              as Map<String, dynamic>;
+
+      expect(
+        meta[VideoEditorConstants.seriesCutsStateHistoryKey],
+        equals([2628, 5588]),
+      );
+      expect(
+        meta[VideoEditorConstants.timelineMarkersStateHistoryKey],
+        equals([1500]),
+      );
+    });
+
     group('setVolumeState', () {
       final audio = AudioEvent(id: 'audio-1', pubkey: 'pub', createdAt: 1);
 

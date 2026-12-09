@@ -1,0 +1,303 @@
+// ABOUTME: Posts a 60s recording as its series: one video per part, cut from
+// ABOUTME: the whole render and published in order (#8105).
+
+import 'dart:io';
+
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_publish/publish_result.dart';
+import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+/// One part of a series as a video of its own: the cut file, and the proof
+/// that it was edited from the recording, or null when it carries none.
+typedef SeriesPartVideo = ({DivineVideoClip clip, String? proofManifestJson});
+
+/// Cuts [window] out of the render of [series] into the video of the part
+/// whose draft is [partId].
+typedef CutSeriesPart = Future<SeriesPartVideo> Function(
+  DivineVideoDraft series,
+  VideoSeriesPartWindow window,
+  String partId,
+);
+
+/// Adds [episode], a part of [series] published before, to the end of the
+/// series, and completes with whether the series holds it now. Repeating it
+/// does not add the part twice.
+typedef AddSeriesEpisode = Future<bool> Function(
+  DivineVideoDraft series,
+  String episode,
+);
+
+/// The id of the draft that publishes part [index] of the series draft
+/// [seriesId].
+String seriesPartDraftId(String seriesId, int index) =>
+    '${seriesId}_part${index + 1}';
+
+/// Whether [draft] publishes one part of a series rather than a post of its
+/// own. Such a draft lives only while its part publishes.
+bool isSeriesPartDraft(DivineVideoDraft draft) {
+  final seriesId = draft.sourceDraftId;
+  if (seriesId == null) return false;
+  final prefix = '${seriesId}_part';
+  return draft.id.startsWith(prefix) &&
+      int.tryParse(draft.id.substring(prefix.length)) != null;
+}
+
+/// The draft that publishes part [index] of [series]: its [video], cut out
+/// at [window], with that part's title, caption and cover.
+///
+/// The first part is the post itself. A later part's empty title or caption
+/// falls back to the first part's, as the post details show it, and its
+/// cover is a frame of its own video.
+DivineVideoDraft seriesPartDraft(
+  DivineVideoDraft series, {
+  required int index,
+  required VideoSeriesPartWindow window,
+  required SeriesPartVideo video,
+}) {
+  final details = index == 0 ? null : series.seriesParts[index];
+  final cover = index == 0
+      ? series.thumbnailTimestamp
+      : details?.coverTimestamp;
+  return series.copyWith(
+    id: seriesPartDraftId(series.id, index),
+    title: switch (details?.title) {
+      final String title when title.isNotEmpty => title,
+      _ => series.title,
+    },
+    description: switch (details?.description) {
+      final String description when description.isNotEmpty => description,
+      _ => series.description,
+    },
+    finalRenderedClip: video.clip,
+    proofManifestJson: video.proofManifestJson,
+    clearProofManifestJson: video.proofManifestJson == null,
+    thumbnailTimestamp:
+        window.clamp(cover ?? window.defaultCoverTimestamp) - window.start,
+    clearCustomThumbnailPath: index > 0,
+    clearMaxOutputDuration: true,
+    seriesParts: const {},
+    seriesCuts: const [],
+    seriesPartsPublished: 0,
+    clearSeriesEpisodeNotAdded: true,
+    sourceDraftId: series.id,
+    skipUpdateLastModified: true,
+  );
+}
+
+/// Publishes a draft that [DivineVideoDraft.postsAsSeries] as its series.
+///
+/// Each part is cut from the draft's render and published like any video,
+/// one after the other, so the parts join the series in order. A failed
+/// part stops the series: the parts before it stay out, the draft counts
+/// them in [DivineVideoDraft.seriesPartsPublished], and a retry goes on with
+/// the part that failed.
+///
+/// A part counts once its series holds it. A part that went out but is not
+/// in the series stops the series too: the draft keeps its address in
+/// [DivineVideoDraft.seriesEpisodeNotAdded], and a retry adds it to the series
+/// instead of posting it again.
+class SeriesPartsPublish {
+  /// Creates the publish. Without [cut] a series cannot be split and fails;
+  /// without [addEpisode] a part that is out but not in its series cannot be
+  /// added again.
+  SeriesPartsPublish({
+    required DraftStorageService drafts,
+    required void Function({required String draftId, required double progress})
+    onProgress,
+    CutSeriesPart? cut,
+    AddSeriesEpisode? addEpisode,
+  }) : _drafts = drafts,
+       _onProgress = onProgress,
+       _cut = cut,
+       _addEpisode = addEpisode;
+
+  final DraftStorageService _drafts;
+  final void Function({required String draftId, required double progress})
+  _onProgress;
+  final CutSeriesPart? _cut;
+  final AddSeriesEpisode? _addEpisode;
+
+  /// The part publishing now, whose progress is its share of the series' bar.
+  ({String partId, String seriesId, int index, int count})? _active;
+
+  /// Where [progress] of the draft [draftId] shows: a part's progress is its
+  /// share of its series' bar, and any other draft reports its own.
+  ({String draftId, double progress}) progressOf(
+    String draftId,
+    double progress,
+  ) {
+    final active = _active;
+    if (active == null || active.partId != draftId) {
+      return (draftId: draftId, progress: progress);
+    }
+    return (
+      draftId: active.seriesId,
+      progress: (active.index + progress.clamp(0.0, 1.0)) / active.count,
+    );
+  }
+
+  /// Reports [progress] of the draft [draftId], where [progressOf] shows it.
+  void report({required String draftId, required double progress}) {
+    final shown = progressOf(draftId, progress);
+    _onProgress(draftId: shown.draftId, progress: shown.progress);
+  }
+
+  /// Publishes, through [publishPart], every part of [series] that is not
+  /// out yet.
+  ///
+  /// Returns the first failure, or the success of the first part published
+  /// now, so the confirmation leads to the start of what just went out.
+  Future<PublishResult> publish(
+    DivineVideoDraft series,
+    Future<PublishResult> Function(DivineVideoDraft part) publishPart,
+  ) async {
+    final cut = _cut;
+    final rendered = series.finalRenderedClip;
+    if (cut == null || rendered == null || series.hasStaleFinalRender) {
+      // The publish flow renders a series before it hands it over; there is
+      // nothing to cut the parts from without that render.
+      Log.error(
+        'Series draft ${series.id} has no render to cut its parts from',
+        category: LogCategory.video,
+      );
+      return const PublishError(PublishErrorKind.generic);
+    }
+    if (await _drafts.isDraftOwnedByAnotherAccount(series.id)) {
+      return const PublishError(PublishErrorKind.accountChanged);
+    }
+
+    // A retry hands back the draft as it was first published; the count of
+    // parts already out is only on the saved one.
+    final saved = await _drafts.getDraftById(series.id);
+    var progressed = series.copyWith(
+      seriesPartsPublished: saved?.seriesPartsPublished,
+      seriesEpisodeNotAdded: saved?.seriesEpisodeNotAdded,
+      clearSeriesEpisodeNotAdded:
+          saved != null && saved.seriesEpisodeNotAdded == null,
+      skipUpdateLastModified: true,
+    );
+    final windows = videoSeriesPartWindows(
+      rendered.duration,
+      cuts: series.seriesCuts,
+    );
+    PublishSuccess? first;
+    for (
+      var index = progressed.seriesPartsPublished;
+      index < windows.length;
+      index++
+    ) {
+      if (progressed.seriesEpisodeNotAdded case final episode?) {
+        // The part is out already: add it to the series, without posting it
+        // a second time.
+        if (!await _addAgain(progressed, episode)) {
+          return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
+        }
+      } else {
+        final result = await _publishPart(
+          progressed,
+          index: index,
+          windows: windows,
+          cut: cut,
+          publishPart: publishPart,
+        );
+        if (result is! PublishSuccess) return result;
+        first ??= result;
+        if (result.seriesEpisodeNotAdded case final episode?) {
+          // Counting the part would leave it out of the series for good, and
+          // posting it again would post it twice: keep its address for a
+          // retry, and stop before a later part goes in ahead of it.
+          await _drafts.saveDraft(
+            progressed.copyWith(
+              seriesEpisodeNotAdded: episode,
+              skipUpdateLastModified: true,
+            ),
+          );
+          return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
+        }
+      }
+      progressed = progressed.copyWith(
+        seriesPartsPublished: index + 1,
+        clearSeriesEpisodeNotAdded: true,
+        skipUpdateLastModified: true,
+      );
+      await _drafts.saveDraft(progressed);
+    }
+    return first ?? const PublishSuccess();
+  }
+
+  Future<bool> _addAgain(DivineVideoDraft series, String episode) async {
+    final added = await _addEpisode?.call(series, episode) ?? false;
+    if (!added) {
+      Log.warning(
+        'Part ${series.seriesPartsPublished + 1} of series ${series.id} is '
+        'out but not in its series',
+        category: LogCategory.video,
+      );
+    }
+    return added;
+  }
+
+  Future<PublishResult> _publishPart(
+    DivineVideoDraft series, {
+    required int index,
+    required List<VideoSeriesPartWindow> windows,
+    required CutSeriesPart cut,
+    required Future<PublishResult> Function(DivineVideoDraft part) publishPart,
+  }) async {
+    final partId = seriesPartDraftId(series.id, index);
+    final window = windows[index];
+    DivineVideoClip? partClip;
+    try {
+      final video = await cut(series, window, partId);
+      partClip = video.clip;
+      _active = (
+        partId: partId,
+        seriesId: series.id,
+        index: index,
+        count: windows.length,
+      );
+      return await publishPart(
+        seriesPartDraft(series, index: index, window: window, video: video),
+      );
+    } on VideoRenderFailedException catch (error, stackTrace) {
+      Log.error(
+        'Cutting part ${index + 1} of series ${series.id} failed',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return PublishError(
+        error.reason == VideoRenderFailureReason.insufficientStorage
+            ? PublishErrorKind.lowStorage
+            : PublishErrorKind.generic,
+      );
+    } finally {
+      _active = null;
+      // The part's row goes, and with it the file cut for it; the recording
+      // and the cover stay with the series draft, which still holds them.
+      await _drafts.deleteDraft(partId);
+      await _deleteCutFile(partClip);
+    }
+  }
+
+  /// Deletes the file cut for a part that never got a row of its own, such
+  /// as one whose publish was refused before it saved anything.
+  Future<void> _deleteCutFile(DivineVideoClip? clip) async {
+    final path = clip?.video?.file?.path;
+    if (path == null) return;
+    try {
+      final file = File(path);
+      if (file.existsSync()) await file.delete();
+    } on FileSystemException catch (error) {
+      Log.warning(
+        'Could not delete the cut series part $path: $error',
+        category: LogCategory.video,
+      );
+    }
+  }
+}

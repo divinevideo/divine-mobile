@@ -37,6 +37,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -3052,6 +3053,63 @@ void main() {
       expect(draft.id, equals('test-draft'));
     });
 
+    group('series parts', () {
+      test('carries the minute and the later parts of a 60s recording', () {
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        container.read(videoEditorProvider.notifier)
+          ..updateSeriesPart(1, title: '  The climb ')
+          ..updateSeriesPart(1, description: 'Almost there')
+          ..updateSeriesPartCover(2, const Duration(seconds: 13));
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(
+          draft.maxOutputDuration,
+          VideoEditorConstants.seriesMaxDuration,
+        );
+        expect(
+          draft.seriesParts,
+          equals(const {
+            1: VideoSeriesPartDetails(
+              title: 'The climb',
+              description: 'Almost there',
+            ),
+            2: VideoSeriesPartDetails(coverTimestamp: Duration(seconds: 13)),
+          }),
+        );
+      });
+
+      test('carries where the user cut a 60s recording', () {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..setSeriesCuts(const [Duration(seconds: 4)]);
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(draft.seriesCuts, equals(const [Duration(seconds: 4)]));
+      });
+
+      test('leaves the parts out of a single post', () {
+        container
+            .read(videoEditorProvider.notifier)
+            .updateSeriesPart(1, title: 'The climb');
+
+        final draft = container
+            .read(videoEditorProvider.notifier)
+            .getActiveDraft();
+
+        expect(draft.maxOutputDuration, isNull);
+        expect(draft.seriesParts, isEmpty);
+        expect(draft.seriesCuts, isEmpty);
+      });
+    });
+
     group('audio reuse', () {
       AudioEvent providerSound({required bool allowsDerivatives}) => AudioEvent(
         id: 'external_provider_sound',
@@ -3738,6 +3796,24 @@ void main() {
 
           expect(restored, isTrue);
           expect(container.read(videoEditorProvider).seriesSelection, series);
+        });
+
+        test('restores where a 60s draft was cut', () async {
+          when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
+            (_) async => draftWith(null).copyWith(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesCuts: const [Duration(seconds: 2)],
+            ),
+          );
+
+          await container
+              .read(videoEditorProvider.notifier)
+              .restoreDraft('draft-series');
+
+          expect(
+            container.read(clipManagerProvider).seriesCuts,
+            equals(const [Duration(seconds: 2)]),
+          );
         });
 
         test('drops a series chosen earlier when the draft has none', () async {

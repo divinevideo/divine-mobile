@@ -1108,6 +1108,68 @@ void main() {
       expect(TransitionTimelineMap.fromClips(clips).flashes, isEmpty);
     });
 
+    group('on a 60s recording', () {
+      const minute = VideoEditorConstants.seriesMaxDuration;
+
+      test('spaces flashes past where one video stops, inside the '
+          'minute', () {
+        // a's flash starts at 6.87 s and b's at 7.47 s: past where one video
+        // stops, but well inside the minute.
+        final clips = [
+          clip('a', ms(7000), transition: flash),
+          clip('b', ms(800), transition: flash),
+          clip('c', ms(1200)),
+        ];
+
+        expect(clampTransitions(clips)['b'], flash);
+        expect(TransitionTimelineMap.fromClips(clips).flashes, isEmpty);
+
+        final clamped = clampTransitions(clips, maxOutputDuration: minute);
+        expect(clamped['a'], flash);
+        expect(
+          clamped['b'],
+          flash.copyWith(type: ClipTransitionType.dissolve),
+        );
+        expect(
+          TransitionTimelineMap.fromClips(
+            clips,
+            maxOutputDuration: minute,
+          ).flashes,
+          [us(6870711)],
+        );
+      });
+
+      test('loops where the minute ends, or the video before it', () {
+        final short = [clip('a', ms(10000)), clip('b', ms(5000))];
+        final long = [clip('a', ms(50000)), clip('b', ms(20000))];
+
+        expect(TransitionTimelineMap.fromClips(short).loopPoint, ms(6300));
+        expect(
+          TransitionTimelineMap.fromClips(
+            short,
+            maxOutputDuration: minute,
+          ).loopPoint,
+          ms(15000),
+        );
+        expect(
+          TransitionTimelineMap.fromClips(
+            long,
+            maxOutputDuration: minute,
+          ).loopPoint,
+          minute,
+        );
+      });
+
+      test('tells maps of the same clips apart by where they stop', () {
+        final clips = [clip('a', ms(10000))];
+
+        expect(
+          TransitionTimelineMap.fromClips(clips, maxOutputDuration: minute),
+          isNot(TransitionTimelineMap.fromClips(clips)),
+        );
+      });
+    });
+
     test('tells maps apart by their flashes alone', () {
       final dissolving = TransitionTimelineMap.fromClips([
         clip('a', ms(1200), transition: dissolve.copyWith(duration: ms(200))),

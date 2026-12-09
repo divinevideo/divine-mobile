@@ -40,6 +40,7 @@ import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/publish_timeline.dart';
 import 'package:openvine/services/video_publish/published_room_notification.dart';
 import 'package:openvine/services/video_publish/published_series_episode.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
@@ -75,6 +76,7 @@ class VideoPublishService {
     Future<void> Function(String roomId, String videoAddress)?
     onCollabVideoPublished,
     AppendSeriesEpisode? appendToSeries,
+    CutSeriesPart? cutSeriesPart,
     PerformanceTraceMonitor? performanceMonitor,
     DraftUploadMaterializer draftMaterializer = const DraftUploadMaterializer(),
     Duration subtitlePublishTimeout = _defaultSubtitlePublishTimeout,
@@ -84,6 +86,12 @@ class VideoPublishService {
          send: onCollabVideoPublished,
        ),
        _seriesEpisode = PublishedSeriesEpisode(append: appendToSeries),
+       _seriesParts = SeriesPartsPublish(
+         drafts: draftService,
+         onProgress: onProgressChanged,
+         cut: cutSeriesPart,
+         addEpisode: PublishedSeriesEpisode(append: appendToSeries).addAgain,
+       ),
        _draftMaterializer = draftMaterializer,
        _performanceMonitor =
            performanceMonitor ?? const NoOpPerformanceTraceMonitor(),
@@ -114,6 +122,9 @@ class VideoPublishService {
 
   final PublishedRoomNotification _roomNotification;
   final PublishedSeriesEpisode _seriesEpisode;
+
+  /// Publishes a 60s draft as its series, one part after the other.
+  final SeriesPartsPublish _seriesParts;
 
   /// Callback when upload progress changes.
   final OnProgressChanged onProgressChanged;
@@ -175,7 +186,7 @@ class VideoPublishService {
 
   /// Maps an upload's own 0..1 progress onto the share of the bar it owns.
   void _reportUploadProgress(String draftId, double uploadProgress) {
-    onProgressChanged(
+    _seriesParts.report(
       draftId: draftId,
       progress: uploadProgress.clamp(0.0, 1.0) * _uploadProgressShare,
     );
@@ -200,6 +211,21 @@ class VideoPublishService {
   Future<PublishResult> publishVideo({required DivineVideoDraft draft}) async {
     if (draft.publishStatus == PublishStatus.published) {
       return _roomNotification.recover(draft);
+    }
+    if (draft.postsAsSeries) {
+      // Background retries enter here without the form's feature gate. A
+      // disabled series must keep its draft, not publish standalone parts.
+      if (!_seriesEpisode.includes(draft)) {
+        Log.warning(
+          'Series publishing is unavailable for draft ${draft.id}',
+          category: LogCategory.video,
+        );
+        return const PublishError(PublishErrorKind.generic);
+      }
+      return _seriesParts.publish(draft, (part) {
+        _backgroundUploadId = null; // Each part uploads a file of its own.
+        return publishVideo(draft: part);
+      });
     }
     final timeline = PublishTimeline(
       draft.id,
@@ -420,7 +446,7 @@ class VideoPublishService {
             )
           : const <String>[];
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterMetadata);
+      _seriesParts.report(draftId: draft.id, progress: _progressAfterMetadata);
 
       if (draft.scheduledAt != null && scheduledPostsRepository == null) {
         // No outbox to hold the signed event: the session cannot schedule
@@ -483,7 +509,7 @@ class VideoPublishService {
           textTrackLang: captionTrack != null
               ? _languageCode(captionTrack.languageTag)
               : 'en',
-          onEventSigned: () => onProgressChanged(
+          onEventSigned: () => _seriesParts.report(
             draftId: draft.id,
             progress: _progressAfterSigning,
           ),
@@ -505,7 +531,7 @@ class VideoPublishService {
         );
       }
 
-      onProgressChanged(draftId: draft.id, progress: _progressAfterNostr);
+      _seriesParts.report(draftId: draft.id, progress: _progressAfterNostr);
 
       if (scheduledAt != null) {
         // The publisher hands a scheduled event over before it returns true.
@@ -525,7 +551,7 @@ class VideoPublishService {
             audioReuseDegraded: audioReuseDegraded,
           ),
         );
-        onProgressChanged(draftId: draft.id, progress: 1);
+        _seriesParts.report(draftId: draft.id, progress: 1);
         return result;
       }
 
@@ -547,14 +573,19 @@ class VideoPublishService {
         ),
       );
 
-      onProgressChanged(draftId: draft.id, progress: 1);
+      _seriesParts.report(draftId: draft.id, progress: 1);
 
       Log.info('📝 Published successfully', category: .video);
       // Empty is as unusable as absent: it would route to `/video/` and share
       // `divine.video/video/`. Same guard _sendCollaboratorInvites applies to
       // this field.
       final videoId = pendingUpload.videoId;
-      await _seriesEpisode.append(draft, publishedEvent, pubkey, videoId);
+      final seriesEpisodeNotAdded = await _seriesEpisode.append(
+        draft,
+        publishedEvent,
+        pubkey,
+        videoId,
+      );
       final notified = await _roomNotification.notify(
         draft,
         pubkey: publishedEvent?.pubkey ?? pubkey,
@@ -576,6 +607,7 @@ class VideoPublishService {
         // Only a kept copy can retry the room's update; an unkept one is
         // still saved as publishing and must go with the source draft.
         collabRoomNotificationPending: recorded && !notified,
+        seriesEpisodeNotAdded: seriesEpisodeNotAdded,
       );
     } catch (e, stackTrace) {
       return _handleUploadError(e, stackTrace, draft);

@@ -16,6 +16,7 @@ import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
 import 'package:openvine/collab_room/call/collab_room_call_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -339,10 +340,20 @@ Future<void> offerAutosavedSession(
         // on subsequent recordings. The legacy restoreDraft set this on the
         // recorder directly; with the bloc the View owns the cross-feature
         // dispatch.
-        final clips = ref.read(clipManagerProvider).clips;
+        final clipState = ref.read(clipManagerProvider);
+        final clips = clipState.clips;
         if (clips.isNotEmpty) {
           context.read<VideoRecorderBloc>().add(
             VideoRecorderAspectRatioSet(clips.first.targetAspectRatio),
+          );
+        }
+        // A restored 60s session films on in the 60s mode, so more footage
+        // counts against its minute.
+        if (clipState.postsAsSeries) {
+          context.read<VideoRecorderBloc>().add(
+            const VideoRecorderSessionModeRestored(
+              VideoRecorderMode.sixtySeconds,
+            ),
           );
         }
 

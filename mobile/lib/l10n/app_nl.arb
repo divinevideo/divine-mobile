@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Deze upload is onderbroken. Wil je het opnieuw proberen?",
   "publishErrorAccountChanged": "Deze video hoort bij een ander account. Ga terug naar dat account om hem te posten.",
   "publishErrorGeneric": "Er ging iets mis. Probeer het opnieuw.",
+  "publishErrorSeriesEpisodeNotAdded": "Dit deel staat online, maar zit nog niet in je serie. Probeer het opnieuw om het toe te voegen.",
   "publishErrorRateLimited": "Te veel uploads op dit moment. Wacht even en probeer het opnieuw.",
   "publishErrorUploadSessionExpired": "Je uploadsessie is verlopen. Probeer het opnieuw.",
   "publishErrorPermissionDenied": "Divine heeft geen toestemming om te uploaden. Controleer de app-rechten in je instellingen en probeer het opnieuw.",
@@ -4728,6 +4729,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Wijzigingen aan omslag negeren",
   "videoMetadataEditCoverConfirmSemanticLabel": "Geselecteerd frame als video-omslag gebruiken",
   "videoMetadataEditCoverStripSemanticLabel": "Door video scrollen om omslagframe te selecteren",
+  "videoMetadataSeriesPartLabel": "Deel {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Deel {number} van {count}",
+  "videoEditorSeriesAddCut": "Hier knippen",
+  "videoEditorSeriesRemoveCut": "Knip verwijderen",
+  "videoEditorSeriesCutSemanticLabel": "Knip tussen deel {first} en deel {second}",
+  "videoRecorderSixtySecondsMode": "60s-serie",
+  "videoRecorderSixtySecondsTitle": "Een minuut, in delen",
+  "videoRecorderSixtySecondsSubtitle": "Divine-video’s duren maximaal 6,3 seconden, dus je minuut wordt geknipt in delen die op volgorde als serie verschijnen. Liever anders knippen? Verschuif of voeg knippen toe in de editor.",
   "userPickerRemoveSelectionSemantics": "{name} verwijderen",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -42,6 +42,7 @@ class DivineTextField extends StatelessWidget {
     this.suffixIcon,
     this.prefixText,
     this.suffixText,
+    this.floatingLabelBehavior,
   });
 
   /// Default content padding around the input. Exposed so overlays
@@ -72,7 +73,7 @@ class DivineTextField extends StatelessWidget {
   ///
   /// Material only reveals the hint after the label floats (on focus or
   /// content), so use it for an example rather than for the field's name —
-  /// that belongs in [labelText].
+  /// that belongs in [labelText]. [floatingLabelBehavior] can keep it in view.
   final String? hintText;
 
   /// Persistent note rendered below the field, e.g. "Required".
@@ -221,6 +222,13 @@ class DivineTextField extends StatelessWidget {
   /// Same muted treatment and same visibility rule as [prefixText].
   final String? suffixText;
 
+  /// Where the label sits while the field is empty and unfocused.
+  ///
+  /// Defaults to the theme's, which floats it on focus or content.
+  /// [FloatingLabelBehavior.always] keeps it above the input, so [hintText]
+  /// shows without focus, as for a value an empty field falls back to.
+  final FloatingLabelBehavior? floatingLabelBehavior;
+
   @override
   Widget build(BuildContext context) {
     return TextField(
@@ -255,6 +263,7 @@ class DivineTextField extends StatelessWidget {
         suffixIcon: suffixIcon,
         prefixText: prefixText,
         suffixText: suffixText,
+        floatingLabelBehavior: floatingLabelBehavior,
         prefixStyle: VineTheme.bodyLargeFont(
           color: context.vineColors.onSurfaceMuted,
         ),

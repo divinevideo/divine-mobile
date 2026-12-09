@@ -81,13 +81,13 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
     return null;
   }
   return (seriesId, episodeCoordinate) =>
-      _withListService<void>(ref, (service) async {
+      _withListService<bool>(ref, (service) async {
         if (service == null) {
           Log.warning(
             'No list service to add $episodeCoordinate to series $seriesId',
             category: LogCategory.video,
           );
-          return;
+          return false;
         }
         final result = await service.appendToSeries(
           seriesId,
@@ -103,11 +103,15 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
               '(${result.runtimeType})',
               category: LogCategory.video,
             );
+            return false;
+          case SeriesAppendFailed():
+            return false;
+          // A series saved on this device with the episode is published by
+          // the list service's next sync.
           case SeriesEpisodeAppended() ||
               SeriesEpisodeAppendedLocally() ||
-              SeriesEpisodeAlreadyInSeries() ||
-              SeriesAppendFailed():
-            break;
+              SeriesEpisodeAlreadyInSeries():
+            return true;
         }
       });
 });

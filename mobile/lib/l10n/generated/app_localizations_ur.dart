@@ -8506,6 +8506,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'یہ حصہ پوسٹ ہو گیا ہے لیکن ابھی آپ کی سیریز میں نہیں ہے۔ اسے شامل کرنے کے لیے دوبارہ کوشش کریں۔';
+
+  @override
   String get publishErrorRateLimited =>
       'ابھی بہت زیادہ اپلوڈز ہیں۔ تھوڑا انتظار کر کے دوبارہ کوشش کریں۔';
 
@@ -15051,6 +15055,37 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'کور فریم منتخب کرنے کے لیے ویڈیو میں آگے پیچھے جائیں';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'حصہ $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'حصہ $number از $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'یہاں کاٹیں';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'کٹ ہٹائیں';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'حصہ $first اور حصہ $second کے درمیان کٹ';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s سیریز';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => 'ایک منٹ، حصوں میں';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine ویڈیوز زیادہ سے زیادہ 6.3 سیکنڈ کی ہوتی ہیں، اس لیے آپ کا منٹ حصوں میں کاٹا جاتا ہے جو ترتیب سے ایک سیریز کے طور پر پوسٹ ہوتے ہیں۔ مختلف کٹ چاہییں؟ ایڈیٹر میں کٹ کھسکائیں یا مزید شامل کریں۔';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'ٹیگز تلاش یا شامل کریں';

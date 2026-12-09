@@ -14,6 +14,7 @@ import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_render_failure_reason.dart';
 import 'package:openvine/models/video_metadata/video_metadata_expiration.dart';
+import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -61,6 +62,7 @@ class VideoEditorProviderState {
     this.proofManifestJson,
     this.thumbnailTimestamp,
     this.customThumbnailPath,
+    this.seriesParts = const {},
     GlobalKey? deleteButtonKey,
   }) : _reportedMetadataLimitReached = metadataLimitReached,
        deleteButtonKey = deleteButtonKey ?? GlobalKey();
@@ -319,6 +321,11 @@ class VideoEditorProviderState {
   /// profile grid) survive the rendered clip being cleared on invalidation.
   final String? customThumbnailPath;
 
+  /// What the user set for the parts after the first of a 60s recording,
+  /// keyed by part index. The first part is the post itself and uses
+  /// [title], [description] and the cover above.
+  final Map<int, VideoSeriesPartDetails> seriesParts;
+
   /// Whether the video is valid and ready to be posted.
   ///
   /// Returns true if:
@@ -449,6 +456,7 @@ class VideoEditorProviderState {
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
+    Map<int, VideoSeriesPartDetails>? seriesParts,
   }) {
     // clearFinalRenderedClip forces renderFailed and c2paSigningFailed back to
     // false below, so passing either as `true` in the same call would be
@@ -541,6 +549,7 @@ class VideoEditorProviderState {
       customThumbnailPath: clearCustomThumbnailPath
           ? null
           : (customThumbnailPath ?? this.customThumbnailPath),
+      seriesParts: seriesParts ?? this.seriesParts,
     );
   }
 }

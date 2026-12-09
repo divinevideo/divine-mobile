@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "アップロードが中断されたよ。もう一回試す？",
   "publishErrorAccountChanged": "この動画は別のアカウントのものだよ。投稿するにはそのアカウントに戻ってね。",
   "publishErrorGeneric": "問題が発生したよ。もう一回試してみて。",
+  "publishErrorSeriesEpisodeNotAdded": "このパートは投稿できたけど、まだシリーズに入ってないよ。もう一度試して追加してね。",
   "publishErrorRateLimited": "今はアップロードが多すぎるよ。少し待ってからもう一回試してみて。",
   "publishErrorUploadSessionExpired": "アップロードのセッションが切れちゃったよ。もう一回試してみて。",
   "publishErrorPermissionDenied": "Divine にアップロードの権限がないよ。設定でアプリの権限を確認して、もう一回試してみて。",
@@ -4728,6 +4729,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "カバーの変更を破棄",
   "videoMetadataEditCoverConfirmSemanticLabel": "選択したフレームを動画のカバーに使用",
   "videoMetadataEditCoverStripSemanticLabel": "カバーフレームを選択するために動画をシーク",
+  "videoMetadataSeriesPartLabel": "パート{number}",
+  "videoMetadataSeriesPartSemanticLabel": "パート{number}/{count}",
+  "videoEditorSeriesAddCut": "ここでカット",
+  "videoEditorSeriesRemoveCut": "カットを削除",
+  "videoEditorSeriesCutSemanticLabel": "パート{first}とパート{second}の間のカット",
+  "videoRecorderSixtySecondsMode": "60秒シリーズ",
+  "videoRecorderSixtySecondsTitle": "1分をパートに分けて",
+  "videoRecorderSixtySecondsSubtitle": "Divineの動画は最長6.3秒なので、1分の動画はパートに分けられ、シリーズとして順番に投稿されます。別の位置で分けたい場合は、エディターでカットを動かしたり追加したりできます。",
   "userPickerRemoveSelectionSemantics": "{name}を削除",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

@@ -8102,6 +8102,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get publishErrorGeneric => '문제가 생겼어요. 다시 시도해주세요.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      '이 파트는 올라갔지만 아직 시리즈에 들어가지 않았어요. 다시 시도해서 추가해 주세요.';
+
+  @override
   String get publishErrorRateLimited => '지금 업로드가 너무 많아요. 잠시 후 다시 시도해주세요.';
 
   @override
@@ -14378,6 +14382,37 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoMetadataEditCoverStripSemanticLabel => '커버 프레임 선택을 위해 동영상 탐색';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return '파트 $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return '파트 $number/$count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => '여기서 자르기';
+
+  @override
+  String get videoEditorSeriesRemoveCut => '자르기 삭제';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return '파트 $first와 파트 $second 사이 자르기';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60초 시리즈';
+
+  @override
+  String get videoRecorderSixtySecondsTitle => '1분을 파트로 나눠서';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Divine 영상은 최대 6.3초라서, 1분 영상은 파트로 잘려 시리즈로 순서대로 게시돼요. 다르게 자르고 싶다면 편집기에서 자르기를 옮기거나 추가해 보세요.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => '태그 검색 또는 추가';

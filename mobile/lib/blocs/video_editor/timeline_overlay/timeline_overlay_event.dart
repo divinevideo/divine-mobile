@@ -19,6 +19,7 @@ class TimelineOverlayItemsUpdate extends TimelineOverlayEvent {
     this.timelineMarkers = const [],
     this.captionTrack,
     this.effects = const [],
+    this.maxOutputDuration = VideoEditorConstants.maxDuration,
   });
 
   final List<Layer> layers;
@@ -35,6 +36,10 @@ class TimelineOverlayItemsUpdate extends TimelineOverlayEvent {
 
   final Duration totalVideoDuration;
 
+  /// Where the session's export stops: the longest any item can run while
+  /// [totalVideoDuration] is not measured yet, and a sound of unknown length.
+  final Duration maxOutputDuration;
+
   @override
   List<Object?> get props => [
     layers,
@@ -45,6 +50,7 @@ class TimelineOverlayItemsUpdate extends TimelineOverlayEvent {
     timelineMarkers,
     captionTrack,
     effects,
+    maxOutputDuration,
   ];
 }
 

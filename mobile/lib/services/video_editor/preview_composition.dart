@@ -4,6 +4,7 @@
 import 'package:divine_video_player/divine_video_player.dart'
     show AudioEqualizer, VideoClip;
 import 'package:flutter/foundation.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/clip_speed_render_service.dart';
@@ -26,18 +27,24 @@ class PreviewComposition {
   /// Seam and speed renders share one [RenderSlotPool] unless a service is
   /// injected, so together they never open more native encoder sessions than
   /// the pool allows.
+  ///
+  /// [readMaxOutputDuration] says where the video stops and loops, which
+  /// decides the flash transitions spaced apart (see [clampTransitions]); one
+  /// video's [VideoEditorConstants.maxDuration] when not given.
   factory PreviewComposition({
     required List<DivineVideoClip> Function() readClips,
     required void Function(Future<void> operation, String description)
     runDetached,
     required VoidCallback onSeamRendered,
     required VoidCallback onSpeedClipRendered,
+    Duration Function()? readMaxOutputDuration,
     TransitionSeamRenderService? seamService,
     ClipSpeedRenderService? speedRenderService,
   }) {
     final renderSlots = RenderSlotPool();
     return PreviewComposition._(
       readClips: readClips,
+      readMaxOutputDuration: readMaxOutputDuration ?? _defaultMaxOutputDuration,
       runDetached: runDetached,
       onSeamRendered: onSeamRendered,
       onSpeedClipRendered: onSpeedClipRendered,
@@ -51,6 +58,7 @@ class PreviewComposition {
 
   PreviewComposition._({
     required List<DivineVideoClip> Function() readClips,
+    required Duration Function() readMaxOutputDuration,
     required void Function(Future<void> operation, String description)
     runDetached,
     required VoidCallback onSeamRendered,
@@ -58,6 +66,7 @@ class PreviewComposition {
     required TransitionSeamRenderService seamService,
     required ClipSpeedRenderService speedRenderService,
   }) : _readClips = readClips,
+       _readMaxOutputDuration = readMaxOutputDuration,
        _runDetached = runDetached,
        _onSeamRendered = onSeamRendered,
        _onSpeedClipRendered = onSpeedClipRendered,
@@ -65,7 +74,11 @@ class PreviewComposition {
        _speedRenderService = speedRenderService;
 
   final List<DivineVideoClip> Function() _readClips;
+  final Duration Function() _readMaxOutputDuration;
   final void Function(Future<void> operation, String description) _runDetached;
+
+  static Duration _defaultMaxOutputDuration() =>
+      VideoEditorConstants.maxDuration;
   final VoidCallback _onSeamRendered;
   final VoidCallback _onSpeedClipRendered;
 
@@ -118,7 +131,10 @@ class PreviewComposition {
   /// with the boundary it renders.
   Map<String, ({DivineVideoClip a, DivineVideoClip b, ClipTransition t})>
   _neededSeams(List<DivineVideoClip> clips) {
-    final clamped = clampTransitions(clips);
+    final clamped = clampTransitions(
+      clips,
+      maxOutputDuration: _readMaxOutputDuration(),
+    );
     final needed =
         <String, ({DivineVideoClip a, DivineVideoClip b, ClipTransition t})>{};
     void add(DivineVideoClip a, DivineVideoClip b, ClipTransition? t) {
@@ -218,7 +234,10 @@ class PreviewComposition {
   /// playing the instant live-retimed clip until the swap lands.
   void ensureSpeedClipsRendered(List<DivineVideoClip> clips) {
     if (_suspended) return;
-    final clamped = clampTransitions(clips);
+    final clamped = clampTransitions(
+      clips,
+      maxOutputDuration: _readMaxOutputDuration(),
+    );
     // The loop-restart wrap consumes the first clip's head and the last clip's
     // tail eagerly (see buildSeamAwarePlayerClips); those clips stay on live
     // retiming like interior seam-consumed clips.
@@ -287,6 +306,7 @@ class PreviewComposition {
   SeamTimeline? _cachedSeamTimeline;
   int? _cachedSeamTimelineClipsHash;
   int? _cachedSeamTimelineVersion;
+  Duration? _cachedSeamTimelineMaxOutputDuration;
 
   /// Returns the current [SeamTimeline], rebuilding when the clips change
   /// identity or the seam cache mutates ([TransitionSeamRenderService.version]).
@@ -306,7 +326,8 @@ class PreviewComposition {
     final cached = _cachedSeamTimeline;
     if (cached != null &&
         _cachedSeamTimelineClipsHash == clipsHash &&
-        _cachedSeamTimelineVersion == version) {
+        _cachedSeamTimelineVersion == version &&
+        _cachedSeamTimelineMaxOutputDuration == _readMaxOutputDuration()) {
       return cached;
     }
     return _refreshSeamTimeline(clips);
@@ -325,6 +346,7 @@ class PreviewComposition {
       _seamService,
       speedRenders: _speedRenderService,
       owners: owners,
+      maxOutputDuration: _readMaxOutputDuration(),
     );
     _builtClipVolumes = [
       for (var i = 0; i < playerClips.length; i++)
@@ -383,14 +405,17 @@ class PreviewComposition {
   }
 
   SeamTimeline _refreshSeamTimeline(List<DivineVideoClip> clips) {
+    final maxOutputDuration = _readMaxOutputDuration();
     final timeline = SeamTimeline(
       _previewClips(clips),
       _seamService,
       speedRenders: _speedRenderService,
+      maxOutputDuration: maxOutputDuration,
     );
     _cachedSeamTimeline = timeline;
     _cachedSeamTimelineClipsHash = Object.hashAll(clips);
     _cachedSeamTimelineVersion = _seamService.version;
+    _cachedSeamTimelineMaxOutputDuration = maxOutputDuration;
     return timeline;
   }
 

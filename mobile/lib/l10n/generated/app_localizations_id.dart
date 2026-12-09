@@ -8418,6 +8418,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get publishErrorGeneric => 'Terjadi kesalahan. Silakan coba lagi.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Bagian ini sudah diposting, tapi belum masuk ke serimu. Coba lagi untuk menambahkannya.';
+
+  @override
   String get publishErrorRateLimited =>
       'Terlalu banyak unggahan saat ini. Tunggu sebentar lalu coba lagi.';
 
@@ -14949,6 +14953,38 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Gulir video untuk memilih bingkai sampul';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Bagian $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Bagian $number dari $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Potong di sini';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Hapus potongan';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Potongan antara bagian $first dan bagian $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => 'Seri 60s';
+
+  @override
+  String get videoRecorderSixtySecondsTitle =>
+      'Satu menit, dalam beberapa bagian';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Video Divine berdurasi maksimal 6,3 detik, jadi menitmu dipotong menjadi bagian-bagian yang diposting berurutan sebagai seri. Mau potongan lain? Geser atau tambahkan potongan di editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Cari atau tambahkan tag';

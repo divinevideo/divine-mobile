@@ -8560,6 +8560,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'May nangyaring problema. Pakisubukan ulit.';
 
   @override
+  String get publishErrorSeriesEpisodeNotAdded =>
+      'Na-post na ang bahaging ito pero wala pa sa series mo. Subukan ulit para maidagdag ito.';
+
+  @override
   String get publishErrorRateLimited =>
       'Masyadong maraming upload ngayon. Maghintay sandali at subukan ulit.';
 
@@ -15173,6 +15177,38 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoMetadataEditCoverStripSemanticLabel =>
       'Mag-seek sa video para pumili ng cover frame';
+
+  @override
+  String videoMetadataSeriesPartLabel(String number) {
+    return 'Bahagi $number';
+  }
+
+  @override
+  String videoMetadataSeriesPartSemanticLabel(String number, String count) {
+    return 'Bahagi $number ng $count';
+  }
+
+  @override
+  String get videoEditorSeriesAddCut => 'Putulin dito';
+
+  @override
+  String get videoEditorSeriesRemoveCut => 'Alisin ang putol';
+
+  @override
+  String videoEditorSeriesCutSemanticLabel(String first, String second) {
+    return 'Putol sa pagitan ng bahagi $first at bahagi $second';
+  }
+
+  @override
+  String get videoRecorderSixtySecondsMode => '60s Series';
+
+  @override
+  String get videoRecorderSixtySecondsTitle =>
+      'Isang minuto, hinati sa mga bahagi';
+
+  @override
+  String get videoRecorderSixtySecondsSubtitle =>
+      'Hanggang 6.3 segundo lang ang mga video sa Divine, kaya hinahati ang minuto mo sa mga bahaging ipo-post nang sunod-sunod bilang isang serye. Gusto mo ng ibang putol? Ilipat o magdagdag ng putol sa editor.';
 
   @override
   String get videoMetadataTagsPickerSearchHint => 'Maghanap o magdagdag ng tag';

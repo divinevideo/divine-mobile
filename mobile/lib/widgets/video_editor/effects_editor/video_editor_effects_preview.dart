@@ -74,8 +74,12 @@ class _VideoEditorEffectsPreviewState extends State<VideoEditorEffectsPreview> {
       (VideoEditorAudioVisualizerCubit c) => c.state.effectSoundLevels,
     );
     final clips = context.select((ClipEditorBloc b) => b.state.clips);
+    final maxOutputDuration = context.select(
+      (ClipEditorBloc b) => b.state.maxOutputDuration,
+    );
     final timelineMap = _timelineMap = TransitionTimelineMap.fromClips(
       clips,
+      maxOutputDuration: maxOutputDuration,
     ).throughAllClips;
     _onPlayTime();
     return VideoEffectPreview(

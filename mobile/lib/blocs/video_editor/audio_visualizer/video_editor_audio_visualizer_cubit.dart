@@ -8,6 +8,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/effect_sound_band.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
@@ -36,15 +37,20 @@ class VideoEditorAudioVisualizerCubit
   /// Mirrors what plays in the video: [sounds] over [clips], and the clips
   /// detached onto layers of their own, [detachedClips].
   ///
-  /// The sound is read through every clip, as the preview plays them, also
+  /// The export stops at [maxOutputDuration]. The sound is read through every
+  /// clip, as the preview plays them, also
   /// past where the export stops, and is as loud as the export's before it
   /// (see [VideoEditorAudioLevelInput]); the export reads its own.
   void syncSources({
     required List<AudioEvent> sounds,
     required List<DivineVideoClip> clips,
     List<DetachedClipSound> detachedClips = const [],
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
-    final timelineMap = TransitionTimelineMap.fromClips(clips);
+    final timelineMap = TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration,
+    );
     List<AudioLevelPart> partsUntil(Duration videoEnd) => audioLevelSourcesFor(
       sounds: sounds,
       clips: clips,

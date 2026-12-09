@@ -96,11 +96,16 @@ Duration transitionDurationForConsumed(
 /// the first one as the video loops, becomes a dissolve of the same length, so
 /// the timeline stays as it is.
 ///
+/// The video ends and loops at [maxOutputDuration] when it runs longer: one
+/// video's [VideoEditorConstants.maxDuration], or a 60s recording's minute.
+///
 /// Returns `null` for any boundary (internal or wrap) with no room. Keyed by
 /// clip id rather than index so it stays correct even if the render pipeline
 /// reorders clips.
-Map<String, ClipTransition?> clampTransitions(List<DivineVideoClip> clips) =>
-    _clampAndSpace(clips).transitions;
+Map<String, ClipTransition?> clampTransitions(
+  List<DivineVideoClip> clips, {
+  Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+}) => _clampAndSpace(clips, maxOutputDuration).transitions;
 
 /// Transitions keyed like [clampTransitions], and where the flash transitions
 /// among them start to flash on the exported video before its loop point.
@@ -114,7 +119,8 @@ typedef _Clamped = ({
 /// [logClamps] off keeps a shrunk transition out of the log, for callers that
 /// evaluate many trial layouts per frame.
 _Clamped _clampAndSpace(
-  List<DivineVideoClip> clips, {
+  List<DivineVideoClip> clips,
+  Duration maxOutputDuration, {
   bool logClamps = true,
 }) {
   final n = clips.length;
@@ -176,7 +182,7 @@ _Clamped _clampAndSpace(
     scale: scale[n - 1] < scale[0] ? scale[n - 1] : scale[0],
     log: logClamps,
   );
-  return _withSpacedFlashes(clips, clamped);
+  return _withSpacedFlashes(clips, clamped, maxOutputDuration);
 }
 
 /// One flash transition on the exported video: the clip it follows and where
@@ -284,11 +290,9 @@ double _firstShareReaching(AnimationCurve curve, double target) {
 }
 
 /// Where an exported video [outputDuration] long ends and starts over: capped
-/// at [VideoEditorConstants.maxDuration].
-Duration _loopPoint(Duration outputDuration) =>
-    outputDuration < VideoEditorConstants.maxDuration
-    ? outputDuration
-    : VideoEditorConstants.maxDuration;
+/// at [maxOutputDuration], where the export stops.
+Duration _loopPoint(Duration outputDuration, Duration maxOutputDuration) =>
+    outputDuration < maxOutputDuration ? outputDuration : maxOutputDuration;
 
 /// [transitions] with every flash transition that the looping export would
 /// show within [minimumFlashTransitionGap] of another turned into a dissolve,
@@ -297,10 +301,11 @@ Duration _loopPoint(Duration outputDuration) =>
 _Clamped _withSpacedFlashes(
   List<DivineVideoClip> clips,
   Map<String, ClipTransition?> transitions,
+  Duration maxOutputDuration,
 ) {
   final (:moments, :outputDuration) = _flashMoments(clips, transitions);
   if (moments.isEmpty) return (transitions: transitions, flashes: const []);
-  final loopPoint = _loopPoint(outputDuration);
+  final loopPoint = _loopPoint(outputDuration, maxOutputDuration);
   final kept = <Duration>[];
   final dissolved = <String>{};
   for (final moment in moments) {
@@ -582,20 +587,25 @@ class TransitionTimelineMap {
     this._blends, {
     required this.editorDuration,
     required this.outputDuration,
+    required this.maxOutputDuration,
     required this.flashes,
     bool stopsWhereExportStops = true,
   }) : _stopsWhereExportStops = stopsWhereExportStops;
 
-  /// The map for [clips], their transitions clamped to the room they have.
+  /// The map of [clips] on a video that stops at [maxOutputDuration]: one
+  /// video's [VideoEditorConstants.maxDuration], or a 60s recording's minute.
+  /// Their transitions are clamped to the room they have.
   ///
   /// [logClamps] off keeps transitions shrunk to fit out of the log, for
   /// callers that build many trial maps in one gesture.
   factory TransitionTimelineMap.fromClips(
     List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
     bool logClamps = true,
   }) {
     final (transitions: clamped, :flashes) = _clampAndSpace(
       clips,
+      maxOutputDuration,
       logClamps: logClamps,
     );
     var editorTotal = Duration.zero;
@@ -628,6 +638,7 @@ class TransitionTimelineMap {
       blends,
       editorDuration: editorTotal,
       outputDuration: editorTotal - removed,
+      maxOutputDuration: maxOutputDuration,
       flashes: List.unmodifiable(flashes),
     );
   }
@@ -640,21 +651,25 @@ class TransitionTimelineMap {
   /// lasts.
   final Duration outputDuration;
 
+  /// Where the export stops, longer footage cut off.
+  final Duration maxOutputDuration;
+
   /// Where the posted video ends and starts over: [outputDuration], capped
-  /// where the export stops at [VideoEditorConstants.maxDuration]; on a map
+  /// where the export stops at [maxOutputDuration]; on a map
   /// [throughAllClips], where the clips end.
-  Duration get loopPoint =>
-      _stopsWhereExportStops ? _loopPoint(outputDuration) : outputDuration;
+  Duration get loopPoint => _stopsWhereExportStops
+      ? _loopPoint(outputDuration, maxOutputDuration)
+      : outputDuration;
 
   /// Where the exported video ends and starts over, also on a map
   /// [throughAllClips]: [outputDuration], capped at
-  /// [VideoEditorConstants.maxDuration].
-  Duration get exportEnd => _loopPoint(outputDuration);
+  /// [maxOutputDuration].
+  Duration get exportEnd => _loopPoint(outputDuration, maxOutputDuration);
 
   /// This map, looping where the clips end instead of where the export stops.
   ///
   /// The editor's player plays every clip, also past
-  /// [VideoEditorConstants.maxDuration], so effects previewed on it run there
+  /// [maxOutputDuration], so effects previewed on it run there
   /// too, and the creator sees them over footage they have yet to trim. Its
   /// [flashes] stay the export's: a flash transition past that cap does not
   /// count.
@@ -663,6 +678,7 @@ class TransitionTimelineMap {
     editorDuration: editorDuration,
     outputDuration: outputDuration,
     flashes: flashes,
+    maxOutputDuration: maxOutputDuration,
     stopsWhereExportStops: false,
   );
 
@@ -683,6 +699,7 @@ class TransitionTimelineMap {
         other.editorDuration != editorDuration ||
         other.outputDuration != outputDuration ||
         other._stopsWhereExportStops != _stopsWhereExportStops ||
+        other.maxOutputDuration != maxOutputDuration ||
         other._blends.length != _blends.length ||
         !const ListEquality<Duration>().equals(other.flashes, flashes)) {
       return false;
@@ -698,6 +715,7 @@ class TransitionTimelineMap {
     editorDuration,
     outputDuration,
     _stopsWhereExportStops,
+    maxOutputDuration,
     Object.hashAll(_blends),
     Object.hashAll(flashes),
   );

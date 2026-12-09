@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as model show AspectRatio, AudioEvent;
 import 'package:openvine/blocs/video_recorder/video_recorder_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
@@ -293,6 +294,7 @@ void main() {
       ),
     ).thenAnswer((_) async {});
 
+    when(() => clipManager.postsAsSeries).thenReturn(false);
     when(() => videoEditor.state).thenReturn(VideoEditorProviderState());
     when(
       () => videoEditor.resetForRecorderMode(
@@ -4478,6 +4480,87 @@ void main() {
 
     group('VideoRecorderRecorderModeSet', () {
       setUp(stubRecorderDefaults);
+      group('60s', () {
+        setUp(() {
+          when(
+            () => cameraService.setVideoStabilizationMode(any()),
+          ).thenAnswer((_) async => true);
+        });
+
+        test('gives the session a minute to record and render', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.sixtySeconds),
+          );
+          await pumpEventQueue();
+
+          expect(bloc.state.recorderMode, VideoRecorderMode.sixtySeconds);
+          verify(
+            () => clipManager.setMaxOutputDuration(
+              VideoEditorConstants.seriesMaxDuration,
+            ),
+          ).called(1);
+        });
+
+        test('goes back to a single post in capture', () async {
+          final bloc = buildBloc()
+            ..emit(
+              const VideoRecorderBlocState(
+                recorderMode: VideoRecorderMode.sixtySeconds,
+              ),
+            );
+          addTearDown(bloc.close);
+
+          bloc.add(
+            const VideoRecorderRecorderModeSet(VideoRecorderMode.capture),
+          );
+          await pumpEventQueue();
+
+          verify(
+            () => clipManager.setMaxOutputDuration(
+              VideoEditorConstants.maxDuration,
+            ),
+          ).called(1);
+          verify(
+            () => clipManager.clearAll(
+              keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+            ),
+          ).called(1);
+        });
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'a restored 60s session shows its tab and keeps its clips',
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const VideoRecorderSessionModeRestored(
+              VideoRecorderMode.sixtySeconds,
+            ),
+          ),
+          expect: () => [
+            isA<VideoRecorderBlocState>().having(
+              (state) => state.recorderMode,
+              'recorderMode',
+              VideoRecorderMode.sixtySeconds,
+            ),
+          ],
+          verify: (_) {
+            verify(
+              () => prefs.setString(
+                VideoRecorderMode.persistenceKey,
+                VideoRecorderMode.sixtySeconds.name,
+              ),
+            ).called(1);
+            verifyNever(
+              () => clipManager.clearAll(
+                keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+              ),
+            );
+          },
+        );
+      });
+
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'capture → classic flips defaults and clears clips + editor',
         setUp: () {
@@ -6163,6 +6246,23 @@ void main() {
           verify: (bloc) {
             expect(bloc.state.recorderMode, VideoRecorderMode.classic);
             expect(persistedMode, VideoRecorderMode.classic.name);
+          },
+        );
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'reopens the 60s tab from the editor of a 60s recording',
+          setUp: () => when(() => clipManager.postsAsSeries).thenReturn(true),
+          build: buildBloc,
+          act: (bloc) => bloc.add(
+            const VideoRecorderInitializeRequested(fromEditor: true),
+          ),
+          verify: (bloc) {
+            expect(bloc.state.recorderMode, VideoRecorderMode.sixtySeconds);
+            verifyNever(
+              () => clipManager.clearAll(
+                keepAutosavedDraft: any(named: 'keepAutosavedDraft'),
+              ),
+            );
           },
         );
       });

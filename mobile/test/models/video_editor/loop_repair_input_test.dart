@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop_alignment_repository/loop_alignment_repository.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
@@ -154,6 +155,20 @@ void main() {
       expect(input.clips.single.sourceEnd, const Duration(milliseconds: 6300));
       expect(clip.duration, const Duration(milliseconds: 8140));
       expect(clip.trimEnd, Duration.zero);
+    });
+
+    test('analyzes the whole minute of a 60s recording', () {
+      final clip = _clip('long').copyWith(
+        duration: const Duration(milliseconds: 8140),
+      );
+      final input = LoopRepairInputMapper.fromComposition(
+        [clip],
+        composition: const {},
+        maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+      );
+
+      expect(input.capability, LoopRepairCapability.supported);
+      expect(input.clips.single.sourceEnd, const Duration(milliseconds: 8140));
     });
 
     test('export window respects a source trim and uniform playback speed', () {

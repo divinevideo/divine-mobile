@@ -999,6 +999,7 @@ class _SoundOverlayControls extends StatelessWidget {
     final tracks = editor.stateManager.audioTracks;
     final sound = tracks.where((t) => t.id == item.id).firstOrNull;
     if (sound == null) return;
+    final maxDuration = context.read<ClipEditorBloc>().state.maxOutputDuration;
 
     final timingResult = await Navigator.of(context).push<AudioTimingResult>(
       PageRouteBuilder(
@@ -1007,7 +1008,10 @@ class _SoundOverlayControls extends StatelessWidget {
         barrierColor: VineTheme.transparent,
         transitionsBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
-        pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(sound: sound),
+        pageBuilder: (_, _, _) => VideoAudioEditorTimingScreen(
+          sound: sound,
+          maxDuration: maxDuration,
+        ),
       ),
     );
     if (timingResult == null || !context.mounted) return;

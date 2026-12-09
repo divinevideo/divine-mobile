@@ -79,12 +79,17 @@ bool _burnInHighlightsWords(CaptionTrack track) =>
 extension VideoEditorExtensions on ProImageEditorState {
   /// Serializes every relevant edit at the moment a repair is requested or
   /// checked. Playback position and selection deliberately do not enter it.
+  ///
+  /// [maxOutputDuration] is where the session's export stops; see
+  /// `ClipEditorState.maxOutputDuration`.
   LoopRepairInput loopRepairInput(
     List<DivineVideoClip> clips, {
     List<AudioEvent>? audioTracks,
     List<Duration>? timelineMarkers,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) => LoopRepairInputMapper.fromComposition(
     clips,
+    maxOutputDuration: maxOutputDuration,
     composition: {
       'layers': [for (final layer in activeLayers) layer.toMap()],
       'filters': [
@@ -497,6 +502,20 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
+  /// Persists where a 60s recording is cut into its parts in the editor's
+  /// history metadata, so undo puts the cuts before it back.
+  void setSeriesCuts(List<Duration> cuts) {
+    addHistory(
+      meta: {
+        ...stateManager.activeMeta,
+        VideoEditorConstants.seriesCutsStateHistoryKey: [
+          for (final cut in cuts) cut.inMilliseconds,
+        ],
+      },
+    );
+    setState(() {});
+  }
+
   /// Persists both clip and audio-track volumes in a single history entry.
   ///
   /// Canonical history write for volume changes. Creates one undo point that
@@ -595,6 +614,9 @@ extension VideoEditorExtensions on ProImageEditorState {
   /// same ids; sounds anchored to them are released rather than rebased (see
   /// [releaseAudioAnchors]). [copiedClipIds] maps each clip the edit
   /// duplicated to its source; see [setClipState].
+  ///
+  /// A grown sound stops where the export does, [maxOutputDuration]; see
+  /// `ClipEditorState.maxOutputDuration`.
   void setLengthenedClipState({
     required List<DivineVideoClip> previousClips,
     required List<DivineVideoClip> clips,
@@ -602,6 +624,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     List<Duration>? timelineMarkers,
     Set<String> replacedClipIds = const {},
     Map<String, String> copiedClipIds = const {},
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
     final currentTracks = stateManager.audioTracks;
     final grownTracks = _grownAudioTracks(
@@ -609,6 +632,7 @@ extension VideoEditorExtensions on ProImageEditorState {
       previousClips: previousClips,
       clips: clips,
       replacedClipIds: replacedClipIds,
+      maxOutputDuration: maxOutputDuration,
     );
     final currentLayers = activeLayers;
     final grownLayers = growLayersToCompositionEnd(
@@ -655,6 +679,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     required List<AudioEvent> currentTracks,
     required List<DivineVideoClip> previousClips,
     required List<DivineVideoClip> clips,
+    required Duration maxOutputDuration,
     Set<String> replacedClipIds = const {},
   }) => growAudioToCompositionEnd(
     rebaseAnchoredAudioForClipState(
@@ -663,7 +688,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     ),
     previousDuration: compositionDuration(previousClips),
     duration: compositionDuration(clips),
-    maxDuration: VideoEditorConstants.maxDuration,
+    maxDuration: maxOutputDuration,
   );
 
   /// Persists a new [layer] and a clip-list change as **one** history entry.
@@ -765,12 +790,14 @@ extension VideoEditorExtensions on ProImageEditorState {
     required List<DivineVideoClip> clips,
     required String layerId,
     List<Duration>? timelineMarkers,
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
   }) {
     final currentTracks = stateManager.audioTracks;
     final tracks = _grownAudioTracks(
       currentTracks: currentTracks,
       previousClips: previousClips,
       clips: clips,
+      maxOutputDuration: maxOutputDuration,
     );
 
     addHistory(

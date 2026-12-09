@@ -90,6 +90,16 @@ final class ExistingVideoSeries extends VideoSeriesSelection {
 final class NewVideoSeries extends VideoSeriesSelection {
   const NewVideoSeries({required this.name, this.description});
 
+  /// The new series a 60s recording goes out in until the creator names it:
+  /// named after its first part's [title], or [untitled] when it has none.
+  factory NewVideoSeries.forRecording(
+    String title, {
+    required String untitled,
+  }) {
+    final name = title.trim();
+    return NewVideoSeries(name: name.isNotEmpty ? name : untitled);
+  }
+
   final String name;
 
   /// What the series is about, or null when the creator wrote nothing.

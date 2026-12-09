@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Questo caricamento è stato interrotto. Vuoi riprovare?",
   "publishErrorAccountChanged": "Questo video appartiene a un altro account. Torna su quell'account per pubblicarlo.",
   "publishErrorGeneric": "Qualcosa è andato storto. Riprova.",
+  "publishErrorSeriesEpisodeNotAdded": "Questa parte è online, ma non è ancora nella tua serie. Riprova per aggiungerla.",
   "publishErrorRateLimited": "Troppi caricamenti in questo momento. Aspetta un attimo e riprova.",
   "publishErrorUploadSessionExpired": "La sessione di caricamento è scaduta. Riprova.",
   "publishErrorPermissionDenied": "Divine non ha il permesso di caricare. Controlla i permessi dell'app nelle impostazioni e riprova.",
@@ -4728,6 +4729,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Annulla le modifiche alla copertina",
   "videoMetadataEditCoverConfirmSemanticLabel": "Usa il fotogramma selezionato come copertina del video",
   "videoMetadataEditCoverStripSemanticLabel": "Scorri il video per selezionare il fotogramma di copertina",
+  "videoMetadataSeriesPartLabel": "Parte {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Parte {number} di {count}",
+  "videoEditorSeriesAddCut": "Taglia qui",
+  "videoEditorSeriesRemoveCut": "Rimuovi taglio",
+  "videoEditorSeriesCutSemanticLabel": "Taglio tra la parte {first} e la parte {second}",
+  "videoRecorderSixtySecondsMode": "Serie 60s",
+  "videoRecorderSixtySecondsTitle": "Un minuto, in parti",
+  "videoRecorderSixtySecondsSubtitle": "I video di Divine durano al massimo 6,3 secondi, quindi il tuo minuto viene tagliato in parti pubblicate in ordine come una serie. Vuoi tagli diversi? Spostali o aggiungine altri nell’editor.",
   "userPickerRemoveSelectionSemantics": "Rimuovi {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {

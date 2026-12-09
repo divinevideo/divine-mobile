@@ -1258,6 +1258,38 @@ void main() {
       });
     });
 
+    group('syncBeatSource', () {
+      test('ends the beats where the video stops', () async {
+        final long = DivineVideoClip(
+          id: 'long',
+          video: EditorVideo.file('${Directory.systemTemp.path}/long.mp4'),
+          duration: const Duration(seconds: 10),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+        );
+        final single = VideoEditorEffectsCubit()
+          ..syncBeatSource(sounds: const [], clips: [long]);
+        final minute = VideoEditorEffectsCubit()
+          ..syncBeatSource(
+            sounds: const [],
+            clips: [long],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          );
+        addTearDown(single.close);
+        addTearDown(minute.close);
+
+        expect(
+          single.state.beatInput?.exportEnd,
+          VideoEditorConstants.maxDuration,
+        );
+        expect(
+          minute.state.beatInput?.exportEnd,
+          const Duration(seconds: 10),
+        );
+      });
+    });
+
     group('date stamp', () {
       DivineVideoClip clip(String id, DateTime recordedAt) => DivineVideoClip(
         id: id,

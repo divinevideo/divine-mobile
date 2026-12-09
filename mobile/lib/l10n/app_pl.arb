@@ -181,6 +181,7 @@
   "publishErrorInterrupted": "Przesyłanie zostało przerwane. Chcesz spróbować ponownie?",
   "publishErrorAccountChanged": "Ten film należy do innego konta. Wróć na tamto konto, żeby go opublikować.",
   "publishErrorGeneric": "Coś poszło nie tak. Spróbuj ponownie.",
+  "publishErrorSeriesEpisodeNotAdded": "Ta część jest już opublikowana, ale jeszcze nie ma jej w twojej serii. Spróbuj ponownie, żeby ją dodać.",
   "publishErrorRateLimited": "Zbyt wiele przesyłań w tej chwili. Poczekaj chwilę i spróbuj ponownie.",
   "publishErrorUploadSessionExpired": "Sesja przesyłania wygasła. Spróbuj ponownie.",
   "publishErrorPermissionDenied": "Divine nie ma uprawnień do przesyłania. Sprawdź uprawnienia aplikacji w ustawieniach i spróbuj ponownie.",
@@ -4728,6 +4729,14 @@
   "videoMetadataEditCoverCloseSemanticLabel": "Odrzuć zmiany okładki",
   "videoMetadataEditCoverConfirmSemanticLabel": "Użyj wybranej klatki jako okładki filmu",
   "videoMetadataEditCoverStripSemanticLabel": "Przewijaj wideo, aby wybrać klatkę okładki",
+  "videoMetadataSeriesPartLabel": "Część {number}",
+  "videoMetadataSeriesPartSemanticLabel": "Część {number} z {count}",
+  "videoEditorSeriesAddCut": "Tnij tutaj",
+  "videoEditorSeriesRemoveCut": "Usuń cięcie",
+  "videoEditorSeriesCutSemanticLabel": "Cięcie między częścią {first} a częścią {second}",
+  "videoRecorderSixtySecondsMode": "Seria 60s",
+  "videoRecorderSixtySecondsTitle": "Minuta w częściach",
+  "videoRecorderSixtySecondsSubtitle": "Filmy na Divine trwają maksymalnie 6,3 sekundy, więc Twoja minuta zostaje pocięta na części publikowane po kolei jako seria. Wolisz inne cięcia? Przesuń je lub dodaj w edytorze.",
   "userPickerRemoveSelectionSemantics": "Usuń {name}",
   "@userPickerRemoveSelectionSemantics": {
     "placeholders": {
