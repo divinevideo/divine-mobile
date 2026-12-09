@@ -209,6 +209,33 @@ void main() {
       expect(deadEnds, isEmpty);
     });
 
+    test('lets the strobe flash up to eight times a second', () {
+      final tempo = effectSettingsOf(
+        const EditorEffectType.builtIn(VideoEffectType.strobe),
+      ).whereType<EffectSliderSetting>().single;
+      final strobe = VideoEffect.strobe(
+        params: {
+          for (final MapEntry(:key, :value) in effectSettingValuesOf(
+            const EditorEffectType.builtIn(VideoEffectType.strobe),
+            {tempo.key: tempo.max},
+          ).entries)
+            key: (value as num).toDouble(),
+        },
+      );
+
+      // One second, sampled in the middle of each of the plugin's 24 frames.
+      var flashes = 0;
+      var wasOn = false;
+      for (var frame = 0; frame < 24; frame++) {
+        final at = Duration(microseconds: (frame + 0.5) * 1e6 ~/ 24);
+        final on = strobe.frameAt(at).flash >= 0.5;
+        if (on && !wasOn) flashes++;
+        wasOn = on;
+      }
+
+      expect(flashes, 8);
+    });
+
     // The native PixelSortVideoEffect clamps the length to 0.3–2 and reads
     // directions 0 to 3; a slider or choice past them would do nothing.
     test('starts the pixel sort at mid sensitivity, its default length and '

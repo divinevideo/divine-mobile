@@ -1584,7 +1584,7 @@ List<EffectSetting> _builtInSettingsOf(VideoEffectType type) => switch (type) {
   VideoEffectType.oldFilm => const [_sepia, _flicker, _vignette],
   VideoEffectType.pixelate => const [_pixelSize],
   VideoEffectType.pixelPulse => const [_pulseTempo],
-  VideoEffectType.strobe => const [_pulseTempo],
+  VideoEffectType.strobe => const [_strobeTempo],
   VideoEffectType.negativeFlash => const [_flashLength],
   VideoEffectType.vignette => const [_builtInSize],
   VideoEffectType.blockGlitch => const [_frequency, _blockSize],
@@ -1641,7 +1641,7 @@ const _shakeSpeed = EffectSliderSetting(
   shownWhen: _whenNotOnBeat,
 );
 
-/// How often a pulse or a strobe's flash repeats.
+/// How often a pulse repeats.
 const _pulseTempo = EffectSliderSetting(
   key: VideoEffectParams.tempo,
   label: EffectSettingLabel.tempo,
@@ -1649,6 +1649,17 @@ const _pulseTempo = EffectSliderSetting(
   defaultValue: 1,
   min: 0.5,
   max: 2,
+  shownWhen: _whenNotOnBeat,
+);
+
+/// How often the strobe flashes: twice a second at 1, up to eight at 4.
+const _strobeTempo = EffectSliderSetting(
+  key: VideoEffectParams.tempo,
+  label: EffectSettingLabel.tempo,
+  group: EffectSettingGroup.motion,
+  defaultValue: 1,
+  min: 0.5,
+  max: 4,
   shownWhen: _whenNotOnBeat,
 );
 
