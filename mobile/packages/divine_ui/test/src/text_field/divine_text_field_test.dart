@@ -506,8 +506,8 @@ void main() {
         );
       }
 
-      // An empty field paints the hint, or the label inline when there is no
-      // hint, so these are the two states the typed-text case above hides.
+      // An empty field paints its label inline when it has one, and its hint
+      // otherwise, so these are the two states the typed-text case hides.
       testWidgets('paints the hint of an empty disabled field disabled', (
         tester,
       ) async {
