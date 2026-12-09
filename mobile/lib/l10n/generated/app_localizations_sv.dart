@@ -11073,6 +11073,30 @@ class AppLocalizationsSv extends AppLocalizations {
       'Text som redan använder stilen behåller sin look.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Sparade effektstilar';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Spara den här videons effekter';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'När du använder en stil ersätts videons effekter. Med Ångra får du tillbaka dem.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Lägg först till en effekt i den här videon och spara sedan looken här.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Inget sparat än. Spara din mix av effekter här och ge nästa video samma look med ett tryck.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Videor som redan använder stilen behåller sina effekter.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Klassisk';
 
   @override

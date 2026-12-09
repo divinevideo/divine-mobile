@@ -4,7 +4,7 @@ This document describes how to manage database migrations for the `db_client` pa
 
 ## Current Schema Version
 
-**Version: 42** (see `app_database.dart`).
+**Version: 43** (see `app_database.dart`).
 
 Version 2 is the legacy-normalization baseline. Earlier releases kept Drift's
 user-version at 1 while startup repair SQL added tables, columns, indexes, and
@@ -754,3 +754,20 @@ table created without them.
 When `dm_push_tickets` has no `notify_url`, it also deletes every stored alert
 request and adds that column, in one transaction: those requests were built
 before tickets were bound to an alert endpoint.
+
+## Version 43: saved effect styles
+
+Version 43 adds `saved_effect_styles` (#11695), the third saved-style table
+beside `saved_caption_styles` and `saved_title_styles`: the combinations of
+video effects a user saves from the effects editor, each effect with its
+intensity, settings, on-beat choice and window, so a signature look can be
+applied to later videos with one tap. Same JSON-blob shape (`EffectStyle`),
+same owner scoping, legacy-row claim and destructive-sign-out delete, and the
+`from < 43` step creates the owner index by hand for the same reason v13 and
+v16 do. Salvage copies it: a saved style has no other copy.
+
+A v42 database ran the guarded `beforeOpen` recovery, including
+`_ensureDmPushTickets` for the development shapes of the push-ticket tables,
+on every open. An upgrading open skips `beforeOpen`, so the `from == 42` step
+runs that recovery itself before the table is added, and `beforeOpen` keeps
+running `_ensureDmPushTickets` on every open from v42 on.

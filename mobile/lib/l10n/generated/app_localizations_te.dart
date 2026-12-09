@@ -11341,6 +11341,30 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ శైలిని ఇప్పటికే వాడుతున్న వచనం తన లుక్‌ను అలాగే ఉంచుకుంటుంది.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'సేవ్ చేసిన ఎఫెక్ట్ శైలులు';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'ఈ వీడియో ఎఫెక్ట్‌లను సేవ్ చేయండి';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'శైలిని వర్తింపజేస్తే ఈ వీడియో ఎఫెక్ట్‌లు మారిపోతాయి. అన్డుతో వాటిని తిరిగి పొందవచ్చు.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'ముందుగా ఈ వీడియోకు ఒక ఎఫెక్ట్‌ను జోడించండి, తర్వాత ఆ లుక్‌ను ఇక్కడ సేవ్ చేయండి.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'ఇంకా ఏమీ సేవ్ చేయలేదు. మీ ఎఫెక్ట్‌ల మిక్స్‌ను ఇక్కడ సేవ్ చేసి, తర్వాతి వీడియోకు ఒక్క ట్యాప్‌తో అదే లుక్ ఇవ్వండి.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'ఈ శైలిని ఇప్పటికే వాడుతున్న వీడియోలు తమ ఎఫెక్ట్‌లను అలాగే ఉంచుకుంటాయి.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'క్లాసిక్';
 
   @override

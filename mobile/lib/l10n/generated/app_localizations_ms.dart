@@ -11074,6 +11074,29 @@ class AppLocalizationsMs extends AppLocalizations {
       'Teks yang sudah menggunakan gaya ini mengekalkan rupanya.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Gaya kesan tersimpan';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'Simpan kesan video ini';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Menggunakan gaya akan menggantikan kesan video ini. Gunakan Buat Asal untuk mengembalikannya.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Tambah kesan pada video ini dahulu, kemudian simpan rupanya di sini.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Belum ada yang disimpan. Simpan gabungan kesan anda di sini dan berikan video seterusnya rupa yang sama dengan satu ketikan.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Video yang sudah menggunakan gaya ini mengekalkan kesannya.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Klasik';
 
   @override

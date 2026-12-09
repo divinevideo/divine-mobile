@@ -11094,6 +11094,29 @@ class AppLocalizationsAr extends AppLocalizations {
       'النصوص التي تستخدم هذا النمط بالفعل تحتفظ بمظهرها.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'أنماط التأثيرات المحفوظة';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'حفظ تأثيرات هذا الفيديو';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'تطبيق نمط يستبدل تأثيرات هذا الفيديو، ويمكن استعادتها بالتراجع.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'يجب إضافة تأثير إلى هذا الفيديو أولًا، ثم حفظ المظهر هنا.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'لم يُحفظ أي نمط بعد. يمكن حفظ مزيج التأثيرات هنا لمنح الفيديو التالي المظهر نفسه بلمسة واحدة.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'الفيديوهات التي تستخدم هذا النمط بالفعل تحتفظ بتأثيراتها.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'كلاسيكي';
 
   @override

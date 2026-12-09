@@ -1102,6 +1102,10 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             () => db.savedTitleStylesDao.deleteAllForUser(userPubkey),
           );
           await requiredDelete(
+            'savedEffectStyles',
+            () => db.savedEffectStylesDao.deleteAllForUser(userPubkey),
+          );
+          await requiredDelete(
             'pendingUploads',
             () => db.pendingUploadsDao.deleteAllForUser(userPubkey),
           );
@@ -1253,6 +1257,10 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
       sourceOwnerPubkey: DraftStorageService.anonymousOwnerPubkey,
     );
     await db.savedTitleStylesDao.claimLegacyRows(
+      userPubkey,
+      sourceOwnerPubkey: DraftStorageService.anonymousOwnerPubkey,
+    );
+    await db.savedEffectStylesDao.claimLegacyRows(
       userPubkey,
       sourceOwnerPubkey: DraftStorageService.anonymousOwnerPubkey,
     );

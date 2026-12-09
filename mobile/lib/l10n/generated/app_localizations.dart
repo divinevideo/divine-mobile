@@ -18741,6 +18741,42 @@ abstract class AppLocalizations {
   /// **'Text already using this style keeps its look.'**
   String get videoEditorTitleSavedStyleDeleteConfirmMessage;
 
+  /// Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved effect styles'**
+  String get videoEditorEffectStylesButtonSemanticLabel;
+
+  /// Button in the saved effect styles sheet that saves every effect of the video being edited as a new style.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this video\'s effects'**
+  String get videoEditorEffectStylesSaveCurrent;
+
+  /// Note under the save button of the saved effect styles sheet, shown while the video has effects: tapping a saved style replaces all of them, and the editor's Undo restores them.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying a style replaces this video\'s effects. Undo brings them back.'**
+  String get videoEditorEffectStylesApplyReplaces;
+
+  /// Note under the disabled save button of the saved effect styles sheet, shown while the video has no effects to save.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an effect to this video first, then save the look here.'**
+  String get videoEditorEffectStylesNothingToSave;
+
+  /// Empty state of the saved effect styles sheet, before any combination of effects was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.'**
+  String get videoEditorEffectStylesEmpty;
+
+  /// Body of the confirmation before deleting a saved effect style, reassuring that videos already using it keep their effects.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos already using this style keep their effects.'**
+  String get videoEditorEffectStyleDeleteConfirmMessage;
+
   /// No description provided for @videoEditorCaptionsPresetClassic.
   ///
   /// In en, this message translates to:

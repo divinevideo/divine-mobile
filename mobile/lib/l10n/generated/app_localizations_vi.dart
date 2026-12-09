@@ -11023,6 +11023,29 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chữ đang dùng kiểu này vẫn giữ nguyên diện mạo.';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Kiểu hiệu ứng đã lưu';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'Lưu hiệu ứng của video này';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Áp dụng một kiểu sẽ thay thế các hiệu ứng của video này. Dùng Hoàn tác để lấy lại.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Hãy thêm một hiệu ứng vào video này trước, rồi lưu diện mạo đó ở đây.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Chưa lưu gì cả. Lưu bộ hiệu ứng của bạn vào đây và cho video tiếp theo cùng diện mạo chỉ với một chạm.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Video đang dùng kiểu này vẫn giữ nguyên hiệu ứng.';
+
+  @override
   String get videoEditorCaptionsPresetClassic => 'Cổ điển';
 
   @override

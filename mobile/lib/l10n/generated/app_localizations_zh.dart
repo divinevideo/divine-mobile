@@ -10479,6 +10479,26 @@ class AppLocalizationsZh extends AppLocalizations {
       '已经使用此样式的文字会保持原样。';
 
   @override
+  String get videoEditorEffectStylesButtonSemanticLabel => '已保存的特效样式';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => '保存此视频的特效';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces => '应用样式会替换此视频的特效。点撤销即可恢复。';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave => '先给这个视频加一个特效，再在这里保存这个样式。';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      '还没有保存任何样式。把你的特效组合保存到这里，下个视频一点就能用上同样的效果。';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      '已经使用此样式的视频会保留它们的特效。';
+
+  @override
   String get videoEditorCaptionsPresetClassic => '经典';
 
   @override

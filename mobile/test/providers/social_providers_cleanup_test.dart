@@ -1885,6 +1885,76 @@ void main() {
       expect(claimed.single.ownerPubkey, _pubkeyA);
     });
 
+    Future<void> saveEffectStyleFor(String id, String? pubkey) =>
+        db.savedEffectStylesDao.upsertStyle(
+          id: id,
+          name: 'Retro',
+          style: '{}',
+          createdAt: DateTime.utc(2026),
+          ownerPubkey: pubkey,
+        );
+
+    test(
+      "destructive cleanup drops only the departing user's saved effect "
+      'styles (#11695)',
+      () async {
+        await saveEffectStyleFor('effects_a', _pubkeyA);
+        await saveEffectStyleFor('effects_b', _pubkeyB);
+
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        final service = subscription.read();
+
+        await service.onDatabaseCleanup!(
+          userPubkey: _pubkeyA,
+          deleteUserData: true,
+        );
+
+        final remaining = await db.savedEffectStylesDao.getStyles();
+        expect(remaining.map((row) => row.id), ['effects_b']);
+      },
+    );
+
+    test('a plain account switch keeps saved effect styles (#11695)', () async {
+      await saveEffectStyleFor('effects_a', _pubkeyA);
+
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final service = subscription.read();
+
+      await service.onDatabaseCleanup!(userPubkey: _pubkeyA);
+
+      final remaining = await db.savedEffectStylesDao.getStyles();
+      expect(remaining.map((row) => row.id), ['effects_a']);
+    });
+
+    test('sign-in claims ownerless saved effect styles (#11695)', () async {
+      await saveEffectStyleFor('effects_legacy', null);
+      await saveEffectStyleFor('effects_b', _pubkeyB);
+
+      final subscription = container.listen(
+        userDataCleanupServiceProvider,
+        (_, _) {},
+      );
+      addTearDown(subscription.close);
+      final service = subscription.read();
+
+      expect(service.onClaimLegacyRows, isNotNull);
+      await service.onClaimLegacyRows!(_pubkeyA);
+
+      final claimed = await db.savedEffectStylesDao.getStyles(
+        ownerPubkey: _pubkeyA,
+      );
+      expect(claimed.map((row) => row.id), ['effects_legacy']);
+      expect(claimed.single.ownerPubkey, _pubkeyA);
+    });
+
     test('non-destructive cleanup preserves pending reports (#8053)', () async {
       await db.pendingReportsDao.enqueue(reportFor('ra', _pubkeyA));
 
