@@ -49,6 +49,27 @@ class _HeldDeviceWrite extends InMemorySharedPreferencesStore {
   }
 }
 
+class _ControlledProjection extends InMemorySharedPreferencesStore {
+  _ControlledProjection() : super.empty();
+
+  bool fail = false;
+  Completer<void>? pending;
+  final entered = Completer<void>();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.${AccountPreferenceStore.projectionOwnerStorageKey}') {
+      if (fail) return false;
+      final gate = pending;
+      if (gate != null) {
+        if (!entered.isCompleted) entered.complete();
+        await gate.future;
+      }
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late SharedPreferences preferences;
@@ -166,6 +187,120 @@ void main() {
       );
       filters.dispose();
       await incoming.close();
+    });
+  });
+
+  group('committed bound changes', () {
+    for (final held in [false, true]) {
+      test(
+        'health and policy notify while projection is ${held ? 'held' : 'failing'}',
+        () async {
+          final originalBackend = SharedPreferencesStorePlatform.instance;
+          SharedPreferences.setMockInitialValues({});
+          final backend = _ControlledProjection();
+          SharedPreferencesStorePlatform.instance = backend;
+          final device = await SharedPreferences.getInstance();
+          final bound = AccountPreferenceStore(device);
+          final account = FakeAccountState(_accountB);
+          await bound.bind(account);
+          final filters = ContentFilterService(
+            ageVerificationService: AgeVerificationService(preferences: device),
+            accountPreferences: bound,
+          );
+          await filters.initialize();
+          await pumpEventQueue();
+          final readiness = <bool>[];
+          final subscription = filters.preferenceReadinessChanges.listen(
+            readiness.add,
+          );
+          var notifications = 0;
+          filters.addListener(() => notifications++);
+          addTearDown(() async {
+            backend.pending?.complete();
+            await pumpEventQueue();
+            await subscription.cancel();
+            filters.dispose();
+            bound.dispose();
+            await account.close();
+            SharedPreferences.resetStatic();
+            SharedPreferencesStorePlatform.instance = originalBackend;
+          });
+          backend.fail = !held;
+          if (held) backend.pending = Completer<void>();
+
+          // Invalid data resolves to the same Warn default, so only health
+          // changes. Consumers must still stop displaying ready media.
+          account.receive({'content_filter/flashing-lights': 'unreadable'});
+          await pumpEventQueue();
+          if (held) expect(backend.entered.isCompleted, isTrue);
+          expect(filters.hasLoadedPreferences, isFalse);
+          expect(readiness, [false]);
+          expect(notifications, 0);
+
+          account.receive({'content_filter/flashing-lights': 'warn'});
+          await pumpEventQueue();
+          expect(filters.hasLoadedPreferences, isTrue);
+          expect(readiness, [false, true]);
+          account.receive({'content_filter/flashing-lights': 'hide'});
+          await pumpEventQueue();
+          expect(
+            filters.getPreference(ContentLabel.flashingLights),
+            ContentFilterPreference.hide,
+          );
+          expect(notifications, 1);
+          expect(account.localWrites, 0);
+
+          if (held) {
+            backend.pending!.complete();
+            backend.pending = null;
+          } else {
+            backend.fail = false;
+            account.receive({'app_locale': 'fr'});
+          }
+          await pumpEventQueue();
+          expect(
+            jsonDecode(
+              device.getString(ContentFilterService.filterPrefsStorageKey)!,
+            ),
+            {'flashing-lights': 'hide'},
+          );
+          expect(readiness, [false, true]);
+          expect(notifications, 1);
+        },
+      );
+    }
+
+    test('local notifications follow journal durability even when projection fails', () async {
+      final originalBackend = SharedPreferencesStorePlatform.instance;
+      SharedPreferences.setMockInitialValues({});
+      final backend = _ControlledProjection();
+      SharedPreferencesStorePlatform.instance = backend;
+      final device = await SharedPreferences.getInstance();
+      final bound = AccountPreferenceStore(device);
+      final account = FakeAccountState(_accountB);
+      await bound.bind(account);
+      await pumpEventQueue();
+      var notifications = 0;
+      final subscription = bound.changes.listen((_) => notifications++);
+      addTearDown(() async {
+        await subscription.cancel();
+        bound.dispose();
+        await account.close();
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = originalBackend;
+      });
+      backend.fail = true;
+      final gate = account.pendingWrite = Completer<void>();
+      final mutation = bound.write('content_filter/spoiler', 'hide');
+      final failedProjection = expectLater(mutation, throwsStateError);
+      await pumpEventQueue();
+      expect(bound.read('content_filter/spoiler'), isNull);
+      expect(notifications, 0);
+      gate.complete();
+      await failedProjection;
+      await pumpEventQueue();
+      expect(bound.read('content_filter/spoiler'), 'hide');
+      expect(notifications, 1);
     });
   });
 
@@ -545,11 +680,15 @@ void main() {
         expect(preferences.getString('app_locale'), 'de');
 
         await store.suspendProjection();
+        var notifications = 0;
+        final subscription = store.changes.listen((_) => notifications++);
+        addTearDown(subscription.cancel);
         repository.receive({'app_locale': 'fr'});
         await pumpEventQueue();
 
         expect(preferences.getString('app_locale'), 'de');
         expect(store.read('app_locale'), 'fr');
+        expect(notifications, 1);
       },
     );
 
