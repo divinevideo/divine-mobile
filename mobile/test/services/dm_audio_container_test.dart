@@ -43,13 +43,33 @@ List<int> _aacMovie({
   List<int> inMovie = const [],
   List<int> inTrack = const [],
   List<int> afterTrack = const [],
+  int objectType = 0x40,
+  int audioObjectType = 2,
 }) => _box('moov', [
   ...inMovie,
   ..._box('trak', [
     ...inTrack,
     ..._box('mdia', [
       ..._box('hdlr', [...List.filled(8, 0), ...'soun'.codeUnits]),
-      ..._box('minf', _box('stbl', _box('stsd', 'mp4a'.codeUnits))),
+      ..._box(
+        'minf',
+        _box(
+          'stbl',
+          _box('stsd', [
+            ...[0, 0, 0, 0, 0, 0, 0, 1], // FullBox header and one entry.
+            ..._box('mp4a', [
+              ...List.filled(28, 0), // AudioSampleEntry version 0.
+              ..._box('esds', [
+                ...[0, 0, 0, 0], // FullBox header.
+                ...[3, 22, 0, 1, 0], // ES_Descriptor, stream ID and flags.
+                ...[4, 17, objectType, 0x15], // DecoderConfigDescriptor.
+                ...List.filled(11, 0), // Buffer size and bitrates.
+                ...[5, 2, audioObjectType << 3 | 4, 8], // AudioSpecificConfig.
+              ]),
+            ]),
+          ]),
+        ),
+      ),
     ]),
   ]),
   ...afterTrack,
@@ -173,6 +193,18 @@ void main() {
           [0, 0, 0, 0],
           moov,
         ]);
+
+        expect(DmAudioContainer.detect(file), isNull);
+      });
+
+      test('refuses MP3 in an MP4 audio sample entry', () {
+        final file = _bytes([_fileType('isom'), _aacMovie(objectType: 0x69)]);
+
+        expect(DmAudioContainer.detect(file), isNull);
+      });
+
+      test('refuses CELP in an MPEG-4 audio sample entry', () {
+        final file = _bytes([_fileType('isom'), _aacMovie(audioObjectType: 8)]);
 
         expect(DmAudioContainer.detect(file), isNull);
       });
@@ -496,6 +528,15 @@ void main() {
 
     group('dmMp4WithoutMetadata', () {
       final aac = _fixture('voice.m4a');
+
+      test('accepts and removes metadata containing video text', () {
+        final file = _bytes([
+          _fileType('M4A '),
+          _aacMovie(inMovie: _box('udta', 'video note'.codeUnits)),
+        ]);
+
+        expect(latin1.decode(dmMp4WithoutMetadata(file)), contains('free'));
+      });
 
       test('turns the metadata boxes of a movie into padding, and leaves '
           'every length and all else as it was', () {

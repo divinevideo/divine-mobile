@@ -88,9 +88,8 @@ bool _isWebmOpus(Uint8List bytes) {
   return codecs.isNotEmpty && codecs.every((codec) => codec == 'A_OPUS');
 }
 
-/// An MP4 file that Android's player reads as one, whose movie box holds an
-/// AAC sample entry (`mp4a`) and no video handler (`vide`), and is the
-/// movie box that player would read.
+/// An MP4 file that Android's player reads as one and whose movie contains
+/// only AAC audio tracks.
 bool _isMp4Aac(Uint8List bytes) => _mp4AacMetadata(bytes) != null;
 
 /// Where the metadata boxes of the AAC-in-MP4 file [bytes] are named, or
@@ -99,15 +98,15 @@ List<int>? _mp4AacMetadata(Uint8List bytes) {
   if (!_hasAscii(bytes, 4, 'ftyp') || !_isReadAsMp4ByMedia3(bytes)) {
     return null;
   }
-  final movie = _topLevelBox(bytes, 'moov', refusing: _steppedIntoAnywhere);
-  if (movie == null) return null;
-  final (start, end) = movie;
-  if (_indexOfAscii(bytes, 'mp4a', start: start, end: end) < 0 ||
-      _indexOfAscii(bytes, 'vide', start: start, end: end) >= 0) {
+  final metadata = <int>[];
+  try {
+    final data = ByteData.sublistView(bytes);
+    return _checkMp4Boxes(data, '', 0, bytes.length, metadata)
+        ? metadata
+        : null;
+  } on FormatException {
     return null;
   }
-  final metadata = <int>[];
-  return _boxesFit(bytes, start, end, metadata) ? metadata : null;
 }
 
 /// The MP4 file [bytes], AAC audio as [DmAudioContainer.detect] takes it,
@@ -132,78 +131,199 @@ Uint8List dmMp4WithoutMetadata(Uint8List bytes) {
   return copy;
 }
 
-/// Boxes media3's MP4 readers step into wherever they meet one, at the top
-/// of a file too. A movie box inside one of these, ahead of the real one,
-/// is the movie box they play.
-const Set<String> _steppedIntoAnywhere = {
-  'trak', 'mdia', 'minf', 'stbl', 'edts', 'meta', 'axte', 'moof', 'traf',
-  'mvex', //
+/// Containers recognized by the player and where their children belong.
+/// Requiring these relationships bounds recursion and keeps the validator
+/// and the player on the same movie and tracks.
+const _mp4ContainerParents = {
+  'moov': '',
+  'trak': 'moov',
+  'mdia': 'trak',
+  'minf': 'mdia',
+  'stbl': 'minf',
+  'edts': 'trak',
+  'dinf': 'minf',
+  'tref': 'trak',
+  'mvex': 'moov',
+  'moof': '',
+  'traf': 'moof',
 };
 
-/// Boxes of a movie whose own boxes a player reads for the audio.
-const Set<String> _movieContainers = {
-  'trak', 'mdia', 'minf', 'stbl', 'edts', 'dinf', 'mvex', //
-};
-
-/// Boxes of a movie that describe it and are not needed to play it.
-const Set<String> _movieMetadata = {'udta', 'meta'};
-
-/// Whether the boxes between [start] and [end] fill that stretch exactly,
-/// each at least as long as its own header, and so do the boxes inside each
-/// of the [_movieContainers] among them: no box claims more than the box it
-/// is in holds. Adds where each of the [_movieMetadata] among them is named
-/// to [metadata].
-bool _boxesFit(Uint8List bytes, int start, int end, List<int> metadata) {
-  final data = ByteData.sublistView(bytes);
-  var at = start;
-  while (at < end) {
-    if (end - at < 8) return false;
-    final size = data.getUint32(at);
-    if (size < 8 || size > end - at) return false;
-    final type = String.fromCharCodes(bytes, at + 4, at + 8);
-    if (_movieMetadata.contains(type)) {
-      metadata.add(at + 4);
-    } else if (_movieContainers.contains(type) &&
-        !_boxesFit(bytes, at + 8, at + size, metadata)) {
-      return false;
+bool _checkMp4Boxes(
+  ByteData data,
+  String parent,
+  int start,
+  int end,
+  List<int> metadata,
+) {
+  var primaryCount = 0;
+  var hasAudioHandler = false;
+  for (final (:type, :body, :end, :typeOffset) in _mp4Boxes(
+    data,
+    start,
+    end,
+    allowExtended: parent.isEmpty,
+  )) {
+    switch (type) {
+      case 'meta' || 'udta':
+        if (parent.isEmpty && primaryCount == 0 && type == 'meta') return false;
+        metadata.add(typeOffset);
+      case 'axte':
+        // Auxiliary tracks have their own parsing path in Media3.
+        return false;
+      case 'hdlr' when parent == 'mdia':
+        // The handler type follows the version/flags and predefined field.
+        const soundHandler = 0x736f756e; // 'soun'
+        if (hasAudioHandler ||
+            end - body < 12 ||
+            data.getUint32(body + 8) != soundHandler) {
+          return false;
+        }
+        hasAudioHandler = true;
+      case 'stsd' when parent == 'stbl':
+        if (++primaryCount != 1 ||
+            !_hasAacSampleDescriptions(data, body, end)) {
+          return false;
+        }
+      default:
+        final expectedParent = _mp4ContainerParents[type];
+        if (expectedParent == null) continue;
+        if (expectedParent != parent ||
+            (type == 'moof' && primaryCount == 0) ||
+            !_checkMp4Boxes(data, type, body, end, metadata)) {
+          return false;
+        }
+        if (type == 'moov' ||
+            type == 'trak' ||
+            type == 'mdia' ||
+            type == 'minf' ||
+            type == 'stbl') {
+          primaryCount++;
+        }
     }
-    at += size;
   }
-  return true;
+  return switch (parent) {
+    'moov' => primaryCount > 0,
+    'mdia' => primaryCount == 1 && hasAudioHandler,
+    '' || 'trak' || 'minf' || 'stbl' => primaryCount == 1,
+    _ => true,
+  };
 }
 
-/// The content range of the first top-level MP4 box of [type], or null when
-/// there is none, a box runs past the end of the file, or a box of one of
-/// the types in [refusing] comes before it.
-(int start, int end)? _topLevelBox(
-  Uint8List bytes,
-  String type, {
-  Set<String> refusing = const {},
-}) {
-  final data = ByteData.sublistView(bytes);
-  var offset = 0;
-  while (offset + 8 <= bytes.length) {
+Iterable<({String type, int body, int end, int typeOffset})> _mp4Boxes(
+  ByteData data,
+  int start,
+  int end, {
+  bool allowExtended = false,
+}) sync* {
+  final bytes = Uint8List.sublistView(data);
+  var offset = start;
+  while (offset < end) {
+    if (end - offset < 8) throw const FormatException('truncated MP4 box');
     var size = data.getUint32(offset);
     var header = 8;
-    if (size == 1) {
-      if (offset + 16 > bytes.length) return null;
+    if (allowExtended && size == 1 && end - offset >= 16) {
       size = data.getUint64(offset + 8);
       header = 16;
-    } else if (size == 0) {
-      size = bytes.length - offset;
+    } else if (allowExtended && size == 0) {
+      size = end - offset;
     }
-    // Compared this way round: a 64-bit size can be large enough that adding
-    // it to the offset wraps.
-    if (size < header || size > bytes.length - offset) return null;
-    if (_hasAscii(bytes, offset + 4, type)) {
-      return (offset + header, offset + size);
+    if (size < header || size > end - offset) {
+      throw const FormatException('invalid MP4 box length');
     }
-    if (refusing.contains(
-      String.fromCharCodes(bytes, offset + 4, offset + 8),
-    )) {
-      return null;
-    }
+    yield (
+      type: String.fromCharCodes(bytes, offset + 4, offset + 8),
+      body: offset + header,
+      end: offset + size,
+      typeOffset: offset + 4,
+    );
     offset += size;
+  }
+}
+
+bool _hasAacSampleDescriptions(ByteData data, int start, int end) {
+  if (end - start < 8) return false;
+  final count = data.getUint32(start + 4);
+  var seen = 0;
+  for (final entry in _mp4Boxes(data, start + 8, end)) {
+    // The ISO AudioSampleEntry (version 0) has a 28-byte fixed header.
+    if (++seen > count ||
+        entry.type != 'mp4a' ||
+        entry.end - entry.body < 28 ||
+        data.getUint16(entry.body + 8) != 0) {
+      return false;
+    }
+    var hasAac = false;
+    for (final box in _mp4Boxes(data, entry.body + 28, entry.end)) {
+      switch (box.type) {
+        case 'esds':
+          if (hasAac || !_hasAacDescriptor(data, box.body, box.end))
+            return false;
+          hasAac = true;
+        case 'btrt' || 'chan' || 'chnl' || 'srat' || 'sbtd' || 'free' || 'skip':
+          break;
+        default:
+          // Some players read another codec's configuration from the same
+          // sample entry. Only AAC setup and ancillary audio boxes belong here.
+          return false;
+      }
+    }
+    if (!hasAac) return false;
+  }
+  return seen > 0 && seen == count;
+}
+
+bool _hasAacDescriptor(ByteData data, int start, int end) {
+  final es = _mp4Descriptor(data, 3, start + 4, end);
+  if (es == null || es.end - es.body < 3) return false;
+  final flags = data.getUint8(es.body + 2);
+  // Voice recordings use a local elementary stream with no dependency,
+  // external URL or OCR stream.
+  if (flags & 0xe0 != 0) return false;
+  final config = _mp4Descriptor(data, 4, es.body + 3, es.end);
+  if (config == null || config.end - config.body < 13) return false;
+  final objectType = data.getUint8(config.body);
+  final streamType = data.getUint8(config.body + 1) >> 2;
+  if (streamType != 5) return false; // AudioStream.
+  if (objectType != 0x40 && (objectType < 0x66 || objectType > 0x68))
+    return false;
+  final specific = _mp4Descriptor(data, 5, config.body + 13, config.end);
+  if (specific == null || specific.end - specific.body < 2) return false;
+  final first = data.getUint8(specific.body) >> 3;
+  final audioObjectType = first == 31
+      ? 32 + ((data.getUint16(specific.body) >> 5) & 0x3f)
+      : first;
+  // AAC profiles in ISO/IEC 14496-3, including HE-AAC and AAC-ELD.
+  return const {
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    17,
+    19,
+    20,
+    23,
+    29,
+    39,
+  }.contains(audioObjectType);
+}
+
+({int body, int end})? _mp4Descriptor(
+  ByteData data,
+  int tag,
+  int start,
+  int end,
+) {
+  if (start >= end || data.getUint8(start) != tag) return null;
+  var size = 0;
+  for (var offset = start + 1; offset < end && offset <= start + 4; offset++) {
+    final byte = data.getUint8(offset);
+    size = (size << 7) | (byte & 0x7f);
+    final body = offset + 1;
+    if (byte & 0x80 == 0) {
+      return size <= end - body ? (body: body, end: body + size) : null;
+    }
   }
   return null;
 }
@@ -297,25 +417,4 @@ bool _hasBytes(Uint8List bytes, int offset, List<int> wanted) {
     if (bytes[offset + i] != wanted[i]) return false;
   }
   return true;
-}
-
-int _indexOfAscii(
-  Uint8List bytes,
-  String text, {
-  required int end,
-  int start = 0,
-}) => _indexOfBytes(bytes, text.codeUnits, start: start, end: end);
-
-/// Where [wanted] first starts between [start] and [end], or -1.
-int _indexOfBytes(
-  Uint8List bytes,
-  List<int> wanted, {
-  required int end,
-  int start = 0,
-}) {
-  final limit = (end < bytes.length ? end : bytes.length) - wanted.length;
-  for (var i = start; i <= limit; i++) {
-    if (_hasBytes(bytes, i, wanted)) return i;
-  }
-  return -1;
 }
