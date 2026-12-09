@@ -29,8 +29,6 @@ packages/badge_repository/lib/src/badge_repository.dart	30009 # open: #8999 / #1
 packages/badge_repository/lib/src/badge_repository.dart	30078 # fixed site: badge subscriptions rebuilt from a requireAllRelaysSettled read that also settles on terminal CLOSED refusals once another relay answered
 packages/bookmarks_repository/lib/src/bookmarks_repository.dart	10003 # fixed site: kind 10003 bookmarks rebuilt from an authoritative read of every configured relay, retried on fresh connections, withheld when incomplete
 packages/comments_repository/lib/src/comment_moderation_repository.dart	30078 # fixed site: video owner's kind 30078 comment moderation rebuilt from a requireAllRelaysSettled read that refuses an incomplete one
-packages/content_blocklist_repository/lib/src/content_blocklist_repository.dart	10000 # fixed site: settled read, migrate to readCurrentVersion (#11317)
-packages/content_blocklist_repository/lib/src/content_blocklist_repository.dart	30000 # open: #8998 (legacy d=block retire step)
 packages/creator_sync/lib/src/sync_index_client.dart	30078 # fixed site: settled read, migrate to readCurrentVersion (#11317)
 packages/creator_sync/lib/src/vault_key_service.dart	30078 # fixed site: settled read, migrate to readCurrentVersion (#11317)
 packages/curation_repository/lib/src/curation_repository.dart	30005 # review: publishCuration builds kind 30005 at d=<id> from its arguments with no base read; nothing in lib calls it
