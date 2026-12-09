@@ -781,6 +781,32 @@ void main() {
         expect(unmarked.hasBakedFlashingEffects, isFalse);
       },
     );
+
+    test(
+      'marks the render when it shows a flash transition',
+      () async {
+        DivineVideoClip into(ClipTransitionType type) =>
+            _createClip(0).copyWith(
+              transition: ClipTransition(
+                type: type,
+                duration: const Duration(milliseconds: 300),
+              ),
+            );
+        final (flashed, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [into(ClipTransitionType.flash), _createClip(1)],
+          editorStateHistory: const {},
+          taskId: 'final-render-flash-transition',
+        );
+        final (dissolved, _) = await VideoEditorRenderService.renderVideoToClip(
+          clips: [into(ClipTransitionType.dissolve), _createClip(1)],
+          editorStateHistory: const {},
+          taskId: 'final-render-dissolve-transition',
+        );
+
+        expect(flashed.hasBakedFlashingEffects, isTrue);
+        expect(dissolved.hasBakedFlashingEffects, isFalse);
+      },
+    );
   });
 
   group('final render detached video warnings', () {

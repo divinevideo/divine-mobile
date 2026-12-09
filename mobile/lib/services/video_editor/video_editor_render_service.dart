@@ -381,11 +381,16 @@ class VideoEditorRenderService {
         targetAspectRatio: renderClips.first.targetAspectRatio,
         thumbnailPath: cover?.path ?? renderClips.first.thumbnailPath,
         thumbnailTimestamp: cover?.timestamp,
-        hasBakedFlashingEffects: hasBakedFlashingEffects(
-          clips: renderClips,
-          layers:
-              parameters?.capturedLayers.map((item) => item.layer) ?? const [],
-        ),
+        // A flash transition the export shows is burned in too. Measured on
+        // the rendered clips, whose stop motion is already assembled.
+        hasBakedFlashingEffects:
+            hasBakedFlashingEffects(
+              clips: renderClips,
+              layers:
+                  parameters?.capturedLayers.map((item) => item.layer) ??
+                  const [],
+            ) ||
+            showsFlashTransition(renderClips),
         stickerRegions: stickerRegionsFor(
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,

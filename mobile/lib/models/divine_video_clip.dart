@@ -458,7 +458,8 @@ class DivineVideoClip {
 
   /// Whether flashing effects (see `isFlashingVideoEffect` and
   /// `isFlashingCustomVideoEffect`) are burned into [video]: set when a save
-  /// to the clip library, a merge or a layout render bakes them in. Renders,
+  /// to the clip library, a merge or a layout render bakes them in, and on a
+  /// final render that shows a flash transition. Renders,
   /// merges, layouts and library saves made from this clip carry it on, and
   /// so do renders and library saves that hold it in a detached video layer.
   ///
