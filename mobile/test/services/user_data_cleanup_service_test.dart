@@ -523,6 +523,26 @@ void main() {
           'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 
       test(
+        'forgets unreadable legacy policy without logging its account key',
+        () async {
+          final logs = LogCaptureService();
+          await logs.clearAllLogs();
+          final key = AccountPreferenceStore.legacyImportStorageKey(
+            verificationPubkey,
+          );
+          await prefs.setString(key, 'unreadable legacy source');
+          await service.clearUserSpecificData(
+            userPubkey: verificationPubkey,
+            forgetAccount: true,
+          );
+          expect(prefs.containsKey(key), isFalse);
+          final messages = logs.getRecentLogs().map((entry) => entry.message);
+          expect(messages, contains(startsWith('Cleared keys: ')));
+          expect(messages, isNot(contains(contains(key))));
+        },
+      );
+
+      test(
         'forgets the invite record without logging its account key',
         () async {
           final logs = LogCaptureService();

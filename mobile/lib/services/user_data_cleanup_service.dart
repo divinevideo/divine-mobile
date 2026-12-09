@@ -951,7 +951,10 @@ class UserDataCleanupService {
       );
       await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
       await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
-      await remove(AccountPreferenceStore.legacyImportStorageKey(userPubkey));
+      await remove(
+        AccountPreferenceStore.legacyImportStorageKey(userPubkey),
+        diagnosticKey: AccountPreferenceStore.legacyImportStoragePrefix,
+      );
       await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
       );
