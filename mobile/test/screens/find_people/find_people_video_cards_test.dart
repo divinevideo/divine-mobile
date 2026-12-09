@@ -486,6 +486,14 @@ void main() {
           of: card,
           matching: find.text(l10n.contentWarningViewAnyway),
         );
+        // An unknown warning is named by the heading alone, not twice.
+        expect(
+          find.descendant(
+            of: card,
+            matching: find.text(l10n.contentWarningSensitiveContent),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(reveal);
         await tester.pumpAndSettle();
         expect(image, findsOneWidget);

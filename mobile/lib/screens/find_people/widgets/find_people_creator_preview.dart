@@ -12,6 +12,7 @@ import 'package:openvine/blocs/find_people/find_people_preview_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/models/content_filter_preference.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/find_people_preview_decision.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -197,6 +198,10 @@ class _PreviewWarning extends StatelessWidget {
             ),
           );
         }
+        // An unknown warning already reads as the heading; do not repeat it.
+        final details = labels
+            .where((label) => label != ContentLabel.other.value)
+            .map((label) => humanizeContentLabel(context, label));
         return Padding(
           padding: const EdgeInsets.all(8),
           child: Column(
@@ -204,7 +209,10 @@ class _PreviewWarning extends StatelessWidget {
               Expanded(
                 child: Center(
                   child: Text(
-                    '${context.l10n.contentWarningSensitiveContent}\n${labels.map((label) => humanizeContentLabel(context, label)).join(', ')}',
+                    [
+                      context.l10n.contentWarningSensitiveContent,
+                      if (details.isNotEmpty) details.join(', '),
+                    ].join('\n'),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
