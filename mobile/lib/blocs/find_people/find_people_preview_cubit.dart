@@ -92,7 +92,11 @@ class FindPeoplePreviewCubit extends Cubit<FindPeoplePreviewState>
   FindPeoplePreviewDecision decisionFor(FollowSuggestion suggestion) {
     final preview = suggestion.videoPreview;
     if (!_ready || preview == null) {
-      return (preference: ContentFilterPreference.hide, warnLabels: const []);
+      return (
+        preference: ContentFilterPreference.hide,
+        warnLabels: const [],
+        rawWarnLabels: const [],
+      );
     }
     final trusted = {
       ..._labels.getContentWarnings(preview.id),

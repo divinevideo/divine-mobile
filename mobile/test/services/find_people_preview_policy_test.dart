@@ -84,7 +84,40 @@ void main() {
       );
       expect(result.preference, ContentFilterPreference.warn);
       expect(result.warnLabels, ['content-warning']);
+      expect(result.rawWarnLabels, ['new-warning']);
     });
+    test(
+      'warning identity preserves normalized raw values in stable order',
+      () {
+        final result = evaluateFindPeoplePreviewLabels(
+          creatorLabels: ['  New-Warning-B ', 'NEW-WARNING-A'],
+          trustedLabels: ['new-warning-a'],
+          moderationLabels: ['new-warning-b'],
+          filters: filters,
+          isOwner: false,
+        );
+        expect(result.warnLabels, ['content-warning']);
+        expect(result.rawWarnLabels, ['new-warning-a', 'new-warning-b']);
+      },
+    );
+    test(
+      'raw reveal identity preserves localized known warning categories',
+      () async {
+        await filters.setPreference(
+          ContentLabel.nudity,
+          ContentFilterPreference.warn,
+        );
+        final result = evaluateFindPeoplePreviewLabels(
+          creatorLabels: [' #NSFW '],
+          trustedLabels: [],
+          moderationLabels: [],
+          filters: filters,
+          isOwner: false,
+        );
+        expect(result.warnLabels, ['nudity']);
+        expect(result.rawWarnLabels, ['#nsfw']);
+      },
+    );
     test('adult markers retain the age gate', () async {
       await age.setAdultContentVerified(false);
       final result = evaluateFindPeoplePreviewLabels(

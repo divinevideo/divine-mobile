@@ -1,6 +1,7 @@
 // ABOUTME: Keeps discovery media behind current complete content policy.
 // ABOUTME: Only explicit reveal or Show can create thumbnail/blurhash widgets.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -81,15 +82,24 @@ class FindPeopleCreatorPreview extends ConsumerWidget {
             owner == auth.currentPublicKeyHex,
       ),
       child: BlocBuilder<FindPeoplePreviewCubit, FindPeoplePreviewState>(
-        builder: (context, state) => _PreviewContent(
-          key: ValueKey((preview, state.revision)),
-          suggestion: suggestion,
-          name: name,
-          onProfile: onProfile,
-          decision: context.read<FindPeoplePreviewCubit>().decisionFor(
+        builder: (context, state) {
+          final decision = context.read<FindPeoplePreviewCubit>().decisionFor(
             suggestion,
-          ),
-        ),
+          );
+          return _PreviewContent(
+            // A label for another video cannot retire this card's reveal.
+            // JSON preserves distinct raw warnings without delimiter collisions.
+            key: ValueKey((
+              preview,
+              decision.preference,
+              jsonEncode(decision.rawWarnLabels),
+            )),
+            suggestion: suggestion,
+            name: name,
+            onProfile: onProfile,
+            decision: decision,
+          );
+        },
       ),
     );
   }
