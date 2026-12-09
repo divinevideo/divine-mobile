@@ -733,11 +733,9 @@ class DivineVideoPlayerController {
     });
   }
 
-  /// Whether a `DivineVideoPlayer` widget showing this player tells it the
-  /// size its texture shows at, so iOS and macOS can draw frame effects at
-  /// that size rather than the video's (see [reportShownSize]).
-  @internal
-  bool get reportsShownSize =>
+  /// Whether the native player draws frame effects at the size its texture
+  /// shows at: a texture player on iOS and macOS.
+  bool get _reportsShownSize =>
       useTexture &&
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.iOS ||
@@ -753,10 +751,11 @@ class DivineVideoPlayerController {
   /// Records the size, in physical pixels, the widget [shower] shows this
   /// player's texture at, or forgets it when [size] is null.
   ///
-  /// On iOS and macOS the effects of [setFrameEffects] are then drawn at the
-  /// largest size any widget shows the video at, when that is smaller than
-  /// the video: they look the same, and the GPU is spared the pixels the
-  /// screen would not show. The export keeps the video's size.
+  /// On iOS and macOS a texture player then draws the effects of
+  /// [setFrameEffects] at the largest size any widget shows the video at,
+  /// when that is smaller than the video: they look the same, and the GPU is
+  /// spared the pixels the screen would not show. The export keeps the
+  /// video's size. Elsewhere this sends nothing.
   @internal
   void reportShownSize(Object shower, Size? size) {
     if (size == null) {
@@ -764,7 +763,7 @@ class DivineVideoPlayerController {
     } else {
       _shownSizes[shower] = size;
     }
-    if (!reportsShownSize || !_initialized || _disposed) return;
+    if (!_reportsShownSize || !_initialized || _disposed) return;
     Size? largest;
     for (final shown in _shownSizes.values) {
       largest = largest == null

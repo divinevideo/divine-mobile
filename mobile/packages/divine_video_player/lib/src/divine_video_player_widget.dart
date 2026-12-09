@@ -185,6 +185,13 @@ class _PlayerTexture extends StatelessWidget {
   static (int, Rect?) _layoutOf(DivineVideoPlayerState state) =>
       (state.rotationDegrees, state.textureCrop);
 
+  /// Whether the native texture player draws frame effects at the size it
+  /// shows at, so it wants that size reported.
+  static bool get _drawsEffectsAtShownSize =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS);
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<(int, Rect?)>(
@@ -195,7 +202,7 @@ class _PlayerTexture extends StatelessWidget {
         Widget texture = Texture(textureId: controller.textureId!);
         // Measured around the whole buffer, before the crop and rotation, so
         // the size is the buffer's own shape at the scale it shows.
-        if (controller.reportsShownSize) {
+        if (_drawsEffectsAtShownSize) {
           texture = _ShownSizeReporter(controller: controller, child: texture);
         }
         // The crop is in the buffer's orientation, so it goes inside the
