@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:models/models.dart' show VideoStickerRegion;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -94,6 +95,7 @@ class SeriesPartCutter {
         id: partId,
         video: EditorVideo.file(outputPath),
         duration: window.duration,
+        stickerRegions: _regionsInWindow(rendered.stickerRegions, window),
       );
       final proof = await _prove(
         clip: clip,
@@ -148,3 +150,33 @@ class SeriesPartCutter {
     }
   }
 }
+
+/// The hit regions use the same clock as the pixels cut into this part.
+List<VideoStickerRegion> _regionsInWindow(
+  List<VideoStickerRegion> regions,
+  VideoSeriesPartWindow window,
+) => [
+  for (final region in regions)
+    if ((region.end == null || region.end! > window.start) &&
+        (region.start == null || region.start! < window.end))
+      VideoStickerRegion(
+        kind: region.kind,
+        target: region.target,
+        centerX: region.centerX,
+        centerY: region.centerY,
+        width: region.width,
+        height: region.height,
+        rotation: region.rotation,
+        start: region.start == null
+            ? null
+            : (region.start! < window.start ? window.start : region.start!) -
+                  window.start,
+        end: region.end == null
+            ? null
+            : (region.end! > window.end ? window.end : region.end!) -
+                  window.start,
+        style: region.style,
+        label: region.label,
+        audience: region.audience,
+      ),
+];
