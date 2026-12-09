@@ -1387,7 +1387,8 @@ class VineTheme {
   /// Accent purple color.
   static const Color accentPurple = Color(0xFF8568FF);
 
-  /// Fixed gradients for dark-mode video thumbnails without a BlurHash.
+  /// Fixed gradients for video thumbnails without a BlurHash: feed tiles in
+  /// dark mode, and the library's clips and drafts in both modes.
   static const List<
     ({
       Color base,
