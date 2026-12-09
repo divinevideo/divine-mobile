@@ -8,6 +8,7 @@ import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -288,6 +289,53 @@ void main() {
         );
 
         expect(measured.requiredContentWarnings, isEmpty);
+      });
+
+      group('beside a frames-only stop-motion clip', () {
+        // The flash at the end of a 6.5 s clip starts at the 6.3 s loop
+        // point on this timeline, so it shows only if rendering lengthens
+        // something.
+        DivineVideoDraft lateFlashBefore(DivineVideoClip last) =>
+            DivineVideoDraft.create(
+              clips: [
+                clip('a', transition: flash).copyWith(
+                  duration: const Duration(milliseconds: 6500),
+                ),
+                last,
+              ],
+              title: '',
+              description: '',
+              hashtags: const {},
+              selectedApproach: 'native',
+            );
+
+        test('adds flashing lights wherever the flash sits', () {
+          final stills = DivineVideoClip(
+            id: 'stills',
+            stopMotionFrames: const [
+              StopMotionClipFrame(
+                path: '/tmp/still.jpg',
+                duration: Duration(milliseconds: 100),
+              ),
+            ],
+            duration: const Duration(milliseconds: 100),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+          );
+
+          expect(lateFlashBefore(stills).requiredContentWarnings, {
+            ContentLabel.flashingLights,
+          });
+        });
+
+        test('adds nothing for the same flash before a video clip', () {
+          final video = clip('b').copyWith(
+            duration: const Duration(milliseconds: 100),
+          );
+
+          expect(lateFlashBefore(video).requiredContentWarnings, isEmpty);
+        });
       });
     });
 

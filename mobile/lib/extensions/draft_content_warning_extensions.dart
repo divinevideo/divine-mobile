@@ -78,10 +78,17 @@ Set<ContentLabel> bakedEffectContentWarningsFor(
 /// The content warnings the flash transitions between [clips] make mandatory
 /// while no current flash check decides: flashing lights when the exported
 /// video shows one (see [showsFlashTransition]), as a flashing effect does.
-Set<ContentLabel> transitionContentWarningsFor(List<DivineVideoClip> clips) =>
-    showsFlashTransition(clips)
-    ? const {ContentLabel.flashingLights}
-    : const {};
+///
+/// A frames-only stop-motion clip is rendered to a video before the export,
+/// which can lengthen it and move every flash after it, so the timeline of
+/// [clips] cannot tell where those flashes land. With one, any flash
+/// transition counts.
+Set<ContentLabel> transitionContentWarningsFor(List<DivineVideoClip> clips) {
+  final shows = clips.any((clip) => clip.isStopMotion)
+      ? clips.any((clip) => clip.transition?.type.flashes ?? false)
+      : showsFlashTransition(clips);
+  return shows ? const {ContentLabel.flashingLights} : const {};
+}
 
 /// The content warnings the flash check of the final render [render] makes
 /// mandatory: flashing lights when it found the video flashing beyond WCAG
