@@ -1,4 +1,4 @@
-// ABOUTME: Bridges a capped stored replay with history on the same live request.
+// ABOUTME: Binds complete history to the same settled live-only request.
 // ABOUTME: Rejects evidence crossing a relay, socket, request or lifecycle boundary.
 import 'package:nostr_sdk/subscription.dart';
 
@@ -87,15 +87,9 @@ class ModerationLabelTailHistoryProof {
     return true;
   }
 
-  /// Exhaustive stored answers stand alone; others need every author bridged.
+  /// A live-only request skipped stored rows; every author needs its history.
   bool covers(Set<String> authors) =>
-      _settled &&
-      _requests.values.every(
-        (request) =>
-            (request!.$3 == SubscriptionRelayCoverageState.complete &&
-                request.$4) ||
-            authors.isNotEmpty && authors.every(_authors.contains),
-      );
+      _settled && authors.isNotEmpty && authors.every(_authors.contains);
 
   /// Retires history evidence when its owner reloads or removes a labeler.
   void forget(String author) => _authors.remove(author);

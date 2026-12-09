@@ -56,6 +56,25 @@ void main() {
   });
 
   group('ModerationLabelHistoryRecovery', () {
+    test('a fresh settled epoch starts immediately but failures back off', () {
+      fakeAsync((async) {
+        var calls = 0;
+        final recovery = ModerationLabelHistoryRecovery(
+          reload: (_) async => ++calls < 2 ? {first} : {},
+        );
+        recovery.request([first], immediately: true);
+        async.flushMicrotasks();
+        expect(calls, 1);
+        async.elapse(const Duration(seconds: 3));
+        expect(calls, 1);
+        async.elapse(const Duration(seconds: 1));
+        expect(calls, 2);
+        async.elapse(const Duration(days: 1));
+        expect(calls, 2);
+        recovery.dispose();
+      });
+    });
+
     test('duplicate requests coalesce before the initial delay', () {
       fakeAsync((async) {
         final calls = <Set<String>>[];

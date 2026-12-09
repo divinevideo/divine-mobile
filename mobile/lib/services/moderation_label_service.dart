@@ -89,8 +89,6 @@ class ModerationLabelService {
     maxDuration: defaultTailReplayMaxDuration,
     onExpired: _onTailReplayExpired,
   );
-  // The actual REQ's `since` stays fixed even when history advances watermarks.
-  int _tailRequestedSince = 0;
 
   void _watchPreviewRelays() {
     if (_disposed || _previewRelaySubscription != null) return;
@@ -134,15 +132,12 @@ class ModerationLabelService {
     _previewRelaySubscription = _nostrClient.relayStatusStream.listen(update);
   }
 
-  bool get _tailHasCoverage {
-    final coverage = _tailCoverage;
-    return _tailActive &&
-        !_previewDisconnected &&
-        _previewRequiredRelays.isNotEmpty &&
-        coverage != null &&
-        _tailHistoryProof.covers(_tailAuthors) &&
-        _tailAppliedCount >= coverage.deliveredEventCount;
-  }
+  // The proof owns required-relay connectivity and request-epoch checks.
+  bool get _tailHasCoverage =>
+      _tailActive &&
+      _tailCoverage != null &&
+      _tailHistoryProof.covers(_tailAuthors) &&
+      _tailAppliedCount >= _tailCoverage!.deliveredEventCount;
 
   void _updateTailCoverage(int generation) {
     if (_disposed || generation != _tailGeneration || !_tailActive) return;
@@ -151,6 +146,16 @@ class ModerationLabelService {
       requiredRelays: _previewRequiredRelays,
       connected: !_previewDisconnected,
     );
+    // limit:0 deliberately omitted stored rows. Even an empty/finish EOSE
+    // only establishes the live request; each author needs a complete history
+    // begun afterward, with that exact request retained throughout the walk.
+    if (_tailHistoryProof.beginHistory() != null &&
+        _tailHistoryProof.beginRecovery()) {
+      _requireFreshHistories(
+        _tailAuthors.where(_tailHistoryProof.needsHistory),
+        immediately: true,
+      );
+    }
     final ready = _tailHasCoverage;
     if (ready) {
       _tailReplay.endIfApplied(
@@ -443,17 +448,12 @@ class ModerationLabelService {
   int _tailRebuildDeferrals = 0;
   bool _tailRebuildPending = false;
 
-  /// Ids within each labeler's retained replay window.
-  ///
-  /// Relays can deliver distinct events out of timestamp order. Moving the
-  /// watermark therefore prunes only ids older than
-  /// [defaultTailReplayTolerance],
-  /// rather than rejecting every event older than the newest one. #8255.
+  /// Recent ids retained for deduplication. Older warnings are coalesced by
+  /// value instead, so timestamps never reject a newly received warning.
   final Map<String, Map<String, int>> _appliedLabelEventIds = {};
 
-  /// Newest label timestamp seen per labeler. A reconnect resumes the tail from
-  /// here (dedup absorbs the overlap) rather than from now, so labels published
-  /// during the gap are not missed. #8255.
+  /// Receipt-bounded timestamps for pruning deduplication ids, never for
+  /// restricting the live request or its admission of backdated events.
   final Map<String, int> _tailWatermark = {};
 
   /// Pending reconnect for the one shared tail. #8255.
@@ -584,14 +584,21 @@ class ModerationLabelService {
     }
   }
 
-  void _requireFreshHistories(Iterable<String> pubkeys) {
+  void _requireFreshHistories(
+    Iterable<String> pubkeys, {
+    bool immediately = false,
+  }) {
+    final fresh = <String>{};
     for (final pubkey in pubkeys) {
       _previewIncompleteHistories.add(pubkey);
       if (_recoveringHistories.add(pubkey)) {
         _tailHistoryProof.forget(pubkey);
         _invalidateLabelerLoad(pubkey);
-        _historyRecovery.request([pubkey]);
+        fresh.add(pubkey);
       }
+    }
+    if (fresh.isNotEmpty) {
+      _historyRecovery.request(fresh, immediately: immediately);
     }
   }
 
@@ -743,9 +750,9 @@ class ModerationLabelService {
 
   Set<String> get _wantedLoadedLabelers => Set<String>.of(_loadedLabelers);
 
-  Future<void> _requestTailRebuild() {
+  Future<void> _requestTailRebuild({bool urgent = false}) {
     _tailRebuildPending = true;
-    if (_tailRebuildDeferrals > 0) return Future<void>.value();
+    if (_tailRebuildDeferrals > 0 && !urgent) return Future<void>.value();
 
     final next = _tailUpdate.then((_) => _flushTailRebuild());
     _tailUpdate = next.then<void>(
@@ -801,10 +808,6 @@ class ModerationLabelService {
     _tailAuthors = authors;
     if (authors.isEmpty) return;
 
-    final since = authors
-        .map((pubkey) => _tailReplayFloor(_tailWatermark[pubkey]!))
-        .reduce((oldest, value) => value < oldest ? value : oldest);
-    _tailRequestedSince = since;
     _snapshotTailReplayFloors();
     _tailActive = true;
     // Completion must retire the deadline even before a UI asks for readiness.
@@ -814,7 +817,9 @@ class ModerationLabelService {
         Filter(
           authors: authors.toList(),
           kinds: [NostrEventKinds.label],
-          since: since,
+          // NIP-01: skip stored replay while retaining every newly received
+          // matching event, regardless of its signed creation timestamp.
+          limit: 0,
         ),
       ],
       onEose: () => _updateTailCoverage(generation),
@@ -862,14 +867,12 @@ class ModerationLabelService {
     final watermark = _tailWatermark[event.pubkey];
     if (watermark == null || !_tailAuthors.contains(event.pubkey)) return;
     _tailReplay.expireIfNeeded();
-    final floor = _tailAdmissionFloor(event.pubkey, watermark);
-    // History can advance the watermark while this actual REQ stays active.
-    if (event.createdAt < _tailRequestedSince) return;
+    final floor = _tailDedupFloor(event.pubkey, watermark);
     final observedAt = _tailReplay.observedWatermark(event.createdAt);
     if (observedAt > watermark) {
       _tailWatermark[event.pubkey] = observedAt;
-      // Seen ids live as long as the floor that can still admit them.
-      final floor = _tailAdmissionFloor(event.pubkey, observedAt);
+      // Retain recent ids; older arrivals still coalesce by warning value.
+      final floor = _tailDedupFloor(event.pubkey, observedAt);
       _appliedLabelEventIds[event.pubkey]?.removeWhere((_, createdAt) {
         return createdAt < floor;
       });
@@ -904,10 +907,8 @@ class ModerationLabelService {
     });
   }
 
-  int _tailAdmissionFloor(String pubkey, int watermark) =>
+  int _tailDedupFloor(String pubkey, int watermark) =>
       _tailReplay.floor(pubkey, watermark);
-
-  int _tailReplayFloor(int watermark) => _tailReplay.movingFloor(watermark);
 
   void _scheduleTailReconnect(int generation, [Object? error]) {
     if (_disposed || generation != _tailGeneration) return;
@@ -947,7 +948,7 @@ class ModerationLabelService {
     _tailReconnectTimer = Timer(_nextTailReconnectDelay(), () {
       _tailReconnectTimer = null;
       if (_disposed || generation != _tailGeneration) return;
-      unawaited(_requestTailRebuild());
+      unawaited(_requestTailRebuild(urgent: true));
     });
     _tailReconnectAttempt++;
   }
@@ -1169,7 +1170,7 @@ class ModerationLabelService {
 
       final watermark = _tailWatermark[labelerPubkey];
       if (watermark != null &&
-          event.createdAt >= _tailAdmissionFloor(labelerPubkey, watermark)) {
+          event.createdAt >= _tailDedupFloor(labelerPubkey, watermark)) {
         final applied = _appliedLabelEventIds.putIfAbsent(
           labelerPubkey,
           () => <String, int>{},

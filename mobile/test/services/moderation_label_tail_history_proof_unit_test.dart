@@ -53,18 +53,25 @@ void main() {
         expect(proof.covers({first, second}), isFalse);
       },
     );
-    test('an empty or explicitly finished answer needs no history bridge', () {
+    test('an empty or finished live-only answer still needs every history', () {
       final proof = ModerationLabelTailHistoryProof();
       proof.observe(
         _coverage(state: SubscriptionRelayCoverageState.complete),
         requiredRelays: {_url},
         connected: true,
       );
+      expect(proof.covers({first, second}), isFalse);
+      expect(proof.confirmHistory(first, proof.beginHistory(), {_url}), isTrue);
+      expect(proof.covers({first, second}), isFalse);
+      expect(
+        proof.confirmHistory(second, proof.beginHistory(), {_url}),
+        isTrue,
+      );
       expect(proof.covers({first, second}), isTrue);
       expect(
         proof.needsHistory(first),
-        isTrue,
-        reason: 'a finished EOSE cannot replace expired unapplied history',
+        isFalse,
+        reason: 'every author has a current post-EOSE history proof',
       );
     });
 
