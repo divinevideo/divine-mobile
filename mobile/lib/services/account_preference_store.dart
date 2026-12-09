@@ -101,6 +101,9 @@ class AccountPreferenceStore {
       'account_preferences_migrated_$pubkey';
 
   final _changes = StreamController<void>.broadcast();
+
+  /// Changes to the state served by [read] and [hasLoadedPreferences]. Bound
+  /// journal commits are observable even if their device projection fails.
   Stream<void> get changes => _changes.stream;
   void _notifyChanges() {
     if (!_closed) _changes.add(null);
@@ -209,6 +212,15 @@ class AccountPreferenceStore {
     await _subscription?.cancel();
     if (_closed || generation != _generation) return;
     _subscription = repository.changes.listen((_) {
+      if (_closed ||
+          generation != _generation ||
+          !identical(_repository, repository)) {
+        return;
+      }
+      // The repository publishes after its durable journal commit. Reads
+      // already serve that state; secondary device writes must not delay or
+      // suppress its policy/readiness notification, including while suspended.
+      _notifyChanges();
       unawaited(
         _project(generation).catchError((Object error, StackTrace stack) {
           Log.warning(

@@ -29,6 +29,7 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/find_people/widgets/find_people_creator_preview.dart';
 import 'package:openvine/screens/find_people/widgets/find_people_recommendations.dart';
+import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -36,9 +37,32 @@ import 'package:openvine/widgets/blurhash_display.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../helpers/test_provider_overrides.dart';
+import '../../services/support/fake_account_state.dart';
+
+class _ControlledProjection extends InMemorySharedPreferencesStore {
+  _ControlledProjection() : super.empty();
+
+  bool fail = false;
+  Completer<void>? pending;
+  final entered = Completer<void>();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.${AccountPreferenceStore.projectionOwnerStorageKey}') {
+      if (fail) return false;
+      final gate = pending;
+      if (gate != null) {
+        if (!entered.isCompleted) entered.complete();
+        await gate.future;
+      }
+    }
+    return super.setValue(valueType, key, value);
+  }
+}
 
 class _Follows extends Mock implements FollowRepository {}
 
@@ -93,12 +117,38 @@ void main() {
   late StreamController<int> labelChanges;
   late List<ModerationLabel> trustedWarnings;
 
+  late _ControlledProjection backend;
+  late FakeAccountState boundAccount;
+
   Future<void> prepare({
+    bool bindAccount = false,
     int creatorCount = 3,
     List<String> warnings = const [],
   }) async {
     containerReady = repositoryReady = cubitReady = false;
     SharedPreferences.setMockInitialValues({});
+    AccountPreferenceStore? accountStore;
+    if (bindAccount) {
+      final originalBackend = SharedPreferencesStorePlatform.instance;
+      backend = _ControlledProjection();
+      SharedPreferencesStorePlatform.instance = backend;
+      final prefs = await SharedPreferences.getInstance();
+      accountStore = AccountPreferenceStore(prefs);
+      boundAccount = FakeAccountState(owner, {
+        'content_filter/spoiler': 'show',
+      });
+      await accountStore.bind(boundAccount);
+      addTearDown(() async {
+        if (backend.pending case final pending? when !pending.isCompleted) {
+          pending.complete();
+        }
+        await pumpEventQueue();
+        accountStore?.dispose();
+        await boundAccount.close();
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = originalBackend;
+      });
+    }
     labelsReady = true;
     protectedMinor = false;
     age = AgeVerificationService(
@@ -108,7 +158,10 @@ void main() {
     );
     await age.initialize();
     await age.setAdultContentVerified(true);
-    filters = ContentFilterService(ageVerificationService: age);
+    filters = ContentFilterService(
+      ageVerificationService: age,
+      accountPreferences: accountStore,
+    );
     await filters.initialize();
     addTearDown(filters.dispose);
     labelChanges = StreamController<int>.broadcast(sync: true);
@@ -275,6 +328,50 @@ void main() {
   }
 
   group('video-led people cards', () {
+    for (final held in [false, true]) {
+      for (final value in ['hide', 'unreadable']) {
+        testWidgets(
+          '$value bound policy removes media while projection is ${held ? 'held' : 'failing'}',
+          (tester) async {
+            try {
+              await prepare(
+                creatorCount: 1,
+                warnings: ['spoiler'],
+                bindAccount: true,
+              );
+              await tester.pumpWidget(subject());
+              await tester.pumpAndSettle();
+              expect(find.byType(PassiveAuthThumbnailImage), findsOneWidget);
+              backend.fail = !held;
+              if (held) backend.pending = Completer<void>();
+
+              boundAccount.receive({'content_filter/spoiler': value});
+              await tester.pumpAndSettle();
+
+              if (held) expect(backend.entered.isCompleted, isTrue);
+              expect(filters.hasLoadedPreferences, value == 'hide');
+              if (value == 'hide') {
+                expect(
+                  filters.getPreference(ContentLabel.spoiler),
+                  ContentFilterPreference.hide,
+                );
+              }
+              expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
+              expect(find.byType(BlurhashDisplay), findsNothing);
+              expect(tester.takeException(), isNull);
+            } finally {
+              if (backend.pending case final pending?
+                  when !pending.isCompleted) {
+                pending.complete();
+              }
+              await tester.pumpAndSettle();
+              await cleanup(tester);
+            }
+          },
+        );
+      }
+    }
+
     for (final width in [800.0, 1440.0]) {
       testWidgets('desktop grid uses compact columns at $width pixels', (
         tester,
