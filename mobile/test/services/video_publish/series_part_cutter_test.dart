@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:c2pa_flutter/c2pa.dart';
+import 'package:fake_async/fake_async.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,7 @@ import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:path/path.dart' as path;
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -185,6 +188,116 @@ void main() {
         });
       }
 
+      test('removes a partial output after a native failure', () async {
+        late File output;
+        final cutter = SeriesPartCutter(
+          render: (outputPath, _) async {
+            output = File(outputPath)..writeAsStringSync('partial');
+            throw PlatformException(code: 'RENDER');
+          },
+          outputDirectory: () async => outputDirectory,
+        );
+        await expectLater(
+          cutter.cut(_seriesDraft(), _window, 'part'),
+          throwsA(isA<VideoRenderFailedException>()),
+        );
+        expect(output.existsSync(), isFalse);
+      });
+
+      test('keeps a successful output for its publish caller', () async {
+        late File output;
+        final cutter = SeriesPartCutter(
+          render: (outputPath, _) async {
+            output = File(outputPath)..writeAsStringSync('rendered');
+          },
+          prove: ({
+            required clip,
+            required clips,
+            required editorStateHistory,
+          }) async => null,
+          outputDirectory: () async => outputDirectory,
+        );
+        final part = await cutter.cut(_seriesDraft(), _window, 'part');
+        expect(part.clip.video?.file?.path, output.path);
+        expect(output.existsSync(), isTrue);
+      });
+
+      test('removes the cut when its proof throws', () async {
+        late File output;
+        final cutter = SeriesPartCutter(
+          render: (outputPath, _) async {
+            output = File(outputPath)..writeAsStringSync('rendered');
+          },
+          prove: ({
+            required clip,
+            required clips,
+            required editorStateHistory,
+          }) async => throw StateError('proof failed'),
+          outputDirectory: () async => outputDirectory,
+        );
+        await expectLater(
+          cutter.cut(_seriesDraft(), _window, 'part'),
+          throwsStateError,
+        );
+        expect(output.existsSync(), isFalse);
+      });
+
+      for (final nativeFails in [false, true]) {
+        test(
+          'removes a timed-out output after its late writer ${nativeFails ? 'fails' : 'succeeds'}',
+          () {
+            fakeAsync((async) {
+              final native = Completer<void>();
+              late File output;
+              Object? failure;
+              VideoRenderWatchdog.crashReporterOverride = (_, _) {};
+              addTearDown(
+                () => VideoRenderWatchdog.crashReporterOverride = null,
+              );
+              final cutter = SeriesPartCutter(
+                render: (outputPath, _) {
+                  output = File(outputPath)..writeAsStringSync('partial');
+                  return native.future.then(
+                    (_) => output.writeAsStringSync('late output'),
+                  );
+                },
+                outputDirectory: () async => outputDirectory,
+              );
+              unawaited(
+                cutter
+                    .cut(_seriesDraft(), _window, 'part')
+                    .then<void>(
+                      (_) => fail('timed out cut succeeded'),
+                      onError: (Object error, StackTrace stack) {
+                        failure = error;
+                      },
+                    ),
+              );
+              async.flushMicrotasks();
+              async.elapse(VideoEditorConstants.clipTrimWatchdogTimeout);
+              async.flushMicrotasks();
+              expect(
+                failure,
+                isA<VideoRenderFailedException>().having(
+                  (error) => error.reason,
+                  'reason',
+                  VideoRenderFailureReason.timedOut,
+                ),
+              );
+              // The writer still owns its file until it settles.
+              expect(output.existsSync(), isTrue);
+              if (nativeFails) {
+                native.completeError(PlatformException(code: 'CANCELLED'));
+              } else {
+                native.complete();
+              }
+              async.flushMicrotasks();
+              expect(output.existsSync(), isFalse);
+            });
+          },
+        );
+      }
+
       test('refuses a series draft that has no render', () async {
         final cutter = SeriesPartCutter(
           render: (_, _) async => fail('cut without a render'),
@@ -216,7 +329,9 @@ class _RenderManifestSigner extends C2paSigningService {
     this.sources = sources;
     final hasUnattestedRender =
         !renderAttested &&
-        sources.any((source) => source.path == '/tmp/render.mp4');
+        sources.any(
+          (source) => source.path == '/tmp/render.mp4',
+        );
     return C2paSigningResult(
       signedFilePath: outputPath,
       success: !hasUnattestedRender,
