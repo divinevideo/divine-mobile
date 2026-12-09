@@ -118,12 +118,7 @@ StarterClassicsFeedMixer createOnboardingStarterFeed({
         pubkey: starterClassicsListPubkey,
         dTag: starterClassicsListDTag,
       );
-      final permitted = await repository.applyHomeFeedPreferences(videos);
-      final watched = ClassicsWarmup.activeViews(preferences, viewerPubkey);
-      if (watched == null) return const [];
-      return permitted
-          .where((video) => !watched.contains(video.feedDedupKey))
-          .toList();
+      return repository.applyHomeFeedPreferences(videos);
     },
     tutorialMixer: tutorials,
     random: random,

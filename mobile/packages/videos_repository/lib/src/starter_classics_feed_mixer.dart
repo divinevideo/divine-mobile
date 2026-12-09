@@ -12,10 +12,10 @@ import 'package:videos_repository/src/tutorial_feed_mixer.dart';
 /// Composes a new account's curated starter Classics ahead of general Classics,
 /// then delegates tutorial spacing for the non-starter classics that follow.
 ///
-/// The starter list is fetched once per mixer lifetime (with a bounded read
-/// budget so a slow or failing list endpoint never blocks Classics), shuffled
-/// per viewer/session, and kept ahead of general Classics without altering
-/// upstream pagination metadata.
+/// A successful list read is reused for the mixer's lifetime. A failed or slow
+/// read falls back to general Classics and can be retried on the next page.
+/// The starter list is shuffled per viewer/session without altering upstream
+/// pagination metadata.
 class StarterClassicsFeedMixer {
   /// Creates a Home-scoped starter Classics composer.
   StarterClassicsFeedMixer({
@@ -71,6 +71,9 @@ class StarterClassicsFeedMixer {
   ) async {
     if (!_isEnabled()) return (_) => page;
 
+    bool keepVideo(VideoEvent video) =>
+        !isStarterClassic(video) || !_isWatched(video);
+
     final List<VideoEvent> starters;
     final ClassicFeedPageMix? tutorialMix;
 
@@ -80,12 +83,20 @@ class StarterClassicsFeedMixer {
       starters = await _ensureStartersLoaded(reshuffle: false);
       tutorialMix = _tutorialMixer == null
           ? null
-          : await _tutorialMixer.prepare(page, precedingVideos);
+          : await _tutorialMixer.prepare(
+              page,
+              precedingVideos,
+              keepVideo: keepVideo,
+            );
     } else {
       final starterFuture = _ensureStartersLoaded(
         reshuffle: precedingVideos.isEmpty,
       );
-      final tutorialFuture = _tutorialMixer?.prepare(page, precedingVideos);
+      final tutorialFuture = _tutorialMixer?.prepare(
+        page,
+        precedingVideos,
+        keepVideo: keepVideo,
+      );
       starters = await starterFuture;
       tutorialMix = tutorialFuture != null ? await tutorialFuture : null;
     }
@@ -111,7 +122,7 @@ class StarterClassicsFeedMixer {
 
       final mixedTail = tutorialMix != null
           ? tutorialMix(precedingForTutorials)
-          : page;
+          : page.withVideos(page.videos.where(keepVideo).toList());
 
       if (freshStarters.isEmpty) return mixedTail;
 

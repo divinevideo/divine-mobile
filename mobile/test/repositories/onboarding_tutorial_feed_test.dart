@@ -166,8 +166,13 @@ void main() {
         );
 
         final expectedOrder =
-            ([brokenStarter, starterA, starterB, starterC]..shuffle(Random(11)))
-                .where((video) => video.id != brokenStarter.id)
+            ([watchedRevision, brokenStarter, starterA, starterB, starterC]
+                  ..shuffle(Random(11)))
+                .where(
+                  (video) =>
+                      video.id != brokenStarter.id &&
+                      video.feedDedupKey != watchedStarter.feedDedupKey,
+                )
                 .toList();
 
         final starterFeed = createOnboardingStarterFeed(
@@ -180,7 +185,12 @@ void main() {
 
         final page = await starterFeed.decorate(
           HomeFeedResult(
-            videos: List.generate(6, (index) => _video(index + 1)),
+            videos: [
+              _video(1),
+              _video(2),
+              watchedStarter,
+              for (var index = 3; index <= 6; index++) _video(index),
+            ],
           ),
         );
 
@@ -203,7 +213,19 @@ void main() {
       'leaves non-enrolled and completed accounts on regular Classics without fetching the starter list',
       () async {
         final page = _classics();
-        for (final viewer in [null, _id(1000)]) {
+        final completedViewer = _id(1001);
+        await ClassicsWarmup.enroll(preferences, completedViewer);
+        final history = ClassicsWarmup(preferences, completedViewer);
+        addTearDown(history.close);
+        for (var index = 0; index < 100; index++) {
+          await history.recordView(_video(index).feedDedupKey);
+        }
+        expect(ClassicsWarmup.isEnrolled(preferences, completedViewer), isTrue);
+        expect(
+          ClassicsWarmup.startsInClassics(preferences, completedViewer),
+          isFalse,
+        );
+        for (final viewer in [null, _id(1000), completedViewer]) {
           final starterFeed = createOnboardingStarterFeed(
             videosRepository: () => repository,
             preferences: preferences,

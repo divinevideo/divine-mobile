@@ -192,7 +192,8 @@ void main() {
     );
 
     test(
-      'excludes watched, filtered, and unplayable starter classics',
+      'excludes watched starter revisions even when returned by the general '
+      'Classics page',
       () async {
         final watched = _video(501).copyWith(addressableDTag: 'seen');
         final watchedRevision = watched.copyWith(id: _id(502));
@@ -221,7 +222,9 @@ void main() {
           random: Random(3),
         );
 
-        final page = await mixer.decorate(_page([1, 2]));
+        final page = await mixer.decorate(
+          HomeFeedResult(videos: [_video(1), watched, _video(2)]),
+        );
         expect(page.videos.map((v) => v.id), [_id(505), _id(1), _id(2)]);
       },
     );

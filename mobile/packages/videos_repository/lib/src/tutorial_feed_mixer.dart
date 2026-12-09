@@ -59,15 +59,21 @@ class TutorialFeedMixer {
 
   /// Loads optional tutorials once. The caller supplies the up-to-date prefix
   /// when composing the page, which may have changed while the read ran.
+  /// [keepVideo] is evaluated at composition time before spacing tutorials.
   Future<ClassicFeedPageMix> prepare(
     HomeFeedResult page,
-    List<VideoEvent> precedingVideos,
-  ) async {
+    List<VideoEvent> precedingVideos, {
+    bool Function(VideoEvent)? keepVideo,
+  }) async {
+    HomeFeedResult currentPage() => keepVideo == null
+        ? page
+        : page.withVideos(page.videos.where(keepVideo).toList());
+
     if (!_isEnabled() ||
         page.videos.isEmpty ||
         _classicsSinceTutorial(precedingVideos) + page.videos.length <
             _classicsPerTutorial) {
-      return (_) => page;
+      return (_) => currentPage();
     }
 
     final List<VideoEvent> tutorials;
@@ -81,10 +87,10 @@ class TutorialFeedMixer {
         error: error,
         stackTrace: stackTrace,
       );
-      return (_) => page;
+      return (_) => currentPage();
     }
     HomeFeedResult mix(List<VideoEvent> preceding) =>
-        _mix(page, preceding, tutorials);
+        _mix(currentPage(), preceding, tutorials);
     return mix;
   }
 
