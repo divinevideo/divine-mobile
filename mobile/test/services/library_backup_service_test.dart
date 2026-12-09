@@ -452,6 +452,31 @@ void main() {
         );
       });
 
+      test('leaves out a clip whose green-screen photo signing could not '
+          'reach yet', () async {
+        const key = ClipChromaKey(key: ChromaKey.greenScreen());
+        final device = checkedDevice(
+          signPhotos: (paths) async => paths.toSet(),
+          sign: (_) async => const {},
+        );
+        final backdrop = device.write('backdrop.jpg', const [9]);
+        await device.clips.saveClip(
+          _clip(
+            device,
+            'keyed',
+          ).copyWith(chromaKey: key.withImageBackground(backdrop.path)),
+        );
+        statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+        final collection = await device.backup.collect();
+
+        expect(collection.contents.clipCount, isZero);
+        expect(
+          [for (final clip in collection.leftOut) (clip.clip.id, clip.reason)],
+          equals([('keyed', LibraryBackupLeftOutReason.signingUnavailable)]),
+        );
+      });
+
       test('names a clip that signing could not reach yet', () async {
         final device = checkedDevice(
           sign: (clips) async => {for (final clip in clips) clip.id},
@@ -639,6 +664,47 @@ void main() {
                 (entry.draft.id, entry.reason),
             ],
             equals([('draft-open', LibraryBackupLeftOutReason.notVerified)]),
+          );
+        });
+
+        test('leaves out a draft whose laid-over clip fills its key with a '
+            'photo signing could not reach yet', () async {
+          const key = ClipChromaKey(key: ChromaKey.greenScreen());
+          final device = checkedDevice(
+            signPhotos: (paths) async => paths.toSet(),
+            sign: (_) async => const {},
+          );
+          final backdrop = device.write('backdrop.jpg', const [9]);
+          statuses['backdrop'] = ClipProvenanceStatus.noCredentials;
+
+          final collection = await collectDraft(
+            device,
+            draft(device).copyWith(
+              editorStateHistory: {
+                'history': [
+                  {
+                    'layers': [
+                      DetachedClipLayerData(
+                        clip: _clip(device, 'overlay'),
+                        layerId: 'layer-1',
+                        chromaKey: key.withImageBackground(backdrop.path),
+                      ).toMeta(),
+                    ],
+                  },
+                ],
+              },
+            ),
+          );
+
+          expect(collection.contents.draftCount, isZero);
+          expect(
+            [
+              for (final entry in collection.leftOutDrafts)
+                (entry.draft.id, entry.reason),
+            ],
+            equals([
+              ('draft-open', LibraryBackupLeftOutReason.signingUnavailable),
+            ]),
           );
         });
 
