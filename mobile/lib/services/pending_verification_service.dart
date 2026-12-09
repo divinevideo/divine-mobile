@@ -311,34 +311,63 @@ class PendingVerificationService {
   /// Removes only the verification this caller loaded, without changing the
   /// shared publication pointer. Another tab may publish while deletion is
   /// suspended, so comparing and then clearing that pointer is not safe.
-  Future<void> clearAttempt(PendingVerification attempt) =>
-      _storageQueue.run(() async {
+  /// Tombstoning and deletion are independent best-effort operations. If both
+  /// fail, the warning reports that the record may remain resumable.
+  Future<void> clearAttempt(PendingVerification attempt) => _storageQueue.run(
+    () async {
+      try {
+        _storageQueue._ensurePublicationCertain();
+        final key = attempt._storageRecordKey;
+        if (key == null ||
+            (key != _legacyRecordKey && !key.startsWith(_recordPrefix))) {
+          return;
+        }
+        final legacy = key == _legacyRecordKey;
+        var tombstoned = false;
         try {
-          _storageQueue._ensurePublicationCertain();
-          final key = attempt._storageRecordKey;
-          if (key == null) return;
-          if (key == _legacyRecordKey) {
-            // New saves never write these legacy keys, so this cannot delete
-            // a newly published attempt from another tab.
-            await _storage.write(
-              key: _keyCreatedAt,
-              value: DateTime.fromMillisecondsSinceEpoch(0).toIso8601String(),
-            );
-            await _deleteLegacyData();
-          } else {
-            // A consumed record must stay unreadable even if its subsequent
-            // best-effort deletion fails. No other attempt writes this key.
-            await _storage.write(key: key, value: '{}');
-            await _removeRecord(key);
-          }
+          // A successful tombstone keeps the attempt unreadable even when
+          // subsequent deletion fails. New saves never reuse these keys.
+          await _storage.write(
+            key: legacy ? _keyCreatedAt : key,
+            value: legacy
+                ? DateTime.fromMillisecondsSinceEpoch(0).toIso8601String()
+                : '{}',
+          );
+          tombstoned = true;
         } catch (e) {
           Log.warning(
-            'Failed to clear verification attempt (${e.runtimeType})',
+            'Failed to mark verification consumed; attempting deletion '
+            '(${e.runtimeType})',
             name: 'PendingVerificationService',
             category: LogCategory.auth,
           );
         }
-      });
+        try {
+          // A write refusal must not prevent independently available deletion.
+          if (legacy) {
+            await _deleteLegacyData();
+          } else {
+            await _storage.delete(key: key);
+          }
+        } catch (e) {
+          Log.warning(
+            tombstoned
+                ? 'Failed to delete consumed verification (${e.runtimeType})'
+                : 'Verification write and deletion both failed; the attempt '
+                      'may remain resumable (${e.runtimeType})',
+            name: 'PendingVerificationService',
+            category: LogCategory.auth,
+          );
+        }
+      } catch (e) {
+        Log.warning(
+          'Failed to clear verification attempt (${e.runtimeType})',
+          name: 'PendingVerificationService',
+          category: LogCategory.auth,
+        );
+      }
+    },
+  );
 
   Future<void> _publishSlot(String slot) async {
     try {

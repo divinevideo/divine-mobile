@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/pending_verification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
 
@@ -222,7 +223,7 @@ void main() {
     }
 
     test(
-      'attempt cleanup ignores a value that was not loaded from storage',
+      'attempt cleanup ignores missing or foreign record identity',
       () async {
         await service.save(
           deviceCode: 'current',
@@ -237,7 +238,153 @@ void main() {
             createdAt: DateTime.now(),
           ),
         );
+        storedValues['unrelated_secure_key'] = 'synthetic unrelated value';
+        final before = Map<String, String>.of(storedValues);
+        await service.clearAttempt(
+          PendingVerification(
+            attemptId: 'unrelated_secure_key',
+            deviceCode: 'unowned',
+            verifier: 'unowned-verifier',
+            email: 'unowned@example.com',
+            createdAt: DateTime.now(),
+          ),
+        );
+        expect(storedValues, before);
         expect((await service.load())?.deviceCode, 'current');
+      },
+    );
+
+    for (final legacy in [false, true]) {
+      for (final writeFails in [false, true]) {
+        for (final deleteFails in [false, true]) {
+          test(
+            'attempt cleanup independent I/O: legacy $legacy, write failure $writeFails, delete failure $deleteFails',
+            () async {
+              if (legacy) {
+                storedValues.addAll({
+                  'pending_verification_device_code': 'consumed-device',
+                  'pending_verification_verifier': 'consumed-verifier',
+                  'pending_verification_email': 'consumed@example.com',
+                  'pending_verification_created_at': DateTime.now()
+                      .toIso8601String(),
+                });
+              } else {
+                await service.save(
+                  deviceCode: 'consumed-device',
+                  verifier: 'consumed-verifier',
+                  email: 'consumed@example.com',
+                );
+              }
+              final attempt = (await service.load())!;
+              final pointer = preferences.getString(
+                'pending_verification_committed_slot',
+              );
+              final writeKey = legacy
+                  ? 'pending_verification_created_at'
+                  : attempt.attemptId!;
+              if (writeFails) {
+                when(
+                  () => storage.write(
+                    key: writeKey,
+                    value: any(named: 'value'),
+                  ),
+                ).thenAnswer(
+                  (_) async =>
+                      throw StateError('synthetic tombstone write refusal'),
+                );
+              }
+              if (deleteFails) {
+                when(() => storage.delete(key: any(named: 'key'))).thenAnswer(
+                  (_) async => throw StateError('synthetic deletion refusal'),
+                );
+              }
+              await LogCaptureService().clearAllLogs();
+              clearInteractions(storage);
+              await service.clearAttempt(attempt);
+              verify(
+                () => storage.write(
+                  key: writeKey,
+                  value: any(named: 'value'),
+                ),
+              ).called(1);
+              final deletedKeys = legacy
+                  ? [
+                      'pending_verification_device_code',
+                      'pending_verification_verifier',
+                      'pending_verification_email',
+                      'pending_verification_created_at',
+                      'pending_verification_invite_code',
+                      'pending_verification_owner_public_key_hex',
+                    ]
+                  : [attempt.attemptId!];
+              for (final key in deletedKeys) {
+                verify(() => storage.delete(key: key)).called(1);
+              }
+              expect(
+                preferences.getString('pending_verification_committed_slot'),
+                pointer,
+              );
+              final warnings = LogCaptureService()
+                  .getRecentLogs()
+                  .map((entry) => entry.message)
+                  .join('\n');
+              if (writeFails && deleteFails) {
+                expect(warnings, contains('may remain resumable'));
+                // With every persistence operation refused, neither this runtime
+                // nor a restarted one can honestly claim durable consumption.
+                expect((await service.load())?.deviceCode, attempt.deviceCode);
+                final cold = PendingVerificationService(
+                  storage,
+                  preferences,
+                  storageQueue: PendingVerificationStorageQueue(),
+                );
+                expect((await cold.load())?.deviceCode, attempt.deviceCode);
+              } else {
+                expect(await service.load(), isNull);
+              }
+              // A fault consuming A must not poison publication or another record.
+              await service.save(
+                deviceCode: 'successor-device',
+                verifier: 'successor-verifier',
+                email: attempt.email,
+              );
+              expect((await service.load())?.deviceCode, 'successor-device');
+            },
+          );
+        }
+      }
+    }
+
+    test(
+      'uncertain publication blocks both attempt cleanup operations',
+      () async {
+        final platform = _PublicationStore();
+        SharedPreferencesStorePlatform.instance = platform;
+        final attempt = (await service.save(
+          deviceCode: 'original',
+          verifier: 'original-verifier',
+          email: 'original@example.com',
+        ))!;
+        platform.refuseNext = true;
+        await expectLater(
+          service.save(
+            deviceCode: 'uncertain',
+            verifier: 'uncertain-verifier',
+            email: 'uncertain@example.com',
+          ),
+          throwsStateError,
+        );
+        final before = Map<String, String>.of(storedValues);
+        clearInteractions(storage);
+        await service.clearAttempt(attempt);
+        verifyNever(
+          () => storage.write(
+            key: any(named: 'key'),
+            value: any(named: 'value'),
+          ),
+        );
+        verifyNever(() => storage.delete(key: any(named: 'key')));
+        expect(storedValues, before);
       },
     );
 
