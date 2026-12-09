@@ -36,6 +36,63 @@ AudioEvent _sound(String id) => AudioEvent.fromNostrEvent(
 
 void main() {
   group(YearInReviewSoundCreditsRepository, () {
+    for (final invisible in [
+      '\u200B',
+      '\u200D',
+      '\u2060',
+      '\uFE0F',
+      '\u2800',
+    ]) {
+      for (final field in ['title', 'creator', 'licence']) {
+        test(
+          'invisible-only $field U+${invisible.codeUnitAt(0).toRadixString(16)} keeps pointer fallback',
+          () async {
+            final repository = YearInReviewSoundCreditsRepository(
+              loadSound: (id) async => AudioEvent(
+                id: id,
+                pubkey: testPubkeyFromSeed(1),
+                createdAt: 1,
+                title: field == 'title' ? invisible : null,
+                creatorName: field == 'creator' ? invisible : null,
+                licenseName: field == 'licence' ? invisible : null,
+              ),
+            );
+            expect(await repository.resolve([_id]), isEmpty);
+          },
+        );
+      }
+    }
+    test('visible emoji joining sequence retains its joiner', () async {
+      const title = 'Family 👨‍👩‍👧';
+      final repository = YearInReviewSoundCreditsRepository(
+        loadSound: (id) async => AudioEvent(
+          id: id,
+          pubkey: testPubkeyFromSeed(1),
+          createdAt: 1,
+          title: title,
+        ),
+      );
+      expect((await repository.resolve([_id]))[_id], contains(title));
+    });
+
+    test('keeps visible script joiners and ignores invisible-only companion fields', () async {
+      const title = 'می\u200Cروم';
+      final repository = YearInReviewSoundCreditsRepository(
+        loadSound: (id) async => AudioEvent(
+          id: id,
+          pubkey: testPubkeyFromSeed(1),
+          createdAt: 1,
+          title: title,
+          creatorName: '\u200B\u200D\u2060',
+          licenseName: 'CC0',
+        ),
+      );
+      expect(
+        (await repository.resolve([_id]))[_id],
+        '♫ “$title” — “CC0” (edited)',
+      );
+    });
+
     for (final field in ['title', 'creator', 'licence']) {
       test(
         'preserves the whole fitting $field rather than a shortened label',

@@ -112,6 +112,81 @@ Future<YearInReviewCubit> _loaded({
 
 void main() {
   group('resolved recap sound credits', () {
+    for (final sample in [
+      ('title comma', '♪ Live, Again (edited)', 'Live', 'Again'),
+      (
+        'licence comma',
+        '♪ Song, CC BY 4.0, custom condition (edited)',
+        'Song, CC BY 4.0',
+        'custom condition',
+      ),
+    ]) {
+      test(
+        'preserves ambiguous legacy ${sample.$1} and resolved claims through render and publish',
+        () async {
+          final existing = sample.$2;
+          final pointer = 'nostr:${Nip19.encodeNoteId(_id)}';
+          if (sample.$1 == 'licence comma') {
+            final originalSound = AudioEvent(
+              id: _id,
+              pubkey: testPubkeyFromSeed(1),
+              createdAt: 1,
+              title: 'Song',
+              licenseName: 'CC BY 4.0, custom condition',
+            );
+            expect(soundCreditLine(originalSound), existing);
+          }
+          final resolvedSound = AudioEvent(
+            id: _id,
+            pubkey: testPubkeyFromSeed(1),
+            createdAt: 1,
+            title: sample.$3,
+            licenseName: sample.$4,
+          );
+          final resolved = soundCreditLine(
+            resolvedSound,
+            includeOptionalAttribution: true,
+          )!;
+          final originalParsed = soundCreditsFromContent(existing).single;
+          final resolvedParsed = soundCreditsFromContent(resolved).single;
+          expect(originalParsed.work, resolvedParsed.work);
+          expect(originalParsed.license, resolvedParsed.license);
+          final renders = <YearInReviewRenderRequest>[];
+          final captions = <String>[];
+          final cubit = await _loaded(
+            lookup: (_) async => resolvedSound,
+            render: (request) async {
+              renders.add(request);
+              return YearInReviewRender(
+                file: File('/not-created.mp4'),
+                soundCredits: request.clips.single.soundCredits,
+              );
+            },
+            publish: (_, _, caption, _) async {
+              captions.add(caption);
+              return Uri.parse('https://divine.video/video/recap');
+            },
+          );
+          await cubit.render(
+            _request([
+              _clip(_id, credits: [pointer, existing]),
+            ]),
+          );
+          await cubit.publish(title: 'My year', caption: 'My caption');
+          expect(
+            {
+              'render': renders.single.clips.single.soundCredits,
+              'caption': captions,
+            },
+            {
+              'render': [pointer, existing, resolved],
+              'caption': ['My caption\n\n$pointer\n\n$existing\n$resolved'],
+            },
+          );
+        },
+      );
+    }
+
     for (final links in ['none', 'same', 'additional']) {
       test('deduplicates only equivalent explicit licence link sets: $links', () async {
         final uris = switch (links) {
@@ -120,7 +195,7 @@ void main() {
           _ => '',
         };
         final existing =
-            '♪ Known Sound – Known Creator https://sounds.example.com/source, Creative Commons$uris (edited)';
+            '♫ “Known Sound – Known Creator https://sounds.example.com/source” — “Creative Commons$uris” (edited)';
         const resolved =
             '♫ “Known Sound – Known Creator” — “Creative Commons https://creativecommons.org/licenses/by/4.0/” (edited)';
         final renders = <YearInReviewRenderRequest>[];
@@ -154,7 +229,7 @@ void main() {
     for (final path in ['by-sa/4.0/', 'by/3.0/']) {
       test('keeps actual resolved licence identity $path through render and publish', () async {
         const existing =
-            '♪ Known Sound – Known Creator, Creative Commons https://creativecommons.org/licenses/by/4.0/ (edited)';
+            '♫ “Known Sound – Known Creator” — “Creative Commons https://creativecommons.org/licenses/by/4.0/” (edited)';
         final resolved =
             '♫ “Known Sound – Known Creator” — “Creative Commons https://creativecommons.org/licenses/$path” (edited)';
         final renders = <YearInReviewRenderRequest>[];
@@ -197,8 +272,8 @@ void main() {
       'starting with http',
       () async {
         const existing =
-            '♪ Known Sound – Known Creator, Attribution https-only '
-            'https://creativecommons.org/licenses/by/4.0/ (edited)';
+            '♫ “Known Sound – Known Creator” — “Attribution https-only '
+            'https://creativecommons.org/licenses/by/4.0/” (edited)';
         const resolved =
             '♫ “Known Sound – Known Creator” — “Attribution http-only '
             'https://creativecommons.org/licenses/by/4.0/” (edited)';
@@ -305,7 +380,7 @@ void main() {
     );
 
     test(
-      'adds a resolved credit unless the clip already carries that credit',
+      'deduplicates exact structured credits and preserves legacy claims',
       () async {
         final calls = <String>[];
         final renders = <YearInReviewRenderRequest>[];
@@ -364,7 +439,7 @@ void main() {
         ]);
         expect(clips[1].soundCredits, clips[0].soundCredits);
         expect(clips[2].soundCredits, [_credit]);
-        expect(clips[3].soundCredits, [_publishedCredit]);
+        expect(clips[3].soundCredits, [_publishedCredit, _credit]);
         expect(clips[4].soundCredits, [_editorMusic, _credit]);
         expect(clips[5].soundCredits, [_otherArtist, _credit]);
         expect(clips[6].soundCredits, [
