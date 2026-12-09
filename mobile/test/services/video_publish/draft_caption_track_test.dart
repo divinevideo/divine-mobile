@@ -40,6 +40,19 @@ void main() {
       expect(draftCaptionTrack(draftWith(withCaptions(track.toJson()))), track);
     });
 
+    test('returns the track of a draft saved by backing out', () {
+      // Backing out stores the history alone: the parameters are written on
+      // Next.
+      final draft = draftWith(const {}).copyWith(
+        editorStateHistory: {
+          'position': 0,
+          'history': [withCaptions(track.toJson())],
+        },
+      );
+
+      expect(draftCaptionTrack(draft), track);
+    });
+
     test('returns null for a draft with no editor metadata', () {
       expect(draftCaptionTrack(draftWith(const {})), isNull);
     });
