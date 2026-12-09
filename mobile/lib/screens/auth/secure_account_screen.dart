@@ -237,7 +237,7 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
 
     final deviceCode = result.deviceCode;
     if (result.verificationRequired && deviceCode != null) {
-      await ref
+      final pending = await ref
           .read(pendingVerificationServiceProvider)
           .save(
             deviceCode: deviceCode,
@@ -246,10 +246,14 @@ class _SecureAccountScreenState extends ConsumerState<SecureAccountScreen> {
             ownerPublicKeyHex: ownerPublicKeyHex,
             isCurrentActivation: isCurrentActivation,
           );
-      if (!mounted || !isCurrentActivation()) return;
+      if (!mounted || !isCurrentActivation() || pending?.attemptId == null) {
+        return;
+      }
 
       TextInput.finishAutofillContext();
-      context.go(pendingEmailVerificationLocation(email: email));
+      context.go(
+        pendingEmailVerificationLocation(attemptId: pending!.attemptId!),
+      );
     } else {
       _setGeneralError(context.l10n.authRegistrationComplete);
     }

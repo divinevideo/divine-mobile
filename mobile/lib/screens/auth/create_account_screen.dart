@@ -106,9 +106,8 @@ class _CreateAccountView extends StatelessWidget {
         if (state is DivineAuthEmailVerification) {
           TextInput.finishAutofillContext();
           EmailVerificationRouteData(
-            deviceCode: state.deviceCode,
-            verifier: state.verifier,
-            email: state.email,
+            attempt: state.attemptId,
+            restored: 'true',
           ).go(context);
         }
       },

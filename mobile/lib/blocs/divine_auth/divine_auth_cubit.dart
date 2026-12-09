@@ -367,15 +367,17 @@ class DivineAuthCubit extends Cubit<DivineAuthState>
       );
 
       // Persist verification data for cold-start deep link scenario
-      await _pendingVerificationService.save(
+      final pending = await _pendingVerificationService.save(
         deviceCode: result.deviceCode!,
         verifier: verifier,
         email: email,
       );
+      if (pending?.attemptId == null) return;
 
       // Emit email verification state
       emitIfOpen(
         DivineAuthEmailVerification(
+          attemptId: pending!.attemptId,
           email: email,
           deviceCode: result.deviceCode!,
           verifier: verifier,

@@ -83,6 +83,8 @@ void main() {
         () => mockAuthService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
       when(() => mockPendingVerification.clear()).thenAnswer((_) async {});
+      when(() => mockPendingVerification.loadAttempt(any()))
+          .thenAnswer((_) => mockPendingVerification.load());
       await stubCommittedListAccount(
         auth: mockAuthService,
         preferences: await SharedPreferences.getInstance(),
@@ -382,9 +384,18 @@ void main() {
               ownerPublicKeyHex: any(named: 'ownerPublicKeyHex'),
               isCurrentActivation: any(named: 'isCurrentActivation'),
             ),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(
+            (invocation) async => PendingVerification(
+              deviceCode: invocation.namedArguments[#deviceCode]! as String,
+              verifier: invocation.namedArguments[#verifier]! as String,
+              email: invocation.namedArguments[#email]! as String,
+              createdAt: DateTime.now(),
+              attemptId: 'pending_verification_record_test',
+            ),
+          );
           when(() => mockPendingVerification.load()).thenAnswer(
             (_) async => PendingVerification(
+              attemptId: 'pending_verification_record_test',
               deviceCode: 'test-device-code',
               verifier: 'test-verifier',
               email: 'test@example.com',
@@ -405,6 +416,7 @@ void main() {
                 builder: (_, state) {
                   final params = state.uri.queryParameters;
                   return EmailVerificationScreen(
+                    attemptId: params['attempt'],
                     deviceCode: params['deviceCode'],
                     verifier: params['verifier'],
                     email: params['email'],
@@ -513,6 +525,7 @@ void main() {
           await tester.pumpAndSettle();
           final coldStartLocation = pendingEmailVerificationStartupLocation(
             pending: PendingVerification(
+              attemptId: 'pending_verification_record_test',
               deviceCode: 'test-device-code',
               verifier: 'test-verifier',
               email: 'test@example.com',
@@ -985,7 +998,7 @@ void main() {
         tester,
       ) async {
         final saveEntered = Completer<void>();
-        final saveFinished = Completer<void>();
+        final saveFinished = Completer<PendingVerification?>();
         bool Function()? saveIsCurrent;
         when(
           () => mockPendingVerification.save(

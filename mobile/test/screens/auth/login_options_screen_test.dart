@@ -847,7 +847,7 @@ void main() {
     });
 
     group('email verification', () {
-      testWidgets('opens verification with the code, verifier and email', (
+      testWidgets('opens verification with only the saved attempt identity', (
         tester,
       ) async {
         await tester.pumpWidget(createTestWidget());
@@ -857,6 +857,7 @@ void main() {
           tester.element(find.byType(DivineAuthTextField).first),
         ).emitIfOpen(
           const DivineAuthEmailVerification(
+            attemptId: 'pending_verification_record_test',
             email: 'test@example.com',
             deviceCode: 'test-device-code',
             verifier: 'test-verifier',
@@ -868,9 +869,8 @@ void main() {
         expect(
           verifyEmailQuery,
           equals(<String, String>{
-            'deviceCode': 'test-device-code',
-            'verifier': 'test-verifier',
-            'email': 'test@example.com',
+            'attempt': 'pending_verification_record_test',
+            'restored': 'true',
           }),
         );
       });

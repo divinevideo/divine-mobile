@@ -92,6 +92,9 @@ void main() {
     when(() => mockAuthService.isAnonymous).thenReturn(false);
     when(() => mockAuthService.currentPublicKeyHex).thenReturn(null);
 
+    when(() => mockPendingVerification.loadAttempt(any()))
+        .thenAnswer((_) => mockPendingVerification.load());
+
     // Stub pending verification service
     when(() => mockPendingVerification.clearAttempt(any()))
         .thenAnswer((_) async {});
@@ -126,6 +129,7 @@ void main() {
     String? email,
     String? token,
     bool restored = false,
+    String? attemptId,
     TargetPlatform? platform,
     EmailVerificationState initialState = const EmailVerificationState(),
     Stream<EmailVerificationState>? stateStream,
@@ -172,6 +176,11 @@ void main() {
                     email: email,
                     token: token,
                     restored: restored,
+                    attemptId:
+                        attemptId ??
+                        (restored && pendingVerification == null
+                            ? 'pending_verification_record_test'
+                            : null),
                   ),
                 ),
               ),
@@ -215,6 +224,7 @@ void main() {
     String? email,
     String? token,
     bool restored = false,
+    String? attemptId,
     TargetPlatform? platform,
     Size surfaceSize = const Size(800, 1200),
     EmailVerificationState initialState = const EmailVerificationState(),
@@ -230,6 +240,7 @@ void main() {
         email: email,
         token: token,
         restored: restored,
+        attemptId: attemptId,
         platform: platform,
         initialState: initialState,
         stateStream: stateStream,
@@ -238,99 +249,159 @@ void main() {
     );
   }
 
-  for (final exit in ['close', 'success', 'start over', 'sign in']) {
-    testWidgets('older tab $exit preserves a newer verification attempt', (
-      tester,
-    ) async {
-      SharedPreferences.setMockInitialValues({});
-      final firstPreferences = await SharedPreferences.getInstance();
-      final storage = _MockFlutterSecureStorage();
-      final records = <String, String>{};
-      when(
-        () => storage.write(
-          key: any(named: 'key'),
-          value: any(named: 'value'),
-        ),
-      ).thenAnswer((invocation) async {
-        records[invocation.namedArguments[#key]! as String] =
-            invocation.namedArguments[#value]! as String;
-      });
-      when(() => storage.read(key: any(named: 'key'))).thenAnswer(
-        (invocation) async =>
-            records[invocation.namedArguments[#key]! as String],
-      );
-      when(() => storage.delete(key: any(named: 'key')))
-          .thenAnswer((invocation) async {
-            records.remove(invocation.namedArguments[#key]! as String);
+  for (final origin in ['captured', 'queued', 'unbound']) {
+    final beforeSelection = origin == 'queued';
+    final missingIdentity = origin == 'unbound';
+    for (final exit in ['close', 'success', 'start over', 'sign in']) {
+      testWidgets(
+        'older tab $exit preserves a newer verification attempt (origin $origin)',
+        (
+          tester,
+        ) async {
+          SharedPreferences.setMockInitialValues({});
+          final firstPreferences = await SharedPreferences.getInstance();
+          final storage = _MockFlutterSecureStorage();
+          final records = <String, String>{};
+          when(
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
+            ),
+          ).thenAnswer((invocation) async {
+            records[invocation.namedArguments[#key]! as String] =
+                invocation.namedArguments[#value]! as String;
           });
-      final first = PendingVerificationService(
-        storage,
-        firstPreferences,
-        storageQueue: PendingVerificationStorageQueue(),
+          when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+            (invocation) async =>
+                records[invocation.namedArguments[#key]! as String],
+          );
+          when(() => storage.delete(key: any(named: 'key')))
+              .thenAnswer((invocation) async {
+                records.remove(invocation.namedArguments[#key]! as String);
+              });
+          final firstQueue = PendingVerificationStorageQueue();
+          final attemptEmail = (beforeSelection || missingIdentity)
+              ? 'shared@example.com'
+              : 'older@example.com';
+          final newerEmail = (beforeSelection || missingIdentity)
+              ? attemptEmail
+              : 'newer@example.com';
+          final first = PendingVerificationService(
+            storage,
+            firstPreferences,
+            storageQueue: firstQueue,
+          );
+          final older = await first.save(
+            deviceCode: 'older-device',
+            verifier: 'older-verifier',
+            email: attemptEmail,
+          );
+          SharedPreferences.resetStatic();
+          final otherPreferences = await SharedPreferences.getInstance();
+          expect(identical(firstPreferences, otherPreferences), isFalse);
+          final other = PendingVerificationService(
+            storage,
+            otherPreferences,
+            storageQueue: PendingVerificationStorageQueue(),
+          );
+          final release = Completer<void>();
+          final blocked = beforeSelection
+              ? firstQueue.run(() => release.future)
+              : null;
+          if (missingIdentity) {
+            await other.save(
+              deviceCode: 'newer-device',
+              verifier: 'newer-verifier',
+              email: newerEmail,
+            );
+          }
+          final terminal = exit == 'start over' || exit == 'sign in';
+          await tester.pumpWidget(
+            createTestWidget(
+              restored: true,
+              attemptId: missingIdentity ? null : older!.attemptId,
+              email: attemptEmail,
+              prefs: firstPreferences,
+              pendingVerification: first,
+              initialState: terminal
+                  ? EmailVerificationState(
+                      status: EmailVerificationStatus.failure,
+                      pendingEmail: attemptEmail,
+                      errorCode: exit == 'sign in'
+                          ? EmailVerificationError.emailAlreadyRegistered
+                          : EmailVerificationError.pollFailed,
+                    )
+                  : const EmailVerificationState(),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          if (!beforeSelection && !missingIdentity) {
+            verify(
+              () => mockCubit.startPolling(
+                deviceCode: 'older-device',
+                verifier: 'older-verifier',
+                email: attemptEmail,
+              ),
+            ).called(1);
+          }
+          if (!missingIdentity) {
+            await other.save(
+              deviceCode: 'newer-device',
+              verifier: 'newer-verifier',
+              email: newerEmail,
+            );
+          }
+          if (beforeSelection) {
+            release.complete();
+            await blocked;
+            await tester.pump();
+            await tester.pump();
+            verifyNever(
+              () => mockCubit.startPolling(
+                deviceCode: any(named: 'deviceCode'),
+                verifier: any(named: 'verifier'),
+                email: any(named: 'email'),
+                newlyRegistered: any(named: 'newlyRegistered'),
+              ),
+            );
+          }
+          if (missingIdentity) {
+            verifyNever(
+              () => mockCubit.startPolling(
+                deviceCode: any(named: 'deviceCode'),
+                verifier: any(named: 'verifier'),
+                email: any(named: 'email'),
+                newlyRegistered: any(named: 'newlyRegistered'),
+              ),
+            );
+            verify(
+              () => mockCubit.emitFailure(
+                EmailVerificationError.verificationLinkExpired,
+              ),
+            ).called(1);
+          }
+          if (exit == 'success') {
+            authStateController.add(AuthState.authenticated);
+          } else {
+            await tester.tap(
+              exit == 'close'
+                  ? _divineIcon(DivineIconName.x)
+                  : find.widgetWithText(
+                      DivineButton,
+                      exit == 'start over' ? 'Start over' : 'Sign in',
+                    ),
+            );
+          }
+          await tester.pumpAndSettle();
+          expect(find.byType(EmailVerificationScreen), findsNothing);
+          final pending = await other.load();
+          expect(pending?.deviceCode, 'newer-device');
+          expect(pending?.verifier, 'newer-verifier');
+          expect(pending?.email, newerEmail);
+        },
       );
-      await first.save(
-        deviceCode: 'older-device',
-        verifier: 'older-verifier',
-        email: 'older@example.com',
-      );
-      SharedPreferences.resetStatic();
-      final otherPreferences = await SharedPreferences.getInstance();
-      expect(identical(firstPreferences, otherPreferences), isFalse);
-      final other = PendingVerificationService(
-        storage,
-        otherPreferences,
-        storageQueue: PendingVerificationStorageQueue(),
-      );
-      final terminal = exit == 'start over' || exit == 'sign in';
-      await tester.pumpWidget(
-        createTestWidget(
-          restored: true,
-          prefs: firstPreferences,
-          pendingVerification: first,
-          initialState: terminal
-              ? EmailVerificationState(
-                  status: EmailVerificationStatus.failure,
-                  pendingEmail: 'older@example.com',
-                  errorCode: exit == 'sign in'
-                      ? EmailVerificationError.emailAlreadyRegistered
-                      : EmailVerificationError.pollFailed,
-                )
-              : const EmailVerificationState(),
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-      verify(
-        () => mockCubit.startPolling(
-          deviceCode: 'older-device',
-          verifier: 'older-verifier',
-          email: 'older@example.com',
-        ),
-      ).called(1);
-      await other.save(
-        deviceCode: 'newer-device',
-        verifier: 'newer-verifier',
-        email: 'newer@example.com',
-      );
-      if (exit == 'success') {
-        authStateController.add(AuthState.authenticated);
-      } else {
-        await tester.tap(
-          exit == 'close'
-              ? _divineIcon(DivineIconName.x)
-              : find.widgetWithText(
-                  DivineButton,
-                  exit == 'start over' ? 'Start over' : 'Sign in',
-                ),
-        );
-      }
-      await tester.pumpAndSettle();
-      expect(find.byType(EmailVerificationScreen), findsNothing);
-      final pending = await other.load();
-      expect(pending?.deviceCode, 'newer-device');
-      expect(pending?.verifier, 'newer-verifier');
-      expect(pending?.email, 'newer@example.com');
-    });
+    }
   }
 
   group(EmailVerificationScreen, () {
@@ -467,24 +538,28 @@ void main() {
         verifyPolledSavedCodes();
       });
 
-      testWidgets('polls its own registration, never codes it did not save', (
-        tester,
-      ) async {
-        when(
-          () => mockPendingVerification.load(),
-        ).thenAnswer((_) async => saved());
-
-        await pumpVerificationScreen(
+      testWidgets(
+        'rejects unmatched legacy codes instead of adopting another attempt',
+        (
           tester,
-          deviceCode: 'other-device-code',
-          verifier: 'other-verifier',
-          email: 'other@example.com',
-        );
-        await tester.pump();
+        ) async {
+          when(
+            () => mockPendingVerification.load(),
+          ).thenAnswer((_) async => saved());
 
-        verifyPolledSavedCodes();
-        verifyNeverPolledOther();
-      });
+          await pumpVerificationScreen(
+            tester,
+            deviceCode: 'other-device-code',
+            verifier: 'other-verifier',
+            email: 'other@example.com',
+          );
+          await tester.pump();
+
+          verifyNeverPolled();
+          verifyShowedExpiredLink();
+          verifyNeverPolledOther();
+        },
+      );
 
       testWidgets('refuses a verifier it did not save', (tester) async {
         when(() => mockPendingVerification.load()).thenAnswer(
@@ -559,32 +634,34 @@ void main() {
         ).called(1);
       });
 
-      testWidgets('verifies the token, then polls only its own codes', (
-        tester,
-      ) async {
-        when(
-          () => mockPendingVerification.load(),
-        ).thenAnswer((_) async => saved());
-
-        await pumpVerificationScreen(
+      testWidgets(
+        'verifies an unmatched legacy token without adopting saved codes',
+        (
           tester,
-          token: 'link-token',
-          deviceCode: 'other-device-code',
-          verifier: 'other-verifier',
-        );
-        await tester.pump();
-        await tester.pump();
+        ) async {
+          when(
+            () => mockPendingVerification.load(),
+          ).thenAnswer((_) async => saved());
 
-        verify(
-          () => mockCubit.verifyEmailToken(
+          await pumpVerificationScreen(
+            tester,
             token: 'link-token',
-            pendingEmail: 'user@example.com',
-            keepPollingOnTransient: any(named: 'keepPollingOnTransient'),
-          ),
-        ).called(1);
-        verifyPolledSavedCodes();
-        verifyNeverPolledOther();
-      });
+            deviceCode: 'other-device-code',
+            verifier: 'other-verifier',
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockCubit.verifyEmailToken(
+              token: 'link-token',
+              keepPollingOnTransient: any(named: 'keepPollingOnTransient'),
+            ),
+          ).called(1);
+          verifyNeverPolled();
+          verifyNeverPolledOther();
+        },
+      );
 
       testWidgets('does not poll once the screen is left during the load', (
         tester,
@@ -1226,6 +1303,15 @@ void main() {
       testWidgets(
         're-verifies when token changes while already in token mode',
         (tester) async {
+          when(() => mockPendingVerification.load()).thenAnswer(
+            (_) async => PendingVerification(
+              attemptId: 'pending_verification_record_a',
+              deviceCode: 'saved-device',
+              verifier: 'saved-verifier',
+              email: 'stored@example.com',
+              createdAt: DateTime.now(),
+            ),
+          );
           final tokenNotifier = ValueNotifier<String>('token-1');
           const initialState = EmailVerificationState(
             status: EmailVerificationStatus.polling,
@@ -1238,7 +1324,12 @@ void main() {
             const Stream<EmailVerificationState>.empty(),
             initialState: initialState,
           );
-          when(() => mockCubit.verifyEmailToken(token: 'token-1')).thenAnswer(
+          when(
+            () => mockCubit.verifyEmailToken(
+              token: 'token-1',
+              pendingEmail: 'stored@example.com',
+            ),
+          ).thenAnswer(
             (_) async => const EmailTokenVerificationResult.terminalFailure(
               EmailVerificationError.verificationLinkExpired,
             ),
@@ -1270,8 +1361,10 @@ void main() {
                   value: mockCubit,
                   child: ValueListenableBuilder<String>(
                     valueListenable: tokenNotifier,
-                    builder: (context, token, _) =>
-                        EmailVerificationScreen(token: token),
+                    builder: (context, token, _) => EmailVerificationScreen(
+                      attemptId: 'pending_verification_record_a',
+                      token: token,
+                    ),
                   ),
                 ),
               ),
@@ -1281,8 +1374,22 @@ void main() {
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 10));
 
-          verify(() => mockCubit.verifyEmailToken(token: 'token-1')).called(1);
+          verify(
+            () => mockCubit.verifyEmailToken(
+              token: 'token-1',
+              pendingEmail: 'stored@example.com',
+            ),
+          ).called(1);
 
+          when(() => mockPendingVerification.load()).thenAnswer(
+            (_) async => PendingVerification(
+              attemptId: 'pending_verification_record_b',
+              deviceCode: 'newer-device',
+              verifier: 'newer-verifier',
+              email: 'newer@example.com',
+              createdAt: DateTime.now(),
+            ),
+          );
           tokenNotifier.value = 'token-2';
           await tester.pump();
 

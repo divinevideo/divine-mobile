@@ -10,10 +10,12 @@ PendingVerification _pending({
   String deviceCode = 'device-123',
   String verifier = 'verifier-abc',
   String email = 'user@example.com',
+  String? attemptId = 'pending_verification_record_test',
   DateTime? createdAt,
   String? ownerPublicKeyHex,
 }) {
   return PendingVerification(
+    attemptId: attemptId,
     deviceCode: deviceCode,
     verifier: verifier,
     email: email,
@@ -28,6 +30,13 @@ void main() {
       expect(pendingEmailVerificationRestoreLocation(null), isNull);
     });
 
+    test('does not invent identity from an email-only value', () {
+      expect(
+        pendingEmailVerificationRestoreLocation(_pending(attemptId: null)),
+        isNull,
+      );
+    });
+
     test('returns null when the pending record has expired', () {
       final expired = _pending(
         createdAt: DateTime.now().subtract(const Duration(hours: 25)),
@@ -35,13 +44,17 @@ void main() {
       expect(pendingEmailVerificationRestoreLocation(expired), isNull);
     });
 
-    test('builds a restore URL with only email + restored flag', () {
+    test('builds a restore URL with only attempt identity + restored flag', () {
       final location = pendingEmailVerificationRestoreLocation(_pending());
       expect(location, isNotNull);
 
       final uri = Uri.parse(location!);
       expect(uri.path, equals('/verify-email'));
-      expect(uri.queryParameters['email'], equals('user@example.com'));
+      expect(
+        uri.queryParameters['attempt'],
+        equals('pending_verification_record_test'),
+      );
+      expect(uri.queryParameters, isNot(contains('email')));
       expect(uri.queryParameters['restored'], equals('true'));
     });
 
@@ -57,12 +70,13 @@ void main() {
       expect(uri.queryParameters.containsKey('verifier'), isFalse);
     });
 
-    test('percent-encodes the email so the URL round-trips', () {
+    test('never puts the email in the location', () {
       final location = pendingEmailVerificationRestoreLocation(
         _pending(email: 'a+b@example.com'),
       );
       final uri = Uri.parse(location!);
-      expect(uri.queryParameters['email'], equals('a+b@example.com'));
+      expect(uri.queryParameters, isNot(contains('email')));
+      expect(location, isNot(contains('a+b')));
     });
   });
 

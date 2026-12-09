@@ -1260,7 +1260,15 @@ void main() {
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final cubit = buildCubit()
               ..initialize()
@@ -1327,7 +1335,15 @@ void main() {
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final cubit = buildCubit(appVersion: '1.2.3')
               ..initialize()
@@ -1523,7 +1539,15 @@ void main() {
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
           },
           build: buildCubit,
           seed: () => const DivineAuthFormState(
@@ -1538,6 +1562,7 @@ void main() {
               isSubmitting: true,
             ),
             const DivineAuthEmailVerification(
+              attemptId: 'pending_verification_record_test',
               email: testEmail,
               deviceCode: testDeviceCode,
               verifier: testVerifier,
@@ -1583,7 +1608,15 @@ void main() {
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
           },
           build: buildCubit,
           seed: () => const DivineAuthFormState(
@@ -2137,7 +2170,15 @@ void main() {
                 verifier: any(named: 'verifier'),
                 email: any(named: 'email'),
               ),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(
+              (invocation) async => PendingVerification(
+                deviceCode: invocation.namedArguments[#deviceCode]! as String,
+                verifier: invocation.namedArguments[#verifier]! as String,
+                email: invocation.namedArguments[#email]! as String,
+                createdAt: DateTime.now(),
+                attemptId: 'pending_verification_record_test',
+              ),
+            );
 
             final observed = <Object>[];
             final previousObserver = Bloc.observer;
@@ -2520,7 +2561,10 @@ void main() {
           deviceCode: testDeviceCode,
           verifier: testVerifier,
         );
-        expect(state.props, equals([testEmail, testDeviceCode, testVerifier]));
+        expect(
+          state.props,
+          equals([testEmail, testDeviceCode, testVerifier, null]),
+        );
       });
 
       test('two states with same values are equal', () {

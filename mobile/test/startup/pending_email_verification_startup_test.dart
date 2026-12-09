@@ -36,6 +36,7 @@ void main() {
         when(() => authService.hasExpiredOAuthSession).thenReturn(false);
         when(pendingService.load).thenAnswer(
           (_) async => PendingVerification(
+            attemptId: 'pending_verification_record_test',
             deviceCode: 'device-code',
             verifier: 'verifier',
             email: 'user@example.com',
@@ -66,7 +67,7 @@ void main() {
             .uri;
         expect(uri.path, '/verify-email');
         expect(uri.queryParameters, {
-          'email': 'user@example.com',
+          'attempt': 'pending_verification_record_test',
           'restored': 'true',
         });
       },

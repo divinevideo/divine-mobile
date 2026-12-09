@@ -401,11 +401,18 @@ void main() {
         );
       });
 
-      test('verify email matches the restore location for an email', () {
-        for (final email in ['u@x.com', 'a+b@x.com', 'a b@x.com']) {
+      test('verify email carries the same immutable identity as the restore helper', () {
+        for (final email in [
+          'record-one',
+          'record_two',
+          'record+with spaces',
+        ]) {
           expect(
-            EmailVerificationRouteData(email: email, restored: 'true').location,
-            equals(pendingEmailVerificationLocation(email: email)),
+            EmailVerificationRouteData(
+              attempt: email,
+              restored: 'true',
+            ).location,
+            equals(pendingEmailVerificationLocation(attemptId: email)),
             reason: email,
           );
         }

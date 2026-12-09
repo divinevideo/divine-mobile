@@ -18,7 +18,8 @@ class PendingVerification {
     required this.email,
     required this.createdAt,
     this.ownerPublicKeyHex,
-  }) : _storageRecordKey = null;
+    String? attemptId,
+  }) : _storageRecordKey = attemptId;
 
   const PendingVerification._stored({
     required this.deviceCode,
@@ -35,6 +36,10 @@ class PendingVerification {
   final DateTime createdAt;
   final String? ownerPublicKeyHex;
   final String? _storageRecordKey;
+
+  /// Opaque, non-secret identity of the stored attempt. Unlike its email or
+  /// credentials, this may travel in a verification route.
+  String? get attemptId => _storageRecordKey;
 
   /// Expiration duration for pending verification data (24 hours).
   ///
@@ -123,7 +128,7 @@ class PendingVerificationService {
   /// write and the final activation check, with no suspension between them.
   /// Later retirement does not revoke a completed publication: the record must
   /// still survive a restart. Callers recheck activation before navigating.
-  Future<void> save({
+  Future<PendingVerification?> save({
     required String deviceCode,
     required String verifier,
     required String email,
@@ -136,7 +141,7 @@ class PendingVerificationService {
       // save before either slot can change. Reload alone cannot reconcile a
       // failed publication: the device queue fences that case until restart.
       await _preferences.reload();
-      if (isCurrentActivation?.call() == false) return;
+      if (isCurrentActivation?.call() == false) return null;
       final createdAt = DateTime.now().toIso8601String();
       final previousSlot = _preferences.getString(_committedSlotKey);
       final slot = _newRecordKey();
@@ -152,7 +157,7 @@ class PendingVerificationService {
       );
       if (isCurrentActivation?.call() == false) {
         await _removeRecord(slot);
-        return;
+        return null;
       }
       // Only a non-secret slot name goes into preferences. The complete
       // credential tuple is already durable before this commit point.
@@ -163,6 +168,14 @@ class PendingVerificationService {
         'Saved pending verification for ${redactEmailForLogs(email)}',
         name: 'PendingVerificationService',
         category: LogCategory.auth,
+      );
+      return PendingVerification._stored(
+        deviceCode: deviceCode,
+        verifier: verifier,
+        email: email,
+        createdAt: DateTime.parse(createdAt),
+        ownerPublicKeyHex: ownerPublicKeyHex,
+        storageRecordKey: slot,
       );
     } catch (e) {
       Log.error(
@@ -178,7 +191,16 @@ class PendingVerificationService {
   ///
   /// Returns null if no pending verification exists, data is incomplete,
   /// or data has expired (after the 24h verify window).
-  Future<PendingVerification?> load() => _storageQueue.run(() async {
+  Future<PendingVerification?> load() => _load();
+
+  /// Loads the attempt selected by the originating save or startup read.
+  /// A superseding pointer retires it; it never selects that successor.
+  Future<PendingVerification?> loadAttempt(String attemptId) =>
+      _load(attemptId: attemptId);
+
+  Future<PendingVerification?> _load({
+    String? attemptId,
+  }) => _storageQueue.run(() async {
     try {
       _storageQueue._ensurePublicationCertain();
       // The queue check above rejects failed publication, even on backends
@@ -186,6 +208,12 @@ class PendingVerificationService {
       await _preferences.reload();
       await _removeRetiredInvite();
       final slot = _preferences.getString(_committedSlotKey);
+      if (attemptId != null &&
+          slot != (attemptId == _legacyRecordKey ? null : attemptId)) {
+        // Supersession/global erasure retires the old identity even when
+        // best-effort deletion left its payload behind. Never adopt its successor.
+        return null;
+      }
       if (slot != null && !slot.startsWith(_recordPrefix)) return null;
       final List<String?> results;
       if (slot == null) {

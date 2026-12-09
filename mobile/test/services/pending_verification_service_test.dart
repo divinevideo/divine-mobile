@@ -21,6 +21,7 @@ class _PublicationStore extends InMemorySharedPreferencesStore {
   bool refuseNext = false;
   bool throwOnRefusal = false;
   bool failReads = false;
+  Future<void> Function()? beforeNextRead;
 
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
@@ -38,6 +39,9 @@ class _PublicationStore extends InMemorySharedPreferencesStore {
   @override
   Future<Map<String, Object>> getAll() async {
     if (failReads) throw StateError('synthetic read failure');
+    final before = beforeNextRead;
+    beforeNextRead = null;
+    await before?.call();
     return super.getAll();
   }
 }
@@ -134,6 +138,88 @@ void main() {
       SharedPreferences.resetStatic();
       SharedPreferencesStorePlatform.instance = originalStore;
     });
+
+    for (final boundary in ['queue', 'backend']) {
+      test(
+        'saved identity rejects same-email successor before $boundary selection',
+        () async {
+          final platform = _PublicationStore();
+          SharedPreferencesStorePlatform.instance = platform;
+          final older = (await service.save(
+            deviceCode: 'older',
+            verifier: 'older-verifier',
+            email: 'shared@example.com',
+          ))!;
+          SharedPreferences.resetStatic();
+          final other = PendingVerificationService(
+            storage,
+            await SharedPreferences.getInstance(),
+            storageQueue: PendingVerificationStorageQueue(),
+          );
+          final entered = Completer<void>();
+          final release = Completer<void>();
+          Future<void> hold() async {
+            entered.complete();
+            await release.future;
+          }
+
+          Future<void>? blocked;
+          if (boundary == 'queue') {
+            blocked = queue.run(hold);
+          } else {
+            platform.beforeNextRead = hold;
+          }
+          final selecting = service.loadAttempt(older.attemptId!);
+          await entered.future;
+          final newer = (await other.save(
+            deviceCode: 'newer',
+            verifier: 'newer-verifier',
+            email: 'shared@example.com',
+          ))!;
+          expect(older.attemptId, isNot(newer.attemptId));
+          release.complete();
+          await blocked;
+          expect(await selecting, isNull);
+          expect((await other.load())?.deviceCode, 'newer');
+          expect((await other.load())?.email, older.email);
+        },
+      );
+    }
+
+    for (final legacy in [false, true]) {
+      test(
+        'attempt identity cannot revive globally erased payload (legacy $legacy)',
+        () async {
+          if (legacy) {
+            storedValues.addAll({
+              'pending_verification_device_code': 'older',
+              'pending_verification_verifier': 'older-verifier',
+              'pending_verification_email': 'shared@example.com',
+              'pending_verification_created_at': DateTime.now()
+                  .toIso8601String(),
+            });
+          } else {
+            await service.save(
+              deviceCode: 'older',
+              verifier: 'older-verifier',
+              email: 'shared@example.com',
+            );
+          }
+          final older = (await service.load())!;
+          when(() => storage.delete(key: any(named: 'key')))
+              .thenThrow(StateError('synthetic delete refusal'));
+          await service.clear();
+          expect(await service.loadAttempt(older.attemptId!), isNull);
+          await service.save(
+            deviceCode: 'newer',
+            verifier: 'newer-verifier',
+            email: 'shared@example.com',
+          );
+          expect(await service.loadAttempt(older.attemptId!), isNull);
+          expect((await service.load())?.deviceCode, 'newer');
+        },
+      );
+    }
 
     test(
       'attempt cleanup ignores a value that was not loaded from storage',

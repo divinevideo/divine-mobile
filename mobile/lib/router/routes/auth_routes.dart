@@ -180,6 +180,7 @@ class ResetPasswordDeepLinkRouteData extends GoRouteData
 class EmailVerificationRouteData extends GoRouteData
     with $EmailVerificationRouteData {
   const EmailVerificationRouteData({
+    @TypedQueryParameter(name: AuthQueryParameters.attempt) this.attempt,
     @TypedQueryParameter(name: AuthQueryParameters.token) this.token,
     @TypedQueryParameter(name: AuthQueryParameters.deviceCode) this.deviceCode,
     @TypedQueryParameter(name: AuthQueryParameters.verifier) this.verifier,
@@ -188,6 +189,7 @@ class EmailVerificationRouteData extends GoRouteData
   });
 
   final String? token;
+  final String? attempt;
   final String? deviceCode;
   final String? verifier;
   final String? email;
@@ -199,6 +201,7 @@ class EmailVerificationRouteData extends GoRouteData
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       EmailVerificationScreen(
+        attemptId: attempt,
         token: token,
         deviceCode: deviceCode,
         verifier: verifier,
