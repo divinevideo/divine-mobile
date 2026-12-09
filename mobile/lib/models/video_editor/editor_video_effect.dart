@@ -17,6 +17,7 @@ import 'package:pro_video_editor/pro_video_editor.dart'
         CustomVideoEffect,
         LayerShapeMask,
         VideoEffect,
+        VideoEffectParams,
         VideoEffectStrengthCurve,
         VideoEffectStrengthPoint,
         VideoEffectType;
@@ -2620,7 +2621,17 @@ List<VideoEffect> videoEffectsOnOutput(
           startTime: start,
           endTime: end,
           triggers: inWindow,
-          params: _rendererParamsOf(effect.params),
+          // Beat hits of a negative flash keep their default hold, as the
+          // settings promise by hiding Length on the beat. The authored
+          // params stay intact so continuous playback restores the length.
+          params: {
+            for (final MapEntry(:key, :value) in _rendererParamsOf(
+              effect.params,
+            ).entries)
+              if (effect.type != VideoEffectType.negativeFlash ||
+                  key != VideoEffectParams.length)
+                key: value,
+          },
           fadeIn: fadeIn,
           fadeOut: fadeOut,
           strengthCurve: strengthCurve,

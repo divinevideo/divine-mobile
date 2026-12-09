@@ -674,6 +674,36 @@ void main() {
         expect(onOutput.single.endTime, isNull);
         expect(onOutput.single.triggers, beats);
       });
+
+      test('gives a negative flash its default hold, not a saved length', () {
+        const authored = VideoEffect.negativeFlash(
+          params: {VideoEffectParams.length: 2.5},
+        );
+
+        final onBeatOutput = videoEffectsOnOutput(
+          [
+            const EditorVideoEffect(
+              id: 'negative',
+              effect: authored,
+              onBeat: true,
+            ),
+          ],
+          plain,
+          beats: [ms(500), ms(1500)],
+        );
+        final continuousOutput = videoEffectsOnOutput([
+          const EditorVideoEffect(id: 'negative', effect: authored),
+        ], plain);
+
+        expect(
+          onBeatOutput.single.params,
+          isNot(contains(VideoEffectParams.length)),
+        );
+        expect(
+          continuousOutput.single.params,
+          containsPair(VideoEffectParams.length, 2.5),
+        );
+      });
     });
 
     group('customVideoEffectsOnOutput', () {
