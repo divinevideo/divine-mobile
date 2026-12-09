@@ -3,12 +3,14 @@
 
 import 'dart:io';
 
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
+import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -63,7 +65,18 @@ DivineVideoDraft seriesPartDraft(
   final cover = index == 0
       ? series.thumbnailTimestamp
       : details?.coverTimestamp;
+  final captions = draftCaptionTrack(series)
+      ?.inWindow(window.start, window.end);
   return series.copyWith(
+    editorEditingParameters: captions == null
+        ? null
+        : {
+            ...series.editorEditingParameters,
+            'meta': {
+              ...series.editorEditingParameters['meta'] as Map,
+              VideoEditorConstants.captionsStateHistoryKey: captions.toJson(),
+            },
+          },
     id: seriesPartDraftId(series.id, index),
     title: switch (details?.title) {
       final String title when title.isNotEmpty => title,
