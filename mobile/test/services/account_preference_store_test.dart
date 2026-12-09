@@ -169,6 +169,52 @@ void main() {
     });
   });
 
+  group('hasLoadedPreferences', () {
+    test(
+      'filter readiness follows bound values independently of projection health',
+      () async {
+        final age = AgeVerificationService(
+          preferences: preferences,
+          currentPubkeyHex: () => _accountA,
+        );
+        final filters = ContentFilterService(
+          ageVerificationService: age,
+          accountPreferences: store,
+        );
+        addTearDown(filters.dispose);
+        await store.bind(repository);
+        await preferences.setString(
+          ContentFilterService.filterPrefsStorageKey,
+          '{invalid-projection',
+        );
+        await filters.initialize();
+        expect(filters.hasLoadedPreferences, isTrue);
+        final readiness = <bool>[];
+        final subscription = filters.preferenceReadinessChanges.listen(
+          readiness.add,
+        );
+        addTearDown(subscription.cancel);
+        repository.receive({'content_filter/flashing-lights': 'invalid'});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        repository.receive({'content_filter/flashing-lights': 'warn'});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isTrue);
+        final labelerKey = 'trusted_labeler/${'b' * 64}';
+        repository.receive({labelerKey: 'invalid'});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        repository.receive({labelerKey: null});
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isTrue);
+        store.dispose();
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        expect(readiness, [false, true, false, true, false]);
+      },
+    );
+  });
+
   group('account preference projection', () {
     test('untouched defaults are never seeded or published', () async {
       final host = DivineHostFilterService(

@@ -34,6 +34,7 @@ class ContentFilterService extends ChangeNotifier {
     _captureEffectivePreferences();
     _accountSubscription = _accountPreferences?.changes.listen(
       (_) => _reloadAccountPreferences(),
+      onDone: _reloadAccountPreferences,
     );
   }
 
@@ -55,6 +56,7 @@ class ContentFilterService extends ChangeNotifier {
 
   Future<void> _refreshEffectivePreferences() {
     if (_disposed) return _pendingRevocation ?? Future<void>.value();
+    _publishPreferenceReadiness();
     final current = allPreferences;
     if (mapEquals(current, _lastEffectivePreferences)) {
       return _pendingRevocation ?? Future<void>.value();
@@ -177,7 +179,12 @@ class ContentFilterService extends ChangeNotifier {
 
   /// Defaults after a failed read are not proof of the viewer's saved policy.
   bool get hasLoadedPreferences =>
-      !_disposed && !_reloading && _initialized && _preferencesLoaded;
+      !_disposed &&
+      !_reloading &&
+      _initialized &&
+      (_accountPreferences?.isBound == true
+          ? _accountPreferences!.hasLoadedPreferences
+          : _preferencesLoaded);
 
   /// Preview readiness is separate from effective-preference notifications.
   Stream<bool> get preferenceReadinessChanges => _preferenceReadiness.stream;

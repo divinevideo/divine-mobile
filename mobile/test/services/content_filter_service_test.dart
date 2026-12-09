@@ -1,13 +1,20 @@
 import 'dart:convert';
 
+import 'package:account_state_repository/account_state_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/services/account_preference_store.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _testPubkey =
     '1111111111111111111111111111111111111111111111111111111111111111';
+
+class _PreferenceNostrClient extends Mock implements NostrClient {}
 
 void main() {
   group(ContentFilterService, () {
@@ -42,6 +49,98 @@ void main() {
           service.getPreference(ContentLabel.alcohol),
           equals(ContentFilterPreference.hide),
         );
+      });
+
+      test(
+        'an unreadable bound journal cannot certify the projected defaults',
+        () async {
+          await preferences.setBool(
+            ContentFilterService.filterMigratedStorageKey,
+            true,
+          );
+          await preferences.setString(
+            ContentFilterService.filterPrefsStorageKey,
+            jsonEncode({'flashing-lights': 'hide'}),
+          );
+          const namespace = 'divine:test-filter-policy';
+          const journal = 'account_state_${namespace}_${_testPubkey}_state';
+          await preferences.setString(journal, '{unreadable');
+          AccountStateRepository repository() => AccountStateRepository(
+            nostrClient: _PreferenceNostrClient(),
+            sharedPreferences: preferences,
+            pubkey: _testPubkey,
+            signer: () => LocalNostrSigner('1'.padLeft(64, '0')),
+            namespace: namespace,
+          );
+          final damaged = repository();
+          final store = AccountPreferenceStore(preferences);
+          final boundFilters = ContentFilterService(
+            ageVerificationService: ageService,
+            accountPreferences: store,
+          );
+          addTearDown(() async {
+            boundFilters.dispose();
+            store.dispose();
+            await damaged.close();
+          });
+          await store.bind(damaged);
+          await boundFilters.initialize();
+          // Rendering reads the bound account, whose unknown saved Hide has
+          // fallen back to Warn, not the old device projection.
+          expect(
+            boundFilters.getPreference(ContentLabel.flashingLights),
+            ContentFilterPreference.warn,
+          );
+          expect(boundFilters.hasLoadedPreferences, isFalse);
+          await damaged.setValue('app_locale', 'en');
+          final reopened = repository();
+          final reopenedStore = AccountPreferenceStore(preferences);
+          final reopenedFilters = ContentFilterService(
+            ageVerificationService: ageService,
+            accountPreferences: reopenedStore,
+          );
+          addTearDown(() async {
+            reopenedFilters.dispose();
+            reopenedStore.dispose();
+            await reopened.close();
+          });
+          await reopenedStore.bind(reopened);
+          await reopenedFilters.initialize();
+          expect(
+            reopenedFilters.hasLoadedPreferences,
+            isFalse,
+            reason: 'quarantining unknown choices does not recover them',
+          );
+        },
+      );
+
+      test('a known empty bound account has loaded default policy', () async {
+        final repository = AccountStateRepository(
+          nostrClient: _PreferenceNostrClient(),
+          sharedPreferences: preferences,
+          pubkey: _testPubkey,
+          signer: () => LocalNostrSigner('1'.padLeft(64, '0')),
+          namespace: 'divine:test-filter-policy',
+        );
+        final store = AccountPreferenceStore(preferences);
+        final filters = ContentFilterService(
+          ageVerificationService: ageService,
+          accountPreferences: store,
+        );
+        addTearDown(() async {
+          filters.dispose();
+          store.dispose();
+          await repository.close();
+        });
+        await store.bind(repository);
+        await filters.initialize();
+        expect(filters.hasLoadedPreferences, isTrue);
+        store.detach();
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isFalse);
+        await store.bind(repository);
+        await pumpEventQueue();
+        expect(filters.hasLoadedPreferences, isTrue);
       });
 
       test('only initializes once', () async {
