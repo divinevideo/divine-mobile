@@ -1,4 +1,5 @@
 #include "my_application.h"
+#include "storage_writer_lock.h"
 
 #include <flutter_linux/flutter_linux.h>
 #ifdef GDK_WINDOWING_X11
@@ -17,6 +18,17 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+  // Every engine uses the same Linux secure-storage record. Never construct
+  // another one while a different process owns that user/application backend.
+  if (!acquire_storage_writer_lock(APPLICATION_ID)) {
+    g_application_quit(application);
+    return;
+  }
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    gtk_window_present(GTK_WINDOW(windows->data));
+    return;
+  }
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -75,10 +87,21 @@ static gboolean my_application_local_command_line(GApplication* application, gch
      return TRUE;
   }
 
+  // GApplication coordinates launches on one session bus. The file lock also
+  // covers another desktop session, or a launch without a usable session bus.
+  if (!g_application_get_is_remote(application) &&
+      !acquire_storage_writer_lock(APPLICATION_ID)) {
+    *exit_status = 1;
+    return TRUE;
+  }
+
   g_application_activate(application);
   *exit_status = 0;
 
-  return TRUE;
+  // Continue default command-line forwarding after the primary's plugins are
+  // registered. gtk/application passes the URI to app_links_linux on the same
+  // engine for both the first launch and later invocations.
+  return FALSE;
 }
 
 // Implements GApplication::startup.
@@ -125,6 +148,6 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID,
-                                     "flags", G_APPLICATION_NON_UNIQUE,
+                                     "flags", G_APPLICATION_HANDLES_COMMAND_LINE,
                                      nullptr));
 }

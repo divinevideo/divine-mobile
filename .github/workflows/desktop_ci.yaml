@@ -71,11 +71,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential clang cmake ninja-build pkg-config xvfb xauth \
+            build-essential clang cmake ninja-build pkg-config xvfb xauth dbus-daemon \
             libgtk-3-dev liblzma-dev libsecret-1-dev libjsoncpp-dev \
             libwebkit2gtk-4.1-dev libmpv-dev libepoxy-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             libasound2-dev libsqlite3-dev
+      - name: Verify Linux single-writer launch and deep-link forwarding
+        if: matrix.platform == 'linux'
+        run: bash linux/test/run_launch_test.sh
       - name: Resolve dependencies
         run: flutter pub get
       - name: Verify macOS tooling against native signing commands
