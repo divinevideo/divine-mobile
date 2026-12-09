@@ -4987,8 +4987,73 @@ void main() {
             blossomService: mockBlossomService,
             draftService: mockDraftService,
             onProgressChanged: ({required draftId, required progress}) {},
+            cutSeriesPart: (draft, window, partId) async {
+              steps.add('cut');
+              return (
+                clip: _createTestClip().copyWith(
+                  id: partId,
+                  duration: window.duration,
+                ),
+                proofManifestJson: null,
+              );
+            },
           );
         });
+
+        for (final completedParts in [0, 1]) {
+          test('keeps a failed series with $completedParts parts published '
+              'instead of retrying its uploads', () async {
+            final draft = draftIn(ExistingVideoSeries(series)).copyWith(
+              finalRenderedClip: _createTestClip().copyWith(
+                duration: const Duration(seconds: 12),
+              ),
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              publishStatus: PublishStatus.failed,
+              seriesPartsPublished: completedParts,
+            );
+            when(() => mockDraftService.getDraftById(draft.id))
+                .thenAnswer((_) async => draft);
+            when(() => mockDraftService.deleteDraft(any()))
+                .thenAnswer((_) async {});
+
+            final result = await offService.publishVideo(draft: draft);
+
+            expect(result, isA<PublishError>());
+            expect(steps, isEmpty);
+            expect(draft.seriesPartsPublished, completedParts);
+            verifyZeroInteractions(mockUploadManager);
+            verifyZeroInteractions(mockVideoEventPublisher);
+            verifyZeroInteractions(mockDraftService);
+          });
+        }
+
+        test(
+          'keeps a pending membership retry untouched until series return',
+          () async {
+            final draft = draftIn(ExistingVideoSeries(series)).copyWith(
+              finalRenderedClip: _createTestClip().copyWith(
+                duration: const Duration(seconds: 12),
+              ),
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              publishStatus: PublishStatus.failed,
+              seriesEpisodeNotAdded: '34236:$creator:already-published',
+            );
+            when(() => mockDraftService.getDraftById(draft.id))
+                .thenAnswer((_) async => draft);
+
+            final result = await offService.publishVideo(draft: draft);
+
+            expect(result, isA<PublishError>());
+            expect(steps, isEmpty);
+            expect(
+              draft.seriesEpisodeNotAdded,
+              '34236:$creator:already-published',
+            );
+            verifyZeroInteractions(mockUploadManager);
+            verifyZeroInteractions(mockVideoEventPublisher);
+            verifyZeroInteractions(mockDraftService);
+          },
+        );
 
         test('publishes a video outside the series it chose', () async {
           final result = await offService.publishVideo(

@@ -213,6 +213,15 @@ class VideoPublishService {
       return _roomNotification.recover(draft);
     }
     if (draft.postsAsSeries) {
+      // Background retries enter here without the form's feature gate. A
+      // disabled series must keep its draft, not publish standalone parts.
+      if (!_seriesEpisode.includes(draft)) {
+        Log.warning(
+          'Series publishing is unavailable for draft ${draft.id}',
+          category: LogCategory.video,
+        );
+        return const PublishError(PublishErrorKind.generic);
+      }
       return _seriesParts.publish(draft, (part) {
         _backgroundUploadId = null; // Each part uploads a file of its own.
         return publishVideo(draft: part);
