@@ -397,7 +397,13 @@ void main() {
       );
 
       expect(AvatarFailureCache.instance.isFailed(failedUrl), isTrue);
-      await tester.pumpWidget(MaterialApp(home: fallback));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: fallback,
+        ),
+      );
       expect(find.byKey(loadingKey), findsNothing);
       expect(gradientPlaceholderFinder(), findsAtLeastNWidgets(1));
     });
