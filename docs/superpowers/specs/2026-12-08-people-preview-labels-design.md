@@ -26,7 +26,7 @@ Extend the existing API response and existing client policy machinery. A client-
 - Filters must report a successful saved-policy load; fallback initialization after a decode failure is insufficient. Trusted-labeler state must load before media is painted. A completed history load is required for personal labelers; missing/partial history, disconnection or suspended account state falls back safely.
 - The Page boundary also watches adult-verification and protected-minor revisions, retiring policy/reveal state on age changes even if stored filter preferences did not change.
 - A preview-specific evaluator reuses ContentLabel normalization and ContentFilterService preference rules. It handles unknown labels and server Warn explicitly without changing the existing feed resolver.
-- A preview policy cubit owns readiness and revision changes, using injected services. Filter, label and account changes reset explicit reveal state before the next frame. Async completions after disposal cannot emit.
+- A preview policy cubit owns readiness and revision changes, using injected services. An explicit reveal belongs to one preview and its normalized raw warning set: a changed preference, a different warning set, or an account, session or age change covers the card again, while unrelated label traffic keeps it revealed. Async completions after disposal cannot emit.
 - Reuse existing localized warning text and Divine controls; support dark/light themes, reduced motion and large text.
 
 ## Boundaries and dependencies

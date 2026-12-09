@@ -46,7 +46,7 @@ Files: mobile/packages/models/lib/src/follow_suggestions.dart and tests, funnelc
 Files: mobile/lib/screens/find_people/widgets/find_people_recommendations.dart and a focused preview widget module, mobile/test/screens/find_people/find_people_video_cards_test.dart, mobile/docs/PEOPLE_DISCOVERY.md.
 
 - [ ] Add failing widget regressions for Show/Warn/Hide, no hidden image/blurhash requests, delayed/partial metadata, reveal reset, filter changes, account changes, thumbnail failure and light/dark/large text.
-- [ ] Wire policy state through a Page/View boundary. Paint only the safe state; use a compact opaque warning with explicit reveal and reset it on every policy revision.
+- [ ] Wire policy state through a Page/View boundary. Paint only the safe state; use a compact opaque warning with explicit reveal and reset it when the preview's preference or warning set changes, not on unrelated policy revisions.
 - [ ] Verify real rendered screenshots, relevant goldens/localization checks, affected tests and analyzer. Execute hot reload if a debug app is available; record the actual limitation otherwise.
 - [ ] Update deployment/contract docs and the new mobile PR description (the preceding UI PR merged during implementation) around the final behavior, preserving agent provenance.
 - [ ] Obtain fresh complete-diff review, commit and publish the new branch after rebase; request the mapped reviewers and inspect all checks before handoff.
