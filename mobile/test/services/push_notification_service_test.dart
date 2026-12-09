@@ -138,6 +138,7 @@ void main() {
   PushNotificationService buildService({
     String? token = testToken,
     bool includeDeviceMetadata = true,
+    bool Function()? readSupportsYearInReview,
     Future<String?> Function()? getToken,
     FutureOr<bool> Function()? isCurrent,
     int Function()? timeZoneOffsetMinutes,
@@ -161,6 +162,7 @@ void main() {
             )
           : null,
       isCurrent: isCurrent,
+      readSupportsYearInReview: readSupportsYearInReview,
       timeZoneIdentifier: timeZoneIdentifier ?? () async => null,
       timeZoneOffsetMinutes:
           timeZoneOffsetMinutes ?? () => testTimeZoneOffsetMinutes,
@@ -226,6 +228,77 @@ void main() {
 
   group(PushNotificationService, () {
     group('register', () {
+      test(
+        'publishes changed recap capability in a later Nostr second',
+        () async {
+          const firstSecond = 1796688000;
+          var now = DateTime.fromMillisecondsSinceEpoch(
+            firstSecond * 1000 + 200,
+          );
+          stubSignAndPublish(
+            PushNotificationService.pushRegistrationKind,
+            [
+              _eventWithId('recap-enabled', createdAt: firstSecond),
+              _eventWithId('recap-disabled', createdAt: firstSecond + 1),
+              _eventWithId('recap-enabled-again', createdAt: firstSecond + 2),
+            ],
+            [acceptedOutcome, acceptedOutcome, acceptedOutcome],
+          );
+          var supportsRecap = true;
+          final service = buildService(
+            readSupportsYearInReview: () => supportsRecap,
+            now: () => now,
+          );
+          addTearDown(service.dispose);
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.published,
+          );
+          supportsRecap = false;
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.retryableFailure,
+          );
+          now = now.add(const Duration(seconds: 1));
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.published,
+          );
+          supportsRecap = true;
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.retryableFailure,
+          );
+          now = now.add(const Duration(seconds: 1));
+          expect(
+            await service.register(testPubkey),
+            PushRegistrationResult.published,
+          );
+          final payloads =
+              verify(
+                () => mockNostrSigner.nip44Encrypt(
+                  testEnvironment.pushServicePubkey,
+                  captureAny(),
+                ),
+              ).captured.map(
+                (value) => jsonDecode(value as String) as Map<String, dynamic>,
+              );
+          expect(payloads, hasLength(3));
+          expect(
+            payloads.first['campaignTargetTypes'],
+            contains('year_in_review'),
+          );
+          expect(
+            payloads.elementAt(1)['campaignTargetTypes'],
+            isNot(contains('year_in_review')),
+          );
+          expect(
+            payloads.last['campaignTargetTypes'],
+            contains('year_in_review'),
+          );
+        },
+      );
+
       test('encrypts token JSON and publishes kind 3079 event to environment relay with OK timeout', () async {
         when(
           () => mockNostrSigner.nip44Encrypt(

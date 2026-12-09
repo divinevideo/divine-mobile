@@ -17764,4 +17764,61 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       '파일을 읽거나 쓸 수 없어요. 저장 공간이 충분한지 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get yearInReviewTitle => '루프로 돌아보는 2026년';
+
+  @override
+  String get yearInReviewUnavailable => '연말 결산을 볼 수 없어요.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date까지';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '내 통계 보기';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '좋아요를 가장 많이 받은 내 영상 $countString개';
+  }
+
+  @override
+  String get yearInReviewTagline => '다음 루프에서 만나요.';
+
+  @override
+  String get yearInReviewPreview => '내 결산 만들기';
+
+  @override
+  String get yearInReviewSharePost => '게시물 공유';
+
+  @override
+  String get yearInReviewPublicPost => '누구나 이 게시물을 보고 공유할 수 있어요.';
+
+  @override
+  String get yearInReviewPost => 'Divine에 게시';
+
+  @override
+  String get yearInReviewCommunity => '루프로 돌아보는 Divine의 한 해';
+
+  @override
+  String get yearInReviewPosts => '내가 올린 영상';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date부터 시청한 사람';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '일부 동영상을 사용할 수 없어 결산에서 제외했어요.';
 }

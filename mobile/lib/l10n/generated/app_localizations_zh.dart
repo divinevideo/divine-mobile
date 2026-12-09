@@ -17518,4 +17518,61 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get libraryBackupStorageFailed => '无法读取或写入文件。请确认存储空间足够后再试。';
+
+  @override
+  String get yearInReviewTitle => '用循环视频回顾 2026';
+
+  @override
+  String get yearInReviewUnavailable => '你的年度回顾暂不可用。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '截至 $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '显示我的数据';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '我获赞最多的 $countString 个视频';
+  }
+
+  @override
+  String get yearInReviewTagline => '下个循环见。';
+
+  @override
+  String get yearInReviewPreview => '制作我的回顾';
+
+  @override
+  String get yearInReviewSharePost => '分享帖子';
+
+  @override
+  String get yearInReviewPublicPost => '任何人都可以观看和分享此帖子。';
+
+  @override
+  String get yearInReviewPost => '发布到 Divine';
+
+  @override
+  String get yearInReviewCommunity => '用循环视频回顾 Divine 的这一年';
+
+  @override
+  String get yearInReviewPosts => '我发的视频';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '自 $date 起看过的人';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '部分视频无法使用，已从本次回顾中省略。';
 }

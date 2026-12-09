@@ -18163,4 +18163,68 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ፋይሉን ማንበብ ወይም መጻፍ አልተቻለም። በቂ ቦታ መኖሩን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get yearInReviewTitle => '2026 በሉፖች';
+
+  @override
+  String get yearInReviewUnavailable => 'የዓመቱ ማጠቃለያዎ አይገኝም።';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'እስከ $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'ስታቲስቲክሴን ማሳየት';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ብዙ ሰዎች የወደዷቸው $countString ቪዲዮዎቼ',
+      one: 'ብዙ ሰዎች የወደዱት ቪዲዮዬ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'በሚቀጥለው ሉፕ እንገናኝ።';
+
+  @override
+  String get yearInReviewPreview => 'ማጠቃለያዬን ፍጠር';
+
+  @override
+  String get yearInReviewSharePost => 'ልጥፉን አጋራ';
+
+  @override
+  String get yearInReviewPublicPost => 'ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።';
+
+  @override
+  String get yearInReviewPost => 'በDivine ላይ ለጥፍ';
+
+  @override
+  String get yearInReviewCommunity => 'የDivine ዓመት በሉፖች';
+
+  @override
+  String get yearInReviewPosts => 'የለጠፍኳቸው ቪዲዮዎች';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'ከ$date ጀምሮ የተመለከቱ ሰዎች';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።';
 }

@@ -1,0 +1,325 @@
+// ABOUTME: Owns loading, private rendering and explicit publishing for a recap.
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:bloc/bloc.dart';
+import 'package:models/models.dart'
+    show
+        VineSound,
+        hasSoundCreditPrefix,
+        soundCreditsFromContent,
+        withSoundCreditLines;
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:openvine/blocs/close_guard.dart';
+import 'package:openvine/exceptions/video_exceptions.dart';
+import 'package:openvine/features/year_in_review/year_in_review_publish.dart';
+import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
+import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
+import 'package:unified_logger/unified_logger.dart';
+
+enum YearInReviewOperation { idle, loading, rendering, publishing }
+
+enum YearInReviewFailure { load, render, publish }
+
+class YearInReviewState {
+  const YearInReviewState({
+    this.recap,
+    this.file,
+    this.published,
+    this.soundCredits = const [],
+    this.operation = YearInReviewOperation.idle,
+    this.failure,
+  });
+
+  final YearInReviewRecap? recap;
+  final File? file;
+
+  /// Sound credits of the clips [file] actually contains.
+  final List<String> soundCredits;
+  final Uri? published;
+  final YearInReviewOperation operation;
+  final YearInReviewFailure? failure;
+
+  bool get isBusy => operation != YearInReviewOperation.idle;
+}
+
+class YearInReviewCubit extends Cubit<YearInReviewState>
+    with CloseGuardedEmit<YearInReviewState> {
+  YearInReviewCubit({
+    required this.owner,
+    required YearInReviewRepository repository,
+    required Future<YearInReviewRender> Function(YearInReviewRenderRequest)
+    render,
+    required Future<void> Function() cancelRender,
+    required Future<Uri> Function(File, String, String, YearInReviewRecap)
+    publish,
+    required Future<Map<String, VineSound>> Function() loadManifestSounds,
+    YearInReviewSoundCreditsRepository? soundCreditsRepository,
+  }) : _repository = repository,
+       _loadManifestSounds = loadManifestSounds,
+       _soundCreditsRepository = soundCreditsRepository,
+       _render = render,
+       _cancelRender = cancelRender,
+       _publish = publish,
+       super(const YearInReviewState());
+
+  static const year = 2026;
+
+  final String owner;
+  final YearInReviewRepository _repository;
+  final Future<YearInReviewRender> Function(YearInReviewRenderRequest) _render;
+  final Future<void> Function() _cancelRender;
+  final Future<Uri> Function(File, String, String, YearInReviewRecap) _publish;
+  final Future<Map<String, VineSound>> Function() _loadManifestSounds;
+  final YearInReviewSoundCreditsRepository? _soundCreditsRepository;
+  final _closed = Completer<void>();
+  bool _closing = false;
+
+  Future<void> load() async {
+    if (_closing || state.isBusy) return;
+    emit(const YearInReviewState(operation: YearInReviewOperation.loading));
+    try {
+      final recap = await _repository.load(owner: owner, year: year);
+      if (!_closing) emitIfOpen(YearInReviewState(recap: recap));
+    } catch (error, stackTrace) {
+      if (_closing) return;
+      _logFailure('load', error, stackTrace);
+      emitIfOpen(const YearInReviewState(failure: YearInReviewFailure.load));
+    }
+  }
+
+  Future<void> render(YearInReviewRenderRequest request) async {
+    final recap = state.recap;
+    if (_closing || recap == null || state.isBusy || state.file != null) return;
+    emit(
+      YearInReviewState(
+        recap: recap,
+        operation: YearInReviewOperation.rendering,
+      ),
+    );
+    try {
+      // Freeze the selected sources and credits before either metadata read.
+      var prepared = request.withClips(
+        List.unmodifiable([
+          for (final clip in request.clips)
+            clip.withSoundCredits(List.unmodifiable(clip.soundCredits)),
+        ]),
+      );
+      if (prepared.clips.any(_needsBundledCredit)) {
+        prepared = await _withBundledSoundCredits(prepared);
+        // Nothing is rendering yet, so close() had nothing to cancel.
+        if (_closing) return;
+      }
+      if (_soundCreditsRepository != null &&
+          prepared.clips.any(_needsReferencedCredit)) {
+        prepared = await _withReferencedSoundCredits(prepared);
+        if (_closing) return;
+      }
+      final rendered = await _render(prepared);
+      if (_closing) {
+        await _remove(rendered.file);
+        return;
+      }
+      emitIfOpen(
+        YearInReviewState(
+          recap: recap,
+          file: rendered.file,
+          soundCredits: List.unmodifiable(rendered.soundCredits),
+        ),
+      );
+    } catch (error, stackTrace) {
+      if (_closing) return;
+      _logFailure('render', error, stackTrace);
+      emitIfOpen(
+        YearInReviewState(recap: recap, failure: YearInReviewFailure.render),
+      );
+    }
+  }
+
+  static bool _needsBundledCredit(YearInReviewRenderClip clip) =>
+      clip.includeAudio && clip.bundledSoundId != null;
+
+  /// Adds the credit of each app sound an audible clip references. A failed
+  /// manifest read throws, so the render fails visibly instead of exporting
+  /// the sound without its credit.
+  Future<YearInReviewRenderRequest> _withBundledSoundCredits(
+    YearInReviewRenderRequest request,
+  ) async {
+    final sounds = await _loadManifestSounds();
+    return request.withClips([
+      for (final clip in request.clips)
+        switch (_needsBundledCredit(clip)
+            ? sounds[clip.bundledSoundId]
+            : null) {
+          final sound? => clip.withSoundCredits(
+            withBundledSoundCredit(clip.soundCredits, sound),
+          ),
+          null => clip,
+        },
+    ]);
+  }
+
+  static bool _needsReferencedCredit(YearInReviewRenderClip clip) =>
+      clip.includeAudio && clip.soundEventId != null;
+
+  /// Adds a resolved credit unless the clip already carries that credit as
+  /// shown, including every licence URI the resolution provides. A credit
+  /// for other music or different terms keeps both lines.
+  Future<YearInReviewRenderRequest> _withReferencedSoundCredits(
+    YearInReviewRenderRequest request,
+  ) async {
+    final repository = _soundCreditsRepository;
+    final references = request.clips.where(_needsReferencedCredit).toList();
+    if (repository == null || references.isEmpty) return request;
+    final credits = await repository.resolve(
+      references.map((clip) => clip.soundEventId!),
+      cancelled: _closed.future,
+    );
+    return request.withClips(
+      List.unmodifiable([
+        for (final clip in request.clips)
+          if (credits[clip.soundEventId?.toLowerCase()] case final credit?
+              when _needsReferencedCredit(clip) &&
+                  !_carriesCredit(clip.soundCredits, credit))
+            clip.withSoundCredits(
+              List.unmodifiable({
+                ...clip.soundCredits,
+                credit,
+              }),
+            )
+          else
+            clip,
+      ]),
+    );
+  }
+
+  static bool _carriesCredit(List<String> lines, String resolved) {
+    final required = soundCreditsFromContent(resolved).singleOrNull;
+    if (required == null) return lines.contains(resolved);
+    return lines.any((line) {
+      final existing = soundCreditsFromContent(line).singleOrNull;
+      if (existing == null ||
+          existing.work != required.work ||
+          existing.license != required.license) {
+        return false;
+      }
+      final actualUris = required.licenseUris;
+      final existingUris = existing.licenseUris;
+      // An unknown URI adds no information to a richer published credit.
+      // Explicit URI sets must agree, including additional licence choices.
+      return actualUris.isEmpty ||
+          (existingUris.length == actualUris.length &&
+              existingUris.containsAll(actualUris));
+    });
+  }
+
+  Future<void> publish({required String title, required String caption}) async {
+    final recap = state.recap;
+    final file = state.file;
+    final soundCredits = state.soundCredits;
+    if (_closing ||
+        recap == null ||
+        file == null ||
+        state.isBusy ||
+        state.published != null) {
+      return;
+    }
+    emit(
+      YearInReviewState(
+        recap: recap,
+        file: file,
+        soundCredits: soundCredits,
+        operation: YearInReviewOperation.publishing,
+      ),
+    );
+    try {
+      final published = await _publish(
+        file,
+        title,
+        // NIP-21 audio links precede the final canonical credit block so
+        // readers can still recognize and display attributed sounds.
+        withSoundCreditLines(
+          withSoundCreditLines(
+            caption,
+            soundCredits.where((line) => !hasSoundCreditPrefix(line)),
+          ),
+          soundCredits.where(hasSoundCreditPrefix),
+        ),
+        recap,
+      );
+      if (_closing) return;
+      emitIfOpen(
+        YearInReviewState(
+          recap: recap,
+          file: file,
+          soundCredits: soundCredits,
+          published: published,
+        ),
+      );
+    } catch (error, stackTrace) {
+      // A publish keeps running after the page closes, so its failure is
+      // recorded even when no page is left to show it.
+      if (error is VideoPublishIdentityException) {
+        addError(error, stackTrace);
+      } else {
+        _logFailure('publish', error, stackTrace);
+      }
+      if (_closing) return;
+      emitIfOpen(
+        YearInReviewState(
+          recap: recap,
+          file: file,
+          soundCredits: soundCredits,
+          failure: YearInReviewFailure.publish,
+        ),
+      );
+    } finally {
+      if (_closing) await _remove(file);
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    _closing = true;
+    if (!_closed.isCompleted) _closed.complete();
+    final file = state.file;
+    try {
+      await _cancelRender();
+    } catch (error, stackTrace) {
+      _logFailure('render cancellation', error, stackTrace);
+    }
+    if (file != null && state.operation != YearInReviewOperation.publishing) {
+      await _remove(file);
+    }
+    await super.close();
+  }
+
+  Future<void> _remove(File file) async {
+    try {
+      if (file.existsSync()) await file.delete();
+    } on FileSystemException catch (error, stackTrace) {
+      _logFailure('recap file cleanup', error, stackTrace);
+    }
+  }
+
+  void _logFailure(String step, Object error, StackTrace stackTrace) {
+    Log.warning(
+      'Year in review $step failed for ${pubkeyForLogs(owner)}',
+      name: 'YearInReviewCubit',
+      category: LogCategory.video,
+      // Errors from rendering or signing can contain local file paths and
+      // transport URLs. Only the recap's own constant-message failures keep
+      // their text; any other error records its type.
+      error: switch (error) {
+        YearInReviewLoadException() ||
+        YearInReviewRenderException() ||
+        YearInReviewPublishException() => error.toString(),
+        _ => error.runtimeType,
+      },
+      stackTrace: stackTrace,
+    );
+  }
+}

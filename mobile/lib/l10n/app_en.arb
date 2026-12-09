@@ -16529,5 +16529,56 @@
   "libraryBackupStorageFailed": "Couldn't read or write the file. Check there's enough space and try again.",
   "@libraryBackupStorageFailed": {
     "description": "Shown when reading or writing the backup file failed, for example because the device is full."
-  }
+  },
+  "yearInReviewTitle": "2026 in Loops",
+  "yearInReviewUnavailable": "Your recap is unavailable.",
+  "yearInReviewThrough": "Through {date}",
+  "yearInReviewIncludeStats": "Show my stats",
+  "yearInReviewTopVideos": "{count, plural, =1{My most-liked video} other{My {count} most-liked videos}}",
+  "yearInReviewTagline": "See you in the next loop.",
+  "@yearInReviewTopVideos": {
+    "description": "First-person heading for the creator’s own videos from the recap year, ranked by likes received during that period. Appears on the page and video cover. {count} is the number of eligible clips (1 to 10).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "@yearInReviewTagline": {
+    "description": "Friendly sign-off on the last card of the creator’s recap video."
+  },
+  "yearInReviewPreview": "Make my recap",
+  "yearInReviewSharePost": "Share post",
+  "yearInReviewPublicPost": "Anyone can watch and share this post.",
+  "yearInReviewPost": "Post on Divine",
+  "yearInReviewCommunity": "Divine’s year in loops",
+  "yearInReviewPosts": "Videos I posted",
+  "yearInReviewApproximateValue": "≈{count}",
+  "@yearInReviewApproximateValue": {
+    "description": "Estimated viewer count used on the recap page and exported card. {count} is already formatted for the current locale; the message controls the approximation marker’s position, including for zero.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "yearInReviewViewersSince": "People who watched since {date}",
+  "@yearInReviewThrough": {
+    "description": "Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@yearInReviewViewersSince": {
+    "description": "Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "yearInReviewClipsUnavailable": "Some videos were unavailable and left out of this recap."
 }

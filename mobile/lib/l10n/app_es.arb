@@ -7028,5 +7028,20 @@
   "libraryBackupNotABackup": "Este archivo no es una copia de Divine.",
   "libraryBackupNewerVersion": "Esta copia es de una versión más nueva de Divine. Actualizá la app y probá de nuevo.",
   "libraryBackupDamaged": "Esta copia está dañada. No se restauró nada.",
-  "libraryBackupStorageFailed": "No se pudo leer o escribir el archivo. Fijate si hay espacio suficiente y probá de nuevo."
+  "libraryBackupStorageFailed": "No se pudo leer o escribir el archivo. Fijate si hay espacio suficiente y probá de nuevo.",
+  "yearInReviewTitle": "2026 en bucle",
+  "yearInReviewUnavailable": "Tu resumen no está disponible.",
+  "yearInReviewThrough": "Hasta el {date}",
+  "yearInReviewIncludeStats": "Mostrar mis estadísticas",
+  "yearInReviewTopVideos": "{count, plural, =1{Mi video con más me gusta} many{Mi top {count} de videos por me gusta} other{Mi top {count} de videos por me gusta}}",
+  "yearInReviewTagline": "Nos vemos en el próximo loop.",
+  "yearInReviewPreview": "Crear mi resumen",
+  "yearInReviewSharePost": "Compartir publicación",
+  "yearInReviewPublicPost": "Cualquiera puede ver y compartir esta publicación.",
+  "yearInReviewPost": "Publicar en Divine",
+  "yearInReviewCommunity": "El año de Divine en loops",
+  "yearInReviewPosts": "Videos que publiqué",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Personas que miraron desde el {date}",
+  "yearInReviewClipsUnavailable": "Algunos videos no estaban disponibles y quedaron fuera del resumen."
 }

@@ -7028,5 +7028,20 @@
   "libraryBackupNotABackup": "Este arquivo não é um backup do Divine.",
   "libraryBackupNewerVersion": "Este backup é de uma versão mais nova do Divine. Atualize o app e tente de novo.",
   "libraryBackupDamaged": "Este backup está danificado. Nada foi restaurado.",
-  "libraryBackupStorageFailed": "Não foi possível ler ou gravar o arquivo. Confira se há espaço suficiente e tente de novo."
+  "libraryBackupStorageFailed": "Não foi possível ler ou gravar o arquivo. Confira se há espaço suficiente e tente de novo.",
+  "yearInReviewTitle": "2026 em loop",
+  "yearInReviewUnavailable": "Seu resumo não está disponível.",
+  "yearInReviewThrough": "Até {date}",
+  "yearInReviewIncludeStats": "Mostrar minhas estatísticas",
+  "yearInReviewTopVideos": "{count, plural, =0{Meu top {count} de vídeos por curtidas} =1{Meu vídeo com mais curtidas} many{Meu top {count} de vídeos por curtidas} other{Meu top {count} de vídeos por curtidas}}",
+  "yearInReviewTagline": "A gente se vê no próximo loop.",
+  "yearInReviewPreview": "Criar meu resumo",
+  "yearInReviewSharePost": "Compartilhar publicação",
+  "yearInReviewPublicPost": "Qualquer pessoa pode assistir a esta publicação e compartilhá-la.",
+  "yearInReviewPost": "Publicar no Divine",
+  "yearInReviewCommunity": "O ano do Divine em loops",
+  "yearInReviewPosts": "Vídeos que publiquei",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Pessoas que assistiram desde {date}",
+  "yearInReviewClipsUnavailable": "Alguns vídeos estavam indisponíveis e ficaram fora do resumo."
 }

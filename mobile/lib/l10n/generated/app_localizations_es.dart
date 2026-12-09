@@ -18820,4 +18820,70 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'No se pudo leer o escribir el archivo. Fijate si hay espacio suficiente y probá de nuevo.';
+
+  @override
+  String get yearInReviewTitle => '2026 en bucle';
+
+  @override
+  String get yearInReviewUnavailable => 'Tu resumen no está disponible.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Hasta el $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Mostrar mis estadísticas';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mi top $countString de videos por me gusta',
+      many: 'Mi top $countString de videos por me gusta',
+      one: 'Mi video con más me gusta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Nos vemos en el próximo loop.';
+
+  @override
+  String get yearInReviewPreview => 'Crear mi resumen';
+
+  @override
+  String get yearInReviewSharePost => 'Compartir publicación';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Cualquiera puede ver y compartir esta publicación.';
+
+  @override
+  String get yearInReviewPost => 'Publicar en Divine';
+
+  @override
+  String get yearInReviewCommunity => 'El año de Divine en loops';
+
+  @override
+  String get yearInReviewPosts => 'Videos que publiqué';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Personas que miraron desde el $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Algunos videos no estaban disponibles y quedaron fuera del resumen.';
 }

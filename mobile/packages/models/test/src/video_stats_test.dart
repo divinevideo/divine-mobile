@@ -64,6 +64,23 @@ void main() {
     });
 
     group('fromJson', () {
+      test('preserves unavailable counters through VideoEvent conversion', () {
+        for (final value in [null, -1, 'unknown', '18446744073709551615']) {
+          final video = VideoStats.fromJson({
+            'reactions': value,
+            'comments': value,
+          }).toVideoEvent();
+          expect(video.nostrLikeCount, isNull, reason: '$value');
+          expect(video.nostrCommentCount, isNull, reason: '$value');
+        }
+        final measured = VideoStats.fromJson(const {
+          'reactions': 0,
+          'comments': '0',
+        }).toVideoEvent();
+        expect(measured.nostrLikeCount, 0);
+        expect(measured.nostrCommentCount, 0);
+      });
+
       test('parses basic flat JSON', () {
         final json = {
           'id': 'abc123',
@@ -1677,6 +1694,32 @@ void main() {
     });
 
     group('toVideoEvent', () {
+      test('preserves third-party audio references without text credit', () {
+        final audioId = '3' * 64;
+        const relay = 'wss://audio.example';
+        final event = Event(
+          '2' * 64,
+          34236,
+          [
+            ['d', 'clip-with-sound'],
+            ['e', '4' * 64, '', 'mention'],
+            ['e', audioId, relay, 'audio'],
+            ['url', 'https://example.com/video.mp4'],
+          ],
+          'A clip with no textual sound credit',
+          createdAt: 1700000100,
+        );
+
+        final video = VideoStats.fromJson({
+          'event': event.toJson(),
+        }).toVideoEvent();
+
+        expect(video.soundCredits, isEmpty);
+        expect(video.hasAudioReference, isTrue);
+        expect(video.audioEventId, audioId);
+        expect(video.audioEventRelay, relay);
+      });
+
       test('preserves the first relay r-tag through REST conversion', () {
         final stats = VideoStats.fromJson({
           'event': {

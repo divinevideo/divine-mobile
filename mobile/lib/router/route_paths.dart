@@ -35,6 +35,7 @@ abstract final class RoutePaths {
   static const contentPreferences = '/content-preferences';
   static const createPeopleList = '/people-lists/new';
   static const creatorAnalytics = '/creator-analytics';
+  static const yearInReview = '/year-in-review';
 
   /// Every series a creator made, behind "See all" on their profile's
   /// series shelf.

@@ -17748,4 +17748,61 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。';
+
+  @override
+  String get yearInReviewTitle => 'ループで振り返る2026年';
+
+  @override
+  String get yearInReviewUnavailable => '振り返りを表示できません。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$dateまで';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '自分の数字を表示';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '私の動画の「いいね」数トップ$countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '次のループでまた会いましょう。';
+
+  @override
+  String get yearInReviewPreview => '振り返りを作る';
+
+  @override
+  String get yearInReviewSharePost => '投稿をシェア';
+
+  @override
+  String get yearInReviewPublicPost => '誰でもこの投稿を視聴してシェアできます。';
+
+  @override
+  String get yearInReviewPost => 'Divineに投稿';
+
+  @override
+  String get yearInReviewCommunity => 'ループで振り返るDivineの一年';
+
+  @override
+  String get yearInReviewPosts => '投稿した動画';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date以降に見てくれた人';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '利用できない動画があったため、振り返りから除外しました。';
 }

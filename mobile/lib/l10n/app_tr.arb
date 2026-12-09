@@ -7028,5 +7028,20 @@
   "libraryBackupNotABackup": "Bu dosya bir Divine yedeği değil.",
   "libraryBackupNewerVersion": "Bu yedek, Divine'ın daha yeni bir sürümünden. Uygulamayı güncelle ve tekrar dene.",
   "libraryBackupDamaged": "Bu yedek bozuk. Hiçbir şey geri yüklenmedi.",
-  "libraryBackupStorageFailed": "Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene."
+  "libraryBackupStorageFailed": "Dosya okunamadı veya yazılamadı. Yeterli alan olup olmadığını kontrol et ve tekrar dene.",
+  "yearInReviewTitle": "Döngülerle 2026",
+  "yearInReviewUnavailable": "Yıl özetin şu anda kullanılamıyor.",
+  "yearInReviewThrough": "{date} tarihine kadar",
+  "yearInReviewIncludeStats": "İstatistiklerimi göster",
+  "yearInReviewTopVideos": "En çok beğenilen {count} videom",
+  "yearInReviewTagline": "Bir sonraki döngüde görüşürüz.",
+  "yearInReviewPreview": "Özetimi oluştur",
+  "yearInReviewSharePost": "Gönderiyi paylaş",
+  "yearInReviewPublicPost": "Bu gönderiyi herkes izleyebilir ve paylaşabilir.",
+  "yearInReviewPost": "Divine’da yayınla",
+  "yearInReviewCommunity": "Döngülerle Divine’ın yılı",
+  "yearInReviewPosts": "Paylaştığım videolar",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "{date} tarihinden beri izleyenler",
+  "yearInReviewClipsUnavailable": "Bazı videolara ulaşılamadığı için özete eklenmedi."
 }

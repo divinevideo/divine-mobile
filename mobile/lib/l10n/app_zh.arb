@@ -8273,5 +8273,20 @@
   "libraryBackupNotABackup": "这个文件不是 Divine 备份。",
   "libraryBackupNewerVersion": "这个备份来自更新版本的 Divine。请更新应用后再试。",
   "libraryBackupDamaged": "这个备份已损坏，没有恢复任何内容。",
-  "libraryBackupStorageFailed": "无法读取或写入文件。请确认存储空间足够后再试。"
+  "libraryBackupStorageFailed": "无法读取或写入文件。请确认存储空间足够后再试。",
+  "yearInReviewTitle": "用循环视频回顾 2026",
+  "yearInReviewUnavailable": "你的年度回顾暂不可用。",
+  "yearInReviewThrough": "截至 {date}",
+  "yearInReviewIncludeStats": "显示我的数据",
+  "yearInReviewTopVideos": "我获赞最多的 {count} 个视频",
+  "yearInReviewTagline": "下个循环见。",
+  "yearInReviewPreview": "制作我的回顾",
+  "yearInReviewSharePost": "分享帖子",
+  "yearInReviewPublicPost": "任何人都可以观看和分享此帖子。",
+  "yearInReviewPost": "发布到 Divine",
+  "yearInReviewCommunity": "用循环视频回顾 Divine 的这一年",
+  "yearInReviewPosts": "我发的视频",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "自 {date} 起看过的人",
+  "yearInReviewClipsUnavailable": "部分视频无法使用，已从本次回顾中省略。"
 }

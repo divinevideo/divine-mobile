@@ -18753,4 +18753,69 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Файлът не може да се прочете или запише. Провери дали има достатъчно място и опитай пак.';
+
+  @override
+  String get yearInReviewTitle => '2026 в цикъл';
+
+  @override
+  String get yearInReviewUnavailable => 'Обобщението ти не е налично.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'До $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Покажи статистиката ми';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Моите $countString най-харесвани видеа',
+      one: 'Най-харесваното ми видео',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'До следващия клип!';
+
+  @override
+  String get yearInReviewPreview => 'Създай обобщението ми';
+
+  @override
+  String get yearInReviewSharePost => 'Сподели публикацията';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Всеки може да гледа и споделя тази публикация.';
+
+  @override
+  String get yearInReviewPost => 'Публикувай в Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Годината на Divine в клипове';
+
+  @override
+  String get yearInReviewPosts => 'Видеа, които публикувах';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Хора, които са гледали от $date насам';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Някои видеа бяха недостъпни и не са включени в обобщението.';
 }

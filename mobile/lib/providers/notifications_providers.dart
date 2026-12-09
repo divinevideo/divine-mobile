@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/models/notification_preferences.dart';
@@ -46,6 +47,10 @@ import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 part 'notifications_providers.g.dart';
+
+final bool _buildSupportsYearInReview = const BuildConfiguration().getDefault(
+  FeatureFlag.yearInReview,
+);
 
 final notificationContentPreloaderProvider =
     Provider<NotificationContentPreloader>((ref) {
@@ -127,6 +132,9 @@ final pushNotificationServiceProvider = Provider<PushNotificationService?>((
     notificationService: notificationService,
     environmentConfig: envConfig,
     getToken: firebaseMessaging.getToken,
+    readSupportsYearInReview: _buildSupportsYearInReview
+        ? () => ref.read(isFeatureEnabledProvider(FeatureFlag.yearInReview))
+        : null,
     deviceMetadata: PushDeviceMetadata.resolve(
       platform: defaultTargetPlatform,
       source: ref.watch(installSourceProvider),
@@ -566,6 +574,14 @@ PushNotificationSessionCoordinator? pushNotificationSync(Ref ref) {
   ref.listen<NostrSessionReadiness>(nostrSessionProvider, (_, next) {
     coordinator.handleReadiness(next);
   });
+  if (_buildSupportsYearInReview) {
+    ref.listen(isFeatureEnabledProvider(FeatureFlag.yearInReview), (_, _) {
+      coordinator.handleReadiness(
+        ref.read(nostrSessionProvider),
+        registrationMetadataChanged: true,
+      );
+    });
+  }
 
   final lifecycle = AppLifecycleListener(
     onResume: () => runProviderDetached(

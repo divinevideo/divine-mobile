@@ -18586,4 +18586,63 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Fail tidak dapat dibaca atau ditulis. Pastikan ruang mencukupi dan cuba lagi.';
+
+  @override
+  String get yearInReviewTitle => '2026 dalam Gelung';
+
+  @override
+  String get yearInReviewUnavailable => 'Imbas kembali anda tidak tersedia.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Hingga $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Paparkan statistik saya';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString video saya yang paling disukai';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Jumpa lagi dalam gelung seterusnya.';
+
+  @override
+  String get yearInReviewPreview => 'Buat imbas kembali saya';
+
+  @override
+  String get yearInReviewSharePost => 'Kongsi siaran';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Sesiapa sahaja boleh menonton dan berkongsi siaran ini.';
+
+  @override
+  String get yearInReviewPost => 'Siarkan di Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Setahun Divine dalam gelung';
+
+  @override
+  String get yearInReviewPosts => 'Video yang saya kongsi';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Orang yang menonton sejak $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Beberapa video tidak tersedia dan tidak disertakan dalam imbas kembali ini.';
 }

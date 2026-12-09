@@ -7028,5 +7028,20 @@
   "libraryBackupNotABackup": "Den här filen är ingen säkerhetskopia från Divine.",
   "libraryBackupNewerVersion": "Den här säkerhetskopian kommer från en nyare version av Divine. Uppdatera appen och försök igen.",
   "libraryBackupDamaged": "Den här säkerhetskopian är skadad. Inget återställdes.",
-  "libraryBackupStorageFailed": "Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen."
+  "libraryBackupStorageFailed": "Det gick inte att läsa eller skriva filen. Kontrollera att det finns tillräckligt med utrymme och försök igen.",
+  "yearInReviewTitle": "2026 i loopar",
+  "yearInReviewUnavailable": "Din årssammanfattning är inte tillgänglig.",
+  "yearInReviewThrough": "Till och med {date}",
+  "yearInReviewIncludeStats": "Visa min statistik",
+  "yearInReviewTopVideos": "{count, plural, =1{Min mest gillade video} other{Mina {count} mest gillade videor}}",
+  "yearInReviewTagline": "Vi ses i nästa loop.",
+  "yearInReviewPreview": "Skapa min årssammanfattning",
+  "yearInReviewSharePost": "Dela inlägget",
+  "yearInReviewPublicPost": "Alla kan titta på och dela det här inlägget.",
+  "yearInReviewPost": "Publicera på Divine",
+  "yearInReviewCommunity": "Divines år i loopar",
+  "yearInReviewPosts": "Videor jag la upp",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Personer som tittat sedan {date}",
+  "yearInReviewClipsUnavailable": "Några videor var inte tillgängliga och utelämnades ur sammanfattningen."
 }

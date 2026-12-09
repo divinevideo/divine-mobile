@@ -31123,6 +31123,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t read or write the file. Check there\'s enough space and try again.'**
   String get libraryBackupStorageFailed;
+
+  /// No description provided for @yearInReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2026 in Loops'**
+  String get yearInReviewTitle;
+
+  /// No description provided for @yearInReviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recap is unavailable.'**
+  String get yearInReviewUnavailable;
+
+  /// Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.
+  ///
+  /// In en, this message translates to:
+  /// **'Through {date}'**
+  String yearInReviewThrough(String date);
+
+  /// No description provided for @yearInReviewIncludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my stats'**
+  String get yearInReviewIncludeStats;
+
+  /// First-person heading for the creator’s own videos from the recap year, ranked by likes received during that period. Appears on the page and video cover. {count} is the number of eligible clips (1 to 10).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{My most-liked video} other{My {count} most-liked videos}}'**
+  String yearInReviewTopVideos(int count);
+
+  /// Friendly sign-off on the last card of the creator’s recap video.
+  ///
+  /// In en, this message translates to:
+  /// **'See you in the next loop.'**
+  String get yearInReviewTagline;
+
+  /// No description provided for @yearInReviewPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Make my recap'**
+  String get yearInReviewPreview;
+
+  /// No description provided for @yearInReviewSharePost.
+  ///
+  /// In en, this message translates to:
+  /// **'Share post'**
+  String get yearInReviewSharePost;
+
+  /// No description provided for @yearInReviewPublicPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can watch and share this post.'**
+  String get yearInReviewPublicPost;
+
+  /// No description provided for @yearInReviewPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Post on Divine'**
+  String get yearInReviewPost;
+
+  /// No description provided for @yearInReviewCommunity.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine’s year in loops'**
+  String get yearInReviewCommunity;
+
+  /// No description provided for @yearInReviewPosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos I posted'**
+  String get yearInReviewPosts;
+
+  /// Estimated viewer count used on the recap page and exported card. {count} is already formatted for the current locale; the message controls the approximation marker’s position, including for zero.
+  ///
+  /// In en, this message translates to:
+  /// **'≈{count}'**
+  String yearInReviewApproximateValue(String count);
+
+  /// Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.
+  ///
+  /// In en, this message translates to:
+  /// **'People who watched since {date}'**
+  String yearInReviewViewersSince(String date);
+
+  /// No description provided for @yearInReviewClipsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some videos were unavailable and left out of this recap.'**
+  String get yearInReviewClipsUnavailable;
 }
 
 class _AppLocalizationsDelegate

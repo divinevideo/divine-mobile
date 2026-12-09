@@ -7028,5 +7028,20 @@
   "libraryBackupNotABackup": "Dit bestand is geen Divine-back-up.",
   "libraryBackupNewerVersion": "Deze back-up komt uit een nieuwere versie van Divine. Werk de app bij en probeer het opnieuw.",
   "libraryBackupDamaged": "Deze back-up is beschadigd. Er is niets teruggezet.",
-  "libraryBackupStorageFailed": "Het bestand kon niet worden gelezen of geschreven. Controleer of er genoeg ruimte is en probeer het opnieuw."
+  "libraryBackupStorageFailed": "Het bestand kon niet worden gelezen of geschreven. Controleer of er genoeg ruimte is en probeer het opnieuw.",
+  "yearInReviewTitle": "2026 in loops",
+  "yearInReviewUnavailable": "Je jaaroverzicht is niet beschikbaar.",
+  "yearInReviewThrough": "Tot en met {date}",
+  "yearInReviewIncludeStats": "Mijn cijfers tonen",
+  "yearInReviewTopVideos": "{count, plural, =1{Mijn video met de meeste likes} other{Mijn {count} video’s met de meeste likes}}",
+  "yearInReviewTagline": "Tot in de volgende loop.",
+  "yearInReviewPreview": "Mijn jaaroverzicht maken",
+  "yearInReviewSharePost": "Bericht delen",
+  "yearInReviewPublicPost": "Iedereen kan dit bericht bekijken en delen.",
+  "yearInReviewPost": "Plaatsen op Divine",
+  "yearInReviewCommunity": "Het jaar van Divine in loops",
+  "yearInReviewPosts": "Video’s die ik plaatste",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Mensen die sinds {date} keken",
+  "yearInReviewClipsUnavailable": "Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht."
 }

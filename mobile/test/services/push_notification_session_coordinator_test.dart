@@ -103,6 +103,36 @@ void main() {
     });
 
     test(
+      'refreshes registration when metadata changes during a send',
+      () async {
+        readiness = NostrSessionReadiness.nostrReady(
+          pubkey: identity.pubkey,
+          client: client,
+        );
+        final publishing = Completer<PushRegistrationResult>();
+        var attempts = 0;
+        when(
+          () => pushService.register(any(), isCurrent: any(named: 'isCurrent')),
+        ).thenAnswer((_) {
+          attempts++;
+          return attempts == 1
+              ? publishing.future
+              : Future.value(PushRegistrationResult.published);
+        });
+        coordinator.handleReadiness(readiness);
+        await pumpEventQueue();
+        expect(attempts, 1);
+        coordinator.handleReadiness(
+          readiness,
+          registrationMetadataChanged: true,
+        );
+        publishing.complete(PushRegistrationResult.published);
+        await pumpEventQueue();
+        expect(attempts, 2);
+      },
+    );
+
+    test(
       'resume refreshes a changed timezone only for the active session',
       () async {
         readiness = NostrSessionReadiness.nostrReady(

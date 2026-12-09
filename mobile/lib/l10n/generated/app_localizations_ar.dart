@@ -18666,4 +18666,73 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'تعذّرت قراءة الملف أو كتابته. يُرجى التحقق من وجود مساحة كافية والمحاولة مرة أخرى.';
+
+  @override
+  String get yearInReviewTitle => '2026 في مقاطع متكررة';
+
+  @override
+  String get yearInReviewUnavailable => 'ملخّصك غير متاح.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'حتى $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'عرض إحصاءاتي';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      many: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      few: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      two: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      zero: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      one: 'الفيديو الأكثر إعجابًا من فيديوهاتي',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'إلى اللقاء في المقطع القادم.';
+
+  @override
+  String get yearInReviewPreview => 'أنشئ ملخّصي';
+
+  @override
+  String get yearInReviewSharePost => 'مشاركة المنشور';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'يمكن لأي شخص مشاهدة هذا المنشور ومشاركته.';
+
+  @override
+  String get yearInReviewPost => 'انشر على Divine';
+
+  @override
+  String get yearInReviewCommunity => 'عام Divine في مقاطع متكررة';
+
+  @override
+  String get yearInReviewPosts => 'فيديوهات نشرتها';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '$count≈';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'أشخاص شاهدوا مقاطعي منذ $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'تعذّر الوصول إلى بعض الفيديوهات، فلم تُدرج في الملخّص.';
 }

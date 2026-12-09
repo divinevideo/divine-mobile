@@ -18523,4 +18523,64 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get libraryBackupStorageFailed =>
       'Không thể đọc hoặc ghi tệp. Hãy kiểm tra dung lượng trống và thử lại.';
+
+  @override
+  String get yearInReviewTitle => '2026 qua những vòng lặp';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Bản tổng kết của bạn hiện không có sẵn.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Đến $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Hiện số liệu của tôi';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString video được thích nhất của tôi';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Hẹn gặp ở vòng lặp tiếp theo.';
+
+  @override
+  String get yearInReviewPreview => 'Tạo bản tổng kết của tôi';
+
+  @override
+  String get yearInReviewSharePost => 'Chia sẻ bài đăng';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Ai cũng có thể xem và chia sẻ bài đăng này.';
+
+  @override
+  String get yearInReviewPost => 'Đăng lên Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Một năm của Divine qua những vòng lặp';
+
+  @override
+  String get yearInReviewPosts => 'Video tôi đã đăng';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Người đã xem kể từ $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết.';
 }

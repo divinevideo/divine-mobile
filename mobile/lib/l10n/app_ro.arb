@@ -7028,5 +7028,20 @@
   "libraryBackupNotABackup": "Acest fișier nu este o copie Divine.",
   "libraryBackupNewerVersion": "Această copie e dintr-o versiune mai nouă de Divine. Actualizează aplicația și încearcă din nou.",
   "libraryBackupDamaged": "Această copie este deteriorată. Nu s-a restaurat nimic.",
-  "libraryBackupStorageFailed": "Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou."
+  "libraryBackupStorageFailed": "Fișierul nu a putut fi citit sau scris. Verifică dacă ai destul spațiu și încearcă din nou.",
+  "yearInReviewTitle": "2026 în buclă",
+  "yearInReviewUnavailable": "Retrospectiva ta nu este disponibilă.",
+  "yearInReviewThrough": "Până la {date}",
+  "yearInReviewIncludeStats": "Arată statisticile mele",
+  "yearInReviewTopVideos": "{count, plural, =1{Clipul meu cu cele mai multe aprecieri} few{Top {count} dintre clipurile mele după aprecieri} other{Top {count} dintre clipurile mele după aprecieri}}",
+  "yearInReviewTagline": "Ne vedem în bucla următoare.",
+  "yearInReviewPreview": "Creează-mi retrospectiva",
+  "yearInReviewSharePost": "Distribuie postarea",
+  "yearInReviewPublicPost": "Oricine poate vedea și distribui această postare.",
+  "yearInReviewPost": "Publică pe Divine",
+  "yearInReviewCommunity": "Anul Divine în bucle",
+  "yearInReviewPosts": "Clipuri pe care le-am postat",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "Persoane care au urmărit din {date}",
+  "yearInReviewClipsUnavailable": "Unele videoclipuri nu erau disponibile și au fost omise din retrospectivă."
 }

@@ -7028,5 +7028,20 @@
   "libraryBackupNotABackup": "このファイルはDivineのバックアップではありません。",
   "libraryBackupNewerVersion": "このバックアップは新しいバージョンのDivineで作成されました。アプリをアップデートして、もう一度お試しください。",
   "libraryBackupDamaged": "このバックアップは破損しています。何も復元されていません。",
-  "libraryBackupStorageFailed": "ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。"
+  "libraryBackupStorageFailed": "ファイルを読み書きできませんでした。空き容量を確認して、もう一度お試しください。",
+  "yearInReviewTitle": "ループで振り返る2026年",
+  "yearInReviewUnavailable": "振り返りを表示できません。",
+  "yearInReviewThrough": "{date}まで",
+  "yearInReviewIncludeStats": "自分の数字を表示",
+  "yearInReviewTopVideos": "私の動画の「いいね」数トップ{count}",
+  "yearInReviewTagline": "次のループでまた会いましょう。",
+  "yearInReviewPreview": "振り返りを作る",
+  "yearInReviewSharePost": "投稿をシェア",
+  "yearInReviewPublicPost": "誰でもこの投稿を視聴してシェアできます。",
+  "yearInReviewPost": "Divineに投稿",
+  "yearInReviewCommunity": "ループで振り返るDivineの一年",
+  "yearInReviewPosts": "投稿した動画",
+  "yearInReviewApproximateValue": "≈{count}",
+  "yearInReviewViewersSince": "{date}以降に見てくれた人",
+  "yearInReviewClipsUnavailable": "利用できない動画があったため、振り返りから除外しました。"
 }

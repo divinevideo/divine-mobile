@@ -78,6 +78,7 @@ class PushNotificationService {
     required Future<String?> Function() getToken,
     FutureOr<bool> Function()? isCurrent,
     PushDeviceMetadata? deviceMetadata,
+    bool Function()? readSupportsYearInReview,
     int Function()? timeZoneOffsetMinutes,
     Future<String?> Function()? timeZoneIdentifier,
     DateTime Function()? now,
@@ -91,6 +92,7 @@ class PushNotificationService {
        _getToken = getToken,
        _isCurrent = isCurrent,
        _deviceMetadata = deviceMetadata,
+       _readSupportsYearInReview = readSupportsYearInReview,
        _timeZoneOffsetMinutes =
            timeZoneOffsetMinutes ?? _deviceTimeZoneOffsetMinutes,
        _timeZoneIdentifier = timeZoneIdentifier ?? _deviceTimeZoneIdentifier,
@@ -105,6 +107,7 @@ class PushNotificationService {
   final Future<String?> Function() _getToken;
   final FutureOr<bool> Function()? _isCurrent;
   final PushDeviceMetadata? _deviceMetadata;
+  final bool Function()? _readSupportsYearInReview;
   final int Function() _timeZoneOffsetMinutes;
   final Future<String?> Function() _timeZoneIdentifier;
   final DateTime Function() _now;
@@ -113,6 +116,7 @@ class PushNotificationService {
   _writeLastPreferencesCreatedAt;
   final _lastPreferencesCreatedAt = <String, int>{};
   ({int offset, String? name})? _registeredTimezone;
+  ({bool enabled, int createdAt})? _lastRecapRegistration;
 
   /// The signed event of each push-control kind that no relay has confirmed
   /// or refused yet, with the request it carries.
@@ -826,10 +830,27 @@ class PushNotificationService {
         case final failure?) {
       return failure;
     }
+    final supportsYearInReview = _readSupportsYearInReview?.call() ?? false;
+    final previousRecapRegistration = _lastRecapRegistration;
+    final recapChangedAfter =
+        previousRecapRegistration != null &&
+            previousRecapRegistration.enabled != supportsYearInReview
+        ? previousRecapRegistration.createdAt
+        : null;
+    // The push service resolves same-second registrations by event ID. Let
+    // the coordinator retry a capability change in a later second, without
+    // dating a registration ahead of a possible sign-out.
+    if (recapChangedAfter != null &&
+        _now().millisecondsSinceEpoch ~/ 1000 <= recapChangedAfter) {
+      return PushRegistrationResult.retryableFailure;
+    }
     final plaintext = jsonEncode({
       'token': token,
       'timezoneOffsetMinutes': timezone.offset,
-      'campaignTargetTypes': NotificationWireValues.campaignTargetTypes,
+      'campaignTargetTypes': [
+        ...NotificationWireValues.campaignTargetTypes,
+        if (supportsYearInReview) NotificationWireValues.yearInReview,
+      ],
       ...?_deviceMetadata?.toJson(),
       if (_deviceMetadata?.supportsDirectMessageRouting ?? false)
         'directMessageRouting': true,
@@ -901,6 +922,17 @@ class PushNotificationService {
       return _signerUnavailableResult();
     }
 
+    if (recapChangedAfter != null && event.createdAt <= recapChangedAfter) {
+      return PushRegistrationResult.retryableFailure;
+    }
+    if (_readSupportsYearInReview != null &&
+        (previousRecapRegistration == null ||
+            event.createdAt >= previousRecapRegistration.createdAt)) {
+      _lastRecapRegistration = (
+        enabled: supportsYearInReview,
+        createdAt: event.createdAt,
+      );
+    }
     return _publishRegistrationEvent(event, request, timezone);
   }
 
