@@ -39,6 +39,7 @@ class _StreamingNostrService implements NostrClient {
     bool handleDeletionRequests = true,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     if (onEose != null) {
       unawaited(Future.microtask(onEose));

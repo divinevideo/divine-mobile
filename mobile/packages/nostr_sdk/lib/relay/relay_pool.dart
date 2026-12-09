@@ -344,6 +344,7 @@ class RelayPool {
   /// Stored-events phase of each live subscription that asked for
   /// [Subscription.onStoredEventsEnd] or [Subscription.onStoredEventsStart].
   final Map<String, _StoredEventsPhase> _storedEventsPhases = {};
+  final Map<String, _SubscriptionCoverageTracker> _subscriptionCoverage = {};
 
   /// Whether teardown has begun. See [beginClose].
   bool _closed = false;
@@ -1047,6 +1048,7 @@ class RelayPool {
           // subscription once but it dies if the relay requires AUTH —
           // relay.getSubscriptions() would return empty after AUTH success.
           relay.saveSubscription(subscription);
+          _beginCoverageRequest(relay, subscription);
           log('🔄 autoSubscribe: sending ${subscription.id} to ${relay.url}');
           final sent = await relay.send(
             subscription.toJson(),
@@ -1494,6 +1496,13 @@ class RelayPool {
   /// and a counter that restarted could match it to the new socket's
   /// challenge.
   void _forgetRelayBookkeeping(String url) {
+    for (final entry in _subscriptionCoverage.entries.toList()) {
+      final round = entry.value.relays[url];
+      if (round == null) continue;
+      round.state = SubscriptionRelayCoverageState.disconnected;
+      round.revision++;
+      _emitCoverage(entry.key);
+    }
     for (final subId in _subscriptionEoseRelays.keys.toList()) {
       _withdrawLiveEose(subId, url);
     }
@@ -1632,6 +1641,7 @@ class RelayPool {
     _refusedAwaitingReplay.remove(subId);
     final subscription = _subscriptions.remove(subId);
     _storedEventsPhases.remove(subId);
+    _subscriptionCoverage.remove(subId);
     _subscriptionSentAt.remove(subId);
     if (subscription != null) {
       _releaseSubscription(subId);
@@ -2318,6 +2328,7 @@ class RelayPool {
   void _closeAuthGate(Relay relay) {
     _authHandshakeStartedAt.remove(relay.url);
     _authGateClosed.add(relay.url);
+    _invalidateRelayCoverage(relay, SubscriptionRelayCoverageState.authBlocked);
     _recheckStoredEventsPhasesOf(relay);
     _settleQueriesBlockedBy(relay);
   }
@@ -2407,10 +2418,22 @@ class RelayPool {
       }
       _finishBackgroundDrain(relay);
     };
+    relay.onSubscriptionReplayStart = () {
+      if (!_holdsRelay(relay)) return;
+      for (final subscription in relay.getSubscriptions()) {
+        _beginCoverageRequest(relay, subscription);
+      }
+    };
     final previous = relay.relayStatusCallback;
     relay.relayStatusCallback = () {
       previous?.call();
       if (!_holdsRelay(relay)) return;
+      if (relay.relayStatus.connected != ClientConnected.connected) {
+        _invalidateRelayCoverage(
+          relay,
+          SubscriptionRelayCoverageState.disconnected,
+        );
+      }
       if (identical(_relays[relay.url], relay)) {
         _notifyConnectionStatusChange(relay.url);
       }
@@ -2661,6 +2684,9 @@ class RelayPool {
     final subId = json.length > 1 && json[1] is String
         ? json[1] as String
         : null;
+    final coverageRequest = subId == null
+        ? null
+        : _coverageRequestVersion(relay, subId);
     final answeredRequest = messageType == 'EOSE' && subId != null
         ? _liveRequestVersion(relay, subId)
         : null;
@@ -2690,6 +2716,7 @@ class RelayPool {
           messageType,
           receivedOnGeneration: receivedOnGeneration,
           answeredRequest: answeredRequest,
+          coverageRequest: coverageRequest,
         ),
       );
       return messageType == 'EVENT' ? ordered : _afterRelayWork(relay, ordered);
@@ -2700,10 +2727,106 @@ class RelayPool {
       messageType,
       receivedOnGeneration: receivedOnGeneration,
       answeredRequest: answeredRequest,
+      coverageRequest: coverageRequest,
     );
     return messageType == 'EVENT'
         ? dispatched
         : _afterRelayWork(relay, dispatched, isAuth: messageType == 'AUTH');
+  }
+
+  void _emitCoverage(String subId) {
+    final tracker = _subscriptionCoverage[subId];
+    if (tracker == null) return;
+    _subscriptions[subId]?.onCoverageChanged?.call(
+      SubscriptionCoverage(
+        deliveredEventCount: tracker.delivered,
+        relays: {
+          for (final entry in tracker.relays.entries)
+            entry.key: SubscriptionRelayCoverage(
+              connectionGeneration: entry.value.generation,
+              requestRevision: entry.value.revision,
+              state: entry.value.state,
+              storedEventsComplete:
+                  entry.value.state ==
+                      SubscriptionRelayCoverageState.complete &&
+                  (entry.value.tally.events == 0 ||
+                      entry.value.tally.hasExhaustiveFinish),
+            ),
+        },
+      ),
+    );
+  }
+
+  void _beginCoverageRequest(Relay relay, Subscription subscription) {
+    final tracker = _subscriptionCoverage[subscription.id];
+    if (tracker == null || !_holdsRelay(relay)) return;
+    final previous = tracker.relays[relay.url];
+    final requests = previous?.generation == relay.connectionGeneration
+        ? previous!.requests
+        : _RelayRound(relay.connectionGeneration);
+    if (identical(requests, previous?.requests)) requests.resends++;
+    tracker.relays[relay.url] = _RelayCoverageRound(
+      relay.connectionGeneration,
+      (previous?.revision ?? -1) + 1,
+      subscription.parsedFilters.length,
+      requests,
+    );
+    _emitCoverage(subscription.id);
+  }
+
+  void _invalidateRelayCoverage(
+    Relay relay,
+    SubscriptionRelayCoverageState state,
+  ) {
+    if (!_holdsRelay(relay)) return;
+    for (final entry in _subscriptionCoverage.entries.toList()) {
+      final round = entry.value.relays[relay.url];
+      if (round == null || !relay.hasSubscriptionById(entry.key)) continue;
+      round.state = state;
+      round.revision++;
+      _emitCoverage(entry.key);
+    }
+  }
+
+  (int, int)? _coverageRequestVersion(Relay relay, String subId) {
+    final round = _subscriptionCoverage[subId]?.relays[relay.url];
+    if (round == null ||
+        !_holdsRelay(relay) ||
+        !relay.hasSubscriptionById(subId)) {
+      return null;
+    }
+    return (round.generation, round.revision);
+  }
+
+  /// EOSE and CLOSED name only a subscription, not the REQ they answer.
+  /// On one socket a delayed pre-AUTH answer can arrive after the resend.
+  /// Count every owed terminal answer, including one queued before the
+  /// revision changed, but leave certification to a current-revision EOSE.
+  void _recordCoverageAnswer(Relay relay, String subId, (int, int)? version) {
+    final round = _subscriptionCoverage[subId]?.relays[relay.url];
+    if (round == null ||
+        version == null ||
+        version.$1 != relay.connectionGeneration ||
+        round.generation != version.$1 ||
+        version.$2 > round.revision ||
+        !_holdsRelay(relay) ||
+        !relay.hasSubscriptionById(subId)) {
+      return;
+    }
+    if (!round.requests.answered) round.requests.answers++;
+  }
+
+  _RelayCoverageRound? _currentCoverageRound(
+    Relay relay,
+    String subId,
+    (int, int)? version,
+  ) {
+    if (version == null ||
+        version != _coverageRequestVersion(relay, subId) ||
+        version.$1 != relay.connectionGeneration) {
+      return null;
+    }
+    return _subscriptionCoverage[subId]?.relays[relay.url];
   }
 
   /// Records that [relay] handed over a valid event for [subId], just before
@@ -2873,6 +2996,10 @@ class RelayPool {
   /// connection. The relay answers it again, after replaying its stored
   /// events.
   void _recordLiveRequestResent(Relay relay, String subId) {
+    final coverageSubscription = _subscriptions[subId];
+    if (coverageSubscription != null) {
+      _beginCoverageRequest(relay, coverageSubscription);
+    }
     if (_subscriptions[subId]?.onEose != null) {
       final resends = _liveRequestResends.putIfAbsent(subId, () => {});
       resends.update(relay.url, (count) => count + 1, ifAbsent: () => 1);
@@ -3095,7 +3222,16 @@ class RelayPool {
   /// the relay's `limit`, so a one-shot query's outcome treats the relay as
   /// possibly capped, as it does one that answered outside the filter, and
   /// so does a live subscription's stored batch.
-  void _recordRejectedEvent(Relay relay, String subId, int generation) {
+  void _recordRejectedEvent(
+    Relay relay,
+    String subId,
+    int generation,
+    (int, int)? coverageRequest,
+  ) {
+    final coverage = _currentCoverageRound(relay, subId, coverageRequest);
+    if (coverage?.state == SubscriptionRelayCoverageState.pending) {
+      coverage!.tally.rejected++;
+    }
     if (_subscriptions[subId] != null) {
       _storedEventsPhaseUnusableFrame(relay, subId, generation, rejected: true);
       return;
@@ -3136,6 +3272,7 @@ class RelayPool {
     String messageType, {
     required int receivedOnGeneration,
     required (int, int)? answeredRequest,
+    required (int, int)? coverageRequest,
   }) async {
     if (messageType == 'EVENT') {
       try {
@@ -3158,7 +3295,12 @@ class RelayPool {
 
         final eventJson = _mapAt(relay, json, 2, 'EVENT payload');
         if (eventJson == null) {
-          _recordRejectedEvent(relay, subId, receivedOnGeneration);
+          _recordRejectedEvent(
+            relay,
+            subId,
+            receivedOnGeneration,
+            coverageRequest,
+          );
           return;
         }
 
@@ -3167,7 +3309,12 @@ class RelayPool {
           event = Event.fromJson(eventJson);
         } catch (err) {
           log('Dropping malformed relay event from ${relay.url}: $err');
-          _recordRejectedEvent(relay, subId, receivedOnGeneration);
+          _recordRejectedEvent(
+            relay,
+            subId,
+            receivedOnGeneration,
+            coverageRequest,
+          );
           return;
         }
 
@@ -3179,7 +3326,12 @@ class RelayPool {
             'Dropping relay event with invalid id '
             'from ${relay.url}: eventId=${event.id}',
           );
-          _recordRejectedEvent(relay, subId, receivedOnGeneration);
+          _recordRejectedEvent(
+            relay,
+            subId,
+            receivedOnGeneration,
+            coverageRequest,
+          );
           return;
         }
 
@@ -3198,7 +3350,12 @@ class RelayPool {
             'Dropping relay event with empty signature '
             'from ${relay.url}: eventId=${event.id}',
           );
-          _recordRejectedEvent(relay, subId, receivedOnGeneration);
+          _recordRejectedEvent(
+            relay,
+            subId,
+            receivedOnGeneration,
+            coverageRequest,
+          );
           return;
         }
 
@@ -3220,7 +3377,12 @@ class RelayPool {
             // Decided after an await, off the main isolate when a verify
             // worker is wired; the query may have ended meanwhile, and then
             // there is no outcome left to record on.
-            _recordRejectedEvent(relay, subId, receivedOnGeneration);
+            _recordRejectedEvent(
+              relay,
+              subId,
+              receivedOnGeneration,
+              coverageRequest,
+            );
             return;
           }
         } else {
@@ -3265,6 +3427,14 @@ class RelayPool {
             // limit on events the query never asked for.
             _queryOutcomes[subId]?.recordOffFilterEvent(relay);
           } else {
+            final coverage = _currentCoverageRound(
+              relay,
+              subId,
+              coverageRequest,
+            );
+            if (coverage?.state == SubscriptionRelayCoverageState.pending) {
+              coverage!.tally.outsideFilter++;
+            }
             _storedEventsPhaseUnusableFrame(
               relay,
               subId,
@@ -3294,6 +3464,10 @@ class RelayPool {
           // Counted before the block list, as a query's events are: an event
           // hidden from the subscriber still took a slot in the relay's
           // limit.
+          final coverage = _currentCoverageRound(relay, subId, coverageRequest);
+          if (coverage?.state == SubscriptionRelayCoverageState.pending) {
+            coverage!.tally.recordEvent(event, subscription.parsedFilters);
+          }
           _storedEventsPhaseCountEvent(
             relay,
             subId,
@@ -3326,6 +3500,13 @@ class RelayPool {
           _storedEventsPhaseEventDelivered(relay, subId, receivedOnGeneration);
         }
         subscription.onEvent(event);
+        final tracker = _subscriptionCoverage[subId];
+        if (poolSubscription != null &&
+            tracker != null &&
+            coverageRequest != null) {
+          tracker.delivered++;
+          _emitCoverage(subId);
+        }
       } catch (err) {
         log(err.toString());
       }
@@ -3368,6 +3549,22 @@ class RelayPool {
       if (isQuery) {
         _fireQueryCompleteIfSettled(subId, afterTerminalFrame: true);
       } else {
+        _recordCoverageAnswer(relay, subId, coverageRequest);
+        final round = _currentCoverageRound(relay, subId, coverageRequest);
+        if (round?.state == SubscriptionRelayCoverageState.pending &&
+            round!.requests.answered) {
+          round.tally.recordEoseHints(json);
+          round.state =
+              round.tally.hints.contains('auth') || _hasLiveAuthHandshake(relay)
+              ? SubscriptionRelayCoverageState.authBlocked
+              : round.tally.mayBeCapped(
+                  relay,
+                  _subscriptions[subId]!.parsedFilters,
+                )
+              ? SubscriptionRelayCoverageState.possiblyCapped
+              : SubscriptionRelayCoverageState.complete;
+          _emitCoverage(subId);
+        }
         _storedEventsPhaseAnswered(
           relay,
           subId,
@@ -3633,6 +3830,10 @@ class RelayPool {
           log('🔐 ${relay.url} repeated the challenge of its pending AUTH');
           return;
         }
+        _invalidateRelayCoverage(
+          relay,
+          SubscriptionRelayCoverageState.authBlocked,
+        );
         _authChallenge[relay.url] = challenge;
         relay.relayStatus.alwaysAuth = true;
         _cancelAuthProbeTimer(relay);
@@ -3749,11 +3950,30 @@ class RelayPool {
         '${_subscriptionIdForDiagnostics(relay, subscriptionId)} '
         '(reason=${_closedReasonCategory(reason)})',
       );
+      _recordCoverageAnswer(relay, subscriptionId, coverageRequest);
+      // A queued refusal belongs to the request held when it arrived. It
+      // cannot discard a fresh replay or let an unrelated relay end it.
+      if (_subscriptionCoverage.containsKey(subscriptionId) &&
+          _currentCoverageRound(relay, subscriptionId, coverageRequest) ==
+              null) {
+        return;
+      }
       // Check if this is a COUNT query being refused
       if (relay.hasCountQuery(subscriptionId)) {
         relay.failCountQuery(subscriptionId, reason);
       }
 
+      final coverage = _currentCoverageRound(
+        relay,
+        subscriptionId,
+        coverageRequest,
+      );
+      if (coverage != null) {
+        coverage.state = _shouldReplayQueryAfterAuth(relay, reason)
+            ? SubscriptionRelayCoverageState.authBlocked
+            : SubscriptionRelayCoverageState.closed;
+        _emitCoverage(subscriptionId);
+      }
       // CLOSED terminates this relay's copy of a live REQ. Forget it locally
       // immediately so reconnect cannot replay a subscription the relay has
       // already refused. Other relays may still be serving the same logical
@@ -3867,6 +4087,7 @@ class RelayPool {
     void Function(String reason)? onClosed,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     if (filters.isEmpty) {
       throw ArgumentError("No filters given", "filters");
@@ -3883,8 +4104,12 @@ class RelayPool {
       onClosed: onClosed,
       onStoredEventsStart: onStoredEventsStart,
       onStoredEventsEnd: onStoredEventsEnd,
+      onCoverageChanged: onCoverageChanged,
     );
     _subscriptions[subscription.id] = subscription;
+    if (onCoverageChanged != null) {
+      _subscriptionCoverage[subscription.id] = _SubscriptionCoverageTracker();
+    }
     if (onStoredEventsStart != null || onStoredEventsEnd != null) {
       _storedEventsPhases[subscription.id] = _StoredEventsPhase();
     }
@@ -3964,6 +4189,7 @@ class RelayPool {
 
     try {
       relay.saveSubscription(subscription);
+      _beginCoverageRequest(relay, subscription);
 
       var message = subscription.toJson();
       final subscribeMsg =
@@ -4044,6 +4270,7 @@ class RelayPool {
     _liveRequestResends.remove(id);
     final subscription = _subscriptions.remove(id);
     _storedEventsPhases.remove(id);
+    _subscriptionCoverage.remove(id);
     if (subscription != null) {
       // A relay that still holds this REQ never served it, so offer it to the
       // zombie repair before the teardown sweep below drops that evidence.
@@ -5986,4 +6213,24 @@ class _AcceptanceWatch {
   final String relayIdentity;
   final Completer<bool> completer = Completer<bool>();
   Timer? timer;
+}
+
+class _SubscriptionCoverageTracker {
+  int delivered = 0;
+  final Map<String, _RelayCoverageRound> relays = {};
+}
+
+class _RelayCoverageRound {
+  _RelayCoverageRound(
+    this.generation,
+    this.revision,
+    int filterCount,
+    this.requests,
+  ) : tally = RelayAnswerTally(filterCount);
+
+  final int generation;
+  int revision;
+  final _RelayRound requests;
+  SubscriptionRelayCoverageState state = SubscriptionRelayCoverageState.pending;
+  final RelayAnswerTally tally;
 }

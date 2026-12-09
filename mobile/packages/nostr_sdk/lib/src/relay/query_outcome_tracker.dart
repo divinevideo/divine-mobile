@@ -82,8 +82,6 @@ class QueryOutcomeTracker {
   /// The NIP-01 prefix a relay's own `CLOSED` names a NIP-42 refusal with.
   static const _authRequiredReason = 'auth-required';
 
-  static const _authHint = 'auth';
-
   /// The query's subscription id.
   final String subscriptionId;
 
@@ -252,6 +250,9 @@ class QueryOutcomeTracker {
               url: tally.relay.url,
               oldestCreatedAt: oldest,
               capped: _isCapped(tally),
+              boundaryComplete:
+                  tally.terminalFrame == _TerminalFrame.eose &&
+                  tally.hasExhaustiveFinish,
             ),
       ],
       // No event means no summary above, so nothing else would report that
@@ -360,14 +361,7 @@ class QueryOutcomeTracker {
         if (judgement.standing == _Standing.answered) tally,
     ];
     return answered.isNotEmpty &&
-        answered.every(
-          (tally) =>
-              tally.hints.contains(RelayAnswerTally.finishHint) &&
-              !tally.hints.contains(RelayAnswerTally.moreHint) &&
-              !tally.hints.contains(_authHint) &&
-              tally.outsideFilter == 0 &&
-              tally.rejected == 0,
-        );
+        answered.every((tally) => tally.hasExhaustiveFinish);
   }
 
   static RelayDiagnosticLevel _levelFor(QueryEnd endedBy) => switch (endedBy) {

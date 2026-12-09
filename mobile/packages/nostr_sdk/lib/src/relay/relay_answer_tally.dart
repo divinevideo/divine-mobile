@@ -107,4 +107,12 @@ class RelayAnswerTally {
     }
     return false;
   }
+
+  /// Explicit exhaustion, independent of requested or advertised upper limits.
+  bool get hasExhaustiveFinish =>
+      hints.contains(finishHint) &&
+      !hints.contains(moreHint) &&
+      !hints.contains('auth') &&
+      outsideFilter == 0 &&
+      rejected == 0;
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:cache_sync/cache_sync.dart';
 import 'package:db_client/db_client.dart' hide Filter;
+import 'package:follow_repository/src/confirmed_following_snapshot.dart';
 import 'package:follow_repository/src/follow_list_kind.dart';
 import 'package:follow_repository/src/follow_outcome.dart';
 import 'package:follow_repository/src/follow_relationship.dart';
@@ -409,6 +410,51 @@ class FollowRepository {
   /// Whether a relay has answered with the user's kind 3 this session, or
   /// this session has published one. See [isFollowingConfirmedByRelay].
   bool _followingConfirmedByRelay = false;
+  final _confirmedFollowing =
+      BehaviorSubject<ConfirmedFollowingSnapshot?>.seeded(null);
+
+  /// Emits confirmation even when selected membership equals a cached list.
+  Stream<ConfirmedFollowingSnapshot?> get confirmedFollowingStream =>
+      _confirmedFollowing.stream;
+
+  /// Never describes an optimistic mutation or another account's selection.
+  ConfirmedFollowingSnapshot? get confirmedFollowingSnapshot {
+    final confirmed = _confirmedFollowing.valueOrNull;
+    if (_isDisposed ||
+        confirmed == null ||
+        confirmed.ownerPubkey != _nostrClient.publicKey ||
+        confirmed.eventId != _followingProvenance?.id ||
+        confirmed.createdAt != _followingProvenance?.createdAt) {
+      return null;
+    }
+    return confirmed;
+  }
+
+  void _confirmContactList(Event event) {
+    if (_isDisposed ||
+        event.pubkey != _nostrClient.publicKey ||
+        event.kind != EventKind.contactList ||
+        event.id != _followingProvenance?.id ||
+        event.createdAt != _followingProvenance?.createdAt) {
+      return;
+    }
+    final previous = _confirmedFollowing.valueOrNull;
+    if (previous?.ownerPubkey == event.pubkey &&
+        previous?.eventId == event.id) {
+      return;
+    }
+    _confirmedFollowing.add(
+      ConfirmedFollowingSnapshot(
+        ownerPubkey: event.pubkey,
+        eventId: event.id,
+        createdAt: event.createdAt,
+        pubkeys: _followsOf(
+          event,
+          source: 'confirmed contact list ${event.id}',
+        ),
+      ),
+    );
+  }
 
   /// Adopt [pubkeys] when [createdAt] makes its source the newest one seen.
   ///
@@ -591,6 +637,8 @@ class FollowRepository {
   /// nothing, leaving the list at whatever LocalStorage or the REST index
   /// held — possibly empty on a fresh install. Anything that deletes data for
   /// creators missing from the list must check this first.
+  /// Optimistic edits can change the visible list afterwards. Policy consumers
+  /// use [confirmedFollowingSnapshot] for exact confirmed membership.
   bool get isFollowingConfirmedByRelay => _followingConfirmedByRelay;
 
   /// Whether a follow or unfollow of the user's own, already shown in
@@ -720,6 +768,7 @@ class FollowRepository {
     if (!_followingSubject.isClosed) {
       unawaited(_followingSubject.close());
     }
+    if (!_confirmedFollowing.isClosed) unawaited(_confirmedFollowing.close());
     if (!_confirmedUnfollowController.isClosed) {
       unawaited(_confirmedUnfollowController.close());
     }
@@ -3801,6 +3850,8 @@ class FollowRepository {
         source: source,
         pending: _pendingLocalChange(),
       );
+      // Only the cache-free read proves a relay still holds this event.
+      if (conclusive && forOwnFollowing) _confirmContactList(newest);
       if (adopted && forOwnFollowing) {
         // A later relay subscription may replay this same event and skip it.
         await _saveToLocalStorage(expectedOwner: pubkey);
@@ -3987,6 +4038,7 @@ class FollowRepository {
       if (!base.contains(pubkey)) _emitConfirmedUnfollow(pubkey);
     }
     _notifySettled();
+    _confirmContactList(event);
 
     Log.debug(
       'Broadcasted contact list: ${event.id}',
@@ -4036,6 +4088,7 @@ class FollowRepository {
         (!settledBefore && isFollowingSettledByRelay)) {
       _notifySettled();
     }
+    _confirmContactList(event);
     if (!adopted) return;
     unawaited(_saveToLocalStorage());
     unawaited(_invalidateMyFollowingCache());

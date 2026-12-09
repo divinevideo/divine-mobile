@@ -6,6 +6,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -76,20 +77,30 @@ void main() {
 
     Future<void> seedModerationLabels(List<List<String>> tags) async {
       when(
-        () => mockNostrClient.queryEventsDetailed(
+        () => mockNostrClient.readEvents(
           any(),
           requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          preserveAllPageEvents: any(named: 'preserveAllPageEvents'),
         ),
       ).thenAnswer(
-        (_) async => (
+        (_) async => QueryResult(
           events: <Event>[
             _FakeLabelEvent(
               pubkey: moderationLabelService.divineModerationPubkeyHex,
               tags: tags,
             ),
           ],
-          timedOut: false,
-          noRelays: false,
+          endedBy: QueryEnd.complete,
+          answeredNetworkRelayCount: 1,
+          sentTo: const ['wss://relay.example'],
+          confirmedExhaustive: true,
+          relays: const [
+            QueryRelaySummary(
+              url: 'wss://relay.example',
+              oldestCreatedAt: 0,
+              capped: false,
+            ),
+          ],
         ),
       );
 
@@ -121,6 +132,9 @@ void main() {
           any(),
           subscriptionId: any(named: 'subscriptionId'),
           onEose: any(named: 'onEose'),
+          onStoredEventsStart: any(named: 'onStoredEventsStart'),
+          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+          onCoverageChanged: any(named: 'onCoverageChanged'),
         ),
       ).thenAnswer((_) => StreamController<Event>.broadcast().stream);
       moderationLabelService = ModerationLabelService(

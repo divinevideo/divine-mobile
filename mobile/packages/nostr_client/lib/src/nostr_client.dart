@@ -1444,6 +1444,11 @@ class NostrClient {
   /// network collector. Use [useCache] false for a bounded returned batch;
   /// excess network events are discarded and reported as possibly capped.
   ///
+  /// [preserveAllPageEvents] skips the final merged-result limit, retaining
+  /// every unique page row. Relay evidence still describes only the network;
+  /// cached events must never determine a history cursor. Collection budgets
+  /// are unchanged.
+  ///
   /// [silentRelayTimeout] works as on [queryEventsDetailed], and throws the
   /// same [ArgumentError] when it is not positive.
   Future<QueryResult> readEvents(
@@ -1459,6 +1464,7 @@ class NostrClient {
     Duration? silentRelayTimeout,
     int? maxCollectedEvents,
     int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
   }) async {
     final read = await _read(
       filters,
@@ -1473,6 +1479,7 @@ class NostrClient {
       silentRelayTimeout: silentRelayTimeout,
       maxCollectedEvents: maxCollectedEvents,
       maxCollectedBytes: maxCollectedBytes,
+      preserveAllPageEvents: preserveAllPageEvents,
     );
     return read.result;
   }
@@ -1661,6 +1668,7 @@ class NostrClient {
     Duration? silentRelayTimeout,
     int? maxCollectedEvents,
     int? maxCollectedBytes,
+    bool preserveAllPageEvents = false,
   }) async {
     final startedAt = clock.now();
     final scope = ReadScope.current;
@@ -1915,7 +1923,9 @@ class NostrClient {
     // each filter has its own limit and we shouldn't restrict the combined
     // result set (e.g., getVideosByAddressableIds sends N filters with limit=1
     // each, expecting N results total).
-    final limit = filters.length == 1 ? filters.first.limit : null;
+    final limit = !preserveAllPageEvents && filters.length == 1
+        ? filters.first.limit
+        : null;
     final events = _mergeEvents(cacheResults, websocketEvents, limit: limit);
 
     // How the read ended is the network leg's own account of it, whatever the
@@ -1930,6 +1940,9 @@ class NostrClient {
       unansweredRelayCount: network.unansweredRelayCount,
       rateLimitedRelayCount: network.rateLimitedRelayCount,
       closedRelayReasons: network.closedRelayReasons,
+      relays: network.relays,
+      cappedWithoutEvents: network.cappedWithoutEvents,
+      sentTo: network.sentTo,
       possiblyCapped: network.possiblyCapped,
       hasCapEvidence: network.hasCapEvidence,
       confirmedExhaustive: network.confirmedExhaustive,
@@ -2398,6 +2411,7 @@ class NostrClient {
     bool handleDeletionRequests = true,
     void Function()? onStoredEventsStart,
     void Function(StoredEventsEnd end)? onStoredEventsEnd,
+    void Function(SubscriptionCoverage coverage)? onCoverageChanged,
   }) {
     final effectiveTempRelays = _allowedRelays(tempRelays);
     final effectiveTargetRelays = _allowedRelays(targetRelays);
@@ -2472,6 +2486,7 @@ class NostrClient {
       },
       onStoredEventsStart: onStoredEventsStart,
       onStoredEventsEnd: onStoredEventsEnd,
+      onCoverageChanged: onCoverageChanged,
       onClosed: (reason) {
         if (!controller.isClosed) {
           controller.addError(RelaySubscriptionRefusedException(reason));
