@@ -564,10 +564,12 @@ class ModerationLabelService {
   Future<void> _ensureLabelerLoaded(
     String pubkey, {
     bool refresh = false,
+    bool Function()? preview,
   }) async {
     while (refresh ||
         (!_loadedLabelers.contains(pubkey) &&
             !_authRestrictedLabelers.contains(pubkey))) {
+      if (preview?.call() == false) return;
       final generation = _labelerLoadGeneration(pubkey);
       final inFlight = _loadingLabelers[pubkey];
       if (inFlight != null) {
@@ -581,7 +583,7 @@ class ModerationLabelService {
         return;
       }
 
-      final future = _subscribeToLabelerInternal(pubkey, generation);
+      final future = _loadLabeler(pubkey, generation, preview);
       final load = (generation: generation, future: future);
       _loadingLabelers[pubkey] = load;
       try {
@@ -618,33 +620,29 @@ class ModerationLabelService {
     bool wanted(String key) =>
         _subscribedLabelers.contains(key) || _followedLabelers.contains(key);
     if (_disposed || !_previewObservation.hasListeners) return {};
+    final current = _previewObservation.captureDemand();
     if (_suspended || !_canQueryRelays()) return pubkeys.where(wanted).toSet();
     await _withDeferredTailRebuild(() async {
-      for (final key in pubkeys) {
-        if (_disposed) return;
-        if (wanted(key)) await _ensureLabelerLoaded(key, refresh: true);
+      for (final key in pubkeys.where(wanted)) {
+        if (_disposed || !current()) return;
+        await _ensureLabelerLoaded(key, refresh: true, preview: current);
       }
     });
+    if (!current()) return {};
     return pubkeys.where(wanted).where(_recoveringHistories.contains).toSet();
   }
 
-  Future<LabelerHistoryResult> _loadLabelerHistory(
-    String pubkey,
-    int generation,
-  ) => ModerationLabelHistoryReader(
-    readPage: (filters) => _nostrClient.readEvents(
-      filters,
-      requireAllRelaysSettled: true,
-      preserveAllPageEvents: true,
-    ),
+  late final _historyReader = ModerationLabelHistoryReader.fromClient(
+    _nostrClient,
     pageSize: _labelerHistoryPageSize,
     maxPages: _maxLabelerHistoryPages,
     budget: _labelerHistoryBudget,
-  ).read(pubkey, isCurrent: () => _isLabelerLoadCurrent(pubkey, generation));
+  );
 
-  Future<void> _subscribeToLabelerInternal(
+  Future<void> _loadLabeler(
     String pubkey,
     int generation,
+    bool Function()? preview,
   ) async {
     if (!_canQueryRelays()) {
       Log.debug(
@@ -663,11 +661,14 @@ class ModerationLabelService {
         ? _tailHistoryProof.beginHistory()
         : null;
     try {
-      final result = await _loadLabelerHistory(pubkey, generation);
+      final result = await _historyReader.read(
+        pubkey,
+        isCurrent: () => _isLabelerLoadCurrent(pubkey, generation),
+        canContinue: preview,
+      );
 
       // A final awaited page cannot restore a removed or disposed labeler.
-      if (result.stop == LabelerHistoryStop.cancelled ||
-          !_isLabelerLoadCurrent(pubkey, generation)) {
+      if (!_isLabelerLoadCurrent(pubkey, generation)) {
         Log.debug(
           'Discarding labeler load for ${pubkeyForLogs(pubkey)}: it was '
           'unloaded or the service was disposed while loading',
@@ -678,7 +679,7 @@ class ModerationLabelService {
       }
 
       final events = result.events;
-      final isIncomplete = result.stop == LabelerHistoryStop.incomplete;
+      final isIncomplete = result.stop != LabelerHistoryStop.complete;
 
       // Recovery augments the existing mirror: an incomplete read cannot
       // erase a known warning, including one delivered while reading history.
@@ -696,6 +697,8 @@ class ModerationLabelService {
         events.forEach(_processLabelEvent);
       }
 
+      if (preview?.call() == false) return;
+
       if (result.authRestricted) {
         _tailHistoryProof.forget(pubkey);
         _previewIncompleteHistories.add(pubkey);
@@ -712,13 +715,9 @@ class ModerationLabelService {
         _tailHistoryProof.forget(pubkey);
         // Neither relay flag is set when the walk stopped on its own budget
         // rather than on an unanswered page; that stop logs its own warning.
-        final reason = result.noRelays || result.timedOut
-            ? 'noRelays: ${result.noRelays}, timedOut: ${result.timedOut}'
-            : 'history walk stopped before the relay reported completion, '
-                  'see the warning above';
         Log.warning(
           'Labeler load incomplete for ${pubkeyForLogs(pubkey)} '
-          '($reason, applied ${events.length} label event(s)); '
+          '(${result.incompleteReason}, applied ${events.length} label event(s)); '
           'leaving it unloaded so a later attempt retries',
           name: 'ModerationLabelService',
           category: LogCategory.system,

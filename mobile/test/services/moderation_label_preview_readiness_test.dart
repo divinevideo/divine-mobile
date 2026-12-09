@@ -145,11 +145,14 @@ void main() {
     ModerationLabelService buildService(
       SharedPreferences preferences, {
       bool observePreviews = true,
+      int historyPageSize =
+          ModerationLabelService.defaultLabelerHistoryPageSize,
     }) {
       final service = ModerationLabelService(
         nostrClient: client,
         authService: _Auth(),
         sharedPreferences: preferences,
+        labelerHistoryPageSize: historyPageSize,
         pubkeyResolver: ModerationPubkeyResolver(
           lookupPubkey: (_) async =>
               ModerationLabelService.fallbackModerationPubkeyHex,
@@ -445,6 +448,208 @@ void main() {
           async.flushMicrotasks();
           expect(service.previewLabelsReady(), isTrue);
           unawaited(next.cancel());
+          service.dispose();
+        });
+      },
+    );
+    for (final paged in [false, true]) {
+      for (final reacquire in [false, true]) {
+        test(
+          'closing preview demand stops ${paged ? 'pages' : 'authors'}; immediate reacquire=$reacquire',
+          () async {
+            service.dispose();
+            final preferences = await SharedPreferences.getInstance();
+            fakeAsync((async) {
+              service = buildService(
+                preferences,
+                observePreviews: false,
+                historyPageSize: paged ? 2 : 500,
+              );
+              var recovering = false;
+              final reads = <Filter>[];
+              final held =
+                  Completer<
+                    ({List<Event> events, bool timedOut, bool noRelays})
+                  >();
+              final fresh =
+                  Completer<
+                    ({List<Event> events, bool timedOut, bool noRelays})
+                  >();
+              when(
+                () => client.queryEventsDetailed(
+                  any(),
+                  requireAllRelaysSettled: any(
+                    named: 'requireAllRelaysSettled',
+                  ),
+                ),
+              ).thenAnswer((call) {
+                final filter =
+                    (call.positionalArguments.first as List<Filter>).single;
+                if (recovering) {
+                  reads.add(filter);
+                  if (reads.length == 1) return held.future;
+                  if (reacquire && reads.length == 2) return fresh.future;
+                }
+                return Future.value((
+                  events: <Event>[],
+                  timedOut: false,
+                  noRelays: false,
+                ));
+              });
+              unawaited(service.initialize());
+              async.flushMicrotasks();
+              if (!paged) {
+                for (final key in ['11' * 32, '22' * 32]) {
+                  unawaited(service.addLabeler(key));
+                  async.flushMicrotasks();
+                }
+              }
+              tails.last.add(_Label(eventId: '51' * 32, value: 'nudity'));
+              async.flushMicrotasks();
+              recovering = true;
+              final observer = service.previewChanges.listen((_) {});
+              async.flushMicrotasks();
+              completeTail();
+              async.flushMicrotasks();
+              expect(reads, hasLength(1));
+              unawaited(observer.cancel());
+              final next = reacquire
+                  ? service.previewChanges.listen((_) {})
+                  : null;
+              async.flushMicrotasks();
+              final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+              held.complete((
+                events: [
+                  _Label(
+                    eventId: '52' * 32,
+                    stamp: now - 1,
+                    value: 'flashing_lights',
+                  ),
+                  if (paged)
+                    _Label(
+                      eventId: '53' * 32,
+                      stamp: now - 2,
+                      value: 'spoiler',
+                    ),
+                ],
+                timedOut: false,
+                noRelays: false,
+              ));
+              async.flushMicrotasks();
+              expect(
+                reads,
+                hasLength(1),
+                reason: 'the old lease cannot issue a next author/page',
+              );
+              expect(
+                service
+                    .getContentWarnings('cd' * 32)
+                    .map((label) => label.labelValue),
+                contains('nudity'),
+              );
+              expect(
+                service
+                    .getContentWarnings('cd' * 32)
+                    .map((label) => label.labelValue),
+                contains('flashing_lights'),
+              );
+              expect(service.previewLabelsReady(), isFalse);
+              if (reacquire) {
+                expect(tailFilters.last.single.limit, 0);
+                completeTail();
+                async.flushMicrotasks();
+                expect(
+                  reads.length,
+                  greaterThan(1),
+                  reason: 'only the new settled request may start new work',
+                );
+                expect(
+                  service.previewLabelsReady(),
+                  isFalse,
+                  reason: 'the new cohort has not completed its own held read',
+                );
+                fresh.complete((
+                  events: <Event>[],
+                  timedOut: false,
+                  noRelays: false,
+                ));
+                async.flushMicrotasks();
+                expect(service.previewLabelsReady(), isTrue);
+                unawaited(next!.cancel());
+              } else {
+                expect(tailFilters.last.single.limit, isNull);
+                expect(tailFilters.last.single.since, isNotNull);
+                async.elapse(const Duration(minutes: 5));
+                async.flushMicrotasks();
+                expect(reads, hasLength(1));
+                tails.last.add(_Label(eventId: '54' * 32));
+                async.flushMicrotasks();
+                expect(
+                  service
+                      .getContentWarnings('cd' * 32)
+                      .map((label) => label.labelValue),
+                  contains('profanity'),
+                );
+              }
+              service.dispose();
+            });
+          },
+        );
+      }
+    }
+    test(
+      'closing preview demand does not cancel an ordinary cold paged load',
+      () async {
+        service.dispose();
+        final preferences = await SharedPreferences.getInstance();
+        fakeAsync((async) {
+          service = buildService(
+            preferences,
+            observePreviews: false,
+            historyPageSize: 2,
+          );
+          var reads = 0;
+          final held =
+              Completer<({List<Event> events, bool timedOut, bool noRelays})>();
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) {
+            reads++;
+            return reads == 1
+                ? held.future
+                : Future.value((
+                    events: <Event>[],
+                    timedOut: false,
+                    noRelays: false,
+                  ));
+          });
+          final observer = service.previewChanges.listen((_) {});
+          unawaited(service.initialize());
+          async.flushMicrotasks();
+          expect(reads, 1);
+          unawaited(observer.cancel());
+          async.flushMicrotasks();
+          final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+          held.complete((
+            events: [
+              _Label(eventId: '61' * 32, stamp: now - 1, value: 'nudity'),
+              _Label(eventId: '62' * 32, stamp: now - 2, value: 'spoiler'),
+            ],
+            timedOut: false,
+            noRelays: false,
+          ));
+          async.flushMicrotasks();
+          expect(reads, 2);
+          expect(
+            service
+                .getContentWarnings('cd' * 32)
+                .map((label) => label.labelValue),
+            containsAll(['nudity', 'spoiler']),
+          );
+          expect(tailFilters.last.single.limit, isNull);
           service.dispose();
         });
       },

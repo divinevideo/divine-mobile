@@ -24,8 +24,9 @@ class ModerationLabelPreviewObservation {
   final void Function() _onFirstListener;
   final void Function() _onLastListener;
   final void Function() _onRelayChange;
+  // Async dispatch lets cancellation inside a notification retire the last
+  // subscriber immediately, before a replacement listener is attached.
   late final _changes = StreamController<int>.broadcast(
-    sync: true,
     onListen: _onFirstListener,
     onCancel: _onLastListener,
   );
@@ -34,14 +35,19 @@ class ModerationLabelPreviewObservation {
   StreamSubscription<Map<String, RelayConnectionStatus>>? _subscription;
   bool disconnected = true;
   bool _scheduled = false;
-  bool _emitting = false;
-  bool _closing = false;
   bool _closed = false;
   int _revision = 0;
+  Object _demandEpoch = Object();
 
   Stream<int> get changes => _changes.stream;
   bool get hasListeners => _changes.hasListener;
   bool get isWatching => _subscription != null;
+
+  /// A lease snapshot cannot be revived by a later first listener.
+  bool Function() captureDemand() {
+    final epoch = _demandEpoch;
+    return () => !_closed && hasListeners && identical(epoch, _demandEpoch);
+  }
 
   void watchRelays() {
     if (_closed || !hasListeners || isWatching) return;
@@ -71,6 +77,7 @@ class ModerationLabelPreviewObservation {
   }
 
   void stopWatching() {
+    _demandEpoch = Object();
     unawaited(_subscription?.cancel());
     _subscription = null;
     _requiredRelays.clear();
@@ -90,29 +97,11 @@ class ModerationLabelPreviewObservation {
   void _flush() {
     if (!_scheduled) return;
     _scheduled = false;
-    if (!_closed && hasListeners) {
-      _emitting = true;
-      try {
-        _changes.add(_revision);
-      } finally {
-        _emitting = false;
-      }
-    }
+    if (!_closed && hasListeners) _changes.add(_revision);
   }
 
   void close() {
-    if (_closed || _closing) return;
-    _closing = true;
-    if (_emitting) {
-      // A listener can dispose its account. Finish that delivery before adding
-      // its terminal invalidation to the synchronous broadcast controller.
-      scheduleMicrotask(_finishClose);
-    } else {
-      _finishClose();
-    }
-  }
-
-  void _finishClose() {
+    if (_closed) return;
     // The owner has already retired its state. Deliver that invalidation before
     // closing, including when an earlier batch notification is still queued.
     notify();

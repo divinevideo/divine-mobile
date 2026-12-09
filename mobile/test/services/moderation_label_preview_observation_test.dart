@@ -28,17 +28,26 @@ void main() {
         expect(observation.requiredRelays, isEmpty);
         final first = observation.changes.listen((_) {});
         final second = observation.changes.listen((_) {});
+        final originalLease = observation.captureDemand();
+        expect(originalLease(), isTrue);
         expect(observation.requiredRelays, {url});
         expect(observation.disconnected, isFalse);
         unawaited(first.cancel());
         async.flushMicrotasks();
         expect(observation.isWatching, isTrue);
+        expect(originalLease(), isTrue);
         statuses.add({url: RelayConnectionStatus.disconnected(url)});
         expect(observation.disconnected, isTrue);
         unawaited(second.cancel());
         async.flushMicrotasks();
         expect(observation.isWatching, isFalse);
         expect(observation.requiredRelays, isEmpty);
+        expect(originalLease(), isFalse);
+        final replacement = observation.changes.listen((_) {});
+        expect(originalLease(), isFalse);
+        expect(observation.captureDemand()(), isTrue);
+        unawaited(replacement.cancel());
+        async.flushMicrotasks();
         observation.close();
         unawaited(statuses.close());
         async.flushMicrotasks();
@@ -66,6 +75,37 @@ void main() {
           observation.notify();
           async.flushMicrotasks();
           expect(revisions, [20, 21]);
+          observation.close();
+          async.flushMicrotasks();
+        });
+      },
+    );
+    test(
+      'replacement inside a notification cannot revive the released lease',
+      () {
+        fakeAsync((async) {
+          late final ModerationLabelPreviewObservation observation;
+          observation = ModerationLabelPreviewObservation(
+            readStatuses: () => {},
+            statusChanges: () => const Stream.empty(),
+            onFirstListener: () {},
+            onLastListener: () => observation.stopWatching(),
+            onRelayChange: () {},
+          );
+          late final StreamSubscription<int> original;
+          StreamSubscription<int>? replacement;
+          bool Function()? nextLease;
+          original = observation.changes.listen((_) {
+            unawaited(original.cancel());
+            replacement = observation.changes.listen((_) {});
+            nextLease = observation.captureDemand();
+          });
+          final lease = observation.captureDemand();
+          observation.notify();
+          async.flushMicrotasks();
+          expect(lease(), isFalse);
+          expect(nextLease!(), isTrue);
+          unawaited(replacement!.cancel());
           observation.close();
           async.flushMicrotasks();
         });

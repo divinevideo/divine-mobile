@@ -1,5 +1,6 @@
 // ABOUTME: Bounded label history with explicit network completeness evidence.
 // ABOUTME: Retains partial warnings while keeping known gaps ineligible for previews.
+import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
@@ -23,6 +24,13 @@ typedef LabelerHistoryResult = ({
   LabelerHistoryStop stop,
 });
 
+extension LabelerHistoryDiagnostics on LabelerHistoryResult {
+  String get incompleteReason => noRelays || timedOut
+      ? 'noRelays: $noRelays, timedOut: $timedOut'
+      : 'history walk stopped before the relay reported completion, '
+            'see the warning above';
+}
+
 class ModerationLabelHistoryReader {
   const ModerationLabelHistoryReader({
     required this.readPage,
@@ -32,6 +40,22 @@ class ModerationLabelHistoryReader {
   }) : _labelerHistoryPageSize = pageSize,
        _maxLabelerHistoryPages = maxPages,
        _labelerHistoryBudget = budget;
+  ModerationLabelHistoryReader.fromClient(
+    NostrClient client, {
+    required int pageSize,
+    required int maxPages,
+    required Duration budget,
+  }) : this(
+         readPage: (filters) => client.readEvents(
+           filters,
+           requireAllRelaysSettled: true,
+           preserveAllPageEvents: true,
+         ),
+         pageSize: pageSize,
+         maxPages: maxPages,
+         budget: budget,
+       );
+
   final Future<QueryResult> Function(List<Filter>) readPage;
   final int _labelerHistoryPageSize;
   final int _maxLabelerHistoryPages;
@@ -39,6 +63,7 @@ class ModerationLabelHistoryReader {
   Future<LabelerHistoryResult> read(
     String pubkey, {
     required bool Function() isCurrent,
+    bool Function()? canContinue,
   }) async {
     final collected = <Event>[];
     final seenIds = <String>{};
@@ -53,7 +78,7 @@ class ModerationLabelHistoryReader {
       // dispose() and _unloadLabeler() cannot cancel a page already awaited,
       // so re-check between pages rather than keep querying the shared client
       // on behalf of a labeler nothing wants any more.
-      if (!isCurrent()) {
+      if (!isCurrent() || canContinue?.call() == false) {
         return (
           events: collected,
           coveredRelays: <String>{},

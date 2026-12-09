@@ -73,6 +73,38 @@ void main() {
   group('ModerationLabelHistoryReader.read', () {
     final pubkey = '11' * 32;
 
+    test(
+      'a released preview continuation retains issued rows but starts no page',
+      () async {
+        var current = true;
+        var reads = 0;
+        final held = Completer<QueryResult>();
+        final warning = _Event('64' * 32, 100);
+        final reader = ModerationLabelHistoryReader(
+          pageSize: 2,
+          maxPages: 10,
+          budget: const Duration(seconds: 5),
+          readPage: (_) {
+            reads++;
+            return reads == 1 ? held.future : Future.value(_page([]));
+          },
+        );
+        final result = reader.read(
+          pubkey,
+          isCurrent: () => true,
+          canContinue: () => current,
+        );
+        expect(reads, 1);
+        current = false;
+        held.complete(_page([warning], capped: true));
+        final stopped = await result;
+        expect(reads, 1);
+        expect(stopped.stop, LabelerHistoryStop.cancelled);
+        expect(stopped.events, [warning]);
+        expect(stopped.coveredRelays, isEmpty);
+      },
+    );
+
     test('nonempty auth history cannot page past withheld newer warnings', () async {
       final known = _Event('aa' * 32, 100);
       var reads = 0;
