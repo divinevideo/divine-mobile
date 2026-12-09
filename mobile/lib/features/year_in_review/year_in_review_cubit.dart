@@ -8,6 +8,7 @@ import 'package:models/models.dart'
     show
         VineSound,
         hasSoundCreditPrefix,
+        optionalSoundCreditPrefix,
         soundCreditsFromContent,
         withSoundCreditLines;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
@@ -165,9 +166,9 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   static bool _needsReferencedCredit(YearInReviewRenderClip clip) =>
       clip.includeAudio && clip.soundEventId != null;
 
-  /// Adds a resolved credit unless the clip already carries that credit as
-  /// shown, including every licence URI the resolution provides. A credit
-  /// for other music or different terms keeps both lines.
+  /// Adds a resolved credit unless a structured credit already proves the
+  /// same claim, including its licence URIs. Legacy comma-separated credits
+  /// keep both lines because their field boundaries are ambiguous.
   Future<YearInReviewRenderRequest> _withReferencedSoundCredits(
     YearInReviewRenderRequest request,
   ) async {
@@ -197,9 +198,12 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   }
 
   static bool _carriesCredit(List<String> lines, String resolved) {
+    if (lines.contains(resolved)) return true;
+    if (!resolved.startsWith(optionalSoundCreditPrefix)) return false;
     final required = soundCreditsFromContent(resolved).singleOrNull;
-    if (required == null) return lines.contains(resolved);
+    if (required == null) return false;
     return lines.any((line) {
+      if (!line.startsWith(optionalSoundCreditPrefix)) return false;
       final existing = soundCreditsFromContent(line).singleOrNull;
       if (existing == null ||
           existing.work != required.work ||
