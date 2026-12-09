@@ -729,7 +729,9 @@ jobs:
           path: mobile/.dart_tool/hooks_runner/shared
           key: ${{ runner.os }}-dart-hooks-${{ hashFiles('mobile/pubspec.lock') }}
       - name: Upload test results
-        if: ${{ failure() }}
+        # The downstream wall-clock budget can fail after these tests pass.
+        # Keep the full Xcode log and result bundle for those runs too.
+        if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
           name: runner-tests-results
