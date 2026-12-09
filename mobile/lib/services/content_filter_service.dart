@@ -535,25 +535,25 @@ class ContentFilterService extends ChangeNotifier {
 
     if (newPref != null) {
       final persistedPreferences = <String, String>{};
-      final savedPreferencesJson = prefs.getString(filterPrefsStorageKey);
+      final savedPreferencesJson = prefs.get(filterPrefsStorageKey);
       if (savedPreferencesJson != null) {
+        // This runs before account binding can preserve unknown legacy policy.
+        // Do not replace an unreadable document or known-category choice with
+        // the old integer's adult defaults, or mark that migration complete.
+        if (savedPreferencesJson is! String) return;
         try {
-          final savedPreferences =
-              jsonDecode(savedPreferencesJson) as Map<String, dynamic>;
+          final savedPreferences = jsonDecode(savedPreferencesJson);
+          if (savedPreferences is! Map<String, dynamic>) return;
           for (final entry in savedPreferences.entries) {
+            if (ContentLabel.fromValue(entry.key) == null) continue;
             final value = entry.value;
-            if (ContentLabel.fromValue(entry.key) != null &&
-                value is String &&
-                _preferenceFromString(value) != null) {
-              persistedPreferences[entry.key] = value;
+            if (value is! String || _preferenceFromString(value) == null) {
+              return;
             }
+            persistedPreferences[entry.key] = value;
           }
-        } catch (e) {
-          Log.warning(
-            'Ignoring invalid content filter preferences during migration: $e',
-            name: 'ContentFilterService',
-            category: LogCategory.system,
-          );
+        } on FormatException {
+          return;
         }
       }
 

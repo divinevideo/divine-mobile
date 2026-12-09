@@ -77,11 +77,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late SharedPreferences preferences;
 
-  Future<void> legacy(Object source) async {
+  Future<void> legacy(Object source, {bool needsAdultMigration = false}) async {
     SharedPreferences.setMockInitialValues({
       'current_user_pubkey_hex': _owner,
       AccountPreferenceStore.projectionOwnerStorageKey: _owner,
-      ContentFilterService.filterMigratedStorageKey: true,
+      if (!needsAdultMigration)
+        ContentFilterService.filterMigratedStorageKey: true,
+      if (needsAdultMigration)
+        ContentFilterService.legacyAdultContentPreferenceStorageKey: 0,
       ContentFilterService.filterPrefsStorageKey: source,
     });
     preferences = await SharedPreferences.getInstance();
@@ -165,25 +168,28 @@ void main() {
       'non-string category choice': '{"flashing-lights":42}',
       'null category choice': '{"flashing-lights":null}',
     }.entries) {
-      test(
-        '${entry.key} stays unready without overwriting its source',
-        () async {
-          await legacy(entry.value);
-          final bound = account();
-          await bound.bind();
-          expect(bound.filters.hasLoadedPreferences, isFalse);
-          expect(
-            preferences.get(ContentFilterService.filterPrefsStorageKey),
-            entry.value,
-          );
-          expect(
-            preferences.getBool(
-              AccountPreferenceStore.migrationStorageKey(_owner),
-            ),
-            isNot(true),
-          );
-        },
-      );
+      for (final needsAdultMigration in [false, true]) {
+        test(
+          '${entry.key} stays unready without overwriting its source '
+          '(adult migration: $needsAdultMigration)',
+          () async {
+            await legacy(entry.value, needsAdultMigration: needsAdultMigration);
+            final bound = account();
+            await bound.bind();
+            expect(bound.filters.hasLoadedPreferences, isFalse);
+            expect(
+              preferences.get(ContentFilterService.filterPrefsStorageKey),
+              entry.value,
+            );
+            expect(
+              preferences.getBool(
+                AccountPreferenceStore.migrationStorageKey(_owner),
+              ),
+              isNot(true),
+            );
+          },
+        );
+      }
     }
 
     test('unrelated writes and restart preserve unknowns; valid choice recovers only its category', () async {
@@ -270,24 +276,28 @@ void main() {
       );
     });
 
-    test(
-      'unknown future categories retain compatible migration behavior',
-      () async {
-        await legacy(
-          jsonEncode({
-            'future-category': 'future-choice',
-            'flashing-lights': 'hide',
-          }),
-        );
-        final bound = account();
-        await bound.bind();
-        expect(bound.filters.hasLoadedPreferences, isTrue);
-        expect(
-          bound.filters.getPreference(ContentLabel.flashingLights),
-          ContentFilterPreference.hide,
-        );
-      },
-    );
+    for (final needsAdultMigration in [false, true]) {
+      test(
+        'unknown future categories retain compatible migration behavior '
+        '(adult migration: $needsAdultMigration)',
+        () async {
+          await legacy(
+            jsonEncode({
+              'future-category': 'future-choice',
+              'flashing-lights': 'hide',
+            }),
+            needsAdultMigration: needsAdultMigration,
+          );
+          final bound = account();
+          await bound.bind();
+          expect(bound.filters.hasLoadedPreferences, isTrue);
+          expect(
+            bound.filters.getPreference(ContentLabel.flashingLights),
+            ContentFilterPreference.hide,
+          );
+        },
+      );
+    }
 
     test(
       'unowned device corruption does not become this account policy',

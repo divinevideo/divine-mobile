@@ -86,6 +86,8 @@ Policy version 2 requires:
    across account changes and restart. Projection and migration markers cannot
    clear them. Valid committed replacements recover only the unknown categories;
    an unreadable document requires explicit choices or resets for every category.
+   The older adult-preference migration also preserves unreadable category
+   policy before account binding, rather than replacing it with migrated defaults.
    The shared live request uses no creation-time floor and `limit: 0`:
    [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md#communication-between-clients-and-relays)
    requires relays to skip stored rows and keep newly received matching events
