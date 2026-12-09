@@ -356,6 +356,7 @@ class UserDataCleanupService {
   /// families during identity changes because their scope prevents cross-user
   /// leakage. Targeted destructive removal uses each owner's key helper.
   static const List<String> identityChangePrefixes = [
+    AccountPreferenceStore.legacyImportStoragePrefix,
     ContentBlocklistRepository.moderationJournalPrefix,
     ClassicsWarmup.storagePrefix,
     FindPeopleDismissalStore.storagePrefix,
@@ -590,6 +591,7 @@ class UserDataCleanupService {
     );
     await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
     await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
+    await remove(AccountPreferenceStore.legacyImportStorageKey(userPubkey));
     await remove(
       AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
     );
@@ -949,6 +951,7 @@ class UserDataCleanupService {
       );
       await remove(ContentBlocklistRepository.moderationJournalKey(userPubkey));
       await remove(AccountPreferenceStore.migrationStorageKey(userPubkey));
+      await remove(AccountPreferenceStore.legacyImportStorageKey(userPubkey));
       await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
       );

@@ -31,6 +31,8 @@ SharedPreferences _devicePreferences({
   final preferences = _Preferences();
   when(() => preferences.get(any()))
       .thenAnswer((call) => data[call.positionalArguments.first]);
+  when(() => preferences.containsKey(any()))
+      .thenAnswer((call) => data.containsKey(call.positionalArguments.first));
   when(() => preferences.getString(any()))
       .thenAnswer((call) => data[call.positionalArguments.first] as String?);
   when(() => preferences.getBool(any()))

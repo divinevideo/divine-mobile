@@ -82,6 +82,10 @@ Policy version 2 requires:
    remain unready. Accounts eligible for legacy preference import remain unready
    until that seed has durably completed; failed imports cannot authorize previews.
    Subsequent device projection failures do not invalidate committed account state.
+   Unreadable owned legacy category choices retain their private local source
+   across account changes and restart. Projection and migration markers cannot
+   clear them. Valid committed replacements recover only the unknown categories;
+   an unreadable document requires explicit choices or resets for every category.
    The shared live request uses no creation-time floor and `limit: 0`:
    [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md#communication-between-clients-and-relays)
    requires relays to skip stored rows and keep newly received matching events

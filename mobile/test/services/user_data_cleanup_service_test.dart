@@ -1593,16 +1593,24 @@ void main() {
               NotificationPreferencesService.ticketsPublishedStorageKey(
                 deletedPubkey,
               ),
+              AccountPreferenceStore.legacyImportStorageKey(deletedPubkey),
             ];
             final otherKey =
                 'account_state_divine/preferences/v1_${otherPubkey}_state';
             final otherJournal =
                 ContentBlocklistRepository.moderationJournalKey(otherPubkey);
+            final otherLegacyImport =
+                AccountPreferenceStore.legacyImportStorageKey(otherPubkey);
             final savedSoundsKey = SavedSoundsService.accountStorageKey(
               deletedPubkey,
             );
             await prefs.setString(savedSoundsKey, '[]');
-            for (final key in [...deletedKeys, otherKey, otherJournal]) {
+            for (final key in [
+              ...deletedKeys,
+              otherKey,
+              otherJournal,
+              otherLegacyImport,
+            ]) {
               await prefs.setString(key, '{}');
             }
             await prefs.setBool(
@@ -1627,7 +1635,12 @@ void main() {
               isIdentityChange: true,
               userPubkey: deletedPubkey,
             );
-            for (final key in [...deletedKeys, otherKey, otherJournal]) {
+            for (final key in [
+              ...deletedKeys,
+              otherKey,
+              otherJournal,
+              otherLegacyImport,
+            ]) {
               expect(prefs.containsKey(key), isTrue);
             }
             if (forget) {
@@ -1647,6 +1660,7 @@ void main() {
             }
             expect(prefs.containsKey(otherKey), isTrue);
             expect(prefs.containsKey(otherJournal), isTrue);
+            expect(prefs.containsKey(otherLegacyImport), isTrue);
             expect(prefs.containsKey(savedSoundsKey), forget);
             expect(
               prefs.containsKey(

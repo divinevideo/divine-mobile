@@ -100,6 +100,13 @@ class AccountPreferenceStore {
   static String migrationStorageKey(String pubkey) =>
       'account_preferences_migrated_$pubkey';
 
+  /// Owner-scoped source retained when a legacy content policy is unreadable.
+  /// This is local recovery data and never enters synchronized account fields.
+  static const legacyImportStoragePrefix = 'account_preferences_legacy_import_';
+
+  static String legacyImportStorageKey(String pubkey) =>
+      '$legacyImportStoragePrefix$pubkey';
+
   final _changes = StreamController<void>.broadcast();
 
   /// Changes to the state served by [read] and [hasLoadedPreferences]. Bound
@@ -117,6 +124,9 @@ class AccountPreferenceStore {
   bool _closed = false;
   bool _legacyOwnerMatches = false;
   bool _legacyImportPending = false;
+  bool _legacySeedComplete = false;
+  bool _legacySnapshotUnreadable = false;
+  Set<String> _legacyUnknownCategories = {};
   bool _projectionSuspended = false;
   int _generation = 0;
 
@@ -214,8 +224,15 @@ class AccountPreferenceStore {
         (_preferences.getString(projectionOwnerStorageKey) == null ||
             _preferences.getString(projectionOwnerStorageKey) ==
                 repository.pubkey);
+    final hasLegacySnapshot = _preferences.containsKey(
+      legacyImportStorageKey(repository.pubkey),
+    );
     _legacyImportPending =
-        _legacyOwnerMatches && _preferences.getBool(marker) != true;
+        hasLegacySnapshot ||
+        (_legacyOwnerMatches && _preferences.getBool(marker) != true);
+    _legacySeedComplete = !_legacyImportPending;
+    _legacySnapshotUnreadable = false;
+    _legacyUnknownCategories = {};
     _bound = true;
     _repository = repository;
     // Reads serve this account from here on, so notify now: listeners that
@@ -233,6 +250,7 @@ class AccountPreferenceStore {
       // The repository publishes after its durable journal commit. Reads
       // already serve that state; secondary device writes must not delay or
       // suppress its policy/readiness notification, including while suspended.
+      _refreshLegacyImportReadiness(repository);
       _notifyChanges();
       unawaited(
         _project(generation).catchError((Object error, StackTrace stack) {
@@ -257,53 +275,138 @@ class AccountPreferenceStore {
     }
     if (_legacyImportPending) {
       final legacy = <String, Object?>{};
-      for (final key in AccountPreferenceRegistry.keys) {
-        if (key.contains('/')) continue;
-        final value = _preferences.get(key);
-        if (value != null && AccountPreferenceRegistry.accepts(key, value)) {
-          legacy[key] = value;
+      Object? categorySource;
+      if (hasLegacySnapshot) {
+        final snapshot = _readLegacySnapshot(
+          _preferences.get(legacyImportStorageKey(repository.pubkey)),
+        );
+        if (snapshot == null) {
+          _legacySnapshotUnreadable = true;
+          return;
         }
-      }
-      for (final pubkey
-          in _preferences.getStringList('subscribed_labeler_pubkeys') ??
-              <String>[]) {
-        final key = 'trusted_labeler/$pubkey';
-        if (!isModerationAccount(pubkey) &&
-            AccountPreferenceRegistry.accepts(key, true)) {
-          legacy[key] = true;
-        }
-      }
-      final categoryJson = _preferences.getString('content_filter_prefs');
-      if (categoryJson != null) {
-        try {
-          final categories = jsonDecode(categoryJson);
-          if (categories is Map) {
-            for (final label in ContentLabel.values) {
-              final value = categories[label.value];
-              final key = 'content_filter/${label.value}';
-              final defaultValue =
-                  (contentFilterDefaults[label] ?? ContentFilterPreference.show)
-                      .name;
-              if (value != null &&
-                  value != defaultValue &&
-                  AccountPreferenceRegistry.accepts(key, value)) {
-                legacy[key] = value;
-              }
-            }
+        legacy.addAll(snapshot.values);
+        categorySource = snapshot.categorySource;
+      } else {
+        for (final key in AccountPreferenceRegistry.keys) {
+          if (key.contains('/')) continue;
+          final value = _preferences.get(key);
+          if (value != null && AccountPreferenceRegistry.accepts(key, value)) {
+            legacy[key] = value;
           }
-        } on FormatException {
-          // Malformed legacy JSON is not account state.
         }
+        for (final pubkey
+            in _preferences.getStringList('subscribed_labeler_pubkeys') ??
+                <String>[]) {
+          final key = 'trusted_labeler/$pubkey';
+          if (!isModerationAccount(pubkey) &&
+              AccountPreferenceRegistry.accepts(key, true)) {
+            legacy[key] = true;
+          }
+        }
+        categorySource = _preferences.get('content_filter_prefs');
       }
+      final categories = _readLegacyCategories(categorySource);
+      _legacyUnknownCategories = categories.unknown;
+      if (categories.unknown.isNotEmpty && !hasLegacySnapshot) {
+        // Preserve before seeding or projecting: another account may replace
+        // the shared device keys before this owner returns. Include the other
+        // proven legacy choices so an interrupted seed can resume safely.
+        await _writeOwnedProjection(
+          repository,
+          legacyImportStorageKey(repository.pubkey),
+          jsonEncode({
+            'version': 1,
+            'values': legacy,
+            'categorySource': categorySource,
+          }),
+        );
+        if (_closed || generation != _generation) return;
+      }
+      legacy.addAll(categories.values);
       await repository.seed(legacy);
       if (_closed || generation != _generation) return;
-      // seed resolves after the durable journal commit. Device projection and
-      // its migration marker are secondary; a failed seed leaves this unready.
-      _legacyImportPending = false;
+      _legacySeedComplete = true;
+      _refreshLegacyImportReadiness(repository);
       _notifyChanges();
+      if (_legacyImportPending) return;
       await _writeOwnedProjection(repository, marker, true);
     }
     await _project(generation);
+  }
+
+  void _refreshLegacyImportReadiness(AccountStateRepository repository) {
+    if (!_legacyImportPending ||
+        !_legacySeedComplete ||
+        _legacySnapshotUnreadable) {
+      return;
+    }
+    // Presence includes explicit null resets. Unrelated fields and defaults
+    // cannot replace unknown choices; only valid committed category intent can.
+    if (_legacyUnknownCategories.every(
+      (key) =>
+          repository.contains(key) &&
+          AccountPreferenceRegistry.accepts(key, repository.value(key)),
+    )) {
+      _legacyImportPending = false;
+    }
+  }
+
+  static ({Map<String, Object?> values, Object? categorySource})?
+  _readLegacySnapshot(Object? raw) {
+    if (raw is! String) return null;
+    try {
+      final snapshot = jsonDecode(raw);
+      if (snapshot is! Map<String, dynamic> ||
+          snapshot['version'] != 1 ||
+          !snapshot.containsKey('categorySource')) {
+        return null;
+      }
+      final values = snapshot['values'];
+      if (values is! Map<String, dynamic> ||
+          !values.entries.every(
+            (entry) =>
+                !entry.key.startsWith('content_filter/') &&
+                AccountPreferenceRegistry.accepts(entry.key, entry.value),
+          )) {
+        return null;
+      }
+      final categorySource = snapshot['categorySource'];
+      if (_readLegacyCategories(categorySource).unknown.isEmpty) return null;
+      return (values: values, categorySource: categorySource);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static ({Map<String, Object?> values, Set<String> unknown})
+  _readLegacyCategories(Object? source) {
+    final values = <String, Object?>{};
+    final allCategories = {
+      for (final label in ContentLabel.values) 'content_filter/${label.value}',
+    };
+    if (source == null) return (values: values, unknown: <String>{});
+    if (source is! String) return (values: values, unknown: allCategories);
+    final dynamic categories;
+    try {
+      categories = jsonDecode(source);
+    } on FormatException {
+      return (values: values, unknown: allCategories);
+    }
+    if (categories is! Map) return (values: values, unknown: allCategories);
+    final unknown = <String>{};
+    // Unknown future categories retain the previous migration behavior.
+    for (final label in ContentLabel.values) {
+      if (!categories.containsKey(label.value)) continue;
+      final key = 'content_filter/${label.value}';
+      final value = categories[label.value];
+      if (value is! String || !AccountPreferenceRegistry.accepts(key, value)) {
+        unknown.add(key);
+      } else if (value !=
+          (contentFilterDefaults[label] ?? ContentFilterPreference.show).name) {
+        values[key] = value;
+      }
+    }
+    return (values: values, unknown: unknown);
   }
 
   /// Migrates an explicitly present Hive push record only with the same
@@ -415,9 +518,21 @@ class AccountPreferenceStore {
 
   Future<void> _project(int generation) {
     final next = _projectionQueue.tail.then((_) async {
-      if (!_projects(generation)) return;
+      if (!_projects(generation) || _legacyImportPending) return;
       final repository = _repository;
       if (repository == null) return;
+      final legacyKey = legacyImportStorageKey(repository.pubkey);
+      if (_preferences.containsKey(legacyKey)) {
+        // Journal recovery already completed. Keep the source if finalization
+        // fails, so a restart cannot mistake unknown policy for defaults.
+        await _writeOwnedProjection(
+          repository,
+          migrationStorageKey(repository.pubkey),
+          true,
+        );
+        if (!_projects(generation)) return;
+        await _writeOwnedProjection(repository, legacyKey, null);
+      }
       await _writeOwnedProjection(
         repository,
         projectionOwnerStorageKey,
