@@ -709,7 +709,8 @@ class EditorEffectType {
   /// Fireworks: rockets climb and burst into sparks that spread, fall and
   /// fade, all the time or on the beat. The bursts light only the sky around
   /// them, so they do not flash. All the time a rocket goes up at most about
-  /// three times a second; on the beat, on every beat.
+  /// three times a second; on the beat, on every beat at least a quarter
+  /// second after the last launch (see [fireworksMinimumBeatGap]).
   static const fireworks = EditorEffectType.custom(fireworksVideoEffectId);
 
   /// Fog: soft fog drifts across the picture, thicker low down.
