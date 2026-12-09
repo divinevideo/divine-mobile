@@ -1965,6 +1965,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoActionReport => 'Video rapporteren';
 
   @override
+  String get videoActionSave => 'Video opslaan';
+
+  @override
   String get videoActionEditLabel => 'Bewerken';
 
   @override

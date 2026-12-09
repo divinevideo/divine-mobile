@@ -1946,6 +1946,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoActionReport => 'أبلِغ عن الفيديو';
 
   @override
+  String get videoActionSave => 'احفظ الفيديو';
+
+  @override
   String get videoActionEditLabel => 'تعديل';
 
   @override

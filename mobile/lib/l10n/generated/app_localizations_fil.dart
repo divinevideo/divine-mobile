@@ -1950,6 +1950,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoActionReport => 'I-report ang video';
 
   @override
+  String get videoActionSave => 'I-save ang video';
+
+  @override
   String get videoActionEditLabel => 'I-edit';
 
   @override

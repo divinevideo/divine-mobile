@@ -1955,6 +1955,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoActionReport => 'ویڈیو کی رپورٹ کریں';
 
   @override
+  String get videoActionSave => 'ویڈیو محفوظ کریں';
+
+  @override
   String get videoActionEditLabel => 'ترمیم';
 
   @override

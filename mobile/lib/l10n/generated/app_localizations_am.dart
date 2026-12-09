@@ -1909,6 +1909,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoActionReport => 'ቪዲዮውን ሪፖርት አድርግ';
 
   @override
+  String get videoActionSave => 'ቪዲዮውን አስቀምጥ';
+
+  @override
   String get videoActionEditLabel => 'አርትዕ';
 
   @override

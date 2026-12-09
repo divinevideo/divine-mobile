@@ -1975,6 +1975,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoActionReport => 'Reportar video';
 
   @override
+  String get videoActionSave => 'Guardar video';
+
+  @override
   String get videoActionEditLabel => 'Editar';
 
   @override
