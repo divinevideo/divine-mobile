@@ -6522,6 +6522,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ቪዲዮ አጋርቷል';
 
   @override
+  String get inboxFilePreviewFile => 'ፋይል ተልኳል';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ፎቶ ተልኳል';
+
+  @override
+  String get inboxFilePreviewVideo => 'ቪዲዮ ተልኳል';
+
+  @override
+  String get inboxFilePreviewAudio => 'የድምፅ መልእክት ተልኳል';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'የተባባሪ ግብዣ';
 
   @override

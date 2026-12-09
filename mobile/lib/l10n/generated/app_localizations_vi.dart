@@ -6636,6 +6636,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Đã chia sẻ một video';
 
   @override
+  String get inboxFilePreviewFile => 'Đã gửi một tệp';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Đã gửi một ảnh';
+
+  @override
+  String get inboxFilePreviewVideo => 'Đã gửi một video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Đã gửi một tin nhắn âm thanh';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Lời mời cộng tác';
 
   @override

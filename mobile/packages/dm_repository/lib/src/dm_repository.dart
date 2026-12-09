@@ -5419,7 +5419,7 @@ class DmRepository {
         // The inner hasGiftWrap re-check guards against TOCTOU races where
         // a poll and subscription event both pass the outer fast-path check.
         final previewContent = rumor.kind == EventKind.fileMessage
-            ? _filePreviewText(fileMetadata?.fileType)
+            ? _filePreviewToken(fileMetadata?.fileType)
             : rumor.content;
 
         var inserted = false;
@@ -12739,7 +12739,7 @@ class DmRepository {
     } else {
       final latest = remaining.first;
       final previewContent = latest.messageKind == EventKind.fileMessage
-          ? _filePreviewText(latest.fileType)
+          ? _filePreviewToken(latest.fileType)
           : latest.content;
 
       // Force the update: after a deletion the replacement message is the
@@ -13063,7 +13063,7 @@ class DmRepository {
             isGroup: false,
             createdAt: existingFile?.createdAt ?? now,
             lastMessageId: result.rumorEventId,
-            lastMessageContent: _filePreviewText(fileMetadata.fileType),
+            lastMessageContent: _filePreviewToken(fileMetadata.fileType),
             lastMessageTimestamp: now,
             lastMessageSenderPubkey: owner,
             ownerPubkey: owner,
@@ -17095,7 +17095,7 @@ class DmRepository {
         createdAt: existing?.createdAt ?? moving.first.createdAt,
         lastMessageId: newest.id,
         lastMessageContent: newest.messageKind == EventKind.fileMessage
-            ? _filePreviewText(newest.fileType)
+            ? _filePreviewToken(newest.fileType)
             : newest.content,
         lastMessageTimestamp: newest.createdAt,
         lastMessageSenderPubkey: newest.senderPubkey,
@@ -17254,14 +17254,10 @@ class DmRepository {
     );
   }
 
-  /// Returns a human-readable preview for file messages in conversation list.
-  static String _filePreviewText(String? mimeType) {
-    if (mimeType == null) return 'Sent a file';
-    if (mimeType.startsWith('image/')) return 'Sent a photo';
-    if (mimeType.startsWith('video/')) return 'Sent a video';
-    if (mimeType.startsWith('audio/')) return 'Sent an audio message';
-    return 'Sent a file';
-  }
+  /// What a conversation's preview holds for a file message of [mimeType]:
+  /// a token the inbox turns into words in the reader's language.
+  static String _filePreviewToken(String? mimeType) =>
+      DmFilePreview.forMimeType(mimeType).token;
 
   DmConversation _conversationFromRow(
     ConversationRow row, {

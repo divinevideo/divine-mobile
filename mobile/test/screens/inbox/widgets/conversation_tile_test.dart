@@ -265,6 +265,84 @@ void main() {
         );
       });
 
+      group('file message preview', () {
+        final spanish = lookupAppLocalizations(const Locale('es'));
+
+        Future<void> pumpTile(WidgetTester tester, String storedPreview) async {
+          await tester.pumpWidget(
+            testMaterialApp(
+              locale: const Locale('es'),
+              additionalOverrides: [
+                fetchUserProfileProvider(otherPubkey).overrideWith(
+                  (ref) async => createTestProfile(displayName: 'Alice'),
+                ),
+              ],
+              home: Scaffold(
+                body: ConversationTile(
+                  conversation: createTestConversation(
+                    lastMessageContent: storedPreview,
+                    lastMessageTimestamp: nowUnix,
+                  ),
+                  currentUserPubkey: currentPubkey,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        for (final (kind, words) in [
+          (DmFilePreview.file, spanish.inboxFilePreviewFile),
+          (DmFilePreview.photo, spanish.inboxFilePreviewPhoto),
+          (DmFilePreview.video, spanish.inboxFilePreviewVideo),
+          (DmFilePreview.audio, spanish.inboxFilePreviewAudio),
+        ]) {
+          testWidgets('writes the ${kind.name} preview in the app language', (
+            tester,
+          ) async {
+            await pumpTile(tester, kind.token);
+
+            expect(
+              find.textContaining(words, findRichText: true),
+              findsOneWidget,
+            );
+            expect(
+              find.textContaining(kind.token, findRichText: true),
+              findsNothing,
+            );
+          });
+
+          testWidgets(
+            'writes the ${kind.name} preview an earlier build stored in '
+            'the app language',
+            (tester) async {
+              await pumpTile(tester, kind.earlierText);
+
+              expect(
+                find.textContaining(words, findRichText: true),
+                findsOneWidget,
+              );
+              expect(
+                find.textContaining(kind.earlierText, findRichText: true),
+                findsNothing,
+              );
+            },
+          );
+        }
+
+        testWidgets("leaves a message's own words as they are", (
+          tester,
+        ) async {
+          await pumpTile(tester, 'nos vemos a las ocho');
+
+          expect(
+            find.textContaining('nos vemos a las ocho', findRichText: true),
+            findsOneWidget,
+          );
+        });
+      });
+
       testWidgets('renders last message content', (tester) async {
         final testProfile = createTestProfile(displayName: 'Alice');
         final testConversation = createTestConversation(

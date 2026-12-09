@@ -6345,6 +6345,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxSharedVideoPreview => '동영상을 공유했어요';
 
   @override
+  String get inboxFilePreviewFile => '파일을 보냈어요';
+
+  @override
+  String get inboxFilePreviewPhoto => '사진을 보냈어요';
+
+  @override
+  String get inboxFilePreviewVideo => '동영상을 보냈어요';
+
+  @override
+  String get inboxFilePreviewAudio => '오디오 메시지를 보냈어요';
+
+  @override
   String get inboxConversationCollabInvitePreview => '콜라보 초대';
 
   @override

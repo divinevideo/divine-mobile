@@ -6679,6 +6679,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'تمت مشاركة فيديو';
 
   @override
+  String get inboxFilePreviewFile => 'تم إرسال ملف';
+
+  @override
+  String get inboxFilePreviewPhoto => 'تم إرسال صورة';
+
+  @override
+  String get inboxFilePreviewVideo => 'تم إرسال فيديو';
+
+  @override
+  String get inboxFilePreviewAudio => 'تم إرسال رسالة صوتية';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'دعوة للتعاون';
 
   @override

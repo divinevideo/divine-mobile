@@ -6678,6 +6678,18 @@ class AppLocalizationsMs extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Berkongsi video';
 
   @override
+  String get inboxFilePreviewFile => 'Menghantar fail';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Menghantar foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Menghantar video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Menghantar mesej audio';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Jemputan kolaborator';
 
   @override

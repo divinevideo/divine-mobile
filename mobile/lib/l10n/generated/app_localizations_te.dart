@@ -6875,6 +6875,18 @@ class AppLocalizationsTe extends AppLocalizations {
   String get inboxSharedVideoPreview => 'వీడియోను పంచుకున్నారు';
 
   @override
+  String get inboxFilePreviewFile => 'ఫైల్‌ను పంపారు';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ఫోటోను పంపారు';
+
+  @override
+  String get inboxFilePreviewVideo => 'వీడియోను పంపారు';
+
+  @override
+  String get inboxFilePreviewAudio => 'ఆడియో సందేశాన్ని పంపారు';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'సహకారి ఆహ్వానం';
 
   @override

@@ -4874,6 +4874,22 @@
   "@inboxSharedVideoPreview": {
     "description": "Inbox row summary for a shared video. Any personal note follows on the next line."
   },
+  "inboxFilePreviewFile": "Sent a file",
+  "@inboxFilePreviewFile": {
+    "description": "Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewPhoto": "Sent a photo",
+  "@inboxFilePreviewPhoto": {
+    "description": "Inbox row summary when the latest message in a conversation is a photo sent as an encrypted file. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewVideo": "Sent a video",
+  "@inboxFilePreviewVideo": {
+    "description": "Inbox row summary when the latest message in a conversation is a video sent privately as an encrypted file. Not inboxSharedVideoPreview, which is a link to a published video. May follow the sender's name and a colon in a group."
+  },
+  "inboxFilePreviewAudio": "Sent an audio message",
+  "@inboxFilePreviewAudio": {
+    "description": "Inbox row summary when the latest message in a conversation is an audio file, such as a voice message recorded in another app. May follow the sender's name and a colon in a group."
+  },
   "inboxConversationCollabInvitePreview": "Collaborator invite",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."

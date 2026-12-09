@@ -6323,6 +6323,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inboxSharedVideoPreview => '動画をシェアしました';
 
   @override
+  String get inboxFilePreviewFile => 'ファイルを送信しました';
+
+  @override
+  String get inboxFilePreviewPhoto => '写真を送信しました';
+
+  @override
+  String get inboxFilePreviewVideo => '動画を送信しました';
+
+  @override
+  String get inboxFilePreviewAudio => '音声メッセージを送信しました';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'コラボ招待';
 
   @override

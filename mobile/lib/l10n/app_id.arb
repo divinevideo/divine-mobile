@@ -2199,6 +2199,10 @@
   "inboxCollabInviteCardTitle": "Undangan kolaborasi",
   "inboxCollabInviteIgnoredStatus": "Diabaikan",
   "inboxSharedVideoPreview": "Membagikan video",
+  "inboxFilePreviewFile": "Mengirim file",
+  "inboxFilePreviewPhoto": "Mengirim foto",
+  "inboxFilePreviewVideo": "Mengirim video",
+  "inboxFilePreviewAudio": "Mengirim pesan audio",
   "inboxConversationCollabInvitePreview": "Undangan kolaborasi",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

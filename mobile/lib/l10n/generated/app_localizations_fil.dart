@@ -6716,6 +6716,18 @@ class AppLocalizationsFil extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Nagbahagi ng video';
 
   @override
+  String get inboxFilePreviewFile => 'Nagpadala ng file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Nagpadala ng larawan';
+
+  @override
+  String get inboxFilePreviewVideo => 'Nagpadala ng video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Nagpadala ng audio message';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Imbitasyon bilang collaborator';
 

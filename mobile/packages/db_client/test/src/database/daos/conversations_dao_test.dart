@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart';
 import 'package:nostr_sdk/event_kind.dart';
 
 void main() {
@@ -2189,7 +2190,7 @@ void main() {
         },
       );
 
-      test('converts file messages to human-readable preview text', () async {
+      test('converts file messages to their preview token', () async {
         await dao.upsertConversation(
           id: 'conv_1',
           participantPubkeys: '["$userA","$userB"]',
@@ -2215,7 +2216,7 @@ void main() {
 
         expect(updated, equals(1));
         final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
-        expect(conv!.lastMessageContent, equals('Sent a video'));
+        expect(conv!.lastMessageContent, equals(DmFilePreview.video.token));
         expect(conv.lastMessageTimestamp, equals(1700000002));
         expect(conv.lastMessageSenderPubkey, equals(userB));
       });
@@ -2577,7 +2578,7 @@ void main() {
 
           final seen = await activity();
 
-          expect(seen?.content, equals('Sent a photo'));
+          expect(seen?.content, equals(DmFilePreview.photo.token));
         });
 
         test(

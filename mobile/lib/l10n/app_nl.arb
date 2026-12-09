@@ -2202,6 +2202,10 @@
   "inboxCollabInviteCardTitle": "Uitnodiging om samen te werken",
   "inboxCollabInviteIgnoredStatus": "Genegeerd",
   "inboxSharedVideoPreview": "Heeft een video gedeeld",
+  "inboxFilePreviewFile": "Heeft een bestand gestuurd",
+  "inboxFilePreviewPhoto": "Heeft een foto gestuurd",
+  "inboxFilePreviewVideo": "Heeft een video gestuurd",
+  "inboxFilePreviewAudio": "Heeft een audiobericht gestuurd",
   "inboxConversationCollabInvitePreview": "Uitnodiging om samen te werken",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

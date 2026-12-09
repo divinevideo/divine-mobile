@@ -6850,6 +6850,18 @@ class AppLocalizationsRo extends AppLocalizations {
   String get inboxSharedVideoPreview => 'A distribuit un videoclip';
 
   @override
+  String get inboxFilePreviewFile => 'A trimis un fișier';
+
+  @override
+  String get inboxFilePreviewPhoto => 'A trimis o fotografie';
+
+  @override
+  String get inboxFilePreviewVideo => 'A trimis un videoclip';
+
+  @override
+  String get inboxFilePreviewAudio => 'A trimis un mesaj audio';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invitație de colaborare';
 
   @override

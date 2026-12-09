@@ -6685,6 +6685,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ایک ویڈیو شیئر کی';
 
   @override
+  String get inboxFilePreviewFile => 'ایک فائل بھیجی';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ایک تصویر بھیجی';
+
+  @override
+  String get inboxFilePreviewVideo => 'ایک ویڈیو بھیجی';
+
+  @override
+  String get inboxFilePreviewAudio => 'ایک آڈیو پیغام بھیجا';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'شریک کار دعوت';
 
   @override

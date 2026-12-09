@@ -6673,6 +6673,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Delade en video';
 
   @override
+  String get inboxFilePreviewFile => 'Skickade en fil';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Skickade ett foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Skickade en video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Skickade ett ljudmeddelande';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Inbjudan att samarbeta';
 
   @override

@@ -2199,6 +2199,10 @@
   "inboxCollabInviteCardTitle": "İşbirliği daveti",
   "inboxCollabInviteIgnoredStatus": "Yoksayıldı",
   "inboxSharedVideoPreview": "Bir video paylaştı",
+  "inboxFilePreviewFile": "Bir dosya gönderdi",
+  "inboxFilePreviewPhoto": "Bir fotoğraf gönderdi",
+  "inboxFilePreviewVideo": "Bir video gönderdi",
+  "inboxFilePreviewAudio": "Bir sesli mesaj gönderdi",
   "inboxConversationCollabInvitePreview": "İşbirliği daveti",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

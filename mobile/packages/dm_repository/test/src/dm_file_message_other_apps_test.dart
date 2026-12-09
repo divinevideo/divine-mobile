@@ -300,6 +300,20 @@ void main() {
         expect(message.fileMetadata?.decryptionNonce, equals(_nonce16));
       });
 
+      test('give the conversation an audio preview token, not words', () async {
+        final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
+
+        await receive(inbox, digit: '9', fileTags: _oxchatTags());
+        final conversation = await inbox.repository.getConversation(
+          _Inbox.conversationId,
+        );
+
+        expect(
+          conversation?.lastMessageContent,
+          equals(DmFilePreview.audio.token),
+        );
+      });
+
       test('are kept for a 0xchat message, which carries no x tag', () async {
         final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
 

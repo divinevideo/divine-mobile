@@ -6740,6 +6740,18 @@ class AppLocalizationsBg extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Сподели видео';
 
   @override
+  String get inboxFilePreviewFile => 'Изпрати файл';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Изпрати снимка';
+
+  @override
+  String get inboxFilePreviewVideo => 'Изпрати видео';
+
+  @override
+  String get inboxFilePreviewAudio => 'Изпрати аудиосъобщение';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Покана за сътрудник';
 
   @override

@@ -6600,6 +6600,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Membagikan video';
 
   @override
+  String get inboxFilePreviewFile => 'Mengirim file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Mengirim foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Mengirim video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Mengirim pesan audio';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Undangan kolaborasi';
 
   @override

@@ -1745,6 +1745,10 @@
   "inboxCollabInviteCardTitle": "콜라보 초대",
   "inboxCollabInviteIgnoredStatus": "무시됨",
   "inboxSharedVideoPreview": "동영상을 공유했어요",
+  "inboxFilePreviewFile": "파일을 보냈어요",
+  "inboxFilePreviewPhoto": "사진을 보냈어요",
+  "inboxFilePreviewVideo": "동영상을 보냈어요",
+  "inboxFilePreviewAudio": "오디오 메시지를 보냈어요",
   "inboxConversationCollabInvitePreview": "콜라보 초대",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

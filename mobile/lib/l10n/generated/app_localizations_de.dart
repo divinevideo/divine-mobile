@@ -6766,6 +6766,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Hat ein Video geteilt';
 
   @override
+  String get inboxFilePreviewFile => 'Hat eine Datei gesendet';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Hat ein Foto gesendet';
+
+  @override
+  String get inboxFilePreviewVideo => 'Hat ein Video gesendet';
+
+  @override
+  String get inboxFilePreviewAudio => 'Hat eine Audionachricht gesendet';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Einladung zur Zusammenarbeit';
 

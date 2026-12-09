@@ -137,48 +137,53 @@ void main() {
       },
     );
 
-    test(
-      'legacy file preview cannot borrow tags from identical text',
-      () async {
-        final repository = buildRepository();
-        await repository.getConversation(roomId);
-        await messagesDao.insertMessage(
-          id: 'file',
-          conversationId: roomId,
-          senderPubkey: _visibleMember,
-          content: 'attachment',
-          createdAt: _createdAt,
-          giftWrapId: 'file-wrap',
-          messageKind: 15,
-          fileType: 'image/png',
-          ownerPubkey: _owner,
-        );
-        await messagesDao.insertMessage(
-          id: 'text',
-          conversationId: roomId,
-          senderPubkey: _visibleMember,
-          content: 'Sent a photo',
-          createdAt: _createdAt,
-          giftWrapId: 'text-wrap',
-          tagsJson: '[["q","34236:$_owner:clip","","$_owner"]]',
-          ownerPubkey: _owner,
-        );
-        await conversationsDao.upsertConversation(
-          id: roomId,
-          participantPubkeys: '["$_owner","$_visibleMember"]',
-          isGroup: false,
-          createdAt: _createdAt,
-          lastMessageContent: 'Sent a photo',
-          lastMessageTimestamp: _createdAt,
-          lastMessageSenderPubkey: _visibleMember,
-          ownerPubkey: _owner,
-        );
-        expect(
-          (await repository.getConversation(roomId))?.lastMessageIsVideoShare,
-          isFalse,
-        );
-      },
-    );
+    for (final preview in [
+      DmFilePreview.photo.token,
+      DmFilePreview.photo.earlierText,
+    ]) {
+      test(
+        'legacy file preview "$preview" cannot borrow tags from identical text',
+        () async {
+          final repository = buildRepository();
+          await repository.getConversation(roomId);
+          await messagesDao.insertMessage(
+            id: 'file',
+            conversationId: roomId,
+            senderPubkey: _visibleMember,
+            content: 'attachment',
+            createdAt: _createdAt,
+            giftWrapId: 'file-wrap',
+            messageKind: 15,
+            fileType: 'image/png',
+            ownerPubkey: _owner,
+          );
+          await messagesDao.insertMessage(
+            id: 'text',
+            conversationId: roomId,
+            senderPubkey: _visibleMember,
+            content: preview,
+            createdAt: _createdAt,
+            giftWrapId: 'text-wrap',
+            tagsJson: '[["q","34236:$_owner:clip","","$_owner"]]',
+            ownerPubkey: _owner,
+          );
+          await conversationsDao.upsertConversation(
+            id: roomId,
+            participantPubkeys: '["$_owner","$_visibleMember"]',
+            isGroup: false,
+            createdAt: _createdAt,
+            lastMessageContent: preview,
+            lastMessageTimestamp: _createdAt,
+            lastMessageSenderPubkey: _visibleMember,
+            ownerPubkey: _owner,
+          );
+          expect(
+            (await repository.getConversation(roomId))?.lastMessageIsVideoShare,
+            isFalse,
+          );
+        },
+      );
+    }
 
     for (final higherIdFirst in [true, false]) {
       for (final firstIsShare in [true, false]) {

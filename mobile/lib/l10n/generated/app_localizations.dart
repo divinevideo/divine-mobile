@@ -11243,6 +11243,30 @@ abstract class AppLocalizations {
   /// **'Shared a video'**
   String get inboxSharedVideoPreview;
 
+  /// Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a file'**
+  String get inboxFilePreviewFile;
+
+  /// Inbox row summary when the latest message in a conversation is a photo sent as an encrypted file. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a photo'**
+  String get inboxFilePreviewPhoto;
+
+  /// Inbox row summary when the latest message in a conversation is a video sent privately as an encrypted file. Not inboxSharedVideoPreview, which is a link to a published video. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a video'**
+  String get inboxFilePreviewVideo;
+
+  /// Inbox row summary when the latest message in a conversation is an audio file, such as a voice message recorded in another app. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent an audio message'**
+  String get inboxFilePreviewAudio;
+
   /// Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine.
   ///
   /// In en, this message translates to:

@@ -6854,6 +6854,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Udostępniono film';
 
   @override
+  String get inboxFilePreviewFile => 'Wysłano plik';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Wysłano zdjęcie';
+
+  @override
+  String get inboxFilePreviewVideo => 'Wysłano film';
+
+  @override
+  String get inboxFilePreviewAudio => 'Wysłano wiadomość audio';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Zaproszenie do współpracy';
 

@@ -615,6 +615,73 @@ void main() {
             );
           });
 
+          group('a file message', () {
+            // A room whose last message is a video sent as a file.
+            DmConversation roomEndingInAVideoFile() => room().copyWith(
+              subject: 'Book club',
+              lastMessageContent: DmFilePreview.video.token,
+              lastMessageSenderPubkey: _testPubkey3,
+            );
+
+            Future<ConversationListBloc> loadedBloc() async {
+              final blocklist = ContentBlocklistRepository();
+              addTearDown(blocklist.dispose);
+              _stubStreams(
+                mockDmRepository,
+                accepted: [roomEndingInAVideoFile()],
+              );
+              final bloc = createBlocWith(blocklist);
+              addTearDown(bloc.close);
+              final loaded = await load(bloc);
+              expect(
+                loaded.visibleConversations.map((c) => c.id),
+                equals([_testConversationId2]),
+              );
+              return bloc;
+            }
+
+            test(
+              'is not matched by the token its preview is stored as',
+              () async {
+                final bloc = await loadedBloc();
+
+                final state = await search(bloc, 'preview');
+
+                expect(state.visibleConversations, isEmpty);
+              },
+            );
+
+            test('is matched by its preview in the app language', () async {
+              final spanish = lookupAppLocalizations(const Locale('es'));
+              final bloc = await loadedBloc();
+              bloc.add(
+                ConversationListPeerLabelsChanged(
+                  DmPeerLabels(
+                    deletedAccount: spanish.profileDeletedAccountName,
+                    moderation: spanish.inboxSupportRowTitle,
+                    formerModeration: spanish.dmFormerModerationAccountName,
+                    retiredConversationClosed:
+                        spanish.dmRetiredThreadClosedTitle,
+                    noteToSelf: spanish.dmNoteToSelfName,
+                    filePreviews: {
+                      DmFilePreview.video: spanish.inboxFilePreviewVideo,
+                    },
+                  ),
+                ),
+              );
+
+              final state = await search(
+                bloc,
+                spanish.inboxFilePreviewVideo.toLowerCase(),
+              );
+
+              expect(
+                state.visibleConversations.map((c) => c.id),
+                equals([_testConversationId2]),
+              );
+            });
+          });
+
           test(
             "does not match search on a blocked member's last message",
             () async {

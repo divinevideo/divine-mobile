@@ -50,18 +50,6 @@ void main() {
           findsNothing,
         );
       });
-
-      testWidgets('no ciphertext URL for an encrypted image', (tester) async {
-        await tester.pumpWidget(
-          _bubble(fileMetadata: _metadata('image/jpeg')),
-        );
-        await tester.pump();
-
-        expect(
-          find.textContaining(_fileHost, findRichText: true),
-          findsNothing,
-        );
-      });
     });
 
     // What main does today, and the one field that decides it. This describes

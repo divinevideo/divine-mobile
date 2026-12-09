@@ -2202,6 +2202,10 @@
   "inboxCollabInviteCardTitle": "Invitație de colaborare",
   "inboxCollabInviteIgnoredStatus": "Ignorată",
   "inboxSharedVideoPreview": "A distribuit un videoclip",
+  "inboxFilePreviewFile": "A trimis un fișier",
+  "inboxFilePreviewPhoto": "A trimis o fotografie",
+  "inboxFilePreviewVideo": "A trimis un videoclip",
+  "inboxFilePreviewAudio": "A trimis un mesaj audio",
   "inboxConversationCollabInvitePreview": "Invitație de colaborare",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

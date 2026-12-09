@@ -6282,6 +6282,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxSharedVideoPreview => '分享了一个视频';
 
   @override
+  String get inboxFilePreviewFile => '发送了一个文件';
+
+  @override
+  String get inboxFilePreviewPhoto => '发送了一张照片';
+
+  @override
+  String get inboxFilePreviewVideo => '发送了一个视频';
+
+  @override
+  String get inboxFilePreviewAudio => '发送了一条音频消息';
+
+  @override
   String get inboxConversationCollabInvitePreview => '合作邀请';
 
   @override

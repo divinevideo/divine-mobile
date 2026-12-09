@@ -119,6 +119,7 @@ class DmPeerLabels extends Equatable {
     required this.formerModeration,
     required this.retiredConversationClosed,
     required this.noteToSelf,
+    this.filePreviews = const {},
   });
 
   /// Shown instead of the name of an account that published a NIP-62 vanish.
@@ -137,6 +138,10 @@ class DmPeerLabels extends Equatable {
   /// Shown instead of the viewer's own name for their note to self.
   final String noteToSelf;
 
+  /// Shown as the preview of a conversation whose latest message is a file,
+  /// by the kind of file. Empty until the inbox supplies them.
+  final Map<DmFilePreview, String> filePreviews;
+
   @override
   List<Object?> get props => [
     deletedAccount,
@@ -144,6 +149,7 @@ class DmPeerLabels extends Equatable {
     formerModeration,
     retiredConversationClosed,
     noteToSelf,
+    filePreviews,
   ];
 }
 

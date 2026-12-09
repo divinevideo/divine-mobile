@@ -2206,6 +2206,10 @@
   "inboxCollabInviteCardTitle": "Invitación a colaborar",
   "inboxCollabInviteIgnoredStatus": "Ignorada",
   "inboxSharedVideoPreview": "Compartió un video",
+  "inboxFilePreviewFile": "Envió un archivo",
+  "inboxFilePreviewPhoto": "Envió una foto",
+  "inboxFilePreviewVideo": "Envió un video",
+  "inboxFilePreviewAudio": "Envió un mensaje de audio",
   "inboxConversationCollabInvitePreview": "Invitación a colaborar",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

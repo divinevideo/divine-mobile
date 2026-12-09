@@ -2192,6 +2192,10 @@
   "inboxCollabInviteCardTitle": "コラボ招待",
   "inboxCollabInviteIgnoredStatus": "無視済み",
   "inboxSharedVideoPreview": "動画をシェアしました",
+  "inboxFilePreviewFile": "ファイルを送信しました",
+  "inboxFilePreviewPhoto": "写真を送信しました",
+  "inboxFilePreviewVideo": "動画を送信しました",
+  "inboxFilePreviewAudio": "音声メッセージを送信しました",
   "inboxConversationCollabInvitePreview": "コラボ招待",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list."

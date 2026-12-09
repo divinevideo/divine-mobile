@@ -3062,6 +3062,10 @@
     "description": "Shown on the inviter's own outgoing collaborator invite card in their DM with the collaborator. Replaces Accept/Ignore which are recipient-only actions."
   },
   "inboxSharedVideoPreview": "Berkongsi video",
+  "inboxFilePreviewFile": "Menghantar fail",
+  "inboxFilePreviewPhoto": "Menghantar foto",
+  "inboxFilePreviewVideo": "Menghantar video",
+  "inboxFilePreviewAudio": "Menghantar mesej audio",
   "inboxConversationCollabInvitePreview": "Jemputan kolaborator",
   "@inboxConversationCollabInvitePreview": {
     "description": "Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine."
