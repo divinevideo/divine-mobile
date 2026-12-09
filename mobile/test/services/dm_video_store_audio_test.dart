@@ -30,6 +30,23 @@ DmMessage _voiceMessage() => DmMessage(
   ),
 );
 
+/// Notes the part file of every write a store starts, and says so first.
+final class _WriteLog extends IOOverrides {
+  _WriteLog({this.onWrite});
+
+  final void Function()? onWrite;
+  final started = <String>[];
+
+  @override
+  File createFile(String path) {
+    if (path.endsWith('.part')) {
+      started.add(path);
+      onWrite?.call();
+    }
+    return super.createFile(path);
+  }
+}
+
 void main() {
   group(DmVideoStore, () {
     late Directory root;
@@ -37,6 +54,7 @@ void main() {
     late int fetches;
     late Future<DmPlayableAudio> Function(DmMessage message) fetch;
     late bool gone;
+    late Future<void> Function()? beforeGoneLookup;
 
     setUp(() {
       root = Directory.systemTemp.createTempSync('dm_video_store_audio_');
@@ -44,13 +62,17 @@ void main() {
       fetches = 0;
       fetch = (_) async => (bytes: _audio, fileExtension: 'm4a');
       gone = false;
+      beforeGoneLookup = null;
     });
 
     tearDown(() {
       if (root.existsSync()) root.deleteSync(recursive: true);
     });
 
-    DmVideoStore createStore({bool fetchesAudio = true}) {
+    DmVideoStore createStore({
+      bool fetchesAudio = true,
+      int maxBytes = DmVideoStore.defaultMaxBytes,
+    }) {
       // Bound to this test's folder: a store an earlier test left behind can
       // still prune, and must not reach this test's files.
       final storeRoot = root;
@@ -71,7 +93,11 @@ void main() {
             : null,
         rootDirectory: () async => storeRoot,
         now: () => now,
-        isMessageGone: (_) async => gone,
+        maxBytes: maxBytes,
+        isMessageGone: (_) async {
+          await beforeGoneLookup?.call();
+          return gone;
+        },
       );
     }
 
@@ -139,19 +165,42 @@ void main() {
       });
 
       test(
-        'keeps nothing of a message that went while its audio was fetched',
+        'writes nothing of a message that went while its audio was fetched',
         () async {
           fetch = (_) async {
             gone = true;
             return (bytes: _audio, fileExtension: 'm4a');
           };
+          final writes = _WriteLog();
 
-          await expectLater(
-            createStore().audioFor(_voiceMessage()),
-            throwsA(isA<DmVideoGoneException>()),
+          await IOOverrides.runWithIOOverrides(
+            () => expectLater(
+              createStore().audioFor(_voiceMessage()),
+              throwsA(isA<DmVideoGoneException>()),
+            ),
+            writes,
           );
 
           expect(fetches, equals(1));
+          expect(writes.started, isEmpty);
+          expect(keptFiles(), isEmpty);
+        },
+      );
+
+      test(
+        'hands out nothing of a message that went while its audio was stored',
+        () async {
+          final writes = _WriteLog(onWrite: () => gone = true);
+
+          await IOOverrides.runWithIOOverrides(
+            () => expectLater(
+              createStore().audioFor(_voiceMessage()),
+              throwsA(isA<DmVideoGoneException>()),
+            ),
+            writes,
+          );
+
+          expect(writes.started, isNotEmpty);
           expect(keptFiles(), isEmpty);
         },
       );
@@ -241,6 +290,44 @@ void main() {
           expect(keptFiles(), isEmpty);
         },
       );
+
+      test('leaves new audio alone when it runs while that is handed out, '
+          'however full the folder', () async {
+        final store = createStore(maxBytes: 1);
+        var lookups = 0;
+        // The third lookup is the last thing before the audio is handed out.
+        beforeGoneLookup = () async {
+          if (++lookups == 3) await store.prune();
+        };
+
+        final audio = await store.audioFor(_voiceMessage());
+
+        expect(lookups, greaterThanOrEqualTo(3));
+        expect(audio.existsSync(), isTrue);
+      });
+
+      test('leaves kept audio alone when it runs while that is handed out, '
+          'however full the folder', () async {
+        final store = createStore();
+        final message = _voiceMessage();
+        final kept = await store.audioFor(message);
+        kept.setLastModifiedSync(now);
+        store.releaseAudio(kept);
+        // The prune that keeping it started is over before lookups count.
+        await store.prune();
+        final full = createStore(maxBytes: 1);
+        var lookups = 0;
+        // A kept copy is looked up twice: the second is the last thing
+        // before it is handed out.
+        beforeGoneLookup = () async {
+          if (++lookups == 2) await full.prune();
+        };
+
+        final audio = await full.audioFor(message);
+
+        expect(fetches, equals(1));
+        expect(audio.existsSync(), isTrue);
+      });
     });
 
     group('account folders', () {
