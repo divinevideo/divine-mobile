@@ -21,3 +21,18 @@ ff "${tone[@]}" -ac 1 -c:a libmp3lame -b:a 32k "${exact[@]}" voice.mp3
 ff "${tone[@]}" -f lavfi -i "color=c=black:s=64x64:d=0.5:r=10" -shortest \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 32k "${exact[@]}" \
   -flags:v +bitexact video.mp4
+
+# For repacking Opus into a Core Audio file, which is what an iPhone plays:
+# the packets of voice.ogg again in WebM, with its lengths written and, as a
+# recorder in a browser writes it, without; 60 ms stereo packets; and packets
+# of two lengths in one file.
+ff -i voice.ogg -c:a copy "${exact[@]}" voice_copy.webm
+ff -i voice.ogg -c:a copy "${exact[@]}" -f webm -live 1 voice_live.webm
+ff "${tone[@]}" -ac 2 -c:a libopus -frame_duration 60 -b:a 24k "${exact[@]}" \
+  voice_60ms_stereo.ogg
+parts="$(mktemp -d)"
+ff "${tone[@]}" -ac 1 -c:a libopus -frame_duration 10 -b:a 16k "${exact[@]}" \
+  "$parts/ten.ogg"
+printf "file '%s'\nfile '%s'\n" "$parts/ten.ogg" "$PWD/voice.ogg" > "$parts/list"
+ff -f concat -safe 0 -i "$parts/list" -c:a copy "${exact[@]}" voice_mixed.ogg
+rm -r "$parts"
