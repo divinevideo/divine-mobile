@@ -99,6 +99,7 @@ void main() {
   const fourthKey =
       '2f8bde4d1a07209355b4a7250a5c5128e88b84bddc619ab7cba8d569b240efe4';
   const creatorKeys = [firstKey, secondKey, thirdKey, fourthKey];
+  final l10n = lookupAppLocalizations(const Locale('en'));
   const previewId =
       'fff97bd5755eeea420453a14355235d382f6472f8568a18b2f057a1460297556';
   late FindPeopleRepository repository;
@@ -432,7 +433,7 @@ void main() {
           if (preference == ContentFilterPreference.warn) {
             final reveal = find.descendant(
               of: card,
-              matching: find.text('View Anyway'),
+              matching: find.text(l10n.contentWarningViewAnyway),
             );
             expect(reveal, findsOneWidget);
             await tester.tap(reveal);
@@ -483,7 +484,7 @@ void main() {
         );
         final reveal = find.descendant(
           of: card,
-          matching: find.text('View Anyway'),
+          matching: find.text(l10n.contentWarningViewAnyway),
         );
         await tester.tap(reveal);
         await tester.pumpAndSettle();
@@ -523,7 +524,7 @@ void main() {
           await tester.pumpAndSettle();
           final reveal = find.descendant(
             of: card,
-            matching: find.text('View Anyway'),
+            matching: find.text(l10n.contentWarningViewAnyway),
           );
           expect(reveal, findsOneWidget);
           await tester.tap(reveal);
@@ -576,7 +577,7 @@ void main() {
         );
         final reveal = find.descendant(
           of: card,
-          matching: find.text('View Anyway'),
+          matching: find.text(l10n.contentWarningViewAnyway),
         );
         await tester.tap(reveal);
         await tester.pumpAndSettle();
@@ -610,7 +611,10 @@ void main() {
           matching: find.byType(PassiveAuthThumbnailImage),
         );
         await tester.tap(
-          find.descendant(of: card, matching: find.text('View Anyway')),
+          find.descendant(
+            of: card,
+            matching: find.text(l10n.contentWarningViewAnyway),
+          ),
         );
         await tester.pumpAndSettle();
         expect(image, findsOneWidget);
@@ -658,10 +662,13 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(find.text('Sensitive Content'), findsOneWidget);
+          expect(
+            find.text(l10n.contentWarningSensitiveContent),
+            findsOneWidget,
+          );
           expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
           expect(find.byType(BlurhashDisplay), findsNothing);
-          expect(find.text('View Anyway'), findsOneWidget);
+          expect(find.text(l10n.contentWarningViewAnyway), findsOneWidget);
 
           await tester.sendKeyEvent(LogicalKeyboardKey.tab);
           await tester.pumpAndSettle();
@@ -692,7 +699,7 @@ void main() {
             await tester.pumpWidget(subject(dark: dark, scale: 2));
             await tester.pumpAndSettle();
             expect(find.byType(PassiveAuthThumbnailImage), findsNothing);
-            expect(find.text('View Anyway'), findsWidgets);
+            expect(find.text(l10n.contentWarningViewAnyway), findsWidgets);
             expect(tester.takeException(), isNull);
           } finally {
             await cleanup(tester);
