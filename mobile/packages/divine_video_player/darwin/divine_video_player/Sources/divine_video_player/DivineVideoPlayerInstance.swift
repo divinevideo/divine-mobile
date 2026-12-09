@@ -1948,7 +1948,10 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // beginning is the only safe resume position.
         let playerTime = player.currentTime()
         let resumeTime = playerTime.isNumeric ? playerTime : .zero
-        resumesAfterLoopingRebuild = player.rate > 0
+        resumesAfterLoopingRebuild = resumesAfterLoopingRebuild || player.rate > 0
+        // A replacement inherits the queue's rate and can finish before the
+        // restoration seek is even sent if preparing its outputs holds main.
+        player.pause()
         currentStatus = "ready"
         configureQueue(with: item)
         player.seek(to: resumeTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
@@ -2616,7 +2619,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // (#9342).
         textureOutput?.suspendFrameDelivery()
         clipAudioSyncClock.stop()
-        wasPlayingBeforePause = player?.rate ?? 0 > 0
+        wasPlayingBeforePause = resumesAfterLoopingRebuild || (player?.rate ?? 0 > 0)
         // A looping rebuild still seeking hands its resume to the foreground,
         // which [wasPlayingBeforePause] already carries.
         resumesAfterLoopingRebuild = false
