@@ -1607,10 +1607,29 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       );
       return;
     }
-    // The target's restore overwrites or clears the shared slots, so a
-    // session another account left there has to reach its archive first.
-    await _returnForeignOAuthSession(pubkeyHex, () {});
-    await _signerStore.archive(pubkeyHex, throwOnFailure: true);
+    final generation = _activation.generation;
+    void ensureCurrent() {
+      if (_activation.disposed ||
+          _activation.generation != generation ||
+          _activation.frameIsCurrent?.call() == false ||
+          currentPublicKeyHex != pubkeyHex) {
+        throw const AccountActivationRetiredException();
+      }
+    }
+
+    // Archive and foreign-session recovery are one native transaction. A
+    // refresh already in flight finishes first, including its rotated token.
+    await _signerStore.runCredentialTransaction(() async {
+      ensureCurrent();
+      await _returnForeignOAuthSession(pubkeyHex, ensureCurrent);
+      ensureCurrent();
+      await _signerStore.archive(
+        pubkeyHex,
+        throwOnFailure: true,
+        ensureCurrent: ensureCurrent,
+      );
+      ensureCurrent();
+    });
   }
 
   /// Restores the currently signed-in account's archived signer keys back into

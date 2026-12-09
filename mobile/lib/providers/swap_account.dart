@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
@@ -342,258 +343,267 @@ Future<void> swapAccount({
       }
     }
 
-    ensureOutgoingCurrent();
-    currentAuthService.bindAccountActivationHost(
-      () => outgoingCommit.isCurrent,
+    final refreshPause = await SecureKeycastStorage.pauseRefreshFor(
+      currentAuthService.currentPublicKeyHex ?? account.pubkeyHex,
     );
-    final rollbackAuthority = currentAuthService
-        .captureAccountRollbackAuthority(
-          hostIsCurrent: () => outgoingCommit.isCurrent,
-        );
-    await currentAuthService.archiveCurrentSignerInfo();
-    ensureOutgoingCurrent();
-    rollbackAuthority.ensureCurrent();
-    final sessionSnapshot = AccountSessionSnapshot.capture(
-      deviceScope.sharedPreferences,
-    );
-    final outgoingPushCoordinator =
-        current != null && current.exists(pushNotificationSyncProvider)
-        ? current.read(pushNotificationSyncProvider)
-        : null;
-    final currentLocation = accountSwitchInitialLocation(
-      currentLocation: _currentRouterLocation(controller),
-      currentPubkeyHex: current?.read(authServiceProvider).currentPublicKeyHex,
-      targetPubkeyHex: account.pubkeyHex,
-    );
-    final container = buildAccountContainer(
-      deviceScope,
-      accountOverrides: [
-        if (currentLocation != null)
-          routerInitialLocationProvider.overrideWithValue(currentLocation),
-      ],
-    );
-    // A swapped-in container skips the startup coordinator, so its
-    // EnvironmentService still reports production. Initializing it applies the
-    // build-time default or a saved override, which can rebuild
-    // authServiceProvider; do it before the switch captures that service, or
-    // the captured one is disposed mid-switch (#11046).
     try {
-      await container
-          .read(environmentServiceProvider)
-          .initialize(
-            sharedPreferences: container.read(sharedPreferencesProvider),
+      ensureOutgoingCurrent();
+      currentAuthService.bindAccountActivationHost(
+        () => outgoingCommit.isCurrent,
+      );
+      final rollbackAuthority = currentAuthService
+          .captureAccountRollbackAuthority(
+            hostIsCurrent: () => outgoingCommit.isCurrent,
           );
-    } catch (_) {
-      container.dispose();
-      rethrow;
-    }
-    final keyStorage = container.read(secureKeyStorageProvider);
-    SecureKeyContainer? previousPrimary;
-    var outgoingDmIngestQuiesced = false;
-    var outgoingVideoSendsQuiesced = false;
-    var targetSubmitted = false;
-    final incomingAuth = container.read(authServiceProvider);
-    CuratedListService? suspendedOutgoingLists;
-    BookmarksRepository? suspendedOutgoingBookmarks;
-    SeenVideosService? suspendedOutgoingSeenVideos;
-    ModerationLabelService? suspendedOutgoingLabels;
-    ContentReportingService? suspendedOutgoingReports;
-    ContentDeletionService? suspendedOutgoingDeletions;
-    AccountPreferenceStore? suspendedOutgoingPreferences;
-    try {
-      // Capture only while the original identity and rendered host still own
-      // the device. A generated or imported account owns the primary slot, so
-      // a foreign key there means storage diverged. Every other account leaves
-      // the slot alone: another account's key there is expected, and the
-      // rollback puts it back as it was.
-      previousPrimary = await keyStorage.getKeyContainer();
+      await currentAuthService.archiveCurrentSignerInfo();
       ensureOutgoingCurrent();
       rollbackAuthority.ensureCurrent();
-      if (previousPrimary != null &&
-          rollbackAuthority.ownsPrimaryKeySlot &&
-          previousPrimary.publicKeyHex != rollbackAuthority.ownerPubkey) {
-        throw const AccountStorageException(
-          'Outgoing primary identity does not match its owner',
-        );
-      }
-      rollbackAuthority.retireForSwitch();
-      await incomingAuth.prepareAccountSwitchActivation(
+      final sessionSnapshot = AccountSessionSnapshot.capture(
         deviceScope.sharedPreferences,
-        ownerPubkey: account.pubkeyHex,
-        outgoingHostIsCurrent: () => outgoingCommit.isCurrent,
       );
-      ensureOutgoingCurrent();
-      // Before sign-in, because sign-in is what runs the identity-change
-      // cleanup that wipes the shared DM tables. See #7318.
-      if (current != null && current.exists(videoDmOutboxProvider)) {
-        outgoingVideoSendsQuiesced = true;
-        // The outgoing auth object still owns its old pubkey until container
-        // disposal. Cancel uploads and discard its queue before shared DM
-        // cleanup; an irreversible publication must finish writing first.
-        await current.read(videoDmOutboxProvider).quiesce();
-        ensureOutgoingCurrent();
-      }
-      outgoingDmIngestQuiesced = await _quiesceOutgoingDmIngest(current);
-      ensureOutgoingCurrent();
-      await _pruneOutgoingDmVideos(current);
-      ensureOutgoingCurrent();
-      suspendedOutgoingLists = _suspendOutgoingCuratedLists(current);
-      suspendedOutgoingBookmarks = _suspendOutgoingBookmarks(current);
-      suspendedOutgoingSeenVideos = _suspendOutgoingSeenVideos(current);
-      suspendedOutgoingLabels = _suspendOutgoingModerationLabels(current);
-      suspendedOutgoingReports = _suspendOutgoingReports(current);
-      suspendedOutgoingDeletions = _suspendOutgoingDeletions(current);
-      suspendedOutgoingPreferences = _outgoingPreferenceStore(current);
-      await suspendedOutgoingPreferences?.suspendProjection();
-      ensureOutgoingCurrent();
-      await CuratedListSessionCoordinator.forPreferences(
-        deviceScope.sharedPreferences,
-      ).retireAndDrain();
-      ensureOutgoingCurrent();
-      await signIn(container, account);
-      ensureOutgoingCurrent();
-      final commitFuture = controller.swapToAndCommit(
-        container,
-        beforePreviousContainerDispose: outgoingPushCoordinator == null
-            ? null
-            : () async {
-                // The incoming account is live before cleanup starts. The
-                // backend only removes a token when the signed pubkey still
-                // owns it, so a late outgoing 3080 cannot unregister the
-                // incoming 3079. Keep using the captured outgoing coordinator:
-                // after disposal, the replacement container has no access to
-                // the signer that must authorize this cleanup.
-                try {
-                  await outgoingPushCoordinator
-                      .deregisterLastReadyPubkeyAfterAccountSwitch()
-                      .timeout(_accountSwitchPushCleanupTimeout);
-                } catch (error) {
-                  // The target account is already live. Push cleanup is
-                  // best-effort and must not turn a committed switch into a
-                  // rollback attempt.
-                  Log.warning(
-                    'Outgoing account push deregistration failed: $error',
-                    name: 'swapAccount',
-                  );
-                }
-              },
+      final outgoingPushCoordinator =
+          current != null && current.exists(pushNotificationSyncProvider)
+          ? current.read(pushNotificationSyncProvider)
+          : null;
+      final currentLocation = accountSwitchInitialLocation(
+        currentLocation: _currentRouterLocation(controller),
+        currentPubkeyHex: current
+            ?.read(authServiceProvider)
+            .currentPublicKeyHex,
+        targetPubkeyHex: account.pubkeyHex,
       );
-      targetSubmitted = true;
-      final incomingCommit = await commitFuture;
-      await incomingAuth.commitAccountSwitchActivation(
-        hostIsCurrent: () => incomingCommit.isCurrent,
+      final container = buildAccountContainer(
+        deviceScope,
+        accountOverrides: [
+          if (currentLocation != null)
+            routerInitialLocationProvider.overrideWithValue(currentLocation),
+        ],
       );
-      if (!incomingCommit.isCurrent) {
-        throw const AccountActivationRetiredException();
-      }
+      // A swapped-in container skips the startup coordinator, so its
+      // EnvironmentService still reports production. Initializing it applies the
+      // build-time default or a saved override, which can rebuild
+      // authServiceProvider; do it before the switch captures that service, or
+      // the captured one is disposed mid-switch (#11046).
       try {
         await container
-            .read(authServiceProvider)
-            .claimLegacyRowsForCurrentUser();
-      } catch (error) {
-        // The target container is already mounted, so this post-commit
-        // migration cannot be rolled back.
-        Log.warning(
-          'Claiming legacy user data after account swap failed: $error',
-          name: 'swapAccount',
-        );
-      }
-    } catch (_) {
-      final failedTicket = incomingAuth.retireAccountSwitchActivation();
-      // A completed frame cannot be rolled back by an obsolete native result.
-      // Leave its activation fenced for explicit recovery, preserving evidence.
-      if (targetSubmitted || !outgoingCommit.isCurrent) {
-        if (!targetSubmitted) container.dispose();
+            .read(environmentServiceProvider)
+            .initialize(
+              sharedPreferences: container.read(sharedPreferencesProvider),
+            );
+      } catch (_) {
+        container.dispose();
         rethrow;
       }
-      // The outgoing container stays live on a rollback. If this attempt
-      // stopped its live subscription, restore that subscription before the
-      // key restores below, which can throw. History recovery remains
-      // resumable and restarts on the next inbox open. See #7318.
-      if (outgoingDmIngestQuiesced) {
-        await _resumeOutgoingDmIngest(current);
-      }
-      suspendedOutgoingLists?.resume();
-      suspendedOutgoingBookmarks?.resume();
-      suspendedOutgoingSeenVideos?.resume();
-      suspendedOutgoingLabels?.resume();
-      suspendedOutgoingReports?.resume();
-      suspendedOutgoingDeletions?.resume();
-      suspendedOutgoingPreferences?.resumeProjection();
+      final keyStorage = container.read(secureKeyStorageProvider);
+      SecureKeyContainer? previousPrimary;
+      var outgoingDmIngestQuiesced = false;
+      var outgoingVideoSendsQuiesced = false;
+      var targetSubmitted = false;
+      final incomingAuth = container.read(authServiceProvider);
+      CuratedListService? suspendedOutgoingLists;
+      BookmarksRepository? suspendedOutgoingBookmarks;
+      SeenVideosService? suspendedOutgoingSeenVideos;
+      ModerationLabelService? suspendedOutgoingLabels;
+      ContentReportingService? suspendedOutgoingReports;
+      ContentDeletionService? suspendedOutgoingDeletions;
+      AccountPreferenceStore? suspendedOutgoingPreferences;
       try {
-        if (failedTicket == null) {
-          throw const AccountActivationRetiredException();
-        }
-        final coordinator = AccountActivationCoordinator.forPreferences(
-          deviceScope.sharedPreferences,
-        );
-        final rollbackTicket = await rollbackAuthority.beginRollback(
-          deviceScope.sharedPreferences,
-          failedTicket,
-        );
-        void ensureRollbackCurrent() {
-          rollbackAuthority.ensureCurrent();
-          coordinator.ensureCurrent(rollbackTicket);
-        }
-
-        await coordinator.runGuardedStorage(rollbackTicket, () async {
-          await currentAuthService.restoreSignerInfoForCurrentAccount(
-            ensureCurrent: ensureRollbackCurrent,
+        // Capture only while the original identity and rendered host still own
+        // the device. A generated or imported account owns the primary slot, so
+        // a foreign key there means storage diverged. Every other account leaves
+        // the slot alone: another account's key there is expected, and the
+        // rollback puts it back as it was.
+        previousPrimary = await keyStorage.getKeyContainer();
+        ensureOutgoingCurrent();
+        rollbackAuthority.ensureCurrent();
+        if (previousPrimary != null &&
+            rollbackAuthority.ownsPrimaryKeySlot &&
+            previousPrimary.publicKeyHex != rollbackAuthority.ownerPubkey) {
+          throw const AccountStorageException(
+            'Outgoing primary identity does not match its owner',
           );
-          ensureRollbackCurrent();
-          await keyStorage.restorePrimaryKeyContainer(previousPrimary);
-          ensureRollbackCurrent();
-          keyStorage.clearCache();
-          final restoredKeys = await keyStorage.getKeyContainer();
-          ensureRollbackCurrent();
-          if (restoredKeys?.publicKeyHex != previousPrimary?.publicKeyHex) {
-            throw const AccountStorageException(
-              'Outgoing primary identity readback did not match',
-            );
-          }
-          await sessionSnapshot.restore(
-            deviceScope.sharedPreferences,
-            ensureCurrent: ensureRollbackCurrent,
-          );
-          ensureRollbackCurrent();
-        });
-        // Native restoration releases the storage lease before the new
-        // terminal proof enters that same queue. Never nest those leases.
-        await currentAuthService.restoreCurrentAccountActivation(
+        }
+        rollbackAuthority.retireForSwitch();
+        await incomingAuth.prepareAccountSwitchActivation(
           deviceScope.sharedPreferences,
-          hostIsCurrent: () => outgoingCommit.isCurrent,
-          previousTicket: rollbackTicket,
+          ownerPubkey: account.pubkeyHex,
+          outgoingHostIsCurrent: () => outgoingCommit.isCurrent,
         );
         ensureOutgoingCurrent();
-      } catch (rollbackError, rollbackStack) {
-        // Swallowed on purpose: the caller dispatches on the sign-in failure's
-        // type to decide between the re-auth offer and the generic snackbar,
-        // and letting a rollback failure escape here replaces that type.
-        Log.error(
-          'Account swap rollback failed',
-          name: 'swapAccount',
-          error: rollbackError,
-          stackTrace: rollbackStack,
+        // Before sign-in, because sign-in is what runs the identity-change
+        // cleanup that wipes the shared DM tables. See #7318.
+        if (current != null && current.exists(videoDmOutboxProvider)) {
+          outgoingVideoSendsQuiesced = true;
+          // The outgoing auth object still owns its old pubkey until container
+          // disposal. Cancel uploads and discard its queue before shared DM
+          // cleanup; an irreversible publication must finish writing first.
+          await current.read(videoDmOutboxProvider).quiesce();
+          ensureOutgoingCurrent();
+        }
+        outgoingDmIngestQuiesced = await _quiesceOutgoingDmIngest(current);
+        ensureOutgoingCurrent();
+        await _pruneOutgoingDmVideos(current);
+        ensureOutgoingCurrent();
+        suspendedOutgoingLists = _suspendOutgoingCuratedLists(current);
+        suspendedOutgoingBookmarks = _suspendOutgoingBookmarks(current);
+        suspendedOutgoingSeenVideos = _suspendOutgoingSeenVideos(current);
+        suspendedOutgoingLabels = _suspendOutgoingModerationLabels(current);
+        suspendedOutgoingReports = _suspendOutgoingReports(current);
+        suspendedOutgoingDeletions = _suspendOutgoingDeletions(current);
+        suspendedOutgoingPreferences = _outgoingPreferenceStore(current);
+        await suspendedOutgoingPreferences?.suspendProjection();
+        ensureOutgoingCurrent();
+        await CuratedListSessionCoordinator.forPreferences(
+          deviceScope.sharedPreferences,
+        ).retireAndDrain();
+        ensureOutgoingCurrent();
+        await signIn(container, account);
+        ensureOutgoingCurrent();
+        final commitFuture = controller.swapToAndCommit(
+          container,
+          beforePreviousContainerDispose: outgoingPushCoordinator == null
+              ? null
+              : () async {
+                  // The incoming account is live before cleanup starts. The
+                  // backend only removes a token when the signed pubkey still
+                  // owns it, so a late outgoing 3080 cannot unregister the
+                  // incoming 3079. Keep using the captured outgoing coordinator:
+                  // after disposal, the replacement container has no access to
+                  // the signer that must authorize this cleanup.
+                  try {
+                    await outgoingPushCoordinator
+                        .deregisterLastReadyPubkeyAfterAccountSwitch()
+                        .timeout(_accountSwitchPushCleanupTimeout);
+                  } catch (error) {
+                    // The target account is already live. Push cleanup is
+                    // best-effort and must not turn a committed switch into a
+                    // rollback attempt.
+                    Log.warning(
+                      'Outgoing account push deregistration failed: $error',
+                      name: 'swapAccount',
+                    );
+                  }
+                },
         );
-      } finally {
-        if (outgoingVideoSendsQuiesced && current != null) {
-          // A failed switch leaves this container active. Give it a fresh
-          // outbox; cancelled attempts can never rejoin the restored queue.
-          current.invalidate(videoDmOutboxProvider);
+        targetSubmitted = true;
+        final incomingCommit = await commitFuture;
+        await incomingAuth.commitAccountSwitchActivation(
+          hostIsCurrent: () => incomingCommit.isCurrent,
+        );
+        if (!incomingCommit.isCurrent) {
+          throw const AccountActivationRetiredException();
         }
-        // Never re-enable the retired service: old ACKs must remain invalid
-        // even when this failed switch restores the same account.
-        if (current != null && current.exists(curatedListsStateProvider)) {
-          current.invalidate(curatedListsStateProvider);
+        try {
+          await container
+              .read(authServiceProvider)
+              .claimLegacyRowsForCurrentUser();
+        } catch (error) {
+          // The target container is already mounted, so this post-commit
+          // migration cannot be rolled back.
+          Log.warning(
+            'Claiming legacy user data after account swap failed: $error',
+            name: 'swapAccount',
+          );
         }
-        if (!identical(controller.currentContainer, container)) {
-          container.dispose();
+      } catch (_) {
+        final failedTicket = incomingAuth.retireAccountSwitchActivation();
+        // A completed frame cannot be rolled back by an obsolete native result.
+        // Leave its activation fenced for explicit recovery, preserving evidence.
+        if (targetSubmitted || !outgoingCommit.isCurrent) {
+          if (!targetSubmitted) container.dispose();
+          rethrow;
         }
+        // The outgoing container stays live on a rollback. If this attempt
+        // stopped its live subscription, restore that subscription before the
+        // key restores below, which can throw. History recovery remains
+        // resumable and restarts on the next inbox open. See #7318.
+        if (outgoingDmIngestQuiesced) {
+          await _resumeOutgoingDmIngest(current);
+        }
+        suspendedOutgoingLists?.resume();
+        suspendedOutgoingBookmarks?.resume();
+        suspendedOutgoingSeenVideos?.resume();
+        suspendedOutgoingLabels?.resume();
+        suspendedOutgoingReports?.resume();
+        suspendedOutgoingDeletions?.resume();
+        suspendedOutgoingPreferences?.resumeProjection();
+        try {
+          if (failedTicket == null) {
+            throw const AccountActivationRetiredException();
+          }
+          final coordinator = AccountActivationCoordinator.forPreferences(
+            deviceScope.sharedPreferences,
+          );
+          final rollbackTicket = await rollbackAuthority.beginRollback(
+            deviceScope.sharedPreferences,
+            failedTicket,
+          );
+          void ensureRollbackCurrent() {
+            rollbackAuthority.ensureCurrent();
+            coordinator.ensureCurrent(rollbackTicket);
+          }
+
+          await coordinator.runGuardedStorage(rollbackTicket, () async {
+            await currentAuthService.restoreSignerInfoForCurrentAccount(
+              ensureCurrent: ensureRollbackCurrent,
+            );
+            ensureRollbackCurrent();
+            await keyStorage.restorePrimaryKeyContainer(previousPrimary);
+            ensureRollbackCurrent();
+            keyStorage.clearCache();
+            final restoredKeys = await keyStorage.getKeyContainer();
+            ensureRollbackCurrent();
+            if (restoredKeys?.publicKeyHex != previousPrimary?.publicKeyHex) {
+              throw const AccountStorageException(
+                'Outgoing primary identity readback did not match',
+              );
+            }
+            await sessionSnapshot.restore(
+              deviceScope.sharedPreferences,
+              ensureCurrent: ensureRollbackCurrent,
+            );
+            ensureRollbackCurrent();
+          });
+          // Native restoration releases the storage lease before the new
+          // terminal proof enters that same queue. Never nest those leases.
+          await currentAuthService.restoreCurrentAccountActivation(
+            deviceScope.sharedPreferences,
+            hostIsCurrent: () => outgoingCommit.isCurrent,
+            previousTicket: rollbackTicket,
+          );
+          ensureOutgoingCurrent();
+        } catch (rollbackError, rollbackStack) {
+          // Swallowed on purpose: the caller dispatches on the sign-in failure's
+          // type to decide between the re-auth offer and the generic snackbar,
+          // and letting a rollback failure escape here replaces that type.
+          Log.error(
+            'Account swap rollback failed',
+            name: 'swapAccount',
+            error: rollbackError,
+            stackTrace: rollbackStack,
+          );
+        } finally {
+          if (outgoingVideoSendsQuiesced && current != null) {
+            // A failed switch leaves this container active. Give it a fresh
+            // outbox; cancelled attempts can never rejoin the restored queue.
+            current.invalidate(videoDmOutboxProvider);
+          }
+          // Never re-enable the retired service: old ACKs must remain invalid
+          // even when this failed switch restores the same account.
+          if (current != null && current.exists(curatedListsStateProvider)) {
+            current.invalidate(curatedListsStateProvider);
+          }
+          if (!identical(controller.currentContainer, container)) {
+            container.dispose();
+          }
+        }
+        rethrow;
       }
-      rethrow;
+      // getKeyContainer lends its cached object. Auth/storage still own it,
+      // including while outgoing push cleanup or a restored session uses it.
+      // Its owner and secure finalizer perform disposal; this caller must not.
+    } finally {
+      await refreshPause.resume();
     }
-    // getKeyContainer lends its cached object. Auth/storage still own it,
-    // including while outgoing push cleanup or a restored session uses it.
-    // Its owner and secure finalizer perform disposal; this caller must not.
   });
 }

@@ -33,3 +33,32 @@ class MemoryKeycastStorage implements KeycastStorage {
     _data.remove(key);
   }
 }
+
+/// Optional compound-credential coordination for a shared device backend.
+/// Custom and in-memory adapters retain their existing storage contract.
+abstract interface class TransactionalKeycastStorage implements KeycastStorage {
+  Future<T> runCredentialTransaction<T>(Future<T> Function() operation);
+
+  Future<T> runRefreshCredentialTransaction<T>(
+    String? ownerPubkey,
+    Future<T> Function() operation,
+  );
+}
+
+/// Uses the backend's transaction when it supplies one.
+Future<T> runKeycastCredentialTransaction<T>(
+  KeycastStorage storage,
+  Future<T> Function() operation,
+) => storage is TransactionalKeycastStorage
+    ? storage.runCredentialTransaction(operation)
+    : operation();
+
+/// Refresh admission can be paused while an outgoing account is archived and
+/// the incoming account is activated, without holding the native storage lock.
+Future<T> runKeycastRefreshTransaction<T>(
+  KeycastStorage storage,
+  String? ownerPubkey,
+  Future<T> Function() operation,
+) => storage is TransactionalKeycastStorage
+    ? storage.runRefreshCredentialTransaction(ownerPubkey, operation)
+    : operation();
