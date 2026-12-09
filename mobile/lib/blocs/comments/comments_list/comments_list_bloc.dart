@@ -61,6 +61,14 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
     on<CommentsLoadMoreRequested>(_onLoadMoreRequested);
     on<CommentsSortModeChanged>(_onSortModeChanged);
     on<CommentsTopOrderFrozen>(_onTopOrderFrozen);
+    on<CommentsRowsDisplayed>((event, emit) {
+      if (state.status != CommentsStatus.success ||
+          state.hasDisplayedComments ||
+          state.shownCommentsById.isEmpty) {
+        return;
+      }
+      emit(state.copyWith(hasDisplayedComments: true));
+    });
     on<NewCommentsBatchReceived>(_onNewCommentsBatchReceived);
     on<CommentsInitialBackfillCompleted>(_onInitialBackfillCompleted);
     on<NewCommentsAcknowledged>(_onNewCommentsAcknowledged);
@@ -157,6 +165,7 @@ class CommentsListBloc extends Bloc<CommentsListEvent, CommentsListState> {
         status: CommentsStatus.loading,
         newCommentIds: const {},
         isBackfillComplete: false,
+        hasDisplayedComments: false,
       ),
     );
 

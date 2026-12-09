@@ -645,7 +645,11 @@ class OutboxBridges extends StatelessWidget {
               if (coordinate != null && coordinate.isNotEmpty) {
                 addressableIds[id] = coordinate;
               }
-              if (comment?.upvotes != null && comment?.downvotes != null) {
+              // REST counts by event id only; an edited reply also needs
+              // votes on its earlier revisions, reached by coordinate.
+              if ((coordinate == null || coordinate.isEmpty) &&
+                  comment?.upvotes != null &&
+                  comment?.downvotes != null) {
                 initialUpvotes[id] = comment!.upvotes!;
                 initialDownvotes[id] = comment.downvotes!;
               }

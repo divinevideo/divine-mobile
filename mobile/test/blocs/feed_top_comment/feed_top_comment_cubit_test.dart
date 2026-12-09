@@ -135,6 +135,28 @@ void main() {
     );
 
     group('load', () {
+      test('coordinate comments ignore event-only REST totals', () async {
+        const coordinate = '34236:$_alice:edited-reply';
+        stubComments([
+          _comment(_alice, addressableId: coordinate).copyWith(
+            upvotes: 0,
+            downvotes: 0,
+          ),
+          _comment(_bob, author: _bob).copyWith(upvotes: 2, downvotes: 0),
+        ]);
+        stubUpvotes({_alice: 10});
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+        expect(cubit.state.topComment?.id, _alice);
+        verify(
+          () => likesRepository.getVoteCounts(
+            [_alice],
+            addressableIds: {_alice: coordinate},
+          ),
+        ).called(1);
+      });
+
       group('creator moderation', () {
         const root = '34236:$_creator:root';
 

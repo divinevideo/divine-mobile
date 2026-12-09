@@ -85,6 +85,7 @@ final class CommentsListState extends Equatable {
     this.moderation = CommentModeration.empty,
     this.showHiddenComments = false,
     this.topOrder,
+    this.hasDisplayedComments = false,
   });
 
   /// The current status of the list.
@@ -195,14 +196,20 @@ final class CommentsListState extends Equatable {
   /// Top rank again.
   final List<String>? topOrder;
 
+  /// Rows have been exposed during this load. Later backfill, sort or filter
+  /// changes must not hide them behind the initial vote-ranking loader.
+  /// This does not freeze Top; its first settled totals still place the rows.
+  final bool hasDisplayedComments;
+
   /// Whether Top holds the list back until the vote totals it ranks by have
   /// loaded, so the comments do not jump into place when they land.
   ///
-  /// Only until Top first holds its order, never while the list has a
-  /// comment to bring into view, and never when there is at most one visible
-  /// comment (whose display order cannot change regardless of votes).
+  /// Only before rows are exposed or Top first holds its order, never while
+  /// the list has a comment to bring into view, and never with at most one
+  /// visible comment (whose order cannot change regardless of votes).
   bool awaitsTopRanking({required bool isLoadingVoteTotals}) =>
       isLoadingVoteTotals &&
+      !hasDisplayedComments &&
       sortMode == CommentsSortMode.topEngagement &&
       topOrder == null &&
       scrollToCommentId == null &&
@@ -363,6 +370,7 @@ final class CommentsListState extends Equatable {
     Set<String>? viewerBlockedAuthors,
     bool? showHiddenComments,
     List<String>? topOrder,
+    bool? hasDisplayedComments,
     bool clearError = false,
     bool clearScrollTo = false,
     bool clearPendingFocus = false,
@@ -397,6 +405,7 @@ final class CommentsListState extends Equatable {
       moderation: moderation ?? this.moderation,
       showHiddenComments: showHiddenComments ?? this.showHiddenComments,
       topOrder: clearTopOrder ? null : (topOrder ?? this.topOrder),
+      hasDisplayedComments: hasDisplayedComments ?? this.hasDisplayedComments,
     );
   }
 
@@ -423,5 +432,6 @@ final class CommentsListState extends Equatable {
     moderation,
     showHiddenComments,
     topOrder,
+    hasDisplayedComments,
   ];
 }

@@ -230,7 +230,11 @@ class FeedTopCommentCubit extends Cubit<FeedTopCommentState>
     final downvotes = <String, int>{};
     final missing = <Comment>[];
     for (final comment in comments) {
-      if (comment.upvotes != null && comment.downvotes != null) {
+      // An edited reply's votes include its stable coordinate, which the
+      // event-only REST aggregate does not count.
+      if ((comment.addressableId?.isEmpty ?? true) &&
+          comment.upvotes != null &&
+          comment.downvotes != null) {
         upvotes[comment.id] = comment.upvotes!;
         downvotes[comment.id] = comment.downvotes!;
       } else {

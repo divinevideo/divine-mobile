@@ -216,6 +216,12 @@ class _CommentsListState extends State<CommentsList> {
                   );
                 }
 
+                if (!state.hasDisplayedComments) {
+                  context.read<CommentsListBloc>().add(
+                    const CommentsRowsDisplayed(),
+                  );
+                }
+
                 // While the viewer chose to see what the owner hid, say so
                 // once above the list.
                 final showNotice =

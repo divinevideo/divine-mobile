@@ -258,6 +258,86 @@ void main() {
       ),
     );
 
+    testWidgets('stream backfill keeps a painted single comment visible', (
+      tester,
+    ) async {
+      final [newer, older] = comments(2);
+      final pending =
+          Completer<({Map<String, int> upvotes, Map<String, int> downvotes})>();
+      final live = StreamController<Comment>();
+      when(
+        () => commentsRepository.watchComments(
+          rootEventId: any(named: 'rootEventId'),
+          rootEventKind: any(named: 'rootEventKind'),
+          rootAddressableId: any(named: 'rootAddressableId'),
+          includeVideoReplies: any(named: 'includeVideoReplies'),
+          onEose: any(named: 'onEose'),
+        ),
+      ).thenAnswer((_) => live.stream);
+      when(
+        () => likes.getVoteCounts(
+          any(),
+          addressableIds: any(named: 'addressableIds'),
+        ),
+      ).thenAnswer((_) => pending.future);
+      addTearDown(() {
+        if (!pending.isCompleted) {
+          pending.complete((
+            upvotes: <String, int>{},
+            downvotes: <String, int>{},
+          ));
+        }
+        if (!live.isClosed) unawaited(live.close());
+      });
+      await pumpSheet(tester, [older], readsSettle: false);
+      expect(order(tester), [older.id]);
+
+      // Closing the real stream flushes its backfill batch without a timer.
+      live.add(newer);
+      unawaited(live.close());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump();
+      }
+      expect(listBloc.state.commentsById.keys, contains(newer.id));
+      expect(reactions.state.isLoadingFirstVoteTotals, isTrue);
+      expect(find.byType(CommentsSkeletonLoader), findsNothing);
+      expect(order(tester), contains(older.id));
+
+      pending.complete((
+        upvotes: {older.id: 10, newer.id: 0},
+        downvotes: {older.id: 0, newer.id: 0},
+      ));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+      expect(order(tester), [older.id, newer.id]);
+      expect(listBloc.state.topOrder, [older.id, newer.id]);
+    });
+
+    testWidgets('coordinate comments use relay totals instead of REST seeds', (
+      tester,
+    ) async {
+      final [newer, older] = comments(2);
+      const coordinate = '34236:$_videoAuthor:edited-reply';
+      final reply = older.copyWith(
+        addressableId: coordinate,
+        upvotes: 0,
+        downvotes: 0,
+      );
+      stubCounts({older.id: 10});
+      await pumpSheet(tester, [
+        newer.copyWith(upvotes: 2, downvotes: 0),
+        reply,
+      ]);
+      expect(order(tester), [older.id, newer.id]);
+      verify(
+        () => likes.getVoteCounts(
+          [older.id],
+          addressableIds: {older.id: coordinate},
+        ),
+      ).called(1);
+    });
+
     testWidgets('an upvote leaves the voted row in place', (tester) async {
       final [newer, older] = comments(2);
       stubCounts({});

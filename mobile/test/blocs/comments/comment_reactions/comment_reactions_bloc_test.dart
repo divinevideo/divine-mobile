@@ -96,6 +96,54 @@ void main() {
 
     group('CommentVoteCountsFetchRequested', () {
       test(
+        'a REST seed cannot undo a vote while its publish is pending',
+        () async {
+          final id = validId('c1');
+          final publish = Completer<String>();
+          final served = [3, 3, 4];
+          var reads = 0;
+          when(() => mockLikesRepository.getVoteCounts([id])).thenAnswer(
+            (_) async => (upvotes: {id: served[reads++]}, downvotes: {id: 0}),
+          );
+          when(
+            () => mockLikesRepository.likeEvent(
+              eventId: any(named: 'eventId'),
+              authorPubkey: any(named: 'authorPubkey'),
+              targetKind: any(named: 'targetKind'),
+            ),
+          ).thenAnswer((_) => publish.future);
+          final bloc = createBloc();
+          addTearDown(() {
+            if (!publish.isCompleted) publish.complete(validId('vote'));
+            return bloc.close();
+          });
+          bloc.add(CommentVoteCountsFetchRequested([id]));
+          await pumpEventQueue();
+          bloc.add(
+            CommentVoteToggled(
+              commentId: id,
+              authorPubkey: validId('author1'),
+              vote: Vote.up,
+            ),
+          );
+          await pumpEventQueue();
+          expect(bloc.state.commentUpvoteCounts[id], 4);
+          bloc.add(
+            CommentVoteCountsFetchRequested(
+              [id],
+              initialUpvoteCounts: {id: 3},
+              initialDownvoteCounts: {id: 0},
+            ),
+          );
+          await pumpEventQueue();
+          expect(bloc.state.commentUpvoteCounts[id], 4);
+          publish.complete(validId('vote'));
+          await pumpEventQueue();
+          expect(bloc.state.commentUpvoteCounts[id], 4);
+        },
+      );
+
+      test(
         'seeds REST vote counts immediately and skips relay getVoteCounts',
         () async {
           final c1 = validId('c1');
