@@ -1,8 +1,8 @@
-// ABOUTME: Reproduction for #11816 at the repository layer: what Divine keeps
-// ABOUTME: of an encrypted file message (kind 15) tagged the way 0xchat,
-// ABOUTME: Flotilla and nospeak tag theirs.
+// ABOUTME: What Divine keeps of an encrypted file message (kind 15) tagged
+// ABOUTME: the way 0xchat, Flotilla and nospeak tag theirs (#11816).
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -234,10 +234,6 @@ class _Inbox {
     return null;
   }
 
-  /// The inbox preview line of the conversation with the peer.
-  Future<String?> preview() async =>
-      (await repository.getConversation(conversationId))?.lastMessageContent;
-
   bool _closed = false;
 
   Future<void> close() async {
@@ -317,9 +313,6 @@ void main() {
         expect(
           message!.fileMetadata?.isAudio,
           isTrue,
-          reason:
-              'fileMetadata=${message.fileMetadata}, '
-              'preview=${await inbox.preview()}',
         );
       });
 
@@ -338,134 +331,106 @@ void main() {
           expect(
             message!.fileMetadata?.isAudio,
             isTrue,
-            reason:
-                'fileMetadata=${message.fileMetadata}, '
-                'preview=${await inbox.preview()}',
           );
         },
       );
-    });
 
-    // What main does today, and the one tag each time that decides it. These
-    // describe the fault, so they go when the fix lands.
-    group('today, on main', () {
-      test('stores each message whichever tags it lacks', () async {
+      test('keep the size, blurhash and thumbnail a message carries', () async {
         final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
 
-        final nospeak = await receive(
+        final message = await receive(
           inbox,
-          digit: '1',
-          fileTags: _nospeakTags(),
-        );
-        final oxchat = await receive(
-          inbox,
-          digit: '2',
-          fileTags: _oxchatTags(),
-        );
-        final flotilla = await receive(
-          inbox,
-          digit: '3',
-          fileTags: _flotillaTags(),
+          digit: '8',
+          fileTags: [
+            ..._nospeakTags(fileType: 'image/jpeg'),
+            ['dim', '1080x1920'],
+            ['blurhash', 'L6Pj0^jE.AyE_3t7t7R**0o#DgR4'],
+            ['thumb', 'https://blossom.invalid/thumb'],
+          ],
         );
 
-        expect(nospeak?.content, equals(_fileUrl));
-        expect(oxchat?.content, equals(_fileUrl));
-        expect(flotilla?.content, equals(_fileUrl));
-        expect(nospeak?.messageKind, equals(EventKind.fileMessage));
-        expect(oxchat?.messageKind, equals(EventKind.fileMessage));
-        expect(flotilla?.messageKind, equals(EventKind.fileMessage));
+        final metadata = message?.fileMetadata;
+        expect(metadata?.dimensions, equals('1080x1920'));
+        expect(metadata?.blurhash, equals('L6Pj0^jE.AyE_3t7t7R**0o#DgR4'));
+        expect(metadata?.thumbnailUrl, equals('https://blossom.invalid/thumb'));
+        expect(metadata?.fileSize, equals(48211));
+        expect(metadata?.originalFileHash, equals(_plainHash));
+      });
+
+      test('take the type from file-type when m names another', () async {
+        final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
+
+        final message = await receive(
+          inbox,
+          digit: '4',
+          fileTags: [
+            ..._nospeakTags(fileType: 'video/mp4'),
+            ['m', 'audio/webm'],
+          ],
+        );
+
+        expect(message?.fileMetadata?.fileType, equals('video/mp4'));
       });
 
       test(
-        "drops a 0xchat message's file details only for its missing x tag",
+        'are dropped for an editing project that carries no x tag',
         () async {
           final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
 
-          final without = await receive(
-            inbox,
-            digit: '2',
-            fileTags: _oxchatTags(),
-          );
-          final withoutPreview = await inbox.preview();
           final withX = await receive(
             inbox,
-            digit: '4',
+            digit: '5',
             fileTags: [
-              ..._oxchatTags(),
+              ['file-type', DmFileMetadata.editableDraftMimeType],
+              ['encryption-algorithm', 'aes-gcm'],
+              ['decryption-key', _key],
+              ['decryption-nonce', _nonce12],
               ['x', _cipherHash],
+            ],
+          );
+          final withoutX = await receive(
+            inbox,
+            digit: '6',
+            fileTags: [
+              ['file-type', DmFileMetadata.editableDraftMimeType],
+              ['encryption-algorithm', 'aes-gcm'],
+              ['decryption-key', _key],
+              ['decryption-nonce', _nonce12],
             ],
             createdAt: _createdAt + 1,
           );
-          final withXPreview = await inbox.preview();
-          final withoutAgain = await receive(
-            inbox,
-            digit: '5',
-            fileTags: _oxchatTags(),
-            createdAt: _createdAt + 2,
-          );
-          final withoutAgainPreview = await inbox.preview();
 
-          expect(without, isNotNull);
-          expect(without!.fileMetadata, isNull);
-          expect(withoutPreview, equals('Sent a file'));
-          expect(withX?.fileMetadata?.isAudio, isTrue);
-          expect(withXPreview, equals('Sent an audio message'));
-          expect(withoutAgain, isNotNull);
-          expect(withoutAgain!.fileMetadata, isNull);
-          expect(withoutAgainPreview, equals('Sent a file'));
+          expect(withX?.fileMetadata?.isEditableDraft, isTrue);
+          expect(withoutX, isNotNull, reason: 'the message was not stored');
+          expect(withoutX!.fileMetadata, isNull);
         },
       );
 
-      test("drops a Flotilla message's file details only for its missing "
-          'file-type tag', () async {
+      test('come back for a message stored before its tags were '
+          'understood', () async {
         final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
-
-        final without = await receive(
-          inbox,
-          digit: '3',
-          fileTags: _flotillaTags(),
-        );
-        final withoutPreview = await inbox.preview();
-        final withFileType = await receive(
-          inbox,
-          digit: '6',
-          fileTags: [
-            ..._flotillaTags(),
-            ['file-type', 'audio/webm'],
-          ],
-          createdAt: _createdAt + 1,
-        );
-        final withFileTypePreview = await inbox.preview();
-        final withoutAgain = await receive(
-          inbox,
-          digit: '7',
-          fileTags: _flotillaTags(),
-          createdAt: _createdAt + 2,
-        );
-        final withoutAgainPreview = await inbox.preview();
-
-        expect(without, isNotNull);
-        expect(without!.fileMetadata, isNull);
-        expect(withoutPreview, equals('Sent a file'));
-        expect(withFileType?.fileMetadata?.isAudio, isTrue);
-        expect(withFileTypePreview, equals('Sent an audio message'));
-        expect(withoutAgain, isNotNull);
-        expect(withoutAgain!.fileMetadata, isNull);
-        expect(withoutAgainPreview, equals('Sent a file'));
-      });
-
-      test('keeps the file details of an image tagged as nospeak tags it, '
-          'whose preview is English text', () async {
-        final inbox = await _Inbox.open(db: db, rumorByWrapId: rumorByWrapId);
-
-        final image = await receive(
-          inbox,
-          digit: '8',
-          fileTags: _nospeakTags(fileType: 'image/jpeg'),
+        await DirectMessagesDao(db).insertMessage(
+          id: _id('7'),
+          conversationId: _Inbox.conversationId,
+          senderPubkey: _peer,
+          content: _fileUrl,
+          createdAt: _createdAt,
+          giftWrapId: _id('e'),
+          messageKind: EventKind.fileMessage,
+          ownerPubkey: _owner,
+          tagsJson: jsonEncode([
+            ['p', _owner],
+            ..._oxchatTags(),
+          ]),
         );
 
-        expect(image?.fileMetadata?.isImage, isTrue);
-        expect(await inbox.preview(), equals('Sent a photo'));
+        final messages = await inbox.repository.getMessages(
+          _Inbox.conversationId,
+        );
+
+        expect(messages, hasLength(1));
+        expect(messages.single.fileMetadata?.isAudio, isTrue);
+        expect(messages.single.fileMetadata?.fileHash, isNull);
       });
     });
   });

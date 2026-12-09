@@ -12803,8 +12803,8 @@ class DmRepository {
   ///
   /// Throws [StateError] if the repository has not been initialized.
   /// Throws [ArgumentError] if [recipientPubkey] is invalid, [fileUrl] is
-  /// empty, or a retained [rumor] does not match this account, recipient,
-  /// file and [createdAt].
+  /// empty, [fileMetadata] carries no file hash, or a retained [rumor] does
+  /// not match this account, recipient, file and [createdAt].
   @useResult
   Future<NIP17SendResult> sendFileMessage({
     required String recipientPubkey,
@@ -12831,6 +12831,11 @@ class DmRepository {
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
     }
+    final fileHash = fileMetadata.fileHash;
+    if (fileHash == null) {
+      // Never quotes the metadata: it carries the decryption key.
+      throw ArgumentError("fileMetadata must carry the encrypted file's hash");
+    }
 
     // Protected-minor gate (#176): the file path intentionally relies on the
     // single authoritative choke point in `sendRumor` (via sendPrivateMessage)
@@ -12844,7 +12849,7 @@ class DmRepository {
       ['encryption-algorithm', fileMetadata.encryptionAlgorithm],
       ['decryption-key', fileMetadata.decryptionKey],
       ['decryption-nonce', fileMetadata.decryptionNonce],
-      ['x', fileMetadata.fileHash],
+      ['x', fileHash],
       if (fileMetadata.originalFileHash != null)
         ['ox', fileMetadata.originalFileHash!],
       if (fileMetadata.fileSize != null)
@@ -17166,7 +17171,26 @@ class DmRepository {
 
   /// Extracts Kind 15 file metadata from event tags.
   DmFileMetadata? _extractFileMetadata(Event rumorEvent) {
+    final metadata = _fileMetadataFromTags(rumorEvent.tags);
+    if (metadata == null) {
+      Log.warning(
+        'Kind 15 event missing required file metadata tags',
+        category: LogCategory.system,
+      );
+    }
+    return metadata;
+  }
+
+  /// Reads a kind 15 message's file details from [tags], or null when a
+  /// detail no file can be opened without is missing.
+  ///
+  /// Other apps write these tags differently, so the type may come from `m`
+  /// when `file-type` is absent, and the encrypted file's hash (`x`) may be
+  /// missing. An editing project is only ever sent by Divine, always with
+  /// its hash, so one without it is refused.
+  static DmFileMetadata? _fileMetadataFromTags(List<List<String>> tags) {
     String? fileType;
+    String? mediaType;
     String? encryptionAlgorithm;
     String? decryptionKey;
     String? decryptionNonce;
@@ -17177,11 +17201,13 @@ class DmRepository {
     String? blurhash;
     String? thumbnailUrl;
 
-    for (final tag in rumorEvent.tags) {
+    for (final tag in tags) {
       if (tag.length < 2) continue;
       switch (tag[0]) {
         case 'file-type':
           fileType = tag[1];
+        case 'm':
+          mediaType = tag[1];
         case 'encryption-algorithm':
           encryptionAlgorithm = tag[1];
         case 'decryption-key':
@@ -17203,21 +17229,19 @@ class DmRepository {
       }
     }
 
-    // Required fields per NIP-17
-    if (fileType == null ||
+    final type = fileType ?? mediaType;
+    if (type == null ||
         encryptionAlgorithm == null ||
         decryptionKey == null ||
-        decryptionNonce == null ||
-        fileHash == null) {
-      Log.warning(
-        'Kind 15 event missing required file metadata tags',
-        category: LogCategory.system,
-      );
+        decryptionNonce == null) {
+      return null;
+    }
+    if (fileHash == null && type == DmFileMetadata.editableDraftMimeType) {
       return null;
     }
 
     return DmFileMetadata(
-      fileType: fileType,
+      fileType: type,
       encryptionAlgorithm: encryptionAlgorithm,
       decryptionKey: decryptionKey,
       decryptionNonce: decryptionNonce,
@@ -17263,18 +17287,19 @@ class DmRepository {
   }
 
   DmMessage _messageFromRow(DirectMessageRow row) {
+    final tags = _parseTagsJson(row.tagsJson);
     final DmFileMetadata? fileMetadata;
-    if (row.messageKind == EventKind.fileMessage &&
-        row.fileType != null &&
+    if (row.messageKind != EventKind.fileMessage) {
+      fileMetadata = null;
+    } else if (row.fileType != null &&
         row.decryptionKey != null &&
-        row.decryptionNonce != null &&
-        row.fileHash != null) {
+        row.decryptionNonce != null) {
       fileMetadata = DmFileMetadata(
         fileType: row.fileType!,
         encryptionAlgorithm: row.encryptionAlgorithm ?? 'aes-gcm',
         decryptionKey: row.decryptionKey!,
         decryptionNonce: row.decryptionNonce!,
-        fileHash: row.fileHash!,
+        fileHash: row.fileHash,
         originalFileHash: row.originalFileHash,
         fileSize: row.fileSize,
         dimensions: row.dimensions,
@@ -17282,10 +17307,11 @@ class DmRepository {
         thumbnailUrl: row.thumbnailUrl,
       );
     } else {
-      fileMetadata = null;
+      // Stored before another app's tags were understood: its file columns
+      // are empty, and its tags still say what the file is.
+      fileMetadata = _fileMetadataFromTags(tags);
     }
 
-    final tags = _parseTagsJson(row.tagsJson);
     return DmMessage(
       id: row.id,
       conversationId: row.conversationId,

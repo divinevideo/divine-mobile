@@ -17564,6 +17564,25 @@ void main() {
         );
       });
 
+      test('throws $ArgumentError for file metadata with no hash', () {
+        final repository = createRepository();
+
+        expect(
+          () => repository.sendFileMessage(
+            recipientPubkey: _validPubkeyB,
+            fileUrl: 'https://blossom.example.com/file.enc',
+            fileMetadata: const DmFileMetadata(
+              fileType: 'image/jpeg',
+              encryptionAlgorithm: 'aes-gcm',
+              decryptionKey: decryptionKey,
+              decryptionNonce: decryptionNonce,
+              fileHash: null,
+            ),
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+      });
+
       test('sends kind 15 event and persists with file metadata', () async {
         when(
           () => mockMessageService.sendPrivateMessage(

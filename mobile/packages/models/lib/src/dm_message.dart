@@ -197,8 +197,9 @@ class DmFileMetadata extends Equatable {
   /// Hex-encoded nonce/IV for decryption.
   final String decryptionNonce;
 
-  /// SHA-256 hex hash of the encrypted file (for integrity verification).
-  final String fileHash;
+  /// SHA-256 hex hash of the encrypted file, or null when the sender gave
+  /// none: AES-GCM alone then authenticates the file.
+  final String? fileHash;
 
   /// SHA-256 hex hash of the original file before encryption.
   final String? originalFileHash;

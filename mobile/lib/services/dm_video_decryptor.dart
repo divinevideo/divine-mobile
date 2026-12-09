@@ -131,13 +131,13 @@ class DmVideoDecryptor {
   /// Throws a [DmVideoUnavailableException] when the message is not a video
   /// or carries a malformed key or nonce (checked before any download, and
   /// never quoted), the ciphertext exceeds [maxBytes], the download outlasts
-  /// [timeLimit], or
-  /// the ciphertext's SHA-256 does not match the sender's `x` tag; also when
-  /// the URL is not HTTPS or the download fails or stalls, naming the kind of
-  /// failure and any HTTP status but never the address, which links the
-  /// sender's upload to this recipient. Throws whatever
+  /// [timeLimit], or the ciphertext's SHA-256 does not match the sender's `x`
+  /// tag; also when the URL is not HTTPS or the download fails or stalls,
+  /// naming the kind of failure and any HTTP status but never the address,
+  /// which links the sender's upload to this recipient. Throws whatever
   /// [FileEncryption.decrypt] throws when the ciphertext does not
-  /// authenticate.
+  /// authenticate, which is the only check of a file whose message carries
+  /// no `x` tag.
   @useResult
   Future<Uint8List> decrypt(
     DmMessage message, {
@@ -176,7 +176,7 @@ class DmVideoDecryptor {
 
     return compute(_verifyAndDecrypt, (
       ciphertext: ciphertext,
-      expectedHash: metadata.fileHash.toLowerCase(),
+      expectedHash: metadata.fileHash?.toLowerCase(),
       hexKey: metadata.decryptionKey,
       hexNonce: metadata.decryptionNonce,
       encryption: _encryption,
@@ -326,18 +326,21 @@ class DmVideoDecryptor {
 /// What [_verifyAndDecrypt] needs, sent to the isolate it runs in.
 typedef _DecryptJob = ({
   Uint8List ciphertext,
-  String expectedHash,
+  String? expectedHash,
   String hexKey,
   String hexNonce,
   FileEncryption encryption,
 });
 
-/// Checks [job]'s ciphertext against the sender's hash and decrypts it. Run
-/// off the UI isolate: both are pure Dart, about a second for 20 MB even on a
-/// laptop, and a card can now start one without a tap.
+/// Checks [job]'s ciphertext against the sender's hash, when the sender gave
+/// one, and decrypts it. Run off the UI isolate: both are pure Dart, about a
+/// second for 20 MB even on a laptop, and a card can now start one without a
+/// tap.
 Future<Uint8List> _verifyAndDecrypt(_DecryptJob job) async {
-  if (job.expectedHash.isNotEmpty &&
-      HashUtil.sha256Hash(job.ciphertext) != job.expectedHash) {
+  final expectedHash = job.expectedHash;
+  if (expectedHash != null &&
+      expectedHash.isNotEmpty &&
+      HashUtil.sha256Hash(job.ciphertext) != expectedHash) {
     throw const DmVideoUnavailableException(
       'ciphertext hash does not match the x tag',
     );

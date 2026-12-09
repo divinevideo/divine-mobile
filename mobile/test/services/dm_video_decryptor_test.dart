@@ -51,7 +51,7 @@ Uint8List _bytes(String hex) => Uint8List.fromList([
 ]);
 
 DmMessage _videoMessage({
-  required String fileHash,
+  required String? fileHash,
   String? key,
   String? nonce,
   String url = _videoUrl,
@@ -628,6 +628,40 @@ void main() {
             isFalse,
           ),
         ),
+      );
+    });
+
+    test('decrypts a video whose message carries no x tag', () async {
+      final plaintext = Uint8List.fromList([1, 2, 3, 4, 5]);
+      final produced = await FileEncryption().encrypt(plaintext);
+      stubDownload(produced.ciphertext);
+      final message = _videoMessage(
+        fileHash: null,
+        key: produced.key,
+        nonce: produced.nonce,
+      );
+
+      final decrypted = await DmVideoDecryptor(dio: dio).decrypt(message);
+
+      expect(decrypted, equals(plaintext));
+    });
+
+    test('refuses a tampered video whose message carries no x tag', () async {
+      final produced = await FileEncryption().encrypt(
+        Uint8List.fromList([1, 2, 3, 4, 5]),
+      );
+      final tampered = Uint8List.fromList(produced.ciphertext);
+      tampered[0] ^= 0xff;
+      stubDownload(tampered);
+      final message = _videoMessage(
+        fileHash: null,
+        key: produced.key,
+        nonce: produced.nonce,
+      );
+
+      await expectLater(
+        DmVideoDecryptor(dio: dio).decrypt(message),
+        throwsA(isA<Exception>()),
       );
     });
 
