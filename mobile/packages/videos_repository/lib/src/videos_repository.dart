@@ -1342,7 +1342,8 @@ class VideosRepository {
       Log.warning(
         apiOnly
             ? 'API-only list $referenceKind read failed; the caller must retry'
-            : 'List videos $referenceKind API batch failed; reading relays instead',
+            : 'List videos $referenceKind API batch failed; '
+                  'reading relays instead',
         name: 'VideosRepository',
         category: LogCategory.video,
         error: error,
