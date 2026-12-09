@@ -131,6 +131,34 @@ void main() {
     );
   });
 
+  group('hasReadableLocalState', () {
+    test(
+      'local read health waits for durable restoration of a known empty account',
+      () async {
+        final storage = _HeldStorage(
+          DriftAccountStateStorage(
+            db.accountSyncDao,
+            owner: owner,
+            namespace: 'dm',
+          ),
+        );
+        final repository = AccountStateRepository(
+          nostrClient: _Client(),
+          sharedPreferences: prefs,
+          pubkey: owner,
+          signer: () => LocalNostrSigner('1'.padLeft(64, '0')),
+          namespace: 'dm',
+          storage: storage,
+        );
+        expect(repository.hasReadableLocalState, isFalse);
+        storage.gate.complete();
+        await repository.seed({});
+        expect(repository.hasReadableLocalState, isTrue);
+        await repository.close();
+      },
+    );
+  });
+
   group('eager restoration', () {
     test(
       'observes corrupt Drift restoration before a later operation awaits it',
@@ -142,6 +170,7 @@ void main() {
         await runZonedGuarded(() async {
           final repository = create(owner);
           await pumpEventQueue();
+          expect(repository.hasReadableLocalState, isFalse);
           await expectLater(repository.seed({}), throwsFormatException);
           await expectLater(repository.start(), throwsFormatException);
           await repository.close();

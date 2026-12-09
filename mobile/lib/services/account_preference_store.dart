@@ -118,6 +118,23 @@ class AccountPreferenceStore {
 
   bool get isBound => _bound;
 
+  /// Readiness of the same account state that [read] serves. A readable
+  /// device projection cannot certify missing or damaged bound-account state.
+  bool get hasLoadedPreferences {
+    if (_closed) return false;
+    if (!_bound) return true;
+    final repository = _repository;
+    final keys = AccountPreferenceRegistry.keys;
+    return repository != null &&
+        repository.hasReadableLocalState &&
+        repository.values.entries.every(
+          (entry) =>
+              (!keys.contains(entry.key) &&
+                  !entry.key.startsWith('trusted_labeler/')) ||
+              AccountPreferenceRegistry.accepts(entry.key, entry.value),
+        );
+  }
+
   /// The account whose explicit choices can currently be read or written.
   String? get boundPubkey => _repository?.pubkey;
 

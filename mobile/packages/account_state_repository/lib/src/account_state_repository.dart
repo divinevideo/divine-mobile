@@ -48,6 +48,7 @@ class AccountStateRepository {
        _cachePrefix = cacheKeyPrefix ?? 'account_state_${namespace}_',
        _mergeRules = Map.of(mergeRules),
        _defaultMergeRule = defaultMergeRule {
+    _storageRestored = storage == null;
     _restore();
     _ready = storage == null ? Future<void>.value() : _restoreStorage(storage);
     // Restoration starts before session readiness. Observe its error now while
@@ -87,6 +88,8 @@ class AccountStateRepository {
   bool _backgroundRequested = false;
   Future<void>? _closing;
   String? _unreadableState;
+  bool _storageRestored = false;
+  bool _localStateReadable = true;
   int _revision = 0;
   Timer? _retryTimer;
   var _retrySeconds = 1;
@@ -113,6 +116,14 @@ class AccountStateRepository {
   });
   Stream<Map<String, Object?>> get changes => _controller.stream;
   bool get hasPendingChanges => _pending;
+
+  /// Whether the complete local journal was restored successfully.
+  ///
+  /// An absent journal is a known empty account. A damaged journal or its
+  /// quarantine contains unknown choices; writing defaults or unrelated new
+  /// intent cannot recover them. Keep that distinction across restarts.
+  bool get hasReadableLocalState =>
+      !_closed && _storageRestored && _localStateReadable;
 
   Future<void> setValue(String key, Object? value) => setValues({key: value});
 
@@ -677,6 +688,7 @@ class AccountStateRepository {
       }
       await _preferences.remove(key);
     }
+    _storageRestored = true;
     _emit();
   }
 
@@ -833,6 +845,7 @@ class AccountStateRepository {
   };
 
   void _restore() {
+    _localStateReadable = _preferences.getString(_quarantineKey) == null;
     final state = _preferences.getString(_stateKey);
     if (state != null) {
       try {
@@ -851,6 +864,7 @@ class AccountStateRepository {
           category: LogCategory.storage,
         );
         _unreadableState = state;
+        _localStateReadable = false;
         _fieldTags.clear();
         _entries = {};
         _pending = false;

@@ -17,6 +17,8 @@ class FakeAccountState extends Fake implements AccountStateRepository {
   Completer<void>? pendingWrite;
 
   @override
+  bool get hasReadableLocalState => true;
+  @override
   Map<String, Object?> get values => Map.unmodifiable(data);
   @override
   Object? value(String key) => data[key];
