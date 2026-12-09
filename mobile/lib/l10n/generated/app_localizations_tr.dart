@@ -1889,6 +1889,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoActionReport => 'Videoyu bildir';
 
   @override
+  String get videoActionSave => 'Videoyu kaydet';
+
+  @override
   String get videoActionEditLabel => 'Düzenle';
 
   @override

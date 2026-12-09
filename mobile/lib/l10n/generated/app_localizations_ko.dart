@@ -1809,6 +1809,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoActionReport => '동영상 신고';
 
   @override
+  String get videoActionSave => '동영상 저장';
+
+  @override
   String get videoActionEditLabel => '편집';
 
   @override

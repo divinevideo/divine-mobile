@@ -4640,6 +4640,7 @@
   "feedReactionOpenComment": "Ouvrir dans les commentaires",
   "videoActionReportLabel": "Signaler",
   "videoActionReport": "Signaler la vidéo",
+  "videoActionSave": "Enregistrer la vidéo",
   "videoActionEditLabel": "Modifier",
   "videoActionEdit": "Modifier la vidéo",
   "reportReasonSpamSubtitle": "Contenu indésirable ou répétitif",

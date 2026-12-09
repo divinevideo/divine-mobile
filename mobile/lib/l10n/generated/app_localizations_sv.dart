@@ -1948,6 +1948,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoActionReport => 'Anmäl video';
 
   @override
+  String get videoActionSave => 'Spara video';
+
+  @override
   String get videoActionEditLabel => 'Redigera';
 
   @override

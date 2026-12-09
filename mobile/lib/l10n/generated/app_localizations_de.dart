@@ -1982,6 +1982,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoActionReport => 'Video melden';
 
   @override
+  String get videoActionSave => 'Video speichern';
+
+  @override
   String get videoActionEditLabel => 'Bearbeiten';
 
   @override

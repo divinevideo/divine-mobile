@@ -4640,6 +4640,7 @@
   "feedReactionOpenComment": "Öppna i kommentarer",
   "videoActionReportLabel": "Anmäl",
   "videoActionReport": "Anmäl video",
+  "videoActionSave": "Spara video",
   "videoActionEditLabel": "Redigera",
   "videoActionEdit": "Redigera video",
   "reportReasonSpamSubtitle": "Oönskat eller repetitivt innehåll",

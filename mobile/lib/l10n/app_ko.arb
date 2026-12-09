@@ -4193,6 +4193,7 @@
   "feedReactionOpenComment": "댓글에서 열기",
   "videoActionReportLabel": "신고",
   "videoActionReport": "동영상 신고",
+  "videoActionSave": "동영상 저장",
   "videoActionEditLabel": "편집",
   "videoActionEdit": "동영상 편집",
   "reportReasonSpamSubtitle": "원치 않거나 반복되는 콘텐츠",

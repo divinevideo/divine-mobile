@@ -28,7 +28,7 @@ void showVideoContentActionFeedback(
   final messenger = ScaffoldMessenger.of(sheetContext);
 
   final (snackText, isError) = switch (result) {
-    VideoContentSaveResult() => _saveFeedbackMessage(l10n, result),
+    VideoContentSaveResult() => videoSaveFeedbackMessage(l10n, result),
     VideoContentClipImportResult(:final succeeded, :final libraryTitle) => (
       succeeded
           ? l10n.shareSheetSavedClipToClips(
@@ -77,17 +77,18 @@ void showVideoContentActionFeedback(
 }
 
 /// Localized bookmark message, and whether it reports a failure, shared by
-/// the info sheet's banner and the share sheet's snackbar.
+/// the info sheet's banner, the share sheet's snackbar and the overlay's Save
+/// button.
 ///
 /// "Failed to add bookmark" names no recovery for the state the user is
 /// almost certainly in, and after a long blocking wait that matters more, not
 /// less. Both network-shaped failures are worded that way: the read runs with
 /// requireAllRelaysSettled, so a single slow relay reports timedOut while the
 /// device is merely degraded, not offline. An unreadable private list names
-/// neither add nor remove: the repository refused because it cannot tell
-/// which one Save would be. Everything else keeps the add- or remove-specific
-/// copy.
-(String, bool) _saveFeedbackMessage(
+/// neither add nor remove because the repository cannot establish whether the
+/// requested state already holds. Other publication failures use the add- or
+/// remove-specific copy.
+(String, bool) videoSaveFeedbackMessage(
   AppLocalizations l10n,
   VideoContentSaveResult result,
 ) => (
@@ -129,7 +130,10 @@ class VideoContentSaveFeedback extends StatelessWidget {
       },
       builder: (context, result) {
         if (result == null) return const SizedBox.shrink();
-        final (message, isError) = _saveFeedbackMessage(context.l10n, result);
+        final (message, isError) = videoSaveFeedbackMessage(
+          context.l10n,
+          result,
+        );
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           // The container centres itself past its maximum width; the sheet's

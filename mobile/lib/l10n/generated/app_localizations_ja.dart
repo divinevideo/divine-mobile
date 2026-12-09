@@ -1799,6 +1799,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoActionReport => '動画を報告';
 
   @override
+  String get videoActionSave => '動画を保存';
+
+  @override
   String get videoActionEditLabel => '編集';
 
   @override

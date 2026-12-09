@@ -4640,6 +4640,7 @@
   "feedReactionOpenComment": "コメントで開く",
   "videoActionReportLabel": "報告",
   "videoActionReport": "動画を報告",
+  "videoActionSave": "動画を保存",
   "videoActionEditLabel": "編集",
   "videoActionEdit": "動画を編集",
   "reportReasonSpamSubtitle": "迷惑または繰り返しのコンテンツ",

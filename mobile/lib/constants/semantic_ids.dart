@@ -297,6 +297,7 @@ abstract class SemanticIds {
   static String categoryTile(int index) => 'category_tile_$index';
 
   static const String shareButton = 'share_button';
+  static const String saveButton = 'save_button';
   static const String shareWithSection = 'share_with_section';
 
   static String shareContact(int index) => 'share_contact_$index';
