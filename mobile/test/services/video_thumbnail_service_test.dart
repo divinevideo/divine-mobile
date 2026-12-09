@@ -387,6 +387,85 @@ void main() {
       });
     });
 
+    group('extractFrameBytesAt', () {
+      test('extracts the frame at the given position', () async {
+        final frame = Uint8List.fromList([0xFF, 0xD8, 0xFF]);
+        final requested = <Object?>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method != 'getThumbnails') return null;
+              final arguments = call.arguments as Map<Object?, Object?>;
+              requested.add((arguments['timestamps']! as List<Object?>).single);
+              return [frame];
+            });
+
+        final result = await VideoThumbnailService.extractFrameBytesAt(
+          videoPath: testVideoPath,
+          position: const Duration(milliseconds: 400),
+        );
+
+        expect(result?.bytes, equals(frame));
+        expect(result?.timestamp, equals(const Duration(milliseconds: 400)));
+        expect(requested, [400000]);
+      });
+
+      // Some files have no decodable frame at their very start.
+      test('falls back to 50 ms later, never to the middle', () async {
+        final frame = Uint8List.fromList([0xFF, 0xD8, 0xFF]);
+        final requested = <Object?>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              return switch (call.method) {
+                'getMetadata' => <String, Object?>{'duration': 6000},
+                'getThumbnails' => () {
+                  final arguments = call.arguments as Map<Object?, Object?>;
+                  final timestamp =
+                      (arguments['timestamps']! as List<Object?>).single;
+                  requested.add(timestamp);
+                  return timestamp == 50000 ? [frame] : [Uint8List(0)];
+                }(),
+                _ => null,
+              };
+            });
+
+        final result = await VideoThumbnailService.extractFrameBytesAt(
+          videoPath: testVideoPath,
+          position: Duration.zero,
+        );
+
+        expect(result?.bytes, equals(frame));
+        expect(result?.timestamp, equals(const Duration(milliseconds: 50)));
+        expect(requested, [0, 0, 50000]);
+      });
+
+      test('returns null when no attempt decodes a frame', () async {
+        final requested = <Object?>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              return switch (call.method) {
+                'getMetadata' => <String, Object?>{'duration': 6000},
+                'getThumbnails' => () {
+                  final arguments = call.arguments as Map<Object?, Object?>;
+                  requested.add(
+                    (arguments['timestamps']! as List<Object?>).single,
+                  );
+                  return [Uint8List(0)];
+                }(),
+                _ => null,
+              };
+            });
+
+        final result = await VideoThumbnailService.extractFrameBytesAt(
+          videoPath: testVideoPath,
+          position: const Duration(seconds: 1),
+        );
+
+        expect(result, isNull);
+        // The middle of the video (3 s) is never asked for.
+        expect(requested, [1000000, 1000000, 1050000]);
+      });
+    });
+
     group('extractMultipleThumbnails', () {
       test('returns empty list for non-existent video', () async {
         final results = await VideoThumbnailService.extractMultipleThumbnails(

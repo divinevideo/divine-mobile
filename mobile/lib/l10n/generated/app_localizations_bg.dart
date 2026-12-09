@@ -9606,10 +9606,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Превключване на мрежата';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Превключване на призрачна рамка';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Клиповете ти са синхронизирани с този звук. Изтрий ги, за да избереш друг.';
 
@@ -9736,6 +9732,23 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Призрачна рамка';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Изкл.';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Последно заснемане';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Виж къде е свършило последното заснемане и продължи точно оттам.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Начало на лупа';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Виж първия кадър на видеото си и завърши на него за плавен луп.';
 
   @override
   String get videoRecorderRailGridLabel => 'Мрежа';

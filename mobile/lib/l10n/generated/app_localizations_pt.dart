@@ -9616,9 +9616,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Alternar grade';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'Alternar quadro fantasma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Seus clipes estão sincronizados com este som. Exclua-os para escolher outro.';
 
@@ -9746,6 +9743,23 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Quadro fantasma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Desativado';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Última tomada';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Veja onde sua última tomada terminou e continue exatamente dali.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Início do loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Veja o primeiro quadro do seu vídeo e termine nele para um loop sem cortes.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grade';

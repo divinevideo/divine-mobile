@@ -7221,7 +7221,6 @@
     }
   },
   "videoRecorderToggleGridLabel": "Toggle grid",
-  "videoRecorderToggleGhostFrameLabel": "Toggle ghost frame",
   "videoRecorderSoundLockedHint": "Your clips are synced to this sound. Delete them to pick another one.",
   "@videoRecorderSoundLockedHint": {
     "description": "Snackbar when the capture sound chip is tapped after the first clip. Clips are recorded in sync with the picked sound, so it can only change once they are deleted."
@@ -7343,7 +7342,27 @@
   },
   "videoRecorderRailGhostFrameLabel": "Ghost frame",
   "@videoRecorderRailGhostFrameLabel": {
-    "description": "Short visible name of the control that overlays the last clip faintly on the viewfinder, shown next to its icon while the recorder's control rail is unfolded."
+    "description": "Short name of the ghost-frame control, which lays a frame faintly over the viewfinder: shown next to its icon while the recorder's control rail is unfolded, spoken as the control's name, and the title of the menu it opens."
+  },
+  "videoRecorderGhostFrameOff": "Off",
+  "@videoRecorderGhostFrameOff": {
+    "description": "Option in the recorder's ghost-frame menu that lays no frame over the viewfinder. Also what a screen reader announces as the ghost control's value while it is off."
+  },
+  "videoRecorderGhostFrameLastTake": "Last shot",
+  "@videoRecorderGhostFrameLastTake": {
+    "description": "Option in the recorder's ghost-frame menu that lays the end of the last recorded clip (or the last stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked."
+  },
+  "videoRecorderGhostFrameLastTakeDescription": "See where your last shot ended, and pick up right there.",
+  "@videoRecorderGhostFrameLastTakeDescription": {
+    "description": "Line under the 'Last shot' option in the recorder's ghost-frame menu: the overlay shows where the previous shot ended, so the next one can continue from that exact spot."
+  },
+  "videoRecorderGhostFrameLoopStart": "Loop start",
+  "@videoRecorderGhostFrameLoopStart": {
+    "description": "Option in the recorder's ghost-frame menu that lays the first frame of the video (or the first stop-motion still) faintly over the viewfinder. Also the ghost control's spoken value while it is picked."
+  },
+  "videoRecorderGhostFrameLoopStartDescription": "See your video's first frame, and end on it for a seamless loop.",
+  "@videoRecorderGhostFrameLoopStartDescription": {
+    "description": "Line under the 'Loop start' option in the recorder's ghost-frame menu: the overlay shows the video's first frame, so the last shot can end on it and the video loops without a jump."
   },
   "videoRecorderRailGridLabel": "Grid",
   "@videoRecorderRailGridLabel": {

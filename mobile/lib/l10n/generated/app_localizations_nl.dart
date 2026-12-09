@@ -9571,10 +9571,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Raster in-/uitschakelen';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Spookframe in-/uitschakelen';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Je clips lopen synchroon met deze sound. Verwijder ze om een andere te kiezen.';
 
@@ -9700,6 +9696,23 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Spookframe';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Uit';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Laatste opname';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Zie waar je laatste opname eindigde en ga precies daar verder.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Begin van de loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Zie het eerste beeld van je video en eindig erop voor een naadloze loop.';
 
   @override
   String get videoRecorderRailGridLabel => 'Raster';

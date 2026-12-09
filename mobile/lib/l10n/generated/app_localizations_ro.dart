@@ -9733,10 +9733,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Activează/dezactivează grila';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Activează/dezactivează cadrul fantomă';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Clipurile tale sunt sincronizate cu acest sunet. Șterge-le ca să alegi altul.';
 
@@ -9866,6 +9862,23 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Cadru fantomă';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Dezactivat';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Ultima filmare';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Vezi unde s-a terminat ultima filmare și continuă exact de acolo.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Începutul buclei';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Vezi primul cadru al videoclipului și termină pe el pentru o buclă fără cusur.';
 
   @override
   String get videoRecorderRailGridLabel => 'Grilă';

@@ -157,6 +157,13 @@ abstract class SemanticIds {
   /// them with the same per-control utils.
   static const String cameraGhostFrameButton = 'camera_ghost_frame_button';
   static const String cameraGridButton = 'camera_grid_button';
+
+  /// The options of the menu the ghost-frame button opens. Their spoken text
+  /// carries a translated description, so the E2E flow picks them by id.
+  static const String cameraGhostFrameOff = 'camera_ghost_frame_off';
+  static const String cameraGhostFrameLastTake = 'camera_ghost_frame_last_take';
+  static const String cameraGhostFrameLoopStart =
+      'camera_ghost_frame_loop_start';
   static const String cameraStopMotionBudget = 'camera_stop_motion_budget';
 
   /// Welcome screen. The fresh-install and returning-user branches show

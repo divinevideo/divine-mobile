@@ -9056,9 +9056,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'グリッドを切り替え';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel => 'ゴーストフレームを切り替え';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'クリップはこのサウンドに合わせて撮影されています。別のサウンドを選ぶには、クリップを削除してください。';
 
@@ -9180,6 +9177,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'ゴーストフレーム';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'オフ';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => '最後のショット';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      '最後のショットが終わった位置を表示して、そこからぴったり続けられます。';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'ループの始まり';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      '動画の最初のフレームを表示します。そこで終えると、ループが途切れずにつながります。';
 
   @override
   String get videoRecorderRailGridLabel => 'グリッド';

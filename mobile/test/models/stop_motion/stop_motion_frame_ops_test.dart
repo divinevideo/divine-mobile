@@ -552,6 +552,33 @@ void main() {
     });
   });
 
+  group('frameAt', () {
+    test('returns the still whose hold the position falls in', () {
+      final frames = framesOf([2, 3, 1]);
+
+      expect(StopMotionFrameOps.frameAt(frames, Duration.zero)?.path, 'f0.jpg');
+      expect(StopMotionFrameOps.frameAt(frames, hold(2))?.path, 'f1.jpg');
+      expect(
+        StopMotionFrameOps.frameAt(frames, hold(5) - hold(1))?.path,
+        'f1.jpg',
+      );
+    });
+
+    test('returns the last still at or past the end', () {
+      final frames = framesOf([2, 3]);
+
+      expect(StopMotionFrameOps.frameAt(frames, hold(5))?.path, 'f1.jpg');
+      expect(
+        StopMotionFrameOps.frameAt(frames, const Duration(seconds: 9))?.path,
+        'f1.jpg',
+      );
+    });
+
+    test('returns null without stills', () {
+      expect(StopMotionFrameOps.frameAt(const [], Duration.zero), isNull);
+    });
+  });
+
   group('insertIndexAtPosition', () {
     final frames = framesOf([1, 1, 1]); // three one-frame stills
 

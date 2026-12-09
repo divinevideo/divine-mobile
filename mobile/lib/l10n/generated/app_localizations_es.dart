@@ -9626,10 +9626,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'Mostrar u ocultar cuadrícula';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'Mostrar u ocultar fotograma fantasma';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'Tus clips están sincronizados con este sonido. Borralos para elegir otro.';
 
@@ -9758,6 +9754,23 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'Fotograma fantasma';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'Desactivado';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'Última toma';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'Mirá dónde terminó tu última toma y seguí justo desde ahí.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'Inicio del loop';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'Mirá el primer cuadro de tu video y terminá ahí para que el loop no se corte.';
 
   @override
   String get videoRecorderRailGridLabel => 'Cuadrícula';

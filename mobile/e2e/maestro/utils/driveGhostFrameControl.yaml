@@ -1,26 +1,30 @@
 appId: co.openvine.app.staging
 ---
-#Utility: toggle the ghost-frame (onion-skin) overlay on and back off, leaving
-#it on its default. Rendered by every mode that draws the previous take over
-#the live preview — capture and stop-motion on the capture rail,
+#Utility: turn the ghost-frame (onion-skin) overlay on and back off through
+#its menu, leaving it on its default. Rendered by every mode that draws a
+#frame over the live preview — capture and stop-motion on the capture rail,
 #classic in its own action row.
 #
-# Not persisted, so it always starts off. Restoring it is not just tidiness:
-# the overlay draws the previous still (stop-motion) or the last clip's final
-# frame (every other mode) over the live preview, which makes a failure
-# screenshot from any later test much harder to read.
+# A tap opens a sheet that picks the frame: off, the last shot, or the loop
+# start. Its options are picked by id: their spoken text carries a
+# description, so a plain text selector does not match them. Not persisted, so it always starts off. Restoring it is not just
+# tidiness: the overlay draws a still (stop-motion) or a clip's frame (every
+# other mode) over the live preview, which makes a failure screenshot from any
+# later test much harder to read.
 #
-# The control carries a Semantics `toggled` flag rather than a `value`, which
-# Flutter maps to the accessibility node's checked state, so it is driven with
-# `checked:` rather than `text:`. **Maestro does not print the flag in its run
-# log** — see the note on that selector in e2e/maestro/README.md before
-# "fixing" a line here because the log looks bare.
+# The control carries a Semantics `toggled` flag (on for either frame), which
+# Flutter maps to the accessibility node's checked state, so it is checked
+# with `checked:` rather than `text:`. **Maestro does not print the flag in
+# its run log** — see the note on that selector in e2e/maestro/README.md
+# before "fixing" a line here because the log looks bare.
 
 - assertVisible:
     id: camera_ghost_frame_button
     checked: false
 - tapOn:
     id: camera_ghost_frame_button
+- tapOn:
+    id: camera_ghost_frame_loop_start
 - extendedWaitUntil:
     visible:
       id: camera_ghost_frame_button
@@ -28,6 +32,17 @@ appId: co.openvine.app.staging
     timeout: 10000
 - tapOn:
     id: camera_ghost_frame_button
+- tapOn:
+    id: camera_ghost_frame_last_take
+- extendedWaitUntil:
+    visible:
+      id: camera_ghost_frame_button
+      checked: true
+    timeout: 10000
+- tapOn:
+    id: camera_ghost_frame_button
+- tapOn:
+    id: camera_ghost_frame_off
 - extendedWaitUntil:
     visible:
       id: camera_ghost_frame_button

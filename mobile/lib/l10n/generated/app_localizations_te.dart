@@ -9783,10 +9783,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoRecorderToggleGridLabel => 'టోగుల్ గ్రిడ్';
 
   @override
-  String get videoRecorderToggleGhostFrameLabel =>
-      'గోస్ట్ ఫ్రేమ్‌ని టోగుల్ చేయండి';
-
-  @override
   String get videoRecorderSoundLockedHint =>
       'మీ క్లిప్‌లు ఈ శబ్దంతో సింక్ అయ్యాయి. వేరే శబ్దాన్ని ఎంచుకోవడానికి వాటిని తొలగించండి.';
 
@@ -9912,6 +9908,23 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoRecorderRailGhostFrameLabel => 'గోస్ట్ ఫ్రేమ్';
+
+  @override
+  String get videoRecorderGhostFrameOff => 'ఆఫ్';
+
+  @override
+  String get videoRecorderGhostFrameLastTake => 'చివరి షాట్';
+
+  @override
+  String get videoRecorderGhostFrameLastTakeDescription =>
+      'మీ చివరి షాట్ ఎక్కడ ముగిసిందో చూసి, సరిగ్గా అక్కడి నుంచే కొనసాగించండి.';
+
+  @override
+  String get videoRecorderGhostFrameLoopStart => 'లూప్ ప్రారంభం';
+
+  @override
+  String get videoRecorderGhostFrameLoopStartDescription =>
+      'మీ వీడియో మొదటి ఫ్రేమ్‌ను చూసి, అక్కడే ముగించండి, లూప్ సాఫీగా కలుస్తుంది.';
 
   @override
   String get videoRecorderRailGridLabel => 'గ్రిడ్';

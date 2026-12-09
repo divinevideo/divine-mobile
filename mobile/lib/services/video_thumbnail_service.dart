@@ -216,6 +216,37 @@ class VideoThumbnailService {
     );
   }
 
+  /// Extracts the frame at [position] as JPEG bytes, for an overlay that has
+  /// to show that moment of the video and no other.
+  ///
+  /// Unlike [extractThumbnailBytes] it never falls back to the middle of the
+  /// video, which would be the wrong frame to line a shot up against. It
+  /// retries [position] once, for a file that is still being closed, and then
+  /// tries 50 ms later, since some files have no decodable frame at their very
+  /// start.
+  static Future<ThumbnailResult?> extractFrameBytesAt({
+    required String videoPath,
+    required Duration position,
+    int quality = _thumbnailQuality,
+  }) {
+    return _extractWithRetry(
+      videoPath: videoPath,
+      quality: quality,
+      attempts: [
+        _ThumbnailAttempt(timestamp: position, delay: .zero),
+        _ThumbnailAttempt(
+          timestamp: position,
+          delay: const Duration(milliseconds: 100),
+        ),
+        _ThumbnailAttempt(
+          timestamp: position + const Duration(milliseconds: 50),
+          delay: const Duration(milliseconds: 200),
+          logToCrashlytics: true,
+        ),
+      ],
+    );
+  }
+
   /// Recursively attempts thumbnail extraction with the given list of attempts.
   static Future<ThumbnailResult?> _extractWithRetry({
     required String videoPath,
