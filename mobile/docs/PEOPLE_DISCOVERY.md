@@ -98,8 +98,8 @@ Policy version 2 requires:
    adult choices fill known-missing categories in either hydration order. Durable
    explicit recovery retires the older producer before projecting reset defaults.
    Preview certification belongs to actual `previewChanges` listeners. The first
-   listener acquires coverage and the last releases it; avatar-only rows create
-   no preview consumer. With no preview demand, ordinary moderation retains its
+   listener acquires coverage and the last releases it. Rows without a parsed
+   video preview create no preview consumer. With no preview demand, ordinary moderation retains its
    receipt-bounded recent replay filter and no client aggregate result limit, matching
    the regular feed's initial history-to-tail and reconnect catch-up behavior.
    Preview demand switches to a fresh request epoch. That active-preview request
