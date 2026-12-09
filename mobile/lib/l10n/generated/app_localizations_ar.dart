@@ -7520,10 +7520,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'تم تحويل المسودة إلى مقطع';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'تم تحويل المسودة إلى مقطع دون التأثيرات الوامضة. يمكن إضافتها من جديد بعد وضع المقطع في فيديو.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar => 'تعذّر تحويل المسودة';
 
   @override
@@ -11294,10 +11290,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'تم حفظ المقطع في المكتبة';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'تم حفظ المقطع دون التأثيرات الوامضة. يمكن إضافتها من جديد بعد وضع المقطع في فيديو.';
 
   @override
   String get videoEditorClipSaveFailed => 'فشل حفظ المقطع';

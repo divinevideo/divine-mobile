@@ -655,23 +655,6 @@ void main() {
       });
     });
 
-    group('withoutFlashingEffects', () {
-      test('leaves out the strobe and lightning, and keeps the rest', () {
-        final result = const EditorOverlaySnapshot(
-          effects: [VideoEffect.strobe(), VideoEffect.vhs()],
-          customEffects: [
-            CustomVideoEffect(id: lightningVideoEffectId),
-            CustomVideoEffect(id: discoVideoEffectId),
-          ],
-        ).withoutFlashingEffects();
-
-        expect(result.effects, const [VideoEffect.vhs()]);
-        expect(result.customEffects, const [
-          CustomVideoEffect(id: discoVideoEffectId),
-        ]);
-      });
-    });
-
     group('hasFlashingEffects', () {
       test('is true for a flashing built-in effect', () {
         const snapshot = EditorOverlaySnapshot(

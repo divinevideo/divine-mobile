@@ -42,7 +42,6 @@ void main() {
     late List<DivineVideoClip> saved;
     late List<(DivineVideoClip, String?)> discarded;
     late DraftClipConversions conversions;
-    late bool leftOutFlashingEffects;
     final rendered = _clip('clip_library_1');
 
     setUp(() {
@@ -52,7 +51,6 @@ void main() {
       saved = [];
       save = (clip) async => saved.add(clip);
       discarded = [];
-      leftOutFlashingEffects = false;
     });
 
     DraftClipConversionCubit build() => DraftClipConversionCubit(
@@ -61,7 +59,6 @@ void main() {
       renderDraft: (draft) async => (
         clip: await render(draft),
         sourceThumbnailPath: '/documents/keyed.jpg',
-        leftOutFlashingEffects: leftOutFlashingEffects,
       ),
       saveClip: (clip) => save(clip),
       discardClip: (clip, {keepThumbnailPath}) async =>
@@ -81,18 +78,6 @@ void main() {
           expect(saved, [rendered]);
           expect(discarded, isEmpty);
         },
-      );
-
-      blocTest<DraftClipConversionCubit, DraftClipConversionStatus>(
-        'reports the flashing effects the saved clip left out',
-        setUp: () => leftOutFlashingEffects = true,
-        build: build,
-        act: (cubit) => cubit.convert(_draftId),
-        expect: () => const [
-          DraftClipConversionStatus.converting,
-          DraftClipConversionStatus.convertedWithoutFlashingEffects,
-        ],
-        verify: (_) => expect(saved, [rendered]),
       );
 
       blocTest<DraftClipConversionCubit, DraftClipConversionStatus>(

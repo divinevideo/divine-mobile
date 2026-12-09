@@ -7073,10 +7073,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => '草稿已转换为片段';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      '草稿已转换为片段，但不含闪烁效果。把片段放进视频后再重新添加吧。';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar => '转换草稿失败';
 
   @override
@@ -10675,10 +10671,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => '片段已保存到作品库';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      '片段已保存，但不含闪烁效果。把片段放进视频后再重新添加吧。';
 
   @override
   String get videoEditorClipSaveFailed => '片段保存失败';

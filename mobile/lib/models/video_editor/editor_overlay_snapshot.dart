@@ -61,28 +61,12 @@ class EditorOverlaySnapshot {
       customEffects.isEmpty &&
       blur == 0;
 
-  /// Whether any effect flashes, so [withoutFlashingEffects] would drop it.
+  /// Whether any effect flashes (see [isFlashingVideoEffect] and
+  /// [isFlashingCustomVideoEffect]), so a clip they are baked into carries
+  /// `DivineVideoClip.hasBakedFlashingEffects`.
   bool get hasFlashingEffects =>
       effects.any((effect) => isFlashingVideoEffect(effect.type)) ||
       customEffects.any((effect) => isFlashingCustomVideoEffect(effect.id));
-
-  /// A copy without the flashing effects (see [isFlashingVideoEffect] and
-  /// [isFlashingCustomVideoEffect]).
-  EditorOverlaySnapshot withoutFlashingEffects() => EditorOverlaySnapshot(
-    capturedLayers: capturedLayers,
-    filterStates: filterStates,
-    tuneAdjustments: tuneAdjustments,
-    effects: [
-      for (final effect in effects)
-        if (!isFlashingVideoEffect(effect.type)) effect,
-    ],
-    customEffects: [
-      for (final effect in customEffects)
-        if (!isFlashingCustomVideoEffect(effect.id)) effect,
-    ],
-    blur: blur,
-    bodySize: bodySize,
-  );
 
   /// Returns the overlays visible between [start] and [end] on the editor
   /// timeline, rebased so the window starts at zero.

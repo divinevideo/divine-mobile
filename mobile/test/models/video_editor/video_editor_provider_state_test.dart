@@ -293,6 +293,27 @@ void main() {
       });
     });
 
+    group('with a flashing effect baked into a clip', () {
+      DivineVideoClip baked(ClipFlashCheck? check) =>
+          render(check).copyWith(hasBakedFlashingEffects: true);
+
+      test('requires flashing lights until the render is measured', () {
+        final state = VideoEditorProviderState(finalRenderedClip: baked(null));
+
+        expect(state.effectContentWarnings, {ContentLabel.flashingLights});
+        expect(state.requiredContentWarnings, {ContentLabel.flashingLights});
+      });
+
+      test('requires nothing once the render measures within the limits', () {
+        final state = VideoEditorProviderState(
+          finalRenderedClip: baked(const ClipFlashCheck()),
+        );
+
+        expect(state.effectContentWarnings, isEmpty);
+        expect(state.requiredContentWarnings, isEmpty);
+      });
+    });
+
     group('with a flash transition', () {
       final clips = [
         for (final id in ['a', 'b'])

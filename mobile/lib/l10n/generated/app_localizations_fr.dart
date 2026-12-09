@@ -7617,10 +7617,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Brouillon converti en clip';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'Brouillon converti en clip sans ses effets clignotants. Rajoute-les une fois le clip dans une vidéo.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Échec de la conversion du brouillon';
 
@@ -11443,10 +11439,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoEditorClipSavedSuccess =>
       'Clip enregistré dans la bibliothèque';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'Clip enregistré sans ses effets clignotants. Rajoute-les une fois le clip dans une vidéo.';
 
   @override
   String get videoEditorClipSaveFailed => 'Échec de l\'enregistrement du clip';

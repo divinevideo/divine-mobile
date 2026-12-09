@@ -7589,10 +7589,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryDraftConvertedToClipSnackbar => 'Draft converted to a clip';
 
   @override
-  String get libraryDraftConvertedToClipWithoutFlashingEffectsSnackbar =>
-      'Draft converted to a clip without its flashing effects. Add them again once the clip is in a video.';
-
-  @override
   String get libraryDraftConvertToClipFailedSnackbar =>
       'Failed to convert draft';
 
@@ -11359,10 +11355,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorClipSavedSuccess => 'Clip saved to library';
-
-  @override
-  String get videoEditorClipSavedWithoutFlashingEffects =>
-      'Clip saved without its flashing effects. Add them again once the clip is in a video.';
 
   @override
   String get videoEditorClipSaveFailed => 'Failed to save clip';
