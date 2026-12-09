@@ -104,8 +104,6 @@ class PendingVerificationService {
   static const _committedSlotKey = 'pending_verification_committed_slot';
   // Device-wide verification survives account-container replacement.
   static const List<String> deviceScopedPrefsKeys = [_committedSlotKey];
-  static const _slotA = 'pending_verification_record_a';
-  static const _slotB = 'pending_verification_record_b';
   static const _recordPrefix = 'pending_verification_record_';
   static const _legacyRecordKey = 'legacy';
 
@@ -163,6 +161,9 @@ class PendingVerificationService {
       // credential tuple is already durable before this commit point.
       await _publishSlot(slot);
       await _removeRecord(previousSlot);
+      // Retire the old credential tuple only after the new save commits,
+      // including upgrades after an earlier save left it unreachable.
+      await _removeLegacyRecord();
       await _removeRetiredInvite();
       Log.info(
         'Saved pending verification for ${redactEmailForLogs(email)}',
@@ -210,7 +211,7 @@ class PendingVerificationService {
       final slot = _preferences.getString(_committedSlotKey);
       if (attemptId != null &&
           slot != (attemptId == _legacyRecordKey ? null : attemptId)) {
-        // Supersession/global erasure retires the old identity even when
+        // Supersession retires the old identity even when
         // best-effort deletion left its payload behind. Never adopt its successor.
         return null;
       }
@@ -218,7 +219,7 @@ class PendingVerificationService {
       final List<String?> results;
       if (slot == null) {
         // Existing installs retain their original record until a new one
-        // commits or clear publishes the explicit empty marker.
+        // commits or the originating screen consumes it.
         results = await Future.wait([
           _storage.read(key: _keyDeviceCode),
           _storage.read(key: _keyVerifier),
@@ -300,13 +301,6 @@ class PendingVerificationService {
       return null;
     }
   });
-
-  /// Clear pending verification data from secure storage.
-  ///
-  /// Explicitly clears the device's current pending verification, regardless
-  /// of which attempt initiated the call. Screen completion and cancellation
-  /// use [clearAttempt] instead so a newer tab's registration survives.
-  Future<void> clear() => _storageQueue.run(_clearNow);
 
   /// Removes only the verification this caller loaded, without changing the
   /// shared publication pointer. Another tab may publish while deletion is
@@ -411,12 +405,16 @@ class PendingVerificationService {
     }
   }
 
-  Future<void> _deletePendingData() async {
-    await Future.wait([
-      _storage.delete(key: _slotA),
-      _storage.delete(key: _slotB),
-      _deleteLegacyData(),
-    ]);
+  Future<void> _removeLegacyRecord() async {
+    try {
+      await _deleteLegacyData();
+    } catch (e) {
+      Log.warning(
+        'Failed to remove superseded verification (${e.runtimeType})',
+        name: 'PendingVerificationService',
+        category: LogCategory.auth,
+      );
+    }
   }
 
   Future<void> _deleteLegacyData() async {
@@ -428,29 +426,6 @@ class PendingVerificationService {
       _storage.delete(key: _retiredInviteCodeKey),
       _storage.delete(key: _keyOwnerPublicKeyHex),
     ]);
-  }
-
-  Future<void> _clearNow() async {
-    try {
-      _storageQueue._ensurePublicationCertain();
-      await _preferences.reload();
-      final previousSlot = _preferences.getString(_committedSlotKey);
-      await _publishSlot('none');
-      await _removeRecord(previousSlot);
-      await _deletePendingData();
-      Log.info(
-        'Cleared pending verification',
-        name: 'PendingVerificationService',
-        category: LogCategory.auth,
-      );
-    } catch (e) {
-      Log.error(
-        'Failed to clear pending verification: $e',
-        name: 'PendingVerificationService',
-        category: LogCategory.auth,
-      );
-      // Don't rethrow - clearing is best-effort
-    }
   }
 
   /// Whether a complete, committed and unexpired verification can be restored.

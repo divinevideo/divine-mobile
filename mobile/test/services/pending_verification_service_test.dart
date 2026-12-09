@@ -189,7 +189,7 @@ void main() {
 
     for (final legacy in [false, true]) {
       test(
-        'attempt identity cannot revive globally erased payload (legacy $legacy)',
+        'attempt identity cannot revive consumed payload (legacy $legacy)',
         () async {
           if (legacy) {
             storedValues.addAll({
@@ -209,7 +209,7 @@ void main() {
           final older = (await service.load())!;
           when(() => storage.delete(key: any(named: 'key')))
               .thenThrow(StateError('synthetic delete refusal'));
-          await service.clear();
+          await service.clearAttempt(older);
           expect(await service.loadAttempt(older.attemptId!), isNull);
           await service.save(
             deviceCode: 'newer',
@@ -612,11 +612,11 @@ void main() {
       expect((await cold.load())?.deviceCode, 'fresh');
     });
 
-    for (final clear in [false, true]) {
+    group('failed publication fencing', () {
       for (final throwsError in [false, true]) {
         for (final optimistic in [false, true]) {
           test(
-            'failed ${clear ? 'clear' : 'save'} publication '
+            'failed save publication '
             '(${throwsError ? 'error' : 'false'}, platform cache $optimistic) '
             'fences storage and preserves the durable slot',
             () async {
@@ -624,24 +624,20 @@ void main() {
                 optimisticOnFailure: optimistic,
               )..throwOnRefusal = throwsError;
               SharedPreferencesStorePlatform.instance = platform;
-              await service.save(
+              final original = (await service.save(
                 deviceCode: 'original',
                 verifier: 'original-verifier',
                 email: 'original@example.com',
-              );
+              ))!;
               platform.refuseNext = true;
-              if (clear) {
-                await service.clear();
-              } else {
-                await expectLater(
-                  service.save(
-                    deviceCode: 'failed',
-                    verifier: 'failed-verifier',
-                    email: 'failed@example.com',
-                  ),
-                  throwsStateError,
-                );
-              }
+              await expectLater(
+                service.save(
+                  deviceCode: 'failed',
+                  verifier: 'failed-verifier',
+                  email: 'failed@example.com',
+                ),
+                throwsStateError,
+              );
               expect(
                 platform
                     .durableValues['flutter.pending_verification_committed_slot'],
@@ -664,7 +660,7 @@ void main() {
                 ),
                 throwsStateError,
               );
-              await recreated.clear();
+              await recreated.clearAttempt(original);
               expect(storedValues, preserved);
               expect(await recreated.load(), isNull);
               SharedPreferencesStorePlatform.instance =
@@ -683,7 +679,7 @@ void main() {
           );
         }
       }
-    }
+    });
 
     test('failed durable read prevents slot reuse and restoration', () async {
       final platform = _PublicationStore();
@@ -984,17 +980,17 @@ void main() {
     );
 
     test(
-      'clear keeps both slots unreadable when native deletes fail',
+      'consuming the current attempt stays durable when native deletes fail',
       () async {
-        await service.save(
+        final attempt = (await service.save(
           deviceCode: 'device',
           verifier: 'verifier',
           email: 'test@example.com',
-        );
+        ))!;
         when(
           () => storage.delete(key: any(named: 'key')),
         ).thenAnswer((_) async => throw StateError('synthetic delete failure'));
-        await service.clear();
+        await service.clearAttempt(attempt);
         expect(storedValues, contains('pending_verification_record_a'));
         expect(
           await PendingVerificationService(
@@ -1097,6 +1093,108 @@ void main() {
       },
     );
 
+    group('legacy record retirement', () {
+      setUp(() {
+        storedValues.addAll({
+          'pending_verification_device_code': 'old-device',
+          'pending_verification_verifier': 'old-verifier',
+          'pending_verification_email': 'old@example.com',
+          'pending_verification_created_at': DateTime.now().toIso8601String(),
+        });
+      });
+
+      test(
+        'a committed save removes the unreachable legacy credentials',
+        () async {
+          expect((await service.load())?.deviceCode, 'old-device');
+
+          await service.save(
+            deviceCode: 'new-device',
+            verifier: 'new-verifier',
+            email: 'new@example.com',
+          );
+
+          expect((await service.load())?.deviceCode, 'new-device');
+          expect(
+            storedValues.keys.where(
+              (key) => !key.startsWith('pending_verification_record_'),
+            ),
+            isEmpty,
+          );
+        },
+      );
+
+      test(
+        'a committed save also retires legacy data behind an existing pointer',
+        () async {
+          await preferences.setString(
+            'pending_verification_committed_slot',
+            'pending_verification_record_previous',
+          );
+          storedValues['pending_verification_record_previous'] = '{}';
+
+          await service.save(
+            deviceCode: 'new-device',
+            verifier: 'new-verifier',
+            email: 'new@example.com',
+          );
+
+          expect((await service.load())?.deviceCode, 'new-device');
+          expect(
+            storedValues.keys.where(
+              (key) => !key.startsWith('pending_verification_record_'),
+            ),
+            isEmpty,
+          );
+        },
+      );
+
+      test(
+        'a staging failure preserves the resumable legacy credentials',
+        () async {
+          when(
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
+            ),
+          ).thenThrow(StateError('synthetic staging refusal'));
+
+          await expectLater(
+            service.save(
+              deviceCode: 'new-device',
+              verifier: 'new-verifier',
+              email: 'new@example.com',
+            ),
+            throwsStateError,
+          );
+
+          expect((await service.load())?.deviceCode, 'old-device');
+          expect((await service.load())?.verifier, 'old-verifier');
+        },
+      );
+
+      test(
+        'legacy deletion refusal does not revoke the committed successor',
+        () async {
+          when(() => storage.delete(key: 'pending_verification_verifier'))
+              .thenThrow(StateError('synthetic deletion refusal'));
+
+          await service.save(
+            deviceCode: 'new-device',
+            verifier: 'new-verifier',
+            email: 'new@example.com',
+          );
+
+          expect((await service.load())?.deviceCode, 'new-device');
+          expect(storedValues['pending_verification_verifier'], 'old-verifier');
+          expect(
+            storedValues,
+            isNot(contains('pending_verification_device_code')),
+          );
+        },
+      );
+    });
+
     test('save removes retired invite-code data', () async {
       storedValues['pending_verification_invite_code'] = 'ABCD-EFGH';
 
@@ -1140,12 +1238,26 @@ void main() {
       expect(pending!.deviceCode, 'device123');
     });
 
-    test('clear removes retired invite-code data', () async {
-      storedValues['pending_verification_invite_code'] = 'ABCD-EFGH';
+    test(
+      'consuming a legacy attempt removes retired invite-code data',
+      () async {
+        storedValues['pending_verification_invite_code'] = 'ABCD-EFGH';
 
-      await service.clear();
+        await service.clearAttempt(
+          PendingVerification(
+            attemptId: 'legacy',
+            deviceCode: 'legacy-device',
+            verifier: 'legacy-verifier',
+            email: 'legacy@example.com',
+            createdAt: DateTime.now(),
+          ),
+        );
 
-      expect(storedValues, isNot(contains('pending_verification_invite_code')));
-    });
+        expect(
+          storedValues,
+          isNot(contains('pending_verification_invite_code')),
+        );
+      },
+    );
   });
 }

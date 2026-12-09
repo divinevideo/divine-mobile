@@ -82,7 +82,6 @@ void main() {
       when(
         () => mockAuthService.authStateStream,
       ).thenAnswer((_) => authStateController.stream);
-      when(() => mockPendingVerification.clear()).thenAnswer((_) async {});
       await stubCommittedListAccount(
         auth: mockAuthService,
         preferences: await SharedPreferences.getInstance(),
