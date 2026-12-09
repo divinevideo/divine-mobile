@@ -653,8 +653,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
 /// or late by ``burstTime(_:speed:)``, never closer than 0.38 s to the launch
 /// before: no more than three bursts a second, at any speed. A burst's own
 /// time runs `speed` times as fast as real time. On the beat, rockets go up on
-/// each beat, which the Dart editor keeps a third of a second apart, and a
-/// burst's own time runs at least as fast as real time.
+/// each beat, and a burst's own time runs at least as fast as real time.
 ///
 /// Each launch sends up ``rockets(_:intensity:)`` rockets together, more the
 /// higher the intensity, one to three: they burst at the same moment, so a

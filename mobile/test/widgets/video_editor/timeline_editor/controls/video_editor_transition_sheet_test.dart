@@ -29,7 +29,6 @@ void main() {
       int overlapMaxMs = 2000,
       int dipMaxMs = 2000,
       bool limitedByNeighbor = false,
-      bool Function(editor.ClipTransition transition)? flashSuppressed,
       bool disableAnimations = false,
       ThemeData? theme,
     }) async {
@@ -61,7 +60,6 @@ void main() {
                                 overlapMaxMs: overlapMaxMs,
                                 dipMaxMs: dipMaxMs,
                                 limitedByNeighbor: limitedByNeighbor,
-                                flashSuppressed: flashSuppressed,
                               ),
                             ),
                           ),
@@ -511,45 +509,6 @@ void main() {
           editor.ClipTransitionDirection.up,
         );
       });
-
-      testWidgets('explains a flash that plays as a dissolve', (tester) async {
-        await widen(tester);
-        final asked = <editor.ClipTransition>[];
-        await openPicker(
-          tester,
-          flashSuppressed: (transition) {
-            asked.add(transition);
-            return transition.type.flashes;
-          },
-        );
-
-        await pick(tester, l10n.videoEditorTransitionFlash);
-        expect(
-          find.text(l10n.videoEditorTransitionFlashTooClose),
-          findsOneWidget,
-        );
-        expect(asked.last.type, editor.ClipTransitionType.flash);
-
-        await pick(tester, l10n.videoEditorTransitionGlitch);
-        expect(
-          find.text(l10n.videoEditorTransitionFlashTooClose),
-          findsNothing,
-        );
-      });
-
-      testWidgets('keeps quiet about a flash with room around it', (
-        tester,
-      ) async {
-        await widen(tester);
-        await openPicker(tester, flashSuppressed: (_) => false);
-
-        await pick(tester, l10n.videoEditorTransitionFlash);
-
-        expect(
-          find.text(l10n.videoEditorTransitionFlashTooClose),
-          findsNothing,
-        );
-      });
     });
 
     group('light leak, wipes, flip and cube', () {
@@ -705,23 +664,6 @@ void main() {
             .first;
         expect(
           find.descendant(of: tile, matching: find.byType(ColorFiltered)),
-          findsOneWidget,
-        );
-      });
-
-      testWidgets('explains a light leak that plays as a dissolve', (
-        tester,
-      ) async {
-        await widen(tester);
-        await openPicker(
-          tester,
-          flashSuppressed: (transition) => transition.type.flashes,
-        );
-
-        await pick(tester, l10n.videoEditorTransitionLightLeak);
-
-        expect(
-          find.text(l10n.videoEditorTransitionFlashTooClose),
           findsOneWidget,
         );
       });

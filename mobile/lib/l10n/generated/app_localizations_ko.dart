@@ -10017,14 +10017,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorDropsShuffle => '섞기';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어서 여기서는 다른 효과를 바꿨어요.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      '깜빡이는 효과는 한 번에 하나만 쓸 수 있어요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       '시간 효과와 데이터모시는 한 번에 하나만 쓸 수 있어요. 두 개를 함께 쓰면 내보낸 뒤 모습이 달라져서 여기서는 다른 효과를 바꿨어요.';
 
@@ -11871,10 +11863,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => '큐브';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      '다른 플래시와 1초 이내라서 여기서는 디졸브로 재생돼요. 깜빡임이 너무 많으면 민감한 사람에게 해로울 수 있어요.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => '전환 편집';

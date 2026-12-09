@@ -209,17 +209,6 @@ void main() {
       expect(deadEnds, isEmpty);
     });
 
-    test('never lets the strobe flash faster than twice a second', () {
-      final tempo =
-          effectSettingOf(
-                const EditorEffectType.builtIn(VideoEffectType.strobe),
-                VideoEffectParams.tempo,
-              )!
-              as EffectSliderSetting;
-
-      expect(tempo.max, lessThanOrEqualTo(1));
-    });
-
     // The native PixelSortVideoEffect clamps the length to 0.3–2 and reads
     // directions 0 to 3; a slider or choice past them would do nothing.
     test('starts the pixel sort at mid sensitivity, its default length and '

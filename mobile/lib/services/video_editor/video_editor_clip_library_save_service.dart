@@ -14,7 +14,6 @@ import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
-import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
@@ -83,8 +82,7 @@ class VideoEditorClipLibrarySaveService {
     );
 
     // A library clip keeps no record of the effects baked into it, so a video
-    // reusing it could neither require the Flashing Lights warning nor keep a
-    // second flashing effect off it.
+    // reusing it could not require the Flashing Lights warning.
     final parameters = _renderParameters(overlays?.withoutFlashingEffects());
 
     // usePersistentStorage writes into the documents dir, which the library
@@ -149,10 +147,10 @@ class VideoEditorClipLibrarySaveService {
   ///
   /// This is the render a post from the library runs, with the overlays the
   /// stored parameters drop restored by [renderParameters], so the clip looks
-  /// and sounds like the draft. Flashing effects are left out and flash
-  /// transitions become dissolves, as in [flattenClipForLibrary] and the
-  /// merge: a library clip keeps no record of what is baked into it, so a
-  /// video reusing it could not carry the Flashing Lights warning. The
+  /// and sounds like the draft. Flashing effects are left out, as in
+  /// [flattenClipForLibrary]: a library clip keeps no record of what is baked
+  /// into it, so a video reusing it could not carry the Flashing Lights
+  /// warning. The
   /// result's `leftOutFlashingEffects` says whether the draft had any, so the
   /// user can be told.
   ///
@@ -184,14 +182,12 @@ class VideoEditorClipLibrarySaveService {
 
     final draftParameters = await renderParameters.buildForDraft(draft);
     final parameters = _withoutFlashingEffects(draftParameters);
-    final clips = VideoEditorMergeService.withoutFlashTransitions(
-      bakeCapturedChromaKey == null
-          ? draft.clips
-          : await bakePendingCapturedChromaKeys(
-              draft.clips,
-              bakeCapturedChromaKey,
-            ),
-    );
+    final clips = bakeCapturedChromaKey == null
+        ? draft.clips
+        : await bakePendingCapturedChromaKeys(
+            draft.clips,
+            bakeCapturedChromaKey,
+          );
 
     final (
       rendered,

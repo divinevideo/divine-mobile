@@ -49,8 +49,7 @@ class HitTimingSettings extends Equatable {
   static const maxDuration = Duration(seconds: 3);
 
   /// The shortest and the longest time between two hits. Two hits are never
-  /// closer than [minInterval], which also keeps the blasts, which flash,
-  /// within three flashes a second on their own.
+  /// closer than [minInterval], so each plays out before the next.
   static const minInterval = Duration(milliseconds: 400);
   static const maxInterval = Duration(seconds: 4);
 

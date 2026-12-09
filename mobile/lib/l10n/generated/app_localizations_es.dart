@@ -10590,14 +10590,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Mezclar';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Solo un efecto parpadeante a la vez. Demasiado parpadeo puede hacer daño a las personas sensibles, así que aquí hemos reemplazado el otro.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Solo un efecto parpadeante a la vez. Demasiado parpadeo puede hacer daño a las personas sensibles.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Solo un efecto de Tiempo o Datamosh a la vez. Dos juntos se verían distintos al exportar, así que aquí hemos reemplazado el otro.';
 
@@ -12537,10 +12529,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Cubo';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Está a menos de un segundo de otro destello, así que acá se ve como disolvencia. Demasiado parpadeo puede hacer daño a las personas sensibles.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Editar transición';

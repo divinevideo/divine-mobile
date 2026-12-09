@@ -148,7 +148,7 @@ void main() {
       );
 
       blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
-        'previews a flashing pick without the other flashing effects',
+        'previews a flashing pick on top of the other flashing effects',
         build: buildCubit,
         seed: () => const VideoEditorEffectsState(
           applied: [
@@ -169,6 +169,10 @@ void main() {
           expect(
             [for (final e in cubit.state.previewEffects) e.effect],
             [
+              const VideoEffect.negativeFlash(
+                startTime: Duration(seconds: 1),
+                endTime: Duration(seconds: 2),
+              ),
               vignette.effect,
               const VideoEffect.strobe(
                 intensity: VideoEditorEffectsCubit.defaultIntensity,
@@ -208,7 +212,7 @@ void main() {
       );
 
       blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
-        'previews picked lightning without the built-in flashing effects',
+        'previews picked lightning beside the built-in flashing effects',
         build: buildCubit,
         seed: () => const VideoEditorEffectsState(
           applied: [
@@ -220,7 +224,10 @@ void main() {
           ..startEditing()
           ..selectType(EditorEffectType.lightning),
         verify: (cubit) {
-          expect(cubit.state.previewEffects, const [vignette]);
+          expect(cubit.state.previewEffects, const [
+            EditorVideoEffect(id: 'strobe', effect: VideoEffect.strobe()),
+            vignette,
+          ]);
           expect(
             [for (final e in cubit.state.previewCustomEffects) e.id],
             [lightningVideoEffectId],
@@ -229,8 +236,7 @@ void main() {
       );
 
       blocTest<VideoEditorEffectsCubit, VideoEditorEffectsState>(
-        'previews a picked strobe without committed lightning, and keeps '
-        'disco',
+        'previews a picked strobe beside committed lightning and disco',
         build: buildCubit,
         seed: () => VideoEditorEffectsState(
           applied: [
@@ -252,7 +258,7 @@ void main() {
         verify: (cubit) {
           expect(
             [for (final e in cubit.state.previewCustomEffects) e.id],
-            [discoVideoEffectId],
+            [lightningVideoEffectId, discoVideoEffectId],
           );
         },
       );
@@ -588,8 +594,7 @@ void main() {
         });
       });
 
-      test('lets a new flashing effect replace another one in its window, '
-          'and says so', () {
+      test('lets a new flashing effect play on top of another one', () {
         const negative = EditorVideoEffect(
           id: 'negative',
           effect: VideoEffect.negativeFlash(
@@ -605,8 +610,12 @@ void main() {
 
         final result = cubit.confirm();
 
-        expect(result.replaced, EditorEffectExclusiveGroup.flashing);
-        expect(result.effects.map((e) => e.id), ['vignette', 'new']);
+        expect(result.replaced, isNull);
+        expect(result.effects.map((e) => e.id), [
+          'negative',
+          'vignette',
+          'new',
+        ]);
         expect(cubit.state.applied, result.effects);
       });
 

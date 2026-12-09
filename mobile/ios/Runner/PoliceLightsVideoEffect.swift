@@ -16,8 +16,7 @@ import pro_video_editor
 /// (the left light's and the right light's colour, as ARGB integers), `size`
 /// (0.5–2: how far the lights reach, as a share of the default) and
 /// `strikesUs`, when it strikes, in microseconds after the effect's start.
-/// The Dart side times the strikes, on the beat or every half second, within
-/// three flashes a second together with the video's other flashes, so this
+/// The Dart side times the strikes, on the beat or every half second, and this
 /// draws them as they come. `fadeInUs`, `fadeOutUs` and `durationUs` fade its
 /// strength in and out.
 final class PoliceLightsVideoEffect: ShaderVideoEffect {
@@ -107,9 +106,9 @@ final class PoliceLightsVideoEffect: ShaderVideoEffect {
 /// The strikes take turns: the first, the third and so on light the left
 /// light, the others the right one. Each lights its side up over ``riseUs``,
 /// holds it until ``fallAtUs`` after the strike, and lets it go dark over
-/// ``fallUs``, eased in and out, so it flashes once and is dark again long
-/// before its side's next strike, at least two thirds of a second later. The
-/// other side may light up while it is still going dark. Before the first
+/// ``fallUs``, eased in and out, so it flashes once and is dark again 0.4 s
+/// after its strike; a strike on its side before then starts its flash over.
+/// The other side may light up while it is still going dark. Before the first
 /// strike both are dark.
 enum PoliceLightsPulses {
   /// How long a light takes to come on.

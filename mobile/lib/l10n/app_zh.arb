@@ -5104,8 +5104,6 @@
   "videoEditorDropsFrostLabel": "磨砂",
   "videoEditorDropsFringesLabel": "色边",
   "videoEditorDropsShuffle": "随机排列",
-  "videoEditorEffectsFlashingReplaced": "一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人，所以我们在这里替换了另一个。",
-  "videoEditorEffectsFlashingNotDuplicated": "一次只能用一个闪烁效果。闪烁太多可能会伤害对闪光敏感的人。",
   "videoEditorEffectsTimeReplaced": "时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样，所以我们在这里替换了另一个。",
   "videoEditorEffectsTimeNotDuplicated": "时光效果和数据融化一次只能用一个。两个叠在一起，导出后会和预览不一样。",
   "videoEditorEffectsOnBeat": "卡点",
@@ -5861,7 +5859,6 @@
   "videoEditorTransitionDiagonalWipe": "斜向擦除",
   "videoEditorTransitionFlip": "翻转",
   "videoEditorTransitionCube": "立方体",
-  "videoEditorTransitionFlashTooClose": "与另一个闪光相隔不到一秒，所以这里会以叠化播放。闪烁太多可能会伤害对闪光敏感的人。",
   "@videoEditorTransitionWipe": {
     "description": "Transition option where the next clip is progressively revealed over the current one."
   },

@@ -10610,14 +10610,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorDropsShuffle => 'Neu mischen';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'Immer nur ein blinkender Effekt. Zu viel Blinken kann empfindlichen Menschen schaden, deshalb haben wir den anderen hier ersetzt.';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'Immer nur ein blinkender Effekt. Zu viel Blinken kann empfindlichen Menschen schaden.';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'Immer nur ein Zeit-Effekt oder Datamosh. Zwei zusammen sähen nach dem Export anders aus, deshalb haben wir den anderen hier ersetzt.';
 
@@ -12559,10 +12551,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'Würfel';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'Keine Sekunde von einem anderen Blitz entfernt, darum wird hier überblendet. Zu viel Blinken kann empfindlichen Menschen schaden.';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel => 'Übergang bearbeiten';

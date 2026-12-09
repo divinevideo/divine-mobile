@@ -10481,14 +10481,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorDropsShuffle => 'ملائیں';
 
   @override
-  String get videoEditorEffectsFlashingReplaced =>
-      'ایک وقت میں صرف ایک ٹمٹماتا ایفیکٹ۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔';
-
-  @override
-  String get videoEditorEffectsFlashingNotDuplicated =>
-      'ایک وقت میں صرف ایک ٹمٹماتا ایفیکٹ۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے۔';
-
-  @override
   String get videoEditorEffectsTimeReplaced =>
       'ایک وقت میں صرف ایک وقت والا ایفیکٹ یا ڈیٹاموش۔ دو ایک ساتھ ایکسپورٹ کے بعد مختلف دکھائی دیں گے، اس لیے ہم نے یہاں دوسرے کو بدل دیا۔';
 
@@ -12416,10 +12408,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTransitionCube => 'مکعب';
-
-  @override
-  String get videoEditorTransitionFlashTooClose =>
-      'دوسرے فلیش سے ایک سیکنڈ سے کم فاصلے پر ہے، اس لیے یہاں ڈیزالو کے طور پر چلے گا۔ زیادہ ٹمٹماہٹ حساس لوگوں کو نقصان پہنچا سکتی ہے۔';
 
   @override
   String get videoEditorTransitionButtonSemanticLabel =>

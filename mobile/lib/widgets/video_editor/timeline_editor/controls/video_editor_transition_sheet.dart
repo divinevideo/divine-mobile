@@ -212,8 +212,6 @@ Future<void> _showTransitionSheet(
           ).inMilliseconds,
         ),
         limitedByNeighbor: roomPerSide < unconstrainedRoom,
-        flashSuppressed: (transition) =>
-            _flashSuppressed(clips, editedClip, transition),
         initial: editedClip.transition,
       ),
     ),
@@ -277,26 +275,6 @@ Duration _roomPerSide(List<DivineVideoClip> clips, int leftClipIndex) {
   return room.isNegative ? Duration.zero : room;
 }
 
-/// Whether [transition], set on [editedClip], would render without its flash
-/// because [clampTransitions] finds it within a second of another flash
-/// transition on the looping video.
-bool _flashSuppressed(
-  List<DivineVideoClip> clips,
-  DivineVideoClip editedClip,
-  ClipTransition transition,
-) {
-  if (!transition.type.flashes) return false;
-  final edited = [
-    for (final clip in clips)
-      if (clip.id == editedClip.id)
-        clip.copyWith(transition: transition)
-      else
-        clip,
-  ];
-  final rendered = clampTransitions(edited)[editedClip.id];
-  return rendered != null && !rendered.type.flashes;
-}
-
 /// Snaps [ms] down to the slider's step grid and into its valid range, so every
 /// division lands on a clean 0.01s value (an off-grid max makes the slider
 /// interpolate ugly intermediate steps).
@@ -312,7 +290,6 @@ class TransitionPickerView extends StatefulWidget {
     this.overlapMaxMs = _maxDurationMs,
     this.dipMaxMs = _maxDurationMs,
     this.limitedByNeighbor = false,
-    this.flashSuppressed,
     super.key,
   });
 
@@ -330,11 +307,6 @@ class TransitionPickerView extends StatefulWidget {
   /// has a transition that uses part of the shared clip. Drives the hint shown
   /// under the duration slider.
   final bool limitedByNeighbor;
-
-  /// Whether a picked flash transition would play as a dissolve because it
-  /// is within a second of another flash; drives the hint under the options.
-  /// `null` never shows the hint.
-  final bool Function(ClipTransition transition)? flashSuppressed;
 
   final ClipTransition? initial;
 
@@ -418,9 +390,6 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final transition = _buildTransition();
-    final flashSuppressed =
-        transition != null &&
-        (widget.flashSuppressed?.call(transition) ?? false);
     final fromPath = context.select(
       (TransitionBoundaryCubit c) => c.state.fromFramePath,
     );
@@ -509,15 +478,6 @@ class _TransitionPickerViewState extends State<TransitionPickerView>
                     const SizedBox(height: 6),
                     Text(
                       l10n.videoEditorTransitionDurationLimitedHint,
-                      style: VineTheme.labelSmallFont(
-                        color: context.vineColors.secondaryText,
-                      ),
-                    ),
-                  ],
-                  if (flashSuppressed) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      l10n.videoEditorTransitionFlashTooClose,
                       style: VineTheme.labelSmallFont(
                         color: context.vineColors.secondaryText,
                       ),

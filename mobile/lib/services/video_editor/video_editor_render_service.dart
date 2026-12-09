@@ -971,9 +971,8 @@ class VideoEditorRenderService {
     // The effects that read earlier frames first, the looks after the effects
     // editor's other effects, and Adjust after all of them, as in the preview;
     // see customVideoEffectsInRenderOrder and adjustVideoEffectsOf for why.
-    // Lightning and the blasts keep clear of the flashes of the built-in
-    // effects. A shape an effect is limited to moves into the frame the
-    // renderer draws effects on.
+    // A shape an effect is limited to moves into the frame the renderer draws
+    // effects on.
     final (:effects, :customEffects) = await withEffectMasksInRenderFrame(
       effects: timedEffects,
       customEffects: customVideoEffectsOnOutput(
@@ -985,7 +984,6 @@ class VideoEditorRenderService {
         ],
         timelineMap,
         beats: beats,
-        flashingEffects: timedEffects,
         soundLevels: soundLevels,
       ),
       segments: volumeSegments,

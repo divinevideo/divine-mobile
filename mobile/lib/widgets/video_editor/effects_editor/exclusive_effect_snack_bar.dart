@@ -1,5 +1,4 @@
-// ABOUTME: Explains why two flashing effects, or two Time effects, cannot run
-// ABOUTME: at the same time.
+// ABOUTME: Explains why two Time effects cannot run at the same time.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,8 +17,6 @@ void showExclusiveEffectReplacedSnackBar(
   ScaffoldMessenger.of(context).showSnackBar(
     DivineSnackbarContainer.snackBar(
       switch (group) {
-        EditorEffectExclusiveGroup.flashing =>
-          context.l10n.videoEditorEffectsFlashingReplaced,
         EditorEffectExclusiveGroup.earlierFrames =>
           context.l10n.videoEditorEffectsTimeReplaced,
       },
@@ -37,8 +34,6 @@ void showExclusiveEffectNotDuplicatedSnackBar(
   ScaffoldMessenger.of(context).showSnackBar(
     DivineSnackbarContainer.snackBar(
       switch (group) {
-        EditorEffectExclusiveGroup.flashing =>
-          context.l10n.videoEditorEffectsFlashingNotDuplicated,
         EditorEffectExclusiveGroup.earlierFrames =>
           context.l10n.videoEditorEffectsTimeNotDuplicated,
       },
