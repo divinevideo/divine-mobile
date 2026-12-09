@@ -7,6 +7,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _MockBindingService extends Mock implements NostrCreatorBindingService {}
 
 void main() {
@@ -44,6 +46,56 @@ void main() {
           nip05: () => 'alice@example.com',
           timeout: timeout ?? C2paCreatorBindingFactory.defaultTimeout,
         );
+
+    group('boundTo', () {
+      final sender = testPubkeyFromSeed(1);
+      final other = testPubkeyFromSeed(2);
+
+      NostrCreatorBindingAssertion bindingOf(String pubkey) =>
+          NostrCreatorBindingAssertion(
+            assertionLabel: NostrCreatorBindingService.assertionLabel,
+            payloadJson: '{}',
+            signature: 'signature',
+            pubkey: pubkey,
+          );
+
+      C2paCreatorBindingFactory factoryHashingAnything() =>
+          C2paCreatorBindingFactory(
+            bindingService: () => bindingService,
+            nip05: () => null,
+            sha256OfFile: (_) async => 'hash',
+          );
+
+      test('binds the account it was bound to', () async {
+        final own = bindingOf(sender);
+        when(stubCreate()).thenAnswer((_) async => own);
+
+        final result = await factoryHashingAnything().boundTo(sender)(
+          '/clip.mp4',
+        );
+
+        expect(result, same(own));
+      });
+
+      test('refuses a binding for an account signed in since', () async {
+        when(stubCreate()).thenAnswer((_) async => bindingOf(other));
+
+        await expectLater(
+          factoryHashingAnything().boundTo(sender)('/clip.mp4'),
+          throwsA(isA<CreatorBindingAccountChangedException>()),
+        );
+      });
+
+      test('passes on no binding at all', () async {
+        when(stubCreate()).thenAnswer((_) async => null);
+
+        final result = await factoryHashingAnything().boundTo(sender)(
+          '/clip.mp4',
+        );
+
+        expect(result, isNull);
+      });
+    });
 
     group('create', () {
       test('binds the hash of the file about to be signed', () async {

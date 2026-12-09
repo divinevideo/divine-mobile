@@ -390,6 +390,52 @@ void main() {
           expect(result.status, equals(ClipProvenanceStatus.verified));
         });
 
+        test('verifies a still edited from a photo the camera took', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'turned': _edit([_ingredient('photo', format: 'image/jpeg')]),
+              'photo': _capture(),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.verified));
+        });
+
+        test('rejects an edit whose parent is neither video nor photo', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'dubbed': _edit([_ingredient('sound', format: 'audio/mpeg')]),
+              'sound': _capture(),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
+        });
+
+        test('rejects an edit of a photo with no manifest', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain({
+              'turned': _edit([_ingredient(null, format: 'image/jpeg')]),
+            }),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
+        });
+
+        test('rejects an edit of a photo an untrusted signer signed', () {
+          final result = ClipProvenanceVerifier.evaluate(
+            _chain(
+              {
+                'turned': _edit([_ingredient('photo', format: 'image/jpeg')]),
+                'photo': _capture(),
+              },
+              untrusted: {'photo'},
+            ),
+          );
+
+          expect(result.status, equals(ClipProvenanceStatus.untrustedSigner));
+        });
+
         test('rejects an edit of a video with no manifest', () {
           final result = ClipProvenanceVerifier.evaluate(
             _chain({
@@ -604,6 +650,39 @@ void main() {
 
         expect(result.status, equals(ClipProvenanceStatus.verified));
         expect(readWithPems, equals([_cachedPem, _freshPem]));
+      });
+
+      group('when the refresh after an untrusted signer fails', () {
+        setUp(() {
+          when(trustAnchors.load).thenAnswer(
+            (_) async =>
+                const C2paTrustAnchors(pem: _cachedPem, isFresh: false),
+          );
+          when(
+            () => trustAnchors.load(forceRefresh: true),
+          ).thenAnswer((_) async => null);
+        });
+
+        Map<String, dynamic> untrusted(String _) => _report(
+          validationState: 'Valid',
+          failureCodes: ['signingCredential.untrusted'],
+        );
+
+        test('keeps the cached verdict', () async {
+          final result = await createVerifier(untrusted).verify('/clip');
+
+          expect(result.status, equals(ClipProvenanceStatus.untrustedSigner));
+          expect(readWithPems, equals([_cachedPem]));
+        });
+
+        test('reports unavailable when the caller can try again', () async {
+          final result = await createVerifier(
+            untrusted,
+          ).verify('/clip', unsettledSignerIsUnavailable: true);
+
+          expect(result.status, equals(ClipProvenanceStatus.unavailable));
+          expect(readWithPems, equals([_cachedPem]));
+        });
       });
 
       test('does not retry when the anchors were already fresh', () async {

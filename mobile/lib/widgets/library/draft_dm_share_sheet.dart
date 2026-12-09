@@ -86,6 +86,9 @@ Future<void> showDraftDmShare(
             senderPubkey: owner,
             recipientPubkey: recipient.pubkey,
             loadDraft: loadDraft,
+            signDraft: (draft) => ref
+                .read(draftTransferServiceProvider)
+                .signForTransfer(draft, senderPubkey: owner),
             exportDraft: (draft) {
               final transfer = ref.read(draftTransferServiceProvider);
               return getTemporaryDirectory().then(

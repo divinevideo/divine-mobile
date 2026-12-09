@@ -120,9 +120,16 @@ class StopMotionFrameSampleService {
       rethrow;
     }
 
+    // Each still is an edit of the clip's footage, and is signed as one.
+    final sources = clip.signingSources;
     final frames = [
       for (final path in paths)
-        if (path != null) StopMotionClipFrame(path: path, duration: hold),
+        if (path != null)
+          StopMotionClipFrame(
+            path: path,
+            duration: hold,
+            derivedFrom: sources,
+          ),
     ];
     if (frames.isEmpty) {
       Log.warning(

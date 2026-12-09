@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
@@ -26,6 +27,57 @@ DivineVideoClip _clip(String id, {String? file}) => DivineVideoClip(
 );
 
 void main() {
+  group('editStepsOf', () {
+    DivineVideoClip stills(
+      List<StopMotionClipFrame> frames, {
+      bool importedSource = false,
+    }) => DivineVideoClip(
+      id: 'stills',
+      stopMotionFrames: frames,
+      duration: const Duration(seconds: 1),
+      recordedAt: DateTime.utc(2026, 12),
+      targetAspectRatio: .vertical,
+      originalAspectRatio: 9 / 16,
+      importedSource: importedSource,
+    );
+
+    const photo = StopMotionClipFrame(
+      path: '$_docs/photo.jpg',
+      duration: Duration(milliseconds: 100),
+    );
+    const sampled = StopMotionClipFrame(
+      path: '$_docs/sampled.jpg',
+      duration: Duration(milliseconds: 100),
+      derivedFrom: [_take],
+    );
+
+    test('signs a still made from footage as an edit of it', () {
+      expect(editStepsOf(stills(const [photo, sampled])), [
+        (path: sampled.path, sources: const [_take]),
+      ]);
+    });
+
+    test('signs a still turned in a clip someone else sent', () {
+      // A received draft loses every still's sources, so any it names were
+      // recorded on this device.
+      expect(editStepsOf(stills(const [sampled], importedSource: true)), [
+        (path: sampled.path, sources: const [_take]),
+      ]);
+    });
+
+    test('leaves a still named among its own sources alone', () {
+      final own = StopMotionClipFrame(
+        path: photo.path,
+        duration: photo.duration,
+        derivedFrom: [
+          C2paEditSource(path: photo.path, kind: C2paSourceKind.image),
+        ],
+      );
+
+      expect(editStepsOf(stills([own])), isEmpty);
+    });
+  });
+
   group('swapFiles', () {
     test('names nothing for a clip the editor has not changed', () {
       expect(_clip('take').swapFiles, isEmpty);

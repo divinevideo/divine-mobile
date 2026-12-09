@@ -315,6 +315,7 @@ void main() {
     CameraServiceFactory? cameraServiceFactory,
     bool liveChromaKeySupported = false,
     ReadVideoEditorState readVideoEditorState = VideoEditorProviderState.new,
+    Future<void> Function(String path)? recordPhotoProof,
   }) {
     return VideoRecorderBloc(
       readClipManager: readClipManager ?? () => clipManager,
@@ -327,6 +328,7 @@ void main() {
       onRecordingStarted: onRecordingStarted,
       publishRemoteRecorderState: publishRemoteRecorderState,
       liveChromaKeySupported: liveChromaKeySupported,
+      recordPhotoProof: recordPhotoProof ?? (_) async {},
     );
   }
 
@@ -6391,6 +6393,60 @@ void main() {
           );
         },
       );
+
+      group('proof of the stills', () {
+        late List<String> proven;
+
+        setUp(() => proven = []);
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'proves each still as a photo the camera took',
+          build: () => buildBloc(
+            recordPhotoProof: (path) async {
+              proven.add(path);
+            },
+          ),
+          seed: () => const VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.stopMotion,
+          ),
+          act: (bloc) async {
+            bloc.add(const VideoRecorderStopMotionFrameCaptured());
+            await pumpEventQueue();
+          },
+          verify: (_) => expect(proven, [framePath]),
+        );
+
+        blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
+          'proves no still that lands after the session was assembled',
+          setUp: () {
+            stubClipIngest();
+            captureGate = Completer<void>();
+            when(() => cameraService.capturePhoto()).thenAnswer((_) async {
+              await captureGate.future;
+              return PhotoCaptureResult(filePath: framePath);
+            });
+          },
+          build: () => buildBloc(
+            recordPhotoProof: (path) async {
+              proven.add(path);
+            },
+          ),
+          seed: () => VideoRecorderBlocState(
+            recorderMode: VideoRecorderMode.stopMotion,
+            stopMotionFrames: [frameAPath],
+          ),
+          act: (bloc) async {
+            bloc.add(const VideoRecorderStopMotionFrameCaptured());
+            await pumpEventQueue();
+            bloc.add(const VideoRecorderStopMotionAssembleRequested());
+            await pumpEventQueue();
+            captureGate.complete();
+            await pumpEventQueue();
+          },
+          // The still is deleted, so nothing may ever sign it.
+          verify: (_) => expect(proven, isEmpty),
+        );
+      });
 
       blocTest<VideoRecorderBloc, VideoRecorderBlocState>(
         'a frame captured while ready (assemble done, navigation pending) '
