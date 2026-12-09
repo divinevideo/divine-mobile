@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:meta/meta.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nip17/file_encryption.dart';
+import 'package:openvine/services/dm_audio_container.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 
 /// Thrown when a received encrypted video cannot be kept or played: it is too
@@ -64,6 +65,9 @@ class DmVideoStorageException extends DmVideoUnavailableException {
   const DmVideoStorageException(super.message) : super(mayPass: true);
 }
 
+/// A voice message's decrypted audio and the container its bytes are in.
+typedef DmDecryptedAudio = ({Uint8List bytes, DmAudioContainer container});
+
 /// Downloads and decrypts a received encrypted video DM.
 ///
 /// The ciphertext is a public Blossom blob, so the download carries no viewer
@@ -100,6 +104,10 @@ class DmVideoDecryptor {
 
   /// Redirects followed to reach the ciphertext, each checked for HTTPS.
   static const int maxRedirects = 5;
+
+  /// The most ciphertext a voice message may be, whatever its `size` tag
+  /// says: far more than a voice clip needs, and far less than a video.
+  static const int maxAudioCiphertextBytes = 20 * 1024 * 1024;
 
   static const Set<int> _redirectStatuses = {301, 302, 303, 307, 308};
 
@@ -177,10 +185,68 @@ class DmVideoDecryptor {
     return compute(_verifyAndDecrypt, (
       ciphertext: ciphertext,
       expectedHash: metadata.fileHash?.toLowerCase(),
+      expectedPlainHash: null,
       hexKey: metadata.decryptionKey,
       hexNonce: metadata.decryptionNonce,
       encryption: _encryption,
     ));
+  }
+
+  /// Downloads, verifies and decrypts [message]'s audio, and names the
+  /// container its bytes are really in.
+  ///
+  /// The sender's file type only says that this is audio at all. The download
+  /// is cut off past [maxBytes] of ciphertext, which defaults to
+  /// [maxAudioCiphertextBytes], and stops once [stillWanted] says no.
+  ///
+  /// Throws a [DmVideoUnavailableException] for what [decrypt] refuses, and
+  /// when the decrypted bytes do not match the sender's `ox` tag (one that
+  /// only repeats `x` is not a hash of them) or are in no container a voice
+  /// message is played from. All of that is checked before the audio reaches
+  /// a decoder.
+  @useResult
+  Future<DmDecryptedAudio> decryptAudio(
+    DmMessage message, {
+    int? maxBytes,
+    bool Function()? stillWanted,
+  }) async {
+    final metadata = message.fileMetadata;
+    if (metadata == null || !metadata.isAudio) {
+      throw const DmVideoUnavailableException('message is not audio');
+    }
+    if (!_hexKey.hasMatch(metadata.decryptionKey) ||
+        !_hexNonce.hasMatch(metadata.decryptionNonce)) {
+      throw const DmVideoUnavailableException(
+        'the message carries a malformed key or nonce',
+      );
+    }
+
+    final ciphertext = await _download(
+      message.content,
+      maxBytes: maxBytes ?? maxAudioCiphertextBytes,
+      stillWanted: stillWanted,
+    );
+    if (stillWanted != null && !stillWanted()) {
+      throw const DmVideoWithdrawnException();
+    }
+
+    final cipherHash = metadata.fileHash?.toLowerCase();
+    final plainHash = metadata.originalFileHash?.toLowerCase();
+    final bytes = await compute(_verifyAndDecrypt, (
+      ciphertext: ciphertext,
+      expectedHash: cipherHash,
+      expectedPlainHash: plainHash == cipherHash ? null : plainHash,
+      hexKey: metadata.decryptionKey,
+      hexNonce: metadata.decryptionNonce,
+      encryption: _encryption,
+    ));
+    final container = DmAudioContainer.detect(bytes);
+    if (container == null) {
+      throw const DmVideoUnavailableException(
+        'the audio is in no container that is played',
+      );
+    }
+    return (bytes: bytes, container: container);
   }
 
   /// Fetches the ciphertext at [url], refusing anything but `https`, on the
@@ -327,13 +393,15 @@ class DmVideoDecryptor {
 typedef _DecryptJob = ({
   Uint8List ciphertext,
   String? expectedHash,
+  String? expectedPlainHash,
   String hexKey,
   String hexNonce,
   FileEncryption encryption,
 });
 
 /// Checks [job]'s ciphertext against the sender's hash, when the sender gave
-/// one, and decrypts it. Run off the UI isolate: both are pure Dart, about a
+/// one, decrypts it, and checks the result against the sender's hash of the
+/// original when the job carries one. Run off the UI isolate: both are pure Dart, about a
 /// second for 20 MB even on a laptop, and a card can now start one without a
 /// tap.
 Future<Uint8List> _verifyAndDecrypt(_DecryptJob job) async {
@@ -345,9 +413,18 @@ Future<Uint8List> _verifyAndDecrypt(_DecryptJob job) async {
       'ciphertext hash does not match the x tag',
     );
   }
-  return job.encryption.decrypt(
+  final plaintext = await job.encryption.decrypt(
     ciphertext: job.ciphertext,
     hexKey: job.hexKey,
     hexNonce: job.hexNonce,
   );
+  final expectedPlainHash = job.expectedPlainHash;
+  if (expectedPlainHash != null &&
+      expectedPlainHash.isNotEmpty &&
+      HashUtil.sha256Hash(plaintext) != expectedPlainHash) {
+    throw const DmVideoUnavailableException(
+      'decrypted file does not match the ox tag',
+    );
+  }
+  return plaintext;
 }

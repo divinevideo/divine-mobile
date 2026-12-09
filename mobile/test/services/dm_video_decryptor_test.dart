@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nip17/file_encryption.dart';
+import 'package:openvine/services/dm_audio_container.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 
@@ -56,6 +57,8 @@ DmMessage _videoMessage({
   String? nonce,
   String url = _videoUrl,
   String fileType = 'video/mp4',
+  String? originalFileHash,
+  int? fileSize,
 }) => DmMessage(
   id: _messageId,
   conversationId: 'conversation',
@@ -70,6 +73,8 @@ DmMessage _videoMessage({
     decryptionKey: key ?? '00' * 32,
     decryptionNonce: nonce ?? '00' * 12,
     fileHash: fileHash,
+    originalFileHash: originalFileHash,
+    fileSize: fileSize,
   ),
 );
 
@@ -691,6 +696,156 @@ void main() {
         );
       },
     );
+
+    group('decryptAudio', () {
+      Uint8List fixture(String name) =>
+          File('test/fixtures/dm_audio/$name').readAsBytesSync();
+
+      /// Encrypts [plaintext], serves it, and returns its voice message.
+      Future<DmMessage> voiceMessage(
+        Uint8List plaintext, {
+        String fileType = 'audio/mp3',
+        bool withHash = true,
+        String? Function(Uint8List ciphertext)? originalFileHash,
+        int? fileSize,
+      }) async {
+        final encrypted = await FileEncryption().encrypt(plaintext);
+        stubDownload(encrypted.ciphertext);
+        return _videoMessage(
+          fileHash: withHash ? HashUtil.sha256Hash(encrypted.ciphertext) : null,
+          key: encrypted.key,
+          nonce: encrypted.nonce,
+          fileType: fileType,
+          originalFileHash: originalFileHash?.call(encrypted.ciphertext),
+          fileSize: fileSize,
+        );
+      }
+
+      test('returns the audio and the container its bytes are in', () async {
+        final plaintext = fixture('voice.m4a');
+        final message = await voiceMessage(plaintext);
+
+        final audio = await DmVideoDecryptor(dio: dio).decryptAudio(message);
+
+        expect(audio.bytes, equals(plaintext));
+        expect(audio.container, DmAudioContainer.mp4Aac);
+      });
+
+      test('reads the container from the bytes, not from the label', () async {
+        final message = await voiceMessage(
+          fixture('voice.webm'),
+          fileType: 'audio/mpeg',
+        );
+
+        final audio = await DmVideoDecryptor(dio: dio).decryptAudio(message);
+
+        expect(audio.container, DmAudioContainer.webmOpus);
+      });
+
+      test('decrypts audio whose message carries no x tag', () async {
+        final plaintext = fixture('voice.wav');
+        final message = await voiceMessage(plaintext, withHash: false);
+
+        final audio = await DmVideoDecryptor(dio: dio).decryptAudio(message);
+
+        expect(audio.bytes, equals(plaintext));
+        expect(audio.container, DmAudioContainer.wav);
+      });
+
+      test('refuses a message that is not audio before any request', () async {
+        final message = _videoMessage(fileHash: 'ab' * 32);
+
+        await expectLater(
+          DmVideoDecryptor(dio: dio).decryptAudio(message),
+          throwsA(isA<DmVideoUnavailableException>()),
+        );
+        verifyNever(
+          () => dio.get<List<int>>(
+            any(),
+            options: any(named: 'options'),
+            cancelToken: any(named: 'cancelToken'),
+            onReceiveProgress: any(named: 'onReceiveProgress'),
+          ),
+        );
+      });
+
+      test('refuses audio in a container it does not play', () async {
+        final message = await voiceMessage(fixture('voice.mp3'));
+
+        await expectLater(
+          DmVideoDecryptor(dio: dio).decryptAudio(message),
+          throwsA(
+            isA<DmVideoUnavailableException>().having(
+              (e) => e.mayPass,
+              'mayPass',
+              isFalse,
+            ),
+          ),
+        );
+      });
+
+      test('refuses audio that does not match its ox tag', () async {
+        final message = await voiceMessage(
+          fixture('voice.m4a'),
+          originalFileHash: (_) => 'cd' * 32,
+        );
+
+        await expectLater(
+          DmVideoDecryptor(dio: dio).decryptAudio(message),
+          throwsA(
+            isA<DmVideoUnavailableException>().having(
+              (e) => e.mayPass,
+              'mayPass',
+              isFalse,
+            ),
+          ),
+        );
+      });
+
+      test('accepts audio that matches its ox tag', () async {
+        final plaintext = fixture('voice.m4a');
+        final message = await voiceMessage(
+          plaintext,
+          originalFileHash: (_) => HashUtil.sha256Hash(plaintext),
+        );
+
+        final audio = await DmVideoDecryptor(dio: dio).decryptAudio(message);
+
+        expect(audio.bytes, equals(plaintext));
+      });
+
+      test('accepts an ox tag that only repeats the x tag', () async {
+        final plaintext = fixture('voice.ogg');
+        final message = await voiceMessage(
+          plaintext,
+          originalFileHash: HashUtil.sha256Hash,
+        );
+
+        final audio = await DmVideoDecryptor(dio: dio).decryptAudio(message);
+
+        expect(audio.bytes, equals(plaintext));
+        expect(audio.container, DmAudioContainer.oggOpus);
+      });
+
+      test('refuses audio past the limit whatever its size tag says', () async {
+        final plaintext = fixture('voice.m4a');
+        final message = await voiceMessage(plaintext, fileSize: 1);
+
+        await expectLater(
+          DmVideoDecryptor(
+            dio: dio,
+          ).decryptAudio(message, maxBytes: plaintext.length - 1),
+          throwsA(isA<DmVideoUnavailableException>()),
+        );
+      });
+
+      test('allows less audio than video by default', () {
+        expect(
+          DmVideoDecryptor.maxAudioCiphertextBytes,
+          lessThan(dmVideoMaxCiphertextBytes),
+        );
+      });
+    });
 
     group('redirects', () {
       const cdnUrl = 'https://cdn.example/blob';
