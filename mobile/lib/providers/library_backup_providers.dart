@@ -42,6 +42,7 @@ final FutureProvider<LibraryBackupService?> libraryBackupServiceProvider =
           ownerPubkey: pubkey,
           documentsPath: await getDocumentsPath(),
           verifier: verifier,
+          signOwnPhotos: NativeProofModeService.signOwnPhotos,
           signOwnClips: NativeProofModeService.signOwnClips,
           signEditSteps: NativeProofModeService.signEditSteps,
           hasCredentials: (path) async =>
