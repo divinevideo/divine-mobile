@@ -64,7 +64,7 @@ Transitions between clips ([`video_editor_transition_sheet.dart`](../lib/widgets
 - Duration 10–2000 ms in 10 ms steps, further limited by how long the neighbouring clips are.
 - 13 easing curves.
 - A transition from the last clip back into the first, for the loop.
-- A flash or light leak plays wherever it is set, however close to another one. Until the flash check on the final render finds it within the limits, a video that shows one carries the Flashing Lights content warning, locked on in the metadata screen, as with a flashing effect. Merging clips and saving a draft to the library turn them into dissolves, since the saved video keeps no record of them.
+- A flash or light leak plays wherever it is set, however close to another one. Until the flash check on the final render finds it within the limits, a video that shows one carries the Flashing Lights content warning, locked on in the metadata screen, as with a flashing effect. With a frames-only stop-motion clip on the timeline, any flash or light leak counts, since assembling the stills into video can lengthen the clip and move the flashes after it; the final render records a flash it shows, so the warning follows the render even when its source clips are gone. Merging clips and saving a draft to the library turn them into dissolves, since the saved video keeps no record of them.
 - Across every transition but the fades to black and white the two clips' sounds cross-fade, each at its own volume and EQ.
 
 Detach (picture-in-picture):

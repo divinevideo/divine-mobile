@@ -292,9 +292,9 @@ void main() {
       });
 
       group('beside a frames-only stop-motion clip', () {
-        // The flash at the end of a 6.5 s clip starts at the 6.3 s loop
-        // point on this timeline, so it shows only if rendering lengthens
-        // something.
+        // On this timeline the flash at the end of the 6.5 s clip starts at
+        // or past the 6.3 s loop point, so only the stop-motion rule warns
+        // for it. The fixture does not reproduce a render that moves it.
         DivineVideoDraft lateFlashBefore(DivineVideoClip last) =>
             DivineVideoDraft.create(
               clips: [
