@@ -1087,6 +1087,68 @@ void main() {
           );
         },
       );
+
+      test(
+        'preserves leading protected starter prefix during tail adaptation '
+        'while sending starter feedback',
+        () async {
+          final starters = [_video(501), _video(502), _video(503), _video(504)];
+          final starterIds = {for (final s in starters) s.id};
+          final requests = <ClassicRecommendationsRequest>[];
+          var callCount = 0;
+
+          final session = ClassicFeedSession(
+            isProtectedPrefix: (video) => starterIds.contains(video.id),
+            decoratePage: (page, preceding) async =>
+                (List<VideoEvent> latestPreceding) {
+                  if (latestPreceding.isNotEmpty) return page;
+                  return page.withVideos([...starters, ...page.videos]);
+                },
+            loadPage: (request) async {
+              requests.add(request);
+              callCount++;
+              return callCount == 1 ? _page([1, 2, 3]) : _page([10, 11, 12]);
+            },
+          );
+          addTearDown(session.dispose);
+
+          await session.loadInitial();
+          expect(session.state.videos.map((v) => v.id), [
+            _id(501),
+            _id(502),
+            _id(503),
+            _id(504),
+            _id(1),
+            _id(2),
+            _id(3),
+          ]);
+
+          // Interacting with starter #1 adapts the general-classics tail behind
+          // starter #4 without overwriting starters #2..#4.
+          session.recordInteraction(
+            ClassicFeedInteraction(
+              videoId: _id(501),
+              signal: ClassicFeedSignal.positive,
+            ),
+          );
+          await session.settled;
+
+          expect(requests, hasLength(2));
+          expect(
+            requests.last.recentInteractions.map((i) => i.videoId),
+            [_id(501)],
+          );
+          expect(session.state.videos.map((v) => v.id), [
+            _id(501),
+            _id(502),
+            _id(503),
+            _id(504),
+            _id(10),
+            _id(11),
+            _id(12),
+          ]);
+        },
+      );
     });
   });
 }

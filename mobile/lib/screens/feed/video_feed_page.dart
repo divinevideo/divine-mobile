@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/config/adaptive_classics.dart';
@@ -123,12 +124,6 @@ class VideoFeedPage extends ConsumerWidget {
     // Stable for the app's lifetime and follows identity changes itself, so
     // a read here cannot go stale (#9341).
     final unavailabilityGate = ref.read(feedUnavailabilityGateProvider);
-    final tutorials = createOnboardingTutorialFeed(
-      videosRepository: () => ref.read(videosRepositoryProvider),
-      preferences: sharedPreferences,
-      viewerPubkey: viewerPubkey,
-      isUnavailable: unavailabilityGate.isVideoBroken,
-    );
 
     final persistence = ref
         .watch(feedModePersistenceRegistryProvider)
@@ -154,76 +149,88 @@ class VideoFeedPage extends ConsumerWidget {
         )),
         providers: [
           BlocProvider(
-            create: (context) =>
-                VideoFeedBloc(
-                  videosRepository: videosRepository,
-                  decorateClassicPage: tutorials.prepare,
-                  classicsWarmupProgress: viewerPubkey == null
-                      ? null
-                      : ref
-                            .read(classicsWarmupWriterProvider(viewerPubkey))
-                            .progress,
-                  removedIdsStream: videosRepository.removedVideoIds,
-                  replacedVideosStream: videosRepository.replacedVideos,
-                  removalRepositoryStream: ref.read(
-                    videosRepositoryIdentityStreamProvider,
-                  ),
-                  unavailableFilter: unavailabilityGate.isVideoBroken,
-                  unavailableVideoIds: unavailabilityGate.markedVideoIds,
-                  classicSession:
-                      adaptiveClassicsEnabled &&
-                          ref.read(adaptiveClassicsEnabledProvider)
-                      ? _homeClassicSession(
-                          ref,
-                          viewerPubkey,
-                          isUnavailable: unavailabilityGate.isVideoBroken,
-                          decoratePage: tutorials.prepare,
-                        )
-                      : null,
-                  createClassicSession: adaptiveClassicsEnabled
-                      ? () => ref.context.mounted
-                            ? _homeClassicSession(
-                                ref,
-                                viewerPubkey,
-                                isUnavailable: unavailabilityGate.isVideoBroken,
-                                decoratePage: tutorials.prepare,
-                              )
-                            : null
-                      : null,
-                  adaptiveClassicsEnabledStream: adaptiveClassicsEnabled
-                      ? ref.read(adaptiveClassicsEnabledStreamProvider)
-                      : null,
-                  isAdaptiveClassicsAllowed: adaptiveClassicsEnabled
-                      ? () =>
-                            ref.context.mounted &&
-                            ref.read(adaptiveClassicsEnabledProvider)
-                      : null,
-                  followRepository: followRepository,
-                  curatedListRepository: curatedListRepository,
-                  hashtagSubscriptionRepository: hashtagRepository,
-                  peopleListsRepository: peopleListsRepository,
-                  profileRepository: profileRepository,
-                  contentBlocklistRepository: blocklistRepository,
-                  userPubkey: viewerPubkey,
-                  sharedPreferences: sharedPreferences,
-                  persistenceCoordinator: context
-                      .read<FeedModePersistenceCoordinator>(),
-                  feedTracker: ref.read(feedPerformanceTrackerProvider),
-                  feedTuningRepository: feedTuningRepository,
-                  badgeAuthors: badgeRepository.loadSubscribedHolders,
-                  badgeSubscriptionChanges: badgeRepository.subscriptionChanges,
-                  enrichVideos: (videos) => enrichVideosWithNostrTags(
-                    videos,
-                    nostrService: ref.read(nostrServiceProvider),
-                    callerName: 'VideoFeedBloc',
-                    attemptTracker: enrichmentAttemptTracker,
-                  ),
-                )..add(
-                  VideoFeedStarted(
-                    mode: initialMode,
-                    forceMode: forceInitialMode,
-                  ),
+            create: (context) {
+              final starterFeed = createOnboardingStarterFeed(
+                videosRepository: () => ref.context.mounted
+                    ? ref.read(videosRepositoryProvider)
+                    : videosRepository,
+                preferences: sharedPreferences,
+                viewerPubkey: viewerPubkey,
+                isUnavailable: unavailabilityGate.isVideoBroken,
+              );
+              return VideoFeedBloc(
+                videosRepository: videosRepository,
+                decorateClassicPage: starterFeed.prepare,
+                isStarterClassic: starterFeed.isStarterClassic,
+                classicsWarmupProgress: viewerPubkey == null
+                    ? null
+                    : ref
+                          .read(classicsWarmupWriterProvider(viewerPubkey))
+                          .progress,
+                removedIdsStream: videosRepository.removedVideoIds,
+                replacedVideosStream: videosRepository.replacedVideos,
+                removalRepositoryStream: ref.read(
+                  videosRepositoryIdentityStreamProvider,
                 ),
+                unavailableFilter: unavailabilityGate.isVideoBroken,
+                unavailableVideoIds: unavailabilityGate.markedVideoIds,
+                classicSession:
+                    adaptiveClassicsEnabled &&
+                        ref.read(adaptiveClassicsEnabledProvider)
+                    ? _homeClassicSession(
+                        ref,
+                        viewerPubkey,
+                        isUnavailable: unavailabilityGate.isVideoBroken,
+                        decoratePage: starterFeed.prepare,
+                        isProtectedPrefix: starterFeed.isStarterClassic,
+                      )
+                    : null,
+                createClassicSession: adaptiveClassicsEnabled
+                    ? () => ref.context.mounted
+                          ? _homeClassicSession(
+                              ref,
+                              viewerPubkey,
+                              isUnavailable: unavailabilityGate.isVideoBroken,
+                              decoratePage: starterFeed.prepare,
+                              isProtectedPrefix: starterFeed.isStarterClassic,
+                            )
+                          : null
+                    : null,
+                adaptiveClassicsEnabledStream: adaptiveClassicsEnabled
+                    ? ref.read(adaptiveClassicsEnabledStreamProvider)
+                    : null,
+                isAdaptiveClassicsAllowed: adaptiveClassicsEnabled
+                    ? () =>
+                          ref.context.mounted &&
+                          ref.read(adaptiveClassicsEnabledProvider)
+                    : null,
+                followRepository: followRepository,
+                curatedListRepository: curatedListRepository,
+                hashtagSubscriptionRepository: hashtagRepository,
+                peopleListsRepository: peopleListsRepository,
+                profileRepository: profileRepository,
+                contentBlocklistRepository: blocklistRepository,
+                userPubkey: viewerPubkey,
+                sharedPreferences: sharedPreferences,
+                persistenceCoordinator: context
+                    .read<FeedModePersistenceCoordinator>(),
+                feedTracker: ref.read(feedPerformanceTrackerProvider),
+                feedTuningRepository: feedTuningRepository,
+                badgeAuthors: badgeRepository.loadSubscribedHolders,
+                badgeSubscriptionChanges: badgeRepository.subscriptionChanges,
+                enrichVideos: (videos) => enrichVideosWithNostrTags(
+                  videos,
+                  nostrService: ref.read(nostrServiceProvider),
+                  callerName: 'VideoFeedBloc',
+                  attemptTracker: enrichmentAttemptTracker,
+                ),
+              )..add(
+                VideoFeedStarted(
+                  mode: initialMode,
+                  forceMode: forceInitialMode,
+                ),
+              );
+            },
           ),
           BlocProvider(
             create: (_) => VideoPlaybackStatusCubit(
@@ -970,12 +977,14 @@ ClassicFeedSession _homeClassicSession(
   String? viewerPubkey, {
   required bool Function(String videoId) isUnavailable,
   required ClassicFeedPageDecorator decoratePage,
+  required bool Function(VideoEvent video) isProtectedPrefix,
 }) {
   var analytics = ref.read(analyticsServiceProvider);
   bool isAdaptiveAllowed() =>
       ref.context.mounted && ref.read(adaptiveClassicsEnabledProvider);
   return ClassicFeedSession(
     decoratePage: decoratePage,
+    isProtectedPrefix: isProtectedPrefix,
     loadPage: (request) {
       final requestAnalytics = analytics;
       final contextId = requestAnalytics.privacyGeneration;
