@@ -1607,6 +1607,9 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       );
       return;
     }
+    // The target's restore overwrites or clears the shared slots, so a
+    // session another account left there has to reach its archive first.
+    await _returnForeignOAuthSession(pubkeyHex, () {});
     await _signerStore.archive(pubkeyHex, throwOnFailure: true);
   }
 

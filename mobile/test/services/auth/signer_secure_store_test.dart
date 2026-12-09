@@ -484,6 +484,98 @@ void main() {
       });
     });
 
+    group('returnForeignOAuthSession', () {
+      String sessionOf(String? owner, {String refresh = 'new-refresh'}) =>
+          jsonEncode(
+            KeycastSession(
+              bunkerUrl: 'https://keycast.example.invalid',
+              accessToken: 'synthetic-access',
+              userPubkey: owner,
+              refreshToken: refresh,
+              authorizationHandle: 'handle',
+            ).toJson(),
+          );
+
+      void seedShared(String raw, {String refresh = 'new-refresh'}) {
+        mocks.secureStorage['keycast_session'] = raw;
+        mocks.secureStorage['keycast_refresh_token'] = refresh;
+        mocks.secureStorage['keycast_auth_handle'] = 'handle';
+      }
+
+      test(
+        "moves another OAuth account's session into its archive and clears "
+        'the shared slots',
+        () async {
+          final raw = sessionOf(_pubkeyB);
+          seedShared(raw);
+          // The archive holds the refresh token the late refresh spent.
+          mocks.secureStorage['keycast_session_$_pubkeyB'] = sessionOf(
+            _pubkeyB,
+            refresh: 'spent-refresh',
+          );
+
+          final movedTo = await store.returnForeignOAuthSession(
+            activeOwner: _pubkeyA,
+            isOAuthAccount: {_pubkeyB}.contains,
+          );
+
+          expect(movedTo, equals(_pubkeyB));
+          expect(mocks.secureStorage['keycast_session_$_pubkeyB'], raw);
+          expect(mocks.secureStorage['keycast_session'], isNull);
+          expect(mocks.secureStorage['keycast_refresh_token'], isNull);
+          expect(mocks.secureStorage['keycast_auth_handle'], isNull);
+        },
+      );
+
+      for (final (description, owner, oauthAccounts) in [
+        ('the active account', _pubkeyA, {_pubkeyA, _pubkeyB}),
+        ('an account that is not an OAuth account', _pubkeyB, <String>{}),
+        ('no account', null, {_pubkeyB}),
+      ]) {
+        test('leaves a session bound to $description in place', () async {
+          seedShared(sessionOf(owner));
+          final before = Map<String, String>.of(mocks.secureStorage);
+
+          final movedTo = await store.returnForeignOAuthSession(
+            activeOwner: _pubkeyA,
+            isOAuthAccount: oauthAccounts.contains,
+          );
+
+          expect(movedTo, isNull);
+          expect(mocks.secureStorage, equals(before));
+        });
+      }
+
+      test(
+        'leaves the slots in place when the shared refresh token is not the '
+        "session's own",
+        () async {
+          seedShared(sessionOf(_pubkeyB), refresh: 'other-refresh');
+          final before = Map<String, String>.of(mocks.secureStorage);
+
+          final movedTo = await store.returnForeignOAuthSession(
+            activeOwner: _pubkeyA,
+            isOAuthAccount: {_pubkeyB}.contains,
+          );
+
+          expect(movedTo, isNull);
+          expect(mocks.secureStorage, equals(before));
+        },
+      );
+
+      test('leaves an unreadable session in place', () async {
+        mocks.secureStorage['keycast_session'] = '{unreadable';
+
+        final movedTo = await store.returnForeignOAuthSession(
+          activeOwner: _pubkeyA,
+          isOAuthAccount: {_pubkeyB}.contains,
+        );
+
+        expect(movedTo, isNull);
+        expect(mocks.secureStorage['keycast_session'], '{unreadable');
+      });
+    });
+
     group('clearArchive', () {
       test('deletes all per-account archived signer keys', () async {
         mocks.secureStorage['amber_pubkey_$_pubkeyA'] = _pubkeyA;

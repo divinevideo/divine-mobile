@@ -500,6 +500,93 @@ class SignerSecureStore {
     }
   }
 
+  /// Moves a Keycast session that another account left in the shared slots
+  /// into that account's archive, then clears the shared slots.
+  ///
+  /// A token refresh can finish after a switch has cleared the shared slots
+  /// and write its session back while another account is active. Sign-out then
+  /// refuses the session forever, and the owner's archive keeps the refresh
+  /// token that refresh spent. Only a session bound to an account for which
+  /// [isOAuthAccount] is true is moved, and only when the shared refresh token
+  /// and handle are that session's own. Nothing writes the shared slots after
+  /// a switch except such a refresh, so the moved session is the owner's
+  /// newest and replaces its archive.
+  ///
+  /// Returns the owner the session was moved to, or null when nothing was
+  /// moved.
+  ///
+  /// Throws [AccountStorageException] when a write or delete cannot be
+  /// verified by reading it back.
+  Future<String?> returnForeignOAuthSession({
+    required String activeOwner,
+    required bool Function(String pubkeyHex) isOAuthAccount,
+    void Function()? ensureCurrent,
+  }) async {
+    final storage = _storage;
+    if (storage == null) return null;
+    ensureCurrent?.call();
+    final raw = await storage.read(key: 'keycast_session');
+    ensureCurrent?.call();
+    if (raw == null) return null;
+    final KeycastSession session;
+    try {
+      session = KeycastSession.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } on Object {
+      // An unreadable session names no owner; sign-out keeps refusing it.
+      return null;
+    }
+    final owner = session.userPubkey;
+    if (owner == null ||
+        owner == activeOwner ||
+        !RegExp(r'^[0-9a-f]{64}$').hasMatch(owner) ||
+        !isOAuthAccount(owner)) {
+      return null;
+    }
+    final refreshToken = await storage.read(key: _kKeycastRefreshTokenKey);
+    ensureCurrent?.call();
+    final handle = await storage.read(key: _kKeycastAuthHandleKey);
+    ensureCurrent?.call();
+    if ((refreshToken != null && refreshToken != session.refreshToken) ||
+        (handle != null && handle != session.authorizationHandle)) {
+      return null;
+    }
+
+    final archiveKey = _keycastSessionKey(owner);
+    await storage.write(key: archiveKey, value: raw);
+    ensureCurrent?.call();
+    if (await storage.read(key: archiveKey) != raw) {
+      throw const AccountStorageException(
+        'Returned OAuth session archive readback did not match',
+      );
+    }
+    ensureCurrent?.call();
+    // The session goes last: it is the evidence that names the owner.
+    for (final key in const [
+      _kKeycastRefreshTokenKey,
+      _kKeycastAuthHandleKey,
+      'keycast_session',
+    ]) {
+      await storage.delete(key: key);
+      ensureCurrent?.call();
+      if (await storage.read(key: key) != null) {
+        throw const AccountStorageException(
+          'Shared OAuth slots kept a returned session',
+        );
+      }
+      ensureCurrent?.call();
+    }
+    Log.info(
+      'returnForeignOAuthSession: moved the shared OAuth session of '
+      '${pubkeyForLogs(owner)} into its archive while '
+      '${pubkeyForLogs(activeOwner)} is active',
+      name: 'SignerSecureStore',
+      category: LogCategory.auth,
+    );
+    return owner;
+  }
+
   /// Deletes all per-account archived signer keys for a given pubkey.
   Future<void> clearArchive(String pubkeyHex) async {
     if (_storage == null) return;

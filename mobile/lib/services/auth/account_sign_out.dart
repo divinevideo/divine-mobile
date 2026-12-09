@@ -169,6 +169,7 @@ extension _AccountSignOut on AuthService {
     try {
       await coordinator.runGuardedStorage(ticket, () async {
         void ensureCurrent() => coordinator.ensureCurrent(ticket);
+        await _returnForeignOAuthSession(owner, ensureCurrent);
         final credentials = await _verifiedSignOutCredentials(
           owner,
           ensureCurrent,
@@ -478,6 +479,28 @@ extension _AccountSignOut on AuthService {
         'Sign out cannot attribute retained Amber credentials',
       );
     }
+  }
+
+  /// Moves a Keycast session that another Divine Login account on this device
+  /// left in the shared slots back into that account's archive.
+  ///
+  /// Without this, [_verifiedSignOutCredentials] refuses the session on every
+  /// attempt and [owner] can never sign out, switch away or be removed.
+  Future<void> _returnForeignOAuthSession(
+    String owner,
+    void Function() ensureCurrent,
+  ) async {
+    final oauthAccounts = {
+      for (final account in await _knownAccounts.getKnownAccounts())
+        if (account.authSource == AuthenticationSource.divineOAuth)
+          account.pubkeyHex,
+    };
+    ensureCurrent();
+    await _signerStore.returnForeignOAuthSession(
+      activeOwner: owner,
+      isOAuthAccount: oauthAccounts.contains,
+      ensureCurrent: ensureCurrent,
+    );
   }
 
   Future<Map<String, String?>> _verifiedSignOutCredentials(
