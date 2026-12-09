@@ -655,20 +655,33 @@ void main() {
       });
     });
 
-    group('withoutFlashingEffects', () {
-      test('leaves out the strobe and lightning, and keeps the rest', () {
-        final result = const EditorOverlaySnapshot(
-          effects: [VideoEffect.strobe(), VideoEffect.vhs()],
-          customEffects: [
-            CustomVideoEffect(id: lightningVideoEffectId),
-            CustomVideoEffect(id: discoVideoEffectId),
-          ],
-        ).withoutFlashingEffects();
+    group('hasFlashingEffects', () {
+      test('is true for a flashing built-in effect', () {
+        const snapshot = EditorOverlaySnapshot(
+          effects: [VideoEffect.vhs(), VideoEffect.strobe()],
+        );
 
-        expect(result.effects, const [VideoEffect.vhs()]);
-        expect(result.customEffects, const [
-          CustomVideoEffect(id: discoVideoEffectId),
-        ]);
+        expect(snapshot.hasFlashingEffects, isTrue);
+      });
+
+      test('is true for a blast such as plasma', () {
+        const snapshot = EditorOverlaySnapshot(
+          customEffects: [
+            CustomVideoEffect(id: discoVideoEffectId),
+            CustomVideoEffect(id: plasmaVideoEffectId),
+          ],
+        );
+
+        expect(snapshot.hasFlashingEffects, isTrue);
+      });
+
+      test('is false when no effect flashes', () {
+        const snapshot = EditorOverlaySnapshot(
+          effects: [VideoEffect.vhs()],
+          customEffects: [CustomVideoEffect(id: discoVideoEffectId)],
+        );
+
+        expect(snapshot.hasFlashingEffects, isFalse);
       });
     });
 

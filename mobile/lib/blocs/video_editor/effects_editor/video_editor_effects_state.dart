@@ -20,21 +20,39 @@ enum VideoEditorBeatStatus {
 }
 
 /// What the beats of the video come from, and how they land on it.
+///
+/// Up to [exportEnd] the beats are read from [exportParts], as the export
+/// reads them, so they fall where the export's do; past it, from [parts].
+/// While the clips end before the export would stop, both are the same.
 class VideoEditorBeatInput extends Equatable {
   const VideoEditorBeatInput({
     required this.parts,
     required this.videoEnd,
+    required this.exportParts,
+    required this.exportEnd,
   });
 
   /// The stretches of music, or of the clips' own sound, the beats are read
-  /// from.
+  /// from through every clip.
   final List<BeatSourcePart> parts;
 
-  /// Where the exported video ends and loops.
+  /// Where the clips end, as the preview plays them: the beats are read up to
+  /// here, also past where the exported video ends.
   final Duration videoEnd;
 
+  /// The stretches the export reads the beats from.
+  final List<BeatSourcePart> exportParts;
+
+  /// Where the exported video ends and loops.
+  final Duration exportEnd;
+
+  /// Every stretch the beats are read from, the export's first, each once.
+  List<BeatSourcePart> get partsToRead => [
+    ...{...exportParts, ...parts},
+  ];
+
   @override
-  List<Object?> get props => [parts, videoEnd];
+  List<Object?> get props => [parts, videoEnd, exportParts, exportEnd];
 }
 
 /// State of the video effects (glitch, VHS, old film, …) in the editor.
@@ -114,14 +132,16 @@ class VideoEditorEffectsState extends Equatable {
   /// What the beats come from, or `null` before the editor said.
   final VideoEditorBeatInput? beatInput;
 
-  /// The beats of the video's music on the exported video, in order.
+  /// The beats of the video's music on the exported video's time, in order,
+  /// through every clip as the preview plays them; before where the export
+  /// stops, the export's own (see [VideoEditorBeatInput]).
   final List<Duration> beats;
 
   /// Where finding [beats] stands.
   final VideoEditorBeatStatus beatStatus;
 
-  /// Where the video ends and loops, on the editor timeline, which an outro
-  /// is placed against; `null` before the editor said.
+  /// Where the exported video ends and loops, on the editor timeline, which
+  /// an outro is placed against; `null` before the editor said.
   final Duration? timelineEnd;
 
   /// Whether the picked effect fires on the beat.
@@ -231,6 +251,11 @@ class VideoEditorEffectsState extends Equatable {
   /// recorded on, written the way the creator's locale writes dates; `null`
   /// before the editor said, when a new one has no day.
   final DateStampDefaults? dateStamp;
+
+  /// The committed effects as a style to save, to put on another video; see
+  /// [EffectStyle.of].
+  EffectStyle get appliedStyle =>
+      EffectStyle.of(applied, videoEnd: timelineEnd, dateStamp: dateStamp);
 
   /// The settings a picked effect of [type] stores next to its intensity:
   /// the user's for the picked type, and otherwise what a new one starts at

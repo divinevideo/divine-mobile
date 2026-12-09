@@ -1965,6 +1965,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoActionReport => 'Video rapporteren';
 
   @override
+  String get videoActionSave => 'Video opslaan';
+
+  @override
   String get videoActionEditLabel => 'Bewerken';
 
   @override
@@ -6706,6 +6709,50 @@ class AppLocalizationsNl extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Heeft een video gedeeld';
 
   @override
+  String get inboxFilePreviewFile => 'Heeft een bestand gestuurd';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Heeft een foto gestuurd';
+
+  @override
+  String get inboxFilePreviewVideo => 'Heeft een video gestuurd';
+
+  @override
+  String get inboxFilePreviewAudio => 'Heeft een audiobericht gestuurd';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Spraakbericht';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Spraakbericht afspelen';
+
+  @override
+  String get inboxVoiceMessagePause => 'Spraakbericht pauzeren';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Spraakbericht wordt geladen';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Positie in het spraakbericht';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position van $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Dit spraakbericht kon niet worden geladen. Tik op afspelen om het opnieuw te proberen.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Dit spraakbericht is niet meer beschikbaar.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Dit spraakbericht kan hier niet worden afgespeeld.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Uitnodiging om samen te werken';
 
@@ -9709,6 +9756,25 @@ class AppLocalizationsNl extends AppLocalizations {
       'Maakt donkere scènes lichter, maar de video kan daar haperen';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Handmatige belichting';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Stel ISO en sluitertijd zelf in. Helderheid, boost bij weinig licht en automatische flitser gaan uit.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Sluitertijd';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator seconde';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
 
   @override
@@ -9717,6 +9783,22 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Houdt de focus op de huidige afstand';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Handmatige focus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Stel de focus zelf in. Scherpe randen lichten rood op terwijl je sleept.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Afstand';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Dichtbij';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Ver';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Witbalans';
@@ -9750,6 +9832,19 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Alleen met Automatisch';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Handmatige witbalans';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Stel kleurtemperatuur en kleurtint zelf in.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Look';
@@ -10409,6 +10504,23 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tinten';
 
   @override
+  String get videoEditorEffectSearchHint => 'Effecten zoeken';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Geen effecten gevonden. Probeer een ander woord.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Filters zoeken';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Geen filters gevonden. Probeer een ander woord.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Zoeken sluiten';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Filterinstellingen';
 
   @override
@@ -11053,6 +11165,30 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Tekst die deze stijl al gebruikt, houdt zijn look.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Opgeslagen effectstijlen';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Effecten van deze video opslaan';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Een stijl toepassen vervangt de effecten van deze video. Met Ongedaan maken krijg je ze terug.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Voeg eerst een effect toe aan deze video en sla de look dan hier op.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Nog niets opgeslagen. Sla hier je mix van effecten op en geef je volgende video met één tik dezelfde look.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Video\'s die deze stijl al gebruiken, houden hun effecten.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Klassiek';
@@ -13712,6 +13848,18 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Blijft aan: je video heeft een knipperend effect';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Blijft aan: je video knippert snel';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'We hebben een waarschuwing voor flitsende lichten toegevoegd';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Je video knippert zo snel dat mensen die gevoelig zijn voor flitsend licht er last van kunnen krijgen.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

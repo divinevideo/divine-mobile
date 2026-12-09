@@ -4,6 +4,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
@@ -266,9 +267,33 @@ class VideoEditorProviderState {
   final Set<ContentLabel> contentWarnings;
 
   /// Content warnings the edit makes mandatory, which the creator cannot turn
-  /// off: flashing lights while the video has a flashing effect.
-  Set<ContentLabel> get requiredContentWarnings =>
-      editorEditingParameters?.requiredContentWarnings ?? const {};
+  /// off: flashing lights when the final render's flash check found it
+  /// flashing beyond WCAG 2.3.1, or, until the render holds a current check,
+  /// while the video has a flashing effect on the timeline or baked into
+  /// [finalRenderedClip].
+  Set<ContentLabel> get requiredContentWarnings => {
+    ...effectContentWarnings,
+    ...measuredContentWarnings,
+  };
+
+  /// Content warnings the video's effects make mandatory: flashing lights
+  /// while it has a flashing effect, or [finalRenderedClip] has one baked in
+  /// from a clip or a video layer (see [bakedEffectContentWarningsFor]), and
+  /// holds no current flash check. Once it does, the measurement decides
+  /// instead; see [hasCurrentFlashCheck].
+  Set<ContentLabel> get effectContentWarnings =>
+      hasCurrentFlashCheck(finalRenderedClip)
+      ? const {}
+      : {
+          ...?editorEditingParameters?.requiredContentWarnings,
+          ...bakedEffectContentWarningsFor([finalRenderedClip]),
+        };
+
+  /// Content warnings the measurement of [finalRenderedClip] makes
+  /// mandatory: flashing lights when its flash check found it flashing
+  /// beyond WCAG 2.3.1, from an effect or from what was filmed.
+  Set<ContentLabel> get measuredContentWarnings =>
+      measuredContentWarningsFor(finalRenderedClip);
 
   /// The content warnings the video is published with: [contentWarnings]
   /// plus [requiredContentWarnings].

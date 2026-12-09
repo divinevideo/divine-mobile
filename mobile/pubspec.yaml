@@ -62,6 +62,7 @@ workspace:
   - packages/feed_repository
   - packages/feed_tuning_repository
   - packages/infinite_video_feed
+  - packages/flash_detector
   - packages/follow_repository
   - packages/funnelcake_api_client
   - packages/hashtag_repository
@@ -353,6 +354,9 @@ dependencies:
   media_cache:
   reposts_repository:
 
+  # Flash Detector - WCAG 2.3.1 flashing check of exported videos
+  flash_detector:
+
   # Text Sanitizer - display-safe user text (zalgo caps, UTF-16 well-formed)
   text_sanitizer:
 
@@ -439,7 +443,7 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  pro_video_editor: ^2.59.0
+  pro_video_editor: ^2.60.0
   # 14.32.0: strokes drawn for a time range and an onion skin (#11762).
   pro_image_editor: ^14.32.0
   stream_transform: ^2.1.1
@@ -584,7 +588,8 @@ flutter:
     - shorebird.yaml
 
   # Fragment shaders. `chroma_key.frag` powers the video editor's live
-  # green-screen preview (see shaders/chroma_key.frag);
+  # green-screen preview (see shaders/chroma_key.frag); `focus_peaking.frag`
+  # highlights sharp edges in the recorder's viewfinder during manual focus;
   # `light_leak_transition.frag` draws the light leak's tile in the transition
   # picker; the others draw the tiles of Divine's own effects in the effects
   # picker.
@@ -608,6 +613,7 @@ flutter:
     - shaders/emoji_rain.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
+    - shaders/focus_peaking.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heat_haze.frag

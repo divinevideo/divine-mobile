@@ -13,6 +13,7 @@ import 'package:models/models.dart' show AspectRatio, StickerData;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
 import 'package:openvine/extensions/tune_adjustment_matrix_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -73,9 +74,10 @@ class DraftOverlayRestoreException implements Exception {
 /// drawings, no timed filters or tune adjustments, and no added music.
 ///
 /// Everything needed to rebuild them survives elsewhere in the draft —
-/// `editorStateHistory` keeps the layers, filters and tune, the audio timeline
-/// lives in the parameters' own `meta`, and a recorder-picked sound sits on the
-/// draft itself. Only the *rasterized* layer bytes are unrecoverable from
+/// `editorStateHistory` keeps the layers, filters and tune, its active entry's
+/// metadata the effects, the audio timeline and the captions (see
+/// [DraftEditMeta.editMeta]), and a recorder-picked sound sits on the draft
+/// itself. Only the *rasterized* layer bytes are unrecoverable from
 /// storage, which is what [LayerRasterizer] regenerates by briefly mounting the
 /// layers offscreen.
 class DraftRenderParametersService {
@@ -157,9 +159,15 @@ class DraftRenderParametersService {
       return null;
     }
 
-    final base = draft.editorEditingParameters.isNotEmpty
-        ? completeParametersFromDraftMap(draft.editorEditingParameters)
-        : CompleteParameters.fromMap(const {});
+    // The effects, timeline sounds and captions come from the history's
+    // active entry, as layers and filters do below: the parameters are only
+    // written on Next, so a draft saved by backing out of the editor has none
+    // of them there, and one backed out of again keeps an earlier edit's.
+    final base =
+        (draft.editorEditingParameters.isNotEmpty
+                ? completeParametersFromDraftMap(draft.editorEditingParameters)
+                : CompleteParameters.fromMap(const {}))
+            .copyWith(meta: draft.editMeta);
 
     final audioTracks = buildRenderAudioTracks(
       metaTracks: base.audioTracksFromMeta,
@@ -232,6 +240,7 @@ class DraftRenderParametersService {
       '${entry?.filters.length ?? 0} filter(s), '
       '${tuneAdjustments.length} tune adjustment(s) '
       '(${lookTunes.length} from recorded looks), '
+      '${base.videoEffectEntriesFromCompleteMeta.length} effect(s), '
       '${audioTracks.length} audio track(s)',
       name: _logName,
       category: LogCategory.video,

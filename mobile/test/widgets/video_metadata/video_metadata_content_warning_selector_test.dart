@@ -1,19 +1,25 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart' as model;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_content_warning_selector.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show CompleteParameters;
-import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffect;
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show EditorVideo, VideoEffect;
 
 import '../../helpers/go_router.dart';
 
@@ -401,6 +407,73 @@ void main() {
         verify(
           () => mockGoRouter.pop<Set<ContentLabel>>({ContentLabel.nudity}),
         ).called(1);
+      });
+    });
+
+    group('with a render the flash check flagged', () {
+      final state = VideoEditorProviderState(
+        finalRenderedClip: DivineVideoClip(
+          id: 'render',
+          video: EditorVideo.file(File('/tmp/render.mp4')),
+          duration: const Duration(seconds: 6),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: model.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          flashCheck: const ClipFlashCheck(kind: FlashKind.general),
+        ),
+      );
+
+      testWidgets('shows flashing lights as the value', (tester) async {
+        await tester.pumpWidget(buildWidget(state: state));
+
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is EditableText &&
+                w.controller.text == l10n.contentLabelFlashingLights,
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('locks flashing lights on and says the video flashes', (
+        tester,
+      ) async {
+        addTearDown(tester.view.reset);
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 1;
+
+        await tester.pumpWidget(buildWidget(state: state));
+        await tester.tap(
+          find.bySemanticsLabel(
+            l10n.videoMetadataSelectContentWarningsSemanticLabel,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.videoMetadataContentWarningRequiredByFlashing),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoMetadataContentWarningRequiredByEffect),
+          findsNothing,
+        );
+        final checked = find.byWidgetPredicate(
+          (w) =>
+              w is DivineSpriteCheckbox &&
+              w.state == DivineCheckboxState.selected,
+        );
+        expect(checked, findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(l10n.contentLabelFlashingLights),
+          ),
+        );
+        await tester.pump();
+        expect(checked, findsOneWidget);
       });
     });
 

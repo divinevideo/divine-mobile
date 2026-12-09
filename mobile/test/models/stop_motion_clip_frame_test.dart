@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 
 void main() {
@@ -48,6 +49,36 @@ void main() {
         expect(restored.holdOverridden, isFalse);
       },
     );
+
+    group('derivedFrom', () {
+      const footage = [C2paEditSource(path: '/docs/take.mp4')];
+
+      test('a photo the camera took is its own source, as a picture', () {
+        expect(frame.signingSources, [
+          const C2paEditSource(
+            path: '/frames/f0.jpg',
+            kind: C2paSourceKind.image,
+          ),
+        ]);
+      });
+
+      test('a still taken out of footage names that footage', () {
+        expect(frame.copyWith(derivedFrom: footage).signingSources, footage);
+      });
+
+      test('equality includes it', () {
+        expect(frame == frame.copyWith(derivedFrom: footage), isFalse);
+      });
+
+      test('JSON round-trips it', () {
+        final restored = StopMotionClipFrame.fromJson(
+          frame.copyWith(derivedFrom: footage).toJson(),
+          '/docs',
+        );
+
+        expect(restored.derivedFrom, footage);
+      });
+    });
 
     test('throws a FormatException (not a TypeError) for a missing path', () {
       expect(

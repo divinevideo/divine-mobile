@@ -627,8 +627,13 @@ definitions:
         # so a stale or missing release would publish someone else's APK under
         # this signing key. Only publish when the newest release is the one
         # this job selected. Drafts and betas are excluded, matching zsp.
-        REMOTE_TAG=$(gh release list --repo "$CM_REPO_SLUG" --limit 1 \
-          --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName')
+        if [ -n "${ZAPSTORE_CATCH_UP_VERSION:-}" ]; then
+          # Catch-up targets GitHub Latest, which may differ from list order.
+          REMOTE_TAG=$(gh release view --repo "$CM_REPO_SLUG" --json tagName --jq .tagName)
+        else
+          REMOTE_TAG=$(gh release list --repo "$CM_REPO_SLUG" --limit 1 \
+            --exclude-drafts --exclude-pre-releases --json tagName --jq '.[0].tagName')
+        fi
         if [ "$REMOTE_TAG" != "$TAG" ]; then
           echo "Newest release is '$REMOTE_TAG', expected '$TAG'. Refusing to publish."
           exit 1
@@ -655,16 +660,44 @@ definitions:
         # fetches to this exact tag, even if GitHub Latest changes mid-run.
         # Keep the config beside the original so relative media paths work.
         ZAPSTORE_CONFIG=$(mktemp "$CM_BUILD_DIR/.zapstore-publish.XXXXXX")
-        trap 'rm -f "$ZAPSTORE_CONFIG"' EXIT
+        ZAPSTORE_MEDIA=""
+        cleanup_zapstore() {
+          rm -f "$ZAPSTORE_CONFIG"
+          if [ -n "$ZAPSTORE_MEDIA" ]; then
+            rm -rf -- "$ZAPSTORE_MEDIA"
+          fi
+        }
+        trap cleanup_zapstore EXIT
+        set --
+        if [ -n "${APPROVED_BUILD_NUMBER:-}${ZAPSTORE_CATCH_UP_VERSION:-}" ] ||
+          [ "${ZAPSTORE_REPUBLISH:-false}" = true ]; then
+          # A prior attempt may have published only the asset event.
+          set -- --overwrite-release
+        fi
+        if [ -n "${ZAPSTORE_CATCH_UP_VERSION:-}" ]; then
+          # Sign this checked copy instead of letting zsp download the asset
+          # again. Keep the real APK filename in the signed asset event.
+          ZAPSTORE_MEDIA=$(mktemp -d "$CM_BUILD_DIR/.zapstore-publish.XXXXXX")
+          APK="$ZAPSTORE_MEDIA/app-arm64-v8a-release.apk"
+          gh release download "$TAG" --repo "$CM_REPO_SLUG" \
+            --pattern app-arm64-v8a-release.apk --output "$APK"
+          printf '%s  %s\n' "$ZAPSTORE_CATCH_UP_ARM64_SHA256" "$APK" | shasum -a 256 -c -
+          gh release view "$TAG" --repo "$CM_REPO_SLUG" --json body --jq .body > "$ZAPSTORE_MEDIA/notes.md"
+        fi
         ruby -ryaml -e '
           config = YAML.safe_load(File.read(ARGV.fetch(0)))
           config["release_filter"] = "^#{Regexp.escape(ARGV.fetch(1))}$"
-          unless ENV.fetch("APPROVED_BUILD_NUMBER", "").empty?
+          if !ENV.fetch("ZAPSTORE_CATCH_UP_VERSION", "").empty?
+            config["release_source"] = ARGV.fetch(3)
+            config["release_notes"] = File.join(ARGV.fetch(4), "notes.md")
+            config.delete("release_filter")
+            config.delete("match")
+          elsif !ENV.fetch("APPROVED_BUILD_NUMBER", "").empty?
             config["match"] = "^#{Regexp.escape("app-arm64-v8a-release.apk")}$"
           end
           File.write(ARGV.fetch(2), YAML.dump(config))
-        ' zapstore.yaml "$TAG" "$ZAPSTORE_CONFIG"
-        # --check proves the arm64 asset resolves before anything is signed.
+        ' zapstore.yaml "$TAG" "$ZAPSTORE_CONFIG" "${APK:-}" "$ZAPSTORE_MEDIA"
+        # --check proves the selected APK resolves before anything is signed.
         "$ZSP_BIN" publish --check "$ZAPSTORE_CONFIG"
         # Only stable GitHub releases are eligible for Zapstore.
         # --skip-certificate-linking: linking the keystore to the identity is a
@@ -672,7 +705,7 @@ definitions:
         # separately.
         SIGN_WITH="$ZAPSTORE_NSEC" GITHUB_TOKEN="$GITHUB_TOKEN" \
           "$ZSP_BIN" publish "$ZAPSTORE_CONFIG" --quiet --skip-preview \
-          --skip-certificate-linking
+          --skip-certificate-linking "$@"
         if [ -n "${APPROVED_BUILD_NUMBER:-}" ]; then
           printf '%s\n%s\n' "$TAG" "$CM_BUILD_ID" > "$CM_BUILD_DIR/mobile/build/distribution/zapstore-succeeded"
         fi
@@ -1272,7 +1305,8 @@ workflows:
       - build/shorebird/android_upload.json
       - build/app/outputs/mapping/**/mapping.txt
   # Publish a promoted GitHub release with the existing Codemagic signer.
-  # Automated approval inputs first publish the retained APKs to GitHub.
+  # Automated candidate inputs first publish the retained APKs to GitHub;
+  # automated catch-up inputs verify an existing stable release and sign it.
   # This workflow never rebuilds APKs or submits to Play.
   zapstore-publish:
     name: Publish existing release to Zapstore
@@ -1293,6 +1327,8 @@ workflows:
         options:
           - PRODUCTION
     environment:
+      vars:
+        ZAPSTORE_REPUBLISH: "true"
       groups:
         - github_credentials
         - zapstore_credentials
@@ -1308,6 +1344,7 @@ workflows:
             exit 1
           fi
       - name: Publish approved Android downloads to GitHub
+        # For Zapstore catch-up, verify the existing release before signing.
         script: python3 scripts/publish_approved_android.py
       - *publish_zapstore
       - name: Record verified Android distribution

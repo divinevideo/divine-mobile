@@ -1889,6 +1889,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoActionReport => 'Videoyu bildir';
 
   @override
+  String get videoActionSave => 'Videoyu kaydet';
+
+  @override
   String get videoActionEditLabel => 'Düzenle';
 
   @override
@@ -6612,6 +6615,49 @@ class AppLocalizationsTr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Bir video paylaştı';
 
   @override
+  String get inboxFilePreviewFile => 'Bir dosya gönderdi';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Bir fotoğraf gönderdi';
+
+  @override
+  String get inboxFilePreviewVideo => 'Bir video gönderdi';
+
+  @override
+  String get inboxFilePreviewAudio => 'Bir sesli mesaj gönderdi';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Sesli mesaj';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Sesli mesajı oynat';
+
+  @override
+  String get inboxVoiceMessagePause => 'Sesli mesajı duraklat';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Sesli mesaj yükleniyor';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Sesli mesajdaki konum';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Bu sesli mesaj yüklenemedi. Tekrar denemek için oynata dokun.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Bu sesli mesaj artık kullanılamıyor.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Bu sesli mesaj burada oynatılamıyor.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'İşbirliği daveti';
 
   @override
@@ -9578,6 +9624,24 @@ class AppLocalizationsTr extends AppLocalizations {
       'Karanlık sahneleri aydınlatır ama video orada takılabilir';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'Manuel pozlama';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO ve deklanşör hızını kendin ayarla. Parlaklık, düşük ışık güçlendirme ve otomatik flaş kapanır.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Deklanşör hızı';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator saniye';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Odak';
 
   @override
@@ -9586,6 +9650,22 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Odağı mevcut mesafede tutar';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manuel odak';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Odağı kendin ayarla. Sürüklerken keskin kenarlar kırmızı yanar.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Mesafe';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Yakın';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Uzak';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Beyaz dengesi';
@@ -9619,6 +9699,19 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Yalnızca Otomatik ile';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manuel beyaz dengesi';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Renk sıcaklığını ve tonu kendin ayarla.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Görünüm';
@@ -10277,6 +10370,23 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tonlar';
 
   @override
+  String get videoEditorEffectSearchHint => 'Efekt ara';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Efekt bulunamadı. Başka bir kelime dene.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Filtre ara';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Filtre bulunamadı. Başka bir kelime dene.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Aramayı kapat';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Filtre ayarları';
 
   @override
@@ -10921,6 +11031,30 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Bu stili zaten kullanan metinler görünümünü korur.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Kaydedilmiş efekt stilleri';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Bu videonun efektlerini kaydet';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Bir stil uygulamak bu videonun efektlerinin yerini alır. Geri al ile onları geri getirebilirsin.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Önce bu videoya bir efekt ekle, sonra görünümü buraya kaydet.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Henüz kaydedilmiş bir şey yok. Efekt karışımını buraya kaydet ve sonraki videona tek dokunuşla aynı görünümü ver.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Bu stili zaten kullanan videolar efektlerini korur.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Klasik';
@@ -13560,6 +13694,18 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Açık kalır: videonda yanıp sönen bir efekt var';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Açık kalır: videon hızlı yanıp sönüyor';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Yanıp sönen ışık uyarısı ekledik';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Videon, yanıp sönen ışığa duyarlı kişileri etkileyebilecek kadar hızlı yanıp sönüyor.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

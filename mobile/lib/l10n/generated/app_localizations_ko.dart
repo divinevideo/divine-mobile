@@ -1809,6 +1809,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoActionReport => '동영상 신고';
 
   @override
+  String get videoActionSave => '동영상 저장';
+
+  @override
   String get videoActionEditLabel => '편집';
 
   @override
@@ -6342,6 +6345,47 @@ class AppLocalizationsKo extends AppLocalizations {
   String get inboxSharedVideoPreview => '동영상을 공유했어요';
 
   @override
+  String get inboxFilePreviewFile => '파일을 보냈어요';
+
+  @override
+  String get inboxFilePreviewPhoto => '사진을 보냈어요';
+
+  @override
+  String get inboxFilePreviewVideo => '동영상을 보냈어요';
+
+  @override
+  String get inboxFilePreviewAudio => '오디오 메시지를 보냈어요';
+
+  @override
+  String get inboxVoiceMessageLabel => '음성 메시지';
+
+  @override
+  String get inboxVoiceMessagePlay => '음성 메시지 재생';
+
+  @override
+  String get inboxVoiceMessagePause => '음성 메시지 일시정지';
+
+  @override
+  String get inboxVoiceMessageLoading => '음성 메시지 불러오는 중';
+
+  @override
+  String get inboxVoiceMessagePosition => '음성 메시지 재생 위치';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$duration 중 $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed => '음성 메시지를 불러오지 못했어요. 재생을 눌러 다시 시도해 주세요.';
+
+  @override
+  String get inboxVoiceMessageGone => '이 음성 메시지는 더 이상 이용할 수 없어요.';
+
+  @override
+  String get inboxVoiceMessageUnplayable => '이 음성 메시지는 여기서 재생할 수 없어요.';
+
+  @override
   String get inboxConversationCollabInvitePreview => '콜라보 초대';
 
   @override
@@ -9206,6 +9250,24 @@ class AppLocalizationsKo extends AppLocalizations {
       '어두운 장면을 밝게 해 주지만 영상이 끊겨 보일 수 있어요';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => '수동 노출';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO와 셔터 속도를 직접 설정해요. 밝기, 저조도 부스트, 자동 플래시는 꺼져요.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => '셔터 속도';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator초';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => '초점';
 
   @override
@@ -9213,6 +9275,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFocusLockHint => '초점을 현재 거리에 유지해요';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => '수동 초점';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      '초점을 직접 맞춰요. 드래그하는 동안 선명한 가장자리가 빨갛게 표시돼요.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => '거리';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => '가까이';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => '멀리';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => '화이트 밸런스';
@@ -9245,6 +9323,18 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       '자동일 때만 사용할 수 있어요';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel => '수동 화이트 밸런스';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      '색온도와 틴트를 직접 설정해요.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => '스타일';
@@ -9897,6 +9987,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorFilterCategoryTints => '틴트';
 
   @override
+  String get videoEditorEffectSearchHint => '효과 검색';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      '효과를 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get videoEditorFilterSearchHint => '필터 검색';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      '필터를 찾을 수 없어요. 다른 단어로 검색해 보세요.';
+
+  @override
+  String get videoEditorPickerSearchClose => '검색 닫기';
+
+  @override
   String get videoEditorFilterSettingsOpen => '필터 설정';
 
   @override
@@ -10529,6 +10636,28 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       '이 스타일을 이미 쓰고 있는 텍스트는 그대로 유지돼요.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel => '저장된 효과 스타일';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => '이 영상의 효과 저장';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      '스타일을 적용하면 이 영상의 효과가 바뀌어요. 실행 취소로 되돌릴 수 있어요.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      '먼저 이 영상에 효과를 추가한 다음 여기에 저장해 보세요.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      '아직 저장된 스타일이 없어요. 효과 조합을 여기에 저장하면 다음 영상에도 한 번의 탭으로 같은 모습을 줄 수 있어요.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      '이 스타일을 이미 쓰고 있는 영상의 효과는 그대로 유지돼요.';
 
   @override
   String get videoEditorCaptionsPresetClassic => '클래식';
@@ -13045,6 +13174,17 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       '켜진 상태로 유지돼요: 영상에 깜빡이는 효과가 있어요';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      '켜진 상태로 유지돼요: 영상이 빠르게 깜빡여요';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle => '번쩍이는 빛 경고를 추가했어요';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      '영상이 깜빡이는 빛에 민감한 사람에게 영향을 줄 수 있을 만큼 빠르게 깜빡여요.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

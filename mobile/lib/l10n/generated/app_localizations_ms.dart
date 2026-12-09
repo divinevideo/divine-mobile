@@ -1931,6 +1931,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoActionReport => 'Laporkan video';
 
   @override
+  String get videoActionSave => 'Simpan video';
+
+  @override
   String get videoActionEditLabel => 'Sunting';
 
   @override
@@ -6675,6 +6678,49 @@ class AppLocalizationsMs extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Berkongsi video';
 
   @override
+  String get inboxFilePreviewFile => 'Menghantar fail';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Menghantar foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Menghantar video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Menghantar mesej audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Mesej suara';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Mainkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePause => 'Jeda mesej suara';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Memuatkan mesej suara';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Kedudukan dalam mesej suara';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position daripada $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Mesej suara ini tidak dapat dimuatkan. Ketik main untuk cuba semula.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Mesej suara ini tidak lagi tersedia.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Mesej suara ini tidak boleh dimainkan di sini.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Jemputan kolaborator';
 
   @override
@@ -9661,6 +9707,25 @@ class AppLocalizationsMs extends AppLocalizations {
       'Mencerahkan babak gelap, tetapi video mungkin kelihatan tersekat-sekat';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Pendedahan manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Tetapkan sendiri ISO dan kelajuan pengatup. Kecerahan, penggalak cahaya malap dan denyar automatik akan dimatikan.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Kelajuan pengatup';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator saat';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
 
   @override
@@ -9669,6 +9734,22 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Kekalkan fokus pada jarak semasa';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Fokus manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Tetapkan fokus sendiri. Tepi yang tajam menyala merah semasa anda menyeret.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Jarak';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Dekat';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Jauh';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Imbangan putih';
@@ -9702,6 +9783,19 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Hanya dengan Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Imbangan putih manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Tetapkan sendiri suhu warna dan ton.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Gaya';
@@ -10361,6 +10455,23 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Warna';
 
   @override
+  String get videoEditorEffectSearchHint => 'Cari kesan';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Tiada kesan ditemui. Cuba perkataan lain.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Cari penapis';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Tiada penapis ditemui. Cuba perkataan lain.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Tutup carian';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Tetapan tapis';
 
   @override
@@ -11003,6 +11114,29 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Teks yang sudah menggunakan gaya ini mengekalkan rupanya.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Gaya kesan tersimpan';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'Simpan kesan video ini';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Menggunakan gaya akan menggantikan kesan video ini. Gunakan Buat Asal untuk mengembalikannya.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Tambah kesan pada video ini dahulu, kemudian simpan rupanya di sini.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Belum ada yang disimpan. Simpan gabungan kesan anda di sini dan berikan video seterusnya rupa yang sama dengan satu ketikan.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Video yang sudah menggunakan gaya ini mengekalkan kesannya.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Klasik';
@@ -13652,6 +13786,18 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Kekal aktif: video anda ada kesan berkelip';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Kekal aktif: video anda berkelip dengan pantas';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Kami telah menambah amaran cahaya berkelip';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Video anda berkelip cukup pantas untuk menjejaskan orang yang sensitif terhadap cahaya berkelip.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

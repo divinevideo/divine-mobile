@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:db_client/db_client.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -18,11 +19,15 @@ import 'package:models/models.dart'
         DmFileMetadata,
         DmMessage,
         InspiredByInfo;
+import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/dm_video_decryptor.dart';
 import 'package:openvine/services/dm_video_encryption.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -37,6 +42,29 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
 class _MockDio extends Mock implements Dio {}
+
+/// A verifier that reports [statusOf] each file.
+Map<String, dynamic> _greenScreenJson() =>
+    const ClipChromaKey(key: ChromaKey.greenScreen()).toJson();
+
+class _FakeVerifier extends Fake implements ClipProvenanceVerifier {
+  _FakeVerifier(this.statusOf);
+
+  final ClipProvenanceStatus Function(String path) statusOf;
+
+  /// Whether each check asked for an unsettled signer to count as a check
+  /// that could not run.
+  final unsettledSignerIsUnavailableFlags = <bool>[];
+
+  @override
+  Future<ClipProvenanceResult> verify(
+    String filePath, {
+    bool unsettledSignerIsUnavailable = false,
+  }) async {
+    unsettledSignerIsUnavailableFlags.add(unsettledSignerIsUnavailable);
+    return ClipProvenanceResult(statusOf(filePath));
+  }
+}
 
 const _sender =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -104,7 +132,11 @@ void main() {
     );
     senderStorage = storage(_sender);
     recipientStorage = storage(_recipient);
-    transfer = DraftTransferService(documentsPath: directory.path);
+    // Every file passes unless a test says otherwise.
+    transfer = DraftTransferService(
+      documentsPath: directory.path,
+      verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+    );
     addTearDown(() async {
       await database.close();
       PathProviderPlatform.instance = previous;
@@ -117,6 +149,22 @@ void main() {
     file.parent.createSync(recursive: true);
     return file..writeAsBytesSync(bytes);
   }
+
+  DivineVideoClip editedClip(
+    String id,
+    File file, {
+    List<C2paEditSource>? derivedFrom,
+    bool importedSource = false,
+  }) => DivineVideoClip(
+    id: id,
+    video: EditorVideo.file(file.path),
+    duration: const Duration(seconds: 2),
+    recordedAt: DateTime.utc(2026),
+    targetAspectRatio: AspectRatio.vertical,
+    originalAspectRatio: 9 / 16,
+    derivedFrom: derivedFrom,
+    importedSource: importedSource,
+  );
 
   DivineVideoDraft makeDraft() {
     final clip = document('camera.mp4', [1, 2, 3]);
@@ -717,6 +765,767 @@ void main() {
         });
       });
 
+      group('keeps no record of what a video was edited from', () {
+        // Every file passes, so only the edit-source rules are in play.
+        setUp(() {
+          transfer = DraftTransferService(
+            documentsPath: directory.path,
+            verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+        });
+
+        /// [manifest] and [media] with one more video, the one an edit
+        /// claims to come from, and that video's media reference.
+        ({Map<String, dynamic> manifest, Uint8List media, String reference})
+        withClaimedSource(Map<String, dynamic> manifest, Uint8List media) {
+          final files = manifest['files'] as List;
+          files.add({'extension': '.mp4', 'size': 3});
+          return (
+            manifest: manifest,
+            media: Uint8List.fromList([...media, 9, 9, 9]),
+            reference: '@${files.length - 1}',
+          );
+        }
+
+        Future<DivineVideoDraft> importPacked(Uint8List bundle) =>
+            transfer.importDraft(
+              messageId: '5' * 64,
+              senderPubkey: _sender,
+              storage: recipientStorage,
+              download: () async => bundle,
+              stillWanted: () => true,
+            );
+
+        bool restoredClaimedSource() => directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .any((file) => listEquals(file.readAsBytesSync(), [9, 9, 9]));
+
+        test('signs an edit of a clip against its own file', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withClaimedSource(
+            base.manifest,
+            base.media,
+          );
+          firstClip(manifest)['derivedFrom'] = [
+            {'path': reference},
+          ];
+
+          final clip = (await importPacked(pack(manifest, media))).clips.first;
+
+          expect(clip.derivedFrom, isNull);
+          expect(clip.signingSources, [
+            C2paEditSource(path: clip.requireVideo.file!.path),
+          ]);
+          expect(restoredClaimedSource(), isFalse);
+        });
+
+        test('drops a claim that a clip was drawn from nothing', () async {
+          final (:manifest, :media) = await exported();
+          firstClip(manifest)['derivedFrom'] = <Object>[];
+
+          final clip = (await importPacked(pack(manifest, media))).clips.first;
+
+          expect(clip.derivedFrom, isNull);
+          expect(clip.signingSources, isNotEmpty);
+        });
+
+        test('drops the sources an undo record would restore', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withClaimedSource(
+            base.manifest,
+            base.media,
+          );
+          final clipJson = firstClip(manifest);
+          clipJson['boomerang'] = {
+            'boomerangSourcePath': clipJson['filePath'],
+            'sourceDurationUs': 6000000,
+            'sourceDerivedFrom': [
+              {'path': reference},
+            ],
+          };
+
+          final clip = (await importPacked(pack(manifest, media))).clips.first;
+
+          expect(clip.boomerang, isNotNull);
+          expect(clip.boomerang!.sourceDerivedFrom, isNull);
+          expect(restoredClaimedSource(), isFalse);
+        });
+
+        test('drops the sources a still claims', () async {
+          // Signing late trusts the sources of a still in a clip someone
+          // sent, because none arrive with it.
+          final base = await exported();
+          final (:manifest, :media, :reference) = withClaimedSource(
+            base.manifest,
+            base.media,
+          );
+          final stillsJson =
+              ((manifest['project'] as Map)['clips'] as List)[1]
+                  as Map<String, dynamic>;
+          ((stillsJson['stopMotionFrames'] as List).single
+              as Map<String, dynamic>)['derivedFrom'] = [
+            {'path': reference},
+          ];
+
+          final draft = await importPacked(pack(manifest, media));
+
+          final still = draft.clips[1].stopMotionFrames!.single;
+          expect(still.derivedFrom, isNull);
+          expect(restoredClaimedSource(), isFalse);
+        });
+
+        test('still rejects a source reference past the last file', () async {
+          final (:manifest, :media) = await exported();
+          firstClip(manifest)['derivedFrom'] = [
+            {'path': '@99'},
+          ];
+
+          await expectLater(
+            importPacked(pack(manifest, media)),
+            throwsFormatException,
+          );
+          expect(await recipientStorage.getDraftCount(), 0);
+        });
+      });
+
+      group('keeps a file the editor could swap in only with its own '
+          'credentials', () {
+        const swapBytes = [8, 8, 8];
+
+        /// A bundle whose first clip can swap in one more video under
+        /// [field], by default the other direction of a reversed clip.
+        Future<Uint8List> withSwapFile({
+          String field = 'forwardVideoPath',
+          bool keyed = false,
+        }) async {
+          final (:manifest, :media) = await exported();
+          final files = manifest['files'] as List;
+          files.add({'extension': '.mp4', 'size': swapBytes.length});
+          firstClip(manifest)[field] = '@${files.length - 1}';
+          if (keyed) firstClip(manifest)['chromaKey'] = _greenScreenJson();
+          return pack(manifest, [...media, ...swapBytes]);
+        }
+
+        Future<DivineVideoClip> importWith(
+          Uint8List bundle, {
+          ClipProvenanceVerifier? verifier,
+        }) async {
+          final draft =
+              await DraftTransferService(
+                documentsPath: directory.path,
+                verifier: verifier,
+              ).importDraft(
+                messageId: '6' * 64,
+                senderPubkey: _sender,
+                storage: recipientStorage,
+                download: () async => bundle,
+                stillWanted: () => true,
+              );
+          return draft.clips.first;
+        }
+
+        bool restoredSwapFile() => directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .any((file) => listEquals(file.readAsBytesSync(), swapBytes));
+
+        test('keeps one that carries valid credentials', () async {
+          final clip = await importWith(
+            await withSwapFile(),
+            verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+
+          expect(clip.forwardVideoPath, isNotNull);
+          expect(
+            File(clip.forwardVideoPath!).readAsBytesSync(),
+            swapBytes,
+          );
+        });
+
+        test('drops one without them and deletes its file', () async {
+          final clip = await importWith(
+            await withSwapFile(),
+            verifier: _FakeVerifier(
+              (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                  ? ClipProvenanceStatus.noCredentials
+                  : ClipProvenanceStatus.verified,
+            ),
+          );
+
+          expect(clip.forwardVideoPath, isNull);
+          expect(clip.hasResolvableVideoFile, isTrue);
+          expect(restoredSwapFile(), isFalse);
+          expect(await recipientStorage.getDraftCount(), 1);
+        });
+
+        test('fails, so it can be retried, when a check cannot run', () async {
+          final verifier = _FakeVerifier(
+            (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                ? ClipProvenanceStatus.unavailable
+                : ClipProvenanceStatus.verified,
+          );
+
+          await expectLater(
+            importWith(await withSwapFile(), verifier: verifier),
+            throwsStateError,
+          );
+
+          expect(await recipientStorage.getDraftCount(), 0);
+          expect(restoredSwapFile(), isFalse);
+          // A signer the cached trust anchors do not know yet is retried too.
+          expect(verifier.unsettledSignerIsUnavailableFlags, isNotEmpty);
+          expect(
+            verifier.unsettledSignerIsUnavailableFlags,
+            everyElement(isTrue),
+          );
+        });
+
+        test('imports nothing where this platform cannot check', () async {
+          await expectLater(
+            importWith(await withSwapFile()),
+            throwsFormatException,
+          );
+
+          expect(await recipientStorage.getDraftCount(), 0);
+          expect(restoredSwapFile(), isFalse);
+        });
+
+        test('deletes the poster only a dropped record named', () async {
+          const posterBytes = [7, 7, 7];
+          final (:manifest, :media) = await exported();
+          final files = manifest['files'] as List
+            ..add({'extension': '.mp4', 'size': swapBytes.length})
+            ..add({'extension': '.jpg', 'size': posterBytes.length});
+          final clipJson = firstClip(manifest);
+          clipJson['bakedChromaKey'] = {
+            'video': '@${files.length - 2}',
+            'source': clipJson['filePath'],
+            'chromaKey': <String, dynamic>{},
+            'thumbnail': '@${files.length - 1}',
+          };
+
+          await importWith(
+            pack(manifest, [...media, ...swapBytes, ...posterBytes]),
+            verifier: _FakeVerifier(
+              (path) => listEquals(File(path).readAsBytesSync(), swapBytes)
+                  ? ClipProvenanceStatus.noCredentials
+                  : ClipProvenanceStatus.verified,
+            ),
+          );
+
+          final left = directory
+              .listSync(recursive: true)
+              .whereType<File>()
+              .map((file) => file.readAsBytesSync());
+          expect(left.any((bytes) => listEquals(bytes, swapBytes)), isFalse);
+          expect(left.any((bytes) => listEquals(bytes, posterBytes)), isFalse);
+        });
+
+        test('forgets that the sender signed a baked key as an edit', () async {
+          final (:manifest, :media) = await exported();
+          final clipJson = firstClip(manifest);
+          (manifest['project'] as Map)['editorStateHistory'] = {
+            'history': [
+              {
+                'meta': {
+                  detachedClipLayerBakedChromaKeyKey: {
+                    'video': clipJson['filePath'],
+                    'source': clipJson['filePath'],
+                    'chromaKey': <String, dynamic>{},
+                    detachedClipBakedChromaKeySignsAsEditKey: true,
+                  },
+                },
+              },
+            ],
+          };
+
+          final draft =
+              await DraftTransferService(
+                documentsPath: directory.path,
+                verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+              ).importDraft(
+                messageId: '6' * 64,
+                senderPubkey: _sender,
+                storage: recipientStorage,
+                download: () async => pack(manifest, media),
+                stillWanted: () => true,
+              );
+
+          final step = (draft.editorStateHistory['history'] as List).single;
+          final record =
+              ((step as Map)['meta'] as Map)[detachedClipLayerBakedChromaKeyKey]
+                  as Map;
+          expect(record['video'], isNotNull);
+          expect(
+            record.containsKey(detachedClipBakedChromaKeySignsAsEditKey),
+            isFalse,
+          );
+        });
+
+        test('stops checking once the import is cancelled', () async {
+          final (:manifest, :media) = await exported();
+          final files = manifest['files'] as List
+            ..add({'extension': '.mp4', 'size': swapBytes.length});
+          final clipJson = firstClip(manifest);
+          clipJson['forwardVideoPath'] = '@${files.length - 1}';
+          clipJson['reversedVideoPath'] = clipJson['filePath'];
+          var wanted = true;
+          var checks = 0;
+
+          await expectLater(
+            DraftTransferService(
+              documentsPath: directory.path,
+              verifier: _FakeVerifier((_) {
+                checks++;
+                wanted = false;
+                return ClipProvenanceStatus.verified;
+              }),
+            ).importDraft(
+              messageId: '6' * 64,
+              senderPubkey: _sender,
+              storage: recipientStorage,
+              download: () async => pack(manifest, [...media, ...swapBytes]),
+              stillWanted: () => wanted,
+            ),
+            throwsStateError,
+          );
+          expect(checks, 1);
+          expect(await recipientStorage.getDraftCount(), 0);
+          expect(restoredSwapFile(), isFalse);
+        });
+
+        group('keeps the footage a key was applied to', () {
+          test('when the keyed video carries credentials too', () async {
+            final clip = await importWith(
+              await withSwapFile(field: 'chromaKeySourcePath', keyed: true),
+              verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+            );
+
+            expect(clip.chromaKeySourcePath, isNotNull);
+            expect(
+              File(clip.chromaKeySourcePath!).readAsBytesSync(),
+              swapBytes,
+            );
+          });
+
+          test('only when the keyed video carries credentials too', () async {
+            final clip = await importWith(
+              await withSwapFile(field: 'chromaKeySourcePath', keyed: true),
+              verifier: _FakeVerifier(
+                (path) => listEquals(File(path).readAsBytesSync(), [1, 2, 3])
+                    ? ClipProvenanceStatus.noCredentials
+                    : ClipProvenanceStatus.verified,
+              ),
+            );
+
+            // The keyed clip goes with its video, and its footage with it.
+            expect(clip.id, 'stop-motion');
+            expect(restoredSwapFile(), isFalse);
+          });
+
+          test('only on a clip that carries the key', () async {
+            final clip = await importWith(
+              await withSwapFile(field: 'chromaKeySourcePath'),
+              verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+            );
+
+            expect(clip.chromaKeySourcePath, isNull);
+            expect(restoredSwapFile(), isFalse);
+          });
+
+          test('only beside a key that loads', () async {
+            final (:manifest, :media) = await exported();
+            final files = manifest['files'] as List
+              ..add({'extension': '.mp4', 'size': swapBytes.length});
+            firstClip(manifest)
+              ..['chromaKeySourcePath'] = '@${files.length - 1}'
+              ..['chromaKey'] = {..._greenScreenJson(), 'backgroundImage': 7};
+
+            final clip = await importWith(
+              pack(manifest, [...media, ...swapBytes]),
+              verifier: _FakeVerifier((_) => ClipProvenanceStatus.verified),
+            );
+
+            expect(clip.chromaKey, isNull);
+            expect(clip.chromaKeySourcePath, isNull);
+            expect(restoredSwapFile(), isFalse);
+          });
+
+          test('for another clip that shares it', () async {
+            const otherBytes = [6, 6, 6];
+            final (:manifest, :media) = await exported();
+            final files = manifest['files'] as List
+              ..add({'extension': '.mp4', 'size': swapBytes.length})
+              ..add({'extension': '.mp4', 'size': otherBytes.length});
+            final first = firstClip(manifest)
+              ..['chromaKeySourcePath'] = '@${files.length - 2}'
+              ..['chromaKey'] = _greenScreenJson();
+            // A second keyed clip of the same footage, playing a keyed video
+            // that carries no credentials.
+            ((manifest['project'] as Map)['clips'] as List).add({
+              ...first,
+              'id': 'camera-again',
+              'filePath': '@${files.length - 1}',
+            });
+
+            final draft =
+                await DraftTransferService(
+                  documentsPath: directory.path,
+                  verifier: _FakeVerifier(
+                    (path) =>
+                        listEquals(File(path).readAsBytesSync(), otherBytes)
+                        ? ClipProvenanceStatus.noCredentials
+                        : ClipProvenanceStatus.verified,
+                  ),
+                ).importDraft(
+                  messageId: '6' * 64,
+                  senderPubkey: _sender,
+                  storage: recipientStorage,
+                  download: () async =>
+                      pack(manifest, [...media, ...swapBytes, ...otherBytes]),
+                  stillWanted: () => true,
+                );
+
+            // The clip whose keyed video carries none goes; the other keeps
+            // the footage they share.
+            final kept = draft.clips.first;
+            expect(draft.clips.map((clip) => clip.id), [
+              'camera',
+              'stop-motion',
+            ]);
+            expect(kept.chromaKeySourcePath, isNotNull);
+            expect(
+              File(kept.chromaKeySourcePath!).readAsBytesSync(),
+              swapBytes,
+            );
+          });
+        });
+      });
+
+      group('keeps only media that carries valid credentials', () {
+        const cameraBytes = [1, 2, 3];
+        const stillBytes = [4, 5];
+        const extraBytes = [8, 8, 8];
+
+        /// A verifier that rejects the files holding [refused].
+        ClipProvenanceVerifier rejecting(List<int> refused) => _FakeVerifier(
+          (path) => listEquals(File(path).readAsBytesSync(), refused)
+              ? ClipProvenanceStatus.noCredentials
+              : ClipProvenanceStatus.verified,
+        );
+
+        Future<DivineVideoDraft> importWith(
+          Uint8List bundle,
+          ClipProvenanceVerifier verifier,
+        ) =>
+            DraftTransferService(
+              documentsPath: directory.path,
+              verifier: verifier,
+            ).importDraft(
+              messageId: '7' * 64,
+              senderPubkey: _sender,
+              storage: recipientStorage,
+              download: () async => bundle,
+              stillWanted: () => true,
+            );
+
+        bool restored(List<int> bytes) => directory
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((file) => p.basename(file.path).startsWith('shared_'))
+            .any((file) => listEquals(file.readAsBytesSync(), bytes));
+
+        /// [manifest] and [media] with one more file of [bytes], and that
+        /// file's media reference.
+        ({Map<String, dynamic> manifest, Uint8List media, String reference})
+        withFile(
+          Map<String, dynamic> manifest,
+          Uint8List media,
+          List<int> bytes, {
+          String extension = '.mp4',
+        }) {
+          final files = manifest['files'] as List
+            ..add({'extension': extension, 'size': bytes.length});
+          return (
+            manifest: manifest,
+            media: Uint8List.fromList([...media, ...bytes]),
+            reference: '@${files.length - 1}',
+          );
+        }
+
+        test('drops a clip whose video carries none, and its file', () async {
+          final (:manifest, :media) = await exported();
+
+          final draft = await importWith(
+            pack(manifest, media),
+            rejecting(cameraBytes),
+          );
+
+          expect(draft.clips.map((clip) => clip.id), ['stop-motion']);
+          expect(restored(cameraBytes), isFalse);
+        });
+
+        test('drops a clip whose stills carry none', () async {
+          final (:manifest, :media) = await exported();
+
+          final draft = await importWith(
+            pack(manifest, media),
+            rejecting(stillBytes),
+          );
+
+          expect(draft.clips.map((clip) => clip.id), ['camera']);
+          expect(restored(stillBytes), isFalse);
+        });
+
+        test('refuses a draft none of whose clips carries any', () async {
+          final (:manifest, :media) = await exported();
+
+          await expectLater(
+            importWith(
+              pack(manifest, media),
+              _FakeVerifier((_) => ClipProvenanceStatus.noCredentials),
+            ),
+            throwsFormatException,
+          );
+
+          expect(await recipientStorage.getDraftCount(), 0);
+          expect(restored(cameraBytes), isFalse);
+          expect(restored(stillBytes), isFalse);
+        });
+
+        test('drops posters without checking them', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withFile(
+            base.manifest,
+            base.media,
+            extraBytes,
+            extension: '.jpg',
+          );
+          firstClip(manifest)['thumbnailPath'] = reference;
+          final checked = <List<int>>[];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            _FakeVerifier((path) {
+              checked.add(File(path).readAsBytesSync());
+              return ClipProvenanceStatus.verified;
+            }),
+          );
+
+          expect(draft.clips.first.thumbnailPath, isNull);
+          expect(restored(extraBytes), isFalse);
+          expect(
+            checked.any((bytes) => listEquals(bytes, extraBytes)),
+            isFalse,
+          );
+        });
+
+        test('drops an editor layer whose picture carries none', () async {
+          final base = await exported();
+          final (:manifest, :media, :reference) = withFile(
+            base.manifest,
+            base.media,
+            extraBytes,
+            extension: '.png',
+          );
+          final history =
+              (manifest['project'] as Map)['editorStateHistory'] as Map;
+          history['extraLayers'] = [
+            {'id': 'picture', 'type': 'image', 'image': reference},
+            {'id': 'caption', 'type': 'text', 'text': 'Hi'},
+          ];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            rejecting(extraBytes),
+          );
+
+          expect(
+            (draft.editorStateHistory['extraLayers'] as List).map(
+              (layer) => (layer as Map)['id'],
+            ),
+            ['caption'],
+          );
+          expect(restored(extraBytes), isFalse);
+        });
+
+        test('drops the pictures the editor history keeps as bytes', () async {
+          final (:manifest, :media) = await exported();
+          final history =
+              (manifest['project'] as Map)['editorStateHistory'] as Map;
+          history['widgetRecords'] = [
+            [137, 80, 78, 71],
+          ];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+
+          expect(draft.editorStateHistory, isNot(contains('widgetRecords')));
+        });
+
+        test('drops the pictures of the older sticker format', () async {
+          final (:manifest, :media) = await exported();
+          final history =
+              (manifest['project'] as Map)['editorStateHistory'] as Map;
+          history['stickers'] = [
+            [137, 80, 78, 71],
+          ];
+
+          final draft = await importWith(
+            pack(manifest, media),
+            _FakeVerifier((_) => ClipProvenanceStatus.verified),
+          );
+
+          expect(draft.editorStateHistory, isNot(contains('stickers')));
+        });
+
+        test(
+          'drops a layer an undo step changed to a picture that carries none',
+          () async {
+            final base = await exported();
+            final (:manifest, :media, :reference) = withFile(
+              base.manifest,
+              base.media,
+              extraBytes,
+              extension: '.png',
+            );
+            final project = manifest['project'] as Map;
+            project['editorStateHistory'] = {
+              'position': 1,
+              'references': {
+                'layer': {'id': 'layer', 'type': 'text', 'text': 'Hi'},
+                'caption': {'id': 'caption', 'type': 'text', 'text': 'Yo'},
+              },
+              'history': [
+                {
+                  'layers': [
+                    {'id': 'layer'},
+                    {'id': 'caption'},
+                  ],
+                },
+                {
+                  'layers': [
+                    {
+                      'id': 'layer',
+                      'meta': {'backgroundImage': reference},
+                    },
+                    {'id': 'caption'},
+                  ],
+                },
+              ],
+            };
+
+            final draft = await importWith(
+              pack(manifest, media),
+              rejecting(extraBytes),
+            );
+
+            final history = draft.editorStateHistory;
+            expect((history['references'] as Map).keys, ['caption']);
+            expect(
+              [
+                for (final step in history['history'] as List)
+                  [
+                    for (final layer in (step as Map)['layers'] as List)
+                      (layer as Map)['id'],
+                  ],
+              ],
+              [
+                ['caption'],
+                ['caption'],
+              ],
+            );
+            expect(restored(extraBytes), isFalse);
+          },
+        );
+
+        test(
+          'drops a layer whose picture carries none from every undo step',
+          () async {
+            final base = await exported();
+            final (:manifest, :media, :reference) = withFile(
+              base.manifest,
+              base.media,
+              extraBytes,
+              extension: '.png',
+            );
+            final project = manifest['project'] as Map;
+            project['editorStateHistory'] = {
+              'position': 1,
+              'references': {
+                'picture': {
+                  'id': 'picture',
+                  'type': 'image',
+                  'image': reference,
+                },
+                'caption': {'id': 'caption', 'type': 'text', 'text': 'Hi'},
+              },
+              'history': [
+                {
+                  'layers': [
+                    {'id': 'picture'},
+                  ],
+                },
+                {
+                  'layers': [
+                    {'id': 'picture', 'x': 4},
+                    {'id': 'caption'},
+                  ],
+                },
+              ],
+            };
+
+            final draft = await importWith(
+              pack(manifest, media),
+              rejecting(extraBytes),
+            );
+
+            final history = draft.editorStateHistory;
+            expect((history['references'] as Map).keys, ['caption']);
+            expect(
+              [
+                for (final step in history['history'] as List)
+                  [
+                    for (final layer in (step as Map)['layers'] as List)
+                      (layer as Map)['id'],
+                  ],
+              ],
+              [
+                <Object?>[],
+                ['caption'],
+              ],
+            );
+            expect(restored(extraBytes), isFalse);
+          },
+        );
+
+        test(
+          'refuses a draft that names a file without them where nothing '
+          'can go',
+          () async {
+            final base = await exported();
+            final (:manifest, :media, :reference) = withFile(
+              base.manifest,
+              base.media,
+              extraBytes,
+            );
+            final history =
+                (manifest['project'] as Map)['editorStateHistory'] as Map;
+            history['backdrop'] = {'path': reference};
+
+            await expectLater(
+              importWith(pack(manifest, media), rejecting(extraBytes)),
+              throwsFormatException,
+            );
+            expect(await recipientStorage.getDraftCount(), 0);
+            expect(restored(extraBytes), isFalse);
+          },
+        );
+      });
+
       test(
         "drops the sender's proof manifest from the imported copy",
         () async {
@@ -948,6 +1757,212 @@ void main() {
           throwsFormatException,
         );
         expect(outbox.listSync(), isEmpty);
+      });
+
+      test('leaves out what each video was edited from', () async {
+        final recording = document('recording.mp4', [7, 7, 7]);
+        final reversed = document('reversed.mp4', [8, 8]);
+        final draft = DivineVideoDraft.create(
+          id: 'edited-draft',
+          clips: [
+            editedClip(
+              'reversed',
+              reversed,
+              derivedFrom: [C2paEditSource(path: recording.path)],
+            ),
+          ],
+          title: 'Reversed',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        final project = await transfer.exportDraft(
+          draft,
+          temporaryDirectory: outbox,
+        );
+
+        final bytes = project.readAsBytesSync();
+        final end = 8 + ByteData.sublistView(bytes, 0, 8).getUint32(4);
+        final manifest = utf8.decode(bytes.sublist(8, end));
+        expect(manifest, isNot(contains('derivedFrom')));
+        expect((jsonDecode(manifest) as Map)['files'], hasLength(1));
+        expect(bytes.length - end, reversed.lengthSync());
+      });
+    });
+
+    group('signForTransfer', () {
+      late List<String> calls;
+      late List<DivineVideoClip> signedClips;
+      late List<C2paEditStep> signedSteps;
+      late List<String> signedPhotos;
+      late Future<Set<String>> Function() signClipsResult;
+      late List<String> signedFor;
+
+      setUp(() {
+        calls = [];
+        signedFor = [];
+        signedPhotos = [];
+        signedClips = [];
+        signedSteps = [];
+        signClipsResult = () async => const {};
+        transfer = DraftTransferService(
+          documentsPath: directory.path,
+          signOwnPhotos: (photos, senderPubkey) async {
+            calls.add('photos');
+            signedFor.add(senderPubkey);
+            signedPhotos = photos;
+            return const {};
+          },
+          signOwnClips: (clips, senderPubkey) {
+            calls.add('clips');
+            signedFor.add(senderPubkey);
+            signedClips = clips;
+            return signClipsResult();
+          },
+          signEditSteps: (steps, senderPubkey) async {
+            calls.add('steps');
+            signedFor.add(senderPubkey);
+            signedSteps = steps;
+            return const {};
+          },
+        );
+      });
+
+      test('signs the recordings, then the edits the sender made', () async {
+        final recording = document('recording.mp4', [1]);
+        final reversed = document('reversed.mp4', [2]);
+        final draft = DivineVideoDraft.create(
+          id: 'own-draft',
+          clips: [
+            editedClip('recording', recording),
+            editedClip(
+              'reversed',
+              reversed,
+              derivedFrom: [C2paEditSource(path: recording.path)],
+            ),
+          ],
+          title: 'Own',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
+
+        expect(calls, ['clips', 'steps']);
+        expect(signedFor, [_sender, _sender]);
+        expect(signedClips.map((clip) => clip.id), ['recording', 'reversed']);
+        expect(signedSteps.single.path, reversed.path);
+        expect(signedSteps.single.sources, [
+          C2paEditSource(path: recording.path),
+        ]);
+      });
+
+      test('signs the photos it sends first, and no poster', () async {
+        final poster = document('poster.jpg', [9]);
+        final sent = makeDraft();
+        final draft = sent.copyWith(
+          clips: [
+            ...sent.clips,
+            editedClip(
+              'posted',
+              document('posted.mp4', [8]),
+            ).copyWith(thumbnailPath: poster.path),
+          ],
+        );
+
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
+
+        expect(calls.first, 'photos');
+        expect(signedFor.first, _sender);
+        expect(signedPhotos, [p.join(directory.path, 'frame.jpg')]);
+      });
+
+      test('signs the photo a turned still was made from first', () async {
+        final photo = document('photo.jpg', [1]);
+        final turned = document('turned.jpg', [2]);
+        final source = C2paEditSource(
+          path: photo.path,
+          kind: C2paSourceKind.image,
+        );
+        final draft = DivineVideoDraft.create(
+          id: 'stills-draft',
+          clips: [
+            DivineVideoClip(
+              id: 'stills',
+              stopMotionFrames: [
+                StopMotionClipFrame(
+                  path: turned.path,
+                  duration: const Duration(seconds: 1),
+                  derivedFrom: [source],
+                ),
+              ],
+              duration: const Duration(seconds: 1),
+              recordedAt: DateTime.utc(2026),
+              targetAspectRatio: AspectRatio.vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ],
+          title: 'Stills',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
+
+        expect(calls, ['photos', 'clips', 'steps']);
+        expect(signedPhotos, contains(photo.path));
+        expect(signedSteps.single.path, turned.path);
+        expect(signedSteps.single.sources, [source]);
+      });
+
+      test('signs no edit of footage someone else sent', () async {
+        final received = document('shared_received.mp4', [1]);
+        final reversed = document('reversed.mp4', [2]);
+        final draft = DivineVideoDraft.create(
+          id: 'received-draft',
+          clips: [
+            // A derived id, which `isImportedClip` does not count as
+            // imported, so only `importedSource` keeps this from signing.
+            editedClip(
+              'merged_1',
+              reversed,
+              derivedFrom: [C2paEditSource(path: received.path)],
+              importedSource: true,
+            ),
+          ],
+          title: 'Received',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await transfer.signForTransfer(draft, senderPubkey: _sender);
+
+        expect(calls, ['clips']);
+        expect(signedSteps, isEmpty);
+      });
+
+      test('still sends when signing fails', () async {
+        signClipsResult = () async => throw const FileSystemException('busy');
+        final draft = DivineVideoDraft.create(
+          id: 'offline-draft',
+          clips: [
+            editedClip('recording', document('recording.mp4', [1])),
+          ],
+          title: 'Offline',
+          description: '',
+          hashtags: const {},
+          selectedApproach: 'camera',
+        );
+
+        await expectLater(
+          transfer.signForTransfer(draft, senderPubkey: _sender),
+          completes,
+        );
+        expect(calls, ['clips']);
       });
     });
   });

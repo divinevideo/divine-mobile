@@ -2005,6 +2005,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoActionReport => 'Raportează videoclipul';
 
   @override
+  String get videoActionSave => 'Salvează videoclipul';
+
+  @override
   String get videoActionEditLabel => 'Editează';
 
   @override
@@ -6847,6 +6850,50 @@ class AppLocalizationsRo extends AppLocalizations {
   String get inboxSharedVideoPreview => 'A distribuit un videoclip';
 
   @override
+  String get inboxFilePreviewFile => 'A trimis un fișier';
+
+  @override
+  String get inboxFilePreviewPhoto => 'A trimis o fotografie';
+
+  @override
+  String get inboxFilePreviewVideo => 'A trimis un videoclip';
+
+  @override
+  String get inboxFilePreviewAudio => 'A trimis un mesaj audio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Mesaj vocal';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Redă mesajul vocal';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pune mesajul vocal pe pauză';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Se încarcă mesajul vocal';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Poziția în mesajul vocal';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position din $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Mesajul vocal nu s-a putut încărca. Atinge redarea ca să încerci din nou.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Acest mesaj vocal nu mai este disponibil.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Acest mesaj vocal nu poate fi redat aici.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Invitație de colaborare';
 
   @override
@@ -9875,6 +9922,25 @@ class AppLocalizationsRo extends AppLocalizations {
       'Luminează scenele întunecate, dar acolo video-ul poate sacada';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Expunere manuală';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Setează manual ISO și viteza obturatorului. Luminozitatea, amplificarea în lumină slabă și blițul automat se opresc.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Viteza obturatorului';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator dintr-o secundă';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Focalizare';
 
   @override
@@ -9884,6 +9950,23 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Păstrează focalizarea la distanța actuală';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel =>
+      'Focalizare manuală';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Setează manual focalizarea. Marginile clare se aprind în roșu cât timp tragi.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Distanță';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Aproape';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Departe';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Balans de alb';
@@ -9917,6 +10000,19 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Doar cu Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Balans de alb manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Setează manual temperatura culorii și tenta.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Stil';
@@ -10580,6 +10676,23 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Nuanțe';
 
   @override
+  String get videoEditorEffectSearchHint => 'Caută efecte';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Nu am găsit efecte. Încearcă alt cuvânt.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Caută filtre';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Nu am găsit filtre. Încearcă alt cuvânt.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Închide căutarea';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Setări filtru';
 
   @override
@@ -11225,6 +11338,30 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Textele care folosesc deja acest stil își păstrează look-ul.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Stiluri de efecte salvate';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Salvează efectele acestui video';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Aplicarea unui stil înlocuiește efectele acestui video. Cu Anulează le recuperezi.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Adaugă mai întâi un efect acestui video, apoi salvează look-ul aici.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Nimic salvat încă. Salvează aici mixul tău de efecte și dă-i următorului video același look dintr-o atingere.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Videoclipurile care folosesc deja acest stil își păstrează efectele.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Clasic';
@@ -13916,6 +14053,18 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Rămâne activ: videoclipul tău are un efect intermitent';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Rămâne activ: videoclipul tău clipește rapid';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Am adăugat un avertisment de lumini intermitente';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Videoclipul tău clipește suficient de repede încât să afecteze persoanele sensibile la lumina intermitentă.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

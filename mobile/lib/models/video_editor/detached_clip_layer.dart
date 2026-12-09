@@ -80,6 +80,10 @@ const String detachedClipLayerPlaceholderIdKey = 'placeholderClipId';
 /// [DetachedClipLayerData.withClip].
 const String detachedClipLayerBakedChromaKeyKey = 'bakedChromaKey';
 
+/// The key [DetachedClipBakedChromaKey.signsAsEdit] is serialized under,
+/// which an imported draft drops.
+const String detachedClipBakedChromaKeySignsAsEditKey = 'signsAsEdit';
+
 /// Key under which the timeline clip the layer follows is written, as
 /// [DetachedClipAnchor.toJson]. Absent for a layer that keeps its own place.
 const String detachedClipLayerAnchorKey = 'followsClip';
@@ -146,6 +150,7 @@ class DetachedClipBakedChromaKey {
     required this.sourcePath,
     required this.chromaKey,
     this.thumbnailPath,
+    this.signsAsEdit = false,
   });
 
   /// The clip's file with the key baked in.
@@ -164,6 +169,13 @@ class DetachedClipBakedChromaKey {
   /// moved onto the keyed footage.
   final String? thumbnailPath;
 
+  /// Whether the clip signed the baked file as an edit of [sourcePath] and
+  /// the key's backdrop, so putting it back can sign it that way again.
+  ///
+  /// Only this device can know that. A received draft drops the flag, and a
+  /// received clip then signs the baked file as footage of its own.
+  final bool signsAsEdit;
+
   /// Every file putting the clip back needs, including the footage the layer
   /// plays.
   Iterable<String?> get ownedFilePaths => [
@@ -180,6 +192,7 @@ class DetachedClipBakedChromaKey {
     'source': p.basename(sourcePath),
     'chromaKey': chromaKey.toJson(),
     if (thumbnailPath case final path?) 'thumbnail': p.basename(path),
+    if (signsAsEdit) detachedClipBakedChromaKeySignsAsEditKey: true,
   };
 
   /// Rebuilds the record from [json], re-anchoring its file paths under
@@ -220,6 +233,7 @@ class DetachedClipBakedChromaKey {
           documentsPath,
           useOriginalPath: useOriginalPath,
         ),
+        signsAsEdit: json[detachedClipBakedChromaKeySignsAsEditKey] == true,
       );
     } catch (_) {
       // A malformed key payload is dropped for the reason given above.
@@ -634,6 +648,15 @@ class DetachedClipLayerData {
     if (isDetachedClipMeta(exported)) return exported;
     final own = layer.meta;
     return isDetachedClipMeta(own) ? own : null;
+  }
+
+  /// The detached video that [layer] composites into a render, or `null`
+  /// when it is an ordinary layer or has no readable video. Keep metadata
+  /// consumers on the same classification as the composition pass: a still
+  /// used as a rescued poster does not contribute flashing video frames.
+  static DetachedClipLayerData? videoOf(Layer layer, String documentsPath) {
+    final data = fromMeta(metaOf(layer), documentsPath);
+    return data?.clip.video == null ? null : data;
   }
 
   /// Every file owned by a detached clip anywhere in serialized editor state.

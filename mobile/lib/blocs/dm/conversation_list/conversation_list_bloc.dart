@@ -985,13 +985,23 @@ class ConversationListBloc
           ? peerLabels.retiredConversationClosed.toLowerCase()
           : previewHidden
           ? ''
-          : c.lastMessageContent?.toLowerCase() ?? '';
+          : _searchablePreview(c.lastMessageContent, peerLabels);
       return name.contains(normalized) ||
           knownMemberNames.any(
             (memberName) => memberName.contains(normalized),
           ) ||
           preview.contains(normalized);
     }).toList();
+  }
+
+  /// What search matches of a stored preview: a text message's own words, or
+  /// a file message's words in the app language, once [peerLabels] has them.
+  /// The token a file message's preview is stored as is never matched.
+  static String _searchablePreview(String? stored, DmPeerLabels? peerLabels) {
+    if (stored == null) return '';
+    final file = DmFilePreview.fromStoredPreview(stored);
+    if (file == null) return stored.toLowerCase();
+    return peerLabels?.filePreviews[file]?.toLowerCase() ?? '';
   }
 
   /// The name the row for [pubkey] renders, presented as [moderation], resolved

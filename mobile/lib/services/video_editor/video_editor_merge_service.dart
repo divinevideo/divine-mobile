@@ -62,9 +62,9 @@ class VideoEditorMergeService {
       category: LogCategory.video,
     );
 
-    // Match library-save's rule for flashing effects: never bake a flash
-    // whose timing the next edit cannot see. This also prevents subset-only
-    // clamping from restoring a flash suppressed by the surrounding timeline.
+    // Never bake a flash transition whose timing the next edit cannot see.
+    // This also prevents subset-only clamping from restoring a flash
+    // suppressed by the surrounding timeline.
     final outputPath = await VideoEditorRenderService.renderVideo(
       clips: withoutFlashTransitions(clips),
       usePersistentStorage: true,
@@ -102,6 +102,9 @@ class VideoEditorMergeService {
       thumbnailPath: first.thumbnailPath,
       lensMetadata: first.lensMetadata,
       sourceCredits: DivineVideoClip.combinedSourceCredits(clips),
+      hasBakedFlashingEffects: clips.any(
+        (clip) => clip.hasBakedFlashingEffects,
+      ),
       proofManifestJson: proof == null ? null : jsonEncode(proof),
       derivedFrom: mergedFrom,
       retainedSourcePaths: {

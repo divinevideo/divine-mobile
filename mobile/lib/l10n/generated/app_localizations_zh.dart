@@ -1813,6 +1813,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoActionReport => '举报视频';
 
   @override
+  String get videoActionSave => '保存视频';
+
+  @override
   String get videoActionEditLabel => '编辑';
 
   @override
@@ -6279,6 +6282,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get inboxSharedVideoPreview => '分享了一个视频';
 
   @override
+  String get inboxFilePreviewFile => '发送了一个文件';
+
+  @override
+  String get inboxFilePreviewPhoto => '发送了一张照片';
+
+  @override
+  String get inboxFilePreviewVideo => '发送了一个视频';
+
+  @override
+  String get inboxFilePreviewAudio => '发送了一条音频消息';
+
+  @override
+  String get inboxVoiceMessageLabel => '语音消息';
+
+  @override
+  String get inboxVoiceMessagePlay => '播放语音消息';
+
+  @override
+  String get inboxVoiceMessagePause => '暂停语音消息';
+
+  @override
+  String get inboxVoiceMessageLoading => '正在加载语音消息';
+
+  @override
+  String get inboxVoiceMessagePosition => '语音消息播放位置';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed => '无法加载这条语音消息。点按播放重试。';
+
+  @override
+  String get inboxVoiceMessageGone => '这条语音消息已不可用。';
+
+  @override
+  String get inboxVoiceMessageUnplayable => '这条语音消息无法在此播放。';
+
+  @override
   String get inboxConversationCollabInvitePreview => '合作邀请';
 
   @override
@@ -9095,6 +9139,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoRecorderCameraSettingsLowLightHint => '让暗处更亮，但视频在暗处可能会卡顿';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => '手动曝光';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      '自己设置 ISO 和快门速度。亮度、弱光增强和自动闪光灯会关闭。';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => '快门速度';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator 秒';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => '对焦';
 
   @override
@@ -9102,6 +9164,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFocusLockHint => '将对焦保持在当前距离';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => '手动对焦';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      '自己调节对焦。拖动时清晰的边缘会显示为红色。';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => '距离';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => '近';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => '远';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => '白平衡';
@@ -9133,6 +9211,17 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       '仅在自动模式下可用';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel => '手动白平衡';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint => '自己设置色温和色调。';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => '风格';
@@ -9785,6 +9874,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorFilterCategoryTints => '色调';
 
   @override
+  String get videoEditorEffectSearchHint => '搜索特效';
+
+  @override
+  String get videoEditorEffectSearchNoResults => '未找到特效。试试其他词语。';
+
+  @override
+  String get videoEditorFilterSearchHint => '搜索滤镜';
+
+  @override
+  String get videoEditorFilterSearchNoResults => '未找到滤镜。试试其他词语。';
+
+  @override
+  String get videoEditorPickerSearchClose => '关闭搜索';
+
+  @override
   String get videoEditorFilterSettingsOpen => '滤镜设置';
 
   @override
@@ -10413,6 +10517,26 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       '已经使用此样式的文字会保持原样。';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel => '已保存的特效样式';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => '保存此视频的特效';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces => '应用样式会替换此视频的特效。点撤销即可恢复。';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave => '先给这个视频加一个特效，再在这里保存这个样式。';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      '还没有保存任何样式。把你的特效组合保存到这里，下个视频一点就能用上同样的效果。';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      '已经使用此样式的视频会保留它们的特效。';
 
   @override
   String get videoEditorCaptionsPresetClassic => '经典';
@@ -12880,6 +13004,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoMetadataContentWarningRequiredByEffect => '保持开启：你的视频含有闪烁效果';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing => '保持开启：你的视频闪烁很快';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle => '我们已添加闪烁灯光警告';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage => '你的视频闪烁速度较快，可能会影响对闪烁光线敏感的人。';
 
   @override
   String get videoMetadataAudioReuseSubtitle => '让其他人保存并二次使用这个视频的音频。';

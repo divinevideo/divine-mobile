@@ -1958,6 +1958,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoActionReport => 'Report video';
 
   @override
+  String get videoActionSave => 'Save video';
+
+  @override
   String get videoActionEditLabel => 'Edit';
 
   @override
@@ -6758,6 +6761,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Shared a video';
 
   @override
+  String get inboxFilePreviewFile => 'Sent a file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Sent a photo';
+
+  @override
+  String get inboxFilePreviewVideo => 'Sent a video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Sent an audio message';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Voice message';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Play voice message';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pause voice message';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Loading voice message';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position in voice message';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position of $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Couldn\'t load this voice message. Tap play to try again.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'This voice message is no longer available.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'This voice message can\'t be played here.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Collaborator invite';
 
   @override
@@ -9749,6 +9796,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Brightens dark scenes, but video can look choppier there';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Manual exposure';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Set ISO and shutter speed yourself. Brightness, low-light boost and auto flash turn off.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Shutter speed';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator of a second';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
 
   @override
@@ -9757,6 +9823,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Keeps the focus at its current distance';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manual focus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Set the focus yourself. Sharp edges light up red while you drag.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Distance';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Near';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Far';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'White balance';
@@ -9790,6 +9872,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Works with Auto only';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manual white balance';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Set the color temperature and tint yourself.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Look';
@@ -10449,6 +10544,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tints';
 
   @override
+  String get videoEditorEffectSearchHint => 'Search effects';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'No effects found. Try another word.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Search filters';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'No filters found. Try another word.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Close search';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Filter settings';
 
   @override
@@ -11089,6 +11201,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Text already using this style keeps its look.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Saved effect styles';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'Save this video\'s effects';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Applying a style replaces this video\'s effects. Undo brings them back.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Add an effect to this video first, then save the look here.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Videos already using this style keep their effects.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Classic';
@@ -13737,6 +13872,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Stays on: your video has a flashing effect';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Stays on: your video flashes rapidly';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'We added a flashing lights warning';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Your video flashes fast enough to affect people who are sensitive to flashing light.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

@@ -1909,6 +1909,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoActionReport => 'ቪዲዮውን ሪፖርት አድርግ';
 
   @override
+  String get videoActionSave => 'ቪዲዮውን አስቀምጥ';
+
+  @override
   String get videoActionEditLabel => 'አርትዕ';
 
   @override
@@ -6519,6 +6522,48 @@ class AppLocalizationsAm extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ቪዲዮ አጋርቷል';
 
   @override
+  String get inboxFilePreviewFile => 'ፋይል ተልኳል';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ፎቶ ተልኳል';
+
+  @override
+  String get inboxFilePreviewVideo => 'ቪዲዮ ተልኳል';
+
+  @override
+  String get inboxFilePreviewAudio => 'የድምፅ መልእክት ተልኳል';
+
+  @override
+  String get inboxVoiceMessageLabel => 'የድምፅ መልእክት';
+
+  @override
+  String get inboxVoiceMessagePlay => 'የድምፅ መልእክቱን አጫውት';
+
+  @override
+  String get inboxVoiceMessagePause => 'የድምፅ መልእክቱን ለአፍታ አቁም';
+
+  @override
+  String get inboxVoiceMessageLoading => 'የድምፅ መልእክት በመጫን ላይ';
+
+  @override
+  String get inboxVoiceMessagePosition => 'በድምፅ መልእክቱ ውስጥ ያለ ቦታ';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position ከ$duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'ይህን የድምፅ መልእክት መጫን አልተቻለም። እንደገና ለመሞከር አጫውትን ይንኩ።';
+
+  @override
+  String get inboxVoiceMessageGone => 'ይህ የድምፅ መልእክት ከአሁን በኋላ አይገኝም።';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'ይህ የድምፅ መልእክት እዚህ ሊጫወት አይችልም።';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'የተባባሪ ግብዣ';
 
   @override
@@ -9435,6 +9480,25 @@ class AppLocalizationsAm extends AppLocalizations {
       'ጨለማ ቦታዎችን ያበራል፣ ግን ቪዲዮው እዚያ ሊቆራረጥ ይችላል';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'በእጅ የሚስተካከል ተጋላጭነት';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO እና የሻተር ፍጥነትን በራስዎ ያስተካክሉ። ብሩህነት፣ የዝቅተኛ ብርሃን ማጎልበቻ እና ራስ-ሰር ፍላሽ ይጠፋሉ።';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'የሻተር ፍጥነት';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator ሰከንድ';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'ትኩረት';
 
   @override
@@ -9443,6 +9507,22 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'ትኩረቱን አሁን ባለው ርቀት ያቆያል';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'በእጅ የሚስተካከል ትኩረት';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'ትኩረቱን በራስዎ ያስተካክሉ። በሚጎትቱበት ጊዜ የጠሩ ጠርዞች በቀይ ያበራሉ።';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'ርቀት';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'ቅርብ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'ሩቅ';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'የነጭ ሚዛን';
@@ -9476,6 +9556,19 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'በራስ-ሰር ብቻ ይሰራል';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'በእጅ የሚስተካከል የነጭ ሚዛን';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'የቀለም ሙቀትንና ቲንትን በራስዎ ያስተካክሉ።';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'ገጽታ';
@@ -10131,6 +10224,23 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ቀለሞች';
 
   @override
+  String get videoEditorEffectSearchHint => 'ተፅዕኖዎችን ፈልግ';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'ምንም ተፅዕኖዎች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get videoEditorFilterSearchHint => 'ማጣሪያዎችን ፈልግ';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'ምንም ማጣሪያዎች አልተገኙም። ሌላ ቃል ሞክር።';
+
+  @override
+  String get videoEditorPickerSearchClose => 'ፍለጋን ዝጋ';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'የማጣሪያ ቅንብሮች';
 
   @override
@@ -10766,6 +10876,28 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'ይህን ስታይል አስቀድሞ የሚጠቀም ጽሑፍ መልኩን ይይዛል።';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel => 'የተቀመጡ የተፅዕኖ ስታይሎች';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'የዚህን ቪዲዮ ተፅዕኖዎች ያስቀምጡ';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'ስታይል መተግበር የዚህን ቪዲዮ ተፅዕኖዎች ይተካል። በመቀልበስ መመለስ ይችላሉ።';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'መጀመሪያ ለዚህ ቪዲዮ ተፅዕኖ ያክሉ፣ ከዚያ መልኩን እዚህ ያስቀምጡ።';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'እስካሁን ምንም አልተቀመጠም። የተፅዕኖዎችዎን ቅንብር እዚህ ያስቀምጡ እና ለሚቀጥለው ቪዲዮዎ በአንድ መንካት ያንኑ መልክ ይስጡ።';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'ይህን ስታይል አስቀድመው የሚጠቀሙ ቪዲዮዎች ተፅዕኖዎቻቸውን ይይዛሉ።';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'ክላሲክ';
@@ -13343,6 +13475,18 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'እንደበራ ይቆያል፦ ቪዲዮዎ ብልጭ ድርግም የሚል ኢፌክት አለው';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'እንደበራ ይቆያል፦ ቪዲዮዎ በፍጥነት ብልጭ ድርግም ይላል';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'የብልጭ ድርግም መብራቶች ማስጠንቀቂያ አክለናል';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'ቪዲዮዎ ለብልጭታ ብርሃን ተጋላጭ የሆኑ ሰዎችን ሊጎዳ በሚችል ፍጥነት ብልጭ ድርግም ይላል።';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

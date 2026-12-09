@@ -151,6 +151,25 @@ void main() {
         expect(editor.request?.timestamps, hasLength(3));
       });
 
+      test("makes each still an edit of the clip's footage", () async {
+        ProVideoEditor.instance = _FakeProVideoEditor(
+          frames: [
+            _frame([0, 1], byte: 10),
+          ],
+        );
+        final clip = _clip(duration: const Duration(milliseconds: 80));
+
+        final frames = await StopMotionFrameSampleService.sampleClip(
+          clip,
+          framesPerImage: 1,
+        );
+
+        expect(frames, isNotEmpty);
+        for (final frame in frames!) {
+          expect(frame.derivedFrom, clip.signingSources);
+        }
+      });
+
       test('skips a position the decoder never answered', () async {
         ProVideoEditor.instance = _FakeProVideoEditor(
           frames: [

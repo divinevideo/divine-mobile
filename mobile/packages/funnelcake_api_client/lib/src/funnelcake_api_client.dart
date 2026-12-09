@@ -3048,6 +3048,10 @@ class FunnelcakeApiClient {
   /// Most lists one [searchLists] page holds, the server's limit.
   static const maxListSearchLimit = 100;
 
+  /// Most hydrated items one [getListItemDetails] page holds, matching
+  /// Funnelcake's `MAX_LIST_ITEM_DETAILS_BATCH`.
+  static const maxListItemDetailsLimit = 25;
+
   /// Searches public NIP-51 lists by [query] against their title and
   /// description, from the server's list index.
   ///
@@ -3137,6 +3141,113 @@ class FunnelcakeApiClient {
       },
     );
     return _getListPage(uri, action: 'discover lists');
+  }
+
+  /// Fetches hydrated video items for a public NIP-51 list from
+  /// `GET /api/v2/lists/{pubkey}/{d_tag}/items?include=details`.
+  ///
+  /// Throws:
+  /// - [ArgumentError] if [limit] is not between 1 and
+  ///   [maxListItemDetailsLimit].
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if the list coordinates are invalid or parsing
+  ///   fails.
+  /// - [FunnelcakeNotFoundException] if the list does not exist or is hidden.
+  /// - [FunnelcakeApiException] if the request fails with another HTTP error.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  Future<ListItemDetailsResponse> getListItemDetails({
+    required String pubkey,
+    required String dTag,
+    PublicListKind? kind,
+    int limit = maxListItemDetailsLimit,
+    String? cursor,
+  }) async {
+    if (limit < 1 || limit > maxListItemDetailsLimit) {
+      throw ArgumentError.value(
+        limit,
+        'limit',
+        'Must be between 1 and $maxListItemDetailsLimit',
+      );
+    }
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    final normalizedPubkey = pubkey.trim().toLowerCase();
+    if (!NostrHexUtils.isValidPubkey(normalizedPubkey) ||
+        dTag.trim().isEmpty ||
+        dTag == '.' ||
+        dTag == '..') {
+      throw const FunnelcakeException(
+        'List coordinates require a hex pubkey and a valid d-tag',
+      );
+    }
+
+    final uri =
+        Uri.parse(
+          '$_baseUrl/api/v2/lists/${Uri.encodeComponent(normalizedPubkey)}'
+          '/${Uri.encodeComponent(dTag)}/items',
+        ).replace(
+          queryParameters: _videoQueryParameters({
+            'include': 'details',
+            'limit': limit.toString(),
+            if (kind != null) 'kind': kind.value.toString(),
+            if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
+          }),
+        );
+
+    try {
+      final response = await _get(uri);
+      if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'List',
+          url: uri.toString(),
+        );
+      }
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to get list items',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic> || data['data'] is! List) {
+        throw const FormatException('Malformed list items response');
+      }
+      final (:items, :hasMore, :nextCursor) = _unwrapListResponse(data);
+      final normalizedNextCursor = nextCursor != null && nextCursor.isNotEmpty
+          ? nextCursor
+          : null;
+      final videos = <VideoStats>[];
+      for (final item in items) {
+        if (item is! Map<String, dynamic>) continue;
+        try {
+          final stats = VideoStats.fromJson(item);
+          if (stats.id.isNotEmpty && stats.videoUrl.isNotEmpty) {
+            videos.add(stats);
+          }
+        } on FormatException {
+          continue;
+          // Malformed external JSON can fail typed casts on a single row.
+          // ignore: avoid_catching_errors
+        } on TypeError {
+          continue;
+        }
+      }
+      return ListItemDetailsResponse(
+        videos: videos,
+        nextCursor: normalizedNextCursor,
+        hasMore: hasMore ?? normalizedNextCursor != null,
+      );
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to get list items: $e', cause: e);
+    }
   }
 
   /// One page of list cards at [uri]; [action] names the call in errors.
@@ -3634,8 +3745,11 @@ class FunnelcakeApiClient {
     }
   }
 
-  /// The most event ids one `POST /api/videos/bulk` takes, the server's limit.
+  /// The most event IDs or coordinates one `POST /api/videos/bulk` takes.
   static const maxVideosPerBulkRequest = 100;
+
+  /// The server's UTF-8 byte limit for a bulk video coordinate's d-tag.
+  static const maxVideoCoordinateDTagBytes = 4096;
 
   /// Fetches the video rows for [eventIds] in one request, including each
   /// row's archive verdict (`verified_archive` and
@@ -3662,10 +3776,41 @@ class FunnelcakeApiClient {
       );
     }
 
+    return _getBulkVideos({'event_ids': eventIds});
+  }
+
+  /// Resolves up to [maxVideosPerBulkRequest] exact video coordinates to
+  /// their current visible revisions, including engagement counts.
+  /// Coordinates the server cannot resolve are omitted from the result.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if [addresses] is empty or longer than
+  ///   [maxVideosPerBulkRequest], or for other errors.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  Future<List<VideoStats>> getVideosByCoordinates(List<AId> addresses) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    if (addresses.isEmpty || addresses.length > maxVideosPerBulkRequest) {
+      throw const FunnelcakeException('Invalid bulk video coordinate count');
+    }
+    return _getBulkVideos({
+      'coordinates': [
+        for (final address in addresses)
+          {
+            'kind': address.kind,
+            'pubkey': address.pubkey,
+            'd_tag': address.dTag,
+          },
+      ],
+    });
+  }
+
+  Future<List<VideoStats>> _getBulkVideos(Map<String, dynamic> body) async {
     final uri = Uri.parse('$_baseUrl/api/videos/bulk');
 
     try {
-      final response = await _post(uri, body: {'event_ids': eventIds});
+      final response = await _post(uri, body: body);
       if (response.statusCode != 200) {
         throw FunnelcakeApiException(
           message: 'Failed to fetch videos in bulk',

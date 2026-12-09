@@ -509,6 +509,23 @@ void main() {
         expect(long.loopPoint, VideoEditorConstants.maxDuration);
       });
 
+      test('loops where the clips end through all clips, placing time '
+          'alike', () {
+        final long = TransitionTimelineMap.fromClips([
+          clip('a', const Duration(seconds: 5), transition: overlap500),
+          clip('b', const Duration(seconds: 5)),
+        ]);
+        final throughAll = long.throughAllClips;
+
+        expect(throughAll.loopPoint, const Duration(milliseconds: 9500));
+        expect(throughAll.exportEnd, VideoEditorConstants.maxDuration);
+        expect(
+          throughAll.editorToOutput(const Duration(seconds: 8)),
+          long.editorToOutput(const Duration(seconds: 8)),
+        );
+        expect(throughAll, isNot(long));
+      });
+
       test('is equal for clips that place time alike', () {
         final map = TransitionTimelineMap.fromClips([
           clip('a', const Duration(seconds: 1), transition: overlap500),

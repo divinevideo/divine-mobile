@@ -3,21 +3,20 @@
 
 import 'package:models/models.dart' show AudioEvent;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 
 /// The audio tracks of a draft's finished edit.
 extension DraftAudioTracks on DivineVideoDraft {
-  /// The audio tracks the editor's last finished state mixes into the video,
-  /// from [DivineVideoDraft.editorEditingParameters], in timeline order.
+  /// The audio tracks the draft's edit mixes into the video, from its editor
+  /// metadata (see [DraftEditMeta.editMeta]), in timeline order.
   ///
   /// A sound added through the editor's music picker lives only here: it
   /// becomes [DivineVideoDraft.selectedSound] only when it has a Nostr event
   /// to reference, so a shipped sound or a provider sound never does.
   /// Malformed entries are skipped.
   List<AudioEvent> get editorAudioTracks {
-    final meta = editorEditingParameters['meta'];
-    if (meta is! Map) return const [];
-    final audio = meta[VideoEditorConstants.audioStateHistoryKey];
+    final audio = editMeta[VideoEditorConstants.audioStateHistoryKey];
     if (audio is! Iterable) return const [];
     return [
       for (final raw in audio)

@@ -22,6 +22,9 @@ import 'package:flutter/widgets.dart';
 export 'src/models/camera_audio_input.dart';
 export 'src/models/camera_lens.dart';
 export 'src/models/camera_lens_metadata.dart';
+export 'src/models/camera_manual_exposure.dart';
+export 'src/models/camera_manual_focus.dart';
+export 'src/models/camera_manual_white_balance.dart';
 export 'src/models/camera_picture_capabilities.dart';
 export 'src/models/camera_picture_settings.dart';
 export 'src/models/camera_state.dart';
@@ -216,7 +219,8 @@ class DivineCamera {
   /// Returns true if successful.
   ///
   /// A tap on the preview overrides a held focus and exposure, so a
-  /// successful call releases the focus and exposure locks.
+  /// successful call releases the focus and exposure locks and puts manual
+  /// focus and exposure back on auto.
   Future<bool> setFocusPoint(Offset offset) async {
     if (!_state.isFocusPointSupported) return false;
     final success = await _platform.setFocusPoint(_sensorOrientedPoint(offset));
@@ -233,7 +237,8 @@ class DivineCamera {
   /// way as [setFocusPoint].
   /// Returns true if successful.
   ///
-  /// A successful call releases the exposure lock, like [setFocusPoint].
+  /// A successful call releases the exposure lock and puts manual exposure
+  /// back on auto, like [setFocusPoint].
   Future<bool> setExposurePoint(Offset offset) async {
     if (!_state.isExposurePointSupported) return false;
     final success = await _platform.setExposurePoint(
@@ -245,12 +250,15 @@ class DivineCamera {
     return success;
   }
 
-  /// Mirrors the locks the platform dropped when a metering point was set.
+  /// Mirrors the locks and manual values the platform dropped when a
+  /// metering point was set.
   void _releaseLocks({required bool focus, required bool exposure}) {
     final settings = _state.pictureSettings;
     final released = settings.copyWith(
       isFocusLocked: focus ? false : null,
       isExposureLocked: exposure ? false : null,
+      clearManualFocus: focus,
+      clearManualExposure: exposure,
     );
     if (released == settings) return;
     _state = _state.copyWith(pictureSettings: released);
@@ -281,7 +289,8 @@ class DivineCamera {
   /// For example, when recording ends or camera switches.
   /// Returns true if successful.
   ///
-  /// A successful call also releases the focus and exposure locks.
+  /// A successful call also releases the focus and exposure locks and puts
+  /// manual focus and exposure back on auto.
   Future<bool> cancelFocusAndMetering() async {
     final success = await _platform.cancelFocusAndMetering();
     if (success) {
@@ -370,10 +379,12 @@ class DivineCamera {
   }
 
   /// Applies exposure compensation, the exposure, focus and white balance
-  /// locks, and the white balance mode.
+  /// locks, the white balance mode, and the manual exposure, focus and white
+  /// balance.
   ///
   /// The platform clamps what the active camera cannot do
-  /// ([CameraState.pictureCapabilities]), so read the applied values from
+  /// ([CameraState.pictureCapabilities]), and fills in a manual value left
+  /// unset with what the camera metered, so read the applied values from
   /// [CameraState.pictureSettings] afterwards. They are
   /// re-applied after every bind and reset when the camera flips between
   /// front and back. A camera that has just opened or changed lens meters its

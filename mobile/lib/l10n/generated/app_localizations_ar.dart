@@ -1946,6 +1946,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoActionReport => 'أبلِغ عن الفيديو';
 
   @override
+  String get videoActionSave => 'احفظ الفيديو';
+
+  @override
   String get videoActionEditLabel => 'تعديل';
 
   @override
@@ -6676,6 +6679,49 @@ class AppLocalizationsAr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'تمت مشاركة فيديو';
 
   @override
+  String get inboxFilePreviewFile => 'تم إرسال ملف';
+
+  @override
+  String get inboxFilePreviewPhoto => 'تم إرسال صورة';
+
+  @override
+  String get inboxFilePreviewVideo => 'تم إرسال فيديو';
+
+  @override
+  String get inboxFilePreviewAudio => 'تم إرسال رسالة صوتية';
+
+  @override
+  String get inboxVoiceMessageLabel => 'رسالة صوتية';
+
+  @override
+  String get inboxVoiceMessagePlay => 'تشغيل الرسالة الصوتية';
+
+  @override
+  String get inboxVoiceMessagePause => 'إيقاف الرسالة الصوتية مؤقتًا';
+
+  @override
+  String get inboxVoiceMessageLoading => 'جارٍ تحميل الرسالة الصوتية';
+
+  @override
+  String get inboxVoiceMessagePosition => 'الموضع في الرسالة الصوتية';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position من $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'تعذّر تحميل هذه الرسالة الصوتية. اضغط على تشغيل للمحاولة مجددًا.';
+
+  @override
+  String get inboxVoiceMessageGone => 'هذه الرسالة الصوتية لم تعد متاحة.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'لا يمكن تشغيل هذه الرسالة الصوتية هنا.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'دعوة للتعاون';
 
   @override
@@ -9682,6 +9728,24 @@ class AppLocalizationsAr extends AppLocalizations {
       'يُضيء المشاهد المظلمة، لكن الفيديو قد يبدو متقطعًا فيها';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'التعريض اليدوي';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ضبط ISO وسرعة الغالق يدويًا. يتوقف السطوع وتعزيز الإضاءة المنخفضة والفلاش التلقائي.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'سرعة الغالق';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator من الثانية';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'التركيز';
 
   @override
@@ -9690,6 +9754,22 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'يُبقي التركيز على المسافة الحالية';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'التركيز اليدوي';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'ضبط التركيز يدويًا. تظهر الحواف الحادة باللون الأحمر أثناء السحب.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'المسافة';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'قريب';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'بعيد';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9724,6 +9804,19 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'يعمل مع الوضع التلقائي فقط';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'توازن اللون الأبيض اليدوي';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'ضبط درجة حرارة اللون والصبغة يدويًا.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'المظهر';
@@ -10384,6 +10477,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ألوان';
 
   @override
+  String get videoEditorEffectSearchHint => 'البحث في التأثيرات';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'لم نعثر على تأثيرات. جرّب كلمة أخرى.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'البحث في الفلاتر';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'لم نعثر على فلاتر. جرّب كلمة أخرى.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'إغلاق البحث';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'إعدادات الفلتر';
 
   @override
@@ -11024,6 +11134,29 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'النصوص التي تستخدم هذا النمط بالفعل تحتفظ بمظهرها.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'أنماط التأثيرات المحفوظة';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'حفظ تأثيرات هذا الفيديو';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'تطبيق نمط يستبدل تأثيرات هذا الفيديو، ويمكن استعادتها بالتراجع.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'يجب إضافة تأثير إلى هذا الفيديو أولًا، ثم حفظ المظهر هنا.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'لم يُحفظ أي نمط بعد. يمكن حفظ مزيج التأثيرات هنا لمنح الفيديو التالي المظهر نفسه بلمسة واحدة.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'الفيديوهات التي تستخدم هذا النمط بالفعل تحتفظ بتأثيراتها.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'كلاسيكي';
@@ -13673,6 +13806,18 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'يبقى مفعّلًا: يحتوي الفيديو على تأثير وامض';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'يبقى مفعّلًا: الفيديو يومض بسرعة';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'تمت إضافة تحذير الأضواء الوامضة';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'يومض الفيديو بسرعة قد تؤثر على الأشخاص الحساسين للضوء الوامض.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

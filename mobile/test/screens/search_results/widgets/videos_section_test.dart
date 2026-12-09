@@ -12,6 +12,7 @@ import 'package:openvine/blocs/video_search/video_search_bloc.dart';
 import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/generated/app_localizations_en.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/search_results/widgets/search_section_empty_state.dart';
 import 'package:openvine/screens/search_results/widgets/search_section_error_state.dart';
@@ -372,6 +373,16 @@ void main() {
             ).captured.single
             as PooledFullscreenVideoFeedArgs;
       }
+
+      // View events go to public relays, so what someone typed stays out.
+      testWidgets('counts views as search without the search text', (
+        tester,
+      ) async {
+        final args = await openFeed(tester);
+
+        expect(args.trafficSource, ViewTrafficSource.search);
+        expect(args.sourceDetail, isNull);
+      });
 
       testWidgets('loading more asks the search for its next page', (
         tester,

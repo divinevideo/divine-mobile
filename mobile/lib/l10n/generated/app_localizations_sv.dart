@@ -1948,6 +1948,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoActionReport => 'Anmäl video';
 
   @override
+  String get videoActionSave => 'Spara video';
+
+  @override
   String get videoActionEditLabel => 'Redigera';
 
   @override
@@ -6670,6 +6673,50 @@ class AppLocalizationsSv extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Delade en video';
 
   @override
+  String get inboxFilePreviewFile => 'Skickade en fil';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Skickade ett foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Skickade en video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Skickade ett ljudmeddelande';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Röstmeddelande';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Spela upp röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pausa röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Läser in röstmeddelandet';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Position i röstmeddelandet';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position av $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Det gick inte att läsa in röstmeddelandet. Tryck på spela upp för att försöka igen.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Det här röstmeddelandet är inte längre tillgängligt.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Det här röstmeddelandet kan inte spelas upp här.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Inbjudan att samarbeta';
 
   @override
@@ -9659,6 +9706,25 @@ class AppLocalizationsSv extends AppLocalizations {
       'Gör mörka scener ljusare, men videon kan hacka där';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Manuell exponering';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Ställ in ISO och slutartid själv. Ljusstyrka, svagljusförstärkning och automatisk blixt stängs av.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Slutartid';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator sekund';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Fokus';
 
   @override
@@ -9667,6 +9733,22 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Håller fokus på nuvarande avstånd';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manuell fokus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Ställ in fokus själv. Skarpa kanter lyser rött medan du drar.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Avstånd';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Nära';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Långt';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Vitbalans';
@@ -9700,6 +9782,19 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Bara med Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manuell vitbalans';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Ställ in färgtemperatur och färgton själv.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Stil';
@@ -10359,6 +10454,23 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Toner';
 
   @override
+  String get videoEditorEffectSearchHint => 'Sök effekter';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Inga effekter hittades. Prova ett annat ord.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Sök filter';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Inga filter hittades. Prova ett annat ord.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Stäng sökningen';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Filterinställningar';
 
   @override
@@ -11002,6 +11114,30 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Text som redan använder stilen behåller sin look.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Sparade effektstilar';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Spara den här videons effekter';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'När du använder en stil ersätts videons effekter. Med Ångra får du tillbaka dem.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Lägg först till en effekt i den här videon och spara sedan looken här.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Inget sparat än. Spara din mix av effekter här och ge nästa video samma look med ett tryck.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Videor som redan använder stilen behåller sina effekter.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Klassisk';
@@ -13658,6 +13794,18 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Förblir på: din video har en blinkande effekt';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Förblir på: din video blinkar snabbt';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Vi har lagt till en varning för blinkande ljus';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Din video blinkar tillräckligt snabbt för att kunna påverka personer som är känsliga för blinkande ljus.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

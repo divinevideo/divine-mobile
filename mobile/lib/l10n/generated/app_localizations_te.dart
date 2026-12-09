@@ -1995,6 +1995,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoActionReport => 'వీడియోను నివేదించండి';
 
   @override
+  String get videoActionSave => 'వీడియోను సేవ్ చేయండి';
+
+  @override
   String get videoActionEditLabel => 'సవరించండి';
 
   @override
@@ -6872,6 +6875,49 @@ class AppLocalizationsTe extends AppLocalizations {
   String get inboxSharedVideoPreview => 'వీడియోను పంచుకున్నారు';
 
   @override
+  String get inboxFilePreviewFile => 'ఫైల్‌ను పంపారు';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ఫోటోను పంపారు';
+
+  @override
+  String get inboxFilePreviewVideo => 'వీడియోను పంపారు';
+
+  @override
+  String get inboxFilePreviewAudio => 'ఆడియో సందేశాన్ని పంపారు';
+
+  @override
+  String get inboxVoiceMessageLabel => 'వాయిస్ సందేశం';
+
+  @override
+  String get inboxVoiceMessagePlay => 'వాయిస్ సందేశాన్ని ప్లే చేయండి';
+
+  @override
+  String get inboxVoiceMessagePause => 'వాయిస్ సందేశాన్ని పాజ్ చేయండి';
+
+  @override
+  String get inboxVoiceMessageLoading => 'వాయిస్ సందేశం లోడ్ అవుతోంది';
+
+  @override
+  String get inboxVoiceMessagePosition => 'వాయిస్ సందేశంలో స్థానం';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$durationలో $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'ఈ వాయిస్ సందేశాన్ని లోడ్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించడానికి ప్లే నొక్కండి.';
+
+  @override
+  String get inboxVoiceMessageGone => 'ఈ వాయిస్ సందేశం ఇక అందుబాటులో లేదు.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'ఈ వాయిస్ సందేశాన్ని ఇక్కడ ప్లే చేయలేరు.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'సహకారి ఆహ్వానం';
 
   @override
@@ -9922,6 +9968,25 @@ class AppLocalizationsTe extends AppLocalizations {
       'చీకటి దృశ్యాలను ప్రకాశవంతం చేస్తుంది, కానీ అక్కడ వీడియో ఆగి ఆగి కనిపించవచ్చు';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'మాన్యువల్ ఎక్స్‌పోజర్';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO మరియు షట్టర్ స్పీడ్‌ను మీరే సెట్ చేయండి. ప్రకాశం, తక్కువ వెలుతురు బూస్ట్ మరియు ఆటో ఫ్లాష్ ఆఫ్ అవుతాయి.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'షట్టర్ స్పీడ్';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return 'సెకనులో 1/$denominator వంతు';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'ఫోకస్';
 
   @override
@@ -9931,6 +9996,22 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'ఫోకస్‌ను ప్రస్తుత దూరంలో ఉంచుతుంది';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'మాన్యువల్ ఫోకస్';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'ఫోకస్‌ను మీరే సెట్ చేయండి. మీరు లాగుతున్నప్పుడు పదునైన అంచులు ఎరుపు రంగులో వెలుగుతాయి.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'దూరం';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'దగ్గర';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'దూరంగా';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9965,6 +10046,19 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'ఆటోతో మాత్రమే పనిచేస్తుంది';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'మాన్యువల్ వైట్ బ్యాలెన్స్';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'రంగు ఉష్ణోగ్రత మరియు టింట్‌ను మీరే సెట్ చేయండి.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'లుక్';
@@ -10625,6 +10719,23 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'రంగులు';
 
   @override
+  String get videoEditorEffectSearchHint => 'ఎఫెక్ట్‌లను శోధించండి';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'ఎఫెక్ట్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'ఫిల్టర్‌లను శోధించండి';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'ఫిల్టర్‌లు కనుగొనబడలేదు. మరో పదంతో ప్రయత్నించు.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'శోధనను మూసివేయండి';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'ఫిల్టర్ సెట్టింగ్‌లు';
 
   @override
@@ -11270,6 +11381,30 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'ఈ శైలిని ఇప్పటికే వాడుతున్న వచనం తన లుక్‌ను అలాగే ఉంచుకుంటుంది.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'సేవ్ చేసిన ఎఫెక్ట్ శైలులు';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'ఈ వీడియో ఎఫెక్ట్‌లను సేవ్ చేయండి';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'శైలిని వర్తింపజేస్తే ఈ వీడియో ఎఫెక్ట్‌లు మారిపోతాయి. అన్డుతో వాటిని తిరిగి పొందవచ్చు.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'ముందుగా ఈ వీడియోకు ఒక ఎఫెక్ట్‌ను జోడించండి, తర్వాత ఆ లుక్‌ను ఇక్కడ సేవ్ చేయండి.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'ఇంకా ఏమీ సేవ్ చేయలేదు. మీ ఎఫెక్ట్‌ల మిక్స్‌ను ఇక్కడ సేవ్ చేసి, తర్వాతి వీడియోకు ఒక్క ట్యాప్‌తో అదే లుక్ ఇవ్వండి.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'ఈ శైలిని ఇప్పటికే వాడుతున్న వీడియోలు తమ ఎఫెక్ట్‌లను అలాగే ఉంచుకుంటాయి.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'క్లాసిక్';
@@ -13966,6 +14101,18 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'ఆన్‌లోనే ఉంటుంది: మీ వీడియోలో మెరిసే ఎఫెక్ట్ ఉంది';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'ఆన్‌లోనే ఉంటుంది: మీ వీడియో వేగంగా మెరుస్తోంది';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'మేము ఫ్లాషింగ్ లైట్ల హెచ్చరికను జోడించాము';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'మెరిసే కాంతికి సున్నితంగా ఉండే వారిని ప్రభావితం చేసేంత వేగంగా మీ వీడియో మెరుస్తోంది.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

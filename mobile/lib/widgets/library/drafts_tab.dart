@@ -25,6 +25,7 @@ import 'package:openvine/widgets/library/draft_status_badge.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
 import 'package:openvine/widgets/library/scheduled_section.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_clip/video_clip_hero.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Tab widget displaying a list of saved drafts.
@@ -472,6 +473,8 @@ class DraftListTile extends StatelessWidget {
   /// Whether to enable compact mode for bottom sheet usage.
   final bool enableShrink;
 
+  static const double _placeholderIconSize = 16;
+
   @override
   Widget build(BuildContext context) {
     final thumbnailPath = draft.coverThumbnailPath;
@@ -501,24 +504,24 @@ class DraftListTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
           ),
         ),
-        child: thumbnailPath != null
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: ClipThumbnailImage(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: thumbnailPath != null
+              ? ClipThumbnailImage(
                   path: thumbnailPath,
                   fit: BoxFit.cover,
-                  placeholder: DivineIcon(
+                  placeholder: VideoClipThumbnailPlaceholder(
+                    seed: draft.id,
                     icon: DivineIconName.filmSlate,
-                    color: context.vineColors.secondaryText,
-                    size: 20,
+                    iconSize: _placeholderIconSize,
                   ),
+                )
+              : VideoClipThumbnailPlaceholder(
+                  seed: draft.id,
+                  icon: DivineIconName.filmSlate,
+                  iconSize: _placeholderIconSize,
                 ),
-              )
-            : DivineIcon(
-                icon: DivineIconName.filmSlate,
-                color: context.vineColors.secondaryText,
-                size: 20,
-              ),
+        ),
       ),
       title: Row(
         children: [

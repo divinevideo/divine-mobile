@@ -1971,6 +1971,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoActionReport => 'Denunciar vídeo';
 
   @override
+  String get videoActionSave => 'Salvar vídeo';
+
+  @override
   String get videoActionEditLabel => 'Editar';
 
   @override
@@ -6737,6 +6740,50 @@ class AppLocalizationsPt extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Compartilhou um vídeo';
 
   @override
+  String get inboxFilePreviewFile => 'Enviou um arquivo';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Enviou uma foto';
+
+  @override
+  String get inboxFilePreviewVideo => 'Enviou um vídeo';
+
+  @override
+  String get inboxFilePreviewAudio => 'Enviou uma mensagem de áudio';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Mensagem de voz';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Reproduzir mensagem de voz';
+
+  @override
+  String get inboxVoiceMessagePause => 'Pausar mensagem de voz';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Carregando mensagem de voz';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Posição na mensagem de voz';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position de $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Não foi possível carregar esta mensagem de voz. Toque em reproduzir para tentar novamente.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Esta mensagem de voz não está mais disponível.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Esta mensagem de voz não pode ser reproduzida aqui.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Convite para colaborar';
 
   @override
@@ -9754,6 +9801,26 @@ class AppLocalizationsPt extends AppLocalizations {
       'Clareia cenas escuras, mas o vídeo pode ficar travado nelas';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Exposição manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Ajuste o ISO e a velocidade do obturador manualmente. Brilho, reforço com pouca luz e flash automático são desligados.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel =>
+      'Velocidade do obturador';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator de segundo';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Foco';
 
   @override
@@ -9762,6 +9829,22 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Mantém o foco na distância atual';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Foco manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Ajuste o foco manualmente. As bordas nítidas ficam vermelhas enquanto você arrasta.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Distância';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Perto';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Longe';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9796,6 +9879,19 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Só no Automático';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Balanço de branco manual';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Ajuste a temperatura de cor e a tonalidade manualmente.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Estilo';
@@ -10457,6 +10553,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tons';
 
   @override
+  String get videoEditorEffectSearchHint => 'Buscar efeitos';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Nenhum efeito encontrado. Tente outra palavra.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Buscar filtros';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Nenhum filtro encontrado. Tente outra palavra.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Fechar busca';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Ajustes do filtro';
 
   @override
@@ -11101,6 +11214,30 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Os textos que já usam esse estilo mantêm o visual.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Estilos de efeitos salvos';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'Salvar os efeitos deste vídeo';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Aplicar um estilo substitui os efeitos deste vídeo. Use Desfazer para recuperá-los.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Primeiro adicione um efeito a este vídeo e depois salve o visual aqui.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Nada salvo ainda. Salve aqui sua mistura de efeitos e dê o mesmo visual ao próximo vídeo com um toque.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Os vídeos que já usam esse estilo mantêm os efeitos.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Clássico';
@@ -13778,6 +13915,18 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Fica ativado: o seu vídeo tem um efeito piscante';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Fica ativado: seu vídeo pisca rápido';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Adicionamos um aviso de luzes piscantes';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Seu vídeo pisca rápido o bastante para afetar pessoas sensíveis a luzes piscantes.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

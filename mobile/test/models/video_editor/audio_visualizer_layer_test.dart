@@ -194,6 +194,24 @@ void main() {
       expect(visualizer.levels.any((level) => level > 0), isTrue);
     });
 
+    test("draws the export's levels before where it stops when told how "
+        'many rows that is, and measures all of them otherwise', () {
+      final rows = audioBandRowsUntil(VideoEditorConstants.maxDuration);
+      final exported = rows * audioBandCount;
+      final previewed = Float32List(exported * 2)
+        ..fillRange(0, exported, 0.01)
+        ..fillRange(exported, exported * 2, 1);
+      final exportLevels = _ring
+          .visualizerFor(previewed.sublist(0, exported))
+          .levels;
+
+      final levels = _ring.visualizerFor(previewed, loudestWithin: rows).levels;
+      final whole = _ring.visualizerFor(previewed).levels;
+
+      expect(levels.sublist(0, exportLevels.length), exportLevels);
+      expect(whole.sublist(0, exportLevels.length), isNot(exportLevels));
+    });
+
     test('takes another color when given one', () {
       const data = AudioVisualizerLayerData(style: AudioVisualizerStyle.wave);
       final faded = VineTheme.whiteText.withValues(alpha: 0.5);

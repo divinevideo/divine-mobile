@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -13,6 +14,7 @@ import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/handheld_sway.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show VideoEffectType;
@@ -24,9 +26,11 @@ void main() {
   group(VideoEditorEffectsBottomBar, () {
     late VideoEditorEffectsCubit cubit;
     late EffectShortcutsCubit shortcuts;
+    late VideoEditorAudioVisualizerCubit visualizer;
 
     setUp(() async {
       cubit = VideoEditorEffectsCubit()..startEditing();
+      visualizer = VideoEditorAudioVisualizerCubit();
       SharedPreferences.setMockInitialValues({});
       shortcuts = EffectShortcutsCubit(
         repository: EffectShortcutsRepository(
@@ -37,6 +41,7 @@ void main() {
     tearDown(() async {
       await cubit.close();
       await shortcuts.close();
+      await visualizer.close();
     });
 
     /// [navigationBarHeight] is the system navigation bar the bar reaches
@@ -65,6 +70,7 @@ void main() {
                     providers: [
                       BlocProvider.value(value: cubit),
                       BlocProvider.value(value: shortcuts),
+                      BlocProvider.value(value: visualizer),
                     ],
                     child: const VideoEditorEffectsBottomBar(),
                   ),
@@ -131,12 +137,16 @@ void main() {
     bool isFavoritesTabHighlighted(WidgetTester tester) =>
         highlightedTab(tester) == 0;
 
+    /// The shadow is the fading gradient; the search button fades too.
     bool tabsCastShadow(WidgetTester tester) =>
         tester
             .widget<AnimatedOpacity>(
               find.descendant(
                 of: find.byType(VideoEditorEffectsBottomBar),
-                matching: find.byType(AnimatedOpacity),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is AnimatedOpacity && widget.child is DecoratedBox,
+                ),
               ),
             )
             .opacity ==
@@ -396,6 +406,117 @@ void main() {
 
       await tester.tap(tile(l10n.videoEditorEffectCrt));
       expect(cubit.state.selectedType?.builtIn, VideoEffectType.crt);
+    });
+
+    group('search', () {
+      /// The tiles the grid shows, by name.
+      List<String> shownTiles(WidgetTester tester) => [
+        for (final tile in tester.widgetList<VideoEditorCategoryPickerTile>(
+          find.descendant(
+            of: find.byType(SliverGrid),
+            matching: find.byType(VideoEditorCategoryPickerTile),
+          ),
+        ))
+          tile.label,
+      ];
+
+      Future<void> search(WidgetTester tester, String query) async {
+        await tester.tap(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is DivineIconButton &&
+                widget.semanticLabel == l10n.videoEditorEffectSearchHint,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(DivineSearchBar),
+            matching: find.byType(TextField),
+          ),
+          query,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('finds an effect by its name, misspelled, and picks it', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+
+        await search(tester, 'kaleidoskop');
+        expect(shownTiles(tester), [l10n.videoEditorEffectKaleidoscope]);
+
+        await tester.tap(tile(l10n.videoEditorEffectKaleidoscope));
+        expect(
+          cubit.state.selectedType?.builtIn,
+          VideoEffectType.kaleidoscope,
+        );
+      });
+
+      testWidgets("finds a category's effects by its name, in picker "
+          'order', (tester) async {
+        usePhoneSize(tester);
+        await tester.pumpWidget(buildWidget());
+        final context = tester.element(
+          find.byType(VideoEditorEffectsBottomBar),
+        );
+        final outros = [
+          for (final type in EditorEffectCategory.outro.types)
+            videoEffectLabel(context, type),
+        ];
+
+        await search(tester, l10n.videoEditorEffectCategoryOutro);
+
+        final shown = shownTiles(tester);
+        expect(shown, isNotEmpty);
+        expect(shown, outros.take(shown.length));
+      });
+
+      testWidgets('finds an effect once, though it is also a favorite', (
+        tester,
+      ) async {
+        usePhoneSize(tester);
+        const kaleidoscope = EditorEffectType.builtIn(
+          VideoEffectType.kaleidoscope,
+        );
+        await shortcuts.toggleFavorite(kaleidoscope);
+        await tester.pumpWidget(buildWidget());
+        expect(shortcuts.state.favorites, [kaleidoscope]);
+
+        await search(tester, 'kaleidoscope');
+
+        expect(shownTiles(tester), [l10n.videoEditorEffectKaleidoscope]);
+      });
+    });
+
+    testWidgets('shows the settings of the picked effect while they are open, '
+        'and the picker where it was left once they close', (tester) async {
+      usePhoneSize(tester);
+      await tester.pumpWidget(buildWidget());
+      cubit.selectType(EditorEffectType.shockwave);
+      await tester.pumpAndSettle();
+      await tapTab(tester, EditorEffectCategory.distort);
+      final headerTop = tester
+          .getTopLeft(header(EditorEffectCategory.distort))
+          .dy;
+
+      cubit.setSettingsOpen(open: true);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoEditorEffectSettingsPanel), findsOneWidget);
+      expect(find.byType(SliverGrid), findsNothing);
+
+      cubit.setSettingsOpen(open: false);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VideoEditorEffectSettingsPanel), findsNothing);
+      expect(isTabHighlighted(tester, EditorEffectCategory.distort), isTrue);
+      expect(
+        tester.getTopLeft(header(EditorEffectCategory.distort)).dy,
+        headerTop,
+      );
     });
 
     group('a picked effect', () {
@@ -1385,9 +1506,11 @@ void main() {
       expect(heights[2], heights[1]);
     });
 
-    for (final textScale in [1.0, 3.0]) {
+    // 19 / 17 is iOS's text size one step above the default. It makes a tile
+    // name 17.88 px tall, which the text engine rounds up to a whole pixel.
+    for (final textScale in [1.0, 19 / 17, 3.0]) {
       testWidgets('is as tall as the editor reserves for it, and fits, at text '
-          'scale $textScale', (tester) async {
+          'scale ${textScale.toStringAsFixed(2)}', (tester) async {
         await tester.pumpWidget(buildWidget(textScale: textScale));
 
         expect(tester.takeException(), isNull);

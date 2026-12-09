@@ -1923,6 +1923,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoActionReport => 'Báo cáo video';
 
   @override
+  String get videoActionSave => 'Lưu video';
+
+  @override
   String get videoActionEditLabel => 'Sửa';
 
   @override
@@ -6633,6 +6636,49 @@ class AppLocalizationsVi extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Đã chia sẻ một video';
 
   @override
+  String get inboxFilePreviewFile => 'Đã gửi một tệp';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Đã gửi một ảnh';
+
+  @override
+  String get inboxFilePreviewVideo => 'Đã gửi một video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Đã gửi một tin nhắn âm thanh';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePlay => 'Phát tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePause => 'Tạm dừng tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Đang tải tin nhắn thoại';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Vị trí trong tin nhắn thoại';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position trên $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Không tải được tin nhắn thoại này. Nhấn phát để thử lại.';
+
+  @override
+  String get inboxVoiceMessageGone => 'Tin nhắn thoại này không còn khả dụng.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Không thể phát tin nhắn thoại này ở đây.';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'Lời mời cộng tác';
 
   @override
@@ -9610,6 +9656,25 @@ class AppLocalizationsVi extends AppLocalizations {
       'Làm sáng cảnh tối, nhưng video có thể bị giật ở đó';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Phơi sáng thủ công';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Tự đặt ISO và tốc độ màn trập. Độ sáng, tăng sáng khi thiếu sáng và đèn flash tự động sẽ tắt.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Tốc độ màn trập';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator giây';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Lấy nét';
 
   @override
@@ -9618,6 +9683,22 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Giữ lấy nét ở khoảng cách hiện tại';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Lấy nét thủ công';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Tự lấy nét. Các cạnh sắc nét sẽ sáng màu đỏ khi bạn kéo.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Khoảng cách';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Gần';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Xa';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Cân bằng trắng';
@@ -9651,6 +9732,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Chỉ khi ở Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Cân bằng trắng thủ công';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Tự đặt nhiệt độ màu và sắc màu.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Phong cách';
@@ -10311,6 +10405,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Tông màu';
 
   @override
+  String get videoEditorEffectSearchHint => 'Tìm hiệu ứng';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Không tìm thấy hiệu ứng. Thử từ khác nhé.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Tìm bộ lọc';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Không tìm thấy bộ lọc. Thử từ khác nhé.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Đóng tìm kiếm';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Cài đặt bộ lọc';
 
   @override
@@ -10952,6 +11063,29 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Chữ đang dùng kiểu này vẫn giữ nguyên diện mạo.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Kiểu hiệu ứng đã lưu';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'Lưu hiệu ứng của video này';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Áp dụng một kiểu sẽ thay thế các hiệu ứng của video này. Dùng Hoàn tác để lấy lại.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Hãy thêm một hiệu ứng vào video này trước, rồi lưu diện mạo đó ở đây.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Chưa lưu gì cả. Lưu bộ hiệu ứng của bạn vào đây và cho video tiếp theo cùng diện mạo chỉ với một chạm.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Video đang dùng kiểu này vẫn giữ nguyên hiệu ứng.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Cổ điển';
@@ -13595,6 +13729,18 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Luôn bật: video của bạn có hiệu ứng nhấp nháy';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Luôn bật: video của bạn nhấp nháy nhanh';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Chúng tôi đã thêm cảnh báo ánh sáng nhấp nháy';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Video của bạn nhấp nháy đủ nhanh để có thể ảnh hưởng đến những người nhạy cảm với ánh sáng nhấp nháy.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

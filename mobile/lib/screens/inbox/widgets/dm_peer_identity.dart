@@ -8,6 +8,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/screens/inbox/dm_file_preview_text.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 
 /// The peer's name when it resolves without a profile lookup.
@@ -48,6 +49,10 @@ DmPeerLabels dmPeerLabels(BuildContext context) => DmPeerLabels(
   formerModeration: context.l10n.dmFormerModerationAccountName,
   retiredConversationClosed: context.l10n.dmRetiredThreadClosedTitle,
   noteToSelf: context.l10n.dmNoteToSelfName,
+  filePreviews: {
+    for (final kind in DmFilePreview.values)
+      kind: dmFilePreviewText(context.l10n, kind),
+  },
 );
 
 /// The conversation's own title: [dmPeerDisplayName] for a 1:1, and for a group

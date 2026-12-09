@@ -1950,6 +1950,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoActionReport => 'I-report ang video';
 
   @override
+  String get videoActionSave => 'I-save ang video';
+
+  @override
   String get videoActionEditLabel => 'I-edit';
 
   @override
@@ -6713,6 +6716,50 @@ class AppLocalizationsFil extends AppLocalizations {
   String get inboxSharedVideoPreview => 'Nagbahagi ng video';
 
   @override
+  String get inboxFilePreviewFile => 'Nagpadala ng file';
+
+  @override
+  String get inboxFilePreviewPhoto => 'Nagpadala ng larawan';
+
+  @override
+  String get inboxFilePreviewVideo => 'Nagpadala ng video';
+
+  @override
+  String get inboxFilePreviewAudio => 'Nagpadala ng audio message';
+
+  @override
+  String get inboxVoiceMessageLabel => 'Voice message';
+
+  @override
+  String get inboxVoiceMessagePlay => 'I-play ang voice message';
+
+  @override
+  String get inboxVoiceMessagePause => 'I-pause ang voice message';
+
+  @override
+  String get inboxVoiceMessageLoading => 'Nilo-load ang voice message';
+
+  @override
+  String get inboxVoiceMessagePosition => 'Posisyon sa voice message';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position ng $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'Hindi na-load ang voice message na ito. I-tap ang play para subukan ulit.';
+
+  @override
+  String get inboxVoiceMessageGone =>
+      'Hindi na available ang voice message na ito.';
+
+  @override
+  String get inboxVoiceMessageUnplayable =>
+      'Hindi mape-play dito ang voice message na ito.';
+
+  @override
   String get inboxConversationCollabInvitePreview =>
       'Imbitasyon bilang collaborator';
 
@@ -9728,6 +9775,25 @@ class AppLocalizationsFil extends AppLocalizations {
       'Pinaliliwanag ang madidilim na eksena, pero puwedeng maging putol-putol ang video doon';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Manual exposure';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Ikaw ang mag-set ng ISO at shutter speed. Mag-o-off ang liwanag, low-light boost at auto flash.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Shutter speed';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator ng isang segundo';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
 
   @override
@@ -9736,6 +9802,22 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Nananatili ang focus sa kasalukuyang layo';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manual focus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Ikaw ang mag-set ng focus. Magiging pula ang matatalas na gilid habang nagda-drag ka.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Layo';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Malapit';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Malayo';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'White balance';
@@ -9769,6 +9851,19 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Gumagana lang sa Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manual white balance';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Ikaw ang mag-set ng color temperature at tint.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Look';
@@ -10428,6 +10523,23 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'Mga kulay';
 
   @override
+  String get videoEditorEffectSearchHint => 'Maghanap ng mga effect';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'Walang nahanap na effect. Subukan ang ibang salita.';
+
+  @override
+  String get videoEditorFilterSearchHint => 'Maghanap ng mga filter';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'Walang nahanap na filter. Subukan ang ibang salita.';
+
+  @override
+  String get videoEditorPickerSearchClose => 'Isara ang paghahanap';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'Mga setting ng filter';
 
   @override
@@ -11079,6 +11191,30 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'Mananatili ang look ng text na gumagamit na ng style na ito.';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'Mga naka-save na effect style';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'I-save ang mga effect ng video na ito';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'Papalitan ng style ang mga effect ng video na ito. Ibalik sila gamit ang I-undo.';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'Magdagdag muna ng effect sa video na ito, tapos i-save ang look dito.';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'Wala pang naka-save. I-save dito ang mix mo ng mga effect at ibigay ang parehong look sa susunod mong video sa isang tap.';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'Mananatili ang mga effect ng mga video na gumagamit na ng style na ito.';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'Klasiko';
@@ -13753,6 +13889,18 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'Mananatiling naka-on: may kumikislap na effect ang video mo';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'Mananatiling naka-on: mabilis kumislap ang video mo';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'Nagdagdag kami ng babala sa kumikislap na ilaw';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'Sapat ang bilis ng pagkislap ng video mo para maapektuhan ang mga taong sensitibo sa kumikislap na ilaw.';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

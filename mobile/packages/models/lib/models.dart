@@ -21,6 +21,7 @@ export 'src/curation_set.dart';
 export 'src/divine_filter.dart';
 export 'src/divine_video_url.dart';
 export 'src/dm_conversation.dart';
+export 'src/dm_file_preview.dart';
 export 'src/dm_message.dart';
 export 'src/dm_reaction.dart';
 export 'src/dm_shared_video_ref.dart';

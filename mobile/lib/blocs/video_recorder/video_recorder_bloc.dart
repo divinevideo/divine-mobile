@@ -54,6 +54,7 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/services/front_camera_mirror_preference_service.dart';
 import 'package:openvine/services/haptic_service.dart';
 import 'package:openvine/services/music_mode_preference_service.dart';
+import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_editor/clip_media_duration.dart';
 import 'package:openvine/services/video_recorder/camera/camera_base_service.dart';
@@ -223,6 +224,8 @@ class VideoRecorderBloc
   /// the caller knows, so a bloc built without asking the renderer never
   /// keys a viewfinder it cannot show.
   /// [detectChromaKeyStill] is a test seam for the wall measurement.
+  /// [recordPhotoProof] proves each stop-motion still as a photo the camera
+  /// took, so it can be signed as a capture before it is sent.
   VideoRecorderBloc({
     required ReadClipManager readClipManager,
     required ReadVideoEditor readVideoEditor,
@@ -238,6 +241,8 @@ class VideoRecorderBloc
     RemoteRecorderStatePublisher? publishRemoteRecorderState,
     bool liveChromaKeySupported = false,
     ChromaKeyStillDetector detectChromaKeyStill = detectChromaKeyInStill,
+    Future<void> Function(String path) recordPhotoProof =
+        NativeProofModeService.recordCapturedPhoto,
   }) : _readClipManager = readClipManager,
        _reactionRecordingOwner = reactionRecordingOwner,
        _readVideoEditor = readVideoEditor,
@@ -254,6 +259,7 @@ class VideoRecorderBloc
        _publishRemoteRecorderState = publishRemoteRecorderState,
        _liveChromaKeySupported = liveChromaKeySupported,
        _detectChromaKeyStill = detectChromaKeyStill,
+       _recordPhotoProof = recordPhotoProof,
        super(
          VideoRecorderBlocState(
            isLiveChromaKeySupported: liveChromaKeySupported,
@@ -357,6 +363,7 @@ class VideoRecorderBloc
     on<VideoRecorderActionRailToggled>(_onActionRailToggled);
     on<VideoRecorderCameraSettingsOpened>(_onCameraSettingsOpened);
     on<VideoRecorderCameraSettingsClosed>(_onCameraSettingsClosed);
+    on<VideoRecorderFocusPeakingChanged>(_onFocusPeakingChanged);
     on<VideoRecorderPictureSettingsChanged>(
       _onPictureSettingsChanged,
       // A slider drag sends a value per tick; only the latest one matters,
@@ -436,6 +443,7 @@ class VideoRecorderBloc
   final RemoteRecorderStatePublisher? _publishRemoteRecorderState;
   final bool _liveChromaKeySupported;
   final ChromaKeyStillDetector _detectChromaKeyStill;
+  final Future<void> Function(String path) _recordPhotoProof;
 
   late final CameraService _cameraService;
 
@@ -2901,7 +2909,8 @@ class VideoRecorderBloc
         !state.offersCameraSettings) {
       return;
     }
-    emit(state.copyWith(isCameraSettingsOpen: true));
+    // A page closed by a take mid-drag left no end to the highlight.
+    emit(state.copyWith(isCameraSettingsOpen: true, isFocusPeaking: false));
     // A zoom past a lens threshold binds another camera on Android without
     // reporting what it can do; nothing zooms while the page is open.
     await _cameraService.refreshPictureSettings();
@@ -2982,7 +2991,14 @@ class VideoRecorderBloc
     VideoRecorderCameraSettingsClosed event,
     Emitter<VideoRecorderBlocState> emit,
   ) {
-    emit(state.copyWith(isCameraSettingsOpen: false));
+    emit(state.copyWith(isCameraSettingsOpen: false, isFocusPeaking: false));
+  }
+
+  void _onFocusPeakingChanged(
+    VideoRecorderFocusPeakingChanged event,
+    Emitter<VideoRecorderBlocState> emit,
+  ) {
+    emit(state.copyWith(isFocusPeaking: event.isVisible));
   }
 
   Future<void> _onPictureSettingsChanged(
@@ -3448,6 +3464,12 @@ class VideoRecorderBloc
       return false;
     }
 
+    runDetached(
+      _recordPhotoProof(photo.filePath),
+      'record the proof of a stop-motion still',
+      logName: 'VideoRecorderBloc',
+      category: LogCategory.video,
+    );
     final framePaths = [...state.stopMotionFrames, photo.filePath];
     if (state.stopMotionFrames.isEmpty) {
       _onRecordingStarted?.call(state.recorderMode);

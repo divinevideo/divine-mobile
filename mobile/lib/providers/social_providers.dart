@@ -65,6 +65,7 @@ import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/services/view_event_retry_service.dart';
 import 'package:openvine/utils/local_content_owner.dart';
 import 'package:openvine/utils/open_vine_image_cache.dart';
+import 'package:openvine/utils/recap_share_cache.dart';
 import 'package:openvine/utils/relay_connected_transitions.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -970,6 +971,8 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             'keptDmVideos',
             () => DmVideoStore.deleteOwner(userPubkey),
           );
+          // Shared recap exports are decrypted copies of those videos.
+          await safeCleanup('recapShareExports', clearRecapShareCache);
           // The decrypted parts of Together rooms, other people's videos
           // included, go with the account too. Unlike the video DMs, no
           // launch sweep follows up: a delete that fails is not retried.
@@ -1100,6 +1103,10 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           await requiredDelete(
             'savedTitleStyles',
             () => db.savedTitleStylesDao.deleteAllForUser(userPubkey),
+          );
+          await requiredDelete(
+            'savedEffectStyles',
+            () => db.savedEffectStylesDao.deleteAllForUser(userPubkey),
           );
           await requiredDelete(
             'pendingUploads',
@@ -1256,6 +1263,10 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
       userPubkey,
       sourceOwnerPubkey: DraftStorageService.anonymousOwnerPubkey,
     );
+    await db.savedEffectStylesDao.claimLegacyRows(
+      userPubkey,
+      sourceOwnerPubkey: DraftStorageService.anonymousOwnerPubkey,
+    );
     // Notifications shipped without an owner column, so pre-upgrade rows are
     // unattributed. Claim them for the first account to sign in after the
     // upgrade rather than leaving them visible to every account.
@@ -1285,6 +1296,11 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
   runProviderDetached(
     ref.read(gallerySaveServiceProvider).deleteLeftoverCopies(),
     'remove copies a gallery save the app did not finish left behind',
+    logName: 'UserDataCleanup',
+  );
+  runProviderDetached(
+    pruneRecapShareCache(),
+    'remove expired recap share exports',
     logName: 'UserDataCleanup',
   );
 

@@ -3343,6 +3343,12 @@ abstract class AppLocalizations {
   /// **'Report video'**
   String get videoActionReport;
 
+  /// Screen reader label for the Save action button in the video overlay action column. Tapping adds the video to the viewer's saved videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Save video'**
+  String get videoActionSave;
+
   /// Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video.
   ///
   /// In en, this message translates to:
@@ -11237,6 +11243,84 @@ abstract class AppLocalizations {
   /// **'Shared a video'**
   String get inboxSharedVideoPreview;
 
+  /// Inbox row summary when the latest message in a conversation is an encrypted file that is not a photo, a video or audio. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a file'**
+  String get inboxFilePreviewFile;
+
+  /// Inbox row summary when the latest message in a conversation is a photo sent as an encrypted file. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a photo'**
+  String get inboxFilePreviewPhoto;
+
+  /// Inbox row summary when the latest message in a conversation is a video sent privately as an encrypted file. Not inboxSharedVideoPreview, which is a link to a published video. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent a video'**
+  String get inboxFilePreviewVideo;
+
+  /// Inbox row summary when the latest message in a conversation is an audio file, such as a voice message recorded in another app. May follow the sender's name and a colon in a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent an audio message'**
+  String get inboxFilePreviewAudio;
+
+  /// Caption on a voice message bubble in a direct-message conversation, shown before it is played when its length is not known. Also names the bubble for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice message'**
+  String get inboxVoiceMessageLabel;
+
+  /// Screen-reader label of the button that plays a voice message in a conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'Play voice message'**
+  String get inboxVoiceMessagePlay;
+
+  /// Screen-reader label of the button that pauses the voice message that is playing.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause voice message'**
+  String get inboxVoiceMessagePause;
+
+  /// Screen-reader label shown in place of the play button while a voice message downloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading voice message'**
+  String get inboxVoiceMessageLoading;
+
+  /// Screen-reader label of the bar that shows, and moves, the playback position within a voice message.
+  ///
+  /// In en, this message translates to:
+  /// **'Position in voice message'**
+  String get inboxVoiceMessagePosition;
+
+  /// What a screen reader announces as the playback position of a voice message: how far it has played, then its whole length, each as minutes and seconds such as 0:05.
+  ///
+  /// In en, this message translates to:
+  /// **'{position} of {duration}'**
+  String inboxVoiceMessagePositionValue(String position, String duration);
+
+  /// Shown under a voice message that could not be downloaded this time. The play button stays, and tapping it tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this voice message. Tap play to try again.'**
+  String get inboxVoiceMessageFailed;
+
+  /// Shown under a voice message whose sender deleted it, or that was removed with its conversation.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice message is no longer available.'**
+  String get inboxVoiceMessageGone;
+
+  /// Shown under a voice message that failed its checks or is in an audio format this device cannot play. Trying again would not help.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice message can\'t be played here.'**
+  String get inboxVoiceMessageUnplayable;
+
   /// Substituted for the legacy NIP-04 plaintext invite copy when shown as the most-recent-message preview in the DM conversation list. The plaintext copy ('Open Divine to review and accept') is misleading inside Divine.
   ///
   /// In en, this message translates to:
@@ -16095,6 +16179,36 @@ abstract class AppLocalizations {
   /// **'Brightens dark scenes, but video can look choppier there'**
   String get videoRecorderCameraSettingsLowLightHint;
 
+  /// Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual exposure'**
+  String get videoRecorderCameraSettingsManualExposureLabel;
+
+  /// Supporting line under the manual exposure switch. Manual exposure turns off the brightness slider, the low-light boost and the automatic flash.
+  ///
+  /// In en, this message translates to:
+  /// **'Set ISO and shutter speed yourself. Brightness, low-light boost and auto flash turn off.'**
+  String get videoRecorderCameraSettingsManualExposureHint;
+
+  /// Label of the slider that sets the sensor sensitivity (ISO) by hand. Use the usual photography term; ISO itself is not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'ISO'**
+  String get videoRecorderCameraSettingsIsoLabel;
+
+  /// Label of the slider that sets the shutter speed (how long each frame is exposed) by hand. Use the usual photography term.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter speed'**
+  String get videoRecorderCameraSettingsShutterLabel;
+
+  /// Screen reader value of the shutter speed slider, such as '1/60 of a second'. The slider itself shows only '1/60'.
+  ///
+  /// In en, this message translates to:
+  /// **'1/{denominator} of a second'**
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator);
+
   /// Section header on the camera settings page above the focus lock.
   ///
   /// In en, this message translates to:
@@ -16112,6 +16226,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps the focus at its current distance'**
   String get videoRecorderCameraSettingsFocusLockHint;
+
+  /// Switch on the camera settings page that sets the focus by hand with a near-to-far slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual focus'**
+  String get videoRecorderCameraSettingsManualFocusLabel;
+
+  /// Supporting line under the manual focus switch. While the focus slider is dragged, the parts of the picture in focus are outlined in red (focus peaking).
+  ///
+  /// In en, this message translates to:
+  /// **'Set the focus yourself. Sharp edges light up red while you drag.'**
+  String get videoRecorderCameraSettingsManualFocusHint;
+
+  /// Label of the manual focus slider, which moves the focus from near to far. It shows no meters, only Near and Far at its ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get videoRecorderCameraSettingsFocusDistanceLabel;
+
+  /// Caption at the start of the manual focus slider: focus on things close to the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Near'**
+  String get videoRecorderCameraSettingsFocusNear;
+
+  /// Caption at the end of the manual focus slider: focus on things far away.
+  ///
+  /// In en, this message translates to:
+  /// **'Far'**
+  String get videoRecorderCameraSettingsFocusFar;
 
   /// Section header on the camera settings page above the light slider and the white balance lock. Use the usual photography term.
   ///
@@ -16172,6 +16316,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Works with Auto only'**
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint;
+
+  /// Switch on the camera settings page that sets the color temperature and tint by hand instead of the light presets.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual white balance'**
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel;
+
+  /// Supporting line under the manual white balance switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the color temperature and tint yourself.'**
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint;
+
+  /// Value of the color temperature slider in kelvin, such as '5500 K'. Keep the unit symbol K.
+  ///
+  /// In en, this message translates to:
+  /// **'{kelvin} K'**
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin);
 
   /// Section header on the camera settings page above the contrast, saturation and sharpness sliders. They set how the clips look; each clip carries the values into the editor's Adjust tool instead of the camera processing the video.
   ///
@@ -17421,6 +17583,36 @@ abstract class AppLocalizations {
   /// **'Tints'**
   String get videoEditorFilterCategoryTints;
 
+  /// Placeholder of the search field of the video editor's effects picker, and the label of the button before the picker's category tabs that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Search effects'**
+  String get videoEditorEffectSearchHint;
+
+  /// Shown in the video editor's effects picker when the text typed into its search field matches no effect.
+  ///
+  /// In en, this message translates to:
+  /// **'No effects found. Try another word.'**
+  String get videoEditorEffectSearchNoResults;
+
+  /// Placeholder of the search field of the video editor's colour filter picker, and the label of the button before the picker's category tabs that opens it.
+  ///
+  /// In en, this message translates to:
+  /// **'Search filters'**
+  String get videoEditorFilterSearchHint;
+
+  /// Shown in the video editor's colour filter picker when the text typed into its search field matches no filter.
+  ///
+  /// In en, this message translates to:
+  /// **'No filters found. Try another word.'**
+  String get videoEditorFilterSearchNoResults;
+
+  /// Label of the button before the search field of the video editor's effects and colour filter pickers. It closes the search and shows the category tabs again.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get videoEditorPickerSearchClose;
+
   /// Label and tooltip of the button under the opacity slider of the video editor's colour filter editor that shows the picked filter's settings in place of the filter picker.
   ///
   /// In en, this message translates to:
@@ -18626,6 +18818,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Text already using this style keeps its look.'**
   String get videoEditorTitleSavedStyleDeleteConfirmMessage;
+
+  /// Tooltip and screen reader label of the effects editor button that opens the sheet of saved effect styles: combinations of video effects saved to reuse on other videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved effect styles'**
+  String get videoEditorEffectStylesButtonSemanticLabel;
+
+  /// Button in the saved effect styles sheet that saves every effect of the video being edited as a new style.
+  ///
+  /// In en, this message translates to:
+  /// **'Save this video\'s effects'**
+  String get videoEditorEffectStylesSaveCurrent;
+
+  /// Note under the save button of the saved effect styles sheet, shown while the video has effects: tapping a saved style replaces all of them, and the editor's Undo restores them.
+  ///
+  /// In en, this message translates to:
+  /// **'Applying a style replaces this video\'s effects. Undo brings them back.'**
+  String get videoEditorEffectStylesApplyReplaces;
+
+  /// Note under the disabled save button of the saved effect styles sheet, shown while the video has no effects to save.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an effect to this video first, then save the look here.'**
+  String get videoEditorEffectStylesNothingToSave;
+
+  /// Empty state of the saved effect styles sheet, before any combination of effects was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing saved yet. Save your mix of effects here and give your next video the same look in one tap.'**
+  String get videoEditorEffectStylesEmpty;
+
+  /// Body of the confirmation before deleting a saved effect style, reassuring that videos already using it keep their effects.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos already using this style keep their effects.'**
+  String get videoEditorEffectStyleDeleteConfirmMessage;
 
   /// No description provided for @videoEditorCaptionsPresetClassic.
   ///
@@ -23151,6 +23379,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stays on: your video has a flashing effect'**
   String get videoMetadataContentWarningRequiredByEffect;
+
+  /// Note under the Flashing Lights content warning, which is locked on because the flash check measured the video about to be posted flashing faster than three times a second over a large area, whether from an effect or from what was filmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays on: your video flashes rapidly'**
+  String get videoMetadataContentWarningRequiredByFlashing;
+
+  /// Title of the notice on Post details once the flash check found the video flashing beyond the photosensitivity limits and added the Flashing Lights content warning.
+  ///
+  /// In en, this message translates to:
+  /// **'We added a flashing lights warning'**
+  String get videoMetadataFlashingNoticeTitle;
+
+  /// Body of the notice on Post details once the flash check added the Flashing Lights content warning. 'Sensitive to flashing light' means photosensitive, for example people with photosensitive epilepsy.
+  ///
+  /// In en, this message translates to:
+  /// **'Your video flashes fast enough to affect people who are sensitive to flashing light.'**
+  String get videoMetadataFlashingNoticeMessage;
 
   /// No description provided for @videoMetadataAudioReuseSubtitle.
   ///

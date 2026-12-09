@@ -15,6 +15,13 @@ void main() {
         DivineWhiteBalanceMode.daylight,
       ],
       isLowLightBoostSupported: true,
+      isManualExposureSupported: true,
+      minIso: 32,
+      maxIso: 3072,
+      minExposureDuration: Duration(microseconds: 14),
+      maxExposureDuration: Duration(microseconds: 33333),
+      isManualFocusSupported: true,
+      isManualWhiteBalanceSupported: true,
     );
 
     group('fromMap', () {
@@ -81,6 +88,33 @@ void main() {
       });
     });
 
+    group('hasAny with manual controls', () {
+      test('is true when only manual exposure is supported', () {
+        expect(
+          const CameraPictureCapabilities(
+            isManualExposureSupported: true,
+          ).hasAny,
+          isTrue,
+        );
+      });
+
+      test('is true when only manual focus is supported', () {
+        expect(
+          const CameraPictureCapabilities(isManualFocusSupported: true).hasAny,
+          isTrue,
+        );
+      });
+
+      test('is true when only manual white balance is supported', () {
+        expect(
+          const CameraPictureCapabilities(
+            isManualWhiteBalanceSupported: true,
+          ).hasAny,
+          isTrue,
+        );
+      });
+    });
+
     group('toString', () {
       test('names every value', () {
         expect(
@@ -90,6 +124,16 @@ void main() {
             contains('isFocusLockSupported: true'),
             contains('daylight'),
             contains('isLowLightBoostSupported: true'),
+          ),
+        );
+        expect(
+          full.toString(),
+          allOf(
+            contains('isManualExposureSupported: true'),
+            contains('minIso: 32'),
+            contains('maxExposureDuration: 0:00:00.033333'),
+            contains('isManualFocusSupported: true'),
+            contains('isManualWhiteBalanceSupported: true'),
           ),
         );
       });

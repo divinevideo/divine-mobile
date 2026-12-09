@@ -186,8 +186,12 @@ class ViewEventPublisher {
         // never gave.
         if (phase != ViewEventPhase.start)
           ['viewed', startSeconds.toString(), endSeconds.toString()],
-        // Traffic source (optional but recommended)
-        if (sourceDetail != null && sourceDetail.isNotEmpty)
+        // Traffic source (optional but recommended). A search view never
+        // carries a detail: this event goes to public relays, and views queued
+        // by older builds still hold what someone typed.
+        if (source != ViewTrafficSource.search &&
+            sourceDetail != null &&
+            sourceDetail.isNotEmpty)
           ['source', source.tagValue, sourceDetail]
         else
           ['source', source.tagValue],

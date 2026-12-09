@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as models;
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
+import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/generated/app_localizations_en.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -31,6 +32,7 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/clip_provenance_providers.dart';
+import 'package:openvine/providers/draft_clip_conversions_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
@@ -1998,6 +2000,70 @@ void main() {
           findsOneWidget,
         );
         expect(find.textContaining('boom-secret-path'), findsNothing);
+      });
+    });
+
+    group('draft conversion', () {
+      final convertedClip = DivineVideoClip(
+        id: 'clip-converted',
+        video: EditorVideo.file('/test/converted.mp4'),
+        duration: const Duration(seconds: 4),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: models.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+        thumbnailPath: '/test/converted.jpg',
+        ghostFramePath: '/test/converted_ghost.jpg',
+      );
+
+      /// Opens the clips tab while a conversion is running, then lets it end
+      /// with [outcome] after the clip landed in the library.
+      Future<void> finishConversion(
+        WidgetTester tester,
+        DraftClipConversionStatus outcome,
+      ) async {
+        var libraryClips = <DivineVideoClip>[];
+        when(
+          () => mockClipLibraryService.getAllClips(),
+        ).thenAnswer((_) async => libraryClips);
+        final conversions = DraftClipConversions();
+        final running = Completer<DraftClipConversionStatus>();
+        unawaited(conversions.run(() => running.future));
+
+        await tester.pumpWidget(
+          buildWidget(
+            initialTabIndex: 1,
+            tabsMode: LibraryTabsMode.withoutSounds,
+            extraOverrides: [
+              draftClipConversionsProvider.overrideWithValue(conversions),
+            ],
+          ),
+        );
+        // Not pumpAndSettle: the converting scrim spins until the end.
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(VideoClipThumbnailCard), findsNothing);
+
+        libraryClips = [convertedClip];
+        running.complete(outcome);
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('shows the converted clip and says so', (tester) async {
+        await finishConversion(tester, DraftClipConversionStatus.converted);
+
+        expect(find.byType(VideoClipThumbnailCard), findsOneWidget);
+        expect(
+          find.text(en.libraryDraftConvertedToClipSnackbar),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<DivineSnackbarContainer>(
+                find.byType(DivineSnackbarContainer),
+              )
+              .error,
+          isFalse,
+        );
       });
     });
 

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' as model;
 import 'package:openvine/models/c2pa_edit_source.dart';
@@ -10,6 +11,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_boomerang.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/clip_placeholder_fill.dart';
 import 'package:openvine/models/video_editor/clip_stabilization.dart';
 import 'package:openvine/models/video_recorder/capture_look.dart';
@@ -1139,6 +1141,7 @@ void main() {
           StopMotionClipFrame(
             path: '/stills/frame-0.jpg',
             duration: Duration(milliseconds: 83),
+            derivedFrom: [C2paEditSource(path: '/videos/sampled.mp4')],
           ),
         ],
         thumbnailPath: '/thumbs/clip.jpg',
@@ -1170,6 +1173,7 @@ void main() {
         '/videos/forward.mp4',
         '/videos/reversed.mp4',
         '/stills/frame-0.jpg',
+        '/videos/sampled.mp4',
         '/thumbs/clip.jpg',
         '/ghosts/clip.png',
         '/videos/pre-key.mp4',
@@ -1302,6 +1306,20 @@ void main() {
 
       expect(keyed.unkeyedSources, const [recording]);
       expect(keyed.sourcesWithChromaKey(transparent), const [recording]);
+    });
+
+    test('keeps footage that is also its own backdrop', () {
+      const ownBackdrop = ClipChromaKey(
+        key: editor.ChromaKey.greenScreen(),
+        backgroundVideoPath: '/videos/recording.mp4',
+      );
+      final keyed = clip('/videos/keyed.mp4').copyWith(
+        chromaKey: ownBackdrop,
+        chromaKeySourcePath: '/videos/recording.mp4',
+        derivedFrom: const [recording, recording],
+      );
+
+      expect(keyed.unkeyedSources, const [recording]);
     });
 
     test('falls back to the pre-key file for a key baked before sources', () {
@@ -1512,6 +1530,102 @@ void main() {
           expect(legacy('merged_1').isImportedClip, isFalse);
         });
       });
+    });
+  });
+
+  group('DivineVideoClip.flashCheck', () {
+    const flagged = ClipFlashCheck(kind: FlashKind.general);
+
+    test('survives a JSON round trip', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+      final stored = jsonDecode(jsonEncode(measured.toJson()));
+
+      expect(
+        DivineVideoClip.fromJson(
+          stored as Map<String, dynamic>,
+          '/videos',
+        ).flashCheck,
+        flagged,
+      );
+    });
+
+    test('is left out of the JSON of an unmeasured clip', () {
+      expect(
+        clip('/videos/render.mp4').toJson(),
+        isNot(contains('flashCheck')),
+      );
+    });
+
+    test('stays with the render when its cover changes', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+
+      expect(
+        measured.copyWith(thumbnailPath: '/videos/cover.jpg').flashCheck,
+        flagged,
+      );
+    });
+
+    test('is dropped with a new video, which has not been measured', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+
+      final replaced = measured.copyWith(
+        video: editor.EditorVideo.file(File('/videos/other.mp4')),
+      );
+
+      expect(replaced.flashCheck, isNull);
+    });
+
+    test('is dropped by clearFlashCheck', () {
+      final measured = clip('/videos/render.mp4').copyWith(flashCheck: flagged);
+
+      expect(measured.copyWith(clearFlashCheck: true).flashCheck, isNull);
+    });
+  });
+
+  group('DivineVideoClip.hasBakedFlashingEffects', () {
+    test('survives a JSON round trip', () {
+      final baked = clip(
+        '/videos/saved.mp4',
+      ).copyWith(hasBakedFlashingEffects: true);
+      final stored = jsonDecode(jsonEncode(baked.toJson()));
+
+      expect(
+        DivineVideoClip.fromJson(
+          stored as Map<String, dynamic>,
+          '/videos',
+        ).hasBakedFlashingEffects,
+        isTrue,
+      );
+    });
+
+    test('is left out of the JSON of a clip without them', () {
+      final json = clip('/videos/saved.mp4').toJson();
+
+      expect(json, isNot(contains('hasBakedFlashingEffects')));
+      expect(
+        DivineVideoClip.fromJson(json, '/videos').hasBakedFlashingEffects,
+        isFalse,
+      );
+    });
+
+    test('stays with a new video made from the same frames', () {
+      final baked = clip(
+        '/videos/saved.mp4',
+      ).copyWith(hasBakedFlashingEffects: true);
+
+      final reversed = baked.copyWith(
+        video: editor.EditorVideo.file(File('/videos/reversed.mp4')),
+      );
+
+      expect(reversed.hasBakedFlashingEffects, isTrue);
+    });
+
+    test('stays with both parts of a split', () {
+      final baked = clip(
+        '/videos/saved.mp4',
+      ).copyWith(hasBakedFlashingEffects: true);
+
+      expect(baked.copyWith(id: 'split-b').hasBakedFlashingEffects, isTrue);
     });
   });
 }

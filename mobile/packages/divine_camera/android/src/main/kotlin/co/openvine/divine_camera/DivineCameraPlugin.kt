@@ -457,7 +457,9 @@ class DivineCameraPlugin :
                 exposureLocked = call.argument<Boolean>("isExposureLocked") ?: false,
                 focusLocked = call.argument<Boolean>("isFocusLocked") ?: false,
                 whiteBalanceLocked = call.argument<Boolean>("isWhiteBalanceLocked") ?: false,
-                whiteBalanceMode = call.argument<String>("whiteBalanceMode") ?: "auto"
+                whiteBalanceMode = call.argument<String>("whiteBalanceMode") ?: "auto",
+                manualExposure = call.argument<Map<String, Any?>>("manualExposure"),
+                manualFocus = call.argument<Map<String, Any?>>("manualFocus")
             )
             result.success(state)
         } catch (e: Exception) {

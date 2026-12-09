@@ -1799,6 +1799,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoActionReport => '動画を報告';
 
   @override
+  String get videoActionSave => '動画を保存';
+
+  @override
   String get videoActionEditLabel => '編集';
 
   @override
@@ -6320,6 +6323,48 @@ class AppLocalizationsJa extends AppLocalizations {
   String get inboxSharedVideoPreview => '動画をシェアしました';
 
   @override
+  String get inboxFilePreviewFile => 'ファイルを送信しました';
+
+  @override
+  String get inboxFilePreviewPhoto => '写真を送信しました';
+
+  @override
+  String get inboxFilePreviewVideo => '動画を送信しました';
+
+  @override
+  String get inboxFilePreviewAudio => '音声メッセージを送信しました';
+
+  @override
+  String get inboxVoiceMessageLabel => '音声メッセージ';
+
+  @override
+  String get inboxVoiceMessagePlay => '音声メッセージを再生';
+
+  @override
+  String get inboxVoiceMessagePause => '音声メッセージを一時停止';
+
+  @override
+  String get inboxVoiceMessageLoading => '音声メッセージを読み込み中';
+
+  @override
+  String get inboxVoiceMessagePosition => '音声メッセージの再生位置';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$position / $duration';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      '音声メッセージを読み込めませんでした。再生をタップしてもう一度お試しください。';
+
+  @override
+  String get inboxVoiceMessageGone => 'この音声メッセージはもう利用できません。';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'この音声メッセージはここでは再生できません。';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'コラボ招待';
 
   @override
@@ -9187,6 +9232,24 @@ class AppLocalizationsJa extends AppLocalizations {
       '暗いシーンを明るくしますが、映像がカクつくことがあります';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'マニュアル露出';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISOとシャッタースピードを自分で設定します。明るさ、低照度ブースト、オートフラッシュはオフになります。';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'シャッタースピード';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '$denominator分の1秒';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'フォーカス';
 
   @override
@@ -9194,6 +9257,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFocusLockHint => 'フォーカスを現在の距離に固定します';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'マニュアルフォーカス';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'フォーカスを自分で設定します。ドラッグ中はピントの合ったエッジが赤く表示されます。';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => '距離';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => '近く';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => '遠く';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'ホワイトバランス';
@@ -9226,6 +9305,19 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       '自動のときのみ使えます';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'マニュアルホワイトバランス';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      '色温度と色かぶりを自分で設定します。';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'ルック';
@@ -9878,6 +9970,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'ティント';
 
   @override
+  String get videoEditorEffectSearchHint => 'エフェクトを検索';
+
+  @override
+  String get videoEditorEffectSearchNoResults => 'エフェクトが見つかりません。別の言葉を試してください。';
+
+  @override
+  String get videoEditorFilterSearchHint => 'フィルターを検索';
+
+  @override
+  String get videoEditorFilterSearchNoResults => 'フィルターが見つかりません。別の言葉を試してください。';
+
+  @override
+  String get videoEditorPickerSearchClose => '検索を閉じる';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'フィルター設定';
 
   @override
@@ -10511,6 +10618,28 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'このスタイルをすでに使っているテキストの見た目は変わりません。';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel => '保存済みのエフェクトスタイル';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent => 'この動画のエフェクトを保存';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'スタイルを適用すると、この動画のエフェクトが置き換わります。元に戻すで戻せます。';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'まずこの動画にエフェクトを追加してから、ここで保存してください。';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'まだ保存されたスタイルはありません。エフェクトの組み合わせをここに保存すると、次の動画にもワンタップで同じ見た目を使えます。';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'このスタイルをすでに使っている動画のエフェクトは変わりません。';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'クラシック';
@@ -13026,6 +13155,17 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'オンのままです：動画に点滅エフェクトがあります';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'オンのままです：動画が速く点滅しています';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle => '点滅する光の警告を追加しました';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'この動画は、点滅する光に敏感な人に影響を与えるおそれがあるほど速く点滅しています。';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

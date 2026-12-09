@@ -1955,6 +1955,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoActionReport => 'ویڈیو کی رپورٹ کریں';
 
   @override
+  String get videoActionSave => 'ویڈیو محفوظ کریں';
+
+  @override
   String get videoActionEditLabel => 'ترمیم';
 
   @override
@@ -6682,6 +6685,48 @@ class AppLocalizationsUr extends AppLocalizations {
   String get inboxSharedVideoPreview => 'ایک ویڈیو شیئر کی';
 
   @override
+  String get inboxFilePreviewFile => 'ایک فائل بھیجی';
+
+  @override
+  String get inboxFilePreviewPhoto => 'ایک تصویر بھیجی';
+
+  @override
+  String get inboxFilePreviewVideo => 'ایک ویڈیو بھیجی';
+
+  @override
+  String get inboxFilePreviewAudio => 'ایک آڈیو پیغام بھیجا';
+
+  @override
+  String get inboxVoiceMessageLabel => 'صوتی پیغام';
+
+  @override
+  String get inboxVoiceMessagePlay => 'صوتی پیغام چلائیں';
+
+  @override
+  String get inboxVoiceMessagePause => 'صوتی پیغام روکیں';
+
+  @override
+  String get inboxVoiceMessageLoading => 'صوتی پیغام لوڈ ہو رہا ہے';
+
+  @override
+  String get inboxVoiceMessagePosition => 'صوتی پیغام میں مقام';
+
+  @override
+  String inboxVoiceMessagePositionValue(String position, String duration) {
+    return '$duration میں سے $position';
+  }
+
+  @override
+  String get inboxVoiceMessageFailed =>
+      'یہ صوتی پیغام لوڈ نہیں ہو سکا۔ دوبارہ کوشش کے لیے چلائیں پر ٹیپ کریں۔';
+
+  @override
+  String get inboxVoiceMessageGone => 'یہ صوتی پیغام اب دستیاب نہیں ہے۔';
+
+  @override
+  String get inboxVoiceMessageUnplayable => 'یہ صوتی پیغام یہاں نہیں چل سکتا۔';
+
+  @override
   String get inboxConversationCollabInvitePreview => 'شریک کار دعوت';
 
   @override
@@ -9660,6 +9705,24 @@ class AppLocalizationsUr extends AppLocalizations {
       'اندھیرے مناظر کو روشن کرتا ہے، لیکن وہاں ویڈیو رک رک کر چل سکتی ہے';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'دستی ایکسپوژر';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO اور شٹر اسپیڈ خود سیٹ کریں۔ چمک، کم روشنی بوسٹ اور آٹو فلیش بند ہو جاتے ہیں۔';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'شٹر اسپیڈ';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return 'ایک سیکنڈ کا 1/$denominator';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'فوکس';
 
   @override
@@ -9668,6 +9731,22 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'فوکس کو موجودہ فاصلے پر رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'دستی فوکس';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'فوکس خود سیٹ کریں۔ گھسیٹتے وقت تیز کنارے سرخ چمکتے ہیں۔';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'فاصلہ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'قریب';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'دور';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'وائٹ بیلنس';
@@ -9701,6 +9780,19 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'صرف خودکار کے ساتھ';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'دستی وائٹ بیلنس';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'رنگ کا درجہ حرارت اور ٹنٹ خود سیٹ کریں۔';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'انداز';
@@ -10360,6 +10452,23 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorFilterCategoryTints => 'رنگ';
 
   @override
+  String get videoEditorEffectSearchHint => 'ایفیکٹس تلاش کریں';
+
+  @override
+  String get videoEditorEffectSearchNoResults =>
+      'کوئی ایفیکٹ نہیں ملا۔ کوئی اور لفظ آزمائیں۔';
+
+  @override
+  String get videoEditorFilterSearchHint => 'فلٹرز تلاش کریں';
+
+  @override
+  String get videoEditorFilterSearchNoResults =>
+      'کوئی فلٹر نہیں ملا۔ کوئی اور لفظ آزمائیں۔';
+
+  @override
+  String get videoEditorPickerSearchClose => 'تلاش بند کریں';
+
+  @override
   String get videoEditorFilterSettingsOpen => 'فلٹر کی ترتیبات';
 
   @override
@@ -11001,6 +11110,30 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoEditorTitleSavedStyleDeleteConfirmMessage =>
       'جو ٹیکسٹ پہلے سے یہ اسٹائل استعمال کر رہا ہے اس کا لُک برقرار رہے گا۔';
+
+  @override
+  String get videoEditorEffectStylesButtonSemanticLabel =>
+      'محفوظ ایفیکٹ اسٹائلز';
+
+  @override
+  String get videoEditorEffectStylesSaveCurrent =>
+      'اس ویڈیو کے ایفیکٹس محفوظ کریں';
+
+  @override
+  String get videoEditorEffectStylesApplyReplaces =>
+      'اسٹائل لگانے سے اس ویڈیو کے ایفیکٹس بدل جاتے ہیں۔ واپس کریں سے آپ انہیں دوبارہ لا سکتے ہیں۔';
+
+  @override
+  String get videoEditorEffectStylesNothingToSave =>
+      'پہلے اس ویڈیو میں کوئی ایفیکٹ شامل کریں، پھر یہاں اس کا لُک محفوظ کریں۔';
+
+  @override
+  String get videoEditorEffectStylesEmpty =>
+      'ابھی تک کچھ محفوظ نہیں۔ اپنے ایفیکٹس کا مکس یہاں محفوظ کریں اور اگلی ویڈیو کو ایک ٹیپ میں وہی لُک دیں۔';
+
+  @override
+  String get videoEditorEffectStyleDeleteConfirmMessage =>
+      'جو ویڈیوز پہلے سے یہ اسٹائل استعمال کر رہی ہیں ان کے ایفیکٹس برقرار رہیں گے۔';
 
   @override
   String get videoEditorCaptionsPresetClassic => 'کلاسک';
@@ -13653,6 +13786,18 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByEffect =>
       'آن رہے گا: آپ کی ویڈیو میں ٹمٹماتا ایفیکٹ ہے';
+
+  @override
+  String get videoMetadataContentWarningRequiredByFlashing =>
+      'آن رہے گا: آپ کی ویڈیو تیزی سے ٹمٹماتی ہے';
+
+  @override
+  String get videoMetadataFlashingNoticeTitle =>
+      'ہم نے چمکتی روشنیوں کی وارننگ شامل کر دی ہے';
+
+  @override
+  String get videoMetadataFlashingNoticeMessage =>
+      'آپ کی ویڈیو اتنی تیزی سے ٹمٹماتی ہے کہ یہ چمکتی روشنی کے لیے حساس لوگوں کو متاثر کر سکتی ہے۔';
 
   @override
   String get videoMetadataAudioReuseSubtitle =>

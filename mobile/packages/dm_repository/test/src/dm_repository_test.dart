@@ -17354,7 +17354,7 @@ void main() {
             isGroup: false,
             createdAt: 1700000000,
             lastMessageId: any(named: 'lastMessageId'),
-            lastMessageContent: 'Sent a photo',
+            lastMessageContent: DmFilePreview.photo.token,
             lastMessageTimestamp: 1700000000,
             lastMessageCreatedAt: any(named: 'lastMessageCreatedAt'),
             lastMessageSenderPubkey: _validPubkeyB,
@@ -17564,6 +17564,25 @@ void main() {
         );
       });
 
+      test('throws $ArgumentError for file metadata with no hash', () {
+        final repository = createRepository();
+
+        expect(
+          () => repository.sendFileMessage(
+            recipientPubkey: _validPubkeyB,
+            fileUrl: 'https://blossom.example.com/file.enc',
+            fileMetadata: const DmFileMetadata(
+              fileType: 'image/jpeg',
+              encryptionAlgorithm: 'aes-gcm',
+              decryptionKey: decryptionKey,
+              decryptionNonce: decryptionNonce,
+              fileHash: null,
+            ),
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+      });
+
       test('sends kind 15 event and persists with file metadata', () async {
         when(
           () => mockMessageService.sendPrivateMessage(
@@ -17699,7 +17718,7 @@ void main() {
             isGroup: false,
             createdAt: any(named: 'createdAt'),
             lastMessageId: any(named: 'lastMessageId'),
-            lastMessageContent: 'Sent a photo',
+            lastMessageContent: DmFilePreview.photo.token,
             lastMessageTimestamp: any(named: 'lastMessageTimestamp'),
             lastMessageCreatedAt: any(named: 'lastMessageCreatedAt'),
             lastMessageSenderPubkey: _validPubkeyA,
@@ -26906,7 +26925,7 @@ void main() {
               isGroup: any(named: 'isGroup'),
               createdAt: any(named: 'createdAt'),
               lastMessageId: any(named: 'lastMessageId'),
-              lastMessageContent: 'Sent a photo',
+              lastMessageContent: DmFilePreview.photo.token,
               lastMessageTimestamp: any(named: 'lastMessageTimestamp'),
               lastMessageCreatedAt: any(named: 'lastMessageCreatedAt'),
               lastMessageSenderPubkey: any(named: 'lastMessageSenderPubkey'),
