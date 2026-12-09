@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -100,6 +102,154 @@ void main() {
         );
         final page = _classics();
         expect(await mixer.decorate(page), same(page));
+      },
+    );
+  });
+
+  group('createOnboardingStarterFeed', () {
+    late SharedPreferences preferences;
+    late _VideosRepository repository;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      preferences = await SharedPreferences.getInstance();
+      repository = _VideosRepository();
+      when(() => repository.applyContentPreferences(any())).thenAnswer(
+        (call) => call.positionalArguments.single as List<VideoEvent>,
+      );
+      when(() => repository.applyHomeFeedPreferences(any())).thenAnswer(
+        (call) async => call.positionalArguments.single as List<VideoEvent>,
+      );
+    });
+
+    test(
+      'plays shuffled Divine HQ starter classics before general classics and tutorials, excluding watched and unavailable items',
+      () async {
+        final viewer = _id(1000);
+        await ClassicsWarmup.enroll(preferences, viewer);
+        final history = ClassicsWarmup(preferences, viewer);
+        addTearDown(history.close);
+
+        final watchedStarter = _video(501).copyWith(addressableDTag: 'seen');
+        final watchedRevision = watchedStarter.copyWith(id: _id(502));
+        final brokenStarter = _video(503);
+        final starterA = _video(504);
+        final starterB = _video(505);
+        final starterC = _video(506);
+        final tutorial = _video(901).copyWith(pubkey: onboardingTutorialAuthor);
+
+        await history.recordView(watchedStarter.feedDedupKey);
+
+        when(
+          () => repository.getCuratedListVideos(
+            pubkey: starterClassicsListPubkey,
+            dTag: starterClassicsListDTag,
+          ),
+        ).thenAnswer(
+          (_) async => [
+            watchedRevision,
+            brokenStarter,
+            starterA,
+            starterB,
+            starterC,
+          ],
+        );
+        when(
+          () => repository.getAuthorFeed(
+            authorPubkey: onboardingTutorialAuthor,
+          ),
+        ).thenAnswer(
+          (_) async => AuthorFeedResult(
+            authorPubkey: onboardingTutorialAuthor,
+            videos: [tutorial],
+          ),
+        );
+
+        final expectedOrder =
+            ([brokenStarter, starterA, starterB, starterC]..shuffle(Random(11)))
+                .where((video) => video.id != brokenStarter.id)
+                .toList();
+
+        final starterFeed = createOnboardingStarterFeed(
+          videosRepository: () => repository,
+          preferences: preferences,
+          viewerPubkey: viewer,
+          isUnavailable: (id) => id == brokenStarter.id,
+          random: Random(11),
+        );
+
+        final page = await starterFeed.decorate(
+          HomeFeedResult(
+            videos: List.generate(6, (index) => _video(index + 1)),
+          ),
+        );
+
+        expect(page.videos, [
+          ...expectedOrder,
+          _video(1),
+          _video(2),
+          _video(3),
+          _video(4),
+          _video(5),
+          tutorial,
+          _video(6),
+        ]);
+        expect(starterFeed.isStarterClassic(starterA), isTrue);
+        expect(starterFeed.isStarterClassic(_video(1)), isFalse);
+      },
+    );
+
+    test(
+      'leaves non-enrolled and completed accounts on regular Classics without fetching the starter list',
+      () async {
+        final page = _classics();
+        for (final viewer in [null, _id(1000)]) {
+          final starterFeed = createOnboardingStarterFeed(
+            videosRepository: () => repository,
+            preferences: preferences,
+            viewerPubkey: viewer,
+          );
+          expect(await starterFeed.decorate(page), same(page));
+        }
+
+        verifyNever(
+          () => repository.getCuratedListVideos(
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'keepsOnboardingVideo drops watched starter classics during warmup',
+      () {
+        final starter = _video(501);
+        final other = _video(1);
+        expect(
+          keepsOnboardingVideo(
+            starter,
+            [starter.feedDedupKey],
+            isStarterClassic: (video) => video.id == starter.id,
+          ),
+          isFalse,
+        );
+        expect(
+          keepsOnboardingVideo(
+            starter,
+            const [],
+            isStarterClassic: (video) => video.id == starter.id,
+          ),
+          isTrue,
+        );
+        expect(
+          keepsOnboardingVideo(
+            other,
+            [other.feedDedupKey],
+            isStarterClassic: (video) => video.id == starter.id,
+          ),
+          isTrue,
+        );
       },
     );
   });

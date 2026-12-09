@@ -73,6 +73,7 @@ class ClassicFeedSession {
   ClassicFeedSession({
     required ClassicRecommendationsLoader loadPage,
     ClassicFeedPageDecorator? decoratePage,
+    bool Function(VideoEvent video)? isProtectedPrefix,
     List<VideoEvent> initialVideos = const [],
     bool Function()? canPersonalize,
     Stream<ClassicFeedFeedback>? feedback,
@@ -84,6 +85,7 @@ class ClassicFeedSession {
     String? viewerCountry,
   }) : _loadPage = loadPage,
        _decoratePage = decoratePage,
+       _isProtectedPrefix = isProtectedPrefix,
        _canPersonalize = canPersonalize ?? _allowed,
        _filter = filter,
        _isUnavailable = isUnavailable,
@@ -112,6 +114,7 @@ class ClassicFeedSession {
 
   final ClassicRecommendationsLoader _loadPage;
   final ClassicFeedPageDecorator? _decoratePage;
+  final bool Function(VideoEvent video)? _isProtectedPrefix;
   final bool Function() _canPersonalize;
   final List<VideoEvent> Function(List<VideoEvent>)? _filter;
   final bool Function(String videoId)? _isUnavailable;
@@ -435,11 +438,20 @@ class ClassicFeedSession {
       }
       _adaptiveAvailable = !_revoked && result.recommendationPageCount > 0;
       List<VideoEvent> preservedFrom(List<VideoEvent> queue) {
-        final protectedCount = replaceAll
-            ? 0
-            : replaceTail && result.videos.isNotEmpty
-            ? min(queue.length, _furthestIndex + 1 + _stableVideosAhead)
-            : queue.length;
+        if (replaceAll) return const [];
+        if (!replaceTail || result.videos.isEmpty) return queue.toList();
+        var protectedCount = min(
+          queue.length,
+          _furthestIndex + 1 + _stableVideosAhead,
+        );
+        final isProtected = _isProtectedPrefix;
+        if (isProtected != null) {
+          var prefixEnd = 0;
+          while (prefixEnd < queue.length && isProtected(queue[prefixEnd])) {
+            prefixEnd++;
+          }
+          protectedCount = max(protectedCount, prefixEnd);
+        }
         return queue.take(protectedCount).toList();
       }
 

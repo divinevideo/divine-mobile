@@ -5660,6 +5660,169 @@ void main() {
       });
     });
 
+    group('getListItemDetails', () {
+      Uri requestedUri() =>
+          verify(
+                () => mockHttpClient.get(
+                  captureAny(),
+                  headers: any(named: 'headers'),
+                ),
+              ).captured.single
+              as Uri;
+
+      void answer(String body, [int status = 200]) {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response(body, status));
+      }
+
+      test('fetches hydrated video items with moderation parameters', () async {
+        final videoId = '1' * 64;
+        final authorPubkey = '2' * 64;
+        answer(
+          '{"data": [ '
+          '{"position": 5, "id": "$videoId", "pubkey": "$authorPubkey", '
+          '"author_pubkey": "$authorPubkey", "kind": 34236, "d_tag": "clip-1", '
+          '"title": "Classic Clip", "video_url": "https://media.example/1.mp4", '
+          '"thumbnail": "https://media.example/1.jpg", "created_at": 1371871069}, '
+          '{"position": 6, "id": "", "video_url": "https://media.example/2.mp4"}'
+          ' ], "pagination": {"next_cursor": "o:25", "has_more": true}}',
+        );
+
+        final page = await client.getListItemDetails(
+          pubkey: testPubkey.toUpperCase(),
+          dTag: 'starter_list',
+          kind: PublicListKind.videos,
+          cursor: 'o:0',
+        );
+
+        expect(page.videos, hasLength(1));
+        expect(page.videos.first.id, videoId);
+        expect(page.videos.first.pubkey, authorPubkey);
+        expect(page.videos.first.videoUrl, 'https://media.example/1.mp4');
+        expect(page.nextCursor, 'o:25');
+        expect(page.hasMore, isTrue);
+
+        final uri = requestedUri();
+        expect(uri.path, '/api/v2/lists/$testPubkey/starter_list/items');
+        expect(uri.queryParameters, {
+          'include': 'details',
+          'limit': '25',
+          'kind': '30005',
+          'cursor': 'o:0',
+          'nsfw': 'show',
+          'moderation_profile': FunnelcakeApiClient.defaultModerationProfile,
+        });
+      });
+
+      test('rejects invalid limits and blank identifiers', () {
+        for (final limit in [
+          0,
+          FunnelcakeApiClient.maxListItemDetailsLimit + 1,
+        ]) {
+          expect(
+            () => client.getListItemDetails(
+              pubkey: testPubkey,
+              dTag: 'starter',
+              limit: limit,
+            ),
+            throwsArgumentError,
+          );
+        }
+        expect(
+          () => client.getListItemDetails(pubkey: ' ', dTag: 'starter'),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        expect(
+          () => client.getListItemDetails(pubkey: testPubkey, dTag: ' '),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        expect(
+          () => client.getListItemDetails(pubkey: testPubkey, dTag: '.'),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        expect(
+          () => client.getListItemDetails(pubkey: testPubkey, dTag: '..'),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+
+      test('throws FunnelcakeException on malformed 200 envelope', () {
+        answer('{"data": "not-a-list"}');
+
+        expect(
+          () => client.getListItemDetails(pubkey: testPubkey, dTag: 'starter'),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+
+      test(
+        'normalizes empty next_cursor and skips malformed item rows',
+        () async {
+          final videoId = '3' * 64;
+          final authorPubkey = '4' * 64;
+          answer(
+            '{"data": [ '
+            '{"id": "$videoId", "pubkey": "$authorPubkey", '
+            '"video_url": "https://media.example/3.mp4", "created_at": 100}, '
+            '{"id": ["not-an-int"], "video_url": "https://media.example/bad.mp4"}'
+            ' ], "pagination": {"next_cursor": ""}}',
+          );
+
+          final page = await client.getListItemDetails(
+            pubkey: testPubkey,
+            dTag: 'starter',
+          );
+
+          expect(page.videos, hasLength(1));
+          expect(page.videos.first.id, videoId);
+          expect(page.nextCursor, isNull);
+          expect(page.hasMore, isFalse);
+        },
+      );
+
+      test('throws FunnelcakeNotConfiguredException when unavailable', () {
+        final emptyClient = FunnelcakeApiClient(
+          baseUrl: '',
+          httpClient: mockHttpClient,
+        );
+
+        expect(
+          () => emptyClient.getListItemDetails(
+            pubkey: testPubkey,
+            dTag: 'starter',
+          ),
+          throwsA(isA<FunnelcakeNotConfiguredException>()),
+        );
+
+        emptyClient.dispose();
+      });
+
+      test('throws FunnelcakeNotFoundException on 404', () {
+        answer('{"error": "List not found"}', 404);
+
+        expect(
+          () => client.getListItemDetails(pubkey: testPubkey, dTag: 'missing'),
+          throwsA(isA<FunnelcakeNotFoundException>()),
+        );
+      });
+
+      test('throws FunnelcakeApiException on non-200 status', () {
+        answer('{"error": "bad request"}', 400);
+
+        expect(
+          () => client.getListItemDetails(pubkey: testPubkey, dTag: 'starter'),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              400,
+            ),
+          ),
+        );
+      });
+    });
+
     group('listSounds', () {
       Uri requestedUri() =>
           verify(

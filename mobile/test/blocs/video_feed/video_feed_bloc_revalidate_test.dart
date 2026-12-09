@@ -130,6 +130,7 @@ void main() {
       VideoFeedBloc buildBloc({
         Duration autoRefreshMinInterval = Duration.zero,
         ClassicFeedPageDecorator? decorateClassicPage,
+        bool Function(VideoEvent)? isStarterClassic,
         ClassicFeedSession? classicSession,
         Stream<void>? warmupProgress,
         SharedPreferences? preferences,
@@ -142,6 +143,7 @@ void main() {
         homeFeedCache: homeFeedCache,
         autoRefreshMinInterval: autoRefreshMinInterval,
         decorateClassicPage: decorateClassicPage,
+        isStarterClassic: isStarterClassic,
         classicSession: classicSession,
         classicsWarmupProgress: warmupProgress,
         sharedPreferences: preferences,
@@ -181,6 +183,44 @@ void main() {
           await pumpEventQueue();
 
           expect(restoredVideos, [unseen, classic]);
+        },
+      );
+
+      test(
+        'filters watched starter classics from the archive resume window',
+        () async {
+          final viewer = _id(1000);
+          final preferences = await SharedPreferences.getInstance();
+          await ClassicsWarmup.enroll(preferences, viewer);
+          final history = ClassicsWarmup(preferences, viewer);
+          addTearDown(history.close);
+
+          final watchedStarter = _video(_id(501));
+          final unseenStarter = _video(_id(502));
+          final classic = _video(_id(1));
+          final starterIds = {watchedStarter.id, unseenStarter.id};
+          await history.recordView(watchedStarter.feedDedupKey);
+
+          when(
+            () => homeFeedCache.readVideos(pubkey: viewer, mode: 'classic'),
+          ).thenAnswer((_) async => [watchedStarter, unseenStarter, classic]);
+          when(
+            () => videosRepository.getClassicVideos(archiveOnly: true),
+          ).thenAnswer((_) => freshResult.future);
+
+          final bloc = buildBloc(
+            preferences: preferences,
+            viewer: viewer,
+            isStarterClassic: (video) => starterIds.contains(video.id),
+          );
+          addTearDown(bloc.close);
+          bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+          await pumpEventQueue();
+          final restoredVideos = bloc.state.videos;
+          freshResult.complete(const HomeFeedResult(videos: []));
+          await pumpEventQueue();
+
+          expect(restoredVideos, [unseenStarter, classic]);
         },
       );
 
@@ -237,6 +277,67 @@ void main() {
           expect(bloc.state.videos[bloc.state.currentIndex], classics.first);
           if (session != null) expect(session.state.videos, classics);
         });
+
+        test(
+          'prunes queued $path starter classic watched elsewhere without dropping active video',
+          () async {
+            final viewer = _id(1000);
+            final preferences = await SharedPreferences.getInstance();
+            await ClassicsWarmup.enroll(preferences, viewer);
+            final history = ClassicsWarmup(preferences, viewer);
+            addTearDown(history.close);
+
+            final starter1 = _video(_id(501));
+            final starter2 = _video(_id(502));
+            final classics = List.generate(3, (i) => _video(_id(i + 1)));
+            final page = HomeFeedResult(videos: classics, hasMore: false);
+            final starterMixer = StarterClassicsFeedMixer(
+              isEnabled: () =>
+                  ClassicsWarmup.startsInClassics(preferences, viewer),
+              loadStarterClassics: () async => [starter1, starter2],
+              isWatched: (video) =>
+                  ClassicsWarmup.activeViews(
+                    preferences,
+                    viewer,
+                  )?.contains(video.feedDedupKey) ??
+                  true,
+            );
+            when(() => videosRepository.getClassicVideos(archiveOnly: true))
+                .thenAnswer((_) async => page);
+            final session = adaptive
+                ? ClassicFeedSession(
+                    loadPage: (_) async => page,
+                    decoratePage: starterMixer.prepare,
+                    isProtectedPrefix: starterMixer.isStarterClassic,
+                  )
+                : null;
+            final bloc = buildBloc(
+              decorateClassicPage: starterMixer.prepare,
+              isStarterClassic: starterMixer.isStarterClassic,
+              classicSession: session,
+              warmupProgress: history.progress,
+              preferences: preferences,
+              viewer: viewer,
+            );
+            addTearDown(bloc.close);
+            bloc.add(const VideoFeedStarted(mode: FeedMode.classic));
+            await pumpEventQueue();
+            expect(bloc.state.videos, hasLength(5));
+
+            final activeStarter = bloc.state.videos.first;
+            final queuedStarter = bloc.state.videos[1];
+            // Watching the active starter keeps it in place; watching the
+            // upcoming starter elsewhere prunes it from the upcoming queue.
+            await history.recordView(activeStarter.feedDedupKey);
+            await history.recordView(queuedStarter.feedDedupKey);
+            await pumpEventQueue();
+
+            expect(bloc.state.videos, [activeStarter, ...classics]);
+            if (session != null) {
+              expect(session.state.videos, [activeStarter, ...classics]);
+            }
+          },
+        );
       }
 
       test('mixes tutorials through archive Home pagination only', () async {

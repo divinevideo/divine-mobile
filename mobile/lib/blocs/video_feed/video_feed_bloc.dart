@@ -63,6 +63,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     required CuratedListRepository curatedListRepository,
     ClassicFeedSession? classicSession,
     ClassicFeedPageDecorator? decorateClassicPage,
+    bool Function(VideoEvent)? isStarterClassic,
     Stream<void>? classicsWarmupProgress,
     ClassicFeedSession? Function()? createClassicSession,
     Stream<bool>? adaptiveClassicsEnabledStream,
@@ -97,6 +98,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
        _removalRepository = videosRepository,
        _createClassicSession = createClassicSession,
        _decorateClassicPage = decorateClassicPage,
+       _isStarterClassic = isStarterClassic,
        _isAdaptiveClassicsAllowedCallback = isAdaptiveClassicsAllowed,
        _adaptiveClassicsEnabled = classicSession != null,
        _followRepository = followRepository,
@@ -247,6 +249,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
   final _pendingRemovalCancellations = <Future<void>>{};
   ClassicFeedSession? _classicSession;
   final ClassicFeedPageDecorator? _decorateClassicPage;
+  final bool Function(VideoEvent)? _isStarterClassic;
   final ClassicFeedSession? Function()? _createClassicSession;
   final bool Function()? _isAdaptiveClassicsAllowedCallback;
   StreamSubscription<ClassicFeedSessionState>? _classicSessionSubscription;
@@ -368,7 +371,11 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
     Emitter<VideoFeedBlocState> emit,
   ) {
     final views = ClassicsWarmup.activeViews(_sharedPreferences, _userPubkey);
-    bool keep(VideoEvent video) => keepsOnboardingVideo(video, views);
+    bool keep(VideoEvent video) => keepsOnboardingVideo(
+      video,
+      views,
+      isStarterClassic: _isStarterClassic,
+    );
 
     if (_classicSession case final session?) {
       final snapshot = session.state;
@@ -2549,6 +2556,7 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
               cachedValid,
               preferences: _sharedPreferences,
               viewerPubkey: _userPubkey,
+              isStarterClassic: _isStarterClassic,
             )
           : cachedValid,
     );
