@@ -1506,9 +1506,11 @@ void main() {
       expect(heights[2], heights[1]);
     });
 
-    for (final textScale in [1.0, 3.0]) {
+    // 19 / 17 is iOS's text size one step above the default. It makes a tile
+    // name 17.88 px tall, which the text engine rounds up to a whole pixel.
+    for (final textScale in [1.0, 19 / 17, 3.0]) {
       testWidgets('is as tall as the editor reserves for it, and fits, at text '
-          'scale $textScale', (tester) async {
+          'scale ${textScale.toStringAsFixed(2)}', (tester) async {
         await tester.pumpWidget(buildWidget(textScale: textScale));
 
         expect(tester.takeException(), isNull);
