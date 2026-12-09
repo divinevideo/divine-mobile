@@ -6047,8 +6047,9 @@ void main() {
               ) async {
                 final addresses = call.positionalArguments.single as List<AId>;
                 requests.add(addresses.length);
-                if (requests.length == 1)
+                if (requests.length == 1) {
                   return rows.take(addresses.length).toList();
+                }
                 return rest.future;
               });
               final pages = StreamIterator(
