@@ -20,7 +20,6 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/recap_share_cache.dart';
 import 'package:openvine/utils/share_position_origin.dart';
 import 'package:openvine/utils/share_sheet.dart';
-import 'package:path/path.dart' as path;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Plays a received encrypted video DM.
@@ -179,25 +178,21 @@ class _ShareRecapButtonState extends State<_ShareRecapButton> {
     setState(() => _sharing = true);
     try {
       await playback.withRecapFile((video) async {
-        final directory = await createRecapShareDirectory();
+        final file = await createRecapShareFile();
         var handedOff = false;
         try {
-          // Share targets may receive a copy addressed by its basename.
-          // Use the temp directory's nonce, never the original message ID.
-          final filename = 'Divine-recap-${path.basename(directory.path)}.mp4';
-          final file = await video.copy(path.join(directory.path, filename));
+          await video.copy(file.path);
           if (!mounted || playback.isClosed) return;
 
           // A platform can return when the destination is chosen, before it
           // reads the file. Leave the export in the cache for that handoff.
-          handedOff = true;
           final result = await showShareSheetAtOrigin(
             ShareParams(files: [XFile(file.path, mimeType: 'video/mp4')]),
             sharePositionOrigin: anchor,
           );
           handedOff = result.status != ShareResultStatus.dismissed;
         } finally {
-          if (!handedOff) await directory.delete(recursive: true);
+          if (!handedOff) await discardRecapShareFile(file);
         }
       });
     } on Object catch (error) {
