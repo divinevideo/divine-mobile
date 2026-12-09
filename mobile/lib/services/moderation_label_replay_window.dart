@@ -1,10 +1,10 @@
-// ABOUTME: Bounds stored moderation replay admission with an owned deadline.
-// ABOUTME: Preserves fixed author floors across overlapping stored batches.
+// ABOUTME: Owns a moderation catch-up deadline and recent-id retention floors.
+// ABOUTME: Preserves deduplication across overlapping request batches.
 import 'dart:async';
 
 import 'package:clock/clock.dart';
 
-/// Keeps older stored events admissible until replay completes or times out.
+/// Retains recent event ids until catch-up completes or times out.
 class ModerationLabelReplayWindow {
   ModerationLabelReplayWindow({
     required Duration tolerance,
@@ -24,7 +24,7 @@ class ModerationLabelReplayWindow {
 
   bool get isActive => _startedAt != null;
 
-  /// Snapshots admission floors without extending an overlapping replay.
+  /// Snapshots id retention floors without extending an overlapping catch-up.
   void start(Map<String, int> watermarks) {
     if (_disposed) return;
     if (!isActive) {
@@ -42,7 +42,7 @@ class ModerationLabelReplayWindow {
     }
   }
 
-  /// Returns the oldest floor still admissible for this author.
+  /// Returns the oldest event-id retention floor for this author.
   int floor(String pubkey, int watermark) {
     final moving = movingFloor(watermark);
     final fixed = isActive ? _floors[pubkey] : null;

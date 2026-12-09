@@ -24,6 +24,7 @@ class _Relay extends Relay {
 
   /// The id of the last AUTH event the pool sent.
   String? authEventId;
+  final sentMessages = <List<dynamic>>[];
 
   bool _socketConnecting = false;
 
@@ -63,6 +64,7 @@ class _Relay extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
+    sentMessages.add(message);
     if (message.length > 1 && message[0] == 'AUTH' && message[1] is Map) {
       authEventId = (message[1] as Map)['id'] as String?;
     }
@@ -155,6 +157,52 @@ void main() {
       onStoredEventsEnd: (end) {
         ends.add(end.deliveredEventCount);
         capped.add(end.possiblyCappedRelays);
+      },
+    );
+
+    test(
+      'a live-only request admits backdated arrivals without replaying history',
+      () async {
+        final relay = _Relay('wss://relay.example');
+        await nostr.relayPool.add(relay);
+        final id = nostr.subscribe(
+          [
+            {
+              'kinds': [1059],
+              'limit': 0,
+            },
+          ],
+          (event) => delivered.add(event.content),
+          onCoverageChanged: coverage.add,
+        );
+        await pumpEventQueue();
+        final request = relay.sentMessages.lastWhere(
+          (frame) => frame.first == 'REQ',
+        );
+        expect(request[2], {
+          'kinds': [1059],
+          'limit': 0,
+        });
+        await relay.deliver(['EOSE', id]);
+        expect(coverage.last.relays[relay.url]!.storedEventsComplete, isFalse);
+        // limit is an initial-query bound, never a cap on live callbacks.
+        for (var i = 0; i < 501; i++) {
+          await relay.deliver(['EVENT', id, _event(100 + i)]);
+        }
+        expect(delivered, hasLength(501));
+        relay.drop();
+        await relay.reconnect();
+        final replay = relay.sentMessages.lastWhere(
+          (frame) => frame.first == 'REQ',
+        );
+        expect(replay[2], {
+          'kinds': [1059],
+          'limit': 0,
+        });
+        await relay.deliver(['EOSE', id]);
+        expect(coverage.last.relays[relay.url]!.storedEventsComplete, isFalse);
+        await relay.deliver(['EVENT', id, _event(1)]);
+        expect(delivered.last, 'stored 1');
       },
     );
 

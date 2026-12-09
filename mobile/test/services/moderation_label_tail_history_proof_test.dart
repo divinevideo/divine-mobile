@@ -221,18 +221,25 @@ class _Client extends Mock implements NostrClient {
       if (tails.length == 1) beforeFirstReplay?.call();
       tail.report();
       final eligible = matching(tail.filter);
-      final page = eligible.take(maxLimit ?? events.length).toList();
+      final requestedLimit = tail.filter.limit ?? events.length;
+      final liveLimit = maxLimit != null && maxLimit! < requestedLimit
+          ? maxLimit!
+          : requestedLimit;
+      final page = eligible.take(liveLimit).toList();
       replaySizes.add(page.length);
       if (page.isNotEmpty) onStoredEventsStart?.call();
       page.forEach(tail.deliver);
       final finish = liveFinishHints && page.length == eligible.length;
       tail.state =
           !finish &&
-              page.isNotEmpty &&
-              (knownLimit == null || page.length >= knownLimit!)
+              (liveLimit == 0 ||
+                  page.isNotEmpty &&
+                      (knownLimit == null || page.length >= knownLimit!))
           ? SubscriptionRelayCoverageState.possiblyCapped
           : SubscriptionRelayCoverageState.complete;
-      tail.storedEventsComplete = page.isEmpty || finish;
+      tail.storedEventsComplete =
+          tail.state == SubscriptionRelayCoverageState.complete &&
+          (page.isEmpty || finish);
       tail.report();
       onEose?.call();
       tail.end?.call(
@@ -240,7 +247,7 @@ class _Client extends Mock implements NostrClient {
           deliveredEventCount: tail.delivered,
           possiblyCappedRelays: {
             if (tail.state == SubscriptionRelayCoverageState.possiblyCapped)
-              _url: page.last.createdAt,
+              _url: page.lastOrNull?.createdAt,
           },
         ),
       );
@@ -393,7 +400,9 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final preferences = await SharedPreferences.getInstance();
       fakeAsync((async) {
-        final client = _Client(maxLimit: 5000, historyFinishHints: false);
+        final gate = Completer<void>();
+        final client = _Client(maxLimit: 5000, historyFinishHints: false)
+          ..historyGate = gate;
         client.events.add(
           _Label(1, clock.now().millisecondsSinceEpoch ~/ 1000),
         );
@@ -402,7 +411,8 @@ void main() {
         async.flushMicrotasks();
         final request = client.tails.single;
         client.historyRelay = 'wss://previous.example';
-        async.elapse(const Duration(seconds: 122));
+        gate.complete();
+        async.flushMicrotasks();
         expect(client.fullHistoryStarts, 2);
         expect(service.previewLabelsReady(), isFalse);
         async.elapse(const Duration(seconds: 4));
@@ -429,7 +439,7 @@ void main() {
         unawaited(service.initialize());
         async.flushMicrotasks();
         final request = client.tails.single;
-        async.elapse(const Duration(seconds: 122));
+
         expect(client.fullHistoryStarts, 2);
         expect(service.previewLabelsReady(), isFalse);
         expect(service.getContentWarnings(_target), isNotEmpty);
@@ -503,14 +513,15 @@ void main() {
             );
             client.receive(freshWarning);
             async.flushMicrotasks();
-            final since = client.tails.last.filter.since!;
+            final filter = client.tails.last.filter;
             final warnings = service
                 .getContentWarnings(_target)
                 .map((label) => label.labelValue)
                 .toList();
             final ready = service.previewLabelsReady();
             _dispose(client, service, async);
-            expect(since, lessThanOrEqualTo(gapWarning.createdAt));
+            expect(filter.since, isNull);
+            expect(filter.limit, 0);
             expect(warnings, containsAll(['nudity', 'profanity']));
             expect(ready, isTrue);
           });
@@ -635,7 +646,7 @@ void main() {
             unawaited(service.initialize());
             async.flushMicrotasks();
             expect(client.tails, hasLength(1));
-            expect(client.replaySizes.single, authorCount * 90);
+            expect(client.replaySizes.single, 0);
             expect(service.previewLabelsReady(), isFalse);
             final live = Timer.periodic(const Duration(seconds: 30), (_) {
               client.receive(
@@ -718,8 +729,16 @@ void main() {
               _Label(++sequence, clock.now().millisecondsSinceEpoch ~/ 1000),
             );
           });
-          // Two author proofs have completed and the third walk is in flight.
-          async.elapse(const Duration(seconds: 170));
+          // Advance by the injected page latency until the third author has
+          // started its post-EOSE walk, preserving the original epoch-race case.
+          for (
+            var page = 0;
+            page < 120 && (client.historyStartsByAuthor[authors[2]] ?? 0) < 2;
+            page++
+          ) {
+            async.elapse(const Duration(seconds: 1));
+          }
+          expect(client.historyStartsByAuthor[authors[2]], 2);
           final tail = client.tails.single;
           tail.generation++;
           tail.state = SubscriptionRelayCoverageState.pending;
@@ -760,7 +779,8 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final preferences = await SharedPreferences.getInstance();
         fakeAsync((async) {
-          final client = _Client(maxLimit: maxLimit);
+          final gate = Completer<void>();
+          final client = _Client(maxLimit: maxLimit)..historyGate = gate;
           final now = clock.now().millisecondsSinceEpoch ~/ 1000;
           client.events.addAll([
             _Label(1, now - 120, value: 'nudity'),
@@ -771,6 +791,7 @@ void main() {
           unawaited(service.initialize());
           async.flushMicrotasks();
           expect(service.previewLabelsReady(), isFalse);
+          gate.complete();
           var sequence = 4;
           final live = Timer.periodic(const Duration(seconds: 30), (_) {
             client.receive(
@@ -780,7 +801,7 @@ void main() {
           async.elapse(const Duration(minutes: 7));
           async.flushMicrotasks();
 
-          expect(client.replaySizes, everyElement(greaterThan(0)));
+          expect(client.replaySizes, everyElement(0));
           expect(service.previewLabelsReady(), isTrue);
           expect(client.fullHistoryStarts, 2);
           expect(client.tails, hasLength(1));
@@ -814,7 +835,8 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final preferences = await SharedPreferences.getInstance();
         fakeAsync((async) {
-          final client = _Client(maxLimit: 2);
+          final gate = Completer<void>();
+          final client = _Client(maxLimit: 2)..historyGate = gate;
           final now = clock.now().millisecondsSinceEpoch ~/ 1000;
           client.events.add(_Label(1, now - 60));
           client.beforeFirstReplay = () => client.events.addAll([
@@ -832,6 +854,7 @@ void main() {
                 .any((label) => label.labelValue == 'flashing-lights'),
             isFalse,
           );
+          gate.complete();
           async.elapse(const Duration(seconds: 122));
           async.flushMicrotasks();
           expect(service.previewLabelsReady(), isTrue);
@@ -864,7 +887,7 @@ void main() {
           final service = _service(client, preferences);
           unawaited(service.initialize());
           async.flushMicrotasks();
-          async.elapse(const Duration(seconds: 122));
+
           async.flushMicrotasks();
           expect(client.fullHistoryStarts, 2);
           expect(service.previewLabelsReady(), isFalse);

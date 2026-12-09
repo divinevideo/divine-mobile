@@ -2538,12 +2538,10 @@ void main() {
           '2222222222222222222222222222222222222222222222222222222222222222',
           '3333333333333333333333333333333333333333333333333333333333333333',
         ];
-        final beforeLoad = DateTime.now().millisecondsSinceEpoch ~/ 1000;
         await service.setFollowingModerationEnabled(
           true,
           followedPubkeys: followed,
         );
-        final afterLoad = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
         expect(activeListeners, 1);
         final captured = verify(
@@ -2560,15 +2558,12 @@ void main() {
         final filter = (captured.single as List<Filter>).single;
         expect(filter.authors, unorderedEquals(followed));
         expect(filter.kinds, [NostrEventKinds.label]);
-        // The whole point of the watermark: the tail resumes from the oldest
-        // per-labeler boundary rather than re-requesting the stored window.
-        // Nothing asserted `since` before, so dropping it from the filter left
-        // every test in the suite green.
-        expect(filter.since, isNotNull);
-        final tolerance =
-            ModerationLabelService.defaultTailReplayTolerance.inSeconds;
-        expect(filter.since, greaterThanOrEqualTo(beforeLoad - tolerance));
-        expect(filter.since, lessThanOrEqualTo(afterLoad - tolerance));
+        // Keep reconnect replay bounded without excluding a signed label
+        // that reaches the relay late: NIP-01 limit:0 skips stored events,
+        // while the retained request admits all later arrivals. A separate
+        // post-EOSE history walk supplies completeness, never this empty EOSE.
+        expect(filter.since, isNull);
+        expect(filter.limit, 0);
       },
     );
 
@@ -2772,42 +2767,43 @@ void main() {
       },
     );
 
-    test('an event older than the bounded replay window is ignored', () async {
-      stubCompletedBackfill();
-      final tail = StreamController<Event>.broadcast();
-      addTearDown(() async {
-        service.dispose();
-        await tail.close();
-      });
-      when(
-        () => mockNostrClient.subscribe(
-          any(),
-          subscriptionId: any(named: 'subscriptionId'),
-          onEose: any(named: 'onEose'),
-          onStoredEventsStart: any(named: 'onStoredEventsStart'),
-          onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
-          onCoverageChanged: any(named: 'onCoverageChanged'),
-        ),
-      ).thenAnswer((_) => tail.stream);
+    test(
+      'a backdated live warning remains active beyond the dedup window',
+      () async {
+        stubCompletedBackfill();
+        final tail = StreamController<Event>.broadcast();
+        addTearDown(() async {
+          service.dispose();
+          await tail.close();
+        });
+        when(
+          () => mockNostrClient.subscribe(
+            any(),
+            subscriptionId: any(named: 'subscriptionId'),
+            onEose: any(named: 'onEose'),
+            onStoredEventsStart: any(named: 'onStoredEventsStart'),
+            onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
+            onCoverageChanged: any(named: 'onCoverageChanged'),
+          ),
+        ).thenAnswer((_) => tail.stream);
 
-      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final outsideWindow =
-          ModerationLabelService.defaultTailReplayTolerance.inSeconds + 1;
-      await service.subscribeToLabeler(service.divineModerationPubkeyHex);
-      tail.add(
-        _FakeLabelEvent(
-          pubkey: service.divineModerationPubkeyHex,
-          id: 'newest_evt',
-          createdAt: now,
-          tags: [
-            ['L', 'content-warning'],
-            ['l', 'nudity', 'content-warning'],
-            ['e', 'newest_target'],
-          ],
-        ),
-      );
-      tail.add(
-        _FakeLabelEvent(
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        final outsideWindow =
+            ModerationLabelService.defaultTailReplayTolerance.inSeconds + 1;
+        await service.subscribeToLabeler(service.divineModerationPubkeyHex);
+        tail.add(
+          _FakeLabelEvent(
+            pubkey: service.divineModerationPubkeyHex,
+            id: 'newest_evt',
+            createdAt: now,
+            tags: [
+              ['L', 'content-warning'],
+              ['l', 'nudity', 'content-warning'],
+              ['e', 'newest_target'],
+            ],
+          ),
+        );
+        final backdated = _FakeLabelEvent(
           pubkey: service.divineModerationPubkeyHex,
           id: 'outside_window_evt',
           createdAt: now - outsideWindow,
@@ -2816,13 +2812,21 @@ void main() {
             ['l', 'nudity', 'content-warning'],
             ['e', 'outside_window_target'],
           ],
-        ),
-      );
-      await pumpEventQueue();
+        );
+        // Deduplication may prune old ids; a late warning must still apply,
+        // and its repeated delivery must not accumulate warning rows.
+        tail
+          ..add(backdated)
+          ..add(backdated);
+        await pumpEventQueue();
 
-      expect(service.getContentWarnings('newest_target'), hasLength(1));
-      expect(service.getContentWarnings('outside_window_target'), isEmpty);
-    });
+        expect(service.getContentWarnings('newest_target'), hasLength(1));
+        expect(
+          service.getContentWarnings('outside_window_target'),
+          hasLength(1),
+        );
+      },
+    );
 
     test(
       'removing a labeler cancels its live tail so later labels do not land',

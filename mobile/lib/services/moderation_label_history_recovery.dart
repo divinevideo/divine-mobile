@@ -40,12 +40,14 @@ class ModerationLabelHistoryRecovery {
   final _pending = <String>{};
   Duration _nextDelay;
   bool _running = false;
+  bool _immediate = false;
   bool _disposed = false;
 
   /// Coalesces requests without losing faults reported during a current read.
-  void request(Iterable<String> pubkeys) {
+  void request(Iterable<String> pubkeys, {bool immediately = false}) {
     if (_disposed) return;
     _pending.addAll(pubkeys);
+    _immediate = _immediate || immediately;
     _start();
   }
 
@@ -54,6 +56,7 @@ class ModerationLabelHistoryRecovery {
     _pending.remove(pubkey);
     if (_pending.isEmpty) {
       _nextDelay = _initialDelay;
+      _immediate = false;
       _async.cancelAll();
     }
   }
@@ -80,7 +83,10 @@ class ModerationLabelHistoryRecovery {
   Future<void> _run() async {
     try {
       while (!_disposed && _pending.isNotEmpty) {
-        await _async.delay(_nextDelay);
+        // A newly settled live-only REQ needs its first history immediately;
+        // subsequent failed reads still use the same bounded retry schedule.
+        if (!_immediate) await _async.delay(_nextDelay);
+        _immediate = false;
         if (_disposed || _pending.isEmpty) return;
 
         // A fresh set receives requests during this read, even for a key in
