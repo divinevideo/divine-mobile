@@ -2191,15 +2191,17 @@ void main() {
       );
 
       test(
-        'upgrades a legacy preview when the file message is present',
+        'upgrades a legacy file preview without losing the sender timestamp',
         () async {
           await dao.upsertConversation(
             id: 'conv_1',
             participantPubkeys: '["$userA","$userB"]',
             isGroup: false,
             createdAt: 1700000000,
+            lastMessageId: 'msg_file',
             lastMessageContent: 'Sent a video',
             lastMessageTimestamp: 1700000002,
+            lastMessageCreatedAt: 1700000060,
             lastMessageSenderPubkey: userB,
             ownerPubkey: userA,
           );
@@ -2223,6 +2225,7 @@ void main() {
           final conv = await dao.getConversation('conv_1', ownerPubkey: userA);
           expect(conv!.lastMessageContent, equals(DmFilePreview.video.token));
           expect(conv.lastMessageTimestamp, equals(1700000002));
+          expect(conv.lastMessageCreatedAt, equals(1700000060));
           expect(conv.lastMessageSenderPubkey, equals(userB));
         },
       );

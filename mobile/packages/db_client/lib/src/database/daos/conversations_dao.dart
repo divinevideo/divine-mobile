@@ -1178,6 +1178,9 @@ WHERE c.id IN (${List.filled(batch.length, '?').join(', ')})
   /// Deleted rows still count as restored history so a deleted latest message
   /// can have its preview cleared or replaced.
   ///
+  /// When only the preview changes, keep the sender's original timestamp for
+  /// read-cursor restoration across account switches.
+  ///
   /// The preview is the newest message the thread shows, as
   /// [visibleActivityExcluding] reads it: the sender's own retraction stays
   /// there until it is confirmed, and an account switch keeps that row while
@@ -1224,7 +1227,9 @@ LIMIT 1
           last_message_content = ($latestPreviewContentSubquery),
           last_message_timestamp = ($latestTimestampSubquery),
           last_message_sender_pubkey = ($latestSenderSubquery),
-          last_message_created_at = NULL,
+          last_message_created_at = CASE
+            WHEN c.last_message_id = ($latestIdSubquery)
+            THEN c.last_message_created_at ELSE NULL END,
           retained_message_ids = CASE
             WHEN c.last_message_timestamp IS ($latestTimestampSubquery)
             THEN c.retained_message_ids ELSE NULL END
@@ -1246,7 +1251,7 @@ LIMIT 1
       ''',
       variables: [
         if (ownerPubkey != null) ...[
-          for (var i = 0; i < 10; i++) Variable(ownerPubkey),
+          for (var i = 0; i < 11; i++) Variable(ownerPubkey),
         ],
       ],
       updates: {attachedDatabase.conversations},
