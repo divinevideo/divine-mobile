@@ -367,9 +367,6 @@ void main() {
       ) async {
         await tester.pumpWidget(buildField(enabled: false));
 
-        // Material's built-in disabled cue is a 38% wash of the body
-        // text, which dark mode's muted-text palette swallows. The whole
-        // field reads through the palette's disabled colour instead.
         final disabled = VineTheme.darkColors.disabled;
         final decoration = decorationOf(tester);
         expect(decoration.labelStyle!.color, disabled);
@@ -391,7 +388,9 @@ void main() {
         );
       });
 
-      testWidgets('keeps the disabled cue in light mode', (tester) async {
+      testWidgets('routes disabled text through the light-mode token', (
+        tester,
+      ) async {
         await tester.pumpWidget(
           buildField(enabled: false, theme: VineTheme.lightTheme),
         );
@@ -432,7 +431,7 @@ void main() {
           decoration.prefixStyle!.color,
           VineTheme.darkColors.onSurfaceMuted,
         );
-        // No explicit style: Material's own body text colour shows through.
+        // No explicit style: Material's own body text color shows through.
         expect(
           tester.widget<TextField>(find.byType(TextField)).style,
           isNull,

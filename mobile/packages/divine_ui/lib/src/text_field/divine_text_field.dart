@@ -96,10 +96,8 @@ class DivineTextField extends StatelessWidget {
 
   /// Whether the text field is enabled.
   ///
-  /// A disabled field is styled through the palette's `disabled` content
-  /// colour — label, hint, affixes, floating label and input text — so it
-  /// reads as untouchable in both dark and light mode instead of relying
-  /// on Material's dimming, which dark mode swallows.
+  /// A disabled field draws its label, hint, affixes and input text in
+  /// [VineThemeColors.disabled]; helper text keeps its muted color.
   final bool? enabled;
 
   /// Whether to enable autocorrect.
@@ -229,13 +227,8 @@ class DivineTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
-    // A disabled field has to read as disabled. Material's only built-in
-    // cue is a 38% wash of the theme's body text, which in dark mode
-    // lands inside the palette's ordinary muted-text range, so the field
-    // still looks editable there. Route every piece of disabled text
-    // through [VineThemeColors.disabled], the colour the rest of the
-    // design system already uses for the state, so both appearances show
-    // it. Enabled rendering is untouched.
+    // The explicit label, hint and affix styles replace Material's disabled
+    // styling, so a disabled field has to pass the disabled color itself.
     final fieldEnabled = enabled ?? true;
     final labelColor = fieldEnabled ? colors.onSurfaceVariant : colors.disabled;
     final mutedColor = fieldEnabled ? colors.onSurfaceMuted : colors.disabled;
@@ -264,9 +257,6 @@ class DivineTextField extends StatelessWidget {
       contentInsertionConfiguration: contentInsertionConfiguration,
       onTap: onTap,
       onEditingComplete: onEditingComplete,
-      // Colour only: every other property stays Material's, so the
-      // enabled field keeps rendering exactly as before and the disabled
-      // one swaps Material's 38% wash for the palette's disabled token.
       style: fieldEnabled ? null : TextStyle(color: colors.disabled),
       decoration: InputDecoration(
         labelText: labelText,
