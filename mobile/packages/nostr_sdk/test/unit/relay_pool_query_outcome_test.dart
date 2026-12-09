@@ -1190,6 +1190,29 @@ void main() {
               'auth says more matching events may follow a NIP-42 '
               'handshake',
         );
+        final next = nextPagedReadStep(
+          cursor: null,
+          since: null,
+          relays: result.relays,
+          previousRelays: const [],
+          sentTo: [relay.url],
+          firstSentTo: [relay.url],
+          settled: true,
+          confirmedExhaustive: result.confirmedExhaustive,
+          possiblyCapped: result.possiblyCapped,
+          cappedWithoutEvents: result.cappedWithoutEvents,
+        );
+        expect(
+          next,
+          isA<EndPagedRead>().having(
+            (step) => step.isComplete,
+            'isComplete',
+            isFalse,
+          ),
+          reason:
+              'An auth restriction can withhold newer rows. Paging below '
+              'the returned event could never recover those rows.',
+        );
       });
 
       for (final hints in [

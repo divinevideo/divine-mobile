@@ -24,6 +24,7 @@ QueryRelaySummary _summary(
   List<Event> events, {
   bool capped = false,
   bool finish = false,
+  bool authRestricted = false,
 }) => QueryRelaySummary(
   url: url,
   oldestCreatedAt: events
@@ -33,6 +34,7 @@ QueryRelaySummary _summary(
       ),
   capped: capped,
   boundaryComplete: finish,
+  authRestricted: authRestricted,
 );
 
 QueryResult _page(
@@ -68,6 +70,40 @@ QueryResult _page(
 void main() {
   group('ModerationLabelHistoryReader.read', () {
     final pubkey = '11' * 32;
+
+    test('nonempty auth history cannot page past withheld newer warnings', () async {
+      final known = _Event('aa' * 32, 100);
+      var reads = 0;
+      final reader = ModerationLabelHistoryReader(
+        pageSize: 500,
+        maxPages: 10,
+        budget: const Duration(seconds: 5),
+        readPage: (_) async {
+          reads++;
+          // A warning at 150 is withheld by authorization. A later page below
+          // 100 could finish but would say nothing about that missing warning.
+          return reads == 1
+              ? _page(
+                  [known],
+                  capped: true,
+                  relays: [
+                    _summary(
+                      _relayA,
+                      [known],
+                      capped: true,
+                      authRestricted: true,
+                    ),
+                  ],
+                )
+              : _page([], finish: true);
+        },
+      );
+      final result = await reader.read(pubkey, isCurrent: () => true);
+      expect(result.stop, LabelerHistoryStop.incomplete);
+      expect(result.coveredRelays, isEmpty);
+      expect(result.events, [known]);
+      expect(reads, 1);
+    });
 
     test('a slower relay cannot skip a capped relay history', () async {
       final recent = [

@@ -70,6 +70,22 @@ class _ControlledProjection extends InMemorySharedPreferencesStore {
   }
 }
 
+class _HeldLegacySeed extends FakeAccountState {
+  _HeldLegacySeed(super.pubkey);
+
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  bool fail = false;
+
+  @override
+  Future<void> seed(Map<String, Object?> values) async {
+    if (!entered.isCompleted) entered.complete();
+    await release.future;
+    if (fail) throw StateError('Seed journal write failed');
+    await super.seed(values);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late SharedPreferences preferences;
@@ -612,6 +628,144 @@ void main() {
   });
 
   group('bind', () {
+    test(
+      'failed legacy seed stays pending across rebind and a fresh store',
+      () async {
+        await preferences.setString('current_user_pubkey_hex', _accountB);
+        await preferences.setString(
+          AccountPreferenceStore.projectionOwnerStorageKey,
+          _accountB,
+        );
+        await preferences.setString(
+          'content_filter_prefs',
+          jsonEncode({'flashing-lights': 'hide'}),
+        );
+        final bound = AccountPreferenceStore(preferences);
+        final restarted = AccountPreferenceStore(preferences);
+        addTearDown(bound.dispose);
+        addTearDown(restarted.dispose);
+
+        Future<void> attempt(
+          AccountPreferenceStore target, {
+          required bool fail,
+        }) async {
+          final account = _HeldLegacySeed(_accountB)..fail = fail;
+          addTearDown(account.close);
+          final binding = target.bind(account);
+          final completion = fail
+              ? expectLater(binding, throwsStateError)
+              : binding;
+          await account.entered.future;
+          final pendingReadiness = target.hasLoadedPreferences;
+          account.release.complete();
+          await completion;
+          expect(pendingReadiness, isFalse);
+          expect(target.hasLoadedPreferences, !fail);
+          expect(
+            preferences.getBool(
+              AccountPreferenceStore.migrationStorageKey(_accountB),
+            ),
+            fail ? isNot(true) : isTrue,
+          );
+        }
+
+        await attempt(bound, fail: true);
+        await attempt(bound, fail: true);
+        bound.dispose();
+        await attempt(restarted, fail: false);
+        expect(restarted.read('content_filter/flashing-lights'), 'hide');
+      },
+    );
+
+    test('a stale seed cannot certify a newer eligible binding', () async {
+      await preferences.setString('current_user_pubkey_hex', _accountB);
+      await preferences.setString(
+        AccountPreferenceStore.projectionOwnerStorageKey,
+        _accountB,
+      );
+      final bound = AccountPreferenceStore(preferences);
+      final outgoing = _HeldLegacySeed(_accountB);
+      final incoming = _HeldLegacySeed(_accountB);
+      addTearDown(() async {
+        bound.dispose();
+        await outgoing.close();
+        await incoming.close();
+      });
+      final first = bound.bind(outgoing);
+      await outgoing.entered.future;
+      final second = bound.bind(incoming);
+      await incoming.entered.future;
+      outgoing.release.complete();
+      await first;
+      final afterStaleSeed = bound.hasLoadedPreferences;
+      incoming.release.complete();
+      await second;
+      expect(afterStaleSeed, isFalse);
+      expect(bound.hasLoadedPreferences, isTrue);
+    });
+
+    for (final fails in [false, true]) {
+      test('eligible legacy Hide remains unready until seed succeeds '
+          '(fails: $fails)', () async {
+        await preferences.setString('current_user_pubkey_hex', _accountB);
+        await preferences.setString(
+          AccountPreferenceStore.projectionOwnerStorageKey,
+          _accountB,
+        );
+        await preferences.setString(
+          'content_filter_prefs',
+          jsonEncode({'flashing-lights': 'hide'}),
+        );
+        final bound = AccountPreferenceStore(preferences)..detach();
+        final account = _HeldLegacySeed(_accountB)..fail = fails;
+        final filters = ContentFilterService(
+          ageVerificationService: AgeVerificationService(
+            preferences: preferences,
+          ),
+          accountPreferences: bound,
+        );
+        addTearDown(() async {
+          filters.dispose();
+          bound.dispose();
+          await account.close();
+        });
+        await filters.initialize();
+        final readiness = <bool>[];
+        final subscription = filters.preferenceReadinessChanges.listen(
+          readiness.add,
+        );
+        addTearDown(subscription.cancel);
+        final binding = bound.bind(account);
+        final completion = fails
+            ? expectLater(binding, throwsStateError)
+            : binding;
+        await account.entered.future;
+        await pumpEventQueue();
+        final duringSeed = filters.hasLoadedPreferences;
+        account.release.complete();
+        await completion;
+        await pumpEventQueue();
+
+        expect(duringSeed, isFalse);
+        expect(filters.hasLoadedPreferences, !fails);
+        expect(
+          preferences.getBool(
+            AccountPreferenceStore.migrationStorageKey(_accountB),
+          ),
+          fails ? isNot(true) : isTrue,
+        );
+        if (!fails) {
+          expect(
+            filters.getPreference(ContentLabel.flashingLights),
+            ContentFilterPreference.hide,
+          );
+          expect(readiness, [true]);
+        } else {
+          expect(readiness, isEmpty);
+        }
+      });
+    }
+
     test(
       'tells listeners about the account values before projecting them',
       () async {

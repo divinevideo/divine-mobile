@@ -250,6 +250,7 @@ class QueryOutcomeTracker {
               url: tally.relay.url,
               oldestCreatedAt: oldest,
               capped: _isCapped(tally),
+              authRestricted: tally.hints.contains('auth'),
               boundaryComplete:
                   tally.terminalFrame == _TerminalFrame.eose &&
                   tally.hasExhaustiveFinish,

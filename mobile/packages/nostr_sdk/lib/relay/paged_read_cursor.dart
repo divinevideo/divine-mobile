@@ -41,6 +41,8 @@ final class EndPagedRead extends PagedReadStep {
 /// [cappedWithoutEvents] is `QueryOutcome.cappedWithoutEvents`.
 ///
 /// * A page that did not settle ends the walk incomplete.
+/// * So does any authorization-restricted page: withheld events may be newer
+///   than its oldest returned event, outside every subsequent older page.
 /// * So does a page whose REQ a relay in [previousRelays] did not take: the
 ///   walk was following that relay, and asked it nothing below the cursor.
 /// * So does a page whose REQ a relay took that missed the first page's: the
@@ -80,6 +82,9 @@ PagedReadStep nextPagedReadStep({
   bool requireBoundaryEvidence = false,
 }) {
   if (!settled) return const EndPagedRead(isComplete: false);
+  if (relays.any((relay) => relay.authRestricted)) {
+    return const EndPagedRead(isComplete: false);
+  }
   if (previousRelays.any((relay) => !sentTo.contains(relay.url))) {
     return const EndPagedRead(isComplete: false);
   }

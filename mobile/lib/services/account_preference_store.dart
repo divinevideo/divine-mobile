@@ -116,6 +116,7 @@ class AccountPreferenceStore {
   bool _bound = false;
   bool _closed = false;
   bool _legacyOwnerMatches = false;
+  bool _legacyImportPending = false;
   bool _projectionSuspended = false;
   int _generation = 0;
 
@@ -129,6 +130,7 @@ class AccountPreferenceStore {
     final repository = _repository;
     final keys = AccountPreferenceRegistry.keys;
     return repository != null &&
+        !_legacyImportPending &&
         repository.hasReadableLocalState &&
         repository.values.entries.every(
           (entry) =>
@@ -203,6 +205,17 @@ class AccountPreferenceStore {
   Future<void> bind(AccountStateRepository repository) async {
     if (_closed) return;
     final generation = ++_generation;
+    // Establish import readiness before exposing the account. An absent journal
+    // is known empty only after its eligible legacy choices have been seeded.
+    final marker = migrationStorageKey(repository.pubkey);
+    _legacyOwnerMatches =
+        _preferences.getString('current_user_pubkey_hex') ==
+            repository.pubkey &&
+        (_preferences.getString(projectionOwnerStorageKey) == null ||
+            _preferences.getString(projectionOwnerStorageKey) ==
+                repository.pubkey);
+    _legacyImportPending =
+        _legacyOwnerMatches && _preferences.getBool(marker) != true;
     _bound = true;
     _repository = repository;
     // Reads serve this account from here on, so notify now: listeners that
@@ -234,13 +247,6 @@ class AccountPreferenceStore {
 
     // Only a proven local owner may contribute pre-sync explicit choices.
     // Older category JSON materialized defaults, so import deviations only.
-    final marker = migrationStorageKey(repository.pubkey);
-    _legacyOwnerMatches =
-        _preferences.getString('current_user_pubkey_hex') ==
-            repository.pubkey &&
-        (_preferences.getString(projectionOwnerStorageKey) == null ||
-            _preferences.getString(projectionOwnerStorageKey) ==
-                repository.pubkey);
     if (!_legacyOwnerMatches) {
       await _writeOwnedProjection(
         repository,
@@ -249,7 +255,7 @@ class AccountPreferenceStore {
       );
       if (_closed || generation != _generation) return;
     }
-    if (_preferences.getBool(marker) != true && _legacyOwnerMatches) {
+    if (_legacyImportPending) {
       final legacy = <String, Object?>{};
       for (final key in AccountPreferenceRegistry.keys) {
         if (key.contains('/')) continue;
@@ -291,6 +297,10 @@ class AccountPreferenceStore {
       }
       await repository.seed(legacy);
       if (_closed || generation != _generation) return;
+      // seed resolves after the durable journal commit. Device projection and
+      // its migration marker are secondary; a failed seed leaves this unready.
+      _legacyImportPending = false;
+      _notifyChanges();
       await _writeOwnedProjection(repository, marker, true);
     }
     await _project(generation);

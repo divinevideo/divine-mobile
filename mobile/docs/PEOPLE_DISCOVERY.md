@@ -79,14 +79,17 @@ Policy version 2 requires:
    accounts have loaded defaults; unreadable journals and their quarantines
    retain unknown choices and cannot authorize previews, even after unrelated
    writes or restart. Pending durable restoration and detached stores also
-   remain unready.
+   remain unready. Accounts eligible for legacy preference import remain unready
+   until that seed has durably completed; failed imports cannot authorize previews.
+   Subsequent device projection failures do not invalidate committed account state.
    The shared live request uses no creation-time floor and `limit: 0`:
    [NIP-01](https://github.com/nostr-protocol/nips/blob/master/01.md#communication-between-clients-and-relays)
    requires relays to skip stored rows and keep newly received matching events
    flowing regardless of their creation time. Every required relay therefore
    needs complete gap-free history walks for every intended labeler begun after
    that same live request's EOSE. Even an empty/finish live-only EOSE cannot
-   certify missing history; an `auth` hint cannot certify an empty history.
+   certify missing history. Any `auth`-restricted history page ends incomplete,
+   even with events: it can withhold newer rows that an older cursor cannot recover.
    Settled requests start one immediate bounded history cohort; real failures
    retain the existing bounded retry schedule. The latter keeps the
    request active, covering new arrivals while history fills a capped stored

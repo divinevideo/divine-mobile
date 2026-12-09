@@ -8,6 +8,7 @@ class QueryRelaySummary {
     required this.oldestCreatedAt,
     required this.capped,
     this.boundaryComplete = false,
+    this.authRestricted = false,
   });
 
   /// The relay's url.
@@ -17,9 +18,14 @@ class QueryRelaySummary {
   /// the query's filters, block-listed ones included.
   final int oldestCreatedAt;
 
-  /// Whether the relay may have stopped at its result-size limit rather than
-  /// run out of matching events; see `QueryResult.possiblyCapped`.
+  /// Whether the relay may have withheld matching events, including result-size
+  /// limits and authorization restrictions; see `QueryResult.possiblyCapped`.
   final bool capped;
+
+  /// Whether NIP-67 `auth` says matching events may require authentication.
+  /// Unlike a size cap, this can omit events newer than the oldest returned
+  /// event, so an older `until` cannot recover the missing history.
+  final bool authRestricted;
 
   /// Whether a same-second boundary has positive completion evidence.
   /// Only an explicit valid NIP-67 finish qualifies. Neither requested limits
