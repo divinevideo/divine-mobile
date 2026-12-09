@@ -262,6 +262,27 @@ class CaptionTrack extends Equatable {
     'cues': [for (final cue in cues) cue.toJson()],
   };
 
+  /// Clips cues to [start]–[end] and puts them on that window's local clock.
+  ///
+  /// As with [CaptionCue.withTiming], text stays intact across a cut. Word
+  /// timings keep their speech positions, including words before the window.
+  CaptionTrack inWindow(Duration start, Duration end) => copyWith(
+    cues: [
+      for (final cue in cues)
+        if (cue.end > start && cue.start < end)
+          cue
+              .withTiming(
+                start: cue.start < start ? start : cue.start,
+                end: cue.end > end ? end : cue.end,
+              )
+              .withTiming(
+                start: (cue.start < start ? start : cue.start) - start,
+                end: (cue.end > end ? end : cue.end) - start,
+                moved: true,
+              ),
+    ],
+  );
+
   /// Copy with the given fields replaced. Pass [clearCustomStyle] to drop a
   /// custom style (selecting a built-in preset again).
   CaptionTrack copyWith({
