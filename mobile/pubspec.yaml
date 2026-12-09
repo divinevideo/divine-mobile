@@ -588,7 +588,8 @@ flutter:
     - shorebird.yaml
 
   # Fragment shaders. `chroma_key.frag` powers the video editor's live
-  # green-screen preview (see shaders/chroma_key.frag);
+  # green-screen preview (see shaders/chroma_key.frag); `focus_peaking.frag`
+  # highlights sharp edges in the recorder's viewfinder during manual focus;
   # `light_leak_transition.frag` draws the light leak's tile in the transition
   # picker; the others draw the tiles of Divine's own effects in the effects
   # picker.
@@ -612,6 +613,7 @@ flutter:
     - shaders/emoji_rain.frag
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
+    - shaders/focus_peaking.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heat_haze.frag

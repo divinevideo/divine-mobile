@@ -9787,6 +9787,25 @@ class AppLocalizationsIt extends AppLocalizations {
       'Schiarisce le scene buie, ma lì il video può scattare';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Esposizione manuale';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Imposta tu ISO e tempo di scatto. Luminosità, potenziamento in scarsa luce e flash automatico si disattivano.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Tempo di scatto';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator di secondo';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Messa a fuoco';
 
   @override
@@ -9796,6 +9815,23 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Mantiene la messa a fuoco alla distanza attuale';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel =>
+      'Messa a fuoco manuale';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Imposta tu la messa a fuoco. I bordi nitidi si accendono di rosso mentre trascini.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Distanza';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Vicino';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Lontano';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9830,6 +9866,19 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Solo con Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Bilanciamento del bianco manuale';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Imposta tu temperatura colore e tinta.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Stile';

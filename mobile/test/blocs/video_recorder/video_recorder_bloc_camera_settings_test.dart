@@ -216,6 +216,72 @@ void main() {
 
         expect(bloc.state.isCameraSettingsOpen, isFalse);
       });
+
+      test('ends the focus highlight', () async {
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            pictureCapabilities: _capabilities,
+            isCameraSettingsOpen: true,
+            isFocusPeaking: true,
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isFocusPeakingVisible, isTrue);
+
+        bloc.add(const VideoRecorderCameraSettingsClosed());
+        await pumpEventQueue();
+
+        expect(bloc.state.isFocusPeaking, isFalse);
+      });
+    });
+
+    group(VideoRecorderFocusPeakingChanged, () {
+      test(
+        'highlights the sharp edges while the focus slider is held',
+        () async {
+          final bloc = buildBloc(
+            const VideoRecorderBlocState(
+              pictureCapabilities: _capabilities,
+              isCameraSettingsOpen: true,
+            ),
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const VideoRecorderFocusPeakingChanged(isVisible: true));
+          await pumpEventQueue();
+
+          expect(bloc.state.isFocusPeakingVisible, isTrue);
+
+          bloc.add(const VideoRecorderFocusPeakingChanged(isVisible: false));
+          await pumpEventQueue();
+
+          expect(bloc.state.isFocusPeakingVisible, isFalse);
+        },
+      );
+
+      test('a take that closes the page mid-drag hides the highlight, and '
+          'opening the page again ends it', () async {
+        when(() => camera.refreshPictureSettings()).thenAnswer((_) async {});
+        when(
+          () => camera.pictureSettings,
+        ).thenReturn(const CameraPictureSettings());
+        when(() => camera.pictureCapabilities).thenReturn(_capabilities);
+        // A take closed the page without the slider's release.
+        final bloc = buildBloc(
+          const VideoRecorderBlocState(
+            pictureCapabilities: _capabilities,
+            isFocusPeaking: true,
+          ),
+        );
+        addTearDown(bloc.close);
+        expect(bloc.state.isFocusPeakingVisible, isFalse);
+
+        bloc.add(const VideoRecorderCameraSettingsOpened());
+        await pumpEventQueue();
+
+        expect(bloc.state.isCameraSettingsOpen, isTrue);
+        expect(bloc.state.isFocusPeakingVisible, isFalse);
+      });
     });
 
     group(VideoRecorderPictureSettingsChanged, () {

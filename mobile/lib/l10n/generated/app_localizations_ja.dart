@@ -9191,6 +9191,24 @@ class AppLocalizationsJa extends AppLocalizations {
       '暗いシーンを明るくしますが、映像がカクつくことがあります';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'マニュアル露出';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISOとシャッタースピードを自分で設定します。明るさ、低照度ブースト、オートフラッシュはオフになります。';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'シャッタースピード';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '$denominator分の1秒';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'フォーカス';
 
   @override
@@ -9198,6 +9216,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoRecorderCameraSettingsFocusLockHint => 'フォーカスを現在の距離に固定します';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'マニュアルフォーカス';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'フォーカスを自分で設定します。ドラッグ中はピントの合ったエッジが赤く表示されます。';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => '距離';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => '近く';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => '遠く';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'ホワイトバランス';
@@ -9230,6 +9264,19 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       '自動のときのみ使えます';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'マニュアルホワイトバランス';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      '色温度と色かぶりを自分で設定します。';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'ルック';

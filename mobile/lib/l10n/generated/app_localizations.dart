@@ -16101,6 +16101,36 @@ abstract class AppLocalizations {
   /// **'Brightens dark scenes, but video can look choppier there'**
   String get videoRecorderCameraSettingsLowLightHint;
 
+  /// Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual exposure'**
+  String get videoRecorderCameraSettingsManualExposureLabel;
+
+  /// Supporting line under the manual exposure switch. Manual exposure turns off the brightness slider, the low-light boost and the automatic flash.
+  ///
+  /// In en, this message translates to:
+  /// **'Set ISO and shutter speed yourself. Brightness, low-light boost and auto flash turn off.'**
+  String get videoRecorderCameraSettingsManualExposureHint;
+
+  /// Label of the slider that sets the sensor sensitivity (ISO) by hand. Use the usual photography term; ISO itself is not translated.
+  ///
+  /// In en, this message translates to:
+  /// **'ISO'**
+  String get videoRecorderCameraSettingsIsoLabel;
+
+  /// Label of the slider that sets the shutter speed (how long each frame is exposed) by hand. Use the usual photography term.
+  ///
+  /// In en, this message translates to:
+  /// **'Shutter speed'**
+  String get videoRecorderCameraSettingsShutterLabel;
+
+  /// Screen reader value of the shutter speed slider, such as '1/60 of a second'. The slider itself shows only '1/60'.
+  ///
+  /// In en, this message translates to:
+  /// **'1/{denominator} of a second'**
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator);
+
   /// Section header on the camera settings page above the focus lock.
   ///
   /// In en, this message translates to:
@@ -16118,6 +16148,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keeps the focus at its current distance'**
   String get videoRecorderCameraSettingsFocusLockHint;
+
+  /// Switch on the camera settings page that sets the focus by hand with a near-to-far slider.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual focus'**
+  String get videoRecorderCameraSettingsManualFocusLabel;
+
+  /// Supporting line under the manual focus switch. While the focus slider is dragged, the parts of the picture in focus are outlined in red (focus peaking).
+  ///
+  /// In en, this message translates to:
+  /// **'Set the focus yourself. Sharp edges light up red while you drag.'**
+  String get videoRecorderCameraSettingsManualFocusHint;
+
+  /// Label of the manual focus slider, which moves the focus from near to far. It shows no meters, only Near and Far at its ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Distance'**
+  String get videoRecorderCameraSettingsFocusDistanceLabel;
+
+  /// Caption at the start of the manual focus slider: focus on things close to the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Near'**
+  String get videoRecorderCameraSettingsFocusNear;
+
+  /// Caption at the end of the manual focus slider: focus on things far away.
+  ///
+  /// In en, this message translates to:
+  /// **'Far'**
+  String get videoRecorderCameraSettingsFocusFar;
 
   /// Section header on the camera settings page above the light slider and the white balance lock. Use the usual photography term.
   ///
@@ -16178,6 +16238,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Works with Auto only'**
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint;
+
+  /// Switch on the camera settings page that sets the color temperature and tint by hand instead of the light presets.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual white balance'**
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel;
+
+  /// Supporting line under the manual white balance switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Set the color temperature and tint yourself.'**
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint;
+
+  /// Value of the color temperature slider in kelvin, such as '5500 K'. Keep the unit symbol K.
+  ///
+  /// In en, this message translates to:
+  /// **'{kelvin} K'**
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin);
 
   /// Section header on the camera settings page above the contrast, saturation and sharpness sliders. They set how the clips look; each clip carries the values into the editor's Adjust tool instead of the camera processing the video.
   ///

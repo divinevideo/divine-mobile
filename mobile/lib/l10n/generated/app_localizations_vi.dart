@@ -9614,6 +9614,25 @@ class AppLocalizationsVi extends AppLocalizations {
       'Làm sáng cảnh tối, nhưng video có thể bị giật ở đó';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Phơi sáng thủ công';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Tự đặt ISO và tốc độ màn trập. Độ sáng, tăng sáng khi thiếu sáng và đèn flash tự động sẽ tắt.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Tốc độ màn trập';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator giây';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Lấy nét';
 
   @override
@@ -9622,6 +9641,22 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Giữ lấy nét ở khoảng cách hiện tại';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Lấy nét thủ công';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Tự lấy nét. Các cạnh sắc nét sẽ sáng màu đỏ khi bạn kéo.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Khoảng cách';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Gần';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Xa';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Cân bằng trắng';
@@ -9655,6 +9690,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Chỉ khi ở Tự động';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Cân bằng trắng thủ công';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Tự đặt nhiệt độ màu và sắc màu.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Phong cách';

@@ -7353,6 +7353,32 @@
   "@videoRecorderCameraSettingsLowLightHint": {
     "description": "Supporting line under the low-light boost switch: the camera records fewer frames per second while it brightens a dark scene."
   },
+  "videoRecorderCameraSettingsManualExposureLabel": "Manual exposure",
+  "@videoRecorderCameraSettingsManualExposureLabel": {
+    "description": "Switch on the camera settings page that sets ISO and shutter speed by hand instead of letting the camera meter them."
+  },
+  "videoRecorderCameraSettingsManualExposureHint": "Set ISO and shutter speed yourself. Brightness, low-light boost and auto flash turn off.",
+  "@videoRecorderCameraSettingsManualExposureHint": {
+    "description": "Supporting line under the manual exposure switch. Manual exposure turns off the brightness slider, the low-light boost and the automatic flash."
+  },
+  "videoRecorderCameraSettingsIsoLabel": "ISO",
+  "@videoRecorderCameraSettingsIsoLabel": {
+    "description": "Label of the slider that sets the sensor sensitivity (ISO) by hand. Use the usual photography term; ISO itself is not translated."
+  },
+  "videoRecorderCameraSettingsShutterLabel": "Shutter speed",
+  "@videoRecorderCameraSettingsShutterLabel": {
+    "description": "Label of the slider that sets the shutter speed (how long each frame is exposed) by hand. Use the usual photography term."
+  },
+  "videoRecorderCameraSettingsShutterSemanticValue": "1/{denominator} of a second",
+  "@videoRecorderCameraSettingsShutterSemanticValue": {
+    "description": "Screen reader value of the shutter speed slider, such as '1/60 of a second'. The slider itself shows only '1/60'.",
+    "placeholders": {
+      "denominator": {
+        "type": "String",
+        "example": "60"
+      }
+    }
+  },
   "videoRecorderCameraSettingsFocusSection": "Focus",
   "@videoRecorderCameraSettingsFocusSection": {
     "description": "Section header on the camera settings page above the focus lock."
@@ -7364,6 +7390,26 @@
   "videoRecorderCameraSettingsFocusLockHint": "Keeps the focus at its current distance",
   "@videoRecorderCameraSettingsFocusLockHint": {
     "description": "Supporting line under the focus lock switch."
+  },
+  "videoRecorderCameraSettingsManualFocusLabel": "Manual focus",
+  "@videoRecorderCameraSettingsManualFocusLabel": {
+    "description": "Switch on the camera settings page that sets the focus by hand with a near-to-far slider."
+  },
+  "videoRecorderCameraSettingsManualFocusHint": "Set the focus yourself. Sharp edges light up red while you drag.",
+  "@videoRecorderCameraSettingsManualFocusHint": {
+    "description": "Supporting line under the manual focus switch. While the focus slider is dragged, the parts of the picture in focus are outlined in red (focus peaking)."
+  },
+  "videoRecorderCameraSettingsFocusDistanceLabel": "Distance",
+  "@videoRecorderCameraSettingsFocusDistanceLabel": {
+    "description": "Label of the manual focus slider, which moves the focus from near to far. It shows no meters, only Near and Far at its ends."
+  },
+  "videoRecorderCameraSettingsFocusNear": "Near",
+  "@videoRecorderCameraSettingsFocusNear": {
+    "description": "Caption at the start of the manual focus slider: focus on things close to the camera."
+  },
+  "videoRecorderCameraSettingsFocusFar": "Far",
+  "@videoRecorderCameraSettingsFocusFar": {
+    "description": "Caption at the end of the manual focus slider: focus on things far away."
   },
   "videoRecorderCameraSettingsWhiteBalanceSection": "White balance",
   "@videoRecorderCameraSettingsWhiteBalanceSection": {
@@ -7404,6 +7450,24 @@
   "videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": "Works with Auto only",
   "@videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint": {
     "description": "Supporting line under the white balance lock switch while a light preset is picked; the switch is disabled then. 'Auto' is the slider value videoRecorderWhiteBalanceAuto."
+  },
+  "videoRecorderCameraSettingsManualWhiteBalanceLabel": "Manual white balance",
+  "@videoRecorderCameraSettingsManualWhiteBalanceLabel": {
+    "description": "Switch on the camera settings page that sets the color temperature and tint by hand instead of the light presets."
+  },
+  "videoRecorderCameraSettingsManualWhiteBalanceHint": "Set the color temperature and tint yourself.",
+  "@videoRecorderCameraSettingsManualWhiteBalanceHint": {
+    "description": "Supporting line under the manual white balance switch."
+  },
+  "videoRecorderCameraSettingsTemperatureValue": "{kelvin} K",
+  "@videoRecorderCameraSettingsTemperatureValue": {
+    "description": "Value of the color temperature slider in kelvin, such as '5500 K'. Keep the unit symbol K.",
+    "placeholders": {
+      "kelvin": {
+        "type": "String",
+        "example": "5500"
+      }
+    }
   },
   "videoRecorderCameraSettingsLookSection": "Look",
   "@videoRecorderCameraSettingsLookSection": {

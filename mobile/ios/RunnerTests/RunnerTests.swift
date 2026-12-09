@@ -411,6 +411,100 @@ final class MediaSessionScopePolicyTests: XCTestCase {
   }
 }
 
+/// A device change keeps the manual exposure the user chose, and each device
+/// runs it within its own ranges. The settings page shows what the bound
+/// device runs and writes those values back with any other change, so the
+/// choice has to survive that echo to come back on a device that reaches it.
+final class ManualExposureSettingTests: XCTestCase {
+  private let wide = ManualExposureRanges(
+    minISO: 34,
+    maxISO: 3264,
+    minDuration: CMTime(value: 14, timescale: 1_000_000),
+    maxDuration: CMTime(value: 1, timescale: 30)
+  )
+  private let narrow = ManualExposureRanges(
+    minISO: 34,
+    maxISO: 800,
+    minDuration: CMTime(value: 14, timescale: 1_000_000),
+    maxDuration: CMTime(value: 20_000, timescale: 1_000_000)
+  )
+  private let metered = ManualExposure(
+    iso: 200,
+    duration: CMTime(value: 8_000, timescale: 1_000_000)
+  )
+
+  private func microseconds(_ us: Int64) -> CMTime {
+    CMTime(value: us, timescale: 1_000_000)
+  }
+
+  func testShowsWhatANarrowerDeviceRunsAndRestoresTheChoiceOnTheWiderOne() {
+    var setting = ManualExposureSetting()
+    setting.write(["iso": 1600.0, "exposureDurationUs": 16_667], ranges: wide, metered: metered)
+
+    let shown = setting.shown(on: narrow)
+    XCTAssertEqual(shown, ManualExposure(iso: 800, duration: microseconds(16_667)))
+    XCTAssertEqual(setting.applied(on: narrow), shown)
+
+    // A brightness change on the narrower device writes the shown values back.
+    setting.write(ManualExposureSetting.map(of: shown!), ranges: narrow, metered: metered)
+
+    XCTAssertEqual(
+      setting.applied(on: wide),
+      ManualExposure(iso: 1600, duration: microseconds(16_667))
+    )
+  }
+
+  func testCapsTheShutterAtTheNarrowerDevicesLongest() {
+    var setting = ManualExposureSetting()
+    setting.write(["iso": 400.0, "exposureDurationUs": 33_333], ranges: wide, metered: metered)
+
+    XCTAssertEqual(setting.applied(on: narrow)?.duration, microseconds(20_000))
+    XCTAssertEqual(setting.applied(on: wide)?.duration, microseconds(33_333))
+  }
+
+  func testTakesANewValueSetOnTheNarrowerDevice() {
+    var setting = ManualExposureSetting()
+    setting.write(["iso": 1600.0, "exposureDurationUs": 16_667], ranges: wide, metered: metered)
+
+    setting.write(["iso": 400.0, "exposureDurationUs": 16_667], ranges: narrow, metered: metered)
+
+    XCTAssertEqual(setting.applied(on: wide)?.iso, 400)
+  }
+
+  func testKeepsTheChoiceThroughADeviceWithoutCustomExposure() {
+    var setting = ManualExposureSetting()
+    setting.write(["iso": 1600.0, "exposureDurationUs": 16_667], ranges: wide, metered: metered)
+    XCTAssertNil(setting.applied(on: nil))
+
+    setting.write(ManualExposureSetting.map(of: setting.shown(on: nil)!), ranges: nil, metered: metered)
+
+    XCTAssertEqual(setting.applied(on: wide)?.iso, 1600)
+  }
+
+  func testStartsFromWhatTheDeviceMetered() {
+    var setting = ManualExposureSetting()
+
+    setting.write([:], ranges: wide, metered: metered)
+
+    XCTAssertEqual(setting.chosen, metered)
+  }
+
+  func testReturnsToAutoExposureWithoutARequest() {
+    var setting = ManualExposureSetting()
+    setting.write(["iso": 1600.0, "exposureDurationUs": 16_667], ranges: wide, metered: metered)
+
+    setting.write(nil, ranges: wide, metered: metered)
+
+    XCTAssertNil(setting.chosen)
+  }
+
+  func testKeepsAFocusPositionDartSendsBackUnchanged() {
+    XCTAssertEqual(ManualFocusPosition.repeated(in: ["position": 0.25], chosen: 0.25), 0.25)
+    XCTAssertNil(ManualFocusPosition.repeated(in: ["position": 0.5], chosen: 0.25))
+    XCTAssertNil(ManualFocusPosition.repeated(in: ["position": 0.25], chosen: nil))
+  }
+}
+
 /// A camera can raise `NSInvalidArgumentException` for a lens switching
 /// behavior it does not support, which killed the app when the camera opened
 /// (#11860). `DivineCameraLensSwitching` returns that exception as an error.

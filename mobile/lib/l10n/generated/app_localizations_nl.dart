@@ -9713,6 +9713,25 @@ class AppLocalizationsNl extends AppLocalizations {
       'Maakt donkere scènes lichter, maar de video kan daar haperen';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Handmatige belichting';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Stel ISO en sluitertijd zelf in. Helderheid, boost bij weinig licht en automatische flitser gaan uit.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Sluitertijd';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator seconde';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Focus';
 
   @override
@@ -9721,6 +9740,22 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Houdt de focus op de huidige afstand';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Handmatige focus';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Stel de focus zelf in. Scherpe randen lichten rood op terwijl je sleept.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Afstand';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Dichtbij';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Ver';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Witbalans';
@@ -9754,6 +9789,19 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Alleen met Automatisch';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Handmatige witbalans';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Stel kleurtemperatuur en kleurtint zelf in.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Look';

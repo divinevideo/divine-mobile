@@ -79,9 +79,27 @@ abstract class SemanticIds {
   static const String cameraSettingsExposureSlider =
       'camera_settings_exposure_slider';
 
+  /// The manual ISO slider on the camera settings page.
+  static const String cameraSettingsIsoSlider = 'camera_settings_iso_slider';
+
+  /// The manual shutter speed slider on the camera settings page.
+  static const String cameraSettingsShutterSlider =
+      'camera_settings_shutter_slider';
+
+  /// The manual focus slider, near to far, on the camera settings page.
+  static const String cameraSettingsFocusSlider =
+      'camera_settings_focus_slider';
+
   /// The white balance slider on the camera settings page.
   static const String cameraSettingsWhiteBalanceSlider =
       'camera_settings_white_balance_slider';
+
+  /// The manual color temperature slider on the camera settings page.
+  static const String cameraSettingsTemperatureSlider =
+      'camera_settings_temperature_slider';
+
+  /// The manual tint slider on the camera settings page.
+  static const String cameraSettingsTintSlider = 'camera_settings_tint_slider';
 
   /// The contrast slider in the look section of the camera settings page.
   static const String cameraSettingsContrastSlider =

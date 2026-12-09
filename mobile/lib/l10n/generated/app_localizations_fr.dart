@@ -9816,6 +9816,25 @@ class AppLocalizationsFr extends AppLocalizations {
       'Éclaircit les scènes sombres, mais la vidéo peut y être saccadée';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel =>
+      'Exposition manuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'Règle toi-même l\'ISO et la vitesse d\'obturation. La luminosité, le boost basse lumière et le flash auto se désactivent.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Vitesse d\'obturation';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator de seconde';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Mise au point';
 
   @override
@@ -9825,6 +9844,23 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Garde la mise au point à la distance actuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel =>
+      'Mise au point manuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Règle toi-même la mise au point. Les contours nets s\'allument en rouge pendant que tu fais glisser.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Distance';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Proche';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Loin';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection =>
@@ -9859,6 +9895,19 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Uniquement en Auto';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Balance des blancs manuelle';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Règle toi-même la température de couleur et la nuance.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Style';

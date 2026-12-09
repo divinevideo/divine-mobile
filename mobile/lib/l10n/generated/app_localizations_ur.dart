@@ -9664,6 +9664,24 @@ class AppLocalizationsUr extends AppLocalizations {
       'اندھیرے مناظر کو روشن کرتا ہے، لیکن وہاں ویڈیو رک رک کر چل سکتی ہے';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'دستی ایکسپوژر';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO اور شٹر اسپیڈ خود سیٹ کریں۔ چمک، کم روشنی بوسٹ اور آٹو فلیش بند ہو جاتے ہیں۔';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'شٹر اسپیڈ';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return 'ایک سیکنڈ کا 1/$denominator';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'فوکس';
 
   @override
@@ -9672,6 +9690,22 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'فوکس کو موجودہ فاصلے پر رکھتا ہے';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'دستی فوکس';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'فوکس خود سیٹ کریں۔ گھسیٹتے وقت تیز کنارے سرخ چمکتے ہیں۔';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'فاصلہ';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'قریب';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'دور';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'وائٹ بیلنس';
@@ -9705,6 +9739,19 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'صرف خودکار کے ساتھ';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'دستی وائٹ بیلنس';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'رنگ کا درجہ حرارت اور ٹنٹ خود سیٹ کریں۔';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'انداز';

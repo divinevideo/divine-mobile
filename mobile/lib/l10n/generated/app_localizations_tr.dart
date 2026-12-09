@@ -9582,6 +9582,24 @@ class AppLocalizationsTr extends AppLocalizations {
       'Karanlık sahneleri aydınlatır ama video orada takılabilir';
 
   @override
+  String get videoRecorderCameraSettingsManualExposureLabel => 'Manuel pozlama';
+
+  @override
+  String get videoRecorderCameraSettingsManualExposureHint =>
+      'ISO ve deklanşör hızını kendin ayarla. Parlaklık, düşük ışık güçlendirme ve otomatik flaş kapanır.';
+
+  @override
+  String get videoRecorderCameraSettingsIsoLabel => 'ISO';
+
+  @override
+  String get videoRecorderCameraSettingsShutterLabel => 'Deklanşör hızı';
+
+  @override
+  String videoRecorderCameraSettingsShutterSemanticValue(String denominator) {
+    return '1/$denominator saniye';
+  }
+
+  @override
   String get videoRecorderCameraSettingsFocusSection => 'Odak';
 
   @override
@@ -9590,6 +9608,22 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsFocusLockHint =>
       'Odağı mevcut mesafede tutar';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusLabel => 'Manuel odak';
+
+  @override
+  String get videoRecorderCameraSettingsManualFocusHint =>
+      'Odağı kendin ayarla. Sürüklerken keskin kenarlar kırmızı yanar.';
+
+  @override
+  String get videoRecorderCameraSettingsFocusDistanceLabel => 'Mesafe';
+
+  @override
+  String get videoRecorderCameraSettingsFocusNear => 'Yakın';
+
+  @override
+  String get videoRecorderCameraSettingsFocusFar => 'Uzak';
 
   @override
   String get videoRecorderCameraSettingsWhiteBalanceSection => 'Beyaz dengesi';
@@ -9623,6 +9657,19 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get videoRecorderCameraSettingsWhiteBalanceLockAutoOnlyHint =>
       'Yalnızca Otomatik ile';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceLabel =>
+      'Manuel beyaz dengesi';
+
+  @override
+  String get videoRecorderCameraSettingsManualWhiteBalanceHint =>
+      'Renk sıcaklığını ve tonu kendin ayarla.';
+
+  @override
+  String videoRecorderCameraSettingsTemperatureValue(String kelvin) {
+    return '$kelvin K';
+  }
 
   @override
   String get videoRecorderCameraSettingsLookSection => 'Görünüm';
