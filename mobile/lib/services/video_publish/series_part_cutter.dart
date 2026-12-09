@@ -10,9 +10,11 @@ import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Renders [task] into the file at [outputPath].
 typedef RenderSeriesPart = Future<void> Function(
@@ -67,38 +69,82 @@ class SeriesPartCutter {
       '${partId}_$stamp.mp4',
     );
     final taskId = 'series_part_$stamp';
+    var renderSettled = false;
+    var handedOff = false;
+    final render = Future<void>.sync(
+      () => _render(
+        outputPath,
+        VideoRenderData(
+          id: taskId,
+          videoSegments: [VideoSegment(video: rendered.requireVideo)],
+          startTime: window.start,
+          endTime: window.end,
+        ),
+      ),
+    ).whenComplete(() => renderSettled = true);
     try {
       await VideoRenderWatchdog.run(
-        render: _render(
-          outputPath,
-          VideoRenderData(
-            id: taskId,
-            videoSegments: [VideoSegment(video: rendered.requireVideo)],
-            startTime: window.start,
-            endTime: window.end,
-          ),
-        ),
+        render: render,
         taskId: taskId,
         cancelTask: VideoEditorRenderService.cancelTask,
         timeout: VideoEditorConstants.clipTrimWatchdogTimeout,
         reason: 'series part cut failed',
       );
+      final clip = rendered.copyWith(
+        id: partId,
+        video: EditorVideo.file(outputPath),
+        duration: window.duration,
+      );
+      final proof = await _prove(
+        clip: clip,
+        clips: [rendered],
+        editorStateHistory: series.editorStateHistory,
+      );
+      handedOff = true;
+      return (clip: clip, proofManifestJson: proof);
     } on VideoRenderFailedException {
       rethrow;
     } on Exception catch (error) {
       throw VideoRenderFailedException.native(error);
+    } finally {
+      if (!handedOff) {
+        final cleanup = _removeAfterRender(render, outputPath);
+        if (renderSettled) {
+          await cleanup;
+        } else {
+          // The watchdog returns before a stalled native writer releases its
+          // file. Keep ownership until it settles, including late success.
+          runDetached(
+            cleanup,
+            'remove a failed series cut after its writer settles',
+            logName: 'SeriesPartCutter',
+            category: LogCategory.video,
+          );
+        }
+      }
     }
+  }
 
-    final clip = rendered.copyWith(
-      id: partId,
-      video: EditorVideo.file(outputPath),
-      duration: window.duration,
-    );
-    final proof = await _prove(
-      clip: clip,
-      clips: [rendered],
-      editorStateHistory: series.editorStateHistory,
-    );
-    return (clip: clip, proofManifestJson: proof);
+  Future<void> _removeAfterRender(
+    Future<void> render,
+    String outputPath,
+  ) async {
+    try {
+      await render;
+    } on Object {
+      // A failed writer may have left a partial file all the same.
+    }
+    try {
+      final output = File(outputPath);
+      if (output.existsSync()) output.deleteSync();
+    } on FileSystemException catch (error, stackTrace) {
+      Log.warning(
+        'Could not remove failed series cut $outputPath',
+        name: 'SeriesPartCutter',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 }
