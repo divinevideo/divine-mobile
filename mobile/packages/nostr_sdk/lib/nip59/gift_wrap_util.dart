@@ -204,6 +204,9 @@ class GiftWrapUtil {
   /// they accept. The outer wrap and the seal (which must be kind 13) are
   /// verified through [verifyPart] when given, else inline, as in
   /// [getRumorEvent]; the two `nip44Decrypt` calls stay on the calling isolate.
+  ///
+  /// The returned rumor's `id` is not authenticated: rebuild the rumor with
+  /// [rebuildUnsignedRumorFromJson] before keying anything on its id.
   static Future<({Event seal, Map<String, dynamic> rumorJson})?> openGiftWrap(
     Nostr nostr,
     Event wrap, {
