@@ -4609,8 +4609,9 @@ class CameraController(
             useCache -> context.cacheDir
             else -> context.filesDir
         }
-        val timestamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val outputFile = File(outputDir, "VID_$timestamp.mp4")
+        // Milliseconds, not seconds: two short high-speed takes can start in
+        // the same second, and MediaRecorder would overwrite the first.
+        val outputFile = File(outputDir, "VID_${System.currentTimeMillis()}.mp4")
         currentRecordingFile = outputFile
         startRecordingCallback = callback
         isRecording = true
