@@ -1153,12 +1153,15 @@ class DmRepository {
   /// people's block and mute lists.
   final bool Function(String recipient)? isShareRecipientHidden;
 
-  /// Whether the sender hid a recipient from DMs, by a block or a mute. A
-  /// queued or new 1:1 message to such a recipient is withheld: nothing more
-  /// is sent to them, while the sender's own copy still is (#8353). Group
-  /// sends never consult it (#10150), and neither do video shares, which
+  /// Whether the sender hid a recipient from DMs, by a block or a mute, or
+  /// `null` when that account's DM hide state is not ready yet (e.g. during
+  /// an account switch or while a DM-hide write is committing). A queued or
+  /// new 1:1 message to a hidden recipient is withheld: nothing more is sent
+  /// to them, while the sender's own copy still is (#8353). While `null`,
+  /// sends defer without publishing, withholding, or charging retry budget.
+  /// Group sends never consult it (#10150), and neither do video shares, which
   /// [isShareRecipientHidden] already refuses.
-  final bool Function(String owner, String recipient)? isDmRecipientHidden;
+  final bool? Function(String owner, String recipient)? isDmRecipientHidden;
 
   NIP17SendResult? _shareRefusal(bool isVideoShare, String recipient) =>
       isVideoShare && (isShareRecipientHidden?.call(recipient) ?? false)
@@ -1189,8 +1192,12 @@ class DmRepository {
       if (_ingestSessionEnded(owner, generation)) {
         return _queuedForDelivery(rumorId);
       }
-      if (_isHiddenFromDms(recipient, owner: owner)) {
+      final hiddenState = _dmHiddenState(recipient, owner: owner);
+      if (hiddenState == true) {
         return _hiddenRecipientRefusal;
+      }
+      if (hiddenState == null) {
+        return _hiddenStatePendingDeferral;
       }
       final dao = _outgoingDmsDao;
       if (dao != null) {
@@ -8102,19 +8109,26 @@ class DmRepository {
     }
     // Checked after the inbox lookup, so a block that landed during it still
     // stops this send (#8353). Video shares keep their own refusal above.
-    if (!isVideoShare && _isHiddenFromDms(recipientPubkey, owner: owner)) {
-      if (outgoingDao == null) return _hiddenRecipientRefusal;
-      await outgoingDao.markRecipientWithheld(rumor.id);
-      await _ensureConversationVisibleAfterSendFailure(
-        conversationId: conversationId,
-        participants: participants,
-        isGroup: false,
-        content: content,
-        ownerPubkey: owner,
-        expectedGeneration: generation,
-      );
-      _notifyRetryableWork();
-      return _queuedForDelivery(rumor.id);
+    if (!isVideoShare) {
+      final hiddenState = _dmHiddenState(recipientPubkey, owner: owner);
+      if (hiddenState == true) {
+        if (outgoingDao == null) return _hiddenRecipientRefusal;
+        await outgoingDao.markRecipientWithheld(rumor.id);
+        await _ensureConversationVisibleAfterSendFailure(
+          conversationId: conversationId,
+          participants: participants,
+          isGroup: false,
+          content: content,
+          ownerPubkey: owner,
+          expectedGeneration: generation,
+        );
+        _notifyRetryableWork();
+        return _queuedForDelivery(rumor.id);
+      }
+      if (hiddenState == null) {
+        if (outgoingDao == null) return _hiddenStatePendingDeferral;
+        return _queuedForDelivery(rumor.id);
+      }
     }
     final publishResult = await _sendRumorWithTimeout(
       generation: generation,
@@ -8151,6 +8165,11 @@ class DmRepository {
         expectedGeneration: generation,
       );
       _notifyRetryableWork();
+      return _queuedForDelivery(rumor.id);
+    }
+    if (!isVideoShare &&
+        identical(publishResult, _hiddenStatePendingDeferral)) {
+      if (outgoingDao == null) return _hiddenStatePendingDeferral;
       return _queuedForDelivery(rumor.id);
     }
 
@@ -9185,12 +9204,20 @@ class DmRepository {
 
     // Nothing more reaches a 1:1 recipient the sender hid from DMs; their own
     // copy still goes out (#8353). A withheld row stays withheld after an
-    // unblock, like a delivery the sender stopped.
-    if (row.recipientWrapStatus == OutgoingWrapStatus.withheld ||
-        (row.recipientWrapStatus != OutgoingWrapStatus.sent &&
-            _isHiddenDirectRecipient(row))) {
-      await dao.markRecipientWithheld(rumorId);
+    // unblock, like a delivery the sender stopped. While the account's DM hide
+    // state is not ready yet, defer without sending, withholding, or charging.
+    if (row.recipientWrapStatus == OutgoingWrapStatus.withheld) {
       return recoverSelfWrap(rumorId: rumorId);
+    }
+    if (row.recipientWrapStatus != OutgoingWrapStatus.sent) {
+      final hiddenState = _directRecipientHiddenState(row);
+      if (hiddenState == true) {
+        await dao.markRecipientWithheld(rumorId);
+        return recoverSelfWrap(rumorId: rumorId);
+      }
+      if (hiddenState == null) {
+        return _hiddenStatePendingDeferral;
+      }
     }
 
     // Idempotent guard: if a concurrent recovery (or the original
@@ -9249,9 +9276,13 @@ class DmRepository {
     if (rowAfterInbox?.recipientWrapStatus == OutgoingWrapStatus.withheld) {
       return recoverSelfWrap(rumorId: rumorId);
     }
-    if (_isHiddenDirectRecipient(row)) {
+    final hiddenAfterInbox = _directRecipientHiddenState(row);
+    if (hiddenAfterInbox == true) {
       await dao.markRecipientWithheld(rumorId);
       return recoverSelfWrap(rumorId: rumorId);
+    }
+    if (hiddenAfterInbox == null) {
+      return _hiddenStatePendingDeferral;
     }
 
     // The sweep resolves the same inbox the send path does, so it holds the
@@ -9359,6 +9390,11 @@ class DmRepository {
           identical(publishResult, _hiddenRecipientRefusal)) {
         await dao.markRecipientWithheld(rumorId);
         return recoverSelfWrap(rumorId: rumorId);
+      }
+      if (!isVideoShare &&
+          !isGroupRow &&
+          identical(publishResult, _hiddenStatePendingDeferral)) {
+        return _hiddenStatePendingDeferral;
       }
       // Same rule as the initial send: a default-pool `OK` is not delivery
       // when the recipient's inbox stayed unreadable. Without this the sweep
@@ -10083,6 +10119,19 @@ class DmRepository {
       }
       final pairParticipants = [_userPubkey, row.recipientPubkey]..sort();
       if (row.conversationId == computeConversationId(pairParticipants)) {
+        // A settled withheld row is the record behind a persisted "Not sent"
+        // bubble; keep it intact for deleteMessageForEveryone so deletion
+        // routes only to the sender's own devices and
+        // _dropStoppedDeliveryRecords removes it once confirmed (#8353).
+        if (row.recipientWrapStatus == OutgoingWrapStatus.withheld &&
+            (row.selfWrapStatus == OutgoingWrapStatus.sent ||
+                await _directMessagesDao.getMessageById(
+                      rumorId,
+                      ownerPubkey: owner,
+                    ) !=
+                    null)) {
+          return 0;
+        }
         // 1:1 rows have no siblings.
         await dao.deleteById(rumorId);
         return 1;
@@ -10183,22 +10232,28 @@ class DmRepository {
   }
 
   /// Whether [row] is a 1:1 message to someone the sender hid from DMs
-  /// ([isDmRecipientHidden]). Group rows, video shares and ticket handoffs
-  /// answer false: each has its own rule.
-  bool _isHiddenDirectRecipient(OutgoingDm row) =>
-      !row.isVideoShare &&
-      !DmPushTickets.isHandoffQueueRow(row) &&
-      row.conversationId ==
-          computeConversationId(
-            [row.ownerPubkey, row.recipientPubkey]..sort(),
-          ) &&
-      _isHiddenFromDms(row.recipientPubkey, owner: row.ownerPubkey);
+  /// ([isDmRecipientHidden]), or `null` when that account's DM hide state is
+  /// not ready yet. Group rows, video shares and ticket handoffs answer false:
+  /// each has its own rule.
+  bool? _directRecipientHiddenState(OutgoingDm row) {
+    if (row.isVideoShare ||
+        DmPushTickets.isHandoffQueueRow(row) ||
+        row.conversationId !=
+            computeConversationId(
+              [row.ownerPubkey, row.recipientPubkey]..sort(),
+            )) {
+      return false;
+    }
+    return _dmHiddenState(row.recipientPubkey, owner: row.ownerPubkey);
+  }
 
-  bool _isHiddenFromDms(String recipient, {String? owner}) {
+  bool? _dmHiddenState(String recipient, {String? owner}) {
+    if (_isSelf(recipient)) return false;
+    final check = isDmRecipientHidden;
+    if (check == null) return false;
     final account = owner ?? _ownerPubkey;
-    if (account == null || account.isEmpty) return false;
-    return !_isSelf(recipient) &&
-        (isDmRecipientHidden?.call(account, recipient) ?? false);
+    if (account == null || account.isEmpty) return null;
+    return check(account, recipient);
   }
 
   /// What a send to a recipient hidden from DMs returns when no queue row can
@@ -10206,6 +10261,14 @@ class DmRepository {
   static const _hiddenRecipientRefusal = NIP17SendResult.blocked(
     'Recipient is hidden from DMs',
     disposition: NIP17BlockedSendDisposition.retain,
+  );
+
+  /// Returned when the active account's DM hide state is not ready yet (e.g.
+  /// mid-switch or while a DM-hide write commits), so a send or sweep defers
+  /// without publishing, withholding, or charging retry budget.
+  static const _hiddenStatePendingDeferral = NIP17SendResult.failure(
+    'DM hide state not ready for account',
+    reachedNoRelay: true,
   );
 
   /// Settles a withheld 1:1 row once its own copy landed (#8353): the message
@@ -13054,8 +13117,12 @@ class DmRepository {
     // A file send has no queue row to keep the sender's own copy owed, so a
     // recipient hidden from DMs is refused outright, before a ticket is
     // fetched for them (#8353).
-    if (_isHiddenFromDms(recipient, owner: owner)) {
+    final fileHiddenState = _dmHiddenState(recipient, owner: owner);
+    if (fileHiddenState == true) {
       return _hiddenRecipientRefusal;
+    }
+    if (fileHiddenState == null) {
+      return _hiddenStatePendingDeferral;
     }
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
@@ -13196,11 +13263,13 @@ class DmRepository {
         sessionRefusal: () => ended() ? accountChanged : null,
         grantRefusal: grant?.refusal,
         canNotify: alerts ? canNotify : null,
-        publishRefusal: () => ended()
-            ? accountChanged
-            : _isHiddenFromDms(recipient, owner: owner)
-            ? _hiddenRecipientRefusal
-            : null,
+        publishRefusal: () {
+          if (ended()) return accountChanged;
+          final state = _dmHiddenState(recipient, owner: owner);
+          if (state == true) return _hiddenRecipientRefusal;
+          if (state == null) return _hiddenStatePendingDeferral;
+          return null;
+        },
         recipientNotify: recipientNotify,
         notifyRelayUrl: alerts ? _notify?.relayUrl : null,
         onRecipientNotify: alerts

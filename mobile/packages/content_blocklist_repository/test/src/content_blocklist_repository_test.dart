@@ -2794,8 +2794,8 @@ void main() {
           ),
           isTrue,
         );
-        expect(repo.isHiddenFromDmsForAccount(accountB, blockedPeer), isFalse);
-        expect(repo.isHiddenFromDmsForAccount('', blockedPeer), isFalse);
+        expect(repo.isHiddenFromDmsForAccount(accountB, blockedPeer), isNull);
+        expect(repo.isHiddenFromDmsForAccount('', blockedPeer), isNull);
       },
     );
   });

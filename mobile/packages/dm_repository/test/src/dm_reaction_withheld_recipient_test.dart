@@ -218,6 +218,35 @@ void main() {
     );
 
     test(
+      'defers retry without sending or blocking when DM hide state is not '
+      'ready yet',
+      () async {
+        final id = await reactWhileOffline(await seedConversation([_peer]));
+        wireLands = true;
+        final pendingReactions =
+            DmReactionsRepository(
+              reactionsDao: reactionsDao,
+              conversationsDao: ConversationsDao(db),
+              directMessagesDao: DirectMessagesDao(db),
+              isDmRecipientHidden: (_, _) => null,
+            )..setCredentials(
+              userPubkey: _owner,
+              messageService: messageService,
+            );
+
+        final result = await pendingReactions.retry(
+          rumorId: id,
+          targetMessageAuthor: _peer,
+        );
+
+        expect(result.success, isFalse);
+        expect(result.reachedNoRelay, isTrue);
+        verifyNever(wrapTo);
+        expect(await statusOf(id), 'failed');
+      },
+    );
+
+    test(
       'still delivers a group reaction to a hidden member (#10150)',
       () async {
         final id = await reactWhileOffline(

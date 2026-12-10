@@ -2427,17 +2427,18 @@ class ContentBlocklistRepository {
     return false;
   }
 
-  /// Whether [pubkey] is in [dmHiddenPubkeys] for [accountPubkey].
+  /// Whether [pubkey] is in [dmHiddenPubkeys] for [accountPubkey], or `null`
+  /// when [accountPubkey]'s DM hide state is not ready yet (either the
+  /// repository is still bound to another account during a switch, or a
+  /// persisted DM-hide write for [accountPubkey] is still committing).
   ///
-  /// Returns `false` unless the persisted sets currently loaded belong to
-  /// [accountPubkey], matching [blockedPubkeysForAccount] so a keepAlive
-  /// repository cannot apply one account's DM hides during a switch to
-  /// another. Matches [pubkey] case-insensitively.
-  bool isHiddenFromDmsForAccount(String accountPubkey, String pubkey) {
+  /// Matches [dmHiddenPubkeysForAccount]'s readiness contract and compares
+  /// pubkeys case-insensitively.
+  bool? isHiddenFromDmsForAccount(String accountPubkey, String pubkey) {
     if (accountPubkey.isEmpty ||
         _activeAccountPubkey == null ||
         _activeAccountPubkey!.toLowerCase() != accountPubkey.toLowerCase()) {
-      return false;
+      return null;
     }
     final normalized = pubkey.toLowerCase();
     for (var i = 0; i < _viewerHideBuckets.length; i++) {
@@ -2447,6 +2448,10 @@ class ContentBlocklistRepository {
           bucket.any((entry) => entry.toLowerCase() == normalized)) {
         return true;
       }
+    }
+    if (_dmHideWrites.containsKey(accountPubkey) ||
+        _dmHideWrites.containsKey(_activeAccountPubkey)) {
+      return null;
     }
     return false;
   }

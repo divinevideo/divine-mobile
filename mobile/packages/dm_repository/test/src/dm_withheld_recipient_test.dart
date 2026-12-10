@@ -615,12 +615,48 @@ void main() {
           ),
         );
 
+        // Mirrors ConversationBloc._onMessageDeleted, which calls
+        // cancelOutgoingBatch before deleteMessageForEveryone.
+        expect(
+          await repository.cancelOutgoingBatch(rumorId: _rumorId),
+          0,
+          reason:
+              'settled withheld record stays for deleteMessageForEveryone '
+              'so kind-5 deletion routes only to the sender',
+        );
         await repository.deleteMessageForEveryone(_rumorId);
         await pumpEventQueue();
 
         expect(await outgoingDao.getById(_rumorId), isNull);
         verify(() => recipientPublish(to: _owner)).called(1);
         verifyNever(() => recipientPublish(to: _peer));
+      },
+    );
+
+    test(
+      'defers recovery without sending or withholding when DM hide state is '
+      'not ready yet',
+      () async {
+        final pendingRepo = DmRepository(
+          nostrClient: nostrClient,
+          messageService: messageService,
+          directMessagesDao: DirectMessagesDao(db),
+          conversationsDao: ConversationsDao(db),
+          outgoingDmsDao: outgoingDao,
+          userPubkey: _owner,
+          signer: LocalNostrSigner(_privateKey),
+          isDmRecipientHidden: (_, _) => null,
+        );
+        await outgoingDao.enqueue(_directSend());
+
+        final result = await pendingRepo.recoverFullSend(rumorId: _rumorId);
+
+        expect(result.success, isFalse);
+        expect(result.reachedNoRelay, isTrue);
+        verifyNever(recipientPublish);
+        final row = await rowOf();
+        expect(row.recipientWrapStatus, OutgoingWrapStatus.failed);
+        expect(row.retryCount, 0);
       },
     );
   });

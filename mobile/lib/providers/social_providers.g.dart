@@ -157,7 +157,7 @@ final class OutgoingDmRetryServiceProvider
 }
 
 String _$outgoingDmRetryServiceHash() =>
-    r'f207d64b424afeb715ca1e6ea933a6fc7b544775';
+    r'eb99b1638edd02d8355f75f74e1257b9dd520fdc';
 
 /// Auto-sweep service that re-drives undelivered DM reactions and removals
 /// via [DmReactionsRepository.retry] and [DmReactionsRepository.retryDeletion]
@@ -249,7 +249,7 @@ final class DmReactionRetryServiceProvider
 }
 
 String _$dmReactionRetryServiceHash() =>
-    r'def135c02bb7b958a9254ce3f16a7c8472c3c66e';
+    r'd65f535fbdcf8ccf4502f051719dbac188694f3f';
 
 /// Auto-sweep service for the durable `pending_view_events` queue.
 

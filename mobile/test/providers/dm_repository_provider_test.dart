@@ -1183,8 +1183,10 @@ void main() {
       );
       expect(
         repository.isDmRecipientHidden!(_ordinaryPeerPubkey, contact),
-        isFalse,
-        reason: 'another account must not inherit the active account hides',
+        isNull,
+        reason:
+            'another account must defer until blocklist adopts its identity '
+            '(neither inheriting active hides nor failing open)',
       );
     });
 

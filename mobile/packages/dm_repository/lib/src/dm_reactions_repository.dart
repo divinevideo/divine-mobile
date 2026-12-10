@@ -216,10 +216,12 @@ class DmReactionsRepository {
        _conversationsDao = conversationsDao,
        _directMessagesDao = directMessagesDao;
 
-  /// Whether the sender hid a recipient from DMs, by a block or a mute. An
-  /// own reaction to such a 1:1 peer is stopped rather than sent; a removal
-  /// still goes, and group reactions never consult it (#8353, #10150).
-  final bool Function(String owner, String recipient)? isDmRecipientHidden;
+  /// Whether the sender hid a recipient from DMs, by a block or a mute, or
+  /// `null` when that account's DM hide state is not ready yet. An own
+  /// reaction to a hidden 1:1 peer is stopped rather than sent; while `null`,
+  /// it defers without sending or stopping. A removal still goes, and group
+  /// reactions never consult it (#8353, #10150).
+  final bool? Function(String owner, String recipient)? isDmRecipientHidden;
 
   final DmReactionsDao _reactionsDao;
   NIP17MessageService? _messageService;
@@ -626,19 +628,33 @@ class DmReactionsRepository {
   }
 
   /// Whether [recipients] is the one peer of the 1:1 [conversationId] and
-  /// the sender hid them from DMs (#8353).
-  bool _isHiddenDirectPeer(
+  /// the sender hid them from DMs (#8353), or `null` when the account's DM
+  /// hide state is not ready yet.
+  bool? _directPeerHiddenState(
     String conversationId,
     List<String> recipients, {
     required String ownerPubkey,
   }) {
     if (recipients.length != 1) return false;
     final peer = recipients.single;
-    return peer != ownerPubkey &&
-        conversationId ==
-            DmRepository.computeConversationId([ownerPubkey, peer]..sort()) &&
-        (isDmRecipientHidden?.call(ownerPubkey, peer) ?? false);
+    if (peer == ownerPubkey ||
+        conversationId !=
+            DmRepository.computeConversationId([ownerPubkey, peer]..sort())) {
+      return false;
+    }
+    final check = isDmRecipientHidden;
+    if (check == null) return false;
+    return check(ownerPubkey, peer);
   }
+
+  DmReactionPublishResult _deferForPendingHideState(String rumorId) =>
+      DmReactionPublishResult(
+        success: false,
+        rumorId: rumorId,
+        errorMessage: 'DM hide state not ready for account',
+        optimisticInsertSucceeded: true,
+        reachedNoRelay: true,
+      );
 
   /// Refusal checked inside [NIP17MessageService.sendRumor] after wrap build
   /// and before the first relay publish for 1:1 reactions (#8353).
@@ -656,12 +672,20 @@ class DmReactionsRepository {
       return null;
     }
     return () async {
-      if (_isHiddenDirectPeer(
+      final hiddenState = _directPeerHiddenState(
         conversationId,
         recipients,
         ownerPubkey: ownerPubkey,
-      )) {
+      );
+      if (hiddenState == true) {
         return const NIP17SendResult.blocked('Recipient is hidden from DMs');
+      }
+      if (hiddenState == null) {
+        return const NIP17SendResult.failure(
+          'DM hide state not ready for account',
+          retryablePending: true,
+          reachedNoRelay: true,
+        );
       }
       final current = await _reactionsDao.getById(
         id: rumorId,
@@ -772,28 +796,36 @@ class DmReactionsRepository {
     );
 
     // A superseded reaction's removal above still goes out (#7047).
-    if (_isHiddenDirectPeer(
+    final initialHiddenState = _directPeerHiddenState(
       conversationId,
       recipients,
       ownerPubkey: ownerPubkey,
-    )) {
+    );
+    if (initialHiddenState == true) {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
+    if (initialHiddenState == null) {
+      return _deferForPendingHideState(rumorId);
     }
     final inboxByRecipient = await inboxes;
     // Re-checked after awaiting inboxes so a block (or block-then-unblock that
     // already stopped the row) landing during the lookup still stops this
     // reaction (#8353).
-    if (_isHiddenDirectPeer(
-          conversationId,
-          recipients,
-          ownerPubkey: ownerPubkey,
-        ) ||
+    final postInboxHiddenState = _directPeerHiddenState(
+      conversationId,
+      recipients,
+      ownerPubkey: ownerPubkey,
+    );
+    if (postInboxHiddenState == true ||
         (await _reactionsDao.getById(
               id: rumorId,
               ownerPubkey: ownerPubkey,
             ))?.publishStatus ==
             'blocked') {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
+    if (postInboxHiddenState == null) {
+      return _deferForPendingHideState(rumorId);
     }
     try {
       final fanOut = await _fanOutRumor(
@@ -982,12 +1014,16 @@ class DmReactionsRepository {
       row,
       targetMessageAuthor: targetMessageAuthor,
     );
-    if (_isHiddenDirectPeer(
+    final initialHiddenState = _directPeerHiddenState(
       row.conversationId,
       recipients,
       ownerPubkey: ownerPubkey,
-    )) {
+    );
+    if (initialHiddenState == true) {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
+    if (initialHiddenState == null) {
+      return _deferForPendingHideState(rumorId);
     }
 
     // Persist `pending` so the chip surfaces in-flight state across
@@ -1006,17 +1042,22 @@ class DmReactionsRepository {
     // Re-checked after inbox resolution so a block (or block-then-unblock that
     // already stopped the row) landing during the lookup still stops this
     // retry (#8353).
-    if (_isHiddenDirectPeer(
-          row.conversationId,
-          recipients,
-          ownerPubkey: ownerPubkey,
-        ) ||
+    final postInboxHiddenState = _directPeerHiddenState(
+      row.conversationId,
+      recipients,
+      ownerPubkey: ownerPubkey,
+    );
+    if (postInboxHiddenState == true ||
         (await _reactionsDao.getById(
               id: rumorId,
               ownerPubkey: ownerPubkey,
             ))?.publishStatus ==
             'blocked') {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
+    if (postInboxHiddenState == null) {
+      await _restoreStatusBeforeRetry(row, ownerPubkey: ownerPubkey);
+      return _deferForPendingHideState(rumorId);
     }
 
     try {
