@@ -31,6 +31,7 @@ typedef BadgeHiddenPubkeyReader = bool Function(String pubkey);
 const int _claimantCandidateEventLimit = 1000;
 const int _claimantProfileAuthorChunkSize = 100;
 const int _profileBadgeEventsPerAuthorLimit = 10;
+const int _detailRecipientCheckLimit = 50;
 
 final _badgeSignaturePattern = RegExp(r'^[0-9a-fA-F]{128}$');
 
@@ -1956,7 +1957,7 @@ class BadgeRepository {
     }
 
     final checked = <String>{
-      ...awardByRecipient.keys.take(50),
+      ...awardByRecipient.keys.take(_detailRecipientCheckLimit),
       if (viewerPubkey != null && awardByRecipient.containsKey(viewerPubkey))
         viewerPubkey,
     };
