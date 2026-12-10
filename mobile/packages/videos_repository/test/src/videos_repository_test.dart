@@ -17696,6 +17696,49 @@ void main() {
           },
         );
 
+        test(
+          'reads on past an all-blocked page from a relay with search',
+          () async {
+            final blockedEvent = _createVideoEvent(
+              id: 'blocked-event',
+              pubkey: 'blocked-pubkey',
+              videoUrl: 'https://example.com/blocked.mp4',
+              createdAt: 1700000500,
+            );
+            final otherEvent = _createVideoEvent(
+              id: 'other-event',
+              pubkey: 'other-pubkey',
+              videoUrl: 'https://example.com/other.mp4',
+              createdAt: 1700000400,
+            );
+            when(
+              () => mockNostrClient.queryEvents(
+                any(),
+                useCache: any(named: 'useCache'),
+              ),
+            ).thenAnswer((invocation) async {
+              final filter =
+                  (invocation.positionalArguments[0] as List<Filter>).single;
+              // Only the NIP-50 sorted query answers.
+              if (filter.search == null) return [];
+              return filter.until == null ? [blockedEvent] : [otherEvent];
+            });
+            final repo = VideosRepository(
+              nostrClient: mockNostrClient,
+              blockFilter: {'blocked-pubkey'}.contains,
+              seenVideoLookup: noneSeen,
+            );
+
+            final page = await repo.getRecommendedVideos(
+              userPubkey: 'user-pubkey',
+              limit: 10,
+            );
+
+            expect(page.videos.map((v) => v.id), equals(['other-event']));
+            expect(page.hasMore, isTrue);
+          },
+        );
+
         test('serves its first page from the session cache', () async {
           when(
             () => mockFunnelcakeClient.getWatchingVideos(
