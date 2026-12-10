@@ -17653,6 +17653,60 @@ void main() {
           expect(befores.last, equals(1700000500));
         });
 
+        test('reads on past an all-blocked later page from the oldest of '
+            'several videos', () async {
+          final firstVideo = _createVideoStats(
+            id: 'first-video',
+            pubkey: 'first-pubkey',
+            dTag: 'first-dtag',
+            videoUrl: 'https://example.com/first.mp4',
+            createdAt: 1700000600,
+          );
+          final olderBlocked = _createVideoStats(
+            id: 'older-blocked',
+            pubkey: 'blocked-pubkey',
+            dTag: 'older-blocked-dtag',
+            videoUrl: 'https://example.com/older-blocked.mp4',
+            createdAt: 1700000450,
+          );
+          final befores = <int?>[];
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer((invocation) async {
+            final before = invocation.namedArguments[#before] as int?;
+            befores.add(before);
+            if (before == null) return [firstVideo];
+            // Newest first, and the before bound is exclusive.
+            if (before > 1700000500) return [blockedVideo, olderBlocked];
+            if (before > 1700000450) return [olderBlocked];
+            return [otherVideo];
+          });
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            blockFilter: {'blocked-pubkey'}.contains,
+            seenVideoLookup: noneSeen,
+          );
+
+          final first = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          final next = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+            cursor: first.paginationCursor,
+          );
+
+          expect(next.videos.map((v) => v.id), equals(['other-video']));
+          // The emptied page moves on from its oldest video, not its newest.
+          expect(befores.last, equals(1700000450));
+          expect(befores, isNot(contains(1700000500)));
+        });
+
         test(
           'reads on past an all-blocked page from a relay without search',
           () async {
@@ -17764,6 +17818,48 @@ void main() {
           verify(
             () => mockFunnelcakeClient.getWatchingVideos(limit: 10),
           ).called(1);
+        });
+
+        test('keeps only its first page in the session cache', () async {
+          final firstVideo = _createVideoStats(
+            id: 'first-video',
+            pubkey: 'first-pubkey',
+            dTag: 'first-dtag',
+            videoUrl: 'https://example.com/first.mp4',
+            createdAt: 1700000600,
+          );
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer(
+            (invocation) async => invocation.namedArguments[#before] == null
+                ? [firstVideo]
+                : [otherVideo],
+          );
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            seenVideoLookup: noneSeen,
+          );
+
+          final first = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+            cursor: first.paginationCursor,
+          );
+          final again = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+
+          expect(again.videos.map((v) => v.id), equals(['first-video']));
         });
       });
 
