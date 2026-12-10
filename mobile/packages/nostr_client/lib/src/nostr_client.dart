@@ -495,13 +495,15 @@ class NostrClient {
     required String dTag,
   }) => '$kind:${pubkey.toLowerCase()}:$dTag';
 
-  /// Whether the auto-cache must skip [event] because a Kind 5 already
-  /// removed it.
+  /// Whether the auto-cache must skip [event]: an ephemeral gift wrap, or an
+  /// event a Kind 5 already removed.
   ///
-  /// Without this the subscription callback re-inserts a deleted event the
-  /// moment any relay redelivers it, undoing the purge and re-serving the
-  /// clip from the local store on the next launch.
+  /// A kind-21059 wrap carries a typing signal that must never be stored.
+  /// Without the tombstone check the subscription callback re-inserts a
+  /// deleted event the moment any relay redelivers it, undoing the purge and
+  /// re-serving the clip from the local store on the next launch.
   bool _shouldSkipAutoCache(Event event) {
+    if (event.kind == EventKind.ephemeralGiftWrap) return true;
     // The key carries the deletion author, so this only matches when the
     // event's own pubkey signed the deletion that named it.
     if (_tombstonedEventKeys.contains(
