@@ -31,6 +31,7 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:nostr_sdk/utils/string_util.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/nip71_migration.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/author_video_buckets.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
@@ -579,13 +580,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // Collect all content warning label values from the event
     final labels = <String>[];
 
-    // Check content-warning tags (NIP-36)
+    // Check content-warning tags (NIP-36); a reason-less one is catch-all.
     for (final tag in event.tags) {
-      if (tag.isNotEmpty && tag[0] == 'content-warning' && tag.length >= 2) {
-        final value = tag[1];
-        if (value.isNotEmpty && !labels.contains(value)) {
-          labels.add(value);
-        }
+      if (tag.isNotEmpty && tag[0] == 'content-warning') {
+        final reason = tag.length >= 2 ? tag[1] : '';
+        final value = reason.trim().isEmpty ? ContentLabel.other.value : reason;
+        if (!labels.contains(value)) labels.add(value);
       }
     }
 

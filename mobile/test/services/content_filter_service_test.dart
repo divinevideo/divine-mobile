@@ -251,6 +251,18 @@ void main() {
         }
       });
 
+      test(
+        'Sensitive Content defaults to warn before age verification',
+        () async {
+          await service.initialize();
+
+          expect(
+            service.getPreference(ContentLabel.other),
+            equals(ContentFilterPreference.warn),
+          );
+        },
+      );
+
       test('adult categories default to hide even when age verified', () async {
         await service.initialize();
         await ageService.initialize();

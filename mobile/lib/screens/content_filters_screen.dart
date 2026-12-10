@@ -74,6 +74,7 @@ class ContentFiltersView extends StatelessWidget {
     ContentLabel.gambling,
     ContentLabel.spoiler,
     ContentLabel.misleading,
+    ContentLabel.other,
   ];
 
   @override

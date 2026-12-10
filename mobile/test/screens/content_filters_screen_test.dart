@@ -231,6 +231,37 @@ void main() {
       ).called(1);
     });
 
+    testWidgets('lets anyone choose the Sensitive Content preference', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      final row = find.byKey(const ValueKey('content-filter-content-warning'));
+      await scrollUntilTappable(tester, row, 80);
+      expect(
+        find.descendant(
+          of: row,
+          matching: find.text(l10nOf(tester).contentLabelSensitiveContent),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(
+          of: row,
+          matching: find.text(l10nOf(tester).contentFiltersFilterOut),
+        ),
+      );
+      await tester.pump();
+
+      verify(
+        () => filterService.setPreference(
+          ContentLabel.other,
+          ContentFilterPreference.hide,
+        ),
+      ).called(1);
+    });
+
     testWidgets('announces each filter segment as a selectable button', (
       tester,
     ) async {
