@@ -6035,6 +6035,31 @@ void main() {
         );
       });
 
+      test('the badge page shows it accepted right after accepting', () async {
+        _stubQueries(nostrClient, {
+          'awardsFor:$coordinate': [award],
+          'profileCurrent:${_pubkey(1)}': [
+            _signed(
+              _profileBadgesEvent(
+                id: _eventId(71),
+                pubkey: _pubkey(1),
+                tags: const [],
+                createdAt: 500,
+              ),
+            ),
+          ],
+        });
+
+        await repository.acceptAward(
+          BadgeAwardViewData(award: Nip58BadgeParser.parseAward(award)!),
+        );
+        final detail = await repository.loadViewerDetail(
+          BadgeCoordinate(pubkey: _pubkey(2), identifier: 'daily-diviner'),
+        );
+
+        expect(detail.viewerAward?.isAccepted, isTrue);
+      });
+
       test('a genuinely newer list from another device still wins', () async {
         _stubQueries(nostrClient, {
           'awarded': [award],
