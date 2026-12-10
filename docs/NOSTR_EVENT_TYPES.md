@@ -359,9 +359,9 @@ their own part of one split-screen video
   content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
   `21059` ephemeral gift wrap. Relays do not store ephemeral kinds, so a signal
   reaches only clients subscribed when it is sent
-- Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter,
-  `since` five minutes back) on the default relay pool plus the account's own
-  inbox relays when it advertises them, and only while an accepted one-to-one
+- Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter
+  and no `since`) on the default relay pool plus the account's own inbox
+  relays when it advertises them, and only while an accepted one-to-one
   chat is open: exactly one peer, not a note to self, the account has sent in
   the chat or follows the peer, the peer is not blocked or muted (an unknown
   block list counts as blocked), the peer is not a moderation or official
@@ -372,6 +372,10 @@ their own part of one split-screen video
   open under sheets and dialogs opened from the chat
 - The subscription's id and filter name only the account, never the peer. Open
   chats share one subscription that closes with the last of them
+- The filter has no `since` because relays apply it to the wrap's
+  `created_at`, which NIP-59 lets a sender backdate (Divine's own wraps are
+  dated up to two days back), so a `since` would drop such a sender's signals.
+  Freshness is checked on the rumor's `created_at` instead
 - Each open chat limits how many wraps it opens and skips a wrap it has
   already opened, also after the chat is reopened
 - A signal is accepted only if all of these hold:

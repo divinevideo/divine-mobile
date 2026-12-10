@@ -152,10 +152,12 @@ class DmTypingReceiver {
         .asyncExpand(
           (relays) => _nostrClient.subscribe(
             [
+              // No `since`: relays apply it to the wrap's created_at, which
+              // NIP-59 lets a sender backdate. The rumor's own created_at is
+              // checked once the wrap is open.
               nostr_filter.Filter(
                 kinds: const [EventKind.ephemeralGiftWrap],
                 p: [window.ownerHex],
-                since: _nowSeconds() - dmTypingMaxAge.inSeconds,
               ),
             ],
             subscriptionId: dmTypingSubscriptionId(window.ownerHex),

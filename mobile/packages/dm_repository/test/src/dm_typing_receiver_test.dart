@@ -131,9 +131,11 @@ DmWrapAudience _audience({
 
 /// A real NIP-59 wrap to [recipient], the owner unless given. [rumorAuthor]
 /// claims a rumor author other than the seal signer; [wrapKind] overrides the
-/// ephemeral kind.
+/// ephemeral kind. [wrappedAt] dates the seal and the wrap, which NIP-59 lets
+/// a sender backdate; it defaults to the rumor's [createdAt].
 Future<Event> _wrap({
   required int createdAt,
+  int? wrappedAt,
   String sealSecret = '',
   String? rumorAuthor,
   int rumorKind = dmTypingRumorKind,
@@ -162,7 +164,7 @@ Future<Event> _wrap({
       jsonEncode(rumor.toJson()..remove('sig')),
       NIP44V2.shareSecret(secret, to),
     ),
-    createdAt: createdAt,
+    createdAt: wrappedAt ?? createdAt,
   )..sign(secret);
   final ephemeral = generatePrivateKey();
   return Event(
@@ -175,7 +177,7 @@ Future<Event> _wrap({
       jsonEncode(seal.toJson()),
       NIP44V2.shareSecret(ephemeral, to),
     ),
-    createdAt: createdAt,
+    createdAt: wrappedAt ?? createdAt,
   )..sign(ephemeral);
 }
 
@@ -369,9 +371,26 @@ void main() {
           final req = typingReqs.single;
           expect(req.filter.kinds, equals([EventKind.ephemeralGiftWrap]));
           expect(req.filter.p, equals([_owner]));
-          expect(req.filter.since, closeTo(_now() - 300, 5));
           expect(req.subscriptionId, dmTypingSubscriptionId(_owner));
           expect(verifier.verified, equals(2));
+        });
+
+        // A relay applies `since` to the wrap's own created_at, which NIP-59
+        // lets a sender backdate, so a filter would drop that sender's
+        // signals. Freshness is the rumor's created_at alone.
+        test('asks for wraps without a since, and accepts a fresh signal in a '
+            'wrap and seal dated two days back', () async {
+          final received = listen(repository());
+          await waitFor(() => typingReqs.isNotEmpty);
+          expect(typingReqs.single.filter.since, isNull);
+
+          final at = _now() - 5;
+          typingReqs.last.controller.add(
+            await _wrap(createdAt: at, wrappedAt: at - 2 * 86400),
+          );
+          await waitFor(() => received.contains(at));
+
+          expect(received, equals([at]));
         });
 
         test('opens for an unfollowed peer the owner has sent to', () async {
@@ -621,6 +640,12 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
 
         test('a signal older than five minutes', () {
           return expectRejected((now) => _wrap(createdAt: now - 400));
+        });
+
+        test('a rumor dated two days back in a fresh wrap', () {
+          return expectRejected(
+            (now) => _wrap(createdAt: now - 2 * 86400, wrappedAt: now),
+          );
         });
 
         test('a signal more than a minute in the future', () {
