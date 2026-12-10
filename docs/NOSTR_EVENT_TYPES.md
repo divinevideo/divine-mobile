@@ -331,7 +331,7 @@ their own part of one split-screen video
 **Implementation:**
 - Two parts: a marker on messages the account sends, and a short-lived signal
   sent while someone types. Both are off unless the user turns on Settings →
-  Privacy → Typing indicators, which is off by default. Divine receives typing
+  Privacy & safety → Messages → Typing indicators, which is off by default. Divine receives typing
   signals; it does not send them yet (#11819)
 - The marker is the rumor tag `["signals", "typing"]`: tag name `signals`, one
   string per signal. It sits inside the encrypted rumor of a kind 14 or kind 15
@@ -360,12 +360,17 @@ their own part of one split-screen video
   `21059` ephemeral gift wrap. Relays do not store ephemeral kinds, so a signal
   reaches only clients subscribed when it is sent
 - Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter,
-  `since` five minutes back) on the account's inbox relays, and only while an
-  accepted one-to-one chat is open: exactly one peer, not a note to self, the
-  account has sent in the chat or follows the peer, the peer is not blocked or
-  muted (an unknown block list counts as blocked), the peer is not a moderation
-  or official account, the account is not a protected minor, and typing is on.
-  The subscription closes when any of these stops holding or the chat closes
+  `since` five minutes back) on the account's inbox relays, or the default
+  relays when the account advertises none, as for the live DM read, and only
+  while an accepted one-to-one chat is open: exactly one peer, not a note to
+  self, the account has sent in the chat or follows the peer, the peer is not
+  blocked or muted (an unknown block list counts as blocked), the peer is not a
+  moderation or official account, the account is not a protected minor, and
+  typing is on. The subscription closes when any of these stops holding or the
+  chat closes
+- The subscription id is derived from the account alone, never the peer, because
+  relays see subscription ids and a peer in it would tell them which chat is
+  open. Open chats share one subscription that closes with the last of them
 - A signal is accepted only if all of these hold:
   - the wrap is kind 21059 and its signature verifies
   - the seal is kind 13 and its signature verifies, and the seal's pubkey

@@ -85,9 +85,6 @@ Two more paths build a rumor and are not retries of a stored one:
   halves: the same key and timestamp give the same rumor id, a different key
   gives a different one. It is retry-stable by construction rather than by
   replaying a stored row.
-- The `["signals", "typing"]` marker (#11817) is part of the rumor, so it is
-  decided once when the rumor is built and a retry or replay keeps the stored
-  rumor, with or without it, even if the preference changed since.
 - `sendFileMessage` (video DMs) has no queue row. A new send encrypts the file
   under a fresh key and nonce (`dm_video_encryption.dart`), producing a new
   rumor. After the upload finishes, `VideoDmOutbox` keeps the upload and the
@@ -96,6 +93,10 @@ Two more paths build a rumor and are not retries of a stored one:
   ticket tag even if ticket or consent state changed. If the first attempt
   could not build a rumor, for example because the recipient's inbox could
   not be read, the retry builds the first rumor.
+
+The `["signals", "typing"]` marker (#11817) is part of the rumor, so it is
+decided once when the rumor is built. A retry or replay keeps the stored
+rumor, with or without the marker, even if the preference changed since.
 
 One hop sits outside this repository. For a Keycast identity the rumor is
 wrapped by the `nip17_wrap_batch` RPC, which takes the client's whole rumor,
