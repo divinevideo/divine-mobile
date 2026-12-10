@@ -1004,6 +1004,33 @@ void main() {
 
         expect(dao.rows[owner], {first: null, second: 100});
       });
+
+      test(
+        'keeps durable followers visible instead of shrinking to the early '
+        'REST list',
+        () async {
+          dao.rows[owner] = {first: null, second: 100};
+
+          final results = <CacheResult<FollowersSnapshot>>[];
+          final done = repository
+              .watchMyFollowersCached()
+              .listen(results.add)
+              .asFuture<void>();
+          await pumpEventQueue();
+
+          expect(results, hasLength(1));
+          expect(results.single.isLive, isFalse);
+          expect(results.single.data.pubkeys, [second, first]);
+
+          indexersAnswer.complete();
+          await done;
+
+          expect(results, hasLength(2));
+          expect(results.last.isLive, isTrue);
+          expect(results.last.data.pubkeys, [second, first]);
+          expect(results.last.data.count, 2);
+        },
+      );
     });
 
     group('watchMyFollowersCached mid-fetch boundary', () {

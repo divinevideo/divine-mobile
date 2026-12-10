@@ -123,7 +123,9 @@ class OthersFollowingBloc
           );
         },
       );
-      emit(state.copyWith(isRefreshing: false));
+      if (!emit.isDone && state.isRefreshing) {
+        emit(state.copyWith(isRefreshing: false));
+      }
     } catch (e, stackTrace) {
       Log.error(
         'Unexpected error loading following list for ${pubkeyForLogs(event.targetPubkey)}: $e',

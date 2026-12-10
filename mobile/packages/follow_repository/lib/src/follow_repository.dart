@@ -1066,6 +1066,26 @@ class FollowRepository {
     return _fetchFollowers(pubkey);
   }
 
+  /// Marks early REST-only snapshots emitted before the relay sources finish
+  /// so [CacheSync] does not cache them as fresh and warm caches do not shrink
+  /// to a REST-only subset.
+  static final Expando<bool> _partialFollowerSnapshots = Expando<bool>(
+    'partial follower snapshot',
+  );
+
+  static bool _isPartialFollowerSnapshot(FollowersSnapshot snapshot) =>
+      _partialFollowerSnapshots[snapshot] ?? false;
+
+  static FollowersSnapshot _markPartialFollowerSnapshot(
+    FollowersSnapshot snapshot,
+  ) {
+    _partialFollowerSnapshots[snapshot] = true;
+    return snapshot;
+  }
+
+  static String _followersSnapshotToJson(FollowersSnapshot snapshot) =>
+      _isPartialFollowerSnapshot(snapshot) ? '' : snapshot.toJson();
+
   /// Fetches another user's followers and their authoritative count.
   ///
   /// Emits the REST followers first while the relay sources are still
@@ -1079,10 +1099,12 @@ class FollowRepository {
         final followers = await _fetchOrderedFollowers(
           pubkey,
           onPartial: (partial) async => emit(
-            _followersSnapshot(
-              partial.pubkeys,
-              partial.datedCount,
-              await countFuture,
+            _markPartialFollowerSnapshot(
+              _followersSnapshot(
+                partial.pubkeys,
+                partial.datedCount,
+                await countFuture,
+              ),
             ),
           ),
         );
@@ -1190,10 +1212,12 @@ class FollowRepository {
     final countFuture = getMyFollowerCount();
     final followers = await _fetchMyFollowers(
       onPartial: (partial) async => emit(
-        _followersSnapshot(
-          partial.pubkeys,
-          partial.datedCount,
-          await countFuture,
+        _markPartialFollowerSnapshot(
+          _followersSnapshot(
+            partial.pubkeys,
+            partial.datedCount,
+            await countFuture,
+          ),
         ),
       ),
     );
@@ -1305,6 +1329,7 @@ class FollowRepository {
     final owner = await _nostrClient.resolvePublicKey();
     if (owner == null) throw const _OwnerUnavailableException();
     var deliveredDurable = false;
+    var hasCachedFollowers = false;
     final dao = _myFollowersDao;
     if (dao != null) {
       try {
@@ -1320,6 +1345,7 @@ class FollowRepository {
               persisted?.followers ??
               0;
           deliveredDurable = true;
+          hasCachedFollowers = _cachedMyFollowersPubkeys.isNotEmpty;
           yield CacheResult.cached(
             FollowersSnapshot(
               pubkeys: List.unmodifiable(_cachedMyFollowersPubkeys),
@@ -1341,14 +1367,22 @@ class FollowRepository {
     // body only at a yield, so an `await for` would keep waiting on the fetch
     // and fail the listener's cancel future with the fetch's late error.
     yield* CacheSync.watchStream<FollowersSnapshot>(
-          key: _myFollowersCacheKey(owner),
-          source: watchMyFollowersSnapshots,
-          fromJson: FollowersSnapshot.fromJson,
-          toJson: (s) => s.toJson(),
-          ttl: _profileListCacheTtl,
-        )
-        .takeWhile((_) => !_isDisposed && owner == _nostrClient.publicKey)
-        .where((result) => result.isLive || !deliveredDurable);
+      key: _myFollowersCacheKey(owner),
+      source: watchMyFollowersSnapshots,
+      fromJson: FollowersSnapshot.fromJson,
+      toJson: _followersSnapshotToJson,
+      ttl: _profileListCacheTtl,
+    ).takeWhile((_) => !_isDisposed && owner == _nostrClient.publicKey).where((
+      result,
+    ) {
+      if (!result.isLive) {
+        if (deliveredDurable) return false;
+        hasCachedFollowers =
+            hasCachedFollowers || result.data.pubkeys.isNotEmpty;
+        return true;
+      }
+      return !hasCachedFollowers || !_isPartialFollowerSnapshot(result.data);
+    });
   }
 
   /// Cache-backed refresh of the current user's repository-owned follows.
@@ -1422,23 +1456,33 @@ class FollowRepository {
 
   /// Cache-backed stream of another user's followers.
   ///
-  /// Serves [watchFollowersSnapshots] under [CacheSync.watchStream]: each
-  /// network result, the early one included, is cached and live.
+  /// Serves [watchFollowersSnapshots] under [CacheSync.watchStream]. Only the
+  /// merged snapshot is cached so leaving early does not persist a REST-only
+  /// list as fresh, and an early REST-only emission is skipped when a
+  /// non-empty cached list is already on screen.
   /// When [forceRefresh] is true, bypasses the cache and fetches live.
   Stream<CacheResult<FollowersSnapshot>> watchOthersFollowersCached(
     String pubkey, {
     bool forceRefresh = false,
   }) {
+    var hasCachedFollowers = false;
     return CacheSync.watchStream<FollowersSnapshot>(
       key: _othersFollowersCacheKey(pubkey),
       source: () => watchFollowersSnapshots(pubkey),
       fromJson: FollowersSnapshot.fromJson,
-      toJson: (s) => s.toJson(),
+      toJson: _followersSnapshotToJson,
       ttl: _profileListCacheTtl,
       policy: forceRefresh
           ? CacheFetchPolicy.networkOnly
           : CacheFetchPolicy.cacheFirst,
-    );
+    ).where((result) {
+      if (!result.isLive) {
+        hasCachedFollowers =
+            hasCachedFollowers || result.data.pubkeys.isNotEmpty;
+        return true;
+      }
+      return !hasCachedFollowers || !_isPartialFollowerSnapshot(result.data);
+    });
   }
 
   /// Cache-backed stream of another user's following list.
@@ -2666,6 +2710,7 @@ class FollowRepository {
     final completer = Completer<List<_FollowerRef>>();
     final followers = <_FollowerRef>[];
     var failed = false;
+    var closedByRelay = false;
     final subscriptionId = StringUtil.rndSecureNameStr(16);
 
     relay.onMessage = (relay, jsonMsg) async {
@@ -2694,6 +2739,7 @@ class FollowRepository {
         // What arrived cannot prove anyone absent.
         if (!completer.isCompleted) {
           failed = true;
+          closedByRelay = true;
           completer.complete(List<_FollowerRef>.of(followers));
         }
       }
@@ -2729,20 +2775,25 @@ class FollowRepository {
       // Connection starts NIP-11 asynchronously. EOSE can beat it, so wait
       // within this operation's existing budget before trusting an uncapped
       // read. Missing information cannot authorize pruning cached followers.
-      final relayInfo =
-          relay.info ??
-          await _awaitIndexerOperation<RelayInfo?>(
-            relay.getRelayInfo(indexerUrl).then((_) => relay.info),
-            deadline,
-            onTimeout: () => null,
-          );
+      // When the request already failed (timeout or CLOSED), anySourceFailed
+      // is already true, so skip NIP-11 rather than waiting out the deadline.
+      final relayInfo = failed
+          ? null
+          : relay.info ??
+                await _awaitIndexerOperation<RelayInfo?>(
+                  relay.getRelayInfo(indexerUrl).then((_) => relay.info),
+                  deadline,
+                  onTimeout: () => null,
+                );
       final advertisedLimit = relayInfo?.maxLimit;
 
-      await _awaitIndexerOperation<bool>(
-        relay.send(<dynamic>['CLOSE', subscriptionId]),
-        deadline,
-        onTimeout: () => false,
-      );
+      if (!closedByRelay) {
+        await _awaitIndexerOperation<bool>(
+          relay.send(<dynamic>['CLOSE', subscriptionId]),
+          deadline,
+          onTimeout: () => false,
+        );
+      }
       return (
         refs: result,
         // Match the SDK's size-cap rule: EOSE at either the requested bound

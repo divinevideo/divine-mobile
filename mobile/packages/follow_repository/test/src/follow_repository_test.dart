@@ -165,6 +165,22 @@ class _SlowRelay extends _FakeRelay {
   }
 }
 
+/// An indexer with no preloaded NIP-11 info whose [getRelayInfo] hangs forever
+/// so tests can prove it is never awaited after `CLOSED`.
+class _HangingInfoRelay extends _FakeRelay {
+  _HangingInfoRelay(super.url, super.relayStatus) {
+    info = null;
+  }
+
+  bool getRelayInfoCalled = false;
+
+  @override
+  Future<void> getRelayInfo(String url) {
+    getRelayInfoCalled = true;
+    return Completer<void>().future;
+  }
+}
+
 /// Scripts an indexer that honors the limit in the repository's actual REQ.
 class _LimitRespectingFollowerIndexer extends _FakeRelay {
   _LimitRespectingFollowerIndexer(super.url, super.relayStatus);
@@ -7383,7 +7399,128 @@ void main() {
               ]);
             },
           );
+
+          test(
+            'does not cache the early REST list when the listener leaves early',
+            () async {
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final early = await repository
+                  .watchOthersFollowersCached(testTargetPubkey)
+                  .first;
+              expect(early.isLive, isTrue);
+              expect(early.data.pubkeys, [followerPubkey1]);
+
+              // Reopening within the TTL must fetch again rather than serving
+              // the REST-only list from cache as fresh.
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                expect(results, hasLength(1));
+                expect(results.single.isLive, isTrue);
+                expect(results.single.data.pubkeys, [followerPubkey1]);
+                indexersAnswer.complete();
+              });
+
+              expect(results, hasLength(2));
+              expect(results.last.isLive, isTrue);
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
+
+          test(
+            'does not replace a warm cached list with a smaller early REST list',
+            () async {
+              // Seed an expired cache entry with the merged two-follower list.
+              await cacheDao.write(
+                key: '$testTargetPubkey:others_followers',
+                payload: const FollowersSnapshot(
+                  pubkeys: [followerPubkey2, followerPubkey1],
+                  count: 2,
+                  datedCount: 1,
+                ).toJson(),
+                ttl: const Duration(seconds: -1),
+              );
+              when(
+                () => api.getFollowers(
+                  pubkey: testTargetPubkey,
+                  limit: any(named: 'limit'),
+                ),
+              ).thenAnswer(
+                (_) async => const PaginatedPubkeys(pubkeys: [followerPubkey1]),
+              );
+
+              final results = await collect((results) async {
+                await pumpEventQueue();
+                // Only the warm cached list is shown while indexers are
+                // answering; the smaller REST-only subset must not replace it.
+                expect(results, hasLength(1));
+                expect(results.single.isLive, isFalse);
+                expect(results.single.data.pubkeys, [
+                  followerPubkey2,
+                  followerPubkey1,
+                ]);
+                indexersAnswer.complete();
+              });
+
+              expect(results, hasLength(2));
+              expect(results.last.isLive, isTrue);
+              expect(results.last.data.pubkeys, [
+                followerPubkey2,
+                followerPubkey1,
+              ]);
+            },
+          );
         });
+
+        test(
+          'skips NIP-11 and CLOSE when an indexer closes the follower request',
+          () async {
+            late _HangingInfoRelay relay;
+            when(() => mockNostrClient.queryEvents(any())).thenAnswer(
+              (_) async => [],
+            );
+            repository = FollowRepository(
+              nostrClient: mockNostrClient,
+              isCacheInitialized: () => cacheIsInitialized,
+              getCachedEventsByKind: (kind) => getCachedEventsByKind(kind),
+              cacheUserEvent: cachedUserEvents.add,
+              indexerRelayUrls: const [indexerUrl],
+              indexerOperationTimeout: const Duration(seconds: 2),
+              relayFactory: (url, status) {
+                return relay = _HangingInfoRelay(url, status)
+                  ..fakeResponses = const [
+                    [
+                      'EVENT',
+                      'sub1',
+                      {'pubkey': followerPubkey1},
+                    ],
+                    ['CLOSED', 'sub1', 'blocked: limit too high'],
+                  ];
+              },
+            );
+
+            final followers = await repository
+                .getFollowers(testTargetPubkey)
+                .timeout(const Duration(milliseconds: 200));
+
+            expect(followers, [followerPubkey1]);
+            expect(relay.getRelayInfoCalled, isFalse);
+            expect(
+              relay.sentMessages.where((m) => m.first == 'CLOSE'),
+              isEmpty,
+            );
+          },
+        );
 
         test('stops waiting when an indexer closes the request', () async {
           when(() => mockNostrClient.queryEvents(any())).thenAnswer(

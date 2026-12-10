@@ -189,6 +189,7 @@ void main() {
         WidgetTester tester,
         Stream<UserProfile?> profiles, {
         required bool resolving,
+        bool isVanished = false,
         RecentUserProfiles? recent,
       }) async {
         await tester.pumpWidget(
@@ -196,7 +197,9 @@ void main() {
             additionalOverrides: [
               if (recent != null)
                 recentUserProfilesProvider.overrideWithValue(recent),
-              profileVanishedProvider(pubkey).overrideWith((ref) => false),
+              profileVanishedProvider(
+                pubkey,
+              ).overrideWith((ref) => isVanished),
               followRelationshipProvider(
                 pubkey,
               ).overrideWith((ref) => Stream.value(FollowRelationship.none)),
@@ -336,6 +339,38 @@ void main() {
           findsOneWidget,
         );
       });
+
+      testWidgets(
+        'renders a vanished account immediately while profile resolution runs',
+        (tester) async {
+          final profiles = StreamController<UserProfile?>();
+          addTearDown(profiles.close);
+          await pumpWithProfiles(
+            tester,
+            profiles.stream,
+            resolving: true,
+            isVanished: true,
+          );
+          profiles.add(null);
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          expect(find.text(l10n.profileDeletedAccountName), findsOneWidget);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            contains(l10n.profileDeletedAccountName),
+          );
+          expect(
+            tester.getSemantics(find.byType(UserProfileTile)).label,
+            isNot(contains(l10n.commonLoading)),
+          );
+          expect(find.byType(UserIndicatorLine), findsNothing);
+        },
+      );
     });
 
     group('follow button', () {
