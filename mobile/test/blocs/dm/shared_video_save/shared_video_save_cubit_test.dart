@@ -23,6 +23,8 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
 
+bool _nothingHidden(VideoEvent video) => false;
+
 void main() {
   const currentPubkey =
       'aabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccddaabbccdd';
@@ -47,11 +49,15 @@ void main() {
     profileRepository = _MockProfileRepository();
   });
 
-  SharedVideoSaveCubit createCubit({String? currentUser = currentPubkey}) {
+  SharedVideoSaveCubit createCubit({
+    String? currentUser = currentPubkey,
+    bool Function(VideoEvent video) isHidden = _nothingHidden,
+  }) {
     return SharedVideoSaveCubit(
       videosRepository: videosRepository,
       profileRepository: profileRepository,
       currentPubkey: currentUser,
+      isHidden: isHidden,
     );
   }
 
@@ -124,6 +130,30 @@ void main() {
               'alice@example.com',
             ),
       ],
+    );
+
+    blocTest<SharedVideoSaveCubit, SharedVideoSaveState>(
+      'emits unavailable for a video moderation hides',
+      build: () {
+        final video = VideoEventBuilder(
+          id: target.stableId,
+          pubkey: otherPubkey,
+        ).build();
+        when(
+          () => videosRepository.fetchVideoWithStatsForRouteId(
+            target.routeId,
+          ),
+        ).thenAnswer((_) async => video);
+        return createCubit(isHidden: (video) => video.pubkey == otherPubkey);
+      },
+      act: (cubit) => cubit.save(target),
+      expect: () => [
+        const SharedVideoSaveState(status: SharedVideoSaveStatus.resolving),
+        const SharedVideoSaveState(status: SharedVideoSaveStatus.unavailable),
+      ],
+      verify: (_) => verifyNever(
+        () => profileRepository.getCachedProfile(pubkey: any(named: 'pubkey')),
+      ),
     );
 
     blocTest<SharedVideoSaveCubit, SharedVideoSaveState>(
@@ -203,6 +233,7 @@ void main() {
         videosRepository: repository,
         profileRepository: profileRepository,
         currentPubkey: currentPubkey,
+        isHidden: _nothingHidden,
       );
       addTearDown(cubit.close);
 
@@ -254,6 +285,7 @@ void main() {
         videosRepository: repository,
         profileRepository: profileRepository,
         currentPubkey: currentPubkey,
+        isHidden: _nothingHidden,
       );
       addTearDown(cubit.close);
 
