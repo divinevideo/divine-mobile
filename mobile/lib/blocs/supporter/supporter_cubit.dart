@@ -23,6 +23,11 @@ enum _SupporterPurchaseOutcome {
   const _SupporterPurchaseOutcome(this.eventName);
 
   final String eventName;
+
+  static _SupporterPurchaseOutcome fromError(Object error) =>
+      error is PurchaseFailedException && error.responseCode == 'cancelled'
+      ? cancelled
+      : failed;
 }
 
 class SupporterCubit extends Cubit<SupporterState> {
@@ -200,13 +205,7 @@ class SupporterCubit extends Cubit<SupporterState> {
         ),
       );
     } on EntitlementException catch (e) {
-      final isCancelled =
-          e is PurchaseFailedException && e.responseCode == 'cancelled';
-      _finishPurchaseAnalytics(
-        isCancelled
-            ? _SupporterPurchaseOutcome.cancelled
-            : _SupporterPurchaseOutcome.failed,
-      );
+      _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(e));
       _emit(
         state.copyWith(
           awaitingPurchaseConfirmation: false,
@@ -340,13 +339,7 @@ class SupporterCubit extends Cubit<SupporterState> {
 
   void _handleEntitlementError(Object error, StackTrace stackTrace) {
     if (isClosed) return;
-    final isCancelled =
-        error is PurchaseFailedException && error.responseCode == 'cancelled';
-    _finishPurchaseAnalytics(
-      isCancelled
-          ? _SupporterPurchaseOutcome.cancelled
-          : _SupporterPurchaseOutcome.failed,
-    );
+    _finishPurchaseAnalytics(_SupporterPurchaseOutcome.fromError(error));
     if (error is SupporterApiException) {
       _emitApiFailure(error);
     } else if (error is EntitlementException) {
