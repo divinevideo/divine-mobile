@@ -193,7 +193,7 @@ void main() {
       signer: signer,
       messageService: messageService,
       // Wired as dmRepositoryProvider wires it.
-      isDmRecipientHidden: blocklist.shouldFilterFromDms,
+      isDmRecipientHidden: blocklist.isHiddenFromDmsForAccount,
     );
     addTearDown(repository.stopListening);
 
@@ -202,7 +202,7 @@ void main() {
           reactionsDao: db.dmReactionsDao,
           conversationsDao: db.conversationsDao,
           directMessagesDao: db.directMessagesDao,
-          isDmRecipientHidden: blocklist.shouldFilterFromDms,
+          isDmRecipientHidden: blocklist.isHiddenFromDmsForAccount,
         )..setCredentials(
           userPubkey: senderPubkey,
           messageService: messageService,

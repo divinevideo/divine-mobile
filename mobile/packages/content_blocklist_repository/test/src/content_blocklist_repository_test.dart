@@ -2767,6 +2767,37 @@ void main() {
       await muteController.close();
       await blockController.close();
     });
+
+    test(
+      'isHiddenFromDmsForAccount scopes hides to the active account and '
+      'normalizes case',
+      () async {
+        const accountA =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        const accountB =
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        const blockedPeer =
+            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+
+        SharedPreferences.setMockInitialValues({
+          'blocklist_active_pubkey': accountA,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final repo = ContentBlocklistRepository(prefs: prefs);
+        await repo.blockUser(blockedPeer, ourPubkey: accountA);
+
+        expect(repo.isHiddenFromDmsForAccount(accountA, blockedPeer), isTrue);
+        expect(
+          repo.isHiddenFromDmsForAccount(
+            accountA.toUpperCase(),
+            blockedPeer.toUpperCase(),
+          ),
+          isTrue,
+        );
+        expect(repo.isHiddenFromDmsForAccount(accountB, blockedPeer), isFalse);
+        expect(repo.isHiddenFromDmsForAccount('', blockedPeer), isFalse);
+      },
+    );
   });
 
   group('DM conversation hide rules', () {

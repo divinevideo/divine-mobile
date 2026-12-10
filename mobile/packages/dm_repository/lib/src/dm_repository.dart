@@ -1158,7 +1158,7 @@ class DmRepository {
   /// is sent to them, while the sender's own copy still is (#8353). Group
   /// sends never consult it (#10150), and neither do video shares, which
   /// [isShareRecipientHidden] already refuses.
-  final bool Function(String recipient)? isDmRecipientHidden;
+  final bool Function(String owner, String recipient)? isDmRecipientHidden;
 
   NIP17SendResult? _shareRefusal(bool isVideoShare, String recipient) =>
       isVideoShare && (isShareRecipientHidden?.call(recipient) ?? false)
@@ -1168,19 +1168,41 @@ class DmRepository {
         )
       : null;
 
-  NIP17SendResult? Function()? _beforeSharePublish({
+  FutureOr<NIP17SendResult?> Function()? _beforeDirectPublish({
     required bool isVideoShare,
+    required bool isGroupRow,
     required String recipient,
     required String owner,
     required int generation,
     required String rumorId,
   }) {
-    if (!isVideoShare) return null;
-    return () {
+    if (isVideoShare) {
+      return () {
+        if (_ingestSessionEnded(owner, generation)) {
+          return _queuedForDelivery(rumorId);
+        }
+        return _shareRefusal(true, recipient);
+      };
+    }
+    if (isGroupRow || isDmRecipientHidden == null) return null;
+    return () async {
       if (_ingestSessionEnded(owner, generation)) {
         return _queuedForDelivery(rumorId);
       }
-      return _shareRefusal(true, recipient);
+      if (_isHiddenFromDms(recipient, owner: owner)) {
+        return _hiddenRecipientRefusal;
+      }
+      final dao = _outgoingDmsDao;
+      if (dao != null) {
+        final liveRow = await dao.getById(rumorId);
+        if (_ingestSessionEnded(owner, generation)) {
+          return _queuedForDelivery(rumorId);
+        }
+        if (liveRow?.recipientWrapStatus == OutgoingWrapStatus.withheld) {
+          return _hiddenRecipientRefusal;
+        }
+      }
+      return null;
     };
   }
 
@@ -8042,10 +8064,30 @@ class DmRepository {
     if (_disposed || _resetGeneration != generation) {
       return _queuedForDelivery(rumor.id);
     }
+    final currentRow = outgoingDao == null
+        ? null
+        : await outgoingDao.getById(rumor.id);
+    if (_disposed || _resetGeneration != generation) {
+      return _queuedForDelivery(rumor.id);
+    }
     if (checkCancelledBeforePublish &&
         outgoingDao != null &&
-        !_isLiveDelivery(await outgoingDao.getById(rumor.id))) {
+        !_isLiveDelivery(currentRow)) {
       return const NIP17SendResult.failure('send cancelled before publish');
+    }
+    if (!isVideoShare &&
+        outgoingDao != null &&
+        currentRow?.recipientWrapStatus == OutgoingWrapStatus.withheld) {
+      await _ensureConversationVisibleAfterSendFailure(
+        conversationId: conversationId,
+        participants: participants,
+        isGroup: false,
+        content: content,
+        ownerPubkey: owner,
+        expectedGeneration: generation,
+      );
+      _notifyRetryableWork();
+      return _queuedForDelivery(rumor.id);
     }
     await _clearLatchOnAdvertisedInbox(conversationId, inbox.state);
 
@@ -8060,7 +8102,7 @@ class DmRepository {
     }
     // Checked after the inbox lookup, so a block that landed during it still
     // stops this send (#8353). Video shares keep their own refusal above.
-    if (!isVideoShare && _isHiddenFromDms(recipientPubkey)) {
+    if (!isVideoShare && _isHiddenFromDms(recipientPubkey, owner: owner)) {
       if (outgoingDao == null) return _hiddenRecipientRefusal;
       await outgoingDao.markRecipientWithheld(rumor.id);
       await _ensureConversationVisibleAfterSendFailure(
@@ -8079,8 +8121,9 @@ class DmRepository {
       rumor: rumor,
       recipientPubkey: recipientPubkey,
       notifyOutgoingId: outgoingDao == null ? null : rumor.id,
-      publishRefusal: _beforeSharePublish(
+      publishRefusal: _beforeDirectPublish(
         isVideoShare: isVideoShare,
+        isGroupRow: false,
         recipient: recipientPubkey,
         owner: owner,
         generation: generation,
@@ -8093,6 +8136,23 @@ class DmRepository {
       withholdSelfWrap:
           outgoingDao != null && inbox.state == DmInboxResolution.unreadable,
     );
+    if (_disposed || _resetGeneration != generation) {
+      return _queuedForDelivery(rumor.id);
+    }
+    if (!isVideoShare && identical(publishResult, _hiddenRecipientRefusal)) {
+      if (outgoingDao == null) return _hiddenRecipientRefusal;
+      await outgoingDao.markRecipientWithheld(rumor.id);
+      await _ensureConversationVisibleAfterSendFailure(
+        conversationId: conversationId,
+        participants: participants,
+        isGroup: false,
+        content: content,
+        ownerPubkey: owner,
+        expectedGeneration: generation,
+      );
+      _notifyRetryableWork();
+      return _queuedForDelivery(rumor.id);
+    }
 
     // An `OK` from the DEFAULT POOL is not delivery when we never read the
     // recipient's inbox. Absent and unreadable both routed here, but only
@@ -9181,8 +9241,14 @@ class DmRepository {
 
     if (!isCurrent()) return _queuedForDelivery(rumorId);
 
-    // Re-checked after the inbox lookup so a block that landed while it was
-    // in flight still stops this retry before anything is published (#8353).
+    // Re-checked after the inbox lookup so a block (or block-then-unblock
+    // that already marked the row withheld) landing while it was in flight
+    // still stops this retry before anything is published (#8353).
+    final rowAfterInbox = await dao.getById(rumorId);
+    if (!isCurrent()) return _queuedForDelivery(rumorId);
+    if (rowAfterInbox?.recipientWrapStatus == OutgoingWrapStatus.withheld) {
+      return recoverSelfWrap(rumorId: rumorId);
+    }
     if (_isHiddenDirectRecipient(row)) {
       await dao.markRecipientWithheld(rumorId);
       return recoverSelfWrap(rumorId: rumorId);
@@ -9277,8 +9343,9 @@ class DmRepository {
         recipientWrap: _storedUnconfirmedWrap(row),
         recipientWrapNotifyRequest: await _storedNotifyRequest(owner, row),
         notifyOutgoingId: rumorId,
-        publishRefusal: _beforeSharePublish(
+        publishRefusal: _beforeDirectPublish(
           isVideoShare: isVideoShare,
+          isGroupRow: isGroupRow,
           recipient: row.recipientPubkey,
           owner: owner,
           generation: generation,
@@ -9287,6 +9354,12 @@ class DmRepository {
       );
 
       if (!isCurrent()) return _queuedForDelivery(rumorId);
+      if (!isVideoShare &&
+          !isGroupRow &&
+          identical(publishResult, _hiddenRecipientRefusal)) {
+        await dao.markRecipientWithheld(rumorId);
+        return recoverSelfWrap(rumorId: rumorId);
+      }
       // Same rule as the initial send: a default-pool `OK` is not delivery
       // when the recipient's inbox stayed unreadable. Without this the sweep
       // undoes the send path's fix — it re-resolves to null, republishes to
@@ -10119,10 +10192,14 @@ class DmRepository {
           computeConversationId(
             [row.ownerPubkey, row.recipientPubkey]..sort(),
           ) &&
-      _isHiddenFromDms(row.recipientPubkey);
+      _isHiddenFromDms(row.recipientPubkey, owner: row.ownerPubkey);
 
-  bool _isHiddenFromDms(String recipient) =>
-      !_isSelf(recipient) && (isDmRecipientHidden?.call(recipient) ?? false);
+  bool _isHiddenFromDms(String recipient, {String? owner}) {
+    final account = owner ?? _ownerPubkey;
+    if (account == null || account.isEmpty) return false;
+    return !_isSelf(recipient) &&
+        (isDmRecipientHidden?.call(account, recipient) ?? false);
+  }
 
   /// What a send to a recipient hidden from DMs returns when no queue row can
   /// keep the sender's own copy owed (#8353).
@@ -10135,9 +10212,9 @@ class DmRepository {
   /// joins the sender's history, and the row stays as the record behind its
   /// "Not sent" bubble.
   ///
-  /// [reportedEventId] is the id `publishSelfWrap` reported, which is the
-  /// rumor's rather than the wrap's; the recovery fallback below records the
-  /// same value.
+  /// [reportedEventId] is the self-wrap gift-wrap event id `publishSelfWrap`
+  /// published (distinct from `rumor.id` so `DirectMessagesDao` does not
+  /// classify the NIP-17 row as NIP-04).
   Future<void> _recordWithheldOwnCopy({
     required OutgoingDmsDao dao,
     required OutgoingDm row,
@@ -12058,7 +12135,10 @@ class DmRepository {
       return;
     }
 
-    final recipients = await _deletionWrapRecipients(row.conversationId);
+    final recipients = await _deletionWrapRecipients(
+      row.conversationId,
+      rumorId: rumorId,
+    );
     if (recipients.isEmpty) {
       throw ArgumentError.value(
         rumorId,
@@ -12131,12 +12211,23 @@ class DmRepository {
   }
 
   /// Every other participant of [conversationId] — the gift-wrap recipients
-  /// for a deletion. In a note to yourself that is the sender, so the
-  /// deletion reaches the sender's other devices.
+  /// for a deletion. In a note to yourself, or for a withheld 1:1 message
+  /// whose recipient wrap was never published (#8353), that is the sender so
+  /// the deletion reaches only the sender's other devices and never leaks a
+  /// kind 5 to a peer who never received the message.
   ///
   /// Resolved from the conversation's participant set rather than the
   /// message's own author, which for an own message is this user.
-  Future<List<String>> _deletionWrapRecipients(String conversationId) async {
+  Future<List<String>> _deletionWrapRecipients(
+    String conversationId, {
+    required String rumorId,
+  }) async {
+    final outgoing = await _outgoingDmsDao?.getById(rumorId);
+    if (outgoing != null &&
+        outgoing.ownerPubkey == _ownerPubkey &&
+        outgoing.recipientWrapStatus == OutgoingWrapStatus.withheld) {
+      return [_userPubkey];
+    }
     final conversation = await _conversationsDao.getConversation(
       conversationId,
       ownerPubkey: _ownerPubkey,
@@ -12400,7 +12491,10 @@ class DmRepository {
       ownerPubkey: owner,
     );
     if (row == null) return DmMessageDeletionOutcome.unavailable;
-    final recipients = await _deletionWrapRecipients(row.conversationId);
+    final recipients = await _deletionWrapRecipients(
+      row.conversationId,
+      rumorId: rumorId,
+    );
     if (recipients.isEmpty) return DmMessageDeletionOutcome.unavailable;
 
     final storedRumor = row.deletionRumorJson;
@@ -12960,7 +13054,9 @@ class DmRepository {
     // A file send has no queue row to keep the sender's own copy owed, so a
     // recipient hidden from DMs is refused outright, before a ticket is
     // fetched for them (#8353).
-    if (_isHiddenFromDms(recipient)) return _hiddenRecipientRefusal;
+    if (_isHiddenFromDms(recipient, owner: owner)) {
+      return _hiddenRecipientRefusal;
+    }
     if (fileUrl.trim().isEmpty) {
       throw ArgumentError.value(fileUrl, 'fileUrl', 'must not be empty');
     }
@@ -13102,7 +13198,7 @@ class DmRepository {
         canNotify: alerts ? canNotify : null,
         publishRefusal: () => ended()
             ? accountChanged
-            : _isHiddenFromDms(recipient)
+            : _isHiddenFromDms(recipient, owner: owner)
             ? _hiddenRecipientRefusal
             : null,
         recipientNotify: recipientNotify,

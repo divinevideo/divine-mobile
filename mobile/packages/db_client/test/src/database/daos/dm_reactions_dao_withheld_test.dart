@@ -119,5 +119,20 @@ void main() {
       );
       expect((await row('pending')).publishStatus, 'pending');
     });
+
+    test('markFailed and markPending do not overwrite a blocked row', () async {
+      await react('stopped');
+      await dao.blockUndeliveredInConversations(
+        ownerPubkey: owner,
+        conversationIds: {conversationId},
+      );
+      expect((await row('stopped')).publishStatus, 'blocked');
+
+      await dao.markFailed(placeholderId: 'stopped', ownerPubkey: owner);
+      expect((await row('stopped')).publishStatus, 'blocked');
+
+      await dao.markPending(id: 'stopped', ownerPubkey: owner);
+      expect((await row('stopped')).publishStatus, 'blocked');
+    });
   });
 }

@@ -2,6 +2,7 @@
 // ABOUTME: never delivered (#8353, #8665), while a queued removal still goes
 // ABOUTME: through and a group reaction still reaches every member (#10150).
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
@@ -45,6 +46,7 @@ void main() {
     selfWrapOnSoftUnconfirmed: any(named: 'selfWrapOnSoftUnconfirmed'),
     recipientWrapBuildTimeout: any(named: 'recipientWrapBuildTimeout'),
     selfWrapBuildTimeout: any(named: 'selfWrapBuildTimeout'),
+    publishRefusal: any(named: 'publishRefusal'),
   );
 
   setUp(() {
@@ -99,7 +101,7 @@ void main() {
           reactionsDao: reactionsDao,
           conversationsDao: ConversationsDao(db),
           directMessagesDao: DirectMessagesDao(db),
-          isDmRecipientHidden: hidden.contains,
+          isDmRecipientHidden: (_, peer) => hidden.contains(peer),
         )..setCredentials(
           userPubkey: _owner,
           messageService: messageService,
@@ -167,6 +169,53 @@ void main() {
       expect(await statusOf(id), 'blocked');
       expect(await reactions.retryableReactions(), isEmpty);
     });
+
+    test(
+      'stops a queued reaction if the peer is hidden during inbox lookup',
+      () async {
+        final id = await reactWhileOffline(await seedConversation([_peer]));
+        wireLands = true;
+        reactions.setDmInboxRelayResolver((_) async {
+          hidden.add(_peer);
+          return (relays: null, state: DmInboxResolution.absent);
+        });
+
+        final result = await reactions.retry(
+          rumorId: id,
+          targetMessageAuthor: _peer,
+        );
+
+        expect(result.success, isFalse);
+        verifyNever(wrapTo);
+        expect(await statusOf(id), 'blocked');
+      },
+    );
+
+    test(
+      'stops a queued reaction via publishRefusal if hidden during wrap build',
+      () async {
+        final id = await reactWhileOffline(await seedConversation([_peer]));
+        wireLands = true;
+        when(wrapTo).thenAnswer((invocation) async {
+          hidden.add(_peer);
+          final refusal =
+              invocation.namedArguments[#publishRefusal]
+                  as FutureOr<NIP17SendResult?> Function()?;
+          expect(refusal, isNotNull);
+          final refused = await refusal!();
+          expect(refused, isNotNull);
+          return refused!;
+        });
+
+        final result = await reactions.retry(
+          rumorId: id,
+          targetMessageAuthor: _peer,
+        );
+
+        expect(result.success, isFalse);
+        expect(await statusOf(id), 'blocked');
+      },
+    );
 
     test(
       'still delivers a group reaction to a hidden member (#10150)',

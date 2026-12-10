@@ -2,6 +2,7 @@
 // ABOUTME: withheld (#8353): nothing more goes to the recipient, the sender's
 // ABOUTME: own copy still does, and the message stays in their history.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
@@ -197,7 +198,7 @@ void main() {
       outgoingDmsDao: outgoingDao,
       userPubkey: _owner,
       signer: LocalNostrSigner(_privateKey),
-      isDmRecipientHidden: hidden.contains,
+      isDmRecipientHidden: (_, peer) => hidden.contains(peer),
     );
   }
 
@@ -400,7 +401,7 @@ void main() {
         conversationsDao: ConversationsDao(db),
         userPubkey: _owner,
         signer: LocalNostrSigner(_privateKey),
-        isDmRecipientHidden: hidden.contains,
+        isDmRecipientHidden: (_, peer) => hidden.contains(peer),
       );
 
       final result = await unqueued.sendMessage(
@@ -429,6 +430,50 @@ void main() {
         row.selfWrapStatus,
         OutgoingWrapStatus.failed,
         reason: 'the own copy is left to the sweep',
+      );
+    });
+
+    test('stops delivery via publishRefusal if the peer is hidden during '
+        'wrap build', () async {
+      when(recipientPublish).thenAnswer((invocation) async {
+        hidden.add(_peer);
+        final refusal =
+            invocation.namedArguments[#publishRefusal]
+                as FutureOr<NIP17SendResult?> Function()?;
+        expect(refusal, isNotNull);
+        final refused = await refusal!();
+        expect(refused, isNotNull);
+        return refused!;
+      });
+
+      final result = await repository.sendMessage(
+        recipientPubkey: _peer,
+        content: 'queued before the block',
+      );
+
+      expect(result.success, isFalse);
+      final row = await rowOf();
+      expect(row.recipientWrapStatus, OutgoingWrapStatus.withheld);
+      expect(row.selfWrapStatus, OutgoingWrapStatus.failed);
+      expect(await db.select(db.directMessages).get(), isEmpty);
+    });
+
+    test('does not resurrect a queued send marked withheld and then unblocked '
+        'during inbox lookup', () async {
+      onInboxLookup = () {
+        unawaited(outgoingDao.markRecipientWithheld(_rumorId));
+      };
+
+      final result = await repository.sendMessage(
+        recipientPubkey: _peer,
+        content: 'queued before the block',
+      );
+
+      expect(result.success, isFalse);
+      verifyNever(recipientPublish);
+      expect(
+        (await rowOf()).recipientWrapStatus,
+        OutgoingWrapStatus.withheld,
       );
     });
   });
@@ -574,6 +619,8 @@ void main() {
         await pumpEventQueue();
 
         expect(await outgoingDao.getById(_rumorId), isNull);
+        verify(() => recipientPublish(to: _owner)).called(1);
+        verifyNever(() => recipientPublish(to: _peer));
       },
     );
   });

@@ -1164,16 +1164,28 @@ void main() {
       final repository = container.read(dmRepositoryProvider);
       addTearDown(repository.stopListening);
       final reactions = container.read(dmReactionsRepositoryProvider);
-      expect(repository.isDmRecipientHidden!(contact), isFalse);
-      expect(reactions.isDmRecipientHidden!(contact), isFalse);
+      expect(repository.isDmRecipientHidden!(testPubkey, contact), isFalse);
+      expect(reactions.isDmRecipientHidden!(testPubkey, contact), isFalse);
 
       await container
           .read(contentBlocklistRepositoryProvider)
           .blockUser(contact);
 
-      expect(repository.isDmRecipientHidden!(contact), isTrue);
-      expect(reactions.isDmRecipientHidden!(contact), isTrue);
-      expect(repository.isDmRecipientHidden!(_ordinaryPeerPubkey), isFalse);
+      expect(repository.isDmRecipientHidden!(testPubkey, contact), isTrue);
+      expect(
+        repository.isDmRecipientHidden!(testPubkey, contact.toUpperCase()),
+        isTrue,
+      );
+      expect(reactions.isDmRecipientHidden!(testPubkey, contact), isTrue);
+      expect(
+        repository.isDmRecipientHidden!(testPubkey, _ordinaryPeerPubkey),
+        isFalse,
+      );
+      expect(
+        repository.isDmRecipientHidden!(_ordinaryPeerPubkey, contact),
+        isFalse,
+        reason: 'another account must not inherit the active account hides',
+      );
     });
 
     test('blocking a contact revokes their ticket', () async {

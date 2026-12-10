@@ -438,7 +438,8 @@ class OutgoingDmRetryService {
           try {
             final result = await _dmRepository.recoverSelfWrap(rumorId: row.id);
             if (result.success) {
-              // recoverSelfWrap deleted the row on success.
+              // recoverSelfWrap deleted the row on success, or retained a
+              // withheld row as withheld/sent behind its "Not sent" bubble.
               processedSelfWrap++;
             } else if (result.blocked) {
               // Terminal: recoverSelfWrap refused the row for good. It is

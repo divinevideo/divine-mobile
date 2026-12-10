@@ -219,7 +219,7 @@ class DmReactionsRepository {
   /// Whether the sender hid a recipient from DMs, by a block or a mute. An
   /// own reaction to such a 1:1 peer is stopped rather than sent; a removal
   /// still goes, and group reactions never consult it (#8353, #10150).
-  final bool Function(String recipient)? isDmRecipientHidden;
+  final bool Function(String owner, String recipient)? isDmRecipientHidden;
 
   final DmReactionsDao _reactionsDao;
   NIP17MessageService? _messageService;
@@ -627,13 +627,51 @@ class DmReactionsRepository {
 
   /// Whether [recipients] is the one peer of the 1:1 [conversationId] and
   /// the sender hid them from DMs (#8353).
-  bool _isHiddenDirectPeer(String conversationId, List<String> recipients) {
+  bool _isHiddenDirectPeer(
+    String conversationId,
+    List<String> recipients, {
+    required String ownerPubkey,
+  }) {
     if (recipients.length != 1) return false;
     final peer = recipients.single;
-    return peer != _userPubkey &&
+    return peer != ownerPubkey &&
         conversationId ==
-            DmRepository.computeConversationId([_userPubkey, peer]..sort()) &&
-        (isDmRecipientHidden?.call(peer) ?? false);
+            DmRepository.computeConversationId([ownerPubkey, peer]..sort()) &&
+        (isDmRecipientHidden?.call(ownerPubkey, peer) ?? false);
+  }
+
+  /// Refusal checked inside [NIP17MessageService.sendRumor] after wrap build
+  /// and before the first relay publish for 1:1 reactions (#8353).
+  FutureOr<NIP17SendResult?> Function()? _directReactionPublishRefusal({
+    required String conversationId,
+    required List<String> recipients,
+    required String rumorId,
+    required String ownerPubkey,
+  }) {
+    if (isDmRecipientHidden == null || recipients.length != 1) return null;
+    final peer = recipients.single;
+    if (peer == ownerPubkey ||
+        conversationId !=
+            DmRepository.computeConversationId([ownerPubkey, peer]..sort())) {
+      return null;
+    }
+    return () async {
+      if (_isHiddenDirectPeer(
+        conversationId,
+        recipients,
+        ownerPubkey: ownerPubkey,
+      )) {
+        return const NIP17SendResult.blocked('Recipient is hidden from DMs');
+      }
+      final current = await _reactionsDao.getById(
+        id: rumorId,
+        ownerPubkey: ownerPubkey,
+      );
+      if (current?.publishStatus == 'blocked') {
+        return const NIP17SendResult.blocked('Recipient is hidden from DMs');
+      }
+      return null;
+    };
   }
 
   /// Stops an own reaction to a peer hidden from DMs for good, as a terminal
@@ -734,13 +772,27 @@ class DmReactionsRepository {
     );
 
     // A superseded reaction's removal above still goes out (#7047).
-    if (_isHiddenDirectPeer(conversationId, recipients)) {
+    if (_isHiddenDirectPeer(
+      conversationId,
+      recipients,
+      ownerPubkey: ownerPubkey,
+    )) {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
     }
     final inboxByRecipient = await inboxes;
-    // Re-checked after awaiting inboxes so a block that landed during the
-    // lookup still stops this reaction (#8353).
-    if (_isHiddenDirectPeer(conversationId, recipients)) {
+    // Re-checked after awaiting inboxes so a block (or block-then-unblock that
+    // already stopped the row) landing during the lookup still stops this
+    // reaction (#8353).
+    if (_isHiddenDirectPeer(
+          conversationId,
+          recipients,
+          ownerPubkey: ownerPubkey,
+        ) ||
+        (await _reactionsDao.getById(
+              id: rumorId,
+              ownerPubkey: ownerPubkey,
+            ))?.publishStatus ==
+            'blocked') {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
     }
     try {
@@ -751,6 +803,12 @@ class DmReactionsRepository {
         recipients: recipients,
         inboxByRecipient: inboxByRecipient,
         awaitRecipientOk: true,
+        publishRefusal: _directReactionPublishRefusal(
+          conversationId: conversationId,
+          recipients: recipients,
+          rumorId: rumorId,
+          ownerPubkey: ownerPubkey,
+        ),
         recordHeldWrap: _heldWrapRecorder(
           _reactionsDao.recordHeldReactionWrap,
           id: rumorId,
@@ -924,7 +982,11 @@ class DmReactionsRepository {
       row,
       targetMessageAuthor: targetMessageAuthor,
     );
-    if (_isHiddenDirectPeer(row.conversationId, recipients)) {
+    if (_isHiddenDirectPeer(
+      row.conversationId,
+      recipients,
+      ownerPubkey: ownerPubkey,
+    )) {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
     }
 
@@ -938,13 +1000,39 @@ class DmReactionsRepository {
       // best-effort
     }
 
+    final inboxByRecipient = recipients.isEmpty
+        ? const <String, DmInboxLookup>{}
+        : await _resolveInboxes(recipients);
+    // Re-checked after inbox resolution so a block (or block-then-unblock that
+    // already stopped the row) landing during the lookup still stops this
+    // retry (#8353).
+    if (_isHiddenDirectPeer(
+          row.conversationId,
+          recipients,
+          ownerPubkey: ownerPubkey,
+        ) ||
+        (await _reactionsDao.getById(
+              id: rumorId,
+              ownerPubkey: ownerPubkey,
+            ))?.publishStatus ==
+            'blocked') {
+      return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
+
     try {
       final fanOut = await _fanOutRumor(
         messageService: messageService,
         ownerPubkey: ownerPubkey,
         rumor: rumor,
         recipients: recipients,
+        inboxByRecipient: inboxByRecipient,
         awaitRecipientOk: true,
+        publishRefusal: _directReactionPublishRefusal(
+          conversationId: row.conversationId,
+          recipients: recipients,
+          rumorId: rumorId,
+          ownerPubkey: ownerPubkey,
+        ),
         heldWraps: decodeHeldWraps(row.heldReactionWraps),
         recordHeldWrap: _heldWrapRecorder(
           _reactionsDao.recordHeldReactionWrap,
@@ -1640,29 +1728,38 @@ class DmReactionsRepository {
     required void Function(Event? prebuiltSelfWrap) onSelfWrapDue,
     List<String>? targetRelays,
     bool awaitRecipientOk = false,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
   }) {
-    return messageService
-        .sendRumor(
-          rumorEvent: rumor,
-          recipientPubkey: recipientPubkey,
-          // Route the wrap to the recipient's advertised NIP-17 inbox when it
-          // resolved; null falls back to the default pool, preserving
-          // reachability for recipients who publish no kind-10050 (#7321).
-          targetRelays: targetRelays,
-          awaitRecipientOk: awaitRecipientOk,
-          onSelfWrapDue: onSelfWrapDue,
-        )
-        .timeout(
-          _publishTimeout,
-          // A hung socket is inconclusive, not a confirmed rejection — the
-          // frame may already be written. Keep it retryable-pending so the
-          // sweep re-drives it rather than parking a red failed chip.
-          onTimeout: () => NIP17SendResult.failure(
-            'Reaction publish timed out after '
-            '${_publishTimeout.inSeconds}s',
-            retryablePending: true,
-          ),
-        );
+    final sendFuture = publishRefusal == null
+        ? messageService.sendRumor(
+            rumorEvent: rumor,
+            recipientPubkey: recipientPubkey,
+            // Route the wrap to the recipient's advertised NIP-17 inbox when it
+            // resolved; null falls back to the default pool, preserving
+            // reachability for recipients who publish no kind-10050 (#7321).
+            targetRelays: targetRelays,
+            awaitRecipientOk: awaitRecipientOk,
+            onSelfWrapDue: onSelfWrapDue,
+          )
+        : messageService.sendRumor(
+            rumorEvent: rumor,
+            recipientPubkey: recipientPubkey,
+            targetRelays: targetRelays,
+            awaitRecipientOk: awaitRecipientOk,
+            onSelfWrapDue: onSelfWrapDue,
+            publishRefusal: publishRefusal,
+          );
+    return sendFuture.timeout(
+      _publishTimeout,
+      // A hung socket is inconclusive, not a confirmed rejection — the
+      // frame may already be written. Keep it retryable-pending so the
+      // sweep re-drives it rather than parking a red failed chip.
+      onTimeout: () => NIP17SendResult.failure(
+        'Reaction publish timed out after '
+        '${_publishTimeout.inSeconds}s',
+        retryablePending: true,
+      ),
+    );
   }
 
   /// The gift-wrap recipients of the reaction or removal queued on [row], or
@@ -2160,6 +2257,7 @@ class DmReactionsRepository {
     Map<String, HeldWrap> heldWraps = const {},
     Map<String, DmInboxLookup>? inboxByRecipient,
     bool awaitRecipientOk = false,
+    FutureOr<NIP17SendResult?> Function()? publishRefusal,
   }) async {
     if (recipients.isEmpty) {
       return (
@@ -2233,6 +2331,7 @@ class DmReactionsRepository {
           targetRelays: inbox?.relays,
           awaitRecipientOk: awaitRecipientOk,
           onSelfWrapDue: onOwnCopyDue,
+          publishRefusal: publishRefusal,
         );
         result = inbox == null
             ? published
