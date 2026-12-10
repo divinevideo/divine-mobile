@@ -92,6 +92,15 @@ void main() {
                     'previewHandlesTransform': true,
                   },
               };
+            case 'setSlowMotionFrameRate':
+              final frameRate = args?['frameRate'] as int?;
+              return {
+                'isInitialized': true,
+                'lens': 'back',
+                'textureId': 1,
+                'slowMotionFrameRates': [60, 120],
+                'slowMotionFrameRate': ?frameRate,
+              };
             case 'startRecording':
               return null;
             case 'stopRecording':
@@ -422,6 +431,20 @@ void main() {
 
       expect(state.isDualCameraEnabled, isFalse);
       expect(state.secondaryCamera, isNull);
+    });
+
+    test('setSlowMotionFrameRate sends the rate and parses it', () async {
+      final state = await platform.setSlowMotionFrameRate(120);
+
+      expect(state.slowMotionFrameRates, equals([60, 120]));
+      expect(state.slowMotionFrameRate, equals(120));
+    });
+
+    test('setSlowMotionFrameRate off reports no rate', () async {
+      final state = await platform.setSlowMotionFrameRate(null);
+
+      expect(state.isSlowMotionEnabled, isFalse);
+      expect(state.isSlowMotionSupported, isTrue);
     });
 
     test('switchCamera returns updated CameraState', () async {
@@ -756,6 +779,22 @@ void main() {
             (e) => e.code,
             'code',
             'DUAL_CAMERA_FAILED',
+          ),
+        ),
+      );
+    });
+
+    test('setSlowMotionFrameRate throws when result is null', () async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (methodCall) async => null);
+
+      await expectLater(
+        platform.setSlowMotionFrameRate(120),
+        throwsA(
+          isA<PlatformException>().having(
+            (e) => e.code,
+            'code',
+            'SLOW_MOTION_FAILED',
           ),
         ),
       );

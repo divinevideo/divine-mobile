@@ -204,6 +204,49 @@ void main() {
       });
     });
 
+    group('startRecording', () {
+      test('counts a slow-motion take in the time it will play', () {
+        fakeAsync((async) {
+          final notifier = container.read(clipManagerProvider.notifier)
+            ..startRecording(timeScale: 4);
+          // A whole number of the 16 ms progress ticks.
+          async.elapse(const Duration(milliseconds: 800));
+          expect(
+            container.read(clipManagerProvider).activeRecordingDuration,
+            const Duration(milliseconds: 3200),
+          );
+          notifier.stopRecording();
+          expect(notifier.recordingElapsed, const Duration(milliseconds: 3200));
+          final clip = notifier.addClip(
+            video: EditorVideo.file('/takes/slow.mp4'),
+            originalAspectRatio: 9 / 16,
+            targetAspectRatio: .vertical,
+            limitClipDuration: true,
+          );
+
+          expect(clip.duration, const Duration(milliseconds: 3200));
+        });
+      });
+
+      test('counts the next take at normal speed again', () {
+        fakeAsync((async) {
+          final notifier = container.read(clipManagerProvider.notifier)
+            ..startRecording(timeScale: 2);
+          async.elapse(const Duration(milliseconds: 800));
+          notifier
+            ..stopRecording()
+            ..clearActiveRecordingDuration()
+            ..startRecording();
+          async.elapse(const Duration(milliseconds: 800));
+
+          expect(
+            container.read(clipManagerProvider).activeRecordingDuration,
+            const Duration(milliseconds: 800),
+          );
+        });
+      });
+    });
+
     group('resetRecording', () {
       for (final clearWholeSession in [false, true]) {
         test(

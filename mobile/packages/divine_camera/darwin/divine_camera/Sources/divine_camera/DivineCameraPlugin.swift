@@ -176,8 +176,8 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         "initializeCamera", "disposeCamera", "switchCamera",
         "startRecording", "stopRecording", "pausePreview", "resumePreview",
         "setFlashMode", "setRemoteRecordControlEnabled",
-        "setVideoStabilizationMode", "setDualCameraEnabled", "setLowLightBoostEnabled",
-        "setAudioInput",
+        "setVideoStabilizationMode", "setDualCameraEnabled", "setSlowMotionFrameRate",
+        "setLowLightBoostEnabled", "setAudioInput",
     ]
 
     private static func logLifecycleCall(_ call: FlutterMethodCall) {
@@ -316,6 +316,10 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
             let args = call.arguments as? [String: Any] ?? [:]
             let enabled = args["enabled"] as? Bool ?? false
             setDualCameraEnabled(enabled: enabled, result: result)
+
+        case "setSlowMotionFrameRate":
+            let frameRate = (call.arguments as? [String: Any])?["frameRate"] as? Int
+            setSlowMotionFrameRate(frameRate: frameRate, result: result)
 
         case "startRecording":
             let args = call.arguments as? [String: Any] ?? [:]
@@ -545,7 +549,30 @@ public class DivineCameraPlugin: NSObject, FlutterPlugin {
         ))
     }
 
-    private func setDualCameraEnabled(enabled: Bool, result: @escaping FlutterResult) {
+    private func setSlowMotionFrameRate(frameRate: Int?, result: @escaping FlutterResult) {
+        guard let controller = cameraController else {
+            result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
+            return
+        }
+
+        #if os(iOS)
+        // A format change reconfigures the session like a lens switch; see
+        // switchCamera.
+        volumeKeyHandler?.suppressTemporarily(forSeconds: 3.0)
+        #endif
+
+        controller.setSlowMotionFrameRate(frameRate) { state, error in
+            DispatchQueue.main.async {
+                if let error = error {
+                    result(Self.cameraError("SLOW_MOTION_ERROR", error))
+                } else {
+                    result(state)
+                }
+            }
+        }
+    }
+
+        private func setDualCameraEnabled(enabled: Bool, result: @escaping FlutterResult) {
         guard let controller = cameraController else {
             result(Self.cameraError("NOT_INITIALIZED", "Camera not initialized"))
             return

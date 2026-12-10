@@ -508,6 +508,181 @@ final class ManualExposureSettingTests: XCTestCase {
 /// A camera can raise `NSInvalidArgumentException` for a lens switching
 /// behavior it does not support, which killed the app when the camera opened
 /// (#11860). `DivineCameraLensSwitching` returns that exception as an error.
+/// Slow motion (#11682) captures in a format that runs at the rate and
+/// writes each frame stretched from the take's first one. Picking the wrong
+/// format records a take at another size than the rest of the draft; the
+/// wrong stretch plays it at the wrong speed.
+final class DivineCameraSlowMotionTests: XCTestCase {
+  private let fhd420f = kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+  private let fhd420v = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+  private let tenBit = kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+
+  private func candidate(
+    _ width: Int32,
+    _ height: Int32,
+    _ pixelFormat: FourCharCode,
+    max maxFrameRate: Double,
+    binned: Bool = false
+  ) -> SlowMotion.Candidate {
+    SlowMotion.Candidate(
+      width: width,
+      height: height,
+      pixelFormat: pixelFormat,
+      maxFrameRate: maxFrameRate,
+      isBinned: binned
+    )
+  }
+
+  func testKeepsTheNormalSizeAndPrefersItsPixelFormat() {
+    let candidates = [
+      candidate(1920, 1080, tenBit, max: 240),
+      candidate(3840, 2160, fhd420f, max: 240),
+      candidate(1920, 1080, fhd420v, max: 240),
+      candidate(1920, 1080, fhd420f, max: 120),
+    ]
+
+    let chosen = SlowMotion.formatIndices(
+      candidates, width: 1920, height: 1080, pixelFormat: fhd420f)
+
+    XCTAssertEqual(chosen, [60: 3, 120: 3, 240: 2])
+  }
+
+  func testTakesTheLowestRateThatReachesEachSpeed() {
+    let candidates = [
+      candidate(1920, 1080, fhd420f, max: 240),
+      candidate(1920, 1080, fhd420f, max: 60),
+      candidate(1920, 1080, fhd420f, max: 120),
+    ]
+
+    let chosen = SlowMotion.formatIndices(
+      candidates, width: 1920, height: 1080, pixelFormat: fhd420f)
+
+    XCTAssertEqual(chosen, [60: 1, 120: 2, 240: 0])
+  }
+
+  func testPrefersAnUnbinnedFormatAtTheSameRate() {
+    let candidates = [
+      candidate(1920, 1080, fhd420f, max: 120, binned: true),
+      candidate(1920, 1080, fhd420f, max: 120),
+    ]
+
+    let chosen = SlowMotion.formatIndices(
+      candidates, width: 1920, height: 1080, pixelFormat: fhd420f)
+
+    XCTAssertEqual(chosen[120], 1)
+  }
+
+  func testWritesEachFrameStretchedFromTheFirst() {
+    let anchor = CMTime(value: 1000, timescale: 1)
+    let frame = anchor + CMTime(value: 1, timescale: 240)
+
+    let written = SlowMotion.writerTime(
+      frame, anchor: anchor, slowdown: SlowMotion.slowdown(240))
+
+    XCTAssertEqual(written, anchor + CMTime(value: 8, timescale: 240))
+  }
+
+  func testLeavesANormalSpeedTakeAlone() {
+    let anchor = CMTime(value: 1000, timescale: 1)
+    let frame = anchor + CMTime(value: 1, timescale: 30)
+
+    XCTAssertEqual(SlowMotion.writerTime(frame, anchor: anchor, slowdown: 1), frame)
+  }
+
+  func testRetimeSlowsAFileWithoutDroppingFrames() throws {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("slowmo-\(UUID().uuidString).mp4")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try writeClip(to: url, frames: 24, frameRate: 240)
+
+    XCTAssertNil(SlowMotion.retime(fileAt: url, slowdown: 8))
+
+    let asset = AVURLAsset(url: url)
+    XCTAssertEqual(asset.duration.seconds, 24.0 / 30, accuracy: 0.01)
+    let times = try presentationTimes(in: asset)
+    XCTAssertEqual(times.count, 24)
+    for (earlier, later) in zip(times, times.dropFirst()) {
+      XCTAssertEqual(later - earlier, 1.0 / 30, accuracy: 0.001)
+    }
+  }
+
+  func testRetimeLeavesAFileWithoutVideoAlone() throws {
+    let url = FileManager.default.temporaryDirectory
+      .appendingPathComponent("slowmo-\(UUID().uuidString).mp4")
+    defer { try? FileManager.default.removeItem(at: url) }
+    try Data("not a movie".utf8).write(to: url)
+
+    XCTAssertNotNil(SlowMotion.retime(fileAt: url, slowdown: 8))
+    XCTAssertEqual(try Data(contentsOf: url), Data("not a movie".utf8))
+  }
+
+  /// Writes `frames` gray frames, `1 / frameRate` apart, as an H.264 file
+  /// the way the camera writes a slow-motion take.
+  private func writeClip(to url: URL, frames: Int, frameRate: Int32) throws {
+    let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
+    let input = AVAssetWriterInput(
+      mediaType: .video,
+      outputSettings: [
+        AVVideoCodecKey: AVVideoCodecType.h264,
+        AVVideoWidthKey: 128,
+        AVVideoHeightKey: 128,
+        // As the camera writes a slow-motion take.
+        AVVideoCompressionPropertiesKey: [AVVideoAllowFrameReorderingKey: false],
+      ]
+    )
+    input.expectsMediaDataInRealTime = false
+    input.mediaTimeScale = SlowMotion.mediaTimeScale
+    let adaptor = AVAssetWriterInputPixelBufferAdaptor(
+      assetWriterInput: input,
+      sourcePixelBufferAttributes: [
+        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        kCVPixelBufferWidthKey as String: 128,
+        kCVPixelBufferHeightKey as String: 128,
+      ]
+    )
+    writer.add(input)
+    XCTAssertTrue(writer.startWriting())
+    writer.startSession(atSourceTime: .zero)
+    for index in 0..<frames {
+      while !input.isReadyForMoreMediaData {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+      }
+      var buffer: CVPixelBuffer?
+      CVPixelBufferPoolCreatePixelBuffer(nil, try XCTUnwrap(adaptor.pixelBufferPool), &buffer)
+      let frame = try XCTUnwrap(buffer)
+      CVPixelBufferLockBaseAddress(frame, [])
+      memset(
+        CVPixelBufferGetBaseAddress(frame), Int32(index * 8 % 256),
+        CVPixelBufferGetDataSize(frame))
+      CVPixelBufferUnlockBaseAddress(frame, [])
+      XCTAssertTrue(
+        adaptor.append(frame, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: frameRate)))
+    }
+    input.markAsFinished()
+    writer.endSession(atSourceTime: CMTime(value: CMTimeValue(frames), timescale: frameRate))
+    let finished = expectation(description: "clip written")
+    writer.finishWriting { finished.fulfill() }
+    wait(for: [finished], timeout: 10)
+    XCTAssertEqual(writer.status, .completed)
+  }
+
+  /// The presentation times of `asset`'s video samples, in seconds, sorted.
+  private func presentationTimes(in asset: AVAsset) throws -> [Double] {
+    let track = try XCTUnwrap(asset.tracks(withMediaType: .video).first)
+    let reader = try AVAssetReader(asset: asset)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+    reader.add(output)
+    XCTAssertTrue(reader.startReading())
+    var times: [Double] = []
+    while let sample = output.copyNextSampleBuffer() {
+      if CMSampleBufferGetNumSamples(sample) > 0 {
+        times.append(CMSampleBufferGetPresentationTimeStamp(sample).seconds)
+      }
+    }
+    return times.sorted()
+  }
+}
+
 final class DivineCameraLensSwitchingTests: XCTestCase {
   /// Stands in for an `AVCaptureDevice`, which cannot be created in a test:
   /// the helper only sends it the switching behavior setter.

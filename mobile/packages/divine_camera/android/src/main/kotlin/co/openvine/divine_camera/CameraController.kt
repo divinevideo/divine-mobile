@@ -150,6 +150,27 @@ class CameraController(
     // back.
     private var requestedStabilizationMode: String = STABILIZATION_OFF
 
+    // Slow motion (see [SlowMotion]): the rate it was asked to record at, kept
+    // across lens switches like the stabilization mode, and the rate the bound
+    // session records at. A camera that cannot record the requested rate
+    // binds normally, so the two differ until a camera that can is bound.
+    private var requestedSlowMotionFrameRate: Int? = null
+
+    /** The [retimedBitRateFactor] the current [videoCapture] was built with. */
+    private var videoCaptureBitRateFactor = 1
+    private var activeSlowMotionFrameRate: Int? = null
+    // The slow-motion rates of every camera bound so far, by camera id. Found
+    // before the first bind of a camera, while its use cases are unbound.
+    private val slowMotionFrameRatesByCamera = mutableMapOf<String, List<Int>>()
+    // The rates each camera records only through [HighSpeedCamera], by camera
+    // id: CameraX offers no high-speed recording there.
+    private val highSpeedConfigsByCamera =
+        mutableMapOf<String, Map<Int, HighSpeedCamera.Config>>()
+    // The Camera2 session that runs instead of CameraX while such a rate is
+    // bound. [camera] then is bound without use cases, which keeps it closed
+    // and still answers for its info.
+    private var highSpeed: HighSpeedCamera? = null
+
     // Dual-camera capture: the front and the back camera bound at once
     // through CameraX's concurrent-camera mode. [camera] / [preview] /
     // [videoCapture] / [surfaceProducer] keep meaning the main camera, the one
@@ -1187,7 +1208,11 @@ class CameraController(
      * supported modes.
      */
     private fun resolvedCamera2StabilizationMode(): Int {
-        if (requestedStabilizationMode == STABILIZATION_OFF) {
+        // A high-speed session takes no stabilization, and a 60 fps one has
+        // no budget for it on most devices.
+        if (requestedStabilizationMode == STABILIZATION_OFF ||
+            requestedSlowMotionFrameRate != null
+        ) {
             return CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF
         }
         val (onSupported, previewSupported) = stabilizationSupport()
@@ -1242,13 +1267,26 @@ class CameraController(
         )
         .setAspectRatio(aspectRatio)
         .setExecutor(cameraExecutor)
-        .setTargetVideoEncodingBitRate(videoEncodingBitRate(videoQuality))
+        .setTargetVideoEncodingBitRate(
+            videoEncodingBitRate(videoQuality) * retimedBitRateFactor()
+        )
         // setAudioSource is @RestrictTo(LIBRARY): CameraX 1.5.3 publishes no
         // supported way to choose the source, and no way at all to route
         // capture to a specific AudioDeviceInfo. Pinned by
         // AudioInputSourceTest so a CameraX bump that drops it fails the build.
         .setAudioSource(resolveAudioSource())
         .build()
+
+    /**
+     * How much more bit rate a slow-motion take needs that is retimed after
+     * recording: it records twice the frames a second, and each one should
+     * keep the bits a 30 fps frame gets. The high-speed session encodes at
+     * the slowed rate already.
+     */
+    private fun retimedBitRateFactor(): Int {
+        val rate = requestedSlowMotionFrameRate ?: return 1
+        return if (SlowMotion.needsRetime(rate)) SlowMotion.slowdown(rate) else 1
+    }
 
     /**
      * Builds the VideoCapture use case around a fresh [Recorder], mirroring
@@ -1258,6 +1296,7 @@ class CameraController(
      */
     private fun buildVideoCapture(aspectRatio: Int): VideoCapture<Recorder> {
         recorderNeedsReplacement = false
+        videoCaptureBitRateFactor = retimedBitRateFactor()
         return VideoCapture.Builder(buildRecorder(aspectRatio))
             .setMirrorMode(
                 if (mirrorFrontCameraOutput &&
@@ -1351,7 +1390,7 @@ class CameraController(
 
         try {
             // Unbind all use cases before rebinding
-            provider.unbindAll()
+            unbindCameras(provider)
             DivineCameraLog.d(TAG, "Unbound all previous use cases")
 
             // Release previous resources only if not already handled (e.g., by switchCamera)
@@ -1445,8 +1484,15 @@ class CameraController(
 
             DivineCameraLog.d(TAG, "Binding use cases to lifecycle...")
 
-            // Bind use cases to camera
-            camera = bindUseCasesWithPhoto(provider, cameraSelector)
+            // Bind use cases to camera. The first bind reports through the
+            // preview's surface request, which a high-speed session never
+            // makes: it starts at normal speed, and Dart asks again.
+            camera = bindUseCasesWithPhoto(
+                provider,
+                cameraSelector,
+                targetAspectRatio,
+                allowHighSpeedCamera = false,
+            )
 
             DivineCameraLog.d(TAG, "Camera bound successfully")
 
@@ -1545,7 +1591,7 @@ class CameraController(
         var didSwapTexture = false
         try {
             // Unbind all use cases
-            provider.unbindAll()
+            unbindCameras(provider)
 
             // Give the incoming camera a brand-new texture and retire the
             // outgoing one (kept alive so the Dart freeze-gate keeps showing its
@@ -1618,7 +1664,7 @@ class CameraController(
             videoCapture = buildVideoCapture(targetAspectRatio)
 
             // Bind use cases to the new camera
-            camera = bindUseCasesWithPhoto(provider, cameraSelector)
+            camera = bindUseCasesWithPhoto(provider, cameraSelector, targetAspectRatio)
 
             // Get camera info from new camera
             camera?.let { cam ->
@@ -1739,6 +1785,10 @@ class CameraController(
             callback(null, "Cannot change dual camera while recording")
             return
         }
+        if (enabled && requestedSlowMotionFrameRate != null) {
+            callback(null, "Cannot use dual camera with slow motion")
+            return
+        }
         val provider = cameraProvider ?: run {
             callback(null, "Camera provider not available")
             return
@@ -1750,7 +1800,7 @@ class CameraController(
         if (!enabled) {
             DivineCameraLog.info("Dual camera off", name = "DivineCamera.DualCamera")
             try {
-                provider.unbindAll()
+                unbindCameras(provider)
             } catch (e: Exception) {
                 DivineCameraLog.w(TAG, "Unbind before leaving dual camera failed: ${e.message}")
             }
@@ -1790,7 +1840,7 @@ class CameraController(
             return
         }
         try {
-            provider.unbindAll()
+            unbindCameras(provider)
             bindDualCameras(provider, pair.first, pair.second)
             isDualCameraEnabled = true
         } catch (e: Exception) {
@@ -2047,7 +2097,7 @@ class CameraController(
         val previousLensType = currentLensType
         surfaceProducer = secondarySurfaceProducer.also { secondarySurfaceProducer = surfaceProducer }
         try {
-            provider.unbindAll()
+            unbindCameras(provider)
             bindDualCameras(provider, newMain, newOther)
         } catch (e: Exception) {
             DivineCameraLog.error(
@@ -2171,7 +2221,7 @@ class CameraController(
             return
         }
         try {
-            provider.unbindAll()
+            unbindCameras(provider)
             releaseSecondaryCamera()
             bindDualCameras(provider, pair.first, pair.second)
             callback(getCameraState(), null)
@@ -2357,7 +2407,7 @@ class CameraController(
 
             when (mode) {
                 "off" -> {
-                    cam.cameraControl.enableTorch(false)
+                    applyTorch(cam, false)
                     isTorchEnabled = false
                     isAutoFlashMode = false
                     autoFlashTorchEnabled = false
@@ -2366,7 +2416,7 @@ class CameraController(
 
                 "auto" -> {
                     // Auto mode - will check brightness when recording starts
-                    cam.cameraControl.enableTorch(false)
+                    applyTorch(cam, false)
                     isTorchEnabled = false
                     isAutoFlashMode = true
                     autoFlashTorchEnabled = false
@@ -2375,7 +2425,7 @@ class CameraController(
                 }
 
                 "on" -> {
-                    cam.cameraControl.enableTorch(false)
+                    applyTorch(cam, false)
                     isTorchEnabled = false
                     isAutoFlashMode = false
                     currentFlashMode = ImageCapture.FLASH_MODE_ON
@@ -2387,7 +2437,7 @@ class CameraController(
                     currentFlashMode = ImageCapture.FLASH_MODE_OFF
                     // CameraX refuses the torch while the boost is on.
                     applyLowLightBoost(cam)
-                    cam.cameraControl.enableTorch(true)
+                    applyTorch(cam, true)
                 }
             }
             // A torch put out lets the boost back on.
@@ -2508,7 +2558,7 @@ class CameraController(
             } else {
                 camera?.let { cam ->
                     applyLowLightBoost(cam)
-                    cam.cameraControl.enableTorch(true)
+                    applyTorch(cam, true)
                 }
                 DivineCameraLog.d(TAG, "Auto flash: Torch enabled for back camera")
             }
@@ -2532,7 +2582,7 @@ class CameraController(
                 DivineCameraLog.d(TAG, "Auto flash: Screen flash disabled for front camera")
             } else {
                 camera?.let { cam ->
-                    cam.cameraControl.enableTorch(false)
+                    applyTorch(cam, false)
                     applyLowLightBoost(cam)
                 }
                 DivineCameraLog.d(TAG, "Auto flash: Torch disabled for back camera")
@@ -2549,6 +2599,7 @@ class CameraController(
      */
     fun setFocusPoint(x: Float, y: Float): Boolean {
         val cam = camera ?: return false
+        if (highSpeed != null) return false
 
         return try {
             // SurfaceOrientedMeteringPointFactory with (1f, 1f) accepts normalized 0-1 coordinates
@@ -2597,6 +2648,7 @@ class CameraController(
      */
     fun setExposurePoint(x: Float, y: Float): Boolean {
         val cam = camera ?: return false
+        if (highSpeed != null) return false
 
         return try {
             // SurfaceOrientedMeteringPointFactory with (1f, 1f) accepts normalized 0-1 coordinates
@@ -2842,6 +2894,7 @@ class CameraController(
      * torch and after putting it out; CameraX runs the two in order.
      */
     private fun applyLowLightBoost(cam: Camera) {
+        if (highSpeed != null) return
         val info = cam.cameraInfo
         if (!info.isLowLightBoostSupported) return
         if (lowLightBoostObservedInfo !== info) {
@@ -2980,6 +3033,7 @@ class CameraController(
         val ticket = meteringGate.onFrame(frameCameraId, aeSettled && awbSettled) ?: return
         mainHandler.post {
             if (!meteringGate.settle(ticket)) return@post
+            if (highSpeed != null) return@post
             val cam = camera ?: return@post
             if (pictureExposureLocked || pictureWhiteBalanceLocked) {
                 applyPictureSettings(cam, refocus = false)
@@ -3211,7 +3265,8 @@ class CameraController(
     /** Picture settings and what the active camera supports, for Dart. */
     @SuppressLint("UnsafeOptInUsageError")
     private fun pictureSettingsState(): Map<String, Any?> {
-        val cam = camera
+        // A high-speed session takes none of the picture settings.
+        val cam = camera.takeIf { highSpeed == null }
         val exposureState = cam?.cameraInfo?.exposureState
         val info = cam?.let { Camera2CameraInfo.from(it.cameraInfo) }
         val step = if (exposureState?.isExposureCompensationSupported == true) {
@@ -3422,7 +3477,7 @@ class CameraController(
             currentLensType = targetLensType
             currentLens = getLensFacingForType(targetLensType)
 
-            provider.unbindAll()
+            unbindCameras(provider)
 
             val cameraSelector =
                 buildCameraSelectorForLens(targetLensType, provider)
@@ -3488,7 +3543,7 @@ class CameraController(
 
             videoCapture = buildVideoCapture(targetAspectRatio)
 
-            camera = bindUseCasesWithPhoto(provider, cameraSelector)
+            camera = bindUseCasesWithPhoto(provider, cameraSelector, targetAspectRatio)
 
             camera?.let { cam ->
                 val zoomState =
@@ -3546,7 +3601,7 @@ class CameraController(
                 val effectiveMin = if (!autoLensSwitchRequested && minZoom < 1.0f) 1.0f else minZoom
                 val clampedLevel =
                     level.coerceIn(effectiveMin, maxZoom)
-                cam.cameraControl.setZoomRatio(clampedLevel)
+                applyZoomRatio(cam, clampedLevel)
                 currentZoom = clampedLevel
                 DivineCameraLog.d(TAG, "Zoom level set: $clampedLevel")
                 zoomStateMap(clampedLevel, effectiveMin, maxZoom)
@@ -3564,8 +3619,11 @@ class CameraController(
         val (targetLens, nativeZoom) =
             virtualToNativeZoom(clampedVirtual)
 
-        // Switch lens if needed (skip during recording)
-        if (targetLens != currentLensType && !isRecording) {
+        // Switch lens if needed (skip during recording). Slow motion stays on
+        // its lens: another one may not record the rate.
+        if (targetLens != currentLensType && !isRecording &&
+            requestedSlowMotionFrameRate == null
+        ) {
             autoSwitchToLens(targetLens, nativeZoom)
             return zoomStateMap(clampedVirtual, virtualMinZoom, virtualMaxZoom)
         }
@@ -3580,7 +3638,7 @@ class CameraController(
             val lensRatio = currentLensZoomRatio()
             val clampedNative =
                 nativeZoomOnLens(clampedVirtual, lensRatio, minZoom, maxZoom)
-            cam.cameraControl.setZoomRatio(clampedNative)
+            applyZoomRatio(cam, clampedNative)
             currentZoom = clampedNative
             virtualCurrentZoom =
                 virtualZoomShown(clampedVirtual, lensRatio, clampedNative)
@@ -3623,8 +3681,9 @@ class CameraController(
         }
         if (mode == requestedStabilizationMode) return true
         // Concurrent streams do not guarantee stabilization, and the rebind
-        // below would swap the dual cameras instead.
-        if (isDualCameraEnabled) return false
+        // below would swap the dual cameras instead. Slow motion records
+        // without it.
+        if (isDualCameraEnabled || requestedSlowMotionFrameRate != null) return false
         if (isRecording) {
             DivineCameraLog.w(
                 TAG,
@@ -3700,12 +3759,83 @@ class CameraController(
      */
     private fun bindUseCasesWithPhoto(
         provider: ProcessCameraProvider,
-        cameraSelector: CameraSelector
+        cameraSelector: CameraSelector,
+        aspectRatio: Int,
+        allowHighSpeedCamera: Boolean = true,
     ): Camera? {
         // Any full bind (initialize, lens switch, stabilization change) leaves
         // the camera running, which supersedes a pause.
         isPaused = false
         val owner = activity as LifecycleOwner
+
+        var slowMotionRate = slowMotionRateToBind(provider, cameraSelector)
+        val highSpeedConfig = slowMotionRate?.let {
+            highSpeedConfigOf(provider, cameraSelector, it)
+        }
+        if (highSpeedConfig != null && !allowHighSpeedCamera) {
+            requestedSlowMotionFrameRate = null
+            slowMotionRate = null
+        } else if (slowMotionRate != null && highSpeedConfig != null) {
+            try {
+                // Without use cases CameraX keeps the camera closed for
+                // Camera2 to open, and still answers for its info and zoom.
+                val infoOnly = provider.bindToLifecycle(owner, cameraSelector)
+                openHighSpeed(highSpeedConfig, zoom = 1f)
+                imageCapture = null
+                activeSlowMotionFrameRate = slowMotionRate
+                DivineCameraLog.info(
+                    "Slow motion bound at $slowMotionRate fps through Camera2 " +
+                        "(${highSpeedConfig.size}, camera ${highSpeedConfig.cameraId})",
+                    name = "DivineCamera.SlowMotion"
+                )
+                return infoOnly
+            } catch (e: Exception) {
+                DivineCameraLog.error(
+                    "Slow motion at $slowMotionRate fps failed to open through Camera2: " +
+                        "${e.message}",
+                    name = "DivineCamera.SlowMotion"
+                )
+                forgetSlowMotionFrameRate(provider, cameraSelector, slowMotionRate)
+                requestedSlowMotionFrameRate = null
+                unbindCameras(provider)
+            }
+        } else if (slowMotionRate != null) {
+            try {
+                // Its sessions take a preview and a video output only.
+                val bound = SlowMotion.bind(
+                    provider,
+                    owner,
+                    cameraSelector,
+                    checkNotNull(preview),
+                    checkNotNull(videoCapture),
+                    slowMotionRate,
+                )
+                imageCapture = null
+                activeSlowMotionFrameRate = slowMotionRate
+                DivineCameraLog.info(
+                    "Slow motion bound at $slowMotionRate fps",
+                    name = "DivineCamera.SlowMotion"
+                )
+                return bound
+            } catch (e: Exception) {
+                // Reported supported but refused: binds normally, and the
+                // camera no longer offers the rate.
+                DivineCameraLog.error(
+                    "Slow motion at $slowMotionRate fps failed to bind: ${e.message}",
+                    name = "DivineCamera.SlowMotion"
+                )
+                forgetSlowMotionFrameRate(provider, cameraSelector, slowMotionRate)
+                requestedSlowMotionFrameRate = null
+                unbindCameras(provider)
+            }
+        }
+        activeSlowMotionFrameRate = null
+        // Built for a retimed take this lens does not record: a normal take
+        // keeps a 30 fps bit rate.
+        if (videoCaptureBitRateFactor != retimedBitRateFactor()) {
+            videoCapture = buildVideoCapture(aspectRatio)
+        }
+
         val photo = ImageCapture.Builder()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
             .setTargetAspectRatio(AspectRatio.RATIO_16_9)
@@ -3725,9 +3855,239 @@ class CameraController(
                     "capture disabled on this device: ${e.message}"
             )
             imageCapture = null
-            provider.unbindAll()
+            unbindCameras(provider)
             provider.bindToLifecycle(owner, cameraSelector, preview, videoCapture)
         }
+    }
+
+    /**
+     * The slow-motion rate to bind the camera behind [selector] at: the
+     * requested one, when that camera can record it. Measures the camera's
+     * rates on its first bind, so [getCameraState] can offer them.
+     */
+    private fun slowMotionRateToBind(
+        provider: ProcessCameraProvider,
+        selector: CameraSelector
+    ): Int? {
+        val rates = slowMotionFrameRatesOf(provider, selector)
+        val requested = requestedSlowMotionFrameRate ?: return null
+        if (requested !in rates) {
+            // A lens that cannot record it drops the request, so a later
+            // bind never brings slow motion back unasked: the app asks again
+            // for a lens that can.
+            DivineCameraLog.info(
+                "Slow motion at $requested fps unsupported here, turning it off",
+                name = "DivineCamera.SlowMotion"
+            )
+            requestedSlowMotionFrameRate = null
+            return null
+        }
+        return requested
+    }
+
+    @SuppressLint("UnsafeOptInUsageError")
+    private fun slowMotionCameraId(
+        provider: ProcessCameraProvider,
+        selector: CameraSelector
+    ): Pair<CameraInfo, String>? = runCatching {
+        val info = provider.getCameraInfo(selector)
+        info to Camera2CameraInfo.from(info).cameraId
+    }.getOrNull()
+
+    private fun slowMotionFrameRatesOf(
+        provider: ProcessCameraProvider,
+        selector: CameraSelector
+    ): List<Int> {
+        val (info, id) = slowMotionCameraId(provider, selector) ?: return emptyList()
+        slowMotionFrameRatesByCamera[id]?.let { return it }
+        val unboundPreview = preview ?: return emptyList()
+        val unboundCapture = videoCapture ?: return emptyList()
+        val cameraXRates = SlowMotion.supportedFrameRates(info, unboundPreview, unboundCapture)
+        // The Camera2 path cannot mirror, so a mirrored front camera keeps
+        // to what CameraX records.
+        val mirrors = mirrorFrontCameraOutput &&
+            info.lensFacing == CameraSelector.LENS_FACING_FRONT
+        val highSpeedConfigs = if (mirrors) {
+            emptyMap()
+        } else {
+            HighSpeedCamera.configs(context, id, highSpeedMaxSize())
+                .filterKeys { it !in cameraXRates }
+        }
+        highSpeedConfigsByCamera[id] = highSpeedConfigs
+        val rates = (cameraXRates + highSpeedConfigs.keys).distinct().sorted()
+        DivineCameraLog.info(
+            "Slow-motion rates of camera $id: $rates" +
+                if (highSpeedConfigs.isEmpty()) "" else " (Camera2: ${highSpeedConfigs.values})",
+            name = "DivineCamera.SlowMotion"
+        )
+        slowMotionFrameRatesByCamera[id] = rates
+        return rates
+    }
+
+    /**
+     * How the camera behind [selector] records [rate] through
+     * [HighSpeedCamera], or null when CameraX records it, or nothing does.
+     */
+    private fun highSpeedConfigOf(
+        provider: ProcessCameraProvider,
+        selector: CameraSelector,
+        rate: Int
+    ): HighSpeedCamera.Config? {
+        val (_, id) = slowMotionCameraId(provider, selector) ?: return null
+        slowMotionFrameRatesOf(provider, selector)
+        return highSpeedConfigsByCamera[id]?.get(rate)
+    }
+
+    /** The largest high-speed size that keeps to the recording quality. */
+    private fun highSpeedMaxSize(): android.util.Size = when (videoQuality) {
+        Quality.SD, Quality.LOWEST, Quality.HD -> android.util.Size(1280, 720)
+        else -> android.util.Size(1920, 1080)
+    }
+
+    /**
+     * Shows the preview of [config]'s camera on the current texture through
+     * a [HighSpeedCamera]. Throws when the session cannot be started.
+     */
+    private fun openHighSpeed(config: HighSpeedCamera.Config, zoom: Float) {
+        val producer = surfaceProducer ?: throw IllegalStateException("No preview texture")
+        videoWidth = config.size.width
+        videoHeight = config.size.height
+        aspectRatio = videoHeight.toFloat() / videoWidth.toFloat()
+        producer.setSize(videoWidth, videoHeight)
+        val surface = resolvePreviewSurface()?.takeIf { it.isValid }
+            ?: throw IllegalStateException("Preview texture unavailable")
+        val session = HighSpeedCamera(context, config, exposureCaptureCallback) { message ->
+            onHighSpeedFailed(config, message)
+        }
+        session.open(surface, zoom, isTorchLit, context.cacheDir)
+        highSpeed = session
+    }
+
+    /** Closes the [HighSpeedCamera] session, if one runs. */
+    private fun closeHighSpeed() {
+        val session = highSpeed ?: return
+        highSpeed = null
+        session.close()
+    }
+
+    /** Unbinds every CameraX use case and closes a high-speed session. */
+    private fun unbindCameras(provider: ProcessCameraProvider) {
+        closeHighSpeed()
+        provider.unbindAll()
+    }
+
+    /**
+     * A running high-speed session failed: saves a take in progress, stops
+     * offering the rate on that camera and goes back to normal speed.
+     */
+    private fun onHighSpeedFailed(config: HighSpeedCamera.Config, message: String) {
+        if (highSpeed?.config !== config) return
+        if (isRecording) autoStopRecording()
+        closeHighSpeed()
+        highSpeedConfigsByCamera[config.cameraId] =
+            highSpeedConfigsByCamera[config.cameraId].orEmpty() - config.frameRate
+        slowMotionFrameRatesByCamera[config.cameraId] =
+            slowMotionFrameRatesByCamera[config.cameraId].orEmpty() - config.frameRate
+        requestedSlowMotionFrameRate = null
+        activeSlowMotionFrameRate = null
+        DivineCameraLog.error(
+            "Slow motion at ${config.frameRate} fps stopped ($message), back to normal speed",
+            name = "DivineCamera.SlowMotion"
+        )
+        if (!isPaused && !isReleased) {
+            switchCamera(currentLensType) { _, error ->
+                if (error != null) {
+                    DivineCameraLog.e(TAG, "Rebinding after the high-speed failure failed: $error")
+                }
+            }
+        }
+    }
+
+    private fun applyZoomRatio(cam: Camera, ratio: Float) {
+        val session = highSpeed
+        if (session != null) {
+            session.setZoomRatio(ratio)
+        } else {
+            cam.cameraControl.setZoomRatio(ratio)
+        }
+    }
+
+    private fun applyTorch(cam: Camera, on: Boolean) {
+        val session = highSpeed
+        if (session != null) {
+            session.setTorch(on)
+        } else {
+            cam.cameraControl.enableTorch(on)
+        }
+    }
+
+    private fun forgetSlowMotionFrameRate(
+        provider: ProcessCameraProvider,
+        selector: CameraSelector,
+        rate: Int
+    ) {
+        val (_, id) = slowMotionCameraId(provider, selector) ?: return
+        slowMotionFrameRatesByCamera[id] =
+            slowMotionFrameRatesByCamera[id].orEmpty() - rate
+        highSpeedConfigsByCamera[id] = highSpeedConfigsByCamera[id].orEmpty() - rate
+    }
+
+    /** The slow-motion rates of the bound main camera, empty before a bind. */
+    private fun currentSlowMotionFrameRates(): List<Int> {
+        val id = camera?.let { cameraIdOf(it) } ?: return emptyList()
+        return slowMotionFrameRatesByCamera[id].orEmpty()
+    }
+
+    /**
+     * Turns slow motion on at [frameRate], or off when it is null, by
+     * rebinding the current lens like a stabilization change. Completes once
+     * the camera delivers frames again.
+     */
+    fun setSlowMotionFrameRate(
+        frameRate: Int?,
+        callback: (Map<String, Any?>?, String?) -> Unit
+    ) {
+        if (frameRate == requestedSlowMotionFrameRate &&
+            frameRate == activeSlowMotionFrameRate
+        ) {
+            callback(getCameraState(), null)
+            return
+        }
+        if (isRecording || recording != null) {
+            callback(null, "Cannot change slow motion while recording")
+            return
+        }
+        if (frameRate != null && isDualCameraEnabled) {
+            callback(null, "Cannot record slow motion with dual camera")
+            return
+        }
+        if (frameRate != null && frameRate !in currentSlowMotionFrameRates()) {
+            callback(null, "This camera cannot record slow motion at $frameRate fps")
+            return
+        }
+        requestedSlowMotionFrameRate = frameRate
+        DivineCameraLog.info(
+            "Slow motion ${frameRate?.let { "at $it fps" } ?: "off"}",
+            name = "DivineCamera.SlowMotion"
+        )
+
+        // Not bound yet: the next bind applies it.
+        if (camera == null || isAutoSwitching) {
+            callback(getCameraState(), null)
+            return
+        }
+
+        // Rebinds like a stabilization change, keeping the zoom.
+        val zoomToRestore =
+            if (autoLensSwitchEnabled) virtualCurrentZoom else currentZoom
+        switchCamera(
+            currentLensType,
+            onBound = {
+                if (zoomToRestore != 1.0f) {
+                    setZoomLevel(zoomToRestore)
+                }
+            }
+        ) { state, error -> callback(state, error) }
     }
 
     /**
@@ -3878,7 +4238,7 @@ class CameraController(
         // Normally [resumePreview] has already swapped it; this covers a
         // source lost without a background round trip (the camera was taken
         // by another app).
-        if (recorderNeedsReplacement) {
+        if (recorderNeedsReplacement && highSpeed == null) {
             val provider = cameraProvider
             if (provider != null) {
                 try {
@@ -3909,8 +4269,19 @@ class CameraController(
             return
         }
 
+        highSpeed?.let { session ->
+            startHighSpeedRecording(session, maxDurationMs, useCache, outputDirectory, callback)
+            return
+        }
+
         // Check brightness and enable auto-flash if needed (instant, uses Camera2 exposure values)
         checkAndEnableAutoFlash()
+
+        // A slow-motion take records no sound, and its length and time limit
+        // count in slowed time: the wall clock runs `slowdown` times faster.
+        val slowMotionRate = activeSlowMotionFrameRate
+        val slowdown = slowMotionRate?.let { SlowMotion.slowdown(it) } ?: 1
+        val wallMaxDurationMs = maxDurationMs?.let { it / slowdown }
 
         try {
             // Create output file - use cache, provided directory, or default to filesDir
@@ -3943,9 +4314,8 @@ class CameraController(
             }
 
             val recorder = videoCap.output
-            recording = recorder
-                .prepareRecording(context, outputOptions)
-                .withAudioEnabled()
+            val pendingRecording = recorder.prepareRecording(context, outputOptions)
+            recording = (if (slowMotionRate == null) pendingRecording.withAudioEnabled() else pendingRecording)
                 .start(ContextCompat.getMainExecutor(context)) { event ->
                     when (event) {
                         is VideoRecordEvent.Start -> {
@@ -3961,7 +4331,9 @@ class CameraController(
                             // Forward audio-source state transitions: a mid-
                             // recording switch to SILENCED / SOURCE_ERROR is the
                             // direct cause of clips saved without sound (#4779).
-                            logAudioStateTransition(event.recordingStats.audioStats)
+                            if (slowMotionRate == null) {
+                                logAudioStateTransition(event.recordingStats.audioStats)
+                            }
 
                             // Status events are sent continuously during recording
                             // When recordedDurationNanos > 0, the encoder is truly recording frames
@@ -3984,8 +4356,8 @@ class CameraController(
                                 )
 
                                 // Schedule auto-stop if maxDuration is set
-                                if (maxDurationMs != null && maxDurationMs > 0) {
-                                    stopArbiter.scheduleMaxDuration(maxDurationMs.toLong()) {
+                                if (wallMaxDurationMs != null && wallMaxDurationMs > 0) {
+                                    stopArbiter.scheduleMaxDuration(wallMaxDurationMs.toLong()) {
                                         DivineCameraLog.d(
                                             TAG,
                                             "Max duration reached (${maxDurationMs}ms) - auto-stopping recording"
@@ -4115,68 +4487,86 @@ class CameraController(
 
                             // Build the result map once
                             val file = currentRecordingFile
-                            val mainResult = if (file != null && file.exists() && file.length() > 0) {
-                                val duration = System.currentTimeMillis() - recordingStartTime
-                                mapOf(
-                                    "filePath" to file.absolutePath,
-                                    "durationMs" to duration.toInt(),
-                                    "width" to videoWidth,
-                                    "height" to videoHeight,
-                                    "lens" to currentLensType
-                                )
-                            } else null
+                            val wallDurationMs = System.currentTimeMillis() - recordingStartTime
+                            fun deliverTake(slowedBy: Int) {
+                                val mainResult = if (file != null && file.exists() && file.length() > 0) {
+                                    val duration = wallDurationMs * slowedBy
+                                    mapOf(
+                                        "filePath" to file.absolutePath,
+                                        "durationMs" to duration.toInt(),
+                                        "width" to videoWidth,
+                                        "height" to videoHeight,
+                                        "lens" to currentLensType
+                                    )
+                                } else null
 
-                            // A dual-camera take reports once the second
-                            // camera's file is written too.
-                            awaitSecondaryTake { secondary ->
-                            val result = when {
-                                mainResult == null -> {
-                                    (secondary?.get("filePath") as? String)
-                                        ?.let { File(it).delete() }
-                                    null
+                                // A dual-camera take reports once the second
+                                // camera's file is written too.
+                                awaitSecondaryTake { secondary ->
+                                val result = when {
+                                    mainResult == null -> {
+                                        (secondary?.get("filePath") as? String)
+                                            ?.let { File(it).delete() }
+                                        null
+                                    }
+                                    secondary == null -> mainResult
+                                    else -> mainResult + ("secondary" to secondary)
                                 }
-                                secondary == null -> mainResult
-                                else -> mainResult + ("secondary" to secondary)
+
+                                // Only the stop that ended the recording gets the file:
+                                // the manual one or the time limit's, never both.
+                                stopArbiter.finish(
+                                    result,
+                                    if (result == null) "Recording file not found or empty" else null
+                                )
+
+                                // Nobody asked for this stop (the app went to the
+                                // background, or the camera was taken away), so
+                                // tell Flutter the recording is over and hand it
+                                // what was captured, like the iOS interruption
+                                // salvage does.
+                                if (isUnsolicitedFinalize(
+                                        trulyStarted = wasTrulyStarted,
+                                        stopRequested = stopRequested
+                                    )
+                                ) {
+                                    val take = result?.takeIf { isFinalizedOutputPlayable(event.error) }
+                                    if (take != null) {
+                                        DivineCameraLog.info(
+                                            "Recording ended without a stop request " +
+                                                "(error ${event.error}) — saving what was " +
+                                                "captured: $take",
+                                            name = "DivineCamera.Recording"
+                                        )
+                                    } else {
+                                        DivineCameraLog.error(
+                                            "Recording ended without a stop request " +
+                                                "(error ${event.error}) with nothing to save" +
+                                                if (result != null) " (output not playable)" else "",
+                                            name = "DivineCamera.Recording"
+                                        )
+                                    }
+                                    // Sent even when nothing was saved: an empty
+                                    // map has no filePath, which tells Dart the
+                                    // recording is over (#9261).
+                                    onAutoStopListener?.invoke(take ?: emptyMap())
+                                }
+                                }
                             }
 
-                            // Only the stop that ended the recording gets the file:
-                            // the manual one or the time limit's, never both.
-                            stopArbiter.finish(
-                                result,
-                                if (result == null) "Recording file not found or empty" else null
-                            )
-
-                            // Nobody asked for this stop (the app went to the
-                            // background, or the camera was taken away), so
-                            // tell Flutter the recording is over and hand it
-                            // what was captured, like the iOS interruption
-                            // salvage does.
-                            if (isUnsolicitedFinalize(
-                                    trulyStarted = wasTrulyStarted,
-                                    stopRequested = stopRequested
-                                )
+                            // A 60 fps take is still at full speed: slow it
+                            // off the main thread before handing it over. One
+                            // that cannot be slowed stays a 60 fps clip.
+                            if (slowMotionRate != null &&
+                                SlowMotion.needsRetime(slowMotionRate) &&
+                                file != null && file.exists() && file.length() > 0
                             ) {
-                                val take = result?.takeIf { isFinalizedOutputPlayable(event.error) }
-                                if (take != null) {
-                                    DivineCameraLog.info(
-                                        "Recording ended without a stop request " +
-                                            "(error ${event.error}) — saving what was " +
-                                            "captured: $take",
-                                        name = "DivineCamera.Recording"
-                                    )
-                                } else {
-                                    DivineCameraLog.error(
-                                        "Recording ended without a stop request " +
-                                            "(error ${event.error}) with nothing to save" +
-                                            if (result != null) " (output not playable)" else "",
-                                        name = "DivineCamera.Recording"
-                                    )
-                                }
-                                // Sent even when nothing was saved: an empty
-                                // map has no filePath, which tells Dart the
-                                // recording is over (#9261).
-                                onAutoStopListener?.invoke(take ?: emptyMap())
-                            }
+                                Thread({
+                                    val retimed = SlowMotion.retime(file, slowdown)
+                                    mainHandler.post { deliverTake(if (retimed) slowdown else 1) }
+                                }, "DivineCameraSlowMotion").start()
+                            } else {
+                                deliverTake(slowdown)
                             }
 
                             currentRecordingFile = null
@@ -4198,13 +4588,142 @@ class CameraController(
     }
 
     /**
+     * Records a take through the high-speed [session]: at its capture rate,
+     * without sound, slowed to 30 fps once written. Like a CameraX take it
+     * reports its start once the first frame is captured, and its time
+     * limit counts in slowed time.
+     */
+    private fun startHighSpeedRecording(
+        session: HighSpeedCamera,
+        maxDurationMs: Int?,
+        useCache: Boolean,
+        outputDirectory: String?,
+        callback: (String?) -> Unit
+    ) {
+        checkAndEnableAutoFlash()
+        val rate = session.config.frameRate
+        val slowdown = SlowMotion.slowdown(rate)
+        val wallMaxDurationMs = maxDurationMs?.let { it / slowdown }
+        val outputDir = when {
+            outputDirectory != null -> File(outputDirectory)
+            useCache -> context.cacheDir
+            else -> context.filesDir
+        }
+        // Milliseconds, not seconds: two short high-speed takes can start in
+        // the same second, and MediaRecorder would overwrite the first.
+        val outputFile = File(outputDir, "VID_${System.currentTimeMillis()}.mp4")
+        currentRecordingFile = outputFile
+        startRecordingCallback = callback
+        isRecording = true
+        recordingTrulyStarted = false
+        val bitRate = HighSpeedCamera.clampedBitRate(
+            session.config.size,
+            rate,
+            videoEncodingBitRate(videoQuality) * slowdown,
+        )
+        DivineCameraLog.info(
+            "High-speed take at $rate fps, ${bitRate / 1_000_000} Mbit/s: ${outputFile.name}",
+            name = "DivineCamera.SlowMotion"
+        )
+        session.startRecording(
+            outputFile,
+            bitRate,
+            session.orientationHint(displayDegrees(currentTargetRotation())),
+            onStarted = started@{
+                if (!isRecording || currentRecordingFile !== outputFile) return@started
+                recordingTrulyStarted = true
+                recordingStartTime = System.currentTimeMillis()
+                encoderRetryCount = 0
+                pendingRecordingParams = null
+                if (wallMaxDurationMs != null && wallMaxDurationMs > 0) {
+                    stopArbiter.scheduleMaxDuration(wallMaxDurationMs.toLong()) {
+                        autoStopRecording()
+                    }
+                }
+                startRecordingCallback?.invoke(null)
+                startRecordingCallback = null
+            },
+            onFailed = { message ->
+                isRecording = false
+                if (currentRecordingFile === outputFile) currentRecordingFile = null
+                disableAutoFlashTorch()
+                startRecordingCallback?.invoke("Failed to start recording: $message")
+                startRecordingCallback = null
+            },
+        )
+    }
+
+    /**
+     * Ends the high-speed take, slows its file to 30 fps off the main thread
+     * and hands it to the stop that owns it.
+     */
+    private fun finishHighSpeedTake(session: HighSpeedCamera) {
+        val file = currentRecordingFile
+        val slowdown = SlowMotion.slowdown(session.config.frameRate)
+        val wasTrulyStarted = recordingTrulyStarted
+        val wallDurationMs =
+            if (wasTrulyStarted) System.currentTimeMillis() - recordingStartTime else 0L
+        session.stopRecording { written ->
+            isRecording = false
+            recordingTrulyStarted = false
+            stopArbiter.cancelMaxDuration()
+            if (currentRecordingFile === file) currentRecordingFile = null
+            startRecordingCallback?.let { startCallback ->
+                startCallback("Recording stopped before first keyframe")
+                startRecordingCallback = null
+            }
+            val take = file?.takeIf {
+                written && wasTrulyStarted && it.exists() && it.length() > 0
+            }
+            if (take == null) {
+                file?.delete()
+                stopArbiter.finish(null, "Recording file not found or empty")
+                return@stopRecording
+            }
+            val width = videoWidth
+            val height = videoHeight
+            val lens = currentLensType
+            Thread({
+                val retimed = SlowMotion.retime(take, slowdown)
+                val durationMs = wallDurationMs * if (retimed) slowdown else 1
+                mainHandler.post {
+                    DivineCameraLog.info(
+                        "High-speed take written: ${durationMs}ms slowed " +
+                            "(${wallDurationMs}ms recorded, retimed=$retimed)",
+                        name = "DivineCamera.SlowMotion"
+                    )
+                    stopArbiter.finish(
+                        mapOf(
+                            "filePath" to take.absolutePath,
+                            "durationMs" to durationMs.toInt(),
+                            "width" to width,
+                            "height" to height,
+                            "lens" to lens
+                        ),
+                        null
+                    )
+                }
+            }, "DivineCameraSlowMotion").start()
+        }
+    }
+
+    /** The clockwise rotation of a display at [rotation], in degrees. */
+    private fun displayDegrees(rotation: Int): Int = when (rotation) {
+        Surface.ROTATION_90 -> 90
+        Surface.ROTATION_180 -> 180
+        Surface.ROTATION_270 -> 270
+        else -> 0
+    }
+
+    /**
      * Auto-stops recording when max duration is reached.
      * This is called internally and notifies Flutter via method channel.
      */
     private fun autoStopRecording() {
         val currentRecording = recording
+        val session = highSpeed
 
-        if (currentRecording == null || !isRecording) {
+        if ((currentRecording == null && session == null) || !isRecording) {
             return
         }
 
@@ -4232,7 +4751,11 @@ class CameraController(
         // Disable auto-flash torch if it was enabled
         disableAutoFlashTorch()
 
-        currentRecording.stop()
+        if (session != null) {
+            finishHighSpeedTake(session)
+        } else {
+            checkNotNull(currentRecording).stop()
+        }
     }
 
     /**
@@ -4246,8 +4769,9 @@ class CameraController(
         if (stopArbiter.handoffAutomaticStop(callback)) return
 
         val currentRecording = recording
+        val session = highSpeed
 
-        if (currentRecording == null || !isRecording) {
+        if ((currentRecording == null && session == null) || !isRecording) {
             callback(null, "Not recording")
             return
         }
@@ -4282,7 +4806,11 @@ class CameraController(
             // Disable auto-flash torch if it was enabled
             disableAutoFlashTorch()
 
-            currentRecording.stop()
+            if (session != null) {
+                finishHighSpeedTake(session)
+            } else {
+                checkNotNull(currentRecording).stop()
+            }
         } catch (e: Exception) {
             DivineCameraLog.e(TAG, "Failed to stop recording", e)
             stopArbiter.abandonStop()
@@ -4314,7 +4842,7 @@ class CameraController(
         val provider = cameraProvider ?: return
         if (camera == null) return
         try {
-            provider.unbindAll()
+            unbindCameras(provider)
             isPaused = true
         } catch (e: Exception) {
             DivineCameraLog.e(TAG, "Failed to unbind camera for pause", e)
@@ -4379,7 +4907,7 @@ class CameraController(
         )
         val wasBound = !isPaused
         if (wasBound) {
-            provider.unbindAll()
+            unbindCameras(provider)
             isPaused = true
         }
         videoCapture = buildVideoCapture(AspectRatio.RATIO_16_9)
@@ -4405,10 +4933,27 @@ class CameraController(
         val owner = activity as LifecycleOwner
         val selector = buildCameraSelectorForLens(currentLensType, provider)
         val photo = imageCapture
-        val bound = if (photo != null) {
-            provider.bindToLifecycle(owner, selector, preview, videoCapture, photo)
-        } else {
-            provider.bindToLifecycle(owner, selector, preview, videoCapture)
+        val slowMotionRate = activeSlowMotionFrameRate
+        val highSpeedConfig = slowMotionRate?.let { highSpeedConfigOf(provider, selector, it) }
+        if (highSpeedConfig != null) {
+            camera = provider.bindToLifecycle(owner, selector)
+            openHighSpeed(highSpeedConfig, currentZoom)
+            isPaused = false
+            DivineCameraLog.d(TAG, "High-speed camera reopened after pause")
+            return
+        }
+        val bound = when {
+            slowMotionRate != null -> SlowMotion.bind(
+                provider,
+                owner,
+                selector,
+                checkNotNull(preview),
+                checkNotNull(videoCapture),
+                slowMotionRate,
+            )
+            photo != null ->
+                provider.bindToLifecycle(owner, selector, preview, videoCapture, photo)
+            else -> provider.bindToLifecycle(owner, selector, preview, videoCapture)
         }
         camera = bound
         isPaused = false
@@ -4468,7 +5013,11 @@ class CameraController(
         // Dual capture binds both cameras without stabilization and refuses a
         // change, so it reports that rather than the mode it keeps for later.
         val (onSupported, previewSupported) =
-            if (isDualCameraEnabled) false to false else stabilizationSupport()
+            if (isDualCameraEnabled || requestedSlowMotionFrameRate != null) {
+                false to false
+            } else {
+                stabilizationSupport()
+            }
         val stabilizationModes =
             buildStabilizationModeList(onSupported, previewSupported)
         return mutableMapOf(
@@ -4485,8 +5034,8 @@ class CameraController(
             "hasFlash" to hasFlash,
             "hasFrontCamera" to hasFrontCamera,
             "hasBackCamera" to hasBackCamera,
-            "isFocusPointSupported" to isFocusPointSupported,
-            "isExposurePointSupported" to isExposurePointSupported,
+            "isFocusPointSupported" to (isFocusPointSupported && highSpeed == null),
+            "isExposurePointSupported" to (isExposurePointSupported && highSpeed == null),
             "textureId" to textureId,
             "previewRotationDegrees" to previewRotation,
             "previewHandlesTransform" to handlesTransform,
@@ -4500,7 +5049,9 @@ class CameraController(
             "availableVideoStabilizationModes" to stabilizationModes,
             "isVideoStabilizationSupported" to (stabilizationModes.size > 1),
             "isDualCameraSupported" to isDualCameraSupported(),
-            "secondaryCamera" to secondaryCameraState()
+            "secondaryCamera" to secondaryCameraState(),
+            "slowMotionFrameRates" to currentSlowMotionFrameRates(),
+            "slowMotionFrameRate" to activeSlowMotionFrameRate
         ).apply { putAll(pictureSettingsState()) }
     }
 
@@ -4538,6 +5089,7 @@ class CameraController(
             lowLightBoostObservedInfo = null
             preferredAudioInput = null
             updateBluetoothScoLink()
+            closeHighSpeed()
             cameraProvider?.unbindAll()
             cameraProvider = null
             camera = null

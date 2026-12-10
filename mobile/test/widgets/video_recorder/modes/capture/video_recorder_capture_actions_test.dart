@@ -72,6 +72,8 @@ void main() {
       List<DivineVideoClip>? clips,
       bool isDualCameraSupported = false,
       bool isDualCameraEnabled = false,
+      List<int> slowMotionFrameRates = const [],
+      int? slowMotionFrameRate,
       // Unfolded by default: most groups below drive a control that only the
       // unfolded rail lists.
       bool isActionRailExpanded = true,
@@ -105,6 +107,8 @@ void main() {
           canRecord: true,
           isDualCameraSupported: isDualCameraSupported,
           isDualCameraEnabled: isDualCameraEnabled,
+          slowMotionFrameRates: slowMotionFrameRates,
+          slowMotionFrameRate: slowMotionFrameRate,
           isActionRailExpanded: isActionRailExpanded,
           pictureCapabilities: pictureCapabilities,
         ),
@@ -657,6 +661,54 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(switchButton(tester).onTap, isNull);
+      });
+    });
+
+    group('slow motion', () {
+      Color gearColor(WidgetTester tester) => tester
+          .widget<ShadowedDivineIcon>(
+            find.descendant(
+              of: findByTooltip(l10n.videoRecorderOpenCameraSettingsLabel),
+              matching: find.byType(ShadowedDivineIcon),
+            ),
+          )
+          .color;
+
+      testWidgets('lights the camera settings gear while on', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            slowMotionFrameRates: const [60, 120],
+            slowMotionFrameRate: 60,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gearColor(tester), equals(VineTheme.vineGreen));
+      });
+
+      testWidgets('leaves the gear white at normal speed', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(slowMotionFrameRates: const [60, 120]),
+        );
+        await tester.pumpAndSettle();
+
+        expect(gearColor(tester), equals(VineTheme.whiteText));
+      });
+
+      testWidgets('hides stabilization while on', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            slowMotionFrameRates: const [60, 120],
+            slowMotionFrameRate: 60,
+            isVideoStabilizationSupported: true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.cameraStabilizationButton),
+          findsNothing,
+        );
       });
     });
 

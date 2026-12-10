@@ -182,6 +182,19 @@ abstract class DivineCameraPlatform extends PlatformInterface {
     );
   }
 
+  /// Turns slow motion on at [frameRate], or off when it is null.
+  ///
+  /// [frameRate] must be one of [CameraState.slowMotionFrameRates]. While on,
+  /// every take records at that frame rate without sound and is saved slowed
+  /// to 30 fps, so it plays `frameRate / 30` times slower.
+  ///
+  /// Returns the new camera state.
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) {
+    throw UnimplementedError(
+      'setSlowMotionFrameRate() has not been implemented.',
+    );
+  }
+
   /// Starts video recording.
   ///
   /// [maxDuration] optionally limits the recording duration.

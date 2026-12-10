@@ -72,12 +72,14 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
       recorderMode,
       stopMotionFrameCount,
       stopMotionShutterTick,
+      isSlowMotionOn,
     ) = context.select(
       (VideoRecorderBloc b) => (
         b.state.isShutterActive,
         b.state.recorderMode,
         b.state.stopMotionFrameCount,
         b.state.stopMotionShutterTick,
+        b.state.slowMotionFrameRate != null,
       ),
     );
     // Stop-motion has no clips during capture; undo removes the last still.
@@ -90,7 +92,9 @@ class VideoRecorderCaptureStack extends ConsumerWidget {
     // with IgnorePointer below — otherwise an invisible tap would silently
     // delete the last still/clip.
     final undoButtonVisible = canUndo && !isShutterActive && !fromEditor;
-    final offersSound = recorderMode.supportsSound && !fromEditor;
+    // A slowed take cannot stay in sync with a sound.
+    final offersSound =
+        recorderMode.supportsSound && !fromEditor && !isSlowMotionOn;
 
     return SafeArea(
       bottom: false,

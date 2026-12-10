@@ -32,6 +32,12 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
   /// When set, [setDualCameraEnabled] throws.
   bool failDualCamera = false;
 
+  /// The slow-motion frame rates the opened camera reports.
+  List<int> slowMotionFrameRates = const [];
+
+  /// When set, [setSlowMotionFrameRate] throws.
+  bool failSlowMotion = false;
+
   /// What [stopRecording] returns.
   VideoRecordingResult? stopResult;
 
@@ -64,6 +70,18 @@ class _FakeCameraPlatform extends DivineCameraPlatform {
       hasFrontCamera: hasBothCameras,
       hasBackCamera: hasBothCameras,
       isDualCameraSupported: dualCameraSupported,
+      slowMotionFrameRates: slowMotionFrameRates,
+    );
+  }
+
+  @override
+  Future<CameraState> setSlowMotionFrameRate(int? frameRate) async {
+    if (failSlowMotion) throw StateError('session rebuild failed');
+    return CameraState(
+      isInitialized: true,
+      textureId: 1,
+      slowMotionFrameRates: slowMotionFrameRates,
+      slowMotionFrameRate: frameRate,
     );
   }
 
@@ -454,6 +472,44 @@ void main() {
         rebuildRequests.clear();
 
         expect(await service.setDualCameraEnabled(enabled: true), isFalse);
+        expect(rebuildRequests, [isTrue]);
+      });
+    });
+
+    group('slow motion', () {
+      setUp(() {
+        platform
+          ..shouldFail = false
+          ..slowMotionFrameRates = const [60, 120];
+      });
+
+      test('reports no slow motion before initialize', () {
+        expect(service.slowMotionFrameRates, isEmpty);
+        expect(service.slowMotionFrameRate, isNull);
+      });
+
+      test('slows the camera and rebuilds the preview', () async {
+        await service.initialize();
+        rebuildRequests.clear();
+
+        expect(await service.setSlowMotionFrameRate(120), isTrue);
+
+        expect(service.slowMotionFrameRates, [60, 120]);
+        expect(service.slowMotionFrameRate, 120);
+        expect(rebuildRequests, [isTrue]);
+      });
+
+      test('refuses before initialize', () async {
+        expect(await service.setSlowMotionFrameRate(60), isFalse);
+      });
+
+      test('reports a failed rebuild as not applied', () async {
+        await service.initialize();
+        platform.failSlowMotion = true;
+        rebuildRequests.clear();
+
+        expect(await service.setSlowMotionFrameRate(60), isFalse);
+        expect(service.slowMotionFrameRate, isNull);
         expect(rebuildRequests, [isTrue]);
       });
     });

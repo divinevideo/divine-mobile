@@ -63,7 +63,15 @@ enum _PreviewControl {
 }
 
 /// The sections of the page, in the order they are listed.
-enum _Section { viewfinder, exposure, focus, whiteBalance, look, microphone }
+enum _Section {
+  slowMotion,
+  viewfinder,
+  exposure,
+  focus,
+  whiteBalance,
+  look,
+  microphone,
+}
 
 /// The camera settings page, shown over the recorder while
 /// [VideoRecorderBlocState.isCameraSettingsOpen] is true.
@@ -73,7 +81,11 @@ enum _Section { viewfinder, exposure, focus, whiteBalance, look, microphone }
 /// shows on the real picture; the recorder hides its own controls while the
 /// page is open so they do not show through.
 class VideoRecorderCameraSettingsLayer extends StatelessWidget {
-  const VideoRecorderCameraSettingsLayer({super.key});
+  const VideoRecorderCameraSettingsLayer({this.hasSound = false, super.key});
+
+  /// Whether a sound is chosen to record against. A slowed take cannot stay
+  /// in sync with it, so the page offers no slow motion meanwhile.
+  final bool hasSound;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +97,9 @@ class VideoRecorderCameraSettingsLayer extends StatelessWidget {
       duration: reduceMotion
           ? Duration.zero
           : const Duration(milliseconds: 200),
-      child: isOpen ? const _CameraSettingsScope() : const SizedBox.shrink(),
+      child: isOpen
+          ? _CameraSettingsScope(hasSound: hasSound)
+          : const SizedBox.shrink(),
     );
   }
 }
@@ -94,7 +108,9 @@ class VideoRecorderCameraSettingsLayer extends StatelessWidget {
 /// its title when it opens, and the camera preview drawn under it, whose tap
 /// would release the locks, leaves the semantics tree.
 class _CameraSettingsScope extends StatelessWidget {
-  const _CameraSettingsScope();
+  const _CameraSettingsScope({required this.hasSound});
+
+  final bool hasSound;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +119,7 @@ class _CameraSettingsScope extends StatelessWidget {
       namesRoute: true,
       explicitChildNodes: true,
       label: context.l10n.videoRecorderCameraSettingsTitle,
-      child: const BlockSemantics(child: _CameraSettingsPage()),
+      child: BlockSemantics(child: _CameraSettingsPage(hasSound: hasSound)),
     );
   }
 }
@@ -134,7 +150,9 @@ class HiddenWhileCameraSettingsOpen extends StatelessWidget {
 }
 
 class _CameraSettingsPage extends StatefulWidget {
-  const _CameraSettingsPage();
+  const _CameraSettingsPage({required this.hasSound});
+
+  final bool hasSound;
 
   @override
   State<_CameraSettingsPage> createState() => _CameraSettingsPageState();
@@ -187,6 +205,7 @@ class _CameraSettingsPageState extends State<_CameraSettingsPage> {
             body: _CameraSettingsList(
               previewing: _previewing,
               onPreviewChanged: _setPreviewing,
+              hasSound: widget.hasSound,
             ),
           ),
         ],
@@ -199,10 +218,12 @@ class _CameraSettingsList extends StatelessWidget {
   const _CameraSettingsList({
     required this.previewing,
     required this.onPreviewChanged,
+    required this.hasSound,
   });
 
   final _PreviewControl? previewing;
   final ValueChanged<_PreviewControl?> onPreviewChanged;
+  final bool hasSound;
 
   bool _isVisible(_PreviewControl? control) =>
       previewing == null || previewing == control;
@@ -216,6 +237,7 @@ class _CameraSettingsList extends StatelessWidget {
       isLevelSupported,
       audioInputs,
       offersCaptureLook,
+      supportsSlowMotion,
     ) = context.select(
       (VideoRecorderBloc b) => (
         b.state.pictureSettings,
@@ -223,6 +245,7 @@ class _CameraSettingsList extends StatelessWidget {
         b.state.isLevelSupported,
         b.state.audioInputs,
         b.state.offersCaptureLook,
+        b.state.supportsSlowMotion,
       ),
     );
     final isoStops = ManualExposureStops.isoStops(
@@ -259,6 +282,7 @@ class _CameraSettingsList extends StatelessWidget {
     // The first section sits right under the page title and keeps the
     // header's own spacing; the others get more room above.
     final firstSection = [
+      if (supportsSlowMotion) _Section.slowMotion,
       if (isLevelSupported) _Section.viewfinder,
       if (showsExposure) _Section.exposure,
       if (showsFocus) _Section.focus,
@@ -271,6 +295,21 @@ class _CameraSettingsList extends StatelessWidget {
       // An explicit padding drops the list's own safe-area inset.
       padding: .only(bottom: 32 + MediaQuery.paddingOf(context).bottom),
       children: [
+        if (supportsSlowMotion) ...[
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: _SectionHeader(
+              l10n.videoRecorderCameraSettingsSlowMotionSection,
+              isFirst: firstSection == .slowMotion,
+            ),
+          ),
+          _PreviewFade(
+            visible: _isVisible(null),
+            child: hasSound
+                ? const _SlowMotionSoundHint()
+                : const _SlowMotionList(),
+          ),
+        ],
         if (isLevelSupported) ...[
           _PreviewFade(
             visible: _isVisible(null),
@@ -902,6 +941,82 @@ class _LowLightBoostTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The speeds takes can be recorded at: normal, then every slow-motion rate
+/// the camera offers.
+class _SlowMotionList extends StatelessWidget {
+  const _SlowMotionList();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final (rates, chosen) = context.select(
+      (VideoRecorderBloc b) => (
+        b.state.slowMotionFrameRates,
+        b.state.chosenSlowMotionFrameRate,
+      ),
+    );
+    // A lens that cannot record the chosen rate records at normal speed.
+    final selected = rates.contains(chosen) ? chosen : null;
+    void select(int? frameRate) => context.read<VideoRecorderBloc>().add(
+      VideoRecorderSlowMotionFrameRateSelected(frameRate),
+    );
+    return Column(
+      children: [
+        DivineSelectableRow(
+          title: l10n.videoRecorderCameraSettingsSlowMotionNormal,
+          isSelected: selected == null,
+          onTap: () => select(null),
+        ),
+        for (final rate in rates)
+          DivineSelectableRow(
+            title: _slowMotionSpeedName(l10n, rate),
+            subtitle: l10n.videoRecorderCameraSettingsSlowMotionRateHint(
+              _slowMotionSpeed(rate),
+              '$rate',
+            ),
+            isSelected: selected == rate,
+            onTap: () => select(rate),
+          ),
+      ],
+    );
+  }
+}
+
+/// Says why the page offers no slow motion while a sound is chosen.
+class _SlowMotionSoundHint extends StatelessWidget {
+  const _SlowMotionSoundHint();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const .symmetric(horizontal: 16, vertical: 12),
+      child: Text(
+        context.l10n.videoRecorderCameraSettingsSlowMotionSoundHint,
+        style: VineTheme.bodyMediumFont(
+          color: context.vineColors.secondaryText,
+        ),
+      ),
+    );
+  }
+}
+
+/// How much slower a take recorded at [frameRate] plays, written like the
+/// editor's speed presets: 0.5×.
+String _slowMotionSpeed(int frameRate) =>
+    '${VideoRecorderBlocState.recordingFrameRate / frameRate}×';
+
+/// The name of the speed a take recorded at [frameRate] plays at. The
+/// cameras record slow motion at 60, 120 or 240 fps: half, a quarter or an
+/// eighth of normal speed.
+String _slowMotionSpeedName(AppLocalizations l10n, int frameRate) {
+  final slowdown = frameRate ~/ VideoRecorderBlocState.recordingFrameRate;
+  return switch (slowdown) {
+    >= 8 => l10n.videoRecorderCameraSettingsSlowMotionEighth,
+    >= 4 => l10n.videoRecorderCameraSettingsSlowMotionQuarter,
+    _ => l10n.videoRecorderCameraSettingsSlowMotionHalf,
+  };
 }
 
 /// The connected microphones, with the camera's own pick first.

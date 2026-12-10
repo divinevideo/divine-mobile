@@ -109,8 +109,16 @@ void main() {
       });
 
       test('a releasing pause unbinds the use cases', () {
-        expect(pause, contains('provider.unbindAll()'));
+        expect(pause, contains('unbindCameras(provider)'));
         expect(pause, contains('isPaused = true'));
+        // The helper also closes a slow-motion high-speed session, which
+        // CameraX does not own.
+        final unbind = declarationAt(
+          androidController,
+          'private fun unbindCameras(',
+        );
+        expect(unbind, contains('provider.unbindAll()'));
+        expect(unbind, contains('closeHighSpeed()'));
       });
 
       test('a transient pause keeps the camera bound', () {
@@ -120,7 +128,7 @@ void main() {
       test('a recording in progress is never interrupted', () {
         final guardAt = pause.indexOf('if (isRecording || recording != null)');
         expect(guardAt, isNonNegative);
-        expect(guardAt, lessThan(pause.indexOf('provider.unbindAll()')));
+        expect(guardAt, lessThan(pause.indexOf('unbindCameras(provider)')));
       });
 
       test('resume rebinds only after a releasing pause', () {

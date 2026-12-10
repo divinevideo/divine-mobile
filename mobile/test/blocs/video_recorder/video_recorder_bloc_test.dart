@@ -2559,7 +2559,11 @@ void main() {
             expect(bloc.state.isRecording, isFalse);
             verify(() => cameraService.stopRecording()).called(1);
             if (stage == 'starting') {
-              verifyNever(() => clipManager.startRecording());
+              verifyNever(
+                () => clipManager.startRecording(
+                  timeScale: any(named: 'timeScale'),
+                ),
+              );
               verifyNever(() => clipManager.resetRecording());
             }
             verifyNever(
@@ -3944,7 +3948,11 @@ void main() {
           expect(bloc.state.recordingLockedForNavigation, isTrue);
           expect(bloc.state.recordingState, VideoRecorderState.idle);
           verify(() => cameraService.stopRecording()).called(1);
-          verifyNever(() => clipManager.startRecording());
+          verifyNever(
+            () => clipManager.startRecording(
+              timeScale: any(named: 'timeScale'),
+            ),
+          );
         },
       );
 
@@ -4212,7 +4220,11 @@ void main() {
             expect(bloc.state.recordingState, VideoRecorderState.idle);
             // The re-arm after the await never happened — without the post-await
             // re-check this would start a 60fps timer that nothing cancels.
-            verifyNever(() => clipManager.startRecording());
+            verifyNever(
+              () => clipManager.startRecording(
+                timeScale: any(named: 'timeScale'),
+              ),
+            );
             // The just-started native session was stopped and its file discarded.
             verify(() => cameraService.stopRecording()).called(1);
             expect(orphanFile.existsSync(), isFalse);
