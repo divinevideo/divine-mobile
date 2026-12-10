@@ -21,7 +21,8 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 /// chat, and someone is signed in, shares typing and has typing indicators at
 /// all ([dmTypingAvailableProvider]). Each of those is watched here, so a
 /// change closes the bloc's signal read and starts a fresh one: the
-/// repository re-reads them only when the conversation or session changes.
+/// repository re-reads them only when the conversation, the audience (blocks,
+/// mutes and follows) or the session changes.
 class DmTypingIndicatorSlot extends ConsumerWidget {
   /// Creates the slot for [conversationId] with [participantPubkeys], the
   /// conversation's members other than the viewer.

@@ -10,7 +10,8 @@ import 'package:openvine/services/dm_typing_preference_service.dart';
 ///
 /// Shows the choice [DmTypingPreferenceService] holds for one account and
 /// writes the person's changes back to it. The screen re-creates the cubit
-/// when the signed-in account changes, so a cubit never outlives its service.
+/// when the signed-in account changes. The service is disposed just before,
+/// possibly with a save still pending, so the old cubit briefly outlives it.
 class DmTypingPreferenceCubit extends Cubit<DmTypingPreferenceState>
     with CloseGuardedEmit<DmTypingPreferenceState> {
   DmTypingPreferenceCubit({required DmTypingPreferenceService service})

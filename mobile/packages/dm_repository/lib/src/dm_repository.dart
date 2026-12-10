@@ -13098,13 +13098,14 @@ class DmRepository {
   /// [onRumorCreatedAt] receives the `created_at` the rumor is built with,
   /// before it is published, and is not called when no rumor is built. A
   /// caller retrying the same file passes that value back as [createdAt].
-  /// Preserve [rumor] too when ticket tags may change, so the retry keeps the
-  /// first attempt's rumor id even when that attempt threw (A′ in
-  /// `mobile/docs/NIP17_RETRY_CONTRACT.md`).
+  /// Preserve [rumor] too when ticket tags or the typing marker may change, so
+  /// the retry keeps the first attempt's rumor id even when that attempt threw
+  /// (A′ in `mobile/docs/NIP17_RETRY_CONTRACT.md`).
   ///
   /// [onRumorCreated] reports the complete initial rumor before publication.
   /// Retain it beside the upload and pass it as [rumor] on a retry: its ticket
-  /// tags and timestamp stay identical even after consent or tickets change.
+  /// tags, typing marker and timestamp stay identical even after consent,
+  /// tickets or the typing preference change.
   /// A retained rumor must match this account, recipient and file metadata.
   ///
   /// If this repository stops or changes account before the file is
