@@ -393,7 +393,8 @@ their own part of one split-screen video
     the peer's newest message in the chat
 - The indicator shows "Typing…" for 30 seconds after an accepted signal; a
   newer one restarts the 30 seconds, and a message the peer sent at or after
-  the active signal clears it
+  the active signal clears it. Both times are capped at this device's clock
+  before they are compared, so a peer whose clock runs ahead is cleared too
 - Signals are never stored: not in the message tables, the processed gift wrap
   ledger, the pending wrap queue or the Nostr event cache, and they never raise
   a notification. The typing read's own rejections do not log the wrap ID or

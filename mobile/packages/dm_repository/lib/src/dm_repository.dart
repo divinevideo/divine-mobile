@@ -17125,8 +17125,10 @@ class DmRepository {
   /// streams on cold-start auth. See #5374.
   Stream<String> get userPubkeyStream => _userPubkeyController.stream;
 
-  /// Emits the rumor `created_at` (unix seconds) of each typing signal
-  /// accepted from [peerPubkey] while the 1:1 chat with them is open.
+  /// Emits the time (unix seconds) of each typing signal accepted from
+  /// [peerPubkey] while the 1:1 chat with them is open: the rumor's
+  /// `created_at`, capped at this device's clock like [DmMessage.createdAt],
+  /// so a message the peer sends after a signal is never older than it.
   ///
   /// Listen while the chat is on screen and cancel when it closes. The
   /// kind-21059 read is open only while the chat is accepted, the peer is
@@ -17136,6 +17138,10 @@ class DmRepository {
   /// The preference, restriction and official answers are sampled when the
   /// conversation, audience or session emits, so re-listen when the
   /// preference, restriction, repository or account changes.
+  ///
+  /// A relay read that is refused or fails is logged and never reaches the
+  /// listener. An error from the session, conversation or audience stream
+  /// does.
   Stream<int> watchTypingSignals({required String peerPubkey}) =>
       _typingReceiver.watch(peerPubkey: peerPubkey);
 

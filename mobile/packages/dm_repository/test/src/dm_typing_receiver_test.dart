@@ -913,30 +913,42 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
 
       tearDown(() => wraps.close());
 
-      /// Listens to the peer's typing signals on a clock the test moves.
-      Future<List<int>> listen() async {
-        final receiver = DmTypingReceiver(
-          nostrClient: client,
-          policy: DmTypingPolicy(
-            sharesTyping: (_) => true,
-            isOfficialAccount: (_) => false,
-            isRestricted: () => false,
-          ),
-          watchSession: () => Stream.value((owner: _owner, signer: signer)),
-          watchHasSent: (_, _) => Stream.value(true),
-          watchAudience: (_) => Stream.value(_audience(followed: {_peer})),
-          inboxRelays: () async => null,
-          verifyPart: () async => null,
-          nowSeconds: () => now,
-        );
+      /// A receiver on a clock the test moves.
+      DmTypingReceiver newReceiver() => DmTypingReceiver(
+        nostrClient: client,
+        policy: DmTypingPolicy(
+          sharesTyping: (_) => true,
+          isOfficialAccount: (_) => false,
+          isRestricted: () => false,
+        ),
+        watchSession: () => Stream.value((owner: _owner, signer: signer)),
+        watchHasSent: (_, _) => Stream.value(true),
+        watchAudience: (_) => Stream.value(_audience(followed: {_peer})),
+        inboxRelays: () async => null,
+        verifyPart: () async => null,
+        nowSeconds: () => now,
+      );
+
+      /// Listens to the peer's typing signals on [receiver], a new one unless
+      /// given.
+      Future<List<int>> listen({DmTypingReceiver? receiver}) async {
         final received = <int>[];
-        final subscription = receiver
+        final subscription = (receiver ?? newReceiver())
             .watch(peerPubkey: _peer)
             .listen(received.add);
         addTearDown(subscription.cancel);
         await pumpEventQueue();
         expect(wraps.hasListener, isTrue);
         return received;
+      }
+
+      /// Pumps until [done], failing with [what] if it never is.
+      Future<void> pumpUntil(bool Function() done, String what) async {
+        final deadline = DateTime.now().add(_settleTimeout);
+        while (!done()) {
+          if (DateTime.now().isAfter(deadline)) fail(what);
+          await pumpEventQueue();
+        }
       }
 
       /// Sends [wrap] and lets it be handled.
@@ -949,11 +961,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
       Future<Event> deliverShown(List<int> received, int at) async {
         final wrap = await _wrap(createdAt: at);
         wraps.add(wrap);
-        final deadline = DateTime.now().add(_settleTimeout);
-        while (!received.contains(at)) {
-          if (DateTime.now().isAfter(deadline)) fail('$at was never shown');
-          await pumpEventQueue();
-        }
+        await pumpUntil(() => received.contains(at), '$at was never shown');
         return wrap;
       }
 
@@ -1014,6 +1022,40 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         await deliverShown(received, now - 20);
         await deliverShown(received, now - 10);
         expect(received, equals([now - 30, now - 20, now - 10]));
+      });
+
+      // A peer whose clock runs ahead dates signals in this device's future,
+      // while a stored message's time never passes this device's clock.
+      test("emits a signal dated ahead of this device at this device's "
+          'time', () async {
+        final received = await listen();
+
+        wraps.add(await _wrap(createdAt: now + 30));
+        await pumpUntil(() => received.isNotEmpty, 'the signal never showed');
+
+        expect(received, equals([now]));
+      });
+
+      test("judges a later signal against the earlier one's own time, not "
+          'the time it was emitted at', () async {
+        final received = await listen();
+        final start = now;
+        wraps.add(await _wrap(createdAt: start + 30));
+        await pumpUntil(() => received.isNotEmpty, 'the signal never showed');
+
+        // Dated after the time the first was emitted at, before its own time.
+        final older = await _wrap(createdAt: start + 20);
+        await deliver(older);
+        // A later clock gives the next signal a time of its own to wait for.
+        now = start + 5;
+        wraps.add(await _wrap(createdAt: start + 40));
+        await pumpUntil(
+          () => received.contains(start + 5),
+          'the newer signal never showed',
+        );
+
+        expect(signer.timesOpened(older), equals(1));
+        expect(received, equals([start, start + 5]));
       });
     });
   });

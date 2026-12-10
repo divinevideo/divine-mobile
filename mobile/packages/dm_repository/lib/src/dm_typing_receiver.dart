@@ -88,8 +88,10 @@ class DmTypingReceiver {
     return _memories.putIfAbsent(window.peer, _TypingMemory.new);
   }
 
-  /// Emits the rumor `created_at` (unix seconds) of each typing signal
-  /// accepted from [peerPubkey].
+  /// Emits the time (unix seconds) of each typing signal accepted from
+  /// [peerPubkey]: the rumor's `created_at`, capped at this device's clock.
+  /// A stored message's time is capped the same way,
+  /// so a message the peer sends after a signal is never older than it.
   ///
   /// The REQ is open only while the chat is eligible and the stream is
   /// listened to; cancelling the subscription closes it. Policy answers are
@@ -183,6 +185,9 @@ class DmTypingReceiver {
           memory.accept(createdAt);
           remembered.accept(createdAt);
         })
+        // The memory above keeps the peer's own time, which may be ahead of
+        // this device. What is emitted is compared with stored messages.
+        .map((createdAt) => math.min(createdAt, _nowSeconds()))
         .handleError((Object error) {
           Log.warning(
             'Typing signal read for account '
