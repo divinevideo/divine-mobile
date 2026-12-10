@@ -25,6 +25,7 @@ import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/collaborator_invite_card.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 import 'package:openvine/screens/inbox/message_requests/request_preview_view.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/stats_visibility_preferences.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -1747,26 +1748,25 @@ void main() {
       }
 
       group('renders', () {
-        testWidgets('the room avatar instead of a member photo', (
-          tester,
-        ) async {
+        testWidgets('the room avatar of its members instead of one member '
+            'photo', (tester) async {
           await tester.pumpWidget(buildGroupSubject());
           await tester.pump();
           await tester.pump();
 
-          final header = tester.widget<UserAvatar>(
-            find.byType(UserAvatar).first,
-          );
-          expect(header.imageUrl, isNull);
           expect(
-            find.descendant(
-              of: find.byType(UserAvatar).first,
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is DivineIcon && widget.icon == DivineIconName.users,
-              ),
+            tester
+                .widget<GroupConversationAvatar>(
+                  find.byType(GroupConversationAvatar),
+                )
+                .memberPubkeys,
+            equals([alice, bob]),
+          );
+          expect(
+            find.byWidgetPredicate(
+              (widget) => widget is UserAvatar && widget.size == 96,
             ),
-            findsOneWidget,
+            findsNothing,
           );
         });
 

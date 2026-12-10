@@ -17,6 +17,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_tile.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -114,6 +115,46 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(UserAvatar), findsOneWidget);
+      });
+
+      testWidgets('a group row draws its members, not the viewer, in the '
+          'group avatar', (tester) async {
+        const secondPeer =
+            'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+        final group = DmConversation(
+          id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+          participantPubkeys: const [currentPubkey, otherPubkey, secondPeer],
+          isGroup: true,
+          createdAt: nowUnix,
+        );
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              for (final pubkey in const [otherPubkey, secondPeer])
+                fetchUserProfileProvider(
+                  pubkey,
+                ).overrideWith((ref) async => null),
+            ],
+            home: Scaffold(
+              body: ConversationTile(
+                conversation: group,
+                currentUserPubkey: currentPubkey,
+                onTap: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester
+              .widget<GroupConversationAvatar>(
+                find.byType(GroupConversationAvatar),
+              )
+              .memberPubkeys,
+          equals(const [otherPubkey, secondPeer]),
+        );
       });
 
       testWidgets('names a note to yourself "Me", not with your own name', (

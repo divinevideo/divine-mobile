@@ -49,6 +49,7 @@ import 'package:openvine/screens/inbox/conversation/dm_clip_picker.dart';
 import 'package:openvine/screens/inbox/conversation/dm_video_play_page.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/dm_display_text.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/services/auth_service.dart' show AuthState;
 import 'package:openvine/services/dm_video_blur_preference_service.dart';
@@ -60,7 +61,6 @@ import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:profile_repository/profile_repository.dart';
@@ -240,6 +240,10 @@ void main() {
       ).thenAnswer((_) async => null);
     });
 
+    void stubNobodyHiddenFromDms() {
+      when(() => mockBlocklist.shouldFilterFromDms(any())).thenReturn(false);
+    }
+
     Widget buildSubject({
       ConversationState? state,
       UserProfile? otherProfile,
@@ -371,6 +375,10 @@ void main() {
           () => goRouter.push<void>(any(), extra: any(named: 'extra')),
         ).thenAnswer((_) async {});
       });
+
+      // The empty thread behind the sheet draws the group avatar, which asks
+      // the blocklist whether each member's face may show.
+      setUp(stubNobodyHiddenFromDms);
 
       Future<void> openOptions(
         WidgetTester tester, {
@@ -900,10 +908,11 @@ void main() {
       final firstMemberProfilePath = OtherProfileScreen.pathForNpub(
         NostrKeyUtils.encodePubKey(otherPubkey),
       );
-      final groupAvatar = find.byWidgetPredicate(
-        (widget) => widget is DivineIcon && widget.icon == DivineIconName.users,
-        description: 'group avatar',
-      );
+      final groupAvatar = find.byType(GroupConversationAvatar);
+
+      // The group avatar draws every member, and asks the blocklist whether
+      // each one's face may show.
+      setUp(stubNobodyHiddenFromDms);
 
       UserProfile firstMember({
         String pubkey = otherPubkey,
@@ -1087,6 +1096,10 @@ void main() {
 
         expect(inEmptyState(find.text(roomTitle)), findsOneWidget);
         expect(inEmptyState(groupAvatar), findsOneWidget);
+        expect(
+          tester.widget<GroupConversationAvatar>(groupAvatar).memberPubkeys,
+          equals(groupThread),
+        );
       });
 
       testWidgets('shows none of the card for its first member when there '
@@ -1110,8 +1123,15 @@ void main() {
         );
         // Neither under the room title in the app bar nor on the card.
         expect(find.text(firstMemberNip05), findsNothing);
-        // Their photo would load through this.
-        expect(inEmptyState(find.byType(VineCachedImage)), findsNothing);
+        // Their photo is one tile of the room's avatar, never the card's own.
+        expect(
+          inEmptyState(
+            find.byWidgetPredicate(
+              (widget) => widget is UserAvatar && widget.size == 96,
+            ),
+          ),
+          findsNothing,
+        );
       });
 
       group('first-member lookups', () {

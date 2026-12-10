@@ -13,6 +13,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/screens/inbox/widgets/moderation_identity.dart';
 import 'package:openvine/widgets/user_avatar.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -97,9 +98,7 @@ class RequestTile extends ConsumerWidget {
 
     // The name above and the artwork here resolve through the same pair of
     // helpers so a row cannot name a peer one way and picture it another.
-    final avatar = dmConversationAvatar(
-      context,
-      isGroup: conversation.isGroup,
+    final avatar = dmPeerAvatar(
       isVanished: isDeleted,
       moderation: moderation,
       pictureUrl: profileAsync.maybeWhen(
@@ -117,10 +116,11 @@ class RequestTile extends ConsumerWidget {
         : '';
     // Any member, not the named one: a room is refused whole when any member
     // is, so a room that includes a retired key is closed wherever it sorts.
-    final isClosedThread = dmConversationPeerPubkeys(
+    final peers = dmConversationPeerPubkeys(
       participantPubkeys: conversation.participantPubkeys,
       currentUserPubkey: currentUserPubkey,
-    ).any(isRetiredModerationAccount);
+    );
+    final isClosedThread = peers.any(isRetiredModerationAccount);
 
     return Semantics(
       button: true,
@@ -153,13 +153,15 @@ class RequestTile extends ConsumerWidget {
                   excludeSemantics: true,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: UserAvatar(
-                      imageUrl: avatar.imageUrl,
-                      name: visualDisplayName,
-                      placeholderSeed: namedPubkey,
-                      size: 40,
-                      contentOverride: avatar.contentOverride,
-                    ),
+                    child: conversation.isGroup
+                        ? GroupConversationAvatar(memberPubkeys: peers)
+                        : UserAvatar(
+                            imageUrl: avatar.imageUrl,
+                            name: visualDisplayName,
+                            placeholderSeed: namedPubkey,
+                            size: 40,
+                            contentOverride: avatar.contentOverride,
+                          ),
                   ),
                 ),
                 Expanded(

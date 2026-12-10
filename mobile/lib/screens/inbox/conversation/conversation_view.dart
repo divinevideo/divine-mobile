@@ -1708,6 +1708,7 @@ class _ConversationContent extends StatelessWidget {
                           nip05: nip05,
                           onViewProfile: onViewProfile,
                           isGroup: isGroup,
+                          memberPubkeys: participantPubkeys,
                           isIdentityResolving: isResolving,
                           mayBeIncomplete: context
                               .select<DmRestoreStatusCubit, bool>(

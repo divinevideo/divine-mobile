@@ -27,6 +27,7 @@ import 'package:openvine/screens/inbox/message_requests/widgets/widgets.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_triage_bar.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_name_builder.dart';
+import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
 import 'package:openvine/services/collaborator_invite_parser.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/string_utils.dart';
@@ -397,9 +398,7 @@ class _ProfileContent extends StatelessWidget {
         : displayName;
     // Resolved with the name above, so the avatar cannot present a key more
     // officially than its name does.
-    final avatar = dmConversationAvatar(
-      context,
-      isGroup: isGroup,
+    final avatar = dmPeerAvatar(
       isVanished: isVanished,
       moderation: moderation,
       pictureUrl: profile?.picture,
@@ -432,13 +431,18 @@ class _ProfileContent extends StatelessWidget {
                 child: IdentitySkeletonizer(
                   isLoading: isResolving,
                   excludeSemantics: true,
-                  child: UserAvatar(
-                    imageUrl: avatar.imageUrl,
-                    name: visualDisplayName,
-                    placeholderSeed: otherPubkey,
-                    size: 96,
-                    contentOverride: avatar.contentOverride,
-                  ),
+                  child: isGroup
+                      ? GroupConversationAvatar(
+                          memberPubkeys: participantPubkeys,
+                          size: 96,
+                        )
+                      : UserAvatar(
+                          imageUrl: avatar.imageUrl,
+                          name: visualDisplayName,
+                          placeholderSeed: otherPubkey,
+                          size: 96,
+                          contentOverride: avatar.contentOverride,
+                        ),
                 ),
               ),
               const SizedBox(height: 32),

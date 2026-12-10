@@ -751,6 +751,14 @@ void main() {
         expect(style.fontSize, 11);
         expect(style.fontWeight, FontWeight.w600);
       });
+
+      testWidgets('labelTinyFont returns correct style', (tester) async {
+        final style = VineTheme.labelTinyFont();
+        expect(style.fontSize, 10);
+        expect(style.fontWeight, FontWeight.w600);
+        expect(style.height, 16 / 10);
+        expect(style.letterSpacing, 0);
+      });
     });
 
     group('tabTextStyle', () {
@@ -903,6 +911,7 @@ final _fontHelpers = <(String, TextStyle Function({Color? color}))>[
   ('labelLargeFont', VineTheme.labelLargeFont),
   ('labelMediumFont', VineTheme.labelMediumFont),
   ('labelSmallFont', VineTheme.labelSmallFont),
+  ('labelTinyFont', VineTheme.labelTinyFont),
   ('captionPillFont', VineTheme.captionPillFont),
   ('codeFont', VineTheme.codeFont),
   ('tabTextStyle', VineTheme.tabTextStyle),
