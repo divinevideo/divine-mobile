@@ -365,8 +365,11 @@ class ConversationListBloc
         // carries counterparties the chunked resolver has not reached yet, and
         // re-firing for those would loop on every recompute.
         if (state.searchQuery.length >= minSearchQueryLength) {
-          final known = state.conversations.map((c) => c.id).toSet();
-          final hasNewUnresolved = pin.inbox.any(
+          final known = [
+            ...state.conversations,
+            ...state.blockedConversations,
+          ].map((c) => c.id).toSet();
+          final hasNewUnresolved = [...pin.inbox, ...visibleBlocked].any(
             (c) =>
                 !known.contains(c.id) &&
                 (!state.profileNames.containsKey(
@@ -580,16 +583,22 @@ class ConversationListBloc
         // generated fallback names instead. Not Reportable.
         addError(error, stackTrace);
       }
+      // An arriving-row lookup can outlive its query or repository, so reject
+      // responses that no longer belong to the active search.
+      if (emit.isDone ||
+          state.searchQuery != query ||
+          !identical(profileRepository, _profileRepository)) {
+        return;
+      }
+      // Another handler may have resolved names while this batch was pending.
       profileNames = {
-        ...profileNames,
+        ...state.profileNames,
         for (final pubkey in chunk)
-          pubkey:
-              fetched[pubkey]?.bestDisplayName ??
-              UserProfile.defaultDisplayNameFor(pubkey),
+          if (!state.profileNames.containsKey(pubkey))
+            pubkey:
+                fetched[pubkey]?.bestDisplayName ??
+                UserProfile.defaultDisplayNameFor(pubkey),
       };
-      // A lookup started by an arriving row is not cancelled when the query
-      // changes; filtering with the old query would re-hide the inbox.
-      if (emit.isDone || state.searchQuery != query) return;
       emit(
         state.copyWith(
           profileNames: profileNames,

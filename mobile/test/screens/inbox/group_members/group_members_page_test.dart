@@ -156,6 +156,7 @@ void main() {
         expect(tiles[_alice], isFalse);
         expect(tiles[_bob], isTrue);
       });
+
       testWidgets('no follow button for a member the viewer blocked', (
         tester,
       ) async {
