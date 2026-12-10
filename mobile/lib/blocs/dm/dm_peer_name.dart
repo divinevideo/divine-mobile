@@ -153,24 +153,6 @@ class DmPeerLabels extends Equatable {
   ];
 }
 
-/// Participants a group's fallback name must account for beyond the one it
-/// names.
-///
-/// Counts peers only — the viewer is always in `participantPubkeys` and naming
-/// a room "Alice and 2 others" to the third member would count them among the
-/// strangers. Returns 0 rather than -1 for a degenerate row with no peer at
-/// all, so the plural never renders a negative.
-int dmGroupOtherCount({
-  required List<String> participantPubkeys,
-  required String currentUserPubkey,
-}) {
-  final peers = dmConversationPeerPubkeys(
-    participantPubkeys: participantPubkeys,
-    currentUserPubkey: currentUserPubkey,
-  ).length;
-  return peers <= 1 ? 0 : peers - 1;
-}
-
 /// The title a conversation row and the sheet it opens must agree on.
 ///
 /// A 1:1 thread is named for its peer, so [peerName] answers directly. A group
@@ -182,7 +164,8 @@ int dmGroupOtherCount({
 /// and stored that tag since the DM repository landed, so a titled room can be
 /// named correctly with what is already on the row.
 ///
-/// [groupFallbackName] answers for a room carrying no subject, and is passed in
+/// [groupFallbackName] answers for a room carrying no subject — its members'
+/// names in a list — and is passed in
 /// already formatted for the same reason [dmPeerName] takes `profileName`: the
 /// precedence is shared, the localized string lookup is not — the widget chain
 /// reads it from `context.l10n` and the search index from its injected labels.

@@ -172,10 +172,18 @@ class RequestPreviewView extends ConsumerWidget {
     );
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: [currentPubkey, ...participantPubkeys],
-      currentUserPubkey: currentPubkey,
       isGroup: isGroup,
       peerName: peerName,
+      otherMemberNames: isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.watch,
+              peerPubkeys: participantPubkeys,
+              namedPubkey: namedPubkey,
+              isHidden: blocklist.shouldFilterFromDms,
+              profileOf: userProfileReactiveProvider.call,
+            )
+          : const [],
       subject: subject,
     );
     // Derived from the room title, not the peer name: a titled group resolves

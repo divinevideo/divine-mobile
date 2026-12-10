@@ -3827,6 +3827,29 @@ void main() {
         return firstMatch(bloc, (s) => s.searchQuery == query && settled(s));
       }
 
+      // The row lists every member, not only the one it is named for, so
+      // search has to resolve and match them all.
+      test('an untitled room is found by the name of a member it is not '
+          'named for', () async {
+        final blocklist = ContentBlocklistRepository();
+        addTearDown(blocklist.dispose);
+        stubNames({_testPubkey2: 'Alice', _testPubkey3: 'Bob'});
+        _stubStreams(mockDmRepository, accepted: [room()]);
+        final bloc = createBloc(withLabels: labels, blocklist: blocklist);
+        addTearDown(bloc.close);
+        await load(bloc);
+
+        final state = await search(
+          bloc,
+          'bob',
+          settled: (s) => s.visibleConversations.isNotEmpty,
+        );
+
+        // Named for Alice, found by Bob.
+        expect(state.profileNames[_testPubkey2], 'Alice');
+        expect(state.visibleConversations.map((c) => c.id), ['room']);
+      });
+
       test('an untitled room is found by the name of the member its row '
           'now shows', () async {
         final blocklist = await blocklistBlocking([_testPubkey2]);

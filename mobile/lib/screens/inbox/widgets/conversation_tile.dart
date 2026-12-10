@@ -135,10 +135,17 @@ class ConversationTile extends ConsumerWidget {
     // `namedPubkey` alone would hide that anyone else is in it.
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: conversation.participantPubkeys,
-      currentUserPubkey: currentUserPubkey,
       isGroup: conversation.isGroup,
       peerName: peerName,
+      otherMemberNames: conversation.isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.watch,
+              peerPubkeys: peers,
+              namedPubkey: namedPubkey,
+              isHidden: blocklist.shouldFilterFromDms,
+            )
+          : const [],
       subject: conversation.subject,
     );
     // Derived from the room title, not the peer name: a titled group resolves

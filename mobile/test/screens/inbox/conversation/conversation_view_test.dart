@@ -904,7 +904,8 @@ void main() {
           'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
       const groupThread = [otherPubkey, secondPeer];
       const firstMemberNip05 = 'patrolb@example.com';
-      final roomTitle = l10n.inboxGroupConversationTitle('Patrol B', 1);
+      final roomTitle =
+          'Patrol B, ${UserProfile.defaultDisplayNameFor(secondPeer)}';
       final firstMemberProfilePath = OtherProfileScreen.pathForNpub(
         NostrKeyUtils.encodePubKey(otherPubkey),
       );
@@ -988,10 +989,8 @@ void main() {
         expect(
           inAppBar(
             find.text(
-              l10n.inboxGroupConversationTitle(
-                l10n.profileDeletedAccountName,
-                1,
-              ),
+              '${l10n.profileDeletedAccountName}, '
+              '${UserProfile.defaultDisplayNameFor(secondPeer)}',
             ),
           ),
           findsOneWidget,
@@ -1849,13 +1848,10 @@ void main() {
         );
         await tester.pump();
 
+        // Named for the other member alone: the moderation account is
+        // neither the room's name nor one of the names listed.
         expect(
-          find.text(
-            l10n.inboxGroupConversationTitle(
-              UserProfile.defaultDisplayNameFor(otherPubkey),
-              1,
-            ),
-          ),
+          find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
           findsWidgets,
         );
         expect(find.textContaining(l10n.inboxSupportRowTitle), findsNothing);
@@ -3248,10 +3244,8 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Bob', 1)),
-            findsOneWidget,
-          );
+          // The hidden member is not listed either.
+          expect(inAppBar('Bob'), findsOneWidget);
           expect(find.textContaining('Alice'), findsNothing);
         });
 
@@ -3265,11 +3259,8 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Alice', 1)),
-            findsOneWidget,
-          );
-          expect(find.textContaining('Bob and'), findsNothing);
+          expect(inAppBar('Alice'), findsOneWidget);
+          expect(inAppBar('Alice, Bob'), findsNothing);
         });
 
         testWidgets('for the first member again once they are unblocked', (
@@ -3281,10 +3272,7 @@ void main() {
           await tester.pumpWidget(aliceAndBob());
           await tester.pump();
           await tester.pump();
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Bob', 1)),
-            findsOneWidget,
-          );
+          expect(inAppBar('Bob'), findsOneWidget);
 
           hidden = {};
           when(() => mockBlocklist.isBlocked(otherPubkey)).thenReturn(false);
@@ -3294,10 +3282,7 @@ void main() {
           await tester.pump();
           await tester.pump();
 
-          expect(
-            inAppBar(l10n.inboxGroupConversationTitle('Alice', 1)),
-            findsOneWidget,
-          );
+          expect(inAppBar('Alice, Bob'), findsOneWidget);
         });
       });
     });

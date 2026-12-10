@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} en {count, plural, =1{{count} ander} other{{count} anderen}}",
   "inboxConversationTileLongPressHint": "Gespreksacties tonen",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,7 @@
   },
   "userRowPosted": "Geplaatst {time}",
   "inboxActionLeaveGroup": "Groep verlaten",
+  "inboxGroupMemberNamesSeparator": ", ",
   "inboxGroupMembers": "Groepsleden",
   "inboxLeaveGroupConfirmTitle": "Groep verlaten?",
   "inboxLeaveGroupConfirmBody": "Hij verdwijnt uit je inbox en nieuwe berichten brengen hem niet terug. Schrijf er opnieuw in om weer mee te doen. De anderen krijgen geen melding.",

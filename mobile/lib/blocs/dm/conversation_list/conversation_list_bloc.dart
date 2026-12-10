@@ -543,11 +543,19 @@ class ConversationListBloc
     // searchable by the generated "Adjective Animal N" fallback while the row
     // rendered the real kind-0 name. Searching for the name on screen found
     // nothing.
-    final unresolved = [...state.conversations, ...state.blockedConversations]
-        .map((c) => _namedParticipant(c, userPubkey))
-        .where((pk) => !profileNames.containsKey(pk))
-        .toSet()
-        .toList();
+    //
+    // A group's row lists every member, so search resolves them all, after
+    // each row's named member: those are what a row leads with.
+    final searched = [...state.conversations, ...state.blockedConversations];
+    final unresolved = [
+      ...searched.map((c) => _namedParticipant(c, userPubkey)),
+      for (final c in searched)
+        if (c.isGroup)
+          ...dmConversationPeerPubkeys(
+            participantPubkeys: c.participantPubkeys,
+            currentUserPubkey: userPubkey,
+          ),
+    ].where((pk) => !profileNames.containsKey(pk)).toSet().toList();
 
     // Resolve in bounded chunks, most-recent first (state.conversations is
     // recency-sorted), re-emitting after each so results refine progressively.
@@ -935,19 +943,17 @@ class ConversationListBloc
       // Match what the row RENDERS, which for a titled group is its NIP-17
       // subject and not any participant's name (#8204's rule, one layer out).
       // `groupFallbackName` is the peer name on purpose: an untitled group
-      // renders "<peer> and N others", so the peer name is the only part of it
-      // worth matching — "others" is not a search term, and the count is not
-      // one the viewer typed.
+      // renders its members' names in a list, and each name is matched on its
+      // own below — the separator is not a search term.
       final name = dmConversationTitle(
         isGroup: c.isGroup,
         subject: c.subject,
         peerName: peerName,
         groupFallbackName: peerName,
       ).toLowerCase();
-      final hasSubject = c.isGroup && c.subject?.trim().isNotEmpty == true;
-      // A titled room is also found by its members' names, but never by a
+      // A room is found by its members' names, titled or not, but never by a
       // hidden one's: nothing on the row names them.
-      final knownMemberNames = hasSubject
+      final knownMemberNames = c.isGroup
           ? c.participantPubkeys
                 .where((pubkey) => !isHidden(pubkey))
                 .map(

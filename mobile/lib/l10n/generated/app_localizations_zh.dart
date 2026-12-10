@@ -6575,16 +6575,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 人',
-    );
-    return '$name 和其他 $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => '显示会话操作';
 
   @override
@@ -16571,6 +16561,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => '退出群聊';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => '、';
 
   @override
   String get inboxGroupMembers => '群成员';

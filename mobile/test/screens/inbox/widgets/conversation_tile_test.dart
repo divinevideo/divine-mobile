@@ -1525,13 +1525,10 @@ void main() {
           );
           await tester.pumpAndSettle();
 
+          // Named for the other member alone: the moderation account is
+          // neither the room's name nor one of the names listed.
           expect(
-            find.text(
-              l10n.inboxGroupConversationTitle(
-                UserProfile.defaultDisplayNameFor(otherPubkey),
-                1,
-              ),
-            ),
+            find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
             findsOneWidget,
           );
           expect(find.textContaining(l10n.inboxSupportRowTitle), findsNothing);
@@ -2250,9 +2247,6 @@ void main() {
       });
 
       group('names the row', () {
-        String titleFor(String name) =>
-            l10n.inboxGroupConversationTitle(name, 1);
-
         testWidgets('for a member the viewer has not blocked', (tester) async {
           final blocklist = await blocklistBlocking(tester, [otherPubkey]);
 
@@ -2262,7 +2256,8 @@ void main() {
             blocklist: blocklist,
           );
 
-          expect(find.text(titleFor('Bob')), findsOneWidget);
+          // The blocked member is not listed either.
+          expect(find.text('Bob'), findsOneWidget);
           expect(find.textContaining('Alice'), findsNothing);
         });
 
@@ -2283,7 +2278,8 @@ void main() {
             blocklist: blocklist,
           );
 
-          expect(find.text(titleFor('Bob')), findsOneWidget);
+          // The blocked member is not listed either.
+          expect(find.text('Bob'), findsOneWidget);
           expect(find.textContaining('Alice'), findsNothing);
         });
 
@@ -2301,8 +2297,8 @@ void main() {
             blocklist: blocklist,
           );
 
-          expect(find.text(titleFor('Alice')), findsOneWidget);
-          expect(find.textContaining('Bob and'), findsNothing);
+          expect(find.text('Alice'), findsOneWidget);
+          expect(find.text('Alice, Bob'), findsNothing);
         });
 
         testWidgets('for the first member again once they are unblocked', (
@@ -2314,7 +2310,7 @@ void main() {
             conversationWith(lastSender: memberPubkey),
             blocklist: blocklist,
           );
-          expect(find.text(titleFor('Bob')), findsOneWidget);
+          expect(find.text('Bob'), findsOneWidget);
 
           await tester.runAsync(() => blocklist.unblockUser(otherPubkey));
           ProviderScope.containerOf(
@@ -2322,8 +2318,7 @@ void main() {
           ).read(blocklistVersionProvider.notifier).increment();
           await tester.pumpAndSettle();
 
-          expect(find.text(titleFor('Alice')), findsOneWidget);
-          expect(find.textContaining('Bob and'), findsNothing);
+          expect(find.text('Alice, Bob'), findsOneWidget);
         });
 
         testWidgets('for the peer of a one-to-one the viewer blocked', (

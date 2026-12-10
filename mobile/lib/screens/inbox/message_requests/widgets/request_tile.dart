@@ -82,10 +82,21 @@ class RequestTile extends ConsumerWidget {
     // to name the room, not the one member `namedPubkey` names it for.
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: conversation.participantPubkeys,
-      currentUserPubkey: currentUserPubkey,
       isGroup: conversation.isGroup,
       peerName: peerName,
+      otherMemberNames: conversation.isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.watch,
+              peerPubkeys: dmConversationPeerPubkeys(
+                participantPubkeys: conversation.participantPubkeys,
+                currentUserPubkey: currentUserPubkey,
+              ),
+              namedPubkey: namedPubkey,
+              isHidden: blocklist.shouldFilterFromDms,
+              profileOf: userProfileReactiveProvider.call,
+            )
+          : const [],
       subject: conversation.subject,
     );
     // Derived from the room title, not the peer name: a titled group resolves

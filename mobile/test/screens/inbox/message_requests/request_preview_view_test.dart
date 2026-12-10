@@ -838,20 +838,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text(
-            l10n.inboxGroupConversationTitle(
-              UserProfile.defaultDisplayNameFor(otherPubkey),
-              1,
-            ),
-          ),
+          find.text(UserProfile.defaultDisplayNameFor(otherPubkey)),
           findsWidgets,
         );
         // The member list names every member, the moderation account's kind-0
-        // name included (#10018); the room itself is not named for it.
+        // name included (#10018); the room's title does not list it.
         expect(
-          find.textContaining(
-            l10n.inboxGroupConversationTitle(l10n.inboxSupportRowTitle, 1),
-          ),
+          find.textContaining(', ${l10n.inboxSupportRowTitle}'),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('${l10n.inboxSupportRowTitle}, '),
           findsNothing,
         );
         expect(
@@ -911,16 +908,11 @@ void main() {
         await tester.pumpWidget(subject);
         await tester.pumpAndSettle();
 
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Bob', 1)),
-          findsWidgets,
-        );
-        // The blocked member is still listed below, marked (#10018); the room
-        // is not named for them.
-        expect(
-          find.text(l10n.inboxGroupConversationTitle('Alice', 1)),
-          findsNothing,
-        );
+        // Named for Bob alone: the blocked member is still listed below,
+        // marked (#10018), but the room's title does not list them.
+        expect(find.text('Bob'), findsWidgets);
+        expect(find.textContaining('Alice, '), findsNothing);
+        expect(find.textContaining(', Alice'), findsNothing);
       });
 
       testWidgets('an ordinary request keeps the overture framing', (
@@ -1816,7 +1808,7 @@ void main() {
           expect(
             find.text(
               l10n.messageRequestWantsToMessageYou(
-                l10n.inboxGroupConversationTitle('Alice', 1),
+                'Alice, Bob',
                 l10n.messageRequestMessageCount(3),
               ),
             ),

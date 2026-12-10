@@ -1231,10 +1231,22 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
     // room's own title.
     final displayName = dmConversationDisplayTitle(
       context,
-      participantPubkeys: conversation.participantPubkeys,
-      currentUserPubkey: widget.currentUserPubkey,
       isGroup: isGroup,
       peerName: peerName,
+      otherMemberNames: isGroup
+          ? watchDmGroupOtherMemberNames(
+              context,
+              ref.read,
+              peerPubkeys: dmConversationPeerPubkeys(
+                participantPubkeys: conversation.participantPubkeys,
+                currentUserPubkey: widget.currentUserPubkey,
+              ),
+              namedPubkey: otherPubkey,
+              isHidden: ref
+                  .read(contentBlocklistRepositoryProvider)
+                  .shouldFilterFromDms,
+            )
+          : const [],
       subject: conversation.subject,
     );
 

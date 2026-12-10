@@ -2996,6 +2996,7 @@
   },
   "inboxRemoveConfirmConfirm": "Xóa",
   "inboxActionLeaveGroup": "Rời nhóm",
+  "inboxGroupMemberNamesSeparator": ", ",
   "inboxGroupMembers": "Thành viên nhóm",
   "inboxLeaveGroupConfirmTitle": "Rời nhóm?",
   "inboxLeaveGroupConfirmBody": "Nhóm sẽ biến mất khỏi hộp thư đến và tin nhắn mới sẽ không đưa nhóm trở lại. Hãy viết lại vào nhóm để tham gia lại. Những người khác sẽ không được thông báo.",
@@ -3356,7 +3357,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} và {count, plural, other{{count} người khác}}",
   "inboxConversationTileLongPressHint": "Hiện thao tác với cuộc trò chuyện",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."

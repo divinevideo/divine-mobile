@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name}さん他{count, plural, other{{count}人}}",
   "inboxConversationTileLongPressHint": "会話の操作を表示",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,7 @@
   },
   "userRowPosted": "{time}に投稿",
   "inboxActionLeaveGroup": "グループから退出",
+  "inboxGroupMemberNamesSeparator": "、",
   "inboxGroupMembers": "グループのメンバー",
   "inboxLeaveGroupConfirmTitle": "グループから退出しますか？",
   "inboxLeaveGroupConfirmBody": "受信トレイから消え、新しいメッセージが届いても戻りません。もう一度書き込むと再参加できます。ほかのメンバーには通知されません。",

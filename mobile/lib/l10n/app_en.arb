@@ -5296,18 +5296,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} and {count, plural, =1{{count} other} other{{count} others}}",
-  "@inboxGroupConversationTitle": {
-    "description": "Names a group DM thread that carries no NIP-17 `subject` tag, from the first other participant plus how many participants remain beyond them. Example: 'Alice and 2 others'. A room that DOES carry a subject renders that instead, untranslated, because a participant chose it.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "inboxConversationTileLongPressHint": "Show conversation actions",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -15302,6 +15290,10 @@
   "inboxActionLeaveGroup": "Leave group",
   "@inboxActionLeaveGroup": {
     "description": "Long-press action on a GROUP conversation in the inbox, in place of 'Remove conversation'. Leaves the group on this device only: it leaves the inbox, and the others' new messages do not bring it back until the user writes in it again. Nothing is sent to the other members."
+  },
+  "inboxGroupMemberNamesSeparator": ", ",
+  "@inboxGroupMemberNamesSeparator": {
+    "description": "Goes between the members' names in an untitled group conversation's title, which lists them: 'Alice, Bob, Carol'. Use the separator this language puts between items of a list, including any space after it. A group that carries a NIP-17 subject shows that instead."
   },
   "inboxGroupMembers": "Group members",
   "@inboxGroupMembers": {

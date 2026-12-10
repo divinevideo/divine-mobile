@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} dan {count, plural, other{{count} orang lainnya}}",
   "inboxConversationTileLongPressHint": "Tampilkan tindakan percakapan",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,7 @@
   },
   "userRowPosted": "Diposting {time}",
   "inboxActionLeaveGroup": "Keluar dari grup",
+  "inboxGroupMemberNamesSeparator": ", ",
   "inboxGroupMembers": "Anggota grup",
   "inboxLeaveGroupConfirmTitle": "Keluar dari grup?",
   "inboxLeaveGroupConfirmBody": "Grup ini hilang dari kotak masukmu, dan pesan baru tidak akan memunculkannya lagi. Tulis lagi di grup untuk bergabung kembali. Anggota lain tidak diberi tahu.",

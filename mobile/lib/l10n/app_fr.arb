@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} et {count, plural, =1{{count} autre personne} other{{count} autres personnes}}",
   "inboxConversationTileLongPressHint": "Afficher les actions de la conversation",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,7 @@
   },
   "userRowPosted": "Publié {time}",
   "inboxActionLeaveGroup": "Quitter le groupe",
+  "inboxGroupMemberNamesSeparator": ", ",
   "inboxGroupMembers": "Membres du groupe",
   "inboxLeaveGroupConfirmTitle": "Quitter le groupe ?",
   "inboxLeaveGroupConfirmBody": "Il disparaît de ta boîte de réception, et les nouveaux messages ne le feront pas revenir. Écris-y à nouveau pour le rejoindre. Les autres n'en savent rien.",

@@ -7180,17 +7180,6 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String inboxGroupConversationTitle(String name, int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$countఇతరులు',
-      one: '$countఇతర',
-    );
-    return '$nameమరియు $_temp0';
-  }
-
-  @override
   String get inboxConversationTileLongPressHint => 'సంభాషణ చర్యలను చూపు';
 
   @override
@@ -17973,6 +17962,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get inboxActionLeaveGroup => 'గ్రూప్ నుండి నిష్క్రమించండి';
+
+  @override
+  String get inboxGroupMemberNamesSeparator => ', ';
 
   @override
   String get inboxGroupMembers => 'గ్రూప్ సభ్యులు';

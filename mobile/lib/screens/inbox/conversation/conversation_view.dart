@@ -532,10 +532,17 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
       );
       conversationDisplayName = dmConversationDisplayTitle(
         context,
-        participantPubkeys: [currentPubkey, ...widget.participantPubkeys],
-        currentUserPubkey: currentPubkey,
         isGroup: isGroup,
         peerName: displayName,
+        otherMemberNames: isGroup
+            ? watchDmGroupOtherMemberNames(
+                context,
+                ref.watch,
+                peerPubkeys: widget.participantPubkeys,
+                namedPubkey: namedPubkey,
+                isHidden: blockedReactors.contains,
+              )
+            : const [],
         subject: widget.subject,
       );
       // Derived from the room title, not the peer name: a titled group

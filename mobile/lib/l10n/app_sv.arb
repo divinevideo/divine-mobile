@@ -5428,7 +5428,6 @@
       }
     }
   },
-  "inboxGroupConversationTitle": "{name} och {count, plural, other{{count} till}}",
   "inboxConversationTileLongPressHint": "Visa konversationsåtgärder",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
@@ -6735,6 +6734,7 @@
   },
   "userRowPosted": "Publicerat {time}",
   "inboxActionLeaveGroup": "Lämna gruppen",
+  "inboxGroupMemberNamesSeparator": ", ",
   "inboxGroupMembers": "Gruppmedlemmar",
   "inboxLeaveGroupConfirmTitle": "Lämna gruppen?",
   "inboxLeaveGroupConfirmBody": "Den försvinner från din inkorg och nya meddelanden tar inte tillbaka den. Skriv i den igen för att gå med på nytt. De andra får inget besked.",
