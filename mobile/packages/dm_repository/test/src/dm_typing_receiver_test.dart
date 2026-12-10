@@ -513,7 +513,8 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         test('a signal wrapped again after the chat reopens is not shown '
             'again', () async {
           final (wrap, received) = await acceptThenReopen(repository());
-          final again = await _wrap(createdAt: _now() - 30);
+          final again = await _wrap(createdAt: wrap.createdAt);
+          expect(again.id, isNot(wrap.id));
 
           await deliver(again);
           final later = _now() - 5;
