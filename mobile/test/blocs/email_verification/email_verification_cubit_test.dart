@@ -3,12 +3,14 @@
 
 import 'dart:async';
 
+import 'package:analytics/analytics.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/email_verification/email_verification_cubit.dart';
+import 'package:openvine/observability/auth_analytics_tracker.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -18,6 +20,16 @@ class _MockKeycastOAuth extends Mock implements KeycastOAuth {}
 class _MockAuthService extends Mock implements AuthService {}
 
 class _FakeKeycastSession extends Fake implements KeycastSession {}
+
+class _RecordingSink extends NoOpAnalyticsEventSink {
+  final events = <(String, Map<String, Object>)>[];
+
+  @override
+  Future<void> logEvent({
+    required String name,
+    required Map<String, Object> parameters,
+  }) async => events.add((name, parameters));
+}
 
 void main() {
   setUpAll(() {
@@ -43,6 +55,7 @@ void main() {
       await LogCaptureService().clearAllLogs();
       mockOAuth = _MockKeycastOAuth();
       mockAuthService = _MockAuthService();
+      when(() => mockAuthService.isAuthenticated).thenReturn(false);
       // Reset static state to ensure test isolation
       EmailVerificationCubit.resetCompletedDeviceCode();
     });
@@ -924,6 +937,55 @@ void main() {
           ),
         ).thenAnswer((_) async {});
       }
+
+      test('records successful activation after a registration PIN', () {
+        stubExchangeSuccess();
+        var authenticated = false;
+        when(() => mockAuthService.isAuthenticated).thenAnswer(
+          (_) => authenticated,
+        );
+        when(
+          () => mockAuthService.signInWithDivineOAuth(
+            any(),
+            newlyRegistered: true,
+          ),
+        ).thenAnswer((_) async {
+          authenticated = true;
+        });
+
+        fakeAsync((fake) {
+          final sink = _RecordingSink();
+          final cubit =
+              EmailVerificationCubit(
+                oauthClient: mockOAuth,
+                authService: mockAuthService,
+                analyticsTracker: AuthAnalyticsTracker(
+                  analytics: sink,
+                  collectionAllowed: () => true,
+                ),
+              )..startPolling(
+                deviceCode: testDeviceCode,
+                verifier: testVerifier,
+                email: testEmail,
+              );
+
+          unawaited(cubit.submitPin(pin));
+          fake.flushMicrotasks();
+          expect(sink.events, isEmpty);
+          fake.elapse(const Duration(seconds: 2));
+
+          final (name, parameters) = sink.events.single;
+          expect(name, 'auth_method_completed');
+          expect(parameters, {
+            'method': 'email',
+            'flow': 'sign_up',
+            'outcome': 'success',
+            'newly_registered': 1,
+          });
+          unawaited(cubit.close());
+          fake.flushMicrotasks();
+        });
+      });
 
       test('valid PIN exchanges the code and authenticates', () {
         stubExchangeSuccess();

@@ -286,6 +286,8 @@ bounded enum tokens. The tracker checks the app-level analytics preference befor
 - `flow`: `sign_up`, `sign_in`, or `social` (Google/Apple sign-in creates or links accounts on the server)
 - `outcome`: `success`, `cancelled`, `failure`, or `verification_required`
 
+Email registration and social sign-in can report a verification pause followed by a session activation result. Email verification for an existing account is outside this funnel.
+
 ## Supporter Checkout
 
 Recorded by `SupporterCubit` (`mobile/lib/blocs/supporter/supporter_cubit.dart`):
