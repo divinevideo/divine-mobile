@@ -144,7 +144,13 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
       return;
     }
     if (!_canShowHiddenVideo(video)) return;
-    emitIfOpen(state.copyWith(status: VideoDetailStatus.ready, video: video));
+    emitIfOpen(
+      state.copyWith(
+        status: VideoDetailStatus.ready,
+        video: video,
+        filterOverridden: true,
+      ),
+    );
   }
 
   /// Completes a timed lookup once its outcome shows. A video the viewer's

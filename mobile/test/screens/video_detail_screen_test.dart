@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,9 +18,11 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
+import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
@@ -123,8 +126,9 @@ void main() {
       List<String> fallbackVideoIds = const [],
       Override? videoEventServiceOverride,
       List<Override> extraOverrides = const <Override>[],
+      bool realPlayer = false,
     }) {
-      return testMaterialApp(
+      final app = testMaterialApp(
         mockNostrService: mockNostrClient,
         mockFollowRepository: mockFollowRepository,
         additionalOverrides: [
@@ -142,9 +146,17 @@ void main() {
           videoId: videoId,
           authorPubkey: authorPubkey,
           fallbackVideoIds: fallbackVideoIds,
-          videoFeedBuilder: (_) =>
-              const SizedBox(key: Key('video-feed-placeholder')),
+          videoFeedBuilder: realPlayer
+              ? null
+              : (_) => const SizedBox(key: Key('video-feed-placeholder')),
         ),
+      );
+      if (!realPlayer) return app;
+      return BlocProvider(
+        create: (_) => VideoVolumeCubit(
+          sharedPreferences: createMockSharedPreferences(),
+        ),
+        child: app,
       );
     }
 
@@ -611,6 +623,95 @@ void main() {
           ),
         ).called(1);
       });
+
+      for (final (reason, divineHostedOnly, verifiedOnly) in [
+        ('hosting', true, false),
+        ('camera-verified', false, true),
+      ]) {
+        // The shared feed policy keeps hiding the video after the override,
+        // so the stub answers as the real service does.
+        Future<void> overrideSourceFilter(
+          WidgetTester tester, {
+          bool realPlayer = false,
+        }) async {
+          final video = offHostVideo();
+          stubHidden(video);
+          when(
+            () => mockVideoEventService.isHiddenByHostingPreference(any()),
+          ).thenReturn(divineHostedOnly);
+          when(() => mockVideoEventService.shouldHideVideo(any())).thenAnswer(
+            (i) => VideoSourceVisibilityPolicy.isHiddenBySourcePreferences(
+              i.positionalArguments[0] as VideoEvent,
+              divineHostedOnly: divineHostedOnly,
+              verifiedOnly: verifiedOnly,
+              viewerPubkey: mockNostrClient.publicKey,
+            ),
+          );
+          when(
+            () => mockVideoEventService.filterVideoList(any()),
+          ).thenReturn(const []);
+          when(
+            () => mockVideoEventService.removedVideoIds,
+          ).thenAnswer((_) => const Stream.empty());
+          when(
+            () => mockBlocklistRepository.currentState,
+          ).thenReturn(ContentPolicyState.empty());
+          final provenance = _MockVideoProvenanceFilterService();
+          when(() => provenance.showVerifiedOnly).thenReturn(verifiedOnly);
+          await tester.pumpWidget(
+            buildSubject(
+              realPlayer: realPlayer,
+              extraOverrides: [
+                videoProvenanceFilterServiceProvider.overrideWithValue(
+                  provenance,
+                ),
+              ],
+            ),
+          );
+          await tester.pump();
+          await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        }
+
+        testWidgets('"show it anyway" plays past the $reason choice that is '
+            'still on', (tester) async {
+          await overrideSourceFilter(tester);
+          await tester.pump();
+
+          expect(find.text(l10n.videoErrorNotFound), findsNothing);
+          expect(
+            find.byKey(const Key('video-feed-placeholder')),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('the player learns which video to show past the $reason '
+            'choice', (tester) async {
+          await overrideSourceFilter(tester, realPlayer: true);
+          await tester.pump();
+
+          final player = tester.widget<PooledFullscreenVideoFeedScreen>(
+            find.byType(PooledFullscreenVideoFeedScreen),
+          );
+          expect(player.filterOverriddenVideoId, offHostVideo().id);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
+        testWidgets('a block still hides a video shown past the $reason '
+            'choice', (tester) async {
+          await overrideSourceFilter(tester);
+          when(
+            () => mockBlocklistRepository.shouldFilterFromFeeds(any()),
+          ).thenReturn(true);
+          when(
+            () => mockBlocklistRepository.canUnblock(any()),
+          ).thenReturn(false);
+          await tester.pump();
+
+          expect(find.byKey(const Key('video-feed-placeholder')), findsNothing);
+          expect(find.text(l10n.videoErrorNotFound), findsOneWidget);
+        });
+      }
     });
 
     group('hidden by a content label', () {

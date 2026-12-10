@@ -17,6 +17,7 @@ class VideoDetailState extends Equatable {
     this.generation = 0,
     this.waitingForRelay = false,
     this.hasRetriedAfterRelayReady = false,
+    this.filterOverridden = false,
   });
 
   final VideoDetailStatus status;
@@ -32,6 +33,9 @@ class VideoDetailState extends Equatable {
   final bool waitingForRelay;
   final bool hasRetriedAfterRelayReady;
 
+  /// Whether the viewer chose to see [video] past the filter that hid it.
+  final bool filterOverridden;
+
   VideoDetailState copyWith({
     VideoDetailStatus? status,
     VideoEvent? video,
@@ -39,6 +43,7 @@ class VideoDetailState extends Equatable {
     int? generation,
     bool? waitingForRelay,
     bool? hasRetriedAfterRelayReady,
+    bool? filterOverridden,
   }) => VideoDetailState(
     status: status ?? this.status,
     video: video ?? this.video,
@@ -50,6 +55,7 @@ class VideoDetailState extends Equatable {
     waitingForRelay: waitingForRelay ?? this.waitingForRelay,
     hasRetriedAfterRelayReady:
         hasRetriedAfterRelayReady ?? this.hasRetriedAfterRelayReady,
+    filterOverridden: filterOverridden ?? this.filterOverridden,
   );
 
   @override
@@ -63,5 +69,6 @@ class VideoDetailState extends Equatable {
     generation,
     waitingForRelay,
     hasRetriedAfterRelayReady,
+    filterOverridden,
   ];
 }

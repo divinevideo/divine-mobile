@@ -199,6 +199,15 @@ void main() {
         expect(cubit.state.status, VideoDetailStatus.ready);
         expect(asked, [_video, _video]);
       });
+
+      test('a new search starts without the earlier override', () async {
+        final cubit = await openHidden((_) => true);
+        cubit.showHiddenVideoAnyway();
+        expect(cubit.state.filterOverridden, isTrue);
+
+        cubit.search(routeId: _routeId);
+        expect(cubit.state.filterOverridden, isFalse);
+      });
     });
   });
 }

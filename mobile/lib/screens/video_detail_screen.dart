@@ -28,6 +28,7 @@ import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
+import 'package:openvine/services/video_block_policy.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
@@ -314,7 +315,15 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             if (videoEventService.isVideoEventKnownDeleted(video)) {
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
-            if (videoEventService.shouldHideVideo(video)) {
+            // The viewer already chose to see this video past their hosting
+            // or camera-verified choice; a block still applies.
+            final isHidden = state.filterOverridden
+                ? VideoBlockPolicy.isHiddenByBlocklist(
+                    video,
+                    blocklistRepository,
+                  )
+                : videoEventService.shouldHideVideo(video);
+            if (isHidden) {
               if (video.pubkey.isNotEmpty &&
                   blocklistRepository.canUnblock(video.pubkey)) {
                 final profilePath = NostrKeyUtils.isValidKey(video.pubkey)
@@ -337,6 +346,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             return PooledFullscreenVideoFeedScreen(
               key: ValueKey(repository),
               source: SingleVideoViewSource(video),
+              filterOverriddenVideoId: state.filterOverridden ? video.id : null,
               feedRepository: repository,
               initialIndex: 0,
               contextTitle: context.l10n.videoDetailContextTitle,
