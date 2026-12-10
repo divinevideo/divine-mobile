@@ -672,6 +672,21 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           },
         );
 
+        test('drops a wrap it cannot open without logging its id', () async {
+          await LogCaptureService().clearAllLogs();
+          // Wrapped for Carol, so the owner's key cannot open it.
+          final unreadable = await _wrap(
+            createdAt: _now() - 5,
+            recipient: _carol,
+          );
+          await expectRejected((_) async => unreadable);
+
+          final messages = LogCaptureService().getRecentLogs().map(
+            (entry) => entry.message,
+          );
+          expect(messages, isNot(contains(contains(unreadable.id))));
+        });
+
         test('a wrap whose signature does not verify, without opening it', () {
           return expectRejected((now) async {
             final wrap = await _wrap(createdAt: now - 5);
