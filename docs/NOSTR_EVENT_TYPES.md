@@ -357,8 +357,12 @@ their own part of one split-screen video
   Divine does not read the tag today
 - A typing signal is Armada's format: a rumor of kind `23311` with empty
   content and only `p` tags, sealed in a kind `13` seal, wrapped in a kind
-  `21059` ephemeral gift wrap. Relays do not store ephemeral kinds, so a signal
-  reaches only clients subscribed when it is sent
+  `21059` ephemeral gift wrap. A relay is not expected to store an ephemeral
+  kind, but some keep one for a few minutes (strfry's default is five) and
+  replay it to every new subscription, so a signal can also reach a client
+  that subscribes shortly after it was sent. A relay has to accept kind 21059
+  at all: receiving through Divine's own relay waits on the relay change
+  #11819 lists under "Requires"
 - Divine subscribes to kind 21059 wraps tagged to the account (a `p` filter
   and no `since`) on the default relay pool plus the account's own inbox
   relays when it advertises them, and only while an accepted one-to-one
@@ -378,8 +382,9 @@ their own part of one split-screen video
   `created_at`, which NIP-59 lets a sender backdate (Divine's own wraps are
   dated up to two days back), so a `since` would drop such a sender's signals.
   Freshness is checked on the rumor's `created_at` instead
-- Each open chat limits how many wraps it opens and skips a wrap it has
-  already opened, also after the chat is reopened
+- Each open chat limits how many wraps it opens and skips a wrap it opened in
+  the last five minutes, also after the chat is reopened. That outlasts the
+  one-minute age limit below because a relay can replay a wrap for longer
 - A signal is accepted only if all of these hold:
   - the wrap is kind 21059 and its signature verifies
   - the seal is kind 13 and its signature verifies, and the seal's pubkey

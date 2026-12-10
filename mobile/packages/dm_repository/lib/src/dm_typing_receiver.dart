@@ -30,9 +30,9 @@ typedef _TypingWindow = ({String ownerHex, String peer, NostrSigner signer});
 ///
 /// Each open chat opens at most [dmTypingDecryptBurst] wraps in a row, then
 /// one more each [dmTypingDecryptRefill], and skips a wrap it already opened
-/// in the last [dmTypingMaxAge]. What a chat accepted and opened is kept in
-/// memory for the signed-in account, so a signal is not shown again when the
-/// chat is reopened.
+/// in the last [dmTypingOpenedWrapMemory]. What a chat accepted and opened is
+/// kept in memory for the signed-in account, so a signal is not shown again
+/// when the chat is reopened.
 ///
 /// Nothing here writes: typing wraps never reach the processed-wrap ledger,
 /// the pending-wrap queue, message rows or notifications. The DM inbox REQ is
@@ -228,7 +228,8 @@ class DmTypingReceiver {
 }
 
 /// What a typing read remembers: the newest signal it accepted and the wraps
-/// it opened in the last [dmTypingMaxAge], so a repeat is never opened again.
+/// it opened in the last [dmTypingOpenedWrapMemory], so a repeat in that time
+/// is not opened again.
 final class _TypingMemory {
   _TypingMemory() : _openedAt = {};
 
@@ -243,12 +244,12 @@ final class _TypingMemory {
   final Map<String, int> _openedAt;
 
   bool hasOpened(String wrapId, int nowSeconds) {
-    _forgetOlderThanMaxAge(nowSeconds);
+    _forgetLapsed(nowSeconds);
     return _openedAt.containsKey(wrapId.toLowerCase());
   }
 
   void markOpened(String wrapId, int nowSeconds) {
-    _forgetOlderThanMaxAge(nowSeconds);
+    _forgetLapsed(nowSeconds);
     _openedAt[wrapId.toLowerCase()] = nowSeconds;
   }
 
@@ -257,8 +258,8 @@ final class _TypingMemory {
     if (last == null || createdAt > last) lastAccepted = createdAt;
   }
 
-  void _forgetOlderThanMaxAge(int nowSeconds) => _openedAt.removeWhere(
-    (_, openedAt) => openedAt < nowSeconds - dmTypingMaxAge.inSeconds,
+  void _forgetLapsed(int nowSeconds) => _openedAt.removeWhere(
+    (_, openedAt) => openedAt < nowSeconds - dmTypingOpenedWrapMemory.inSeconds,
   );
 }
 

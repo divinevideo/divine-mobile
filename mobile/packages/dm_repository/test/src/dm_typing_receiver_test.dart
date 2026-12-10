@@ -965,6 +965,20 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         return wrap;
       }
 
+      /// Shows one signal, closes the chat and opens it again [later] seconds
+      /// on. Returns the shown wrap and what the reopened chat receives.
+      Future<(Event, List<int>)> showThenReopenAfter(int later) async {
+        final receiver = newReceiver();
+        final first = <int>[];
+        final firstListen = receiver.watch(peerPubkey: _peer).listen(first.add);
+        await pumpEventQueue();
+        final wrap = await deliverShown(first, now - 5);
+        await firstListen.cancel();
+
+        now += later;
+        return (wrap, await listen(receiver: receiver));
+      }
+
       test('opens three wraps at once, then one more every two '
           'seconds', () async {
         final received = await listen();
@@ -1022,6 +1036,33 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         await deliverShown(received, now - 20);
         await deliverShown(received, now - 10);
         expect(received, equals([now - 30, now - 20, now - 10]));
+      });
+
+      // A relay that keeps ephemeral events replays them to every new REQ.
+      test('does not open again a wrap replayed to a chat reopened five '
+          'minutes later', () async {
+        final (wrap, received) = await showThenReopenAfter(300);
+
+        await deliver(wrap);
+        // The next signal is opened and shown, so the replay was handled.
+        final fresh = await deliverShown(received, now - 5);
+
+        expect(signer.timesOpened(wrap), equals(1));
+        expect(signer.timesOpened(fresh), equals(1));
+        expect(received, equals([now - 5]));
+      });
+
+      test('opens a replayed wrap again when the chat is reopened more '
+          'than five minutes later', () async {
+        final (wrap, _) = await showThenReopenAfter(301);
+
+        wraps.add(wrap);
+        await pumpUntil(
+          () => signer.timesOpened(wrap) > 1,
+          'the wrap was not opened again',
+        );
+
+        expect(signer.timesOpened(wrap), equals(2));
       });
 
       // A peer whose clock runs ahead dates signals in this device's future,

@@ -29,6 +29,11 @@ const int dmTypingDecryptBurst = 3;
 /// [dmTypingDecryptBurst] is spent. Wraps over that budget are not opened.
 const Duration dmTypingDecryptRefill = Duration(seconds: 2);
 
+/// How long an open chat remembers a typing wrap it opened. A relay can keep
+/// ephemeral events for minutes (strfry's default is five) and replays them to
+/// every new REQ, so this outlasts [dmTypingMaxAge].
+const Duration dmTypingOpenedWrapMemory = Duration(seconds: 300);
+
 /// Injected decisions that gate the typing marker.
 ///
 /// The DM package cannot reach app state, so the app supplies the answers.
