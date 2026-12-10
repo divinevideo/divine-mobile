@@ -645,3 +645,112 @@ class HeldStoreBuildTest(unittest.TestCase):
         state['public_available']['917'] = NOW - 7 * 3600
         result = plan_tick(s, state, {'ios': 'app-store', 'android': 'off'})
         self.assertEqual([a['build']['number'] for a in result['actions'] if a['kind'] == 'app-store'], [917])
+
+
+class VisibilityAndBuildFailureStreakTest(unittest.TestCase):
+    def test_consecutive_build_failures_report_reason_at_one_and_error_at_two_plus(self):
+        from release_train.coordinator import consecutive_build_failures
+
+        s = snapshot()
+        s["changes"]["ios"] = False
+        one_fail = {
+            "attempts": {
+                "ios": {
+                    "b" * 40: {"count": 1, "status": "failed", "build_id": "cm-1"},
+                }
+            },
+            "operations": {
+                "build:ios:" + "b" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "b" * 40},
+                    "started_at": NOW - 50000,
+                    "build_id": "cm-1",
+                }
+            },
+        }
+        streak_one = consecutive_build_failures(one_fail, "ios")
+        self.assertEqual(len(streak_one), 1)
+        self.assertEqual(streak_one[0]["build_id"], "cm-1")
+        plan_one = plan_tick(s, one_fail, {"ios": "app-store", "android": "off"})
+        self.assertFalse(plan_one["errors"])
+        self.assertTrue(any("latest scheduled build failed (build cm-1" in r for r in plan_one["reasons"]), plan_one["reasons"])
+
+        two_fail = {
+            "attempts": {
+                "ios": {
+                    "a" * 40: {"count": 1, "status": "finished", "build_id": "cm-0"},
+                    "b" * 40: {"count": 1, "status": "failed", "build_id": "cm-1"},
+                    "c" * 40: {"count": 1, "status": "failed", "build_id": "cm-2"},
+                    "d" * 40: {"count": 1, "status": "active", "build_id": "cm-3"},
+                }
+            },
+            "operations": {
+                "build:ios:" + "a" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "a" * 40},
+                    "started_at": NOW - 90000,
+                    "build_id": "cm-0",
+                },
+                "build:ios:" + "b" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "b" * 40},
+                    "started_at": NOW - 60000,
+                    "build_id": "cm-1",
+                },
+                "build:ios:" + "c" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "c" * 40},
+                    "started_at": NOW - 50000,
+                    "build_id": "cm-2",
+                },
+                "build:ios:" + "d" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "d" * 40},
+                    "started_at": NOW - 100,
+                    "build_id": "cm-3",
+                },
+            },
+        }
+        streak_two = consecutive_build_failures(two_fail, "ios")
+        self.assertEqual([item["build_id"] for item in streak_two], ["cm-2", "cm-1"])
+        plan_two = plan_tick(s, two_fail, {"ios": "app-store", "android": "off"})
+        self.assertTrue(any("2 consecutive scheduled builds failed" in e and "cm-2" in e for e in plan_two["errors"]),
+                        plan_two["errors"])
+
+        recovered = {
+            "attempts": {
+                "ios": {
+                    "b" * 40: {"count": 1, "status": "failed", "build_id": "cm-1"},
+                    "c" * 40: {"count": 1, "status": "finished", "build_id": "cm-2"},
+                }
+            },
+            "operations": {
+                "build:ios:" + "b" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "b" * 40},
+                    "started_at": NOW - 60000,
+                    "build_id": "cm-1",
+                },
+                "build:ios:" + "c" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "c" * 40},
+                    "started_at": NOW - 50000,
+                    "build_id": "cm-2",
+                },
+            },
+        }
+        self.assertEqual(consecutive_build_failures(recovered, "ios"), [])
+
+    def test_specific_build_skip_reasons_and_beta_review_wait_reason(self):
+        s = snapshot()
+        s["changes"]["ios"] = False
+        s["ios"]["builds"] = [
+            build() | {"id": "10", "external": "WAITING_FOR_BETA_REVIEW", "number": 958, "version": "1.0.39"},
+            build() | {"id": "11", "external": "READY_FOR_BETA_SUBMISSION", "number": 959, "version": "1.0.39", "public": False},
+        ]
+        plan = plan_tick(s, {}, {"ios": "testflight", "android": "off"})
+        self.assertTrue(any("no app-affecting changes since last build" in r for r in plan["reasons"]), plan["reasons"])
+        self.assertTrue(any("waiting on Apple beta review for 1.0.39 (958)" in r for r in plan["reasons"]), plan["reasons"])
+
+        s2 = snapshot()
+        s2["ci_passed"] = False
+        plan_ci = plan_tick(s2, {}, {"ios": "build", "android": "off"})
+        self.assertTrue(any("no CI-verified candidate on main" in r for r in plan_ci["reasons"]), plan_ci["reasons"])
+
+        s3 = snapshot()
+        cadence_state = {"last_build_started": {"ios": NOW - 3600}}
+        plan_cadence = plan_tick(s3, cadence_state, {"ios": "build", "android": "off"})
+        self.assertTrue(any("cadence wait" in r for r in plan_cadence["reasons"]), plan_cadence["reasons"])

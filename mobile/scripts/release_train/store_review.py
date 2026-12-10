@@ -20,6 +20,7 @@ IOS_PROJECT = 'mobile/ios/Runner.xcodeproj/project.pbxproj'
 # Release builds take their Flutter version, and with it Android's targetSdk, from here.
 CODEMAGIC = 'codemagic.yaml'
 STORE_ACTIONS = {'app-store', 'play-production'}
+STORE_REVIEW_MODES = frozenset({'advisory', 'strict'})
 # Screens and the blocs, services, providers and packages that carry out the flow.
 MODERATION_PATHS = (
     'mobile/lib/features/chat/', 'mobile/lib/screens/inbox/',
@@ -259,7 +260,9 @@ def findings_for(platform, base, source):
     return findings
 
 
-def check_candidate(action, snapshot, approvals):
+def check_candidate(action, snapshot, approvals, *, mode='strict'):
+    if mode not in STORE_REVIEW_MODES:
+        raise ProviderError(f'unknown store review mode {mode!r}; expected advisory or strict.')
     platform = action['platform']
     build = action['build']
     source = build.get('sha')
@@ -293,6 +296,8 @@ def check_candidate(action, snapshot, approvals):
         raise ProviderError(f'{label}: {error}') from None
     if not findings:
         return None, f'{label}: none of the watched store review paths changed.'
+    if mode == 'advisory':
+        return None, f'{label}: advisory review checklist (hard checks passed). {" ".join(findings)}'
     digest = hashlib.sha256(json.dumps([
         platform,
         [build['version'], build['number'], source, build.get('id')],
@@ -309,12 +314,17 @@ def check_candidate(action, snapshot, approvals):
     )
 
 
-def screen(plan, snapshot, approval, *, dry, confirmed=None):
+def screen(plan, snapshot, approval, *, dry, confirmed=None, mode='strict'):
     """Remove blocked submissions before journaling and describe them in the run summary.
 
     `confirmed` maps a platform to the confirmation a live dispatch already gave,
     so a deferred or retried submission keeps it while its build, baseline and
     findings are unchanged. Returns the confirmations this live run accepted.
+
+    In `advisory` mode, deterministic hard stops (such as background-mode
+    regressions, missing provenance, non-ancestor baselines, and unreadable
+    plists) still block submission, while path-based review checklists are
+    reported in `plan['reasons']` without halting automated store submissions.
     """
     confirmed = confirmed or {}
     accepted = {}
@@ -328,7 +338,9 @@ def screen(plan, snapshot, approval, *, dry, confirmed=None):
             preview = dry or key == 'proposed'
             approvals = {confirmed.get(platform)} | (set() if preview else {approval})
             try:
-                token, result = check_candidate(action, snapshot, approvals - {None, ''})
+                token, result = check_candidate(
+                    action, snapshot, approvals - {None, ''}, mode=mode
+                )
             except ProviderError as error:
                 actions.remove(action)
                 plan['reasons' if preview else 'errors'].append(prefix + str(error))

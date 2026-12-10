@@ -45,12 +45,22 @@ def load_manifest(env, ledger):
     return build, record, notes
 
 
+def _allowed_artifact_host(host):
+    return (
+        host in {"api.codemagic.io", "codemagic.io", "storage.googleapis.com"}
+        or host.endswith(".codemagic.io")
+        or host.endswith(".storage.googleapis.com")
+    )
+
+
 def artifact_url(artifact):
     url = artifact.get("short_lived_download_url", "")
     parsed = urllib.parse.urlsplit(url)
-    if (parsed.scheme != "https" or parsed.hostname != "api.codemagic.io"
+    host = (parsed.hostname or "").lower()
+    if (parsed.scheme != "https" or not _allowed_artifact_host(host)
             or parsed.username or parsed.password or parsed.port not in {None, 443}):
-        raise ProviderError("Unexpected original APK download origin")
+        label = host or "<missing>"
+        raise ProviderError(f"Unexpected original APK download origin ({label})")
     return url
 
 
@@ -250,9 +260,22 @@ def main():
         raise ProviderError("Unknown Android distribution command")
 
 
+def safe_error_summary(error):
+    """Strip any URLs or query strings so signed links or tokens never leak to logs."""
+    if isinstance(error, ProviderError):
+        detail = re.sub(r"https?://\S+", "<redacted-url>", str(error)).strip()
+        if detail:
+            return f"Approved Android distribution stopped: {detail}"
+    if isinstance(error, LedgerError):
+        return "Approved Android distribution stopped: private provenance ledger read/write failed"
+    return (
+        f"Approved Android distribution stopped ({type(error).__name__}); "
+        "inspect the retained identity before retrying"
+    )
+
+
 if __name__ == "__main__":
     try:
         main()
-    except (ProviderError, LedgerError, OSError, ValueError, KeyError):
-        # Raw provider errors may contain signed URLs or credential-bearing details.
-        sys.exit("Approved Android distribution stopped; inspect the retained identity before retrying")
+    except (ProviderError, LedgerError, OSError, ValueError, KeyError) as error:
+        sys.exit(safe_error_summary(error))

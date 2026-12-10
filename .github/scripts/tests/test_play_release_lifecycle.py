@@ -73,6 +73,13 @@ class PlayLifecycleTest(unittest.TestCase):
         self.assertIn("rejected", data["error"])
         s = snapshot()
         s["android"] = data
+        plan = plan_tick(s, {}, {"android": "production"})
+        self.assertEqual(
+            plan["actions"],
+            [{"kind": "build", "platform": "android", "sha": "a" * 40, "attempt": 1, "skip_play_upload": True}],
+        )
+        self.assertTrue(any("rejected" in e for e in plan["errors"]), plan["errors"])
+        s["changes"]["android"] = False
         self.assertFalse(plan_tick(s, {}, {"android": "production"})["actions"])
         self.assertTrue(
             all(method == "GET" and "/edits" not in url for method, url in calls)

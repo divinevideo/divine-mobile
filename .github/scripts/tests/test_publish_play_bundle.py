@@ -115,3 +115,27 @@ class PublishBundleTest(unittest.TestCase):
         with self.assertRaises(ProviderError):
             self.publish()
         self.assertFalse(self.play.calls)
+
+    def test_skip_play_upload_retains_apks_and_metadata_without_touching_google_play(self):
+        apk_root = Path('build/app/outputs/apk/release')
+        apk_root.mkdir(parents=True)
+        for name in ('app-arm64-v8a-release.apk', 'app-armeabi-v7a-release.apk'):
+            (apk_root / name).write_bytes(name.encode())
+        self.env['RELEASE_TRAIN_SCHEDULED'] = 'true'
+        self.env['SKIP_PLAY_UPLOAD'] = 'true'
+        self.publish()
+        self.assertEqual(self.play.calls, [])
+        self.assertIn('artifacts/android-downloads/123.json', self.ledger.files)
+        self.assertIn('artifacts/android/123.json', self.ledger.files)
+        self.assertNotIn('uploads/android/123.json', self.ledger.files)
+        receipt = json.loads(Path('build/shorebird/android_upload.json').read_text())
+        self.assertEqual(receipt['status'], 'skipped_play_blocked')
+        self.assertEqual(receipt['number'], 123)
+
+    def test_skip_play_upload_requires_scheduled_release_train(self):
+        self.env['RELEASE_TRAIN_SCHEDULED'] = 'false'
+        self.env['SKIP_PLAY_UPLOAD'] = 'true'
+        with self.assertRaisesRegex(ProviderError, 'SKIP_PLAY_UPLOAD'):
+            self.publish()
+        self.assertEqual(self.play.calls, [])
+        self.assertFalse(self.ledger.creates)

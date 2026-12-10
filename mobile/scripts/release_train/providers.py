@@ -84,19 +84,48 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
         error.close()
         diagnostic = None
         try:
-            detail = json.loads(raw).get("error", {})
-            reasons = [
-                d.get("reason")
-                for d in detail.get("details", []) + detail.get("errors", [])
-                if isinstance(d, dict)
-            ]
-            # Retain only error fields; no headers, request bodies or metadata.
-            diagnostic = {
-                "code": status,
-                "status": str(detail.get("status", ""))[:100],
-                "message": str(detail.get("message", ""))[:2000],
-                "reasons": [r[:100] for r in reasons if isinstance(r, str)][:20],
-            }
+            payload = json.loads(raw)
+            if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
+                detail = payload["error"]
+                reasons = [
+                    d.get("reason")
+                    for d in detail.get("details", []) + detail.get("errors", [])
+                    if isinstance(d, dict)
+                ]
+                # Retain only error fields; no headers, request bodies or metadata.
+                diagnostic = {
+                    "code": status,
+                    "status": str(detail.get("status", ""))[:100],
+                    "message": str(detail.get("message", ""))[:2000],
+                    "reasons": [r[:100] for r in reasons if isinstance(r, str)][:20],
+                }
+            elif isinstance(payload, dict) and isinstance(payload.get("errors"), list):
+                # Apple App Store Connect error envelope: {"errors": [{"status", "code", "title", "detail"}]}
+                apple_errors = [e for e in payload["errors"] if isinstance(e, dict)]
+                codes = [
+                    str(e.get("code", ""))[:100]
+                    for e in apple_errors
+                    if isinstance(e.get("code"), str) and e.get("code")
+                ]
+                titles = [
+                    str(e.get("title", ""))[:200]
+                    for e in apple_errors
+                    if isinstance(e.get("title"), str) and e.get("title")
+                ]
+                details = [
+                    str(e.get("detail", ""))[:500]
+                    for e in apple_errors
+                    if isinstance(e.get("detail"), str) and e.get("detail")
+                ]
+                reasons = codes
+                diagnostic = {
+                    "code": status,
+                    "status": str(apple_errors[0].get("status", status))[:100] if apple_errors else str(status),
+                    "message": "; ".join(details or titles)[:2000],
+                    "reasons": codes[:20],
+                }
+            else:
+                reasons = []
         except (ValueError, TypeError, AttributeError):
             reasons = []
         if (
@@ -448,7 +477,38 @@ class Apple:
         self.groups = [group]
 
     def call(self, method, path, body=None):
-        return self.request(method, self.base + path, self.headers, body)
+        try:
+            return self.request(method, self.base + path, self.headers, body)
+        except (NotFound, BeforeStoreMutationError, DeferredReview):
+            raise
+        except ProviderError as error:
+            # Fixed operation labels + validated Apple error codes locate failures
+            # without exposing resource IDs or free-form provider prose.
+            operation = (
+                "beta localization" if "/betaBuildLocalizations" in path else
+                "beta build detail" if "/buildBetaDetails" in path else
+                "beta review submission" if "/betaAppReviewSubmissions" in path else
+                "beta group attachment" if "/relationships/builds" in path else
+                "beta group lookup" if "/betaGroups" in path else
+                "version build attachment" if "/appStoreVersions/" in path and "/relationships/build" in path else
+                "phased release" if "PhasedRelease" in path else
+                "version localization" if "/appStoreVersionLocalizations" in path else
+                "app store version" if "/appStoreVersions" in path else
+                "review submission item" if "/reviewSubmissionItems" in path else
+                "review submission" if "/reviewSubmissions" in path else
+                "app info" if "/appInfos" in path else
+                "build inventory" if path.startswith("/builds") else "request"
+            )
+            safe_codes = [
+                code
+                for code in (error.diagnostic or {}).get("reasons", [])
+                if isinstance(code, str) and re.fullmatch(r"[A-Z0-9_.-]{1,100}", code)
+            ]
+            suffix = f" [{', '.join(safe_codes[:3])}]" if safe_codes else ""
+            raise ProviderError(
+                f"App Store Connect {operation} failed: {error}{suffix}",
+                diagnostic=error.diagnostic,
+            ) from None
 
     def pages(self, path):
         return self.pages_including(path)[0]

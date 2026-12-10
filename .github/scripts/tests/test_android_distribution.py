@@ -1125,3 +1125,82 @@ class DistributionInventoryTest(unittest.TestCase):
         self.assertEqual(entries[0]["platform"], "android-distribution")
         self.assertEqual(entries[0]["sha"], SOURCE)
         self.assertEqual(entries[0]["number"], 123)
+
+
+class ArtifactDownloadHostAndPlayDecouplingTest(unittest.TestCase):
+    def test_artifact_url_accepts_codemagic_and_gcs_hosts_and_rejects_untrusted(self):
+        publisher = importlib.import_module("publish_approved_android")
+        for url in [
+            "https://api.codemagic.io/artifacts/1/app.apk",
+            "https://codemagic.io/artifacts/1/app.apk",
+            "https://builds.codemagic.io/artifacts/1/app.apk",
+            "https://storage.googleapis.com/codemagic-bucket/app.apk?Expires=1",
+            "https://bucket.storage.googleapis.com/app.apk?Signature=abc",
+        ]:
+            with self.subTest(allowed=url):
+                artifact = {"name": "app.apk", "short_lived_download_url": url}
+                self.assertEqual(publisher.artifact_url(artifact), url)
+
+        for url, bad_host in [
+            ("http://storage.googleapis.com/app.apk", "storage.googleapis.com"),
+            ("https://evil-codemagic.io/app.apk", "evil-codemagic.io"),
+            ("https://other.invalid/app.apk", "other.invalid"),
+            ("https://user@storage.googleapis.com/app.apk", "storage.googleapis.com"),
+            ("https://storage.googleapis.com:8443/app.apk", "storage.googleapis.com"),
+        ]:
+            with self.subTest(rejected=url):
+                artifact = {"name": "app.apk", "short_lived_download_url": url}
+                with self.assertRaisesRegex(ProviderError, re.escape(bad_host)):
+                    publisher.artifact_url(artifact)
+
+    def test_safe_error_summary_preserves_reason_and_redacts_urls(self):
+        publisher = importlib.import_module("publish_approved_android")
+        err = ProviderError(
+            "Download failed for https://storage.googleapis.com/bucket/a.apk?Signature=secret123"
+        )
+        summary = publisher.safe_error_summary(err)
+        self.assertIn("Download failed for <redacted-url>", summary)
+        self.assertNotIn("secret123", summary)
+        self.assertNotIn("storage.googleapis.com", summary)
+
+    def test_play_rejection_or_upload_hold_schedules_direct_android_build_without_play_upload(self):
+        from test_release_train_coordinator import NOW, snapshot
+
+        # Case 1: Google Play rejected a configured release.
+        snap = snapshot()
+        snap["android"] = {
+            "production": [{"number": 10, "version": "1.0.29", "sha": "b" * 40, "ci_verified": True}],
+            "internal": [],
+            "error": "Google Play rejected production release(s) 20",
+            "play_rejected": [20],
+            "lifecycle_complete": True,
+            "managed_publishing": "off",
+        }
+        plan = plan_tick(snap, {}, {"ios": "off", "android": "production"})
+        self.assertEqual(
+            plan["actions"],
+            [{"kind": "build", "platform": "android", "sha": SOURCE, "attempt": 1, "skip_play_upload": True}],
+        )
+        self.assertTrue(any("rejected" in e for e in plan["errors"]), plan["errors"])
+        self.assertTrue(any("skipping Google Play upload" in r for r in plan["reasons"]), plan["reasons"])
+
+        # Cadence is respected (12h spacing since previous build).
+        recent_state = {"last_build_started": {"android": NOW - 3600}}
+        spaced = plan_tick(snap, recent_state, {"ios": "off", "android": "production"})
+        self.assertEqual(spaced["actions"], [])
+
+        # Case 2: Play upload hold (android-upload:950) still allows direct builds at production.
+        snap_ok = snapshot()
+        held_state = {"holds": {"android": "android-upload:950"}}
+        held_plan = plan_tick(snap_ok, held_state, {"ios": "off", "android": "production"})
+        self.assertEqual(
+            held_plan["actions"],
+            [{"kind": "build", "platform": "android", "sha": SOURCE, "attempt": 1, "skip_play_upload": True}],
+        )
+        # Non-upload holds (e.g. play-production ambiguous) stay fully held.
+        other_hold = plan_tick(snap_ok, {"holds": {"android": "play-production:android:941"}}, {"ios": "off", "android": "production"})
+        self.assertEqual(other_hold["actions"], [])
+
+        # Level below production does not trigger direct-distribution builds.
+        build_level = plan_tick(snap_ok, held_state, {"ios": "off", "android": "build"})
+        self.assertEqual(build_level["actions"], [])

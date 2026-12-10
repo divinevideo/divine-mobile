@@ -1212,3 +1212,170 @@ class RejectionSummaryTest(unittest.TestCase):
             ):
                 runner.main(env)
             self.assertIn(note, summary.read_text().split("\n\n"))
+
+
+class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
+    def test_retry_android_upload_supports_codemagic_v3_short_lived_download_url(self):
+        import hashlib
+        from unittest.mock import patch
+
+        from release_train.runner import Runtime
+        from release_train_fakes import MemoryLedgerStore, release_notes_bundle
+
+        aab_bytes = b"original signed aab bytes"
+        digest = hashlib.sha256(aab_bytes).hexdigest()
+        bundle = release_notes_bundle("android")
+        record = {
+            "number": 941,
+            "version": "1.0.38",
+            "sha": "a" * 40,
+            "digest": digest,
+            "build_id": "cm-941",
+            "artifact_name": "app-release.aab",
+            "release_notes": bundle,
+        }
+        runtime = Runtime.__new__(Runtime)
+        runtime.env = {"CODEMAGIC_API_TOKEN": "secret-cm-token"}
+        runtime.ledger = MemoryLedgerStore({"artifacts/android/941.json": record})
+        runtime.refresh_store_authorization = lambda platform: None
+        runtime.cm = lambda method, path: {
+            "data": {
+                "commit": {"hash": "a" * 40},
+                "artifacts": [{
+                    "name": "app-release.aab",
+                    "short_lived_download_url": "https://storage.googleapis.com/cm-signed/app-release.aab?Sig=1",
+                }],
+            }
+        }
+        uploaded = []
+
+        class FakePlay:
+            def upload(self, path, number, file_digest, *, notes):
+                uploaded.append((path.read_bytes(), number, file_digest, notes))
+
+        runtime.play = FakePlay()
+        fetched_requests = []
+
+        class Transport:
+            def open(self, request, timeout):
+                fetched_requests.append((request.full_url, dict(request.header_items())))
+                return io.BytesIO(aab_bytes)
+
+        action = record | {"kind": "retry-android-upload", "platform": "android"}
+        with patch("release_train.runner.urllib.request.build_opener", return_value=Transport()):
+            runtime.execute(action, {}, {"now": 100})
+        self.assertEqual(len(fetched_requests), 1)
+        self.assertEqual(fetched_requests[0][0], "https://storage.googleapis.com/cm-signed/app-release.aab?Sig=1")
+        # Must NOT send Codemagic x-auth-token to GCS signed download URL.
+        self.assertFalse(any(k.lower() == "x-auth-token" for k in fetched_requests[0][1]))
+        self.assertEqual(len(uploaded), 1)
+        self.assertEqual(uploaded[0][1], 941)
+
+        # Untrusted host in short_lived_download_url fails closed before download.
+        runtime.cm = lambda method, path: {
+            "data": {
+                "commit": {"hash": "a" * 40},
+                "artifacts": [{
+                    "name": "app-release.aab",
+                    "short_lived_download_url": "https://evil.example/app-release.aab",
+                }],
+            }
+        }
+        with self.assertRaisesRegex(ProviderError, "Unexpected signed artifact origin"):
+            runtime.execute(action, {}, {"now": 100})
+
+    def test_execute_forwards_skip_play_upload_variable_to_codemagic(self):
+        from release_train.runner import Runtime
+        from release_train_fakes import release_notes_bundle
+
+        runtime = Runtime.__new__(Runtime)
+        runtime.env = {"GITHUB_REPOSITORY": "owner/repo"}
+        runtime.tags = Mock()
+        runtime.tags.call.return_value = {"object": {"type": "commit", "sha": "a" * 40}}
+        cm_calls = []
+
+        def fake_cm(method, path, body=None):
+            cm_calls.append((method, path, body))
+            return {"data": {"id": "cm-direct-1"}}
+
+        runtime.cm = fake_cm
+        action = {
+            "kind": "build",
+            "platform": "android",
+            "sha": "a" * 40,
+            "attempt": 1,
+            "skip_play_upload": True,
+            "release_notes": release_notes_bundle("android", "a" * 40),
+        }
+        result = runtime.execute(action, {}, {"now": 100})
+        self.assertEqual(result, {"build_id": "cm-direct-1"})
+        variables = cm_calls[0][2]["environment"]["variables"]
+        self.assertEqual(variables.get("SKIP_PLAY_UPLOAD"), "true")
+        self.assertEqual(variables.get("RELEASE_TRAIN_SCHEDULED"), "true")
+
+    def test_audit_observations_files_deduplicated_issues_for_store_rejections_holds_and_streaks(self):
+        gh = _IssueGitHub()
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.gh = gh
+        runtime.deployed = []
+        runtime.deploy = lambda env, build, status, state, stage=None: None
+
+        snap = {
+            "ios": {
+                "builds": [],
+                "versions": [{
+                    "id": "v-rej-1",
+                    "version": "1.0.38",
+                    "state": "REJECTED",
+                    "build_id": "b-964",
+                }],
+            },
+            "macos": {"builds": [], "versions": []},
+            "android": {
+                "production": [{"number": 855, "version": "1.0.29", "sha": "a" * 40}],
+                "internal": [],
+                "play_rejected": [
+                    {"track": "production", "builds": [{"number": 876, "version": "1.0.30", "sha": "b" * 40}]}
+                ],
+                "error": "Google Play rejected production release(s) 876",
+            },
+        }
+        state = {
+            "holds": {"android": "android-upload:950"},
+            "attempts": {
+                "ios": {
+                    "b" * 40: {"count": 1, "status": "failed", "build_id": "cm-1"},
+                    "c" * 40: {"count": 1, "status": "failed", "build_id": "cm-2"},
+                }
+            },
+            "operations": {
+                "build:ios:" + "b" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "b" * 40},
+                    "started_at": 100,
+                    "build_id": "cm-1",
+                },
+                "build:ios:" + "c" * 40 + ":1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": "c" * 40},
+                    "started_at": 200,
+                    "build_id": "cm-2",
+                },
+            },
+        }
+        notes_first = runtime.audit_observations(snap, state)
+        notes_second = runtime.audit_observations(snap, state)
+        self.assertEqual(len(gh.created), 4)
+        self.assertEqual(notes_first, notes_second)
+        titles = [item["title"] for item in gh.created]
+        self.assertTrue(any("1.0.38" in t and "App Store" in t for t in titles), titles)
+        self.assertTrue(any("Google Play" in t and "876" in t for t in titles), titles)
+        self.assertTrue(any("2 consecutive" in t and "iOS" in t for t in titles), titles)
+        self.assertTrue(any("android-upload:950" in t for t in titles), titles)
+        self.assertEqual(
+            set(state["rejection_issues"].keys()),
+            {
+                "ios-version:v-rej-1",
+                "android-play-rejection:production:876",
+                "ios-build-streak:" + "b" * 40,
+                "hold:android-upload:950",
+            },
+        )
