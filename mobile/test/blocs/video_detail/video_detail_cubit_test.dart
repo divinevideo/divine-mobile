@@ -43,6 +43,7 @@ void main() {
         videosRepository: () => repository,
         isRelayReady: () => true,
         relayReadyStream: () => const Stream<bool>.empty(),
+        canShowHiddenVideo: (_) => true,
         loadTelemetry: recorder.telemetry(AnalyticsSurface.videoDetail),
       );
 
@@ -129,6 +130,74 @@ void main() {
 
         expect(cubit.state.status, VideoDetailStatus.ready);
         expect(recorder.loads, isEmpty);
+      });
+    });
+
+    group('showHiddenVideoAnyway', () {
+      late _MockVideosRepository repository;
+
+      setUp(() {
+        repository = _MockVideosRepository();
+        when(
+          () => repository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            expectedAuthor: any(named: 'expectedAuthor'),
+          ),
+        ).thenAnswer((_) async => VideoRouteHiddenByFilter(_video));
+      });
+
+      Future<VideoDetailCubit> openHidden(
+        bool Function(VideoEvent video) canShowHiddenVideo,
+      ) async {
+        final cubit = VideoDetailCubit(
+          videosRepository: () => repository,
+          isRelayReady: () => true,
+          relayReadyStream: () => const Stream<bool>.empty(),
+          canShowHiddenVideo: canShowHiddenVideo,
+        )..search(routeId: _routeId);
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+        return cubit;
+      }
+
+      test('plays a video the viewer may choose to see', () async {
+        final cubit = await openHidden((_) => true);
+
+        cubit.showHiddenVideoAnyway();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(cubit.state.video, _video);
+      });
+
+      test(
+        'keeps a video hidden when the viewer may not override it',
+        () async {
+          final cubit = await openHidden((_) => false);
+
+          cubit.showHiddenVideoAnyway();
+
+          expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+        },
+      );
+
+      test('asks about the hidden video at the time of the request', () async {
+        var allowed = false;
+        final asked = <VideoEvent>[];
+        final cubit = await openHidden((video) {
+          asked.add(video);
+          return allowed;
+        });
+
+        cubit.showHiddenVideoAnyway();
+        expect(cubit.state.status, VideoDetailStatus.hiddenBySettings);
+
+        allowed = true;
+        cubit.showHiddenVideoAnyway();
+
+        expect(cubit.state.status, VideoDetailStatus.ready);
+        expect(asked, [_video, _video]);
       });
     });
   });

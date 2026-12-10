@@ -464,4 +464,151 @@ void main() {
       );
     });
   });
+
+  group('resolveContentFilterHideReason', () {
+    Future<ContentFilterService> filtersFor({
+      bool protectedMinor = false,
+      bool verifiedAdult = false,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final age = AgeVerificationService(
+        preferences: preferences,
+        currentPubkeyHex: () => syntheticTestPubkey,
+        isProtectedMinor: () => protectedMinor,
+      );
+      await age.initialize();
+      if (verifiedAdult) await age.setAdultContentVerified(true);
+      final filters = ContentFilterService(ageVerificationService: age);
+      addTearDown(filters.dispose);
+      await filters.initialize();
+      return filters;
+    }
+
+    ContentFilterHideReason reasonFor(
+      ContentFilterService filters, {
+      List<String> creator = const [],
+      List<String> trusted = const [],
+      List<String> moderation = const [],
+      bool isOwner = false,
+    }) => resolveContentFilterHideReason(
+      sources: (creator: creator, trusted: trusted),
+      moderationLabels: moderation,
+      contentFilterService: filters,
+      isOwner: isOwner,
+    );
+
+    test('is none when the labels do not hide the video', () async {
+      final filters = await filtersFor();
+
+      expect(reasonFor(filters), ContentFilterHideReason.none);
+      expect(
+        reasonFor(filters, creator: ['flashing-lights']),
+        ContentFilterHideReason.none,
+      );
+    });
+
+    test('asks an unverified viewer to verify their age for an adult '
+        'label', () async {
+      final filters = await filtersFor();
+
+      expect(
+        reasonFor(filters, creator: ['nudity']),
+        ContentFilterHideReason.ageVerificationRequired,
+      );
+      expect(
+        reasonFor(filters, trusted: ['sexual']),
+        ContentFilterHideReason.ageVerificationRequired,
+      );
+      expect(
+        reasonFor(filters, creator: ['flashing images']),
+        ContentFilterHideReason.ageVerificationRequired,
+      );
+    });
+
+    test('locks an adult label for a protected minor', () async {
+      final filters = await filtersFor(protectedMinor: true);
+
+      expect(
+        reasonFor(filters, creator: ['nudity']),
+        ContentFilterHideReason.protectedMinor,
+      );
+      expect(
+        reasonFor(filters, creator: ['nudity'], isOwner: true),
+        ContentFilterHideReason.protectedMinor,
+      );
+    });
+
+    test("is the viewer's own choice for a verified adult who hides a "
+        'label', () async {
+      final filters = await filtersFor(verifiedAdult: true);
+      await filters.setPreference(
+        ContentLabel.flashingLights,
+        ContentFilterPreference.hide,
+      );
+
+      // Nudity stays at its default hide until the adult opts in.
+      expect(
+        reasonFor(filters, creator: ['nudity']),
+        ContentFilterHideReason.viewerPreference,
+      );
+      expect(
+        reasonFor(filters, trusted: ['flashing-lights']),
+        ContentFilterHideReason.viewerPreference,
+      );
+    });
+
+    test(
+      'is always filtered for every viewer, whatever else applies',
+      () async {
+        for (final filters in [
+          await filtersFor(),
+          await filtersFor(protectedMinor: true),
+          await filtersFor(verifiedAdult: true),
+        ]) {
+          expect(
+            reasonFor(filters, moderation: ['porn']),
+            ContentFilterHideReason.alwaysFiltered,
+          );
+          expect(
+            reasonFor(filters, creator: ['nudity'], trusted: ['violence']),
+            ContentFilterHideReason.alwaysFiltered,
+          );
+          expect(
+            reasonFor(filters, creator: ['violence'], trusted: ['nudity']),
+            ContentFilterHideReason.alwaysFiltered,
+          );
+        }
+      },
+    );
+
+    test('lets the age gate outrank a choice the viewer made', () async {
+      final filters = await filtersFor();
+      await filters.setPreference(
+        ContentLabel.flashingLights,
+        ContentFilterPreference.hide,
+      );
+
+      for (final creator in [
+        ['flashing-lights', 'nudity'],
+        ['nudity', 'flashing-lights'],
+      ]) {
+        expect(
+          reasonFor(filters, creator: creator),
+          ContentFilterHideReason.ageVerificationRequired,
+        );
+      }
+    });
+
+    test("allows an override only for none and the viewer's own choice", () {
+      expect(ContentFilterHideReason.none.allowsOverride, isTrue);
+      expect(ContentFilterHideReason.viewerPreference.allowsOverride, isTrue);
+      expect(
+        ContentFilterHideReason.ageVerificationRequired.allowsOverride,
+        isFalse,
+      );
+      expect(ContentFilterHideReason.protectedMinor.allowsOverride, isFalse);
+      expect(ContentFilterHideReason.alwaysFiltered.allowsOverride, isFalse);
+    });
+  });
 }

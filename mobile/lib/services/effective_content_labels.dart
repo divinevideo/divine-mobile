@@ -15,6 +15,47 @@ typedef EffectiveContentFilterDecision = ({
   EffectiveContentLabelSources effectiveSources,
 });
 
+/// Why the content labels on a video hide it from the current viewer.
+///
+/// Values are ordered from least to most restrictive; when several labels
+/// hide a video, the most restrictive reason applies.
+enum ContentFilterHideReason {
+  /// The labels do not hide the video.
+  none,
+
+  /// A preference the viewer chose hides it.
+  viewerPreference,
+
+  /// The age gate hides it until the viewer confirms they are an adult.
+  ageVerificationRequired,
+
+  /// The age gate hides it from a protected minor.
+  protectedMinor,
+
+  /// A label on it is in [ContentFilterService.alwaysFilteredCategories].
+  alwaysFiltered;
+
+  /// Whether the viewer may choose to watch the video anyway.
+  bool get allowsOverride => index <= viewerPreference.index;
+}
+
+ContentFilterHideReason _hideReasonFor(
+  ContentLabel label,
+  ContentFilterService contentFilterService,
+) {
+  if (ContentFilterService.alwaysFilteredCategories.contains(label)) {
+    return ContentFilterHideReason.alwaysFiltered;
+  }
+  if (ContentFilterService.ageRestrictedCategories.contains(label)) {
+    final age = contentFilterService.ageVerificationService;
+    if (age.isProtectedMinor) return ContentFilterHideReason.protectedMinor;
+    if (!age.isAdultContentVerified) {
+      return ContentFilterHideReason.ageVerificationRequired;
+    }
+  }
+  return ContentFilterHideReason.viewerPreference;
+}
+
 bool contentOwnerMatches(String authorPubkey, String? viewerPubkey) =>
     viewerPubkey != null &&
     authorPubkey.toLowerCase() == viewerPubkey.toLowerCase();
@@ -30,6 +71,43 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
   required List<String> moderationLabels,
   required ContentFilterService contentFilterService,
   required bool isOwner,
+}) => _resolveDecision(
+  sources: sources,
+  moderationLabels: moderationLabels,
+  contentFilterService: contentFilterService,
+  isOwner: isOwner,
+);
+
+/// Resolves why the labels hide a video from the current viewer, through the
+/// same per-label preferences as [resolveEffectiveContentFilterDecision], so
+/// a surface can tell a choice the viewer may override from the age gate or a
+/// category Divine always filters.
+ContentFilterHideReason resolveContentFilterHideReason({
+  required EffectiveContentLabelSources sources,
+  required List<String> moderationLabels,
+  required ContentFilterService contentFilterService,
+  required bool isOwner,
+}) {
+  var hideReason = ContentFilterHideReason.none;
+  _resolveDecision(
+    sources: sources,
+    moderationLabels: moderationLabels,
+    contentFilterService: contentFilterService,
+    isOwner: isOwner,
+    onHidden: (label) {
+      final reason = _hideReasonFor(label, contentFilterService);
+      if (reason.index > hideReason.index) hideReason = reason;
+    },
+  );
+  return hideReason;
+}
+
+EffectiveContentFilterDecision _resolveDecision({
+  required EffectiveContentLabelSources sources,
+  required List<String> moderationLabels,
+  required ContentFilterService contentFilterService,
+  required bool isOwner,
+  void Function(ContentLabel label)? onHidden,
 }) {
   final effective = _applyUnrecognizedLabelFallback(sources);
   final warnLabels = <String>[];
@@ -50,6 +128,7 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
         : contentFilterService.getPreference(label);
     if (next == ContentFilterPreference.hide) {
       preference = ContentFilterPreference.hide;
+      onHidden?.call(label);
       return;
     }
     if (warningsEnabled && next == ContentFilterPreference.warn) {

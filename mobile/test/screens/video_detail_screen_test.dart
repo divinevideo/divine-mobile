@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
@@ -15,18 +16,22 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/blocs/video_detail/video_detail_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
+import 'package:openvine/services/age_verification_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:riverpod/misc.dart' show Override;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_provider_overrides.dart';
@@ -603,6 +608,230 @@ void main() {
             fallbackRouteIds: any(named: 'fallbackRouteIds'),
           ),
         ).called(1);
+      });
+    });
+
+    group('hidden by a content label', () {
+      late AgeVerificationService ageVerification;
+      late ContentFilterService contentFilters;
+
+      Future<void> setUpViewer({
+        bool protectedMinor = false,
+        bool verifiedAdult = false,
+      }) async {
+        SharedPreferences.setMockInitialValues({});
+        final preferences = await SharedPreferences.getInstance();
+        ageVerification = AgeVerificationService(
+          preferences: preferences,
+          currentPubkeyHex: () => testPubkeyFromSeed(7),
+          isProtectedMinor: () => protectedMinor,
+        );
+        await ageVerification.initialize();
+        if (verifiedAdult) {
+          expect(await ageVerification.setAdultContentVerified(true), isTrue);
+        }
+        contentFilters = ContentFilterService(
+          ageVerificationService: ageVerification,
+        );
+        addTearDown(contentFilters.dispose);
+        await contentFilters.initialize();
+      }
+
+      VideoEvent labeledVideo({
+        List<String> contentWarningLabels = const [],
+        List<String> moderationLabels = const [],
+        String videoUrl = 'https://cdn.divine.video/labeled.mp4',
+      }) =>
+          createTestVideoEvent(
+            id: 'labeled_video',
+            videoUrl: videoUrl,
+          ).copyWith(
+            contentWarningLabels: contentWarningLabels,
+            moderationLabels: moderationLabels,
+          );
+
+      Future<void> openHidden(
+        WidgetTester tester,
+        VideoEvent video, {
+        bool hostingHides = false,
+      }) async {
+        when(
+          () => mockVideoEventService.isHiddenByHostingPreference(any()),
+        ).thenReturn(hostingHides);
+        when(
+          () => mockVideosRepository.lookupVideoForRouteId(
+            any(),
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer((_) async => VideoRouteHiddenByFilter(video));
+        await tester.pumpWidget(
+          buildSubject(
+            extraOverrides: [
+              contentFilterServiceProvider.overrideWithValue(contentFilters),
+            ],
+          ),
+        );
+        await tester.pump();
+      }
+
+      void expectNoOverride() {
+        expect(find.text(l10n.videoDetailHiddenShowAnyway), findsNothing);
+        expect(find.text(l10n.videoDetailHiddenOpenSettings), findsNothing);
+      }
+
+      testWidgets('a protected minor gets only Close for an adult label', (
+        tester,
+      ) async {
+        await setUpViewer(protectedMinor: true);
+
+        await openHidden(
+          tester,
+          labeledVideo(contentWarningLabels: const ['nudity']),
+        );
+
+        expect(find.text(l10n.videoErrorAgeRestricted), findsOneWidget);
+        expect(find.text(l10n.videoErrorAdultContentLocked), findsOneWidget);
+        expect(find.text(l10n.videoErrorVerifyAgeButton), findsNothing);
+        expectNoOverride();
+        expect(
+          find.bySemanticsLabel(l10n.videoDetailCloseSemanticLabel),
+          findsOneWidget,
+        );
+
+        // The cubit refuses too, not just the missing button.
+        tester
+            .element(find.text(l10n.videoErrorAgeRestricted))
+            .read<VideoDetailCubit>()
+            .showHiddenVideoAnyway();
+        await tester.pump();
+
+        expect(find.byKey(const Key('video-feed-placeholder')), findsNothing);
+        expect(find.text(l10n.videoErrorAdultContentLocked), findsOneWidget);
+      });
+
+      for (final label in const ['nudity', 'sexual']) {
+        testWidgets('an unverified viewer is asked to verify their age for a '
+            '$label label', (tester) async {
+          await setUpViewer();
+
+          await openHidden(
+            tester,
+            labeledVideo(contentWarningLabels: [label]),
+          );
+
+          expect(find.text(l10n.videoErrorAgeRestricted), findsOneWidget);
+          expect(find.text(l10n.videoErrorVerifyAgeBody), findsOneWidget);
+          expect(find.text(l10n.videoErrorVerifyAgeButton), findsOneWidget);
+          expectNoOverride();
+        });
+      }
+
+      testWidgets('the age gate wins over a hosting filter on the same '
+          'video', (tester) async {
+        await setUpViewer();
+
+        await openHidden(
+          tester,
+          labeledVideo(
+            contentWarningLabels: const ['nudity'],
+            videoUrl: 'https://separately-robust-roughy.edgecompute.app/a',
+          ),
+          hostingHides: true,
+        );
+
+        expect(find.text(l10n.videoErrorVerifyAgeButton), findsOneWidget);
+        expectNoOverride();
+      });
+
+      testWidgets('offers the override once the viewer has verified their '
+          'age', (tester) async {
+        await setUpViewer();
+        await openHidden(
+          tester,
+          labeledVideo(contentWarningLabels: const ['nudity']),
+        );
+        expect(find.text(l10n.videoErrorVerifyAgeButton), findsOneWidget);
+
+        expect(await ageVerification.setAdultContentVerified(true), isTrue);
+        await contentFilters.unlockAdultCategories();
+        await tester.pump();
+
+        // Nudity stays hidden until the adult opts in, so the notice now
+        // names the viewer's own filter and lets them override it.
+        expect(find.text(l10n.videoErrorVerifyAgeButton), findsNothing);
+        expect(find.text(l10n.videoDetailHiddenShowAnyway), findsOneWidget);
+      });
+
+      testWidgets('a verified adult who hides nudity can still show it '
+          'anyway', (tester) async {
+        await setUpViewer(verifiedAdult: true);
+
+        await openHidden(
+          tester,
+          labeledVideo(contentWarningLabels: const ['nudity']),
+        );
+
+        expect(
+          find.text(l10n.videoDetailHiddenByContentFilterBody),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.videoDetailHiddenOpenSettings), findsOneWidget);
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+
+        expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
+      });
+
+      for (final viewer in const [
+        'an unverified',
+        'a verified adult',
+        'a protected minor',
+      ]) {
+        testWidgets('$viewer viewer gets no override for a label Divine '
+            'always filters', (tester) async {
+          await setUpViewer(
+            protectedMinor: viewer == 'a protected minor',
+            verifiedAdult: viewer == 'a verified adult',
+          );
+
+          await openHidden(
+            tester,
+            labeledVideo(
+              contentWarningLabels: const ['nudity'],
+              moderationLabels: const ['porn'],
+            ),
+          );
+
+          expect(find.text(l10n.videoErrorContentRestricted), findsOneWidget);
+          expect(find.text(l10n.videoErrorUnavailableBody), findsOneWidget);
+          expect(find.text(l10n.videoErrorVerifyAgeButton), findsNothing);
+          expectNoOverride();
+        });
+      }
+
+      testWidgets('a hosting filter alone keeps the override', (tester) async {
+        await setUpViewer();
+
+        await openHidden(
+          tester,
+          labeledVideo(
+            videoUrl: 'https://separately-robust-roughy.edgecompute.app/a',
+          ),
+          hostingHides: true,
+        );
+
+        expect(
+          find.text(
+            l10n.videoDetailHiddenByHostFilterBody(
+              'separately-robust-roughy.edgecompute.app',
+            ),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(l10n.videoDetailHiddenShowAnyway));
+        await tester.pump();
+
+        expect(find.byKey(const Key('video-feed-placeholder')), findsOneWidget);
       });
     });
 

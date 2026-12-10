@@ -726,4 +726,61 @@ void main() {
       });
     });
   });
+
+  group('per-video content preference resolvers', () {
+    late AgeVerificationService ageService;
+    late ContentFilterService contentFilterService;
+    var protectedMinor = false;
+
+    setUp(() async {
+      protectedMinor = false;
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      ageService = AgeVerificationService(
+        preferences: prefs,
+        currentPubkeyHex: () => _testPubkey,
+        isProtectedMinor: () => protectedMinor,
+      );
+      contentFilterService = ContentFilterService(
+        ageVerificationService: ageService,
+      );
+      addTearDown(contentFilterService.dispose);
+      await contentFilterService.initialize();
+    });
+
+    group('createContentFilterHideReason', () {
+      test('names the age gate for an unverified viewer', () {
+        final reason = createContentFilterHideReason(contentFilterService);
+
+        expect(
+          reason(_createVideo(contentWarningLabels: ['nudity'])),
+          ContentFilterHideReason.ageVerificationRequired,
+        );
+        expect(reason(_createVideo()), ContentFilterHideReason.none);
+      });
+
+      test('treats the viewer as the owner when their key matches', () {
+        protectedMinor = true;
+        final reason = createContentFilterHideReason(
+          contentFilterService,
+          viewerPubkey: () => _testPubkey,
+        );
+
+        expect(
+          reason(_createVideo(contentWarningLabels: ['profanity'])),
+          ContentFilterHideReason.protectedMinor,
+        );
+      });
+
+      test('names a server moderation label Divine always filters', () async {
+        await ageService.setAdultContentVerified(true);
+        final reason = createContentFilterHideReason(contentFilterService);
+
+        expect(
+          reason(_createVideo(moderationLabels: ['graphic-media'])),
+          ContentFilterHideReason.alwaysFiltered,
+        );
+      });
+    });
+  });
 }

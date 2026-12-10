@@ -22,10 +22,12 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     required VideosRepository Function() videosRepository,
     required bool Function() isRelayReady,
     required Stream<bool> Function() relayReadyStream,
+    required bool Function(VideoEvent video) canShowHiddenVideo,
     ScreenLoadTelemetry? loadTelemetry,
   }) : _videosRepository = videosRepository,
        _isRelayReady = isRelayReady,
        _relayReadyStream = relayReadyStream,
+       _canShowHiddenVideo = canShowHiddenVideo,
        _loadTelemetry = loadTelemetry,
        super(const VideoDetailState());
 
@@ -41,6 +43,11 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
   final VideosRepository Function() _videosRepository;
   final bool Function() _isRelayReady;
   final Stream<bool> Function() _relayReadyStream;
+
+  /// Whether the viewer may override the filter that hides a video. Asked at
+  /// the time of the request, so the answer follows the viewer's current
+  /// settings and age verification.
+  final bool Function(VideoEvent video) _canShowHiddenVideo;
 
   /// Times each lookup until the video, its hidden notice or the load error
   /// shows; null where unmeasured.
@@ -129,12 +136,14 @@ class VideoDetailCubit extends Cubit<VideoDetailState>
     _cancelRelayReadySubscription();
   }
 
-  /// Overrides the viewer's filter for this already-resolved video only.
+  /// Overrides the viewer's filter for this already-resolved video only,
+  /// when the viewer may override what hides it.
   void showHiddenVideoAnyway() {
     final video = state.video;
     if (state.status != VideoDetailStatus.hiddenBySettings || video == null) {
       return;
     }
+    if (!_canShowHiddenVideo(video)) return;
     emitIfOpen(state.copyWith(status: VideoDetailStatus.ready, video: video));
   }
 
