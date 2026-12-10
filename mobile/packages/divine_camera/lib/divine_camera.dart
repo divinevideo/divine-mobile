@@ -513,6 +513,43 @@ class DivineCamera {
     }
   }
 
+  /// Turns slow motion on at [frameRate], or off when it is null.
+  ///
+  /// While on, every take records at [frameRate] without sound and is saved
+  /// slowed to 30 fps, so 60 plays at half speed and 120 at a quarter.
+  /// [VideoRecordingResult.duration] is the slowed length, and so is the
+  /// `maxDuration` of [startRecording].
+  ///
+  /// The session is rebuilt, so the preview holds its last frame meanwhile,
+  /// like during a lens switch.
+  ///
+  /// Returns true when the requested state is in effect. Returns false for a
+  /// rate missing from [slowMotionFrameRates], while dual-camera capture is
+  /// on, while recording, and while a lens switch is in flight.
+  Future<bool> setSlowMotionFrameRate(int? frameRate) async {
+    if (frameRate == _state.slowMotionFrameRate) return true;
+    if (_state.isRecording ||
+        _state.isSwitchingCamera ||
+        (frameRate != null &&
+            (_state.isDualCameraEnabled ||
+                !_state.slowMotionFrameRates.contains(frameRate)))) {
+      return false;
+    }
+
+    _state = _state.copyWith(isSwitchingCamera: true);
+    _notifyStateChanged();
+
+    // Reset the flag in `finally` for the same reason as [switchCamera]: a
+    // thrown rebuild must not strand `isSwitchingCamera` true.
+    try {
+      _state = await _platform.setSlowMotionFrameRate(frameRate);
+      return _state.slowMotionFrameRate == frameRate;
+    } finally {
+      _state = _state.copyWith(isSwitchingCamera: false);
+      _notifyStateChanged();
+    }
+  }
+
   /// Starts video recording.
   ///
   /// [maxDuration] optionally limits the recording duration.
@@ -719,6 +756,13 @@ class DivineCamera {
 
   /// The second camera while dual-camera capture is on, null otherwise.
   SecondaryCameraState? get secondaryCamera => _state.secondaryCamera;
+
+  /// The frame rates the active camera can record slow motion at, lowest
+  /// first, or empty when it cannot.
+  List<int> get slowMotionFrameRates => _state.slowMotionFrameRates;
+
+  /// The frame rate slow motion records at, or null when it is off.
+  int? get slowMotionFrameRate => _state.slowMotionFrameRate;
 
   /// The currently active camera lens (front or back).
   DivineCameraLens get lens => _state.lens;
