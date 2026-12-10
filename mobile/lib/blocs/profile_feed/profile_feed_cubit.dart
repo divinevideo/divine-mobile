@@ -371,6 +371,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     ProfileFeedRefreshRequested event,
     Emitter<ProfileFeedState> emit,
   ) async {
+    // Pulling to refresh is also how a creator asks after a pinned video
+    // that shows no tile.
+    if (state.pinCheck == ProfileFeedPinCheck.incomplete ||
+        state.unavailablePinnedCoordinates.isNotEmpty) {
+      _recheckPins(emit);
+    }
     try {
       await _doRefresh(emit);
     } finally {
@@ -382,10 +388,14 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     ProfileFeedRetryRequested event,
     Emitter<ProfileFeedState> emit,
   ) async {
-    if (state.status != ProfileFeedStatus.failure) return;
+    final failed = state.status == ProfileFeedStatus.failure;
     // The cold load skipped its backfill when REST failed, and its relay pin
-    // read may have failed with it.
-    unawaited(_revalidatePins(null));
+    // read may have failed with it. A pin check that missed a relay is worth
+    // the same second look: the relay that was not there may be now.
+    if (failed || state.pinCheck == ProfileFeedPinCheck.incomplete) {
+      _recheckPins(emit);
+    }
+    if (!failed) return;
     await _doRefresh(emit, backfillInitialPage: true);
   }
 
@@ -752,18 +762,40 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   // Pinned videos (kind 10001)
   // ---------------------------------------------------------------------------
 
-  /// Resolves any cached pin outside the loaded window, then re-reads the
-  /// list from the relays. An inconclusive read keeps the cached list.
-  Future<void> _revalidatePins(List<String>? cached) async {
-    if (cached != null && cached.isNotEmpty) {
-      add(ProfileFeedPinsChanged(cached));
+  /// Checks the pins again from the list already held, or from the relays
+  /// alone when none could be read, showing the check as running meanwhile.
+  void _recheckPins(Emitter<ProfileFeedState> emit) {
+    emit(state.copyWith(pinCheck: ProfileFeedPinCheck.pending));
+    unawaited(
+      _revalidatePins(_pinnedCoordinates.isEmpty ? null : _pinnedCoordinates),
+    );
+  }
+
+  /// Resolves any [known] pin outside the loaded window, then re-reads the
+  /// list from the relays. An inconclusive read keeps the [known] list.
+  ///
+  /// Every outcome ends in a [ProfileFeedPinsChanged] that settles
+  /// [ProfileFeedState.pinCheck]: [known] when it has pins, the relay list
+  /// when it differs, the known empty list, or
+  /// [ProfileFeedPinsChanged.unreadable] when there is no list at all.
+  Future<void> _revalidatePins(List<String>? known) async {
+    if (known != null && known.isNotEmpty) {
+      add(ProfileFeedPinsChanged(known));
     }
+    List<String>? fresh;
     try {
-      final fresh = await _pinsRepository.fetch(_authorPubkey);
-      if (isClosed || fresh == null || listEquals(fresh, cached)) return;
-      add(ProfileFeedPinsChanged(fresh));
+      fresh = await _pinsRepository.fetch(_authorPubkey);
     } on Object catch (error, stackTrace) {
       if (!isClosed) addError(error, stackTrace);
+    }
+    if (isClosed) return;
+    if (fresh != null &&
+        (known == null || known.isEmpty || !listEquals(fresh, known))) {
+      add(ProfileFeedPinsChanged(fresh));
+    } else if (known == null) {
+      add(const ProfileFeedPinsChanged.unreadable());
+    } else if (known.isEmpty) {
+      add(ProfileFeedPinsChanged(known));
     }
   }
 
@@ -771,11 +803,20 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     ProfileFeedPinsChanged event,
     Emitter<ProfileFeedState> emit,
   ) async {
-    _pinnedCoordinates = event.coordinates;
+    final coordinates = event.coordinates;
+    if (coordinates == null) {
+      // Nothing to check against. An earlier list that was checked stands.
+      if (state.pinCheck == ProfileFeedPinCheck.pending) {
+        emit(state.copyWith(pinCheck: ProfileFeedPinCheck.incomplete));
+      }
+      return;
+    }
+    _pinnedCoordinates = coordinates;
     emit(
       state.copyWith(
         videos: _applyFeedFilters(_unfilteredVideos),
-        pinnedCoordinates: event.coordinates,
+        pinnedCoordinates: coordinates,
+        pinCheck: ProfileFeedPinCheck.pending,
       ),
     );
     await _resolveMissingPinnedVideos(emit);
@@ -786,10 +827,16 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     Emitter<ProfileFeedState> emit,
   ) async {
     final cached = await _pinsRepository.readCached(_authorPubkey);
-    if (isClosed || cached == null || listEquals(cached, _pinnedCoordinates)) {
-      return;
+    if (isClosed) return;
+    if (cached != null && !listEquals(cached, _pinnedCoordinates)) {
+      await _onPinsChanged(ProfileFeedPinsChanged(cached), emit);
+    } else if (_pinnedCoordinates.isNotEmpty &&
+        (state.pinCheck == ProfileFeedPinCheck.incomplete ||
+            state.unavailablePinnedCoordinates.isNotEmpty)) {
+      // The recovery page checked these pins on its own and cached what it
+      // found, so a pin still showing no tile here may resolve now.
+      await _onPinsChanged(ProfileFeedPinsChanged(_pinnedCoordinates), emit);
     }
-    await _onPinsChanged(ProfileFeedPinsChanged(cached), emit);
   }
 
   /// Fetches the pinned videos that neither the loaded window nor an earlier
@@ -806,15 +853,17 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         .where((coordinate) => !loaded.contains(coordinate))
         .toList();
 
+    var complete = true;
     if (missing.isNotEmpty) {
       try {
-        final videos = await _videosRepository.getVideosByAddressableIds(
+        final resolved = await _videosRepository.resolveVideosByAddressableIds(
           missing,
           cacheResults: true,
           includeFeedShape: false,
         );
         if (isClosed) return;
-        for (final video in videos) {
+        complete = resolved.complete;
+        for (final video in resolved.videos) {
           final coordinate = video.divineAddress;
           if (coordinate != null && missing.contains(coordinate)) {
             _resolvedPinnedVideos[coordinate] = video;
@@ -825,10 +874,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         if (isClosed) return;
         addError(error, stackTrace);
         // A failed resolution says nothing about which pins are gone.
+        emit(state.copyWith(pinCheck: ProfileFeedPinCheck.incomplete));
         return;
       }
     }
-    await _releaseDeletedPins(emit);
+    await _releaseDeletedPins(emit, complete: complete);
   }
 
   /// Frees the slots of pinned videos that show nothing: unresolved, or
@@ -838,21 +888,45 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// quiet unpin after an in-app delete never landed, is cleaned up here on
   /// the next profile open instead of holding its slot for good (#9263).
   /// Quiet on every outcome: the owner did not ask for it by name.
-  Future<void> _releaseDeletedPins(Emitter<ProfileFeedState> emit) async {
+  ///
+  /// Only a pin the relays [complete]ly answered without, or one an earlier
+  /// complete check already did, is reported unavailable. A relay that was
+  /// slow or not yet connected leaves the rest for the next retry signal
+  /// rather than telling the owner their video is gone.
+  Future<void> _releaseDeletedPins(
+    Emitter<ProfileFeedState> emit, {
+    required bool complete,
+  }) async {
     final loaded = <String, VideoEvent>{
       ..._resolvedPinnedVideos,
       for (final video in _unfilteredVideos) ?video.divineAddress: video,
     };
-    final unavailable = _pinnedCoordinates.where((coordinate) {
+    final candidates = <String>[];
+    final unavailable = <String>[];
+    final unconfirmed = <String>[];
+    for (final coordinate in _pinnedCoordinates) {
       final video = loaded[coordinate];
-      return video == null ||
-          _videoEventService.isVideoEventKnownDeleted(video);
-    }).toList();
-    emit(state.copyWith(unavailablePinnedCoordinates: unavailable));
-    if (unavailable.isEmpty) return;
+      if (video != null) {
+        if (!_videoEventService.isVideoEventKnownDeleted(video)) continue;
+        unavailable.add(coordinate);
+      } else if (complete ||
+          state.unavailablePinnedCoordinates.contains(coordinate)) {
+        unavailable.add(coordinate);
+      } else {
+        unconfirmed.add(coordinate);
+      }
+      candidates.add(coordinate);
+    }
+    emit(
+      state.copyWith(
+        unavailablePinnedCoordinates: unavailable,
+        pinCheck: _pinCheckLeaving(unconfirmed),
+      ),
+    );
+    if (candidates.isEmpty) return;
 
     try {
-      final released = await _pinsRepository.releaseDeleted(unavailable);
+      final released = await _pinsRepository.releaseDeleted(candidates);
       if (isClosed || released == null) return;
       _pinnedCoordinates = released;
       _resolvedPinnedVideos.removeWhere(
@@ -865,6 +939,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
           unavailablePinnedCoordinates: unavailable
               .where(released.contains)
               .toList(),
+          pinCheck: _pinCheckLeaving(
+            unconfirmed.where(released.contains).toList(),
+          ),
         ),
       );
     } on Object catch (error, stackTrace) {
@@ -872,6 +949,13 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       addError(error, stackTrace);
     }
   }
+
+  /// The check's outcome when [unconfirmed] pins show no video yet were not
+  /// confirmed missing.
+  static ProfileFeedPinCheck _pinCheckLeaving(List<String> unconfirmed) =>
+      unconfirmed.isEmpty
+      ? ProfileFeedPinCheck.complete
+      : ProfileFeedPinCheck.incomplete;
 
   Future<void> _onPinnedCoordinateRemoveRequested(
     ProfileFeedPinnedCoordinateRemoveRequested event,

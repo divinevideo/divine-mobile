@@ -2467,8 +2467,54 @@ class VideosRepository {
       for (final filter in _addressFilters(addresses))
         _nostrClient.queryEvents([filter]),
     ]);
-    final events = results.expand((e) => e).toList();
+    return _videosAtAddressableIds(
+      addressableIds,
+      results.expand((e) => e).toList(),
+      cacheResults: cacheResults,
+      includeFeedShape: includeFeedShape,
+    );
+  }
 
+  /// The videos at [addressableIds], found the way
+  /// [getVideosByAddressableIds] finds them, and whether every relay answered
+  /// in full.
+  ///
+  /// Only while `complete` is true does a video missing from `videos` mean
+  /// that neither the relays nor Funnelcake hold one this viewer may see. A
+  /// relay that ran out of time, closed the read, dropped or was never
+  /// reached may still hold it: a profile pin missing from an incomplete
+  /// answer is not gone, only not found yet. [cacheResults] and
+  /// [includeFeedShape] work as for [getVideosByAddressableIds].
+  Future<({List<VideoEvent> videos, bool complete})>
+  resolveVideosByAddressableIds(
+    List<String> addressableIds, {
+    bool cacheResults = false,
+    bool includeFeedShape = true,
+  }) async {
+    final addresses = _videoAddresses(addressableIds);
+    if (addresses.isEmpty) return (videos: <VideoEvent>[], complete: true);
+
+    final reads = await Future.wait([
+      for (final filter in _addressFilters(addresses))
+        _nostrClient.readEvents([filter]),
+    ]);
+    final videos = await _videosAtAddressableIds(
+      addressableIds,
+      [for (final read in reads) ...read.events],
+      cacheResults: cacheResults,
+      includeFeedShape: includeFeedShape,
+    );
+    return (videos: videos, complete: reads.every((read) => read.isComplete));
+  }
+
+  /// The visible videos among [events] at [addressableIds], in that order,
+  /// with the ones no relay returned asked of Funnelcake.
+  Future<List<VideoEvent>> _videosAtAddressableIds(
+    List<String> addressableIds,
+    List<Event> events, {
+    required bool cacheResults,
+    required bool includeFeedShape,
+  }) async {
     // Optionally save fetched events to cache
     if (cacheResults) await _cacheFetchedEvents(events);
 

@@ -32,8 +32,9 @@ final class ProfileFeedRefreshRequested extends ProfileFeedEvent {
   final Completer<void>? completer;
 }
 
-/// Reloads the feed after a failed cold load; ignored unless the feed is in
-/// [ProfileFeedStatus.failure]. `droppable`, so a burst of triggers runs once.
+/// Reloads the feed after a failed cold load, and checks the pinned videos
+/// again when the last check could not reach every relay; otherwise ignored.
+/// `droppable`, so a burst of triggers runs once.
 final class ProfileFeedRetryRequested extends ProfileFeedEvent {
   const ProfileFeedRetryRequested();
 }
@@ -76,10 +77,15 @@ final class ProfileFeedEnrichmentReady extends ProfileFeedEvent {
 /// mutation); re-derive the pinned-first sequence and resolve any pinned video
 /// outside the loaded feed window.
 final class ProfileFeedPinsChanged extends ProfileFeedEvent {
-  const ProfileFeedPinsChanged(this.coordinates);
+  const ProfileFeedPinsChanged(List<String> this.coordinates);
 
-  /// Managed kind-34236 coordinates in stored order.
-  final List<String> coordinates;
+  /// Neither the cache nor the relays had a pin list to check, so the check
+  /// ends [ProfileFeedPinCheck.incomplete] until the next retry signal.
+  const ProfileFeedPinsChanged.unreadable() : coordinates = null;
+
+  /// Managed kind-34236 coordinates in stored order, or `null` when the list
+  /// could not be read.
+  final List<String>? coordinates;
 
   @override
   List<Object?> get props => [coordinates];
