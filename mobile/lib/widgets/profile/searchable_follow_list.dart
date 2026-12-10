@@ -28,6 +28,7 @@ class SearchableFollowList extends StatefulWidget {
     required this.pubkeys,
     required this.itemBuilder,
     required this.onRefresh,
+    this.isRefreshing = false,
     super.key,
   });
 
@@ -39,6 +40,12 @@ class SearchableFollowList extends StatefulWidget {
 
   /// Invoked when the user pulls to refresh.
   final Future<void> Function() onRefresh;
+
+  /// Whether the screen is refreshing [pubkeys] in the background.
+  ///
+  /// Shown by the same bar as a running search, so the screen never has two
+  /// progress bars at once.
+  final bool isRefreshing;
 
   @override
   State<SearchableFollowList> createState() => _SearchableFollowListState();
@@ -191,11 +198,11 @@ class _SearchableFollowListState extends State<SearchableFollowList> {
                   },
                 ),
               ),
-              const Positioned(
+              Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
-                child: _SearchProgress(),
+                child: _ListProgress(isRefreshing: widget.isRefreshing),
               ),
             ],
           ),
@@ -205,12 +212,15 @@ class _SearchableFollowListState extends State<SearchableFollowList> {
   }
 }
 
-/// A thin bar along the top of the list while a search is still running.
+/// A thin bar along the top of the list while a search is still running or
+/// the list is refreshing.
 ///
 /// Drawn over the list rather than above it, so the rows do not shift when it
 /// appears.
-class _SearchProgress extends StatelessWidget {
-  const _SearchProgress();
+class _ListProgress extends StatelessWidget {
+  const _ListProgress({required this.isRefreshing});
+
+  final bool isRefreshing;
 
   @override
   Widget build(BuildContext context) {
@@ -218,10 +228,12 @@ class _SearchProgress extends StatelessWidget {
       (FollowListSearchBloc bloc) =>
           bloc.state.isActive && bloc.state.isSearching,
     );
-    if (!isSearching) return const SizedBox.shrink();
+    if (!isSearching && !isRefreshing) return const SizedBox.shrink();
     return DivineLinearProgressIndicator(
       minHeight: 2,
-      semanticsLabel: context.l10n.searchPeopleLoadingLabel,
+      semanticsLabel: isSearching
+          ? context.l10n.searchPeopleLoadingLabel
+          : context.l10n.commonLoading,
     );
   }
 }

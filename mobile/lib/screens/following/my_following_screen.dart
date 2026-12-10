@@ -147,13 +147,14 @@ class _MyFollowingView extends ConsumerWidget {
               state.status != MyFollowingStatus.failure) {
             return const Center(child: BrandedLoadingIndicator());
           }
-          final body = switch (state.status) {
+          return switch (state.status) {
             MyFollowingStatus.initial => const Center(
               child: BrandedLoadingIndicator(),
             ),
             MyFollowingStatus.toggleFailure ||
             MyFollowingStatus.success => _FollowingListBody(
               following: state.followingPubkeys,
+              isRefreshing: state.isRefreshing,
             ),
             MyFollowingStatus.failure => _FollowingErrorBody(
               onRetry: () {
@@ -163,7 +164,6 @@ class _MyFollowingView extends ConsumerWidget {
               },
             ),
           };
-          return LoadingOverlay(isLoading: state.isRefreshing, child: body);
         },
       ),
     );
@@ -183,14 +183,24 @@ class _MyFollowingView extends ConsumerWidget {
 }
 
 class _FollowingListBody extends StatelessWidget {
-  const _FollowingListBody({required this.following});
+  const _FollowingListBody({
+    required this.following,
+    required this.isRefreshing,
+  });
 
   final List<String> following;
+
+  /// Whether the list is being refreshed in the background. The list draws
+  /// one progress bar for this and for a running search.
+  final bool isRefreshing;
 
   @override
   Widget build(BuildContext context) {
     if (following.isEmpty) {
-      return const _FollowingEmptyState();
+      return LoadingOverlay(
+        isLoading: isRefreshing,
+        child: const _FollowingEmptyState(),
+      );
     }
 
     final rankingSignals = context.select(
@@ -199,6 +209,7 @@ class _FollowingListBody extends StatelessWidget {
 
     return SearchableFollowList(
       pubkeys: following,
+      isRefreshing: isRefreshing,
       onRefresh: () async {
         context.read<MyFollowingBloc>().add(
           const MyFollowingListLoadRequested(),
