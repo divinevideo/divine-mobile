@@ -2439,6 +2439,7 @@
   "dmStatusNotSentToEveryone": "Non envoyé à tout le monde",
   "dmStatusNotSent": "Non envoyé",
   "dmConversationLoadError": "Impossible de charger les messages",
+  "dmConversationTyping": "En train d'écrire…",
   "dmMessageInputHint": "Dis quelque chose…",
   "dmMessageSendLabel": "Envoyer le message",
   "routerInvalidCreator": "Créateur non valide",

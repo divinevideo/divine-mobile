@@ -6770,6 +6770,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get dmConversationLoadError => 'Mesajlar yüklenemedi';
 
   @override
+  String get dmConversationTyping => 'Yazıyor…';
+
+  @override
   String get dmMessageInputHint => 'Bir şeyler yaz…';
 
   @override

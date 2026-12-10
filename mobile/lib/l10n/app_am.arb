@@ -2687,6 +2687,7 @@
   "dmStatusNotSentToEveryone": "ለሁሉም ሰው አልተላከም",
   "dmStatusNotSent": "አልተላከም",
   "dmConversationLoadError": "መልዕክቶችን መጫን አልተቻለም",
+  "dmConversationTyping": "በመተየብ ላይ…",
   "dmMessageInputHint": "አንድ ነገር በል…",
   "dmMessageSendLabel": "መልእክት ላክ",
   "exploreVideoId": "ID: {id}",

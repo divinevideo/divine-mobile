@@ -6430,6 +6430,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dmConversationLoadError => '无法加载消息';
 
   @override
+  String get dmConversationTyping => '正在输入…';
+
+  @override
   String get dmMessageInputHint => '说点什么…';
 
   @override

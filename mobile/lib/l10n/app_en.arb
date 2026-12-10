@@ -5078,6 +5078,10 @@
   "@dmConversationLoadError": {
     "description": "Error text shown in place of the message list when DmRepository.watchMessages emits an error (e.g. local DB read failure). Distinct from send failures (which use `dmSendFailedMessage`)."
   },
+  "dmConversationTyping": "Typing…",
+  "@dmConversationTyping": {
+    "description": "Shown above the message box in a one-to-one DM while the other person is typing, for up to 30 seconds after their last typing signal. Status text with no subject: it describes the other person, so avoid a gendered verb form."
+  },
   "dmMessageInputHint": "Say something…",
   "@dmMessageInputHint": {
     "description": "Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet."

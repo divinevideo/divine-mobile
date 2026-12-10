@@ -6837,6 +6837,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dmConversationLoadError => 'تعذّر تحميل الرسائل';
 
   @override
+  String get dmConversationTyping => 'جارٍ الكتابة…';
+
+  @override
   String get dmMessageInputHint => 'قل شيئًا…';
 
   @override

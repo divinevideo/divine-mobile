@@ -2436,6 +2436,7 @@
   "dmStatusNotSentToEveryone": "Tidak terkirim ke semua orang",
   "dmStatusNotSent": "Tidak terkirim",
   "dmConversationLoadError": "Pesan tidak dapat dimuat",
+  "dmConversationTyping": "Sedang mengetik…",
   "dmMessageInputHint": "Tulis sesuatu…",
   "dmMessageSendLabel": "Kirim pesan",
   "routerInvalidCreator": "Kreator tidak valid",

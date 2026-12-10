@@ -6926,6 +6926,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nachrichten konnten nicht geladen werden';
 
   @override
+  String get dmConversationTyping => 'Tippt…';
+
+  @override
   String get dmMessageInputHint => 'Sag was …';
 
   @override

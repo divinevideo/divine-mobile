@@ -2439,6 +2439,7 @@
   "dmStatusNotSentToEveryone": "Niet naar iedereen verstuurd",
   "dmStatusNotSent": "Niet verstuurd",
   "dmConversationLoadError": "Berichten konden niet worden geladen",
+  "dmConversationTyping": "Aan het typen…",
   "dmMessageInputHint": "Zeg iets…",
   "dmMessageSendLabel": "Bericht versturen",
   "routerInvalidCreator": "Ongeldige maker",

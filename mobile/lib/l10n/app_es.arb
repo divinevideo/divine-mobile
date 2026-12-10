@@ -2447,6 +2447,7 @@
   "dmStatusNotSentToEveryone": "No se envió a todos",
   "dmStatusNotSent": "No se envió",
   "dmConversationLoadError": "No se pudieron cargar los mensajes",
+  "dmConversationTyping": "Escribiendo…",
   "dmMessageInputHint": "Di algo…",
   "dmMessageSendLabel": "Enviar mensaje",
   "routerInvalidCreator": "Creador no válido",

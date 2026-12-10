@@ -7008,6 +7008,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get dmConversationLoadError => 'Mesajele nu au putut fi încărcate';
 
   @override
+  String get dmConversationTyping => 'Scrie…';
+
+  @override
   String get dmMessageInputHint => 'Spune ceva…';
 
   @override

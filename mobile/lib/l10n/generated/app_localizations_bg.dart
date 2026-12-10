@@ -6896,6 +6896,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get dmConversationLoadError => 'Съобщенията не се заредиха';
 
   @override
+  String get dmConversationTyping => 'Пише…';
+
+  @override
   String get dmMessageInputHint => 'Кажи нещо…';
 
   @override

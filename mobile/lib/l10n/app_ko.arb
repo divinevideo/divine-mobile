@@ -1982,6 +1982,7 @@
   "dmStatusNotSentToEveryone": "모두에게 보내지는 못했어요",
   "dmStatusNotSent": "보내지 못했어요",
   "dmConversationLoadError": "메시지를 불러오지 못했어요",
+  "dmConversationTyping": "입력 중…",
   "dmMessageInputHint": "한마디 남겨보세요…",
   "dmMessageSendLabel": "메시지 보내기",
   "routerInvalidCreator": "유효하지 않은 크리에이터",

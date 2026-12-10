@@ -6838,6 +6838,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get dmConversationLoadError => 'پیغامات لوڈ نہیں ہو سکے';
 
   @override
+  String get dmConversationTyping => 'ٹائپنگ جاری ہے…';
+
+  @override
   String get dmMessageInputHint => 'کچھ کہیں…';
 
   @override

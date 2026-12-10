@@ -2439,6 +2439,7 @@
   "dmStatusNotSentToEveryone": "Nie wysłano do wszystkich",
   "dmStatusNotSent": "Nie wysłano",
   "dmConversationLoadError": "Nie udało się wczytać wiadomości",
+  "dmConversationTyping": "Pisze…",
   "dmMessageInputHint": "Napisz coś…",
   "dmMessageSendLabel": "Wyślij wiadomość",
   "routerInvalidCreator": "Nieprawidłowy twórca",

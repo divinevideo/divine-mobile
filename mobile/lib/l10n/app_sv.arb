@@ -2439,6 +2439,7 @@
   "dmStatusNotSentToEveryone": "Inte skickat till alla",
   "dmStatusNotSent": "Inte skickat",
   "dmConversationLoadError": "Det gick inte att läsa in meddelandena",
+  "dmConversationTyping": "Skriver…",
   "dmMessageInputHint": "Säg något…",
   "dmMessageSendLabel": "Skicka meddelande",
   "routerInvalidCreator": "Ogiltig skapare",

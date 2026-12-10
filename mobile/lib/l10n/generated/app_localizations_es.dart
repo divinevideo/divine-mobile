@@ -6905,6 +6905,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dmConversationLoadError => 'No se pudieron cargar los mensajes';
 
   @override
+  String get dmConversationTyping => 'Escribiendo…';
+
+  @override
   String get dmMessageInputHint => 'Di algo…';
 
   @override

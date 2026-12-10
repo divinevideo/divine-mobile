@@ -2440,6 +2440,7 @@
   "dmStatusNotSentToEveryone": "Не е изпратено до всички",
   "dmStatusNotSent": "Не е изпратено",
   "dmConversationLoadError": "Съобщенията не се заредиха",
+  "dmConversationTyping": "Пише…",
   "dmMessageInputHint": "Кажи нещо…",
   "dmMessageSendLabel": "Изпрати съобщение",
   "exploreVideoId": "ID: {id}",

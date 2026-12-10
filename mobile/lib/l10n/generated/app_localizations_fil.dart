@@ -6874,6 +6874,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get dmConversationLoadError => 'Hindi na-load ang mga message';
 
   @override
+  String get dmConversationTyping => 'Nagta-type…';
+
+  @override
   String get dmMessageInputHint => 'Magsabi ng kahit ano…';
 
   @override

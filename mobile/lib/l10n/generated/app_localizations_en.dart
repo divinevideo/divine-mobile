@@ -6917,6 +6917,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dmConversationLoadError => 'Could not load messages';
 
   @override
+  String get dmConversationTyping => 'Typing…';
+
+  @override
   String get dmMessageInputHint => 'Say something…';
 
   @override

@@ -6756,6 +6756,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get dmConversationLoadError => 'Pesan tidak dapat dimuat';
 
   @override
+  String get dmConversationTyping => 'Sedang mengetik…';
+
+  @override
   String get dmMessageInputHint => 'Tulis sesuatu…';
 
   @override

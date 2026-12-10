@@ -6869,6 +6869,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get dmConversationLoadError => 'Berichten konden niet worden geladen';
 
   @override
+  String get dmConversationTyping => 'Aan het typen…';
+
+  @override
   String get dmMessageInputHint => 'Zeg iets…';
 
   @override

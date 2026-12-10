@@ -6791,6 +6791,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dmConversationLoadError => 'Không tải được tin nhắn';
 
   @override
+  String get dmConversationTyping => 'Đang nhập…';
+
+  @override
   String get dmMessageInputHint => 'Nói gì đó đi…';
 
   @override

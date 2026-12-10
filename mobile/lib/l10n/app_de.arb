@@ -2439,6 +2439,7 @@
   "dmStatusNotSentToEveryone": "Nicht an alle gesendet",
   "dmStatusNotSent": "Nicht gesendet",
   "dmConversationLoadError": "Nachrichten konnten nicht geladen werden",
+  "dmConversationTyping": "Tippt…",
   "dmMessageInputHint": "Sag was …",
   "dmMessageSendLabel": "Nachricht senden",
   "routerInvalidCreator": "Ungültiger Ersteller",

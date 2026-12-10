@@ -2429,6 +2429,7 @@
   "dmStatusNotSentToEveryone": "لم يتم الإرسال إلى الجميع",
   "dmStatusNotSent": "لم يتم الإرسال",
   "dmConversationLoadError": "تعذّر تحميل الرسائل",
+  "dmConversationTyping": "جارٍ الكتابة…",
   "dmMessageInputHint": "قل شيئًا…",
   "dmMessageSendLabel": "إرسال رسالة",
   "routerInvalidCreator": "منشئ غير صالح",

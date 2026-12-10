@@ -6494,6 +6494,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get dmConversationLoadError => '메시지를 불러오지 못했어요';
 
   @override
+  String get dmConversationTyping => '입력 중…';
+
+  @override
   String get dmMessageInputHint => '한마디 남겨보세요…';
 
   @override

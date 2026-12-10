@@ -2429,6 +2429,7 @@
   "dmStatusNotSentToEveryone": "全員には送信されていません",
   "dmStatusNotSent": "送信されていません",
   "dmConversationLoadError": "メッセージを読み込めなかった",
+  "dmConversationTyping": "入力中…",
   "dmMessageInputHint": "何か書いてみましょう…",
   "dmMessageSendLabel": "メッセージを送信",
   "routerInvalidCreator": "無効なクリエイター",

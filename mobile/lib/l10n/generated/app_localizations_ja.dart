@@ -6472,6 +6472,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dmConversationLoadError => 'メッセージを読み込めなかった';
 
   @override
+  String get dmConversationTyping => '入力中…';
+
+  @override
   String get dmMessageInputHint => '何か書いてみましょう…';
 
   @override

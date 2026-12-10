@@ -6835,6 +6835,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get dmConversationLoadError => 'Tidak dapat memuatkan mesej';
 
   @override
+  String get dmConversationTyping => 'Sedang menaip…';
+
+  @override
   String get dmMessageInputHint => 'Katakan sesuatu…';
 
   @override

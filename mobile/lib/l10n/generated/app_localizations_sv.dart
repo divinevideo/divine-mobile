@@ -6830,6 +6830,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att läsa in meddelandena';
 
   @override
+  String get dmConversationTyping => 'Skriver…';
+
+  @override
   String get dmMessageInputHint => 'Säg något…';
 
   @override

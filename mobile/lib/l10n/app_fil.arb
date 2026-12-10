@@ -1704,6 +1704,7 @@
   "dmStatusNotSentToEveryone": "Hindi lahat nakatanggap",
   "dmStatusNotSent": "Hindi naipadala",
   "dmConversationLoadError": "Hindi na-load ang mga message",
+  "dmConversationTyping": "Nagta-type…",
   "dmMessageInputHint": "Magsabi ng kahit ano…",
   "dmMessageSendLabel": "Ipadala ang mensahe",
   "inboxBlockedUser": "Na-block si {displayName}",

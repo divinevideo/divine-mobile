@@ -11495,6 +11495,12 @@ abstract class AppLocalizations {
   /// **'Could not load messages'**
   String get dmConversationLoadError;
 
+  /// Shown above the message box in a one-to-one DM while the other person is typing, for up to 30 seconds after their last typing signal. Status text with no subject: it describes the other person, so avoid a gendered verb form.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing…'**
+  String get dmConversationTyping;
+
   /// Placeholder text shown inside the compose field at the bottom of a DM conversation when the user hasn't typed anything yet.
   ///
   /// In en, this message translates to:

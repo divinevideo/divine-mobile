@@ -2436,6 +2436,7 @@
   "dmStatusNotSentToEveryone": "Herkese gönderilmedi",
   "dmStatusNotSent": "Gönderilmedi",
   "dmConversationLoadError": "Mesajlar yüklenemedi",
+  "dmConversationTyping": "Yazıyor…",
   "dmMessageInputHint": "Bir şeyler yaz…",
   "dmMessageSendLabel": "Mesaj gönder",
   "routerInvalidCreator": "Geçersiz içerik üretici",

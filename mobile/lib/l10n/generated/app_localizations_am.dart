@@ -6674,6 +6674,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get dmConversationLoadError => 'መልዕክቶችን መጫን አልተቻለም';
 
   @override
+  String get dmConversationTyping => 'በመተየብ ላይ…';
+
+  @override
   String get dmMessageInputHint => 'አንድ ነገር በል…';
 
   @override

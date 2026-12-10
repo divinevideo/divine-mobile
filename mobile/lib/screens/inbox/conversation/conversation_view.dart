@@ -870,6 +870,10 @@ class _ConversationViewState extends ConsumerState<ConversationView> {
                               ? null
                               : () => _openChatWithoutBlocked(currentPubkey),
                         ),
+                      DmTypingIndicatorSlot(
+                        conversationId: widget.conversationId,
+                        participantPubkeys: widget.participantPubkeys,
+                      ),
                       _SendBar(participantPubkeys: widget.participantPubkeys),
                     ],
                   ),

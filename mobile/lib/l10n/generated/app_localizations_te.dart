@@ -7031,6 +7031,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get dmConversationLoadError => 'సందేశాలను లోడ్ చేయడం సాధ్యపడలేదు';
 
   @override
+  String get dmConversationTyping => 'టైప్ చేస్తున్నారు…';
+
+  @override
   String get dmMessageInputHint => 'ఏదైనా చెప్పండి...';
 
   @override

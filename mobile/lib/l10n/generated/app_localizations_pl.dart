@@ -7014,6 +7014,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get dmConversationLoadError => 'Nie udało się wczytać wiadomości';
 
   @override
+  String get dmConversationTyping => 'Pisze…';
+
+  @override
   String get dmMessageInputHint => 'Napisz coś…';
 
   @override

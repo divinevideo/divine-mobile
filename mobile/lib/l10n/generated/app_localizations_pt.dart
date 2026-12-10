@@ -6898,6 +6898,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar as mensagens';
 
   @override
+  String get dmConversationTyping => 'Digitando…';
+
+  @override
   String get dmMessageInputHint => 'Diga alguma coisa…';
 
   @override
