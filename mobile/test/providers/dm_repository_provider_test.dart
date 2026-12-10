@@ -52,6 +52,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../helpers/test_pubkeys.dart';
 import '../services/support/fake_account_state.dart';
 
 class _HeldReadStore extends InMemorySharedPreferencesStore {
@@ -249,8 +250,7 @@ class _TestNostrSession extends NostrSession {
   NostrSessionReadiness build() => _readiness;
 }
 
-const _followedStrangerPubkey =
-    '1111111111111111111111111111111111111111111111111111111111111111';
+const String _followedStrangerPubkey = syntheticOtherTestPubkey;
 
 const _ordinaryPeerPubkey =
     'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
