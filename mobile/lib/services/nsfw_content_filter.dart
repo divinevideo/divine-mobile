@@ -24,7 +24,7 @@ VideoContentFilter createNsfwFilter(
   String? Function()? viewerPubkey,
 }) {
   return (VideoEvent video) {
-    final sources = _getContentLabelSources(
+    final sources = resolveEffectiveContentLabelSources(
       video,
       moderationLabelService: moderationLabelService,
     );
@@ -46,7 +46,7 @@ VideoWarningLabelsResolver createNsfwWarnLabels(
   String? Function()? viewerPubkey,
 }) {
   return (VideoEvent video) {
-    final sources = _getContentLabelSources(
+    final sources = resolveEffectiveContentLabelSources(
       video,
       moderationLabelService: moderationLabelService,
     );
@@ -69,7 +69,7 @@ VideoWarningLabelsResolver createNsfwReviewLabels(
   String? Function()? viewerPubkey,
 }) {
   return (VideoEvent video) {
-    final sources = _getContentLabelSources(
+    final sources = resolveEffectiveContentLabelSources(
       video,
       moderationLabelService: moderationLabelService,
     );
@@ -83,26 +83,9 @@ VideoWarningLabelsResolver createNsfwReviewLabels(
       return decision.warnLabels;
     }
     return {
-      ...sources.creator,
-      ...sources.trusted,
+      ...decision.effectiveSources.creator,
+      ...decision.effectiveSources.trusted,
       ...video.moderationLabels,
     }.toList();
   };
-}
-
-/// Extracts content label values from a [VideoEvent].
-///
-/// Uses creator self-labels, trusted kind-1985 labels, and hashtag fallbacks.
-EffectiveContentLabelSources _getContentLabelSources(
-  VideoEvent video, {
-  ModerationLabelService? moderationLabelService,
-}) {
-  // The review list names the nudity fallback, so apply it here as well as in
-  // the decision.
-  return applyUnrecognizedLabelFallback(
-    resolveEffectiveContentLabelSources(
-      video,
-      moderationLabelService: moderationLabelService,
-    ),
-  );
 }

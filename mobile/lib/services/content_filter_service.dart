@@ -401,12 +401,12 @@ class ContentFilterService extends ChangeNotifier {
   /// ([ContentLabel.namesNoCategory]), as in the feeds. Returns
   /// [ContentFilterPreference.show] when no labels are given.
   ContentFilterPreference getPreferenceForLabels(List<String> labelValues) {
-    var mostRestrictive = ContentFilterPreference.show;
-    final values = ContentLabel.namesNoCategory(labelValues)
-        ? [...labelValues, ContentLabel.nudity.value]
-        : labelValues;
+    if (ContentLabel.namesNoCategory(labelValues)) {
+      return getPreference(ContentLabel.nudity);
+    }
 
-    for (final value in values) {
+    var mostRestrictive = ContentFilterPreference.show;
+    for (final value in labelValues) {
       final label = ContentLabel.fromValue(value);
       if (label == null) continue;
 

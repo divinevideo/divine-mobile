@@ -369,7 +369,9 @@ void main() {
         );
         // 'flashing-lights' is recognized and defaults to warn, which does
         // not hide.
-        final video = _createVideo(contentWarningLabels: ['flashing-lights']);
+        final video = _createVideo(
+          contentWarningLabels: ['flashing images', 'flashing-lights'],
+        );
 
         expect(filter(video), isFalse);
       });
@@ -634,16 +636,12 @@ void main() {
       });
 
       test(
-        'does not hide on self-labels branch when moderationLabels is empty',
+        'still hides an unknown creator label without server moderation labels',
         () {
           final filter = createNsfwFilter(
             contentFilterService,
             moderationLabelService: moderationLabelService,
           );
-          // Self-labels branch: unknown self-label triggers nudity fallback
-          // inside _getContentLabels, which maps to hide. This test locks in
-          // that pre-existing behavior to guarantee the B2 change didn't touch
-          // the self-labels branch.
           final video = _createVideo(
             contentWarningLabels: const ['some-unknown-self-label'],
           );
@@ -654,6 +652,13 @@ void main() {
     });
 
     group('createNsfwReviewLabels', () {
+      test('keeps the nudity fallback on a hidden review item', () {
+        final resolver = createNsfwReviewLabels(contentFilterService);
+        final video = _createVideo(contentWarningLabels: ['flashing images']);
+
+        expect(resolver(video), equals(['flashing images', 'nudity']));
+      });
+
       test('blurs what the preferences would hide or warn about, and leaves '
           'what they show', () async {
         await contentFilterService.setPreference(

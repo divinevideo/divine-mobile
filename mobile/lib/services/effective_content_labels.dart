@@ -12,6 +12,7 @@ typedef EffectiveContentLabelSources = ({
 typedef EffectiveContentFilterDecision = ({
   ContentFilterPreference preference,
   List<String> warnLabels,
+  EffectiveContentLabelSources effectiveSources,
 });
 
 bool contentOwnerMatches(String authorPubkey, String? viewerPubkey) =>
@@ -30,7 +31,7 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
   required ContentFilterService contentFilterService,
   required bool isOwner,
 }) {
-  final effective = applyUnrecognizedLabelFallback(sources);
+  final effective = _applyUnrecognizedLabelFallback(sources);
   final warnLabels = <String>[];
   var preference = ContentFilterPreference.show;
 
@@ -69,7 +70,11 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
     consider(value, creatorApplied: false, warningsEnabled: false);
   }
 
-  return (preference: preference, warnLabels: warnLabels);
+  return (
+    preference: preference,
+    warnLabels: warnLabels,
+    effectiveSources: effective,
+  );
 }
 
 /// Treats a video whose every creator and trusted warning label names no
@@ -78,7 +83,7 @@ EffectiveContentFilterDecision resolveEffectiveContentFilterDecision({
 /// The fallback follows whoever supplied the unrecognized labels, so a
 /// trusted labeler's label still hides the creator's own video. A reason-less
 /// warning is not unrecognized: it is [ContentLabel.other].
-EffectiveContentLabelSources applyUnrecognizedLabelFallback(
+EffectiveContentLabelSources _applyUnrecognizedLabelFallback(
   EffectiveContentLabelSources sources,
 ) {
   if (!ContentLabel.namesNoCategory([...sources.creator, ...sources.trusted])) {
