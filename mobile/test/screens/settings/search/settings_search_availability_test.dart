@@ -204,6 +204,22 @@ void main() {
 
     group('typing indicators', () {
       final account = testPubkeyFromSeed(1);
+
+      bool offeredFor({
+        required String? signedInAccount,
+        bool restricted = false,
+        AuthenticationSource source = AuthenticationSource.importedKeys,
+      }) {
+        final auth = _MockAuthService();
+        when(() => auth.authenticationSource).thenReturn(source);
+        return _requirementHolds(SettingsSearchRequirement.typingIndicators, [
+          authServiceProvider.overrideWithValue(auth),
+          currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+          currentAccountIdProvider.overrideWithValue(signedInAccount),
+          isDmRestrictedProvider.overrideWithValue(restricted),
+        ]);
+      }
+
       for (final (signedInAccount, restricted, offered) in [
         (account, false, true),
         (null, false, false),
@@ -220,14 +236,28 @@ void main() {
           '${restricted ? ' that is DM-restricted' : ''}',
           () {
             expect(
-              _requirementHolds(SettingsSearchRequirement.typingIndicators, [
-                currentAccountIdProvider.overrideWithValue(signedInAccount),
-                isDmRestrictedProvider.overrideWithValue(restricted),
-              ]),
+              offeredFor(
+                signedInAccount: signedInAccount,
+                restricted: restricted,
+              ),
               offered,
             );
           },
         );
+      }
+
+      for (final (source, offered) in [
+        (AuthenticationSource.importedKeys, true),
+        (AuthenticationSource.automatic, true),
+        (AuthenticationSource.divineOAuth, true),
+        (AuthenticationSource.amber, false),
+        (AuthenticationSource.bunker, false),
+        (AuthenticationSource.nip07, false),
+      ]) {
+        test('is ${offered ? '' : 'not '}offered for an account signed in '
+            'with ${source.name}', () {
+          expect(offeredFor(signedInAccount: account, source: source), offered);
+        });
       }
     });
   });

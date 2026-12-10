@@ -10,8 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
+import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/screens/settings/privacy_settings_screen.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/dm_typing_preference_service.dart';
@@ -78,13 +81,25 @@ void main() {
       DmTypingPreferenceService? typingService,
       bool signedIn = true,
       bool restricted = false,
+      AuthenticationSource source = AuthenticationSource.importedKeys,
     }) {
+      final auth = createMockAuthService(
+        authState: signedIn
+            ? AuthState.authenticated
+            : AuthState.unauthenticated,
+        currentPublicKeyHex: signedIn ? account : null,
+      );
+      when(() => auth.authenticationSource).thenReturn(source);
       return tester.pumpWidget(
         testMaterialApp(
           home: const PrivacySettingsScreen(),
           analyticsService: service,
+          mockAuthService: auth,
           theme: theme ?? VineTheme.theme,
           additionalOverrides: [
+            currentAccountIdProvider.overrideWithValue(
+              signedIn ? account : null,
+            ),
             _typingServiceHolder.overrideWith(
               (ref) =>
                   signedIn ? (typingService ?? typingServiceFor(prefs)) : null,
@@ -298,6 +313,31 @@ void main() {
           // The rest of the screen is still there.
           expect(find.text(l10n.privacySettingsShareUsage), findsOneWidget);
         });
+
+        for (final (source, shown) in [
+          (AuthenticationSource.importedKeys, true),
+          (AuthenticationSource.automatic, true),
+          (AuthenticationSource.divineOAuth, true),
+          (AuthenticationSource.amber, false),
+          (AuthenticationSource.bunker, false),
+          (AuthenticationSource.nip07, false),
+        ]) {
+          testWidgets('is ${shown ? 'shown' : 'hidden'} for an account signed '
+              'in with ${source.name}', (tester) async {
+            await pumpScreen(tester, source: source);
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(l10n.privacySettingsTypingIndicators),
+              shown ? findsOneWidget : findsNothing,
+            );
+            expect(
+              find.text(l10n.privacySettingsMessagesSection.toUpperCase()),
+              shown ? findsOneWidget : findsNothing,
+            );
+            expect(find.text(l10n.privacySettingsShareUsage), findsOneWidget);
+          });
+        }
 
         testWidgets('is hidden when nobody is signed in', (tester) async {
           await pumpScreen(tester, signedIn: false);

@@ -3,6 +3,7 @@
 // ABOUTME: InboxPage is mounted. Regression guard for #2931.
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
 import 'package:dm_repository/dm_repository.dart';
@@ -37,6 +38,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/official_accounts_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/services/account_preference_store.dart';
@@ -478,9 +480,12 @@ void main() {
     });
 
     /// Binds the account's block list, advertises no DM inbox and stores a
-    /// 1:1 chat the account has already written in. Returns the follow list
-    /// the test can change.
-    Future<_FollowListHarness> arrangeTypingChat() async {
+    /// 1:1 chat the account has already written in, for an account signed in
+    /// with [source]. Returns the follow list the test can change.
+    Future<_FollowListHarness> arrangeTypingChat({
+      AuthenticationSource source = AuthenticationSource.importedKeys,
+    }) async {
+      when(() => mockAuthService.authenticationSource).thenReturn(source);
       final following = _FollowListHarness(const []);
       addTearDown(following.close);
       // The block list is bound to this account, so the audience is known.
@@ -574,6 +579,98 @@ void main() {
         equals([dmTypingSubscriptionId(testPubkey)]),
       );
     });
+
+    for (final (source, typing) in [
+      (AuthenticationSource.importedKeys, true),
+      (AuthenticationSource.automatic, true),
+      (AuthenticationSource.divineOAuth, true),
+      (AuthenticationSource.amber, false),
+      (AuthenticationSource.bunker, false),
+      (AuthenticationSource.nip07, false),
+    ]) {
+      group('an account signed in with ${source.name} that shares typing', () {
+        late _FollowListHarness following;
+        late ProviderContainer container;
+        late List<String> typingRequests;
+
+        setUp(() async {
+          following = await arrangeTypingChat(source: source);
+          typingRequests = <String>[];
+          when(
+            () => mockNostrClient.subscribe(
+              any(that: readsTypingSignals()),
+              subscriptionId: any(named: 'subscriptionId'),
+              tempRelays: any(named: 'tempRelays'),
+            ),
+          ).thenAnswer((invocation) {
+            typingRequests.add(
+              invocation.namedArguments[#subscriptionId] as String,
+            );
+            return StreamController<Event>().stream;
+          });
+          await prefs.setBool(
+            DmTypingPreferenceService.storageKey(testPubkey),
+            true,
+          );
+          container = createContainer(
+            readiness: NostrSessionReadiness.nostrReady(
+              pubkey: testPubkey,
+              client: mockNostrClient,
+            ),
+            followRepository: following.follows,
+            extraOverrides: [
+              isDmRestrictedProvider.overrideWithValue(false),
+              dmSendPolicyProvider.overrideWithValue(
+                (_) async => DmSendPolicyDecision.allowed,
+              ),
+            ],
+          );
+          addTearDown(container.dispose);
+        });
+
+        test('${typing ? 'reads' : 'never reads'} typing signals', () async {
+          await openChat(container);
+          following.emit(const [_followedStrangerPubkey]);
+          await pumpEventQueue();
+
+          expect(
+            typingRequests,
+            typing ? equals([dmTypingSubscriptionId(testPubkey)]) : isEmpty,
+          );
+        });
+
+        test(
+          '${typing ? 'marks' : 'never marks'} a message it sends',
+          () async {
+            final repository = container.read(dmRepositoryProvider);
+            addTearDown(repository.stopListening);
+            await pumpEventQueue();
+
+            final result = await repository.enqueueSend(
+              recipientPubkey: _ordinaryPeerPubkey,
+              content: 'hello there',
+            );
+            expect(result.queuedRumorId, isNotNull);
+
+            final row = (await database.outgoingDmsDao.getAllForOwner(
+              testPubkey,
+            )).single;
+            final rumor = Event.fromJson(
+              jsonDecode(row.rumorEventJson) as Map<String, dynamic>,
+            );
+            expect(
+              rumor.tags.any(
+                (tag) =>
+                    tag.length == 2 &&
+                    tag[0] == dmSignalsTagName &&
+                    tag[1] == dmSignalsTypingValue,
+              ),
+              typing,
+            );
+          },
+        );
+      });
+    }
 
     test('a protected minor sharing typing gets no read until the '
         'restriction lifts', () async {

@@ -4,16 +4,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:openvine/config/official_accounts.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/dm_typing_preference_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/test_pubkeys.dart';
+
+class _MockAuthService extends Mock implements AuthService {}
 
 /// Stands in for the signed-in account, so a test can switch it.
 final _signedIn = StateProvider<String?>((_) => null);
@@ -21,15 +26,33 @@ final _signedIn = StateProvider<String?>((_) => null);
 /// Stands in for the protected-minor DM restriction.
 final _restricted = StateProvider<bool>((_) => false);
 
+/// Every sign-in method, and whether it can use typing indicators: the ones
+/// that can ask the person to approve each request cannot.
+const List<({AuthenticationSource source, bool supported})> _typingBySource = [
+  (source: AuthenticationSource.importedKeys, supported: true),
+  (source: AuthenticationSource.automatic, supported: true),
+  (source: AuthenticationSource.divineOAuth, supported: true),
+  (source: AuthenticationSource.amber, supported: false),
+  (source: AuthenticationSource.bunker, supported: false),
+  (source: AuthenticationSource.nip07, supported: false),
+];
+
 void main() {
   final first = testPubkeyFromSeed(1);
   final second = testPubkeyFromSeed(2);
 
-  Future<ProviderContainer> buildContainer({String? account}) async {
+  Future<ProviderContainer> buildContainer({
+    String? account,
+    AuthenticationSource source = AuthenticationSource.importedKeys,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
+    final auth = _MockAuthService();
+    when(() => auth.authenticationSource).thenReturn(source);
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        authServiceProvider.overrideWithValue(auth),
+        currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
         currentAccountIdProvider.overrideWith((ref) => ref.watch(_signedIn)),
         isDmRestrictedProvider.overrideWith((ref) => ref.watch(_restricted)),
       ],
@@ -80,6 +103,40 @@ void main() {
         );
       },
     );
+  });
+
+  group('dmTypingAvailableProvider', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    for (final (:source, :supported) in _typingBySource) {
+      test('is ${supported ? 'on' : 'off'} for an account signed in with '
+          '${source.name}', () async {
+        final container = await buildContainer(account: first, source: source);
+
+        expect(container.read(dmTypingAvailableProvider), supported);
+      });
+    }
+
+    test('is off when no account is signed in', () async {
+      final container = await buildContainer();
+
+      expect(container.read(dmTypingAvailableProvider), isFalse);
+    });
+
+    test('is off while the account is DM-restricted', () async {
+      final container = await buildContainer(account: first);
+      final subscription = container.listen<bool>(
+        dmTypingAvailableProvider,
+        (_, _) {},
+        fireImmediately: true,
+      );
+      addTearDown(subscription.close);
+      expect(container.read(dmTypingAvailableProvider), isTrue);
+
+      container.read(_restricted.notifier).state = true;
+
+      expect(container.read(dmTypingAvailableProvider), isFalse);
+    });
   });
 
   group('dmShareTypingProvider', () {
@@ -141,7 +198,9 @@ void main() {
       test(
         'follows the stored choice of the owner it is asked about',
         () async {
-          final policy = (await buildContainer()).read(dmTypingPolicyProvider);
+          final policy = (await buildContainer(
+            account: first,
+          )).read(dmTypingPolicyProvider);
 
           expect(policy.sharesTyping(first), isTrue);
           expect(policy.sharesTyping(second), isFalse);
@@ -149,10 +208,33 @@ void main() {
       );
 
       test('reads the owner in lower case, as the repository asks', () async {
-        final policy = (await buildContainer()).read(dmTypingPolicyProvider);
+        final policy = (await buildContainer(
+          account: first,
+        )).read(dmTypingPolicyProvider);
 
         expect(policy.sharesTyping(first.toLowerCase()), isTrue);
         expect(policy.sharesTyping(first.toUpperCase()), isTrue);
+      });
+
+      for (final (:source, :supported) in _typingBySource) {
+        test('is ${supported ? 'on' : 'off'} for a stored opt-in signed in '
+            'with ${source.name}', () async {
+          final container = await buildContainer(
+            account: first,
+            source: source,
+          );
+
+          expect(
+            container.read(dmTypingPolicyProvider).sharesTyping(first),
+            supported,
+          );
+        });
+      }
+
+      test('is off for a stored opt-in while nobody is signed in', () async {
+        final policy = (await buildContainer()).read(dmTypingPolicyProvider);
+
+        expect(policy.sharesTyping(first), isFalse);
       });
 
       test('sees a choice made after the policy was built', () async {

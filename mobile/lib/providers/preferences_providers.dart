@@ -2,9 +2,12 @@
 // ABOUTME: Each service is initialized on first read and kept alive for the app lifetime
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/nostr_signature_verification_policy.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/saved_sounds_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
@@ -166,6 +169,39 @@ final dmTypingPreferenceServiceProvider = Provider<DmTypingPreferenceService?>((
   ref.onDispose(service.dispose);
   return service;
 });
+
+/// Whether the signed-in account has typing indicators in direct messages at
+/// all: someone is signed in, the account is not DM-restricted, and it signs
+/// without asking for approval (not Amber, a NIP-46 bunker or NIP-07).
+///
+/// The Messages settings section, settings search, the conversation's typing
+/// slot and the DM typing policy all read this, so they agree on when typing
+/// exists.
+final dmTypingAvailableProvider = Provider<bool>((ref) {
+  final account = ref.watch(currentAccountIdProvider);
+  if (account == null || account.isEmpty) return false;
+  if (ref.watch(isDmRestrictedProvider)) return false;
+  // AuthService changes its sign-in method in place, and every change passes
+  // through a signed-out auth state, which rebuilds this.
+  ref.watch(currentAuthStateProvider);
+  return _signsWithoutApproval(
+    ref.watch(authServiceProvider).authenticationSource,
+  );
+});
+
+/// Whether [source] signs and decrypts without asking the person each time.
+///
+/// Amber, a NIP-46 bunker and a NIP-07 extension can ask to approve every
+/// request. Exhaustive, so a new sign-in method needs its own decision.
+bool _signsWithoutApproval(AuthenticationSource source) => switch (source) {
+  AuthenticationSource.importedKeys ||
+  AuthenticationSource.automatic ||
+  AuthenticationSource.divineOAuth => true,
+  AuthenticationSource.none ||
+  AuthenticationSource.amber ||
+  AuthenticationSource.bunker ||
+  AuthenticationSource.nip07 => false,
+};
 
 /// Whether the signed-in account shares typing indicators in direct
 /// messages. False when no account is signed in.

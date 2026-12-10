@@ -11,16 +11,16 @@ import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
-import 'package:openvine/providers/protected_minor_providers.dart';
 
 /// Where the typing indicator goes in a conversation, empty when it cannot
 /// show.
 ///
 /// It builds a [ConversationTypingBloc] only for a one-to-one that is not a
-/// note to yourself, while someone is signed in, shares typing and is not
-/// DM-restricted. Each of those is watched here and keys the provider, so a
-/// change closes the bloc's signal read and starts a fresh one: the
-/// repository re-reads them only when the conversation or session changes.
+/// note to yourself, while someone is signed in, shares typing and has typing
+/// indicators at all ([dmTypingAvailableProvider]). Each of those is watched
+/// here and keys the provider, so a change closes the bloc's signal read and
+/// starts a fresh one: the repository re-reads them only when the
+/// conversation or session changes.
 class DmTypingIndicatorSlot extends ConsumerWidget {
   /// Creates the slot for [conversationId] with [participantPubkeys], the
   /// conversation's members other than the viewer.
@@ -50,8 +50,8 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final sharesTyping = ref.watch(dmShareTypingProvider);
-    final isRestricted = ref.watch(isDmRestrictedProvider);
-    if (!sharesTyping || isRestricted) return const SizedBox.shrink();
+    final available = ref.watch(dmTypingAvailableProvider);
+    if (!sharesTyping || !available) return const SizedBox.shrink();
     final dmRepository = ref.watch(dmRepositoryProvider);
 
     return BlocProvider<ConversationTypingBloc>(
@@ -60,7 +60,7 @@ class DmTypingIndicatorSlot extends ConsumerWidget {
         dmRepository,
         ownerPubkey,
         sharesTyping,
-        isRestricted,
+        available,
       )),
       create: (_) => ConversationTypingBloc(
         dmRepository: dmRepository,

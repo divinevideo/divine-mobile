@@ -35,6 +35,7 @@ import 'package:openvine/blocs/dm/reactions/conversation_reactions_cubit.dart';
 import 'package:openvine/blocs/dm/restore_status/dm_restore_status_cubit.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/outgoing_video_dm.dart';
@@ -7854,6 +7855,9 @@ void main() {
 
       setUp(() {
         mockAuthService = _MockAuthService(owner);
+        when(
+          () => mockAuthService.authenticationSource,
+        ).thenReturn(AuthenticationSource.importedKeys);
         dmRepository = _MockDmRepository();
         // Broadcast: a rebuilt bloc listens again.
         signals = StreamController<int>.broadcast();
@@ -8006,6 +8010,30 @@ void main() {
         expect(typingProvider, findsOneWidget);
         verifySignalsRead(1);
       });
+
+      for (final (source, built) in [
+        (AuthenticationSource.importedKeys, true),
+        (AuthenticationSource.automatic, true),
+        (AuthenticationSource.divineOAuth, true),
+        (AuthenticationSource.amber, false),
+        (AuthenticationSource.bunker, false),
+        (AuthenticationSource.nip07, false),
+      ]) {
+        testWidgets('is ${built ? '' : 'not '}built for an account signed in '
+            'with ${source.name}', (tester) async {
+          when(() => mockAuthService.authenticationSource).thenReturn(source);
+
+          await tester.pumpWidget(buildTypingSubject());
+          await tester.pump();
+
+          expect(typingProvider, built ? findsOneWidget : findsNothing);
+          if (built) {
+            verifySignalsRead(1);
+          } else {
+            verifySignalsNeverRead();
+          }
+        });
+      }
 
       testWidgets('builds a new typing bloc when the preference flips', (
         tester,

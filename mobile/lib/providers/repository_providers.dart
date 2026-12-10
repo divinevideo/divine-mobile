@@ -52,6 +52,7 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/notifications_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/profile_api_cache_provider.dart';
 import 'package:openvine/providers/profile_pins_signer_adapter.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
@@ -1357,13 +1358,17 @@ final Provider<BehaviorSubject<DmTicketFeed>> dmTicketHashFeedProvider =
 /// signals (#11817).
 ///
 /// Sharing is read from the stored choice of the account the repository
-/// names, at the moment of use. Restriction is read through the container, as
-/// the notify wiring does, so a rebuild never leaves it reading a retired Ref.
+/// names, and counts only while [dmTypingAvailableProvider] holds, both at the
+/// moment of use. That and restriction are read through the container, as
+/// the notify wiring does, so a rebuild never leaves them reading a retired
+/// Ref.
 final dmTypingPolicyProvider = Provider<DmTypingPolicy>((ref) {
   final prefs = ref.watch(sharedPreferencesProvider);
   final container = ref.container;
   return DmTypingPolicy(
-    sharesTyping: (owner) => DmTypingPreferenceService.isShared(prefs, owner),
+    sharesTyping: (owner) =>
+        DmTypingPreferenceService.isShared(prefs, owner) &&
+        container.read(dmTypingAvailableProvider),
     isOfficialAccount: (pubkey) =>
         isModerationAccount(pubkey) ||
         kPinnedOfficialAccounts.any(

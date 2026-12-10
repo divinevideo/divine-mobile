@@ -13,7 +13,6 @@ import 'package:openvine/blocs/dm_typing_preference/dm_typing_preference_state.d
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
-import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/safety_settings_screen.dart';
 import 'package:openvine/screens/settings/search/settings_search_item.dart';
@@ -148,8 +147,8 @@ class _AnalyticsConsentTile extends StatelessWidget {
 
 /// The Messages section: the typing indicators switch.
 ///
-/// Hidden, not disabled, when nobody is signed in or the account is
-/// DM-restricted: a protected minor has no typing indicators to choose.
+/// Hidden, not disabled, while [dmTypingAvailableProvider] says the account
+/// has no typing indicators, for example a protected minor's.
 class _MessagesSection extends ConsumerWidget {
   const _MessagesSection();
 
@@ -158,8 +157,8 @@ class _MessagesSection extends ConsumerWidget {
     // The service is per account, so the Cubit is re-keyed on its identity
     // and an account switch never keeps showing the previous account's choice.
     final service = ref.watch(dmTypingPreferenceServiceProvider);
-    final isRestricted = ref.watch(isDmRestrictedProvider);
-    if (service == null || isRestricted) return const SizedBox.shrink();
+    final available = ref.watch(dmTypingAvailableProvider);
+    if (service == null || !available) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
