@@ -1936,7 +1936,8 @@ class _MessageList extends StatelessWidget {
         retractionStatus == DmRetractionStatus.none &&
         !(isSent &&
             (deliveryStatus == DmDeliveryStatus.failed ||
-                deliveryStatus == DmDeliveryStatus.blocked));
+                deliveryStatus == DmDeliveryStatus.blocked ||
+                deliveryStatus == DmDeliveryStatus.notSent));
     // Offered for every received encrypted video, not only tagged clips:
     // the tag is sender-asserted, and the C2PA check decides admission.
     final canAddToClips =
@@ -2460,7 +2461,8 @@ class _MessageList extends StatelessWidget {
                     message.retractionStatus != DmRetractionStatus.none ||
                     (isSent &&
                         (status == DmDeliveryStatus.failed ||
-                            status == DmDeliveryStatus.blocked))
+                            status == DmDeliveryStatus.blocked ||
+                            status == DmDeliveryStatus.notSent))
                 ? null
                 : () => _likeOnDoubleTap(context, message),
             deliveryStatus: status,

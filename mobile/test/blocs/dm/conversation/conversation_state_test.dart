@@ -671,6 +671,18 @@ void main() {
 
         expect(state.undeliveredSiblingRumorIdsFor('rumor-w'), isEmpty);
       });
+
+      test(
+        'a settled withheld row never projects a bubble after its message '
+        'leaves the thread',
+        () {
+          final state = ConversationState(
+            pendingOutgoing: [withheld(selfWrap: OutgoingWrapStatus.sent)],
+          );
+
+          expect(state.displayedMessages, isEmpty);
+        },
+      );
     });
 
     group('sibling id helpers', () {

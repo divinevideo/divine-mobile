@@ -9181,6 +9181,13 @@ class DmRepository {
 
     if (!isCurrent()) return _queuedForDelivery(rumorId);
 
+    // Re-checked after the inbox lookup so a block that landed while it was
+    // in flight still stops this retry before anything is published (#8353).
+    if (_isHiddenDirectRecipient(row)) {
+      await dao.markRecipientWithheld(rumorId);
+      return recoverSelfWrap(rumorId: rumorId);
+    }
+
     // The sweep resolves the same inbox the send path does, so it holds the
     // same evidence and must reach the same conclusion. A thread whose only
     // traffic is a queued message the sweep drives would otherwise stay
@@ -10222,7 +10229,8 @@ class DmRepository {
       );
       for (final row in rows) {
         if (row.rumorId == rumorId &&
-            row.recipientWrapStatus == OutgoingWrapStatus.cancelled) {
+            (row.recipientWrapStatus == OutgoingWrapStatus.cancelled ||
+                row.recipientWrapStatus == OutgoingWrapStatus.withheld)) {
           await dao.deleteById(row.id);
         }
       }

@@ -29,6 +29,7 @@ void main() {
     OutgoingWrapStatus selfStatus = OutgoingWrapStatus.failed,
     int retryCount = 0,
     String? unconfirmedRecipientWrapJson,
+    bool isVideoShare = false,
   }) => OutgoingDm(
     id: id,
     conversationId: conversation,
@@ -42,6 +43,7 @@ void main() {
     queuedAt: DateTime.utc(2026, 5),
     ownerPubkey: owner,
     unconfirmedRecipientWrapJson: unconfirmedRecipientWrapJson,
+    isVideoShare: isVideoShare,
   );
 
   setUp(() {
@@ -260,6 +262,7 @@ void main() {
             recipientStatus: OutgoingWrapStatus.cancelled,
             selfStatus: OutgoingWrapStatus.cancelled,
           ),
+          makeDm(id: 'video-share', isVideoShare: true),
         ], isCurrent: () => true);
         await dao.enqueue(makeDm(id: 'other-owner', owner: ownerB));
 
@@ -276,6 +279,7 @@ void main() {
         expect(await statusOf('elsewhere'), OutgoingWrapStatus.failed);
         expect(await statusOf('delivered'), OutgoingWrapStatus.sent);
         expect(await statusOf('stopped'), OutgoingWrapStatus.cancelled);
+        expect(await statusOf('video-share'), OutgoingWrapStatus.failed);
         expect(await statusOf('other-owner'), OutgoingWrapStatus.failed);
       });
 

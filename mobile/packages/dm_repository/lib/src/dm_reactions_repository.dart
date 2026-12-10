@@ -738,6 +738,11 @@ class DmReactionsRepository {
       return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
     }
     final inboxByRecipient = await inboxes;
+    // Re-checked after awaiting inboxes so a block that landed during the
+    // lookup still stops this reaction (#8353).
+    if (_isHiddenDirectPeer(conversationId, recipients)) {
+      return _stopForHiddenPeer(rumorId, ownerPubkey: ownerPubkey);
+    }
     try {
       final fanOut = await _fanOutRumor(
         messageService: messageService,

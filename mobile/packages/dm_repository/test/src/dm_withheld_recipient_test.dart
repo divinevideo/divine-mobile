@@ -324,6 +324,23 @@ void main() {
       expect(result.success, isTrue);
       verify(() => recipientPublish(to: _peer)).called(1);
     });
+
+    test(
+      'stops a retry whose recipient is hidden during the inbox lookup',
+      () async {
+        await outgoingDao.enqueue(_directSend());
+        onInboxLookup = () => hidden.add(_peer);
+
+        final result = await repository.recoverFullSend(rumorId: _rumorId);
+
+        expect(result.success, isTrue, reason: 'the own copy landed');
+        verifyNever(recipientPublish);
+        verify(ownCopyPublish).called(1);
+        final row = await rowOf();
+        expect(row.recipientWrapStatus, OutgoingWrapStatus.withheld);
+        expect(row.selfWrapStatus, OutgoingWrapStatus.sent);
+      },
+    );
   });
 
   group('sendMessage', () {
@@ -524,5 +541,40 @@ void main() {
       expect(row.selfWrapStatus, OutgoingWrapStatus.failed);
       expect(await db.select(db.directMessages).get(), isEmpty);
     });
+
+    test(
+      'drops the withheld record once a delete for everyone is confirmed',
+      () async {
+        await outgoingDao.enqueue(_directSend());
+        await outgoingDao.markRecipientWithheld(_rumorId);
+        expect(
+          (await repository.recoverSelfWrap(rumorId: _rumorId)).success,
+          isTrue,
+        );
+
+        when(
+          () => messageService.buildDeletionRumor(
+            targetEventId: _rumorId,
+            targetKind: any(named: 'targetKind'),
+          ),
+        ).thenReturn(
+          Event(
+            _owner,
+            5,
+            [
+              ['e', _rumorId],
+              ['k', '14'],
+            ],
+            '',
+            createdAt: 1700000100,
+          ),
+        );
+
+        await repository.deleteMessageForEveryone(_rumorId);
+        await pumpEventQueue();
+
+        expect(await outgoingDao.getById(_rumorId), isNull);
+      },
+    );
   });
 }

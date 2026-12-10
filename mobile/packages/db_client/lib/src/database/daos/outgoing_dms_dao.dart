@@ -593,8 +593,9 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
     return true;
   });
 
-  /// [markRecipientWithheld] for every undelivered row [ownerPubkey] queued in
-  /// [conversationIds]. Returns how many rows were withheld.
+  /// [markRecipientWithheld] for every undelivered 1:1 DM row [ownerPubkey]
+  /// queued in [conversationIds]. Video shares are left to their own
+  /// share-sheet refusal. Returns how many rows were withheld.
   Future<int> withholdUndeliveredInConversations({
     required String ownerPubkey,
     required Set<String> conversationIds,
@@ -607,6 +608,7 @@ class OutgoingDmsDao extends DatabaseAccessor<AppDatabase>
                 ..where(
                   outgoingDms.ownerPubkey.equals(ownerPubkey) &
                       outgoingDms.conversationId.isIn(conversationIds) &
+                      outgoingDms.isVideoShare.equals(false) &
                       outgoingDms.recipientWrapStatus.isIn([
                         OutgoingWrapStatus.pending.name,
                         OutgoingWrapStatus.failed.name,
