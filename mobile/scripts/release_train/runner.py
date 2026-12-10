@@ -25,8 +25,10 @@ from release_train.campaign_drafts import publish_release_drafts
 from release_train.coordinator import (
     ACTIVE,
     APPLE_PLATFORMS,
+    STORE_REJECTED,
     TESTFLIGHT_DAILY_LIMIT,
     affects_app,
+    consecutive_build_failures,
     consume_version_acknowledgements,
     current_acknowledgements,
     is_public_beta_release,
@@ -53,13 +55,18 @@ from release_train.providers import (
     apple_token,
     play_token,
     request_json,
+    validate_artifact_url,
     verify_bundle,
 )
 from release_train.android_distribution import (
     CATCH_UP, SIGNING_KINDS, TERMINAL_JOBS, VERIFIED_UPLOAD_SUFFIX, abandoned,
     confirm_catch_up_upload,
 )
-from release_train.store_review import STORE_ACTIONS, screen as screen_store_review
+from release_train.store_review import (
+    STORE_ACTIONS,
+    STORE_REVIEW_MODES,
+    screen as screen_store_review,
+)
 from release_train.versions import parse_version
 
 STATE_PATH = "coordinator/state-v1.json"
@@ -133,6 +140,7 @@ def reconcile_operations(state, snapshot):
                 status = build["status"]
                 operation["status"] = "done"
                 operation["build_id"] = build["id"]
+                operation["build_status"] = status
                 state.setdefault("attempts", {}).setdefault(platform, {})[
                     action["sha"]
                 ] = {
@@ -245,11 +253,11 @@ def reconcile_operations(state, snapshot):
                     for r in snapshot.get(platform, {}).get("review_submissions", [])
                 )
             elif kind in {"play-production", "retry-android-upload"}:
-                track = "production" if kind == "play-production" else "internal"
-                observed = any(
-                    b["number"] == build["number"]
-                    for b in snapshot.get("android", {}).get(track, [])
-                )
+                android = snapshot.get("android", {})
+                observed_builds = android.get("production", [])
+                if kind == "retry-android-upload":
+                    observed_builds = observed_builds + android.get("internal", [])
+                observed = any(b["number"] == build["number"] for b in observed_builds)
             if observed:
                 if is_public_beta_release(action):
                     operation.setdefault(
@@ -262,11 +270,19 @@ def reconcile_operations(state, snapshot):
                     )
                 operation["status"] = "done"
                 if kind == "retry-android-upload":
-                    state.pop("deferred_android", None)
+                    resolve_android_upload(state, build["number"])
                 if state.get("holds", {}).get(platform) == key:
                     state["holds"].pop(platform)
             elif operation["status"] in {"started", "ambiguous"}:
                 state.setdefault("holds", {})[platform] = key
+
+
+def resolve_android_upload(state, number):
+    resolved = state.setdefault("resolved_android_uploads", [])
+    if number not in resolved:
+        resolved.append(number)
+    if state.get("deferred_android", {}).get("number") == number:
+        state.pop("deferred_android")
 
 
 def execute_plan(plan, state, snapshot, store, provider):
@@ -277,11 +293,20 @@ def execute_plan(plan, state, snapshot, store, provider):
         old = state.get("operations", {}).get(key)
         if old and old["status"] not in {"deferred", "acknowledged"}:
             continue
-        # Each signing kind has its own hold; a Play hold blocks only Play.
+        # Each signing kind has its own hold; a Play upload hold blocks only Play
+        # operations, not a scheduled direct-distribution build with skip_play_upload.
         scope = action["kind"] if action["kind"] in SIGNING_KINDS else action["platform"]
         if scope in SIGNING_KINDS and old and abandoned(old):
             continue
-        if state.get("holds", {}).get(scope) is not None:
+        hold = state.get("holds", {}).get(scope)
+        bypass_upload_hold = (
+            action["kind"] == "build"
+            and action.get("platform") == "android"
+            and bool(action.get("skip_play_upload"))
+            and isinstance(hold, str)
+            and hold.startswith("android-upload:")
+        )
+        if hold is not None and not bypass_upload_hold:
             continue
         try:
             if hasattr(provider, "prepare_action"):
@@ -450,6 +475,93 @@ def rejection_issue_failure(platform, key, reason):
     # A workflow command, so the failure shows on the run page too.
     print("::warning::" + note)
     return note
+
+
+def store_version_rejection_issue(platform, version, marker):
+    name = {"ios": "iOS", "macos": "macOS"}[platform]
+    ver = version.get("version", "?")
+    key = f"{platform}-version:{version['id']}"
+    status = version["state"]
+    title = f"fix({platform}): App Store submission blocked for {name} {ver}"
+    instructions = (
+        "Open **App Review → Resolve** for this version and reply using "
+        "[APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection). "
+        "Keep Apple's wording out of this public issue."
+        if status in {"REJECTED", "METADATA_REJECTED"}
+        else "Check the build and submission state for this version."
+    )
+    body = f"""{marker}
+App Store Connect reports `{status}` for Divine {ver} on {name}.
+
+Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstore). {instructions}
+
+After resolving the cause, run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to resume App Store submissions.
+
+Close this issue once the fix has shipped.
+"""
+    return title, body
+
+
+def play_rejection_issue(track, builds, marker):
+    labels = [
+        f"{b.get('version', '?')} ({b['number']})"
+        for b in sorted(builds, key=lambda item: item.get("number", 0))
+    ]
+    summary = ", ".join(labels) if labels else track
+    title = f"fix(android): Google Play rejected {track} release {summary}"
+    body = f"""{marker}
+Google Play reported `NOT_APPROVED` for the Android `{track}` release ({summary}).
+
+**Find the reason.** Open **Policy status** and **Publishing overview** in Google Play Console and resolve the policy or declaration issue. Keep Google's private correspondence out of this public issue.
+
+**Direct distribution continues.** While Google Play is blocked, the release train stops Google Play uploads and promotions but continues building and shipping CI-verified APKs to GitHub Releases and Zapstore.
+
+Close this issue once Google Play accepts an updated release.
+"""
+    return title, body
+
+
+def build_failure_streak_issue(platform, failures, marker):
+    name = {"ios": "iOS", "macos": "macOS", "android": "Android"}[platform]
+    count = len(failures)
+    latest = failures[0]
+    title = f"fix({platform}): {count} consecutive scheduled {name} release builds failed"
+    lines = []
+    for entry in failures[:5]:
+        bid = entry.get("build_id")
+        link = f"https://codemagic.io/app/{CM_APP_ID}/build/{bid}" if bid else "unknown build"
+        lines.append(f"- `{entry['sha']}` ({entry.get('status', 'failed')}): {link}")
+    bullet_list = "\n".join(lines)
+    body = f"""{marker}
+The Store release train observed {count} consecutive failed scheduled {name} builds on `main` (most recent commit: `{latest['sha']}`).
+
+**Failing builds:**
+{bullet_list}
+
+Inspect the Codemagic build log above to find the failing step and land a fix on `main`. The release train will resume shipping {name} builds once a newer commit builds cleanly.
+
+Close this issue once scheduled {name} builds succeed again.
+"""
+    return title, body
+
+
+def queue_hold_issue(scope, hold_key, state, marker):
+    operation = state.get("operations", {}).get(hold_key, {})
+    build_id = operation.get("build_id") or (operation.get("result") or {}).get("build_id")
+    build_line = (
+        f"\n**Last Codemagic job:** https://codemagic.io/app/{CM_APP_ID}/build/{build_id}\n"
+        if build_id
+        else ""
+    )
+    title = f"fix(release): release train queue held ({hold_key})"
+    body = f"""{marker}
+The Store release train placed a hold on queue `{scope}` for `{hold_key}`.
+{build_line}
+Inspect the failing job or provider state, resolve the underlying cause, and then dispatch the Store release train workflow with `acknowledge` set to `{hold_key}` and `dry_run` off to clear the hold.
+
+Close this issue once the hold is cleared and the channel is healthy.
+"""
+    return title, body
 
 
 class GitHub:
@@ -1007,6 +1119,7 @@ class Runtime:
     def play_snapshot(self):
         tracks, errors = self.play.release_statuses()
         found = {"internal": [], "production": [], "releases": []}
+        play_rejected = []
         for track, releases in tracks.items():
             published = sorted({n for r in releases if r["state"] == "PUBLISHED"
                                 for n in r["numbers"]})
@@ -1028,8 +1141,11 @@ class Runtime:
                 found["releases"].append({"track": track, "state": status, "builds": builds})
                 if current and status == "NOT_APPROVED":
                     found["error"] = "Google Play release rejected; resolve the provider rejection"
+                    play_rejected.append({"track": track, "builds": builds})
                 elif status not in {"PUBLISHED", "NOT_APPROVED"}:
                     found[track + "_pending"] = True
+        if play_rejected:
+            found["play_rejected"] = play_rejected
         complete = not errors and {"internal", "production"} <= tracks.keys()
         if not complete:
             found["release_state_errors"] = errors
@@ -1185,7 +1301,14 @@ class Runtime:
             if path not in paths:
                 continue
             try:
-                evidence, record = self.candidate_evidence(number, path, finished, paths)
+                evidence, record, artifact = self.candidate_evidence(number, path, finished, paths)
+                if (artifact.get("play_upload_skipped") is True
+                        and evidence["ci_verified"] and evidence["build_finished"]):
+                    data.setdefault("play_upload_candidates", []).append({
+                        field: artifact[field] for field in (
+                            "number", "version", "sha", "digest", "build_id", "artifact_name"
+                        )
+                    })
                 receipt = None
                 receipt_path = f"distributions/android/{number}.json"
                 if receipt_path in paths:
@@ -1232,7 +1355,7 @@ class Runtime:
             "build_finished": record["build_id"] in finished,
             "manifest_sha256": manifest_digest(record),
             "recorded_at": epoch(artifact["recorded_at"]),
-        }, record
+        }, record, artifact
 
     def collect_direct(self, snapshot):
         """Observe the direct-download channels the train publishes to."""
@@ -1352,13 +1475,8 @@ class Runtime:
 
         state["deployment_stages"][key] = marker
 
-    def track_rejection(self, platform, build, state):
-        """Open one issue per open beta rejection so the cause gets fixed.
-
-        Returns the run-summary line for it. Filing is best effort: a GitHub
-        outage must not stop the store queues.
-        """
-        key = f"{platform}-build:{build['id']}"
+    def track_issue(self, platform, key, title, body, state):
+        """File one marker-deduplicated issue per release blocker; best effort."""
         issues = state.setdefault("rejection_issues", {})
         if key not in issues:
             marker = f"<!-- release-train:{key} -->"
@@ -1375,7 +1493,6 @@ class Runtime:
                 if existing:
                     issues[key] = existing[0]
                 else:
-                    title, body = rejection_issue(platform, build, marker)
                     created = self.gh.call(
                         "POST",
                         "/issues",
@@ -1392,6 +1509,17 @@ class Runtime:
                     platform, key, f"unexpected {type(error).__name__}: {error}"
                 )
         return f"{platform}: {key} is tracked in issue #{issues[key]}"
+
+    def track_rejection(self, platform, build, state):
+        """Open one issue per open beta rejection so the cause gets fixed.
+
+        Returns the run-summary line for it. Filing is best effort: a GitHub
+        outage must not stop the store queues.
+        """
+        key = f"{platform}-build:{build['id']}"
+        marker = f"<!-- release-train:{key} -->"
+        title, body = rejection_issue(platform, build, marker)
+        return self.track_issue(platform, key, title, body, state)
 
     def audit_observations(self, snapshot, state):
         """Record store outcomes as deployments; returns run-summary lines."""
@@ -1436,28 +1564,28 @@ class Runtime:
                             f"{platform}-testflight-public", build, "failure", state, "rejected"
                         )
             for version in apple_data.get("versions", []):
+                status = version["state"]
+                acknowledged = version_ack_key(version, platform) in acknowledged_items
+                if (
+                    status in STORE_REJECTED
+                    and not acknowledged
+                    and getattr(self, "gh", None) is not None
+                ):
+                    key = version_ack_key(version, platform)
+                    title, body = store_version_rejection_issue(
+                        platform, version, f"<!-- release-train:{key} -->"
+                    )
+                    notes.append(self.track_issue(platform, key, title, body, state))
                 matches = [
                     b for b in apple_data.get("builds", []) if b["id"] == version.get("build_id")
                 ]
                 if not matches or not matches[0].get("sha"):
                     continue
-                status = version["state"]
-                acknowledged = version_ack_key(version, platform) in acknowledged_items
-                if acknowledged and status in {
-                    "REJECTED",
-                    "METADATA_REJECTED",
-                    "INVALID_BINARY",
-                    "DEVELOPER_REJECTED",
-                }:
+                if acknowledged and status in STORE_REJECTED:
                     self.deploy(
                         f"{platform}-app-store", matches[0], "inactive", state, "acknowledged"
                     )
-                elif status in {
-                    "REJECTED",
-                    "METADATA_REJECTED",
-                    "INVALID_BINARY",
-                    "DEVELOPER_REJECTED",
-                }:
+                elif status in STORE_REJECTED:
                     self.deploy(f"{platform}-app-store", matches[0], "failure", state, "rejected")
                 elif status in {"READY_FOR_SALE", "READY_FOR_DISTRIBUTION"}:
                     self.deploy(f"{platform}-app-store", matches[0], "success", state, "available")
@@ -1506,6 +1634,38 @@ class Runtime:
                     self.deploy(
                         environment, action["build"], "inactive", state, "acknowledged"
                     )
+        if getattr(self, "gh", None) is not None:
+            for rejected in snapshot.get("android", {}).get("play_rejected", []):
+                track = rejected["track"]
+                builds = rejected.get("builds", [])
+                nums = ",".join(
+                    str(b["number"]) for b in sorted(builds, key=lambda item: item.get("number", 0))
+                ) or "unknown"
+                key = f"android-play-rejection:{track}:{nums}"
+                title, body = play_rejection_issue(
+                    track, builds, f"<!-- release-train:{key} -->"
+                )
+                notes.append(self.track_issue("android", key, title, body, state))
+            for platform in ("ios", "macos", "android"):
+                if not snapshot.get(platform):
+                    continue
+                failures = consecutive_build_failures(state, platform)
+                if len(failures) >= 2:
+                    first_failed_build = failures[-1]["key"]
+                    key = f"build-streak:{first_failed_build}"
+                    title, body = build_failure_streak_issue(
+                        platform, failures, f"<!-- release-train:{key} -->"
+                    )
+                    notes.append(self.track_issue(platform, key, title, body, state))
+            for scope, hold_key in state.get("holds", {}).items():
+                owner = "android" if scope in SIGNING_KINDS else scope
+                if not snapshot.get(owner):
+                    continue
+                key = f"hold:{hold_key}"
+                title, body = queue_hold_issue(
+                    scope, hold_key, state, f"<!-- release-train:{key} -->"
+                )
+                notes.append(self.track_issue(scope, key, title, body, state))
         return notes
 
     def release_bundle(self, platform, source, snapshot, retained=None):
@@ -1643,6 +1803,20 @@ class Runtime:
     def prepare_build(self, action, snapshot):
         from release_train.setup import configure_build_credentials
 
+        if action["platform"] == "android" and action.get("skip_play_upload"):
+            # Codemagic runs the publisher from the CI-verified candidate tag.
+            # A preceding main commit can still be the latest passing candidate.
+            supports_skip = subprocess.run(
+                ["git", "grep", "-q", "-e", '^PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"$',
+                 action["sha"], "--", "mobile/scripts/publish_play_bundle.py"],
+                capture_output=True,
+                check=False,
+            )
+            if supports_skip.returncode:
+                raise ProviderError(
+                    "Waiting until the CI-verified Android candidate supports skipping Play uploads"
+                )
+
         # Generation is fallible and must finish before recording a native attempt.
         action["release_notes"] = self.release_bundle(
             action["platform"], action["sha"], snapshot
@@ -1703,6 +1877,14 @@ class Runtime:
                     "PUBLISH_TO_GITHUB": "NO",
                 }
             )
+            build_vars = {
+                "RELEASE_EXPECTED_SHA": sha,
+                "RELEASE_NOTES_BUNDLE": json.dumps(bundle, separators=(",", ":"), ensure_ascii=False),
+                "RELEASE_TRAIN_SCHEDULED": "true",
+                "RELEASE_TRAIN_RESERVATION_KEY": f"scheduled/{platform}/{sha}",
+            }
+            if platform == "android" and action.get("skip_play_upload"):
+                build_vars["SKIP_PLAY_UPLOAD"] = "true"
             result = self.cm(
                 "POST",
                 "/apps/" + CM_APP_ID + "/builds",
@@ -1711,12 +1893,7 @@ class Runtime:
                     "tag": tag,
                     "inputs": build_inputs,
                     "environment": {
-                        "variables": {
-                            "RELEASE_EXPECTED_SHA": sha,
-                            "RELEASE_NOTES_BUNDLE": json.dumps(bundle, separators=(",", ":"), ensure_ascii=False),
-                            "RELEASE_TRAIN_SCHEDULED": "true",
-                            "RELEASE_TRAIN_RESERVATION_KEY": f"scheduled/{platform}/{sha}",
-                        }
+                        "variables": build_vars,
                     },
                     "labels": [f"release-train:{platform}:{sha}:{action['attempt']}"],
                 },
@@ -1774,20 +1951,17 @@ class Runtime:
         if kind == "retry-android-upload":
             record = self.retry_artifact_record(action)
             bundle = self.prepared_bundle(action)
-            provider = self.cm("GET", "/builds/" + record["build_id"])["data"]
-            if (provider.get("commit") or {}).get("hash") != record["sha"]:
-                raise ProviderError("Deferred Codemagic source differs")
-            matches = [
-                a for a in provider["artifacts"] if a["name"] == record["artifact_name"]
-            ]
-            if len(matches) != 1:
-                raise ProviderError(
-                    "Retained signed AAB is missing or ambiguous; do not rebuild spent identity"
-                )
             with tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / "original.aab"
-                self.download(matches[0]["url"], path)
-                verify_bundle(path, record["digest"])
+                try:
+                    self.download_retry_bundle(record, path)
+                except (ProviderError, KeyError, OSError, ValueError):
+                    if record.get("play_upload_skipped") is True:
+                        raise BeforeStoreMutationError(
+                            "Direct build AAB is unavailable or unverified; "
+                            "Google Play was not contacted"
+                        ) from None
+                    raise
                 from release_train.release_notes import notes_for
 
                 notes = notes_for(bundle, "google_play")
@@ -1795,10 +1969,31 @@ class Runtime:
                 self.play.upload(
                     path, record["number"], record["digest"], notes=notes,
                 )
-            state.setdefault("resolved_android_uploads", []).append(record["number"])
-            state.pop("deferred_android", None)
+            resolve_android_upload(state, record["number"])
             return {}
         raise ProviderError("Unknown release operation")
+
+    def download_retry_bundle(self, record, path):
+        provider = self.cm("GET", "/builds/" + record["build_id"])["data"]
+        if (provider.get("commit") or {}).get("hash") != record["sha"]:
+            raise ProviderError("Deferred Codemagic source differs")
+        matches = [
+            a for a in provider["artifacts"] if a["name"] == record["artifact_name"]
+        ]
+        if len(matches) != 1:
+            raise ProviderError(
+                "Retained signed AAB is missing or ambiguous; do not rebuild spent identity"
+            )
+        artifact = matches[0]
+        if artifact.get("short_lived_download_url"):
+            self.download(artifact["short_lived_download_url"], path, authenticated=False)
+        elif artifact.get("url"):
+            self.download(artifact["url"], path)
+        else:
+            raise ProviderError(
+                "Retained signed AAB has no downloadable artifact URL"
+            )
+        verify_bundle(path, record["digest"])
 
     def claim(self, build, channel):
         self.ledger.create_json(
@@ -1814,17 +2009,10 @@ class Runtime:
             "Claim " + build["version"] + " " + channel,
         )
 
-    def download(self, url, path):
-        parsed = urllib.parse.urlsplit(url)
-        if (
-            parsed.scheme != "https"
-            or parsed.hostname not in {"api.codemagic.io", "codemagic.io"}
-            or not parsed.path.startswith("/artifacts/")
-        ):
-            raise ProviderError("Unexpected authenticated artifact origin")
-        req = urllib.request.Request(
-            url, headers={"x-auth-token": self.env["CODEMAGIC_API_TOKEN"]}
-        )
+    def download(self, url, path, *, authenticated=True):
+        validate_artifact_url(url, authenticated=authenticated)
+        headers = {"x-auth-token": self.env["CODEMAGIC_API_TOKEN"]} if authenticated else {}
+        req = urllib.request.Request(url, headers=headers)
         try:
             with (
                 urllib.request.build_opener(ArtifactRedirect).open(
@@ -1895,6 +2083,11 @@ def main(env=os.environ):
         "macos": env.get("RELEASE_TRAIN_MACOS") or "off",
         "android": env.get("RELEASE_TRAIN_ANDROID") or "off",
     }
+    store_review_mode = (env.get("RELEASE_STORE_REVIEW_MODE") or "advisory").strip()
+    if store_review_mode not in STORE_REVIEW_MODES:
+        raise ProviderError(
+            "Invalid RELEASE_STORE_REVIEW_MODE (expected advisory or strict)"
+        )
     runtime = Runtime(env)
     if env.get("RELEASE_DIAGNOSE_ANDROID_UPLOAD"):
         if env.get("GITHUB_EVENT_NAME") != "workflow_dispatch" or any(
@@ -1992,21 +2185,18 @@ def main(env=os.environ):
                         name: value for name, value in record.items() if name != "release_notes"
                     }
                 elif record["number"] in uploaded:
-                    if record["number"] not in state.setdefault(
-                        "resolved_android_uploads", []
-                    ):
-                        state["resolved_android_uploads"].append(record["number"])
-                    if (
-                        state.get("deferred_android", {}).get("number")
-                        == record["number"]
-                    ):
-                        state.pop("deferred_android")
+                    resolve_android_upload(state, record["number"])
                 elif record.get("status") == "failed" and "android-upload:" + str(
                     record["number"]
                 ) not in state.get("acknowledged", []):
-                    state.setdefault("holds", {})["android"] = "android-upload:" + str(
-                        record["number"]
-                    )
+                    existing_hold = state.get("holds", {}).get("android")
+                    if existing_hold is None or (
+                        isinstance(existing_hold, str)
+                        and existing_hold.startswith("android-upload:")
+                    ):
+                        state.setdefault("holds", {})["android"] = "android-upload:" + str(
+                            record["number"]
+                        )
     plan = plan_tick(snapshot, state, levels)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")
@@ -2015,6 +2205,7 @@ def main(env=os.environ):
     confirmations = screen_store_review(
         plan, snapshot, store_review_approval, dry=dry,
         confirmed=state.get("store_review_confirmations", {}),
+        mode=store_review_mode,
     )
     rejection_notes = []
     if not dry:

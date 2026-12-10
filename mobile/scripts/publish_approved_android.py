@@ -9,7 +9,6 @@ import re
 import sys
 import tempfile
 import time
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -18,7 +17,7 @@ from release_train.android_distribution import (
     APK_NAMES, APPROVAL_GATES, manifest_digest, receipt_matches, trusted_arm64,
     validate_downloads)
 from release_train.ledger import GhLedgerStore, LedgerError
-from release_train.providers import ArtifactRedirect, ProviderError, request_json
+from release_train.providers import ArtifactRedirect, ProviderError, request_json, validate_artifact_url
 
 PROOF = Path("build/distribution/github.json")
 SIGNED_PROOF = Path("build/distribution/zapstore-succeeded")
@@ -46,11 +45,8 @@ def load_manifest(env, ledger):
 
 
 def artifact_url(artifact):
-    url = artifact.get("short_lived_download_url", "")
-    parsed = urllib.parse.urlsplit(url)
-    if (parsed.scheme != "https" or parsed.hostname != "api.codemagic.io"
-            or parsed.username or parsed.password or parsed.port not in {None, 443}):
-        raise ProviderError("Unexpected original APK download origin")
+    url = artifact.get("short_lived_download_url")
+    validate_artifact_url(url)
     return url
 
 
@@ -250,9 +246,22 @@ def main():
         raise ProviderError("Unknown Android distribution command")
 
 
+def safe_error_summary(error):
+    """Strip any URLs or query strings so signed links or tokens never leak to logs."""
+    if isinstance(error, ProviderError):
+        detail = re.sub(r"https?://\S+", "<redacted-url>", str(error)).strip()
+        if detail:
+            return f"Approved Android distribution stopped: {detail}"
+    if isinstance(error, LedgerError):
+        return "Approved Android distribution stopped: private provenance ledger read/write failed"
+    return (
+        f"Approved Android distribution stopped ({type(error).__name__}); "
+        "inspect the retained identity before retrying"
+    )
+
+
 if __name__ == "__main__":
     try:
         main()
-    except (ProviderError, LedgerError, OSError, ValueError, KeyError):
-        # Raw provider errors may contain signed URLs or credential-bearing details.
-        sys.exit("Approved Android distribution stopped; inspect the retained identity before retrying")
+    except (ProviderError, LedgerError, OSError, ValueError, KeyError) as error:
+        sys.exit(safe_error_summary(error))
