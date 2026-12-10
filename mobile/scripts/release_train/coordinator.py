@@ -254,44 +254,46 @@ def consecutive_build_failures(state, platform):
     failed_states = {"failed", "canceled", "timeout", "skipped"}
     attempts = state.get("attempts", {}).get(platform, {})
     build_ops = [
-        o
-        for o in state.get("operations", {}).values()
-        if o.get("action", {}).get("kind") == "build"
-        and o.get("action", {}).get("platform") == platform
+        (key, operation)
+        for key, operation in state.get("operations", {}).items()
+        if operation["action"]["kind"] == "build"
+        and operation["action"].get("platform") == platform
     ]
     build_ops.sort(
-        key=lambda o: (
-            o.get("started_at", 0),
-            o.get("action", {}).get("attempt", 0),
+        key=lambda entry: (
+            entry[1].get("started_at", 0),
+            entry[1]["action"].get("attempt", 0),
         ),
         reverse=True,
     )
-    seen_shas = set()
     streak = []
-    for op in build_ops:
-        sha = op["action"].get("sha")
+    for key, operation in build_ops:
+        action = operation["action"]
+        sha = action.get("sha")
         if not sha:
             continue
-        record = attempts.get(sha, {})
-        status = record.get("status")
-        if status in {"active", "starting"} or status is None:
-            continue
+        status = operation.get("build_status")
+        build_id = operation.get("build_id")
+        if status is None:
+            # Older journals recorded status only for the latest attempt of a SHA.
+            record = attempts.get(sha, {})
+            attempt = action.get("attempt")
+            if attempt == record.get("count") or (
+                build_id and build_id == record.get("build_id")
+            ):
+                status = record.get("status")
+                build_id = build_id or record.get("build_id")
+            elif (
+                build_id and attempt is not None and attempt < record.get("count", 0)
+                and record.get("status") in failed_states
+            ):
+                # A later failed retry implies this earlier build did not succeed.
+                status = "failed"
         if status == "finished":
             break
         if status in failed_states:
-            is_latest_for_sha = sha not in seen_shas
-            seen_shas.add(sha)
             streak.append(
-                {
-                    "sha": sha,
-                    "status": status,
-                    "build_id": (
-                        (record.get("build_id") or op.get("build_id"))
-                        if is_latest_for_sha
-                        else (op.get("build_id") or record.get("build_id"))
-                    ),
-                    "started_at": op.get("started_at", 0),
-                }
+                {"key": key, "sha": sha, "status": status, "build_id": build_id}
             )
     return streak
 

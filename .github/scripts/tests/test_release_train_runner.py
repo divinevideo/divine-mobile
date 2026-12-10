@@ -92,6 +92,33 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(state["attempts"]["ios"]["a" * 40]["status"], "finished")
 
 
+    def test_two_failed_attempts_of_same_source_count_as_two_builds(self):
+        sha = "a" * 40
+        state = {"operations": {
+            f"build:ios:{sha}:{attempt}": {
+                "status": "done",
+                "action": {"kind": "build", "platform": "ios", "sha": sha, "attempt": attempt},
+                "started_at": attempt * 3600,
+            }
+            for attempt in (1, 2)
+        }}
+        builds = [
+            {"platform": "ios", "sha": sha, "attempt": attempt,
+             "status": status, "id": f"cm-{attempt}"}
+            for attempt, status in enumerate(("timeout", "failed"), start=1)
+        ]
+        reconcile_operations(state, {"cm": builds})
+        failures = runner.consecutive_build_failures(state, "ios")
+        self.assertEqual(
+            [(failure["build_id"], failure["status"]) for failure in failures],
+            [("cm-2", "failed"), ("cm-1", "timeout")],
+        )
+
+        builds[1]["status"] = "finished"
+        reconcile_operations(state, {"cm": builds})
+        self.assertEqual(runner.consecutive_build_failures(state, "ios"), [])
+
+
 class RuntimeBoundaryTest(unittest.TestCase):
     def test_missing_tag_token_fails_closed(self):
         from release_train.runner import Runtime
@@ -1390,7 +1417,7 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
             {
                 "ios-version:v-rej-1:1.0.38",
                 "android-play-rejection:production:876",
-                "ios-build-streak:" + "b" * 40,
+                "build-streak:build:ios:" + "b" * 40 + ":1",
                 "hold:android-upload:950",
             },
         )

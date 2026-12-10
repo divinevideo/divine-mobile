@@ -140,6 +140,7 @@ def reconcile_operations(state, snapshot):
                 status = build["status"]
                 operation["status"] = "done"
                 operation["build_id"] = build["id"]
+                operation["build_status"] = status
                 state.setdefault("attempts", {}).setdefault(platform, {})[
                     action["sha"]
                 ] = {
@@ -1627,8 +1628,8 @@ class Runtime:
                     continue
                 failures = consecutive_build_failures(state, platform)
                 if len(failures) >= 2:
-                    oldest_sha = failures[-1]["sha"]
-                    key = f"{platform}-build-streak:{oldest_sha}"
+                    first_failed_build = failures[-1]["key"]
+                    key = f"build-streak:{first_failed_build}"
                     title, body = build_failure_streak_issue(
                         platform, failures, f"<!-- release-train:{key} -->"
                     )
