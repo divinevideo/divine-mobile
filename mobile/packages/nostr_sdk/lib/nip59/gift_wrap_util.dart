@@ -193,7 +193,7 @@ class GiftWrapUtil {
   }
 
   /// Strictly opens a NIP-59 gift wrap into its seal and rumor JSON, or returns
-  /// `null` when any layer fails.
+  /// `null` when any layer fails. It does not log wrap or sender metadata.
   ///
   /// Unlike [getRumorEvent], which attributes a rumor whose `pubkey` differs
   /// from the seal's to the seal signer, this rejects it: the rumor's `pubkey`
@@ -214,10 +214,7 @@ class GiftWrapUtil {
     int maxPlaintextSize = maxNip17ReceivePlaintextBytes,
   }) async {
     final verify = verifyPart ?? (event) async => verifyGiftWrapPart(event);
-    if (!await verify(wrap)) {
-      log('GiftWrap outer event invalid or unsigned, id: ${wrap.id}');
-      return null;
-    }
+    if (!await verify(wrap)) return null;
 
     final sealText = await _tryNip44Decrypt(nostr, wrap.pubkey, wrap.content);
     if (sealText == null || !_plaintextFits(sealText, maxPlaintextSize)) {
@@ -228,14 +225,10 @@ class GiftWrapUtil {
     try {
       seal = Event.fromJson(jsonDecode(sealText) as Map<String, dynamic>);
     } on Object {
-      log('GiftWrap seal is malformed, id: ${wrap.id}');
+      // Keep ephemeral wrap metadata out of logs.
       return null;
     }
     if (seal.kind != EventKind.sealEventKind || !await verify(seal)) {
-      log(
-        'GiftWrap seal invalid, id: ${wrap.id}, '
-        'from: ${pubkeyForLogs(wrap.pubkey)}',
-      );
       return null;
     }
 
@@ -248,17 +241,11 @@ class GiftWrapUtil {
     try {
       rumorJson = jsonDecode(rumorText) as Map<String, dynamic>;
     } on Object {
-      log('GiftWrap rumor is malformed, id: ${wrap.id}');
+      // Keep ephemeral rumor metadata out of logs.
       return null;
     }
     final claimedPubkey = rumorJson['pubkey'];
-    if (claimedPubkey is! String || claimedPubkey != seal.pubkey) {
-      log(
-        'GiftWrap rumor author does not match the seal signer, '
-        'id: ${wrap.id}, seal=${pubkeyForLogs(seal.pubkey)}',
-      );
-      return null;
-    }
+    if (claimedPubkey is! String || claimedPubkey != seal.pubkey) return null;
 
     return (seal: seal, rumorJson: rumorJson);
   }
@@ -272,11 +259,8 @@ class GiftWrapUtil {
   ) async {
     try {
       return await nostr.nostrSigner.nip44Decrypt(pubkey, ciphertext);
-    } on Object catch (e) {
-      log(
-        'GiftWrap layer could not be decrypted (${e.runtimeType}), '
-        'from: ${pubkeyForLogs(pubkey)}',
-      );
+    } on Object {
+      // Untrusted ciphertext or sender keys can make the signer throw.
       return null;
     }
   }

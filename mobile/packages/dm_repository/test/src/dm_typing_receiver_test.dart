@@ -626,11 +626,23 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           return expectRejected((now) => _wrap(createdAt: now + 120));
         });
 
-        test('a signal from someone other than the peer', () {
-          return expectRejected(
-            (now) => _wrap(createdAt: now - 5, sealSecret: _carolSecret),
-          );
-        });
+        test(
+          'drops another sender’s signal without logging its metadata',
+          () async {
+            await LogCaptureService().clearAllLogs();
+            final otherWrap = await _wrap(
+              createdAt: _now() - 5,
+              sealSecret: _carolSecret,
+            );
+            await expectRejected((_) async => otherWrap);
+
+            final messages = LogCaptureService().getRecentLogs().map(
+              (entry) => entry.message,
+            );
+            expect(messages, isNot(contains(contains(otherWrap.id))));
+            expect(messages, isNot(contains(contains(_carol))));
+          },
+        );
 
         test('a wrap whose signature does not verify, without opening it', () {
           return expectRejected((now) async {
@@ -754,7 +766,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
         });
 
         test('a refused REQ is logged, not passed to the chat', () async {
-          unawaited(LogCaptureService().clearAllLogs());
+          await LogCaptureService().clearAllLogs();
           final errors = <Object>[];
           final received = <int>[];
           final subscription = repository()
@@ -763,14 +775,15 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           addTearDown(subscription.cancel);
           await waitFor(() => typingReqs.isNotEmpty);
 
-          typingReqs.single.controller.addError(
-            const RelaySubscriptionRefusedException('auth-required'),
-          );
+          await deliverAccepted(received, _now() - 10);
+          await (typingReqs.single.controller..addError(
+                const RelaySubscriptionRefusedException('auth-required'),
+              ))
+              .close();
           await pumpEventQueue();
-          await deliverAccepted(received, _now() - 5);
 
           expect(errors, isEmpty);
-          expect(received, hasLength(1));
+          expect(typingReqs, hasLength(1));
           // The REQ is the account's, shared by its chats: the line names
           // the account and not the chat that heard the refusal.
           final warnings = LogCaptureService()
@@ -780,6 +793,15 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           expect(warnings, hasLength(1));
           expect(warnings.single, contains(_owner));
           expect(warnings.single, isNot(contains(_peer)));
+          expect(warnings.single, isNot(contains('auth-required')));
+
+          // Loss and restoration of eligibility can open a fresh REQ.
+          audience.add(_audience(hidden: {_peer}));
+          await pumpEventQueue();
+          audience.add(_audience(followed: {_peer}));
+          await waitFor(() => typingReqs.length == 2);
+          await deliverAccepted(received, _now() - 1);
+          expect(received, hasLength(2));
         });
 
         test('one chat closing leaves another chat open', () async {

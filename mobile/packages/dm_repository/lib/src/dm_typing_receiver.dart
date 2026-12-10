@@ -184,7 +184,7 @@ class DmTypingReceiver {
         .handleError((Object error) {
           Log.warning(
             'Typing signal read for account '
-            '${pubkeyForLogs(window.ownerHex)} failed: $error',
+            '${pubkeyForLogs(window.ownerHex)} failed (${error.runtimeType})',
             category: LogCategory.system,
           );
         });
@@ -201,13 +201,7 @@ class DmTypingReceiver {
       wrap,
       verifyPart: await _verifyPart(),
     );
-    if (opened == null) {
-      Log.debug(
-        'Dropped typing wrap ${wrap.id}: it could not be opened',
-        category: LogCategory.system,
-      );
-      return null;
-    }
+    if (opened == null) return null;
     final rejection = rejectTypingRumor(
       rumorJson: opened.rumorJson,
       ownerPubkey: window.ownerHex,
@@ -215,14 +209,7 @@ class DmTypingReceiver {
       nowSeconds: _nowSeconds(),
       lastAcceptedAtSeconds: lastAccepted,
     );
-    if (rejection != null) {
-      Log.debug(
-        'Dropped typing wrap ${wrap.id} sealed by '
-        '${pubkeyForLogs(opened.seal.pubkey)}: ${rejection.name}',
-        category: LogCategory.system,
-      );
-      return null;
-    }
+    if (rejection != null) return null;
     return opened.rumorJson['created_at'] as int;
   }
 
