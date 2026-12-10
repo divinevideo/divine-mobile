@@ -10779,11 +10779,43 @@ void main() {
         createdAt: 1704067200,
       );
 
-      void stubRead(QueryEnd endedBy) {
+      void stubRead(
+        QueryEnd endedBy, {
+        int answered = 1,
+        int unsent = 0,
+      }) {
         when(() => mockNostrClient.readEvents(any())).thenAnswer(
-          (_) async => QueryResult(events: [found], endedBy: endedBy),
+          (_) async => QueryResult(
+            events: [found],
+            endedBy: endedBy,
+            answeredNetworkRelayCount: answered,
+            unsentNetworkRelayCount: unsent,
+          ),
         );
       }
+
+      test('is not complete when a relay could not take the request', () async {
+        stubRead(QueryEnd.complete, unsent: 1);
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        expect(result.videos.map((video) => video.vineId), ['dtag1']);
+        expect(result.complete, isFalse);
+      });
+
+      test('is not complete when only the cache answered', () async {
+        stubRead(QueryEnd.complete, answered: 0);
+
+        final result = await repository.resolveVideosByAddressableIds([
+          asked,
+          missing,
+        ]);
+
+        expect(result.complete, isFalse);
+      });
 
       test('is complete when every relay answered in full', () async {
         stubRead(QueryEnd.complete);
@@ -10802,6 +10834,7 @@ void main() {
           (_) async => QueryResult(
             events: [found],
             endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
             hasCapEvidence: true,
           ),
         );
