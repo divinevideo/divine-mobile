@@ -92,7 +92,10 @@ class DmTypingReceiver {
   ///
   /// The REQ is open only while the chat is eligible and the stream is
   /// listened to; cancelling the subscription closes it. Policy answers are
-  /// sampled each time the conversation or the audience changes.
+  /// sampled when the conversation, the audience or the session changes.
+  ///
+  /// A read every relay refuses is not opened again until the chat or its
+  /// eligibility changes; reconnects and AUTH replays are the relay pool's.
   Stream<int> watch({required String peerPubkey}) {
     final peer = peerPubkey.toLowerCase();
     return Rx.defer(
@@ -159,6 +162,7 @@ class DmTypingReceiver {
           ),
         )
         .where((event) => event.kind == EventKind.ephemeralGiftWrap)
+        // One open in flight; wraps arriving meanwhile drop, as signals repeat.
         .exhaustMap((wrap) {
           final now = _nowSeconds();
           // A wrap already opened, or one over the budget, is not opened.
