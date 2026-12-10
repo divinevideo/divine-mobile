@@ -423,6 +423,36 @@ void main() {
         },
       );
 
+      test(
+        'an unverified show choice does not take effect once the viewer '
+        'verifies their age',
+        () async {
+          await ageService.initialize();
+          await service.initialize();
+
+          await service.setPreference(
+            ContentLabel.nudity,
+            ContentFilterPreference.show,
+          );
+          await ageService.setAdultContentVerified(true);
+
+          expect(ageService.isAdultContentVerified, isTrue);
+          expect(
+            service.getPreference(ContentLabel.nudity),
+            equals(ContentFilterPreference.hide),
+          );
+          final reloaded = ContentFilterService(
+            ageVerificationService: ageService,
+          );
+          addTearDown(reloaded.dispose);
+          await reloaded.initialize();
+          expect(
+            reloaded.getPreference(ContentLabel.nudity),
+            equals(ContentFilterPreference.hide),
+          );
+        },
+      );
+
       test('can set adult category to show when age verified', () async {
         await ageService.initialize();
         await ageService.setAdultContentVerified(true);
