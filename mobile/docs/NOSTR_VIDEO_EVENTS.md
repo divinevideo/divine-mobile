@@ -930,13 +930,20 @@ clients ignore them. Mobile (`ProfilePinsRepository`) therefore:
 The profile grid (`ProfileFeedCubit`) leads with the pinned videos in stored
 order — resolving a pin outside the loaded feed window by coordinate — and
 follows with the rest of the feed in its usual order. The fullscreen feed
-launched from the grid derives the same sequence.
+launched from the grid derives the same sequence. Funnelcake's
+`GET /api/users/{pubkey}/pinned-videos` shows the pinned videos before the
+relays answer, and its pin list stands in only until the cache or the relays
+provide one (#11941).
 
 ### Recovering unavailable pins (#9443)
 
-When the signed-in creator's profile contains pinned coordinates that do not
-resolve to visible videos, the Videos tab shows **Review unavailable pins**
-above the grid. The owner-only, URL-addressable **Unavailable pinned videos**
+When the signed-in creator's profile contains pinned coordinates confirmed to
+show no visible video — every relay answered a read pin list without it, or
+this device knows it was deleted — the Videos tab shows **Review unavailable
+pins** above the grid. A pin missing only from a partial answer is not
+reported: the check stays incomplete, and a relay connecting, the network or
+the app coming back, pull-to-refresh or the page's **Retry** checks it again
+(#11941). The owner-only, URL-addressable **Unavailable pinned videos**
 page lists each coordinate as **Unavailable** and offers **Remove pin**. It
 removes only the selected coordinate through the same authoritative
 read-modify-write path as normal unpinning, including every duplicate while
