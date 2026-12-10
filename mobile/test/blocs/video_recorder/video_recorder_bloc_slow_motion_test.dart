@@ -311,6 +311,40 @@ void main() {
           expect(bloc.state.supportsSlowMotion, isFalse);
         },
       );
+
+      test('shows normal speed again when the camera refuses a rate', () async {
+        when(
+          () => camera.setSlowMotionFrameRate(any()),
+        ).thenAnswer((_) async => false);
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+
+        bloc.add(const VideoRecorderSlowMotionFrameRateSelected(120));
+        await pumpEventQueue();
+
+        verify(() => camera.setSlowMotionFrameRate(120)).called(1);
+        expect(bloc.state.slowMotionFrameRates, contains(120));
+        expect(bloc.state.slowMotionFrameRate, isNull);
+        expect(bloc.state.chosenSlowMotionFrameRate, isNull);
+      });
+
+      test('keeps the rate in effect when a change is refused', () async {
+        final bloc = buildBloc();
+        addTearDown(bloc.close);
+        bloc.add(const VideoRecorderSlowMotionFrameRateSelected(60));
+        await pumpEventQueue();
+        expect(bloc.state.chosenSlowMotionFrameRate, equals(60));
+        when(
+          () => camera.setSlowMotionFrameRate(any()),
+        ).thenAnswer((_) async => false);
+
+        bloc.add(const VideoRecorderSlowMotionFrameRateSelected(120));
+        await pumpEventQueue();
+
+        verify(() => camera.setSlowMotionFrameRate(120)).called(1);
+        expect(bloc.state.slowMotionFrameRate, equals(60));
+        expect(bloc.state.chosenSlowMotionFrameRate, equals(60));
+      });
     });
 
     group(VideoRecorderCameraSettingsReset, () {

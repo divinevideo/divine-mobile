@@ -2886,7 +2886,22 @@ class VideoRecorderBloc
         if (wanted != null && (_dualCamera?.isDualCameraEnabled ?? false)) {
           return;
         }
-        if (!await _setSlowMotionFrameRate(emit, wanted)) return;
+        if (!await _setSlowMotionFrameRate(emit, wanted)) {
+          // The settings page shows the choice: put it back to what the
+          // camera records, unless the creator chose again meanwhile.
+          if (wanted != null &&
+              !emit.isDone &&
+              state.chosenSlowMotionFrameRate == wanted) {
+            final actual = slowMotion.slowMotionFrameRate;
+            emit(
+              state.copyWith(
+                chosenSlowMotionFrameRate: actual,
+                clearChosenSlowMotionFrameRate: actual == null,
+              ),
+            );
+          }
+          return;
+        }
         // Stabilization was refused while slow motion ran.
         if (wanted == null) await _applyStabilizationForRecorderMode();
       }
