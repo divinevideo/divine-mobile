@@ -1373,9 +1373,68 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         self.assertEqual(
             set(state["rejection_issues"].keys()),
             {
-                "ios-version:v-rej-1",
+                "ios-version:v-rej-1:1.0.38",
                 "android-play-rejection:production:876",
                 "ios-build-streak:" + "b" * 40,
                 "hold:android-upload:950",
             },
         )
+
+    def test_execute_plan_runs_skip_play_upload_build_under_upload_hold(self):
+        snap = {
+            "now": 1_800_000_000,
+            "candidate": "a" * 40,
+            "ci_passed": True,
+            "changes": {"ios": False, "macos": False, "android": True},
+            "cm": [],
+            "ios": {"builds": [], "versions": []},
+            "macos": {"builds": [], "versions": []},
+            "android": {"lifecycle_complete": True, "play_rejected": [], "tracks": {}},
+            "distribution": {"downloads": []},
+        }
+        state = {"holds": {"android": "android-upload:950"}}
+        plan = runner.plan_tick(snap, state, {"ios": "off", "macos": "off", "android": "production"})
+        self.assertEqual(len(plan["actions"]), 1)
+        self.assertTrue(plan["actions"][0]["skip_play_upload"])
+
+        executed = []
+
+        class FakeStore:
+            def save(self, _state):
+                pass
+
+        class FakeProvider:
+            def execute(self, action, _state, _snapshot):
+                executed.append(action)
+                return {"build_id": "cm-direct-1"}
+
+        runner.execute_plan(plan, state, snap, FakeStore(), FakeProvider())
+        self.assertEqual(len(executed), 1)
+        self.assertTrue(executed[0]["skip_play_upload"])
+        self.assertEqual(state["holds"]["android"], "android-upload:950")
+
+    def test_reused_editable_app_store_version_id_files_new_issue_for_new_version(self):
+        gh = _IssueGitHub()
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.gh = gh
+        runtime.deploy = lambda env, build, status, state, stage=None: None
+        state = {"rejection_issues": {"ios-version:v-rej-1:1.0.37": 42}}
+        snap = {
+            "ios": {
+                "builds": [],
+                "versions": [
+                    {
+                        "id": "v-rej-1",
+                        "version": "1.0.38",
+                        "state": "REJECTED",
+                        "build_id": "b-38",
+                    }
+                ],
+            },
+            "macos": {"builds": [], "versions": []},
+            "android": {"play_rejected": []},
+        }
+        runtime.audit_observations(snap, state)
+        self.assertEqual(len(gh.created), 1)
+        self.assertIn("1.0.38", gh.created[0]["title"])
+        self.assertIn("ios-version:v-rej-1:1.0.38", state["rejection_issues"])

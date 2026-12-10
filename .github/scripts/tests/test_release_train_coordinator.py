@@ -754,3 +754,47 @@ class VisibilityAndBuildFailureStreakTest(unittest.TestCase):
         cadence_state = {"last_build_started": {"ios": NOW - 3600}}
         plan_cadence = plan_tick(s3, cadence_state, {"ios": "build", "android": "off"})
         self.assertTrue(any("cadence wait" in r for r in plan_cadence["reasons"]), plan_cadence["reasons"])
+
+    def test_non_upload_android_hold_stops_builds_even_when_play_is_rejected(self):
+        s = snapshot()
+        s["android"] = {
+            "lifecycle_complete": True,
+            "play_rejected": [{"track": "production", "builds": [{"number": 900}]}],
+            "tracks": {},
+        }
+        state = {"holds": {"android": "play-production:android:900"}}
+        plan = plan_tick(s, state, {"ios": "off", "macos": "off", "android": "production"})
+        self.assertEqual(plan["actions"], [])
+        self.assertTrue(any("acknowledge play-production:android:900" in e for e in plan["errors"]), plan["errors"])
+
+    def test_consecutive_build_failures_counts_exhausted_same_commit_retries(self):
+        from release_train.coordinator import consecutive_build_failures
+
+        s = snapshot()
+        same_sha = "e" * 40
+        exhausted = {
+            "attempts": {
+                "ios": {
+                    same_sha: {"count": 2, "status": "failed", "build_id": "cm-retry-2"},
+                }
+            },
+            "operations": {
+                f"build:ios:{same_sha}:1": {
+                    "action": {"kind": "build", "platform": "ios", "sha": same_sha, "attempt": 1},
+                    "started_at": NOW - 2000,
+                    "build_id": "cm-retry-1",
+                },
+                f"build:ios:{same_sha}:2": {
+                    "action": {"kind": "build", "platform": "ios", "sha": same_sha, "attempt": 2},
+                    "started_at": NOW - 1000,
+                    "build_id": "cm-retry-2",
+                },
+            },
+        }
+        streak = consecutive_build_failures(exhausted, "ios")
+        self.assertEqual([item["build_id"] for item in streak], ["cm-retry-2", "cm-retry-1"])
+        plan = plan_tick(s, exhausted, {"ios": "app-store", "android": "off"})
+        self.assertTrue(
+            any("2 consecutive scheduled builds failed" in e and "cm-retry-2" in e for e in plan["errors"]),
+            plan["errors"],
+        )

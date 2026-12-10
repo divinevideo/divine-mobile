@@ -486,7 +486,7 @@ class Apple:
             # without exposing resource IDs or free-form provider prose.
             operation = (
                 "beta localization" if "/betaBuildLocalizations" in path else
-                "beta build detail" if "/buildBetaDetails" in path else
+                "beta build detail" if "/buildBetaDetail" in path else
                 "beta review submission" if "/betaAppReviewSubmissions" in path else
                 "beta group attachment" if "/relationships/builds" in path else
                 "beta group lookup" if "/betaGroups" in path else

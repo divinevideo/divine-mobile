@@ -259,14 +259,19 @@ def consecutive_build_failures(state, platform):
         if o.get("action", {}).get("kind") == "build"
         and o.get("action", {}).get("platform") == platform
     ]
-    build_ops.sort(key=lambda o: o.get("started_at", 0), reverse=True)
+    build_ops.sort(
+        key=lambda o: (
+            o.get("started_at", 0),
+            o.get("action", {}).get("attempt", 0),
+        ),
+        reverse=True,
+    )
     seen_shas = set()
     streak = []
     for op in build_ops:
         sha = op["action"].get("sha")
-        if not sha or sha in seen_shas:
+        if not sha:
             continue
-        seen_shas.add(sha)
         record = attempts.get(sha, {})
         status = record.get("status")
         if status in {"active", "starting"} or status is None:
@@ -274,11 +279,17 @@ def consecutive_build_failures(state, platform):
         if status == "finished":
             break
         if status in failed_states:
+            is_latest_for_sha = sha not in seen_shas
+            seen_shas.add(sha)
             streak.append(
                 {
                     "sha": sha,
                     "status": status,
-                    "build_id": record.get("build_id") or op.get("build_id"),
+                    "build_id": (
+                        (record.get("build_id") or op.get("build_id"))
+                        if is_latest_for_sha
+                        else (op.get("build_id") or record.get("build_id"))
+                    ),
                     "started_at": op.get("started_at", 0),
                 }
             )
@@ -389,19 +400,19 @@ def plan_tick(snapshot, state, levels):
             )
 
         play_hold = state.get("holds", {}).get(platform)
+        play_upload_hold = (
+            platform == "android"
+            and level == "production"
+            and isinstance(play_hold, str)
+            and play_hold.startswith("android-upload:")
+        )
         play_rejected_only = (
             platform == "android"
             and level == "production"
             and bool(data.get("play_rejected"))
             and bool(data.get("lifecycle_complete"))
         )
-        play_upload_hold_only = (
-            platform == "android"
-            and level == "production"
-            and not data.get("error")
-            and isinstance(play_hold, str)
-            and play_hold.startswith("android-upload:")
-        )
+        play_upload_hold_only = play_upload_hold and not data.get("error")
         if data.get("error"):
             errors.append(f"{platform}: " + data["error"])
             if not play_rejected_only:
@@ -410,7 +421,7 @@ def plan_tick(snapshot, state, levels):
             errors.append(
                 f"{platform}: acknowledge {play_hold} after resolving the provider failure"
             )
-            if not (play_rejected_only or play_upload_hold_only):
+            if not play_upload_hold:
                 continue
         if play_rejected_only or play_upload_hold_only:
             # Google Play is blocked, so never upload to or promote on Play.

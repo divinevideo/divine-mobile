@@ -283,11 +283,20 @@ def execute_plan(plan, state, snapshot, store, provider):
         old = state.get("operations", {}).get(key)
         if old and old["status"] not in {"deferred", "acknowledged"}:
             continue
-        # Each signing kind has its own hold; a Play hold blocks only Play.
+        # Each signing kind has its own hold; a Play upload hold blocks only Play
+        # operations, not a scheduled direct-distribution build with skip_play_upload.
         scope = action["kind"] if action["kind"] in SIGNING_KINDS else action["platform"]
         if scope in SIGNING_KINDS and old and abandoned(old):
             continue
-        if state.get("holds", {}).get(scope) is not None:
+        hold = state.get("holds", {}).get(scope)
+        bypass_upload_hold = (
+            action["kind"] == "build"
+            and action.get("platform") == "android"
+            and bool(action.get("skip_play_upload"))
+            and isinstance(hold, str)
+            and hold.startswith("android-upload:")
+        )
+        if hold is not None and not bypass_upload_hold:
             continue
         try:
             if hasattr(provider, "prepare_action"):
@@ -520,7 +529,7 @@ Close this issue once scheduled {name} builds succeed again.
 
 def queue_hold_issue(scope, hold_key, state, marker):
     operation = state.get("operations", {}).get(hold_key, {})
-    build_id = operation.get("build_id") or operation.get("result", {}).get("build_id")
+    build_id = operation.get("build_id") or (operation.get("result") or {}).get("build_id")
     build_line = (
         f"\n**Last Codemagic job:** https://codemagic.io/app/{CM_APP_ID}/build/{build_id}\n"
         if build_id
@@ -1537,7 +1546,7 @@ class Runtime:
                     and not acknowledged
                     and getattr(self, "gh", None) is not None
                 ):
-                    key = f"{platform}-version:{version['id']}"
+                    key = version_ack_key(version, platform)
                     title, body = store_version_rejection_issue(
                         platform, version, f"<!-- release-train:{key} -->"
                     )
@@ -1961,6 +1970,7 @@ class Runtime:
                 or not parsed.path.startswith("/artifacts/")
                 or parsed.username
                 or parsed.password
+                or parsed.port not in {None, 443}
             ):
                 raise ProviderError("Unexpected authenticated artifact origin")
             headers = {"x-auth-token": self.env["CODEMAGIC_API_TOKEN"]}
@@ -2166,9 +2176,14 @@ def main(env=os.environ):
                 elif record.get("status") == "failed" and "android-upload:" + str(
                     record["number"]
                 ) not in state.get("acknowledged", []):
-                    state.setdefault("holds", {})["android"] = "android-upload:" + str(
-                        record["number"]
-                    )
+                    existing_hold = state.get("holds", {}).get("android")
+                    if existing_hold is None or (
+                        isinstance(existing_hold, str)
+                        and existing_hold.startswith("android-upload:")
+                    ):
+                        state.setdefault("holds", {})["android"] = "android-upload:" + str(
+                            record["number"]
+                        )
     plan = plan_tick(snapshot, state, levels)
     store_review_approval = (
         env.get("RELEASE_APPROVE_STORE_REVIEW", "")

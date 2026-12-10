@@ -54,7 +54,8 @@ def _allowed_artifact_host(host):
 
 
 def artifact_url(artifact):
-    url = artifact.get("short_lived_download_url", "")
+    raw_url = artifact.get("short_lived_download_url")
+    url = raw_url if isinstance(raw_url, str) else ""
     parsed = urllib.parse.urlsplit(url)
     host = (parsed.hostname or "").lower()
     if (parsed.scheme != "https" or not _allowed_artifact_host(host)
