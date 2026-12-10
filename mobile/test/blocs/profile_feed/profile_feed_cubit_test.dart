@@ -40,6 +40,24 @@ class _MockContentBlocklistRepository extends Mock
 class _MockProfilePinsRepository extends Mock
     implements ProfilePinsRepository {}
 
+class _ExpiringPinnedVideo extends VideoEvent {
+  _ExpiringPinnedVideo(this._hasExpired)
+    : super(
+        id: 'expiring',
+        pubkey: _author,
+        createdAt: 2000,
+        content: '',
+        timestamp: DateTime.fromMillisecondsSinceEpoch(2000000),
+        videoUrl: 'https://example.com/expiring.mp4',
+        addressableDTag: 'expiring',
+      );
+
+  final bool Function() _hasExpired;
+
+  @override
+  bool get isExpired => _hasExpired();
+}
+
 /// In-memory [CacheDao] so the cubit's [CacheSync] reads/writes are isolated
 /// per test without touching disk.
 class _InMemoryCacheDao implements CacheDao {
@@ -2299,6 +2317,33 @@ void main() {
           expect(cubit.state.videos.map((v) => v.id), ['x-v2', 'a']);
         },
       );
+
+      test('a refresh drops a held pin once the video expires', () async {
+        var hasExpired = false;
+        final expiring = _ExpiringPinnedVideo(() => hasExpired);
+        final a = _video('a', createdAt: 3000, dTag: 'a');
+        final pins = [_coordinate('expiring')];
+        when(() => h.pins.readCached(_author)).thenAnswer((_) async => pins);
+        when(() => h.pins.fetch(_author)).thenAnswer((_) async => pins);
+        h.stubAuthorFeedSequence([
+          _result([a, expiring], hasMore: false),
+          _result([a], hasMore: false),
+          _result([a], hasMore: false),
+        ]);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['expiring', 'a']);
+
+        cubit.add(const ProfileFeedRefreshRequested());
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['expiring', 'a']);
+
+        hasExpired = true;
+        cubit.add(const ProfileFeedRefreshRequested());
+        await pumpEventQueue();
+        expect(cubit.state.videos.map((v) => v.id), ['a']);
+      });
 
       test('the pin check stays pending until the lookup answers', () async {
         final lookup = Completer<({List<VideoEvent> videos, bool complete})>();

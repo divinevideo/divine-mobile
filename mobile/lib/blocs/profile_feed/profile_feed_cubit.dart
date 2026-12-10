@@ -879,12 +879,17 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     }
   }
 
+  /// Nonexpired candidates for the pin check, with the window taking priority.
+  Map<String, VideoEvent> _loadedPinCandidates() => {
+    for (final entry in _resolvedPinnedVideos.entries)
+      if (!entry.value.isExpired) entry.key: entry.value,
+    for (final video in _unfilteredVideos)
+      if (!video.isExpired) ?video.divineAddress: video,
+  };
+
   /// The pins whose video is loaded and not known to be deleted.
   Set<String> _pinsShowingAVideo() {
-    final loaded = <String, VideoEvent>{
-      ..._resolvedPinnedVideos,
-      for (final video in _unfilteredVideos) ?video.divineAddress: video,
-    };
+    final loaded = _loadedPinCandidates();
     return {
       for (final coordinate in _pinnedCoordinates)
         if (loaded[coordinate] case final video?
@@ -980,12 +985,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   Future<void> _resolveMissingPinnedVideos(
     Emitter<ProfileFeedState> emit,
   ) async {
-    final loaded = {
-      for (final video in _unfilteredVideos) ?video.divineAddress,
-      ..._resolvedPinnedVideos.keys,
-    };
+    final loaded = _loadedPinCandidates();
     final missing = _pinnedCoordinates
-        .where((coordinate) => !loaded.contains(coordinate))
+        .where((coordinate) => !loaded.containsKey(coordinate))
         .toList();
 
     var complete = true;
@@ -1033,10 +1035,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     required bool complete,
   }) async {
     final checked = _pinnedCoordinates;
-    final loaded = <String, VideoEvent>{
-      ..._resolvedPinnedVideos,
-      for (final video in _unfilteredVideos) ?video.divineAddress: video,
-    };
+    final loaded = _loadedPinCandidates();
     final candidates = <String>[];
     final unavailable = <String>[];
     final unconfirmed = <String>[];
@@ -1303,11 +1302,6 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     );
   }
 
-  /// Blocked/muted-author filter on top of the content-preference filter, for
-  /// the REST author endpoint (anonymous, applies no per-viewer block). Relay
-  /// videos are already blocklist-filtered by [VideoEventService] at reception
-  /// (#4782). Does NOT remove tombstones — those are handled in the merge paths.
-  ///
   /// Every emit derives the displayed sequence through here, so the pinned
   /// videos lead it on every path (cold load, pagination, relay snapshot,
   /// enrichment, filter change) rather than only on the ones that remembered.
@@ -1326,13 +1320,19 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     );
   }
 
+  /// Rechecks expiry and viewer preferences for both the feed window and
+  /// held pins. REST author pages have no per-viewer block applied (#4782).
   List<VideoEvent> _filterVisible(List<VideoEvent> videos) {
     if (videos.isEmpty) return videos;
-    final blockFiltered = videos
-        .where((v) => !_blocklistRepository.shouldFilterFromFeeds(v.pubkey))
+    final candidates = videos
+        .where(
+          (video) =>
+              !video.isExpired &&
+              !_blocklistRepository.shouldFilterFromFeeds(video.pubkey),
+        )
         .toList();
     return _videoEventService.filterVideoList(
-      blockFiltered,
+      candidates,
       includeFeedShape: false,
     );
   }
