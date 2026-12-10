@@ -166,9 +166,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// list can end a pin check [ProfileFeedPinCheck.complete].
   bool _pinListRead = false;
 
-  /// Pinned videos fetched on their own because they sit outside the loaded
-  /// feed window (an old video pinned to the front). Keyed by coordinate; a
-  /// copy in [_unfilteredVideos] always wins over one held here.
+  /// Pinned videos held apart from the loaded feed window: looked up because
+  /// they sit outside it (an old video pinned to the front), sent by the API,
+  /// or copied from the window when a pin check starts so a later window
+  /// reset cannot lose them. Keyed by coordinate; a copy in
+  /// [_unfilteredVideos] always wins over one held here.
   final Map<String, VideoEvent> _resolvedPinnedVideos = {};
 
   /// True while a cold-load fetch is in flight (lifecycle bookkeeping; the
@@ -968,6 +970,14 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   Future<void> _resolveMissingPinnedVideos(
     Emitter<ProfileFeedState> emit,
   ) async {
+    // Hold the pins the window already shows: a refresh can reset the window
+    // while the lookup below runs, and the lookup does not ask about them.
+    for (final video in _unfilteredVideos) {
+      final coordinate = video.divineAddress;
+      if (coordinate != null && _pinnedCoordinates.contains(coordinate)) {
+        _holdResolvedPinnedVideo(coordinate, video);
+      }
+    }
     final loaded = {
       for (final video in _unfilteredVideos) ?video.divineAddress,
       ..._resolvedPinnedVideos.keys,
