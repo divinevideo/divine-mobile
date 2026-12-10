@@ -5262,14 +5262,17 @@ class VideosRepository {
 
       // A first page can come from the session's cache, read before the
       // viewer blocked someone or a video was deleted.
+      final visible = _withoutHiddenVideos(popular);
       _appendUniqueVideos(
         collected,
-        _withoutSeenVideos(_withoutHiddenVideos(popular)),
+        _withoutSeenVideos(visible),
         seenVideoKeys: seenVideoKeys,
       );
 
+      // Without a seen filter one page is enough, unless the block or
+      // deletion filter emptied it.
       if (collected.isNotEmpty ||
-          _seenVideoLookup == null ||
+          (_seenVideoLookup == null && visible.length == popular.length) ||
           pageCount >= maxSeenOnlyFeedPages ||
           nextUntil == null) {
         break;

@@ -19100,6 +19100,67 @@ void main() {
       );
 
       test(
+        'the popular fallback reads on when every video on its cached page is '
+        'by an author blocked since',
+        () async {
+          final blockedVideo = _createVideoStats(
+            id: 'blocked-video',
+            pubkey: 'blocked-pubkey',
+            dTag: 'blocked-dtag',
+            videoUrl: 'https://example.com/blocked.mp4',
+          );
+          final otherVideo = _createVideoStats(
+            id: 'other-video',
+            pubkey: 'other-pubkey',
+            dTag: 'other-dtag',
+            videoUrl: 'https://example.com/other.mp4',
+          );
+          when(
+            () => mockFunnelcakeClient.getRecommendations(
+              seed: any(named: 'seed'),
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              fallback: any(named: 'fallback'),
+              category: any(named: 'category'),
+              preferredLanguages: any(named: 'preferredLanguages'),
+              viewerCountry: any(named: 'viewerCountry'),
+            ),
+          ).thenThrow(const FunnelcakeException('recommendations failed'));
+          when(
+            () => mockFunnelcakeClient.getWatchingVideos(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer(
+            (invocation) async => invocation.namedArguments[#before] == null
+                ? [blockedVideo]
+                : [otherVideo],
+          );
+          final blocked = <String>{};
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            blockFilter: blocked.contains,
+          );
+
+          final first = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+          blocked.add('blocked-pubkey');
+          final again = await repo.getRecommendedVideos(
+            userPubkey: 'user-pubkey',
+            limit: 10,
+          );
+
+          expect(first.videos.map((v) => v.id), equals(['blocked-video']));
+          expect(again.videos.map((v) => v.id), equals(['other-video']));
+          expect(again.hasMore, isTrue);
+        },
+      );
+
+      test(
         'the popular fallback leaves out authors blocked since its cached page '
         'was read',
         () async {
