@@ -7,10 +7,13 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 String dmInboxSubscriptionId(String pubkey) =>
     scopedSubscriptionId('dm_inbox', pubkey);
 
-/// Subscription id for the typing-signal read of [ownerPubkey]'s open chat
-/// with [peerPubkey]: one per chat, so closing one chat never closes another.
-String dmTypingSubscriptionId(String ownerPubkey, String peerPubkey) =>
-    scopedSubscriptionId('dm_typing', '$ownerPubkey:$peerPubkey');
+/// Subscription id for the typing-signal read of [ownerPubkey]'s open chats.
+///
+/// Relays see subscription ids, so it must not name the peer: that would tell
+/// them which chat is open. Every open chat shares this one REQ, which closes
+/// when the last of them stops listening, and each filters by peer itself.
+String dmTypingSubscriptionId(String ownerPubkey) =>
+    scopedSubscriptionId('dm_typing', ownerPubkey);
 
 /// Subscription id for page [page] of the NIP-17 history drain of [pubkey].
 String dmHistoryDrainSubscriptionId(String pubkey, int page) =>

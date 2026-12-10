@@ -130,10 +130,7 @@ class DmTypingReceiver {
                 since: DmClock.now().nowSeconds - dmTypingMaxAge.inSeconds,
               ),
             ],
-            subscriptionId: dmTypingSubscriptionId(
-              window.ownerHex,
-              window.peer,
-            ),
+            subscriptionId: dmTypingSubscriptionId(window.ownerHex),
             tempRelays: relays,
           ),
         )

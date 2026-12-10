@@ -251,9 +251,16 @@ void main() {
             onStoredEventsEnd: any(named: 'onStoredEventsEnd'),
           ),
         ).thenAnswer((invocation) {
+          final id = invocation.namedArguments[#subscriptionId] as String?;
+          // Like NostrClient.subscribe: an id already open shares its stream,
+          // and the REQ closes once its last listener cancels.
+          final open = typingReqs.where(
+            (req) => req.subscriptionId == id && !req.cancelled,
+          );
+          if (open.isNotEmpty) return open.first.controller.stream;
           final req = _TypingReq(
             (invocation.positionalArguments.first as List<Filter>).single,
-            invocation.namedArguments[#subscriptionId] as String?,
+            id,
             invocation.namedArguments[#tempRelays] as List<String>?,
           );
           typingReqs.add(req);
@@ -355,7 +362,7 @@ void main() {
           expect(req.filter.kinds, equals([EventKind.ephemeralGiftWrap]));
           expect(req.filter.p, equals([_owner]));
           expect(req.filter.since, closeTo(_now() - 300, 5));
-          expect(req.subscriptionId, dmTypingSubscriptionId(_owner, _peer));
+          expect(req.subscriptionId, dmTypingSubscriptionId(_owner));
           expect(verifier.verified, equals(2));
         });
 
@@ -634,7 +641,7 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
           await deliverAccepted(received, _now() - 5);
           expect(
             typingReqs.single.subscriptionId,
-            dmTypingSubscriptionId(_owner, _peer),
+            dmTypingSubscriptionId(_owner),
           );
         });
       });
@@ -669,6 +676,50 @@ SELECT (SELECT COUNT(*) FROM direct_messages)
 
           expect(errors, isEmpty);
           expect(received, hasLength(1));
+        });
+
+        test('one chat closing leaves another chat open', () async {
+          audience.add(_audience(followed: {_peer, _carol}));
+          final repo = repository();
+          final fromPeer = <int>[];
+          final fromCarol = <int>[];
+          final peerWindow = repo
+              .watchTypingSignals(peerPubkey: _peer)
+              .listen(fromPeer.add);
+          addTearDown(peerWindow.cancel);
+          final carolWindow = repo
+              .watchTypingSignals(peerPubkey: _carol)
+              .listen(fromCarol.add);
+          addTearDown(carolWindow.cancel);
+          await waitFor(() => typingReqs.isNotEmpty);
+          await pumpEventQueue();
+
+          // Both chats read through one REQ, so its id names neither peer.
+          expect(typingReqs, hasLength(1));
+          final req = typingReqs.single;
+
+          final peerAt = _now() - 20;
+          req.controller.add(await _wrap(createdAt: peerAt));
+          await waitFor(() => fromPeer.contains(peerAt));
+          final carolAt = _now() - 10;
+          req.controller.add(
+            await _wrap(createdAt: carolAt, sealSecret: _carolSecret),
+          );
+          await waitFor(() => fromCarol.contains(carolAt));
+          expect(fromPeer, equals([peerAt]));
+          expect(fromCarol, equals([carolAt]));
+
+          await peerWindow.cancel();
+          expect(req.cancelled, isFalse);
+          final laterAt = _now() - 5;
+          req.controller.add(
+            await _wrap(createdAt: laterAt, sealSecret: _carolSecret),
+          );
+          await waitFor(() => fromCarol.contains(laterAt));
+          expect(fromPeer, equals([peerAt]));
+
+          await carolWindow.cancel();
+          expect(req.cancelled, isTrue);
         });
 
         test('closes the REQ when the chat stops listening', () async {

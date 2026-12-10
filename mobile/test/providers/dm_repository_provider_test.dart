@@ -571,7 +571,7 @@ void main() {
 
       expect(
         typingRequests,
-        equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
+        equals([dmTypingSubscriptionId(testPubkey)]),
       );
     });
 
@@ -618,7 +618,7 @@ void main() {
 
       expect(
         typingRequests,
-        equals([dmTypingSubscriptionId(testPubkey, _ordinaryPeerPubkey)]),
+        equals([dmTypingSubscriptionId(testPubkey)]),
       );
     });
 

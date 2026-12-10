@@ -28,7 +28,7 @@ void main() {
       final ids = <String>[
         dmInboxSubscriptionId(_pubkey),
         dmDeletionsSubscriptionId(dmInboxSubscriptionId(_pubkey)),
-        dmTypingSubscriptionId(_pubkey, _otherPubkey),
+        dmTypingSubscriptionId(_pubkey),
         for (var page = 0; page < 1000; page++) ...[
           dmHistoryDrainSubscriptionId(_pubkey, page),
           dmDeletionsSubscriptionId(
@@ -69,14 +69,16 @@ void main() {
       );
     });
 
-    test('a typing read gets an id per chat, apart from the inbox', () {
-      final chat = dmTypingSubscriptionId(_pubkey, _otherPubkey);
-      expect(chat, isNot(equals(dmTypingSubscriptionId(_pubkey, _pubkey))));
+    test('a typing read id is per account, apart from the inbox', () {
+      // The id takes no peer: relays see it and would learn the open chat.
       expect(
-        chat,
-        isNot(equals(dmTypingSubscriptionId(_otherPubkey, _pubkey))),
+        dmTypingSubscriptionId(_pubkey),
+        isNot(equals(dmTypingSubscriptionId(_otherPubkey))),
       );
-      expect(chat, isNot(equals(dmInboxSubscriptionId(_pubkey))));
+      expect(
+        dmTypingSubscriptionId(_pubkey),
+        isNot(equals(dmInboxSubscriptionId(_pubkey))),
+      );
     });
 
     test('ids stay distinct per account', () {
