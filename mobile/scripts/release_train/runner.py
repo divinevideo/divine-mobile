@@ -473,13 +473,21 @@ def store_version_rejection_issue(platform, version, marker):
     name = {"ios": "iOS", "macos": "macOS"}[platform]
     ver = version.get("version", "?")
     key = f"{platform}-version:{version['id']}"
-    title = f"fix({platform}): Apple rejected {name} App Store version {ver}"
+    status = version["state"]
+    title = f"fix({platform}): App Store submission blocked for {name} {ver}"
+    instructions = (
+        "Open **App Review → Resolve** for this version and reply using "
+        "[APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection). "
+        "Keep Apple's wording out of this public issue."
+        if status in {"REJECTED", "METADATA_REJECTED"}
+        else "Check the build and submission state for this version."
+    )
     body = f"""{marker}
-Apple App Review rejected Divine {ver} for {name} (`{version.get('state', 'REJECTED')}`).
+App Store Connect reports `{status}` for Divine {ver} on {name}.
 
-**Find the reason.** Open **App Review -> Resolve** for version {ver} in [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstore). Keep Apple's wording out of this public issue.
+Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstore). {instructions}
 
-**Fix and reply.** Land any required fix on `main` (or update App Store Connect metadata), reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection), then run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to resume App Store submissions.
+After resolving the cause, run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to resume App Store submissions.
 
 Close this issue once the fix has shipped.
 """

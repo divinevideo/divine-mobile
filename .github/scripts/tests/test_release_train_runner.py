@@ -1455,6 +1455,16 @@ class ReleaseTrainResilienceRunnerTest(unittest.TestCase):
         self.assertTrue(executed[0]["skip_play_upload"])
         self.assertEqual(state["holds"]["android"], "android-upload:950")
 
+    def test_app_store_issue_only_asks_for_a_reply_to_app_review_rejections(self):
+        version = {"id": "v1", "version": "1.0.38", "state": "REJECTED"}
+        _, rejection = runner.store_version_rejection_issue("ios", version, "marker")
+        _, withdrawal = runner.store_version_rejection_issue(
+            "ios", version | {"state": "DEVELOPER_REJECTED"}, "marker"
+        )
+        self.assertIn("reply using", rejection)
+        self.assertIn("`DEVELOPER_REJECTED`", withdrawal)
+        self.assertNotIn("reply using", withdrawal)
+
     def test_reused_editable_app_store_version_id_files_new_issue_for_new_version(self):
         gh = _IssueGitHub()
         runtime = runner.Runtime.__new__(runner.Runtime)
